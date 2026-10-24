@@ -1,0 +1,13 @@
+<!-- @dsCard group="Feedback" height=260 -->
+<div id="root" style="display:grid;gap:12px;padding:20px 0;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px 0;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { OfflineBanner } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(OfflineBanner, { offline: true, timetableFrom: new Date(2026, 9, 20), lastLiveAt: new Date(2026, 9, 22, 17, 57) }),
+    h(OfflineBanner, { offline: true, timetableFrom: new Date(2026, 9, 20) }),
+    h(OfflineBanner, { offline: true, text: "showing the timetable saved on this device" })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
