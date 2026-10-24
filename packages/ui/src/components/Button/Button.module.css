@@ -6,6 +6,7 @@
   transition: transform var(--ct-dur-roll) var(--ct-ease-roll), background-color var(--ct-dur-roll) var(--ct-ease-roll);
 }
 .root:active { transform: translateY(1px); }
+.root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .md { height: 48px; }
 .sm { height: 40px; font-size: 15px; font-weight: 700; }
 .primary { background: var(--ct-signal); color: var(--ct-on-signal); }

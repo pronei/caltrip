@@ -1,0 +1,14 @@
+<!-- @dsCard group="Trains" height=140 -->
+<div id="root" style="display:flex;gap:12px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:12px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { TrackPill } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(TrackPill, { track: 6 }),
+    h(TrackPill, { track: 4, changed: { from: 2 } }),
+    h("span", null, "No track yet:"), h(TrackPill, { track: undefined }),
+    h("span", null, "[ILLUSTRATIVE]")
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

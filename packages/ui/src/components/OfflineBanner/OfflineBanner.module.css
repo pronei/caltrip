@@ -1,0 +1,8 @@
+.region { font-family: var(--ct-font-sans); }
+.root {
+  margin: 0; padding: 6px var(--ct-space-4); background: var(--ct-sand); color: var(--ct-sand-ink);
+  font-size: 13px; line-height: 18px; animation: ct-roll-in var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.lead { font-weight: 800; }
+@keyframes ct-roll-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .root { animation: none; } }

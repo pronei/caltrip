@@ -1,0 +1,15 @@
+<!-- @dsCard group="Time" height=260 -->
+<div id="root" style="display:flex;gap:20px;flex-wrap:wrap;align-items:baseline;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:20px;flex-wrap:wrap;align-items:baseline;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { TimeDisplay } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(TimeDisplay, { time: "18:20", size: "hero" }),
+    h(TimeDisplay, { time: "18:59", size: "hero", muted: true }),
+    h(TimeDisplay, { time: "18:25" }),
+    h(TimeDisplay, { time: "07:05" }),
+    h(TimeDisplay, { time: "17:20", muted: true })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

@@ -1,0 +1,38 @@
+.root {
+  z-index: 20; display: flex; flex-direction: column; box-sizing: border-box; background: var(--ct-surface); color: var(--ct-ink);
+  box-shadow: var(--ct-shadow-sheet); font-family: var(--ct-font-sans); outline: none;
+}
+.fixed { position: fixed; }
+.absolute { position: absolute; }
+.root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+.bottom {
+  left: 0; right: 0; bottom: 0; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  animation: ct-doors-up var(--ct-dur-doors) var(--ct-ease-doors);
+}
+.peek { height: 148px; }
+.half { height: 50%; }
+.fixed.half { height: 50vh; }
+.full { top: var(--ct-space-6); }
+
+.right {
+  top: 0; right: 0; bottom: 0; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
+  animation: ct-doors-side var(--ct-dur-doors) var(--ct-ease-doors);
+}
+
+.handle { align-self: center; flex: none; width: 36px; height: 4px; margin-top: var(--ct-space-2); border-radius: var(--ct-radius-pill); background: var(--ct-border); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); flex: none; padding: var(--ct-space-1) var(--ct-space-2) 0 var(--ct-space-4); }
+.title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.close {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
+  border: 0; border-radius: var(--ct-radius-pill); background: transparent; color: var(--ct-ink-2); cursor: pointer;
+}
+.close:hover { background: var(--ct-surface-2); color: var(--ct-ink); }
+.close:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.body:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.body { flex: 1; min-height: 0; overflow: auto; padding: var(--ct-space-2) var(--ct-space-4) var(--ct-space-4); }
+
+@keyframes ct-doors-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ct-doors-side { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bottom, .right { animation: none; } }

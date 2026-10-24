@@ -1,0 +1,4 @@
+.root { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 28px; box-sizing: border-box; border: 1px dashed var(--ct-border); border-radius: var(--ct-radius-badge); background: var(--ct-surface); overflow: hidden; }
+.hasImage { border-style: solid; border-color: var(--ct-hairline); }
+.abbr { padding: 0 2px; font-family: var(--ct-font-sans); font-size: 9px; line-height: 10px; font-weight: 800; letter-spacing: .02em; text-align: center; color: var(--ct-ink-2); }
+.img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
