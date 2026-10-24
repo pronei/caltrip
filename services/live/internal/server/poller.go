@@ -1,0 +1,323 @@
+// Package server runs the poll → validate → merge → publish loop and serves
+// the HTTP API around it.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"sync"
+	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/merge"
+	"github.com/pronei/caltrip/services/live/internal/schedule"
+	"github.com/pronei/caltrip/services/live/internal/sse"
+)
+
+var tracer = otel.Tracer("github.com/pronei/caltrip/services/live/server")
+
+type Poller struct {
+	sched  *schedule.Schedule
+	source feed.Source
+	replay bool
+	now    func() time.Time
+	broker *sse.Broker
+	log    *slog.Logger
+
+	polls metric.Int64Counter
+
+	mu        sync.Mutex
+	feeds     map[feed.Kind]*feedState
+	state     *merge.State
+	lastNow   time.Time
+	rateLimit int
+}
+
+type feedState struct {
+	good     *merge.Feed
+	lastPoll time.Time
+	lastErr  string
+	polls    int
+	rejected int
+}
+
+type Options struct {
+	Schedule *schedule.Schedule
+	Source   feed.Source
+	Replay   bool // values are labelled illustrative and source "replay"
+	Now      func() time.Time
+	Broker   *sse.Broker
+	Log      *slog.Logger
+}
+
+func NewPoller(o Options) *Poller {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Log == nil {
+		o.Log = slog.Default()
+	}
+	p := &Poller{
+		sched: o.Schedule, source: o.Source, replay: o.Replay, now: o.Now, broker: o.Broker, log: o.Log,
+		feeds: map[feed.Kind]*feedState{}, rateLimit: -1,
+	}
+	for _, k := range feed.Kinds {
+		p.feeds[k] = &feedState{}
+	}
+	m := otel.Meter("github.com/pronei/caltrip/services/live/server")
+	p.polls, _ = m.Int64Counter("live.feed.polls", metric.WithDescription("Feed polls by result: ok, rejected, error"))
+	age, _ := m.Float64ObservableGauge("live.feed.age", metric.WithUnit("s"),
+		metric.WithDescription("Seconds since the last good copy of each feed was published by 511; page above 90"))
+	stale, _ := m.Int64ObservableGauge("live.feed.stale", metric.WithDescription("1 when a feed is stale (older than 90 s or last poll rejected)"))
+	quota, _ := m.Int64ObservableGauge("live.511.ratelimit.remaining", metric.WithDescription("RateLimit-Remaining from the last 511 response"))
+	m.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		now := p.now()
+		for k, f := range p.feeds {
+			attrs := metric.WithAttributes(attribute.String("feed", string(k)))
+			isStale := int64(1)
+			if f.good != nil {
+				o.ObserveFloat64(age, now.Sub(f.good.AsOf).Seconds(), attrs)
+				if !f.good.Rejected && now.Sub(f.good.AsOf) <= merge.StaleAfter {
+					isStale = 0
+				}
+			}
+			o.ObserveInt64(stale, isStale, attrs)
+		}
+		if p.rateLimit >= 0 {
+			o.ObserveInt64(quota, int64(p.rateLimit))
+		}
+		return nil
+	}, age, stale, quota)
+	return p
+}
+
+// SetRateLimitRemaining records 511's RateLimit-Remaining header.
+func (p *Poller) SetRateLimitRemaining(n int) {
+	p.mu.Lock()
+	p.rateLimit = n
+	p.mu.Unlock()
+}
+
+// Run polls every interval and re-merges every refresh in between, so
+// statuses and staleness move with the clock even when 511 is quiet.
+func (p *Poller) Run(ctx context.Context, interval, refresh time.Duration) {
+	poll := time.NewTicker(interval)
+	defer poll.Stop()
+	re := time.NewTicker(refresh)
+	defer re.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-poll.C:
+			p.Poll(ctx)
+		case <-re.C:
+			p.Refresh(ctx)
+		}
+	}
+}
+
+// Poll fetches and validates every feed, then merges and publishes.
+func (p *Poller) Poll(ctx context.Context) {
+	ctx, span := tracer.Start(ctx, "poll", trace.WithNewRoot(), trace.WithAttributes(attribute.Bool("replay", p.replay)))
+	defer span.End()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.resetIfClockWentBack()
+	for _, k := range feed.Kinds {
+		p.pollFeed(ctx, k, now)
+	}
+	p.mergeAndPublish(ctx, now)
+}
+
+// Refresh re-merges the feeds already held against the current time.
+func (p *Poller) Refresh(ctx context.Context) {
+	ctx, span := tracer.Start(ctx, "refresh", trace.WithNewRoot())
+	defer span.End()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.mergeAndPublish(ctx, p.resetIfClockWentBack())
+}
+
+// resetIfClockWentBack handles a replay looping to its first recording:
+// held feeds would fail the regression check and diffs would run backwards,
+// so everything restarts and every topic gets a fresh snapshot.
+func (p *Poller) resetIfClockWentBack() time.Time {
+	now := p.now()
+	if now.Before(p.lastNow) {
+		p.log.Info("clock went back; resetting feeds", "from", p.lastNow, "to", now)
+		for _, k := range feed.Kinds {
+			p.feeds[k].good = nil
+		}
+		p.state = nil
+	}
+	p.lastNow = now
+	return now
+}
+
+func (p *Poller) pollFeed(ctx context.Context, k feed.Kind, now time.Time) {
+	ctx, span := tracer.Start(ctx, "fetch "+string(k), trace.WithAttributes(attribute.String("feed", string(k))))
+	defer span.End()
+	f := p.feeds[k]
+	f.lastPoll, f.polls = now, f.polls+1
+
+	fail := func(result string, err error) {
+		f.lastErr = err.Error()
+		if f.good != nil {
+			f.good.Rejected = true
+		}
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		p.polls.Add(ctx, 1, metric.WithAttributes(attribute.String("feed", string(k)), attribute.String("result", result)))
+		p.log.Warn("feed "+result, "feed", k, "err", err)
+	}
+
+	b, err := p.source.Fetch(ctx, k)
+	if err != nil {
+		fail("error", err)
+		return
+	}
+	span.SetAttributes(attribute.Int("feed.bytes", len(b)))
+	msg, err := feed.Decode(b)
+	if err != nil {
+		f.rejected++
+		fail("rejected", err)
+		return
+	}
+	var lastGood time.Time
+	if f.good != nil {
+		lastGood = f.good.AsOf
+	}
+	rep, err := feed.Validate(msg, k, tripLookup{p.sched}, now, lastGood)
+	span.SetAttributes(attribute.Int("feed.entities", rep.Entities), attribute.Int("feed.dropped", rep.Dropped))
+	if err != nil {
+		f.rejected++
+		fail("rejected", err)
+		return
+	}
+	if len(rep.UnknownTrips) > 0 {
+		p.log.Info("dropped entities with unknown trips", "feed", k, "trips", rep.UnknownTrips)
+	}
+	f.good = &merge.Feed{Msg: msg, AsOf: rep.Timestamp}
+	f.lastErr = ""
+	p.polls.Add(ctx, 1, metric.WithAttributes(attribute.String("feed", string(k)), attribute.String("result", "ok")))
+}
+
+type tripLookup struct{ s *schedule.Schedule }
+
+func (t tripLookup) KnownTrip(id string) bool { _, ok := t.s.TrainByTrip(id); return ok }
+
+func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
+	_, mspan := tracer.Start(ctx, "merge")
+	in := merge.Input{Now: now, Replay: p.replay}
+	if f := p.feeds[feed.TripUpdates].good; f != nil {
+		in.Trips = f
+	}
+	if f := p.feeds[feed.VehiclePositions].good; f != nil {
+		in.Vehicles = f
+	}
+	if f := p.feeds[feed.ServiceAlerts].good; f != nil {
+		in.Alerts = f
+	}
+	next := merge.Merge(p.sched, in)
+	mspan.SetAttributes(attribute.Bool("stale", next.Stale), attribute.Int("positions", len(next.Positions)), attribute.Int("alerts", len(next.Alerts)))
+	mspan.End()
+
+	ctx, pspan := tracer.Start(ctx, "publish")
+	defer pspan.End()
+	sc := pspan.SpanContext()
+	prev := p.state
+	published := 0
+	for id, v := range next.Stations {
+		var old *merge.StationView
+		if prev != nil {
+			old = prev.Stations[id]
+		}
+		if ev, ok := merge.DiffStation(old, v); ok {
+			p.broker.Publish("station/"+id, ev.Type, mustJSON(ev.Data), mustJSON(v), sc)
+			published++
+		}
+	}
+	for n, v := range next.Trips {
+		var old *merge.TripView
+		if prev != nil {
+			old = prev.Trips[n]
+		}
+		if ev, ok := merge.DiffTrip(old, v); ok {
+			p.broker.Publish("trip/"+n, ev.Type, mustJSON(ev.Data), mustJSON(v), sc)
+			published++
+		}
+	}
+	pspan.SetAttributes(attribute.Int("events", published))
+	p.state = next
+}
+
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// FeedHealth is one feed's line in /healthz.
+type FeedHealth struct {
+	AsOf       *time.Time `json:"asOf"`
+	AgeSeconds *float64   `json:"ageSeconds"`
+	Stale      bool       `json:"stale"`
+	LastPoll   *time.Time `json:"lastPoll"`
+	LastError  string     `json:"lastError,omitempty"`
+	Polls      int        `json:"polls"`
+	Rejected   int        `json:"rejected"`
+}
+
+type Health struct {
+	Status             string                `json:"status"` // ok | degraded
+	Source             string                `json:"source"`
+	Now                time.Time             `json:"now"`
+	ScheduleVersion    string                `json:"scheduleVersion"`
+	Feeds              map[string]FeedHealth `json:"feeds"`
+	Clients            int                   `json:"clients"`
+	RateLimitRemaining *int                  `json:"rateLimitRemaining,omitempty"`
+}
+
+func (p *Poller) Health() Health {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	h := Health{Status: "ok", Source: "511", Now: now.UTC(), ScheduleVersion: p.sched.FeedVersion, Feeds: map[string]FeedHealth{}, Clients: p.broker.Clients()}
+	if p.replay {
+		h.Source = "replay"
+	}
+	if p.rateLimit >= 0 {
+		n := p.rateLimit
+		h.RateLimitRemaining = &n
+	}
+	for k, f := range p.feeds {
+		fh := FeedHealth{Stale: true, LastError: f.lastErr, Polls: f.polls, Rejected: f.rejected}
+		if !f.lastPoll.IsZero() {
+			t := f.lastPoll.UTC()
+			fh.LastPoll = &t
+		}
+		if f.good != nil {
+			t := f.good.AsOf.UTC()
+			age := now.Sub(f.good.AsOf).Seconds()
+			fh.AsOf, fh.AgeSeconds = &t, &age
+			fh.Stale = f.good.Rejected || now.Sub(f.good.AsOf) > merge.StaleAfter
+		}
+		if fh.Stale {
+			h.Status = "degraded"
+		}
+		h.Feeds[string(k)] = fh
+	}
+	return h
+}
