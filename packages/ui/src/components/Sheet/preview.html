@@ -1,0 +1,27 @@
+<!-- @dsCard group="Overlays" height=1500 -->
+<div id="root" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Sheet, Button, DepartureRow, Provenance } = window.Caltrain;
+  const frame = { position: "relative", height: 300, overflow: "hidden", borderRadius: 18, background: "var(--ct-water)" };
+  function Frame({ height, side, title, children }) {
+    const [open, setOpen] = useState(true);
+    return h("div", { style: frame },
+      h("div", { style: { padding: 12 } }, h(Button, { variant: "secondary", size: "sm", onClick: () => setOpen(true) }, `Open ${side === "right" ? "side panel" : height + " sheet"}`)),
+      h(Sheet, { open, onClose: () => setOpen(false), height, side, title, position: "absolute" }, children)
+    );
+  }
+  const rows = () => h("div", null,
+    h(DepartureRow, { train: 526, service: "express", departs: "18:20", arrives: "18:59", minutesUntil: 23 }),
+    h(DepartureRow, { train: 154, service: "local", departs: "18:25", arrives: "19:14", minutesUntil: 28 }),
+    h(Provenance, { source: "schedule" })
+  );
+  const demo = () => h(React.Fragment, null,
+    h(Frame, { height: "peek", title: "Palo Alto" }, h("p", { style: { margin: 0, color: "var(--ct-ink-2)" } }, "2 trains in the next 30 min")),
+    h(Frame, { height: "half", title: "Palo Alto" }, rows()),
+    h(Frame, { height: "full", title: "Train 526" }, rows()),
+    h(Frame, { side: "right", title: "Palo Alto" }, rows())
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

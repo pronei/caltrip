@@ -1,33 +1,140 @@
 ---
 import Base from "../layouts/Base.astro";
-import NowCard from "../islands/NowCard";
-import { caltrain } from "@caltrip/data/caltrain";
-import { scenario } from "@caltrip/data/fixtures";
+import SavedTripIsland from "../islands/SavedTripIsland";
+import StatusStripIsland from "../islands/StatusStripIsland";
+import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { Button } from "@caltrip/ui";
+import { CadenceStub } from "../stubs/CadenceStub";
+import { DepartureRowStub } from "../stubs/DepartureRowStub";
+import {
+  LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, addMinutes, departures, fare, formatFare, formatTime,
+  board, minutesUntil, sortedAlerts, stationName, stopsBetween,
+} from "../data";
 
-// Built from the fixture scenario (2026-10-22, 5:57 PM) until services/live streams real data.
-const { from, to } = scenario.savedTrip;
-const [next] = caltrain.departures(from, to, scenario.now, { realtime: scenario.realtime, limit: 1 });
-if (!next) throw new Error(`No train from ${from} to ${to} after ${scenario.now}`);
+const { from, to } = SAVED_TRIP;
+const [next, ...rest] = departures(from, to);
+const f = fare(from, to)!;
+const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
+
+const trip = {
+  from: stationName(from), to: stationName(to), train: next.train, service: svc(next.service),
+  departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.cents),
+  stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
+  now: NOW, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
+  alsoLeaving: rest.slice(0, 2).map((d) => ({
+    train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
+    destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
+  })),
+};
+
+// The tip: the next train after the hero, with today's delay applied to its arrival.
+const backup = rest[0];
+const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
+const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
+
+// Desktop: the live board and the line at a glance, for the stations the fixture has boards for.
+const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
+const glance = [
+  { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
+  { id: "san-jose-diridon", dir: "Northbound", list: board("san-jose-diridon", "nb") },
+].map((g) => ({ ...g, departures: g.list.filter((d) => d.status !== "departed").map((d) => ({ time: d.departs, service: svc(d.service) })) }));
+
+const alerts = sortedAlerts();
+const mine = alerts.filter((a) => a.affectsYou);
+const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
 ---
-<Base title="Caltrip · Now">
-  <main class="page">
-    <header class="top">
-      <a href="/" class="brand" aria-label="Caltrip home">
-        <span class="mark" aria-hidden="true"><i></i><i></i></span>
-        <span class="ct-text-title">Caltrip</span>
-      </a>
-      <span class="ct-text-small unofficial">Unofficial · not affiliated with Caltrain</span>
-    </header>
-    <NowCard client:load fromName={caltrain.station(from)!.name} toName={caltrain.station(to)!.name} departure={next} />
-    <p class="ct-text-small note">Skeleton. Screens arrive as the kit in <code>packages/ui</code> grows; every time shown will come from the published schedule or the live feed.</p>
-  </main>
+<Base title="Caltrip · Now" tab="now">
+  <div class="frame stack now">
+    <div class="stack trip">
+    <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
+    <aside slot="tip" class="card tip" aria-label="Tip">
+      <p class="ct-text-body">
+        Miss the {formatTime(next.departs, { meridiem: false })}? The {formatTime(backup.departs, { meridiem: false })} {backup.service[0].toUpperCase() + backup.service.slice(1)} still gets you to {stationName(to)}{firstToArrive ? " first" : ""},
+        around <span class="mono">{formatTime(backupArrives, { meridiem: false })}</span>{backup.delayMinutes ? " with today's delay" : ""}.
+      </p>
+    </aside>
+    </SavedTripIsland>
+    </div>
+
+    <div class="stack side">
+    <StatusStripIsland
+      client:visible
+      status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
+      headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
+      elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
+      href="/alerts"
+    />
+
+    <section class="card desk" aria-labelledby="desk-plan">
+      <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
+      <form class="plan-form" action="/plan" method="get">
+        <label><span class="ct-text-label">From</span>
+          <select name="from">{STATIONS.map((x) => <option value={x.id} selected={x.id === from}>{x.name}</option>)}</select>
+        </label>
+        <label><span class="ct-text-label">To</span>
+          <select name="to">{STATIONS.map((x) => <option value={x.id} selected={x.id === to}>{x.name}</option>)}</select>
+        </label>
+        <Button type="submit" variant="secondary">Show trains</Button>
+      </form>
+    </section>
+
+    <section class="card desk" aria-labelledby="desk-board">
+      <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
+      <ul class="rows">
+        {live.map((d) => (
+          <li><DepartureRowStub train={d.train} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
+            delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
+        ))}
+      </ul>
+      <a class="more" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
+    </section>
+
+    <section class="card desk" aria-labelledby="desk-line">
+      <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
+      <ul class="glance">
+        {glance.map((g) => (
+          <li>
+            <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
+            <CadenceStub now={NOW} departures={g.departures} />
+          </li>
+        ))}
+      </ul>
+      <p class="ct-text-small muted">The prototype has boards for these two stations; every station's cadence comes from GTFS once generated.</p>
+    </section>
+
+    <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
+    </div>
+
+    <section class="desk below" aria-labelledby="desk-more">
+      <h2 id="desk-more" class="ct-text-heading">From Caltrain</h2>
+      <ul class="more-grid">
+        <li class="card"><a href="https://www.caltrain.com" rel="external">News</a><p class="ct-text-small muted">Service news and announcements, on caltrain.com.</p></li>
+        <li class="card"><a href="https://www.caltrain.com" rel="external">Board meetings</a><p class="ct-text-small muted">Agendas and minutes, on caltrain.com.</p></li>
+        <li class="card"><a href="https://www.caltrain.com" rel="external">Jobs</a><p class="ct-text-small muted">Openings, on caltrain.com.</p></li>
+      </ul>
+    </section>
+  </div>
 </Base>
 
 <style>
-  .page { max-width: 480px; margin: 0 auto; padding: var(--ct-space-4); display: flex; flex-direction: column; gap: var(--ct-space-3); }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); }
-  .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ct-ink); text-decoration: none; }
-  .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ct-signal); display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; }
-  .mark i { display: block; height: 2.5px; border-radius: 2px; background: #fff; }
-  .unofficial, .note { color: var(--ct-ink-3); }
+  .now { padding-top: var(--ct-space-1); }
+  .desk { display: none; }
+  .muted { color: var(--ct-ink-3); }
+  @media (min-width: 960px) {
+    .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
+    .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+    .below { grid-column: 1 / -1; margin-top: var(--ct-space-8); }
+    .plan-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: var(--ct-space-2); }
+    .plan-form label { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink-3); }
+    .plan-form select { height: var(--ct-target); padding: 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-weight: 700; }
+    .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
+    .rows li + li { border-top: 1px solid var(--ct-hairline); }
+    .more, .more-grid a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
+    .glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-4); }
+    .glance-name { display: inline-flex; gap: var(--ct-space-2); align-items: baseline; min-height: var(--ct-target); color: var(--ct-ink); font-weight: 800; text-decoration: none; }
+    .glance-name span { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
+    .more-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ct-space-3); }
+  }
+  .tip p { color: var(--ct-ink-2); }
+  .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 </style>

@@ -1,0 +1,301 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/merge"
+	"github.com/pronei/caltrip/services/live/internal/schedule"
+	"github.com/pronei/caltrip/services/live/internal/sse"
+)
+
+// flaky serves the recorded replay but can be told to return garbage.
+type flaky struct {
+	*feed.Replay
+	mu  sync.Mutex
+	bad map[feed.Kind]bool
+}
+
+func (f *flaky) Fetch(ctx context.Context, k feed.Kind) ([]byte, error) {
+	f.mu.Lock()
+	bad := f.bad[k]
+	f.mu.Unlock()
+	if bad {
+		return []byte("<html>Service Unavailable</html>"), nil
+	}
+	return f.Replay.Fetch(ctx, k)
+}
+
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time      { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *clock) add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unlock() }
+
+func setup(t *testing.T) (*Poller, *flaky, *clock, *httptest.Server) {
+	t.Helper()
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wall := &clock{t: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)}
+	rp, err := feed.LoadReplay("../../testdata/recorded", wall.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &flaky{Replay: rp, bad: map[feed.Kind]bool{}}
+	b := sse.NewBroker(16)
+	// Not a replay as far as labelling goes: this test checks live paths.
+	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: b,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv := httptest.NewServer(Handler(p, b, s, []string{"http://localhost:4321"}))
+	t.Cleanup(srv.Close)
+	return p, src, wall, srv
+}
+
+func getJSON(t *testing.T, url string, v any) *http.Response {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if v != nil {
+		if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return resp
+}
+
+func TestRejectedFeedKeepsLastGoodAndGoesStale(t *testing.T) {
+	p, src, wall, srv := setup(t)
+	ctx := context.Background()
+
+	resp := getJSON(t, srv.URL+"/now/station/palo_alto", nil)
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("before the first poll: %d", resp.StatusCode)
+	}
+
+	p.Poll(ctx)
+	var v merge.StationView
+	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	if v.Stale || v.AsOf == nil || len(v.Departures) == 0 {
+		t.Fatalf("after a good poll: stale %v asOf %v, %d departures", v.Stale, v.AsOf, len(v.Departures))
+	}
+	goodAsOf := *v.AsOf
+
+	var h Health
+	getJSON(t, srv.URL+"/healthz", &h)
+	if h.Status != "ok" || h.Feeds["tripupdates"].Polls != 1 {
+		t.Errorf("health = %+v", h)
+	}
+
+	// 511 starts returning HTML for trip updates.
+	src.mu.Lock()
+	src.bad[feed.TripUpdates] = true
+	src.mu.Unlock()
+	wall.add(60 * time.Second)
+	p.Poll(ctx)
+
+	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	if !v.Stale {
+		t.Error("rejected feed: payload not stale")
+	}
+	if v.AsOf == nil || !v.AsOf.Equal(goodAsOf) {
+		t.Errorf("rejected feed: asOf %v, want the last good %v", v.AsOf, goodAsOf)
+	}
+	getJSON(t, srv.URL+"/healthz", &h)
+	tu := h.Feeds["tripupdates"]
+	if h.Status != "degraded" || !tu.Stale || tu.Rejected != 1 || !strings.Contains(tu.LastError, "protobuf") {
+		t.Errorf("health after rejection = %+v / %+v", h, tu)
+	}
+	if h.Feeds["vehiclepositions"].Stale {
+		t.Error("a good feed was marked stale by another's rejection")
+	}
+
+	// 511 recovers.
+	src.mu.Lock()
+	src.bad[feed.TripUpdates] = false
+	src.mu.Unlock()
+	wall.add(60 * time.Second)
+	p.Poll(ctx)
+	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	if v.Stale || !v.AsOf.After(goodAsOf) {
+		t.Errorf("after recovery: stale %v asOf %v", v.Stale, v.AsOf)
+	}
+}
+
+func TestRoutes(t *testing.T) {
+	p, _, _, srv := setup(t)
+	p.Poll(context.Background())
+
+	for path, code := range map[string]int{
+		"/now/station/palo_alto": 200,
+		"/now/trip/170":          200,
+		"/now/station/atlantis":  404,
+		"/now/trip/9999":         404,
+		"/sse/station/atlantis":  404,
+		"/healthz":               200,
+	} {
+		resp := getJSON(t, srv.URL+path, nil)
+		if resp.StatusCode != code {
+			t.Errorf("%s = %d, want %d", path, resp.StatusCode, code)
+		}
+	}
+
+	req, _ := http.NewRequest(http.MethodOptions, srv.URL+"/sse/station/palo_alto", nil)
+	req.Header.Set("Origin", "http://localhost:4321")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 204 || resp.Header.Get("Access-Control-Allow-Origin") != "http://localhost:4321" ||
+		!strings.Contains(resp.Header.Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
+		t.Errorf("preflight: %d %v", resp.StatusCode, resp.Header)
+	}
+	req.Header.Set("Origin", "https://elsewhere.example")
+	req.Method = http.MethodGet
+	req.URL.Path = "/healthz"
+	resp, _ = http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if resp.Header.Get("Access-Control-Allow-Origin") != "" {
+		t.Error("unlisted origin allowed")
+	}
+}
+
+// The first paint and the stream line up: /now gives an id, the stream
+// opened with it sends only what came after.
+func TestNowThenStream(t *testing.T) {
+	p, _, wall, srv := setup(t)
+	ctx := context.Background()
+	p.Poll(ctx)
+
+	resp := getJSON(t, srv.URL+"/now/trip/170", nil)
+	id := resp.Header.Get("X-Last-Event-ID")
+	if id == "" {
+		t.Fatal("no X-Last-Event-ID")
+	}
+	wall.add(60 * time.Second)
+	p.Poll(ctx)
+
+	req, _ := http.NewRequest("GET", srv.URL+"/sse/trip/170", nil)
+	req.Header.Set("Last-Event-ID", id)
+	sresp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sresp.Body.Close()
+	r := bufio.NewReader(sresp.Body)
+	var typ, data string
+	for typ == "" || data == "" {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(line, "event: ") {
+			typ = strings.TrimSpace(line[7:])
+		}
+		if strings.HasPrefix(line, "data: ") {
+			data = line[6:]
+		}
+	}
+	if typ != merge.EventPatch && typ != merge.EventFreshness {
+		t.Fatalf("first event after resume = %s, want a patch or freshness", typ)
+	}
+	var hdr merge.Header
+	json.Unmarshal([]byte(data), &hdr)
+	if hdr.AsOf == nil || hdr.Source != "511" {
+		t.Errorf("event header = %+v", hdr)
+	}
+}
+
+// The 511 client reports RateLimit-Remaining from inside Fetch, while Poll
+// holds the poller's lock.
+func TestPollWithHTTPSource(t *testing.T) {
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := "../../testdata/recorded/20261024T054624Z/"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := os.ReadFile(dir + strings.TrimPrefix(r.URL.Path, "/") + ".pb")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("RateLimit-Remaining", "57")
+		w.Write(b)
+	}))
+	defer upstream.Close()
+
+	src := &feed.HTTP{BaseURL: upstream.URL, APIKey: "test"}
+	b := sse.NewBroker(16)
+	recordedAt := time.Unix(1792820784, 0)
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	src.RateLimitRemaining = p.SetRateLimitRemaining
+
+	done := make(chan struct{})
+	go func() { p.Poll(context.Background()); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Poll deadlocked")
+	}
+	h := p.Health()
+	if h.Status != "ok" || h.RateLimitRemaining == nil || *h.RateLimitRemaining != 57 || h.Source != "511" {
+		t.Errorf("health = %+v", h)
+	}
+}
+
+type blocking struct{ release chan struct{} }
+
+func (b blocking) Fetch(ctx context.Context, k feed.Kind) ([]byte, error) {
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+	}
+	return nil, ctx.Err()
+}
+
+// /healthz answers while a poll is waiting on 511.
+func TestHealthDuringSlowFetch(t *testing.T) {
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := blocking{release: make(chan struct{})}
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: sse.NewBroker(4),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	polled := make(chan struct{})
+	go func() { p.Poll(context.Background()); close(polled) }()
+	time.Sleep(50 * time.Millisecond)
+
+	done := make(chan Health, 1)
+	go func() { done <- p.Health() }()
+	select {
+	case h := <-done:
+		if h.Status != "degraded" {
+			t.Errorf("status %s before any feed arrived", h.Status)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Health blocked behind a fetch")
+	}
+	close(src.release)
+	<-polled
+}

@@ -23,7 +23,7 @@ Read CLAUDE.md, then docs/kit.md. You are the `kit` thread: create branch thread
 
 Build every component in docs/kit.md that does not exist yet, in the order the document lists them, one commit per group (Foundations, Trains and time, Content, Navigation and controls, Overlays and feedback, Map). Copy the shape of Button, ServiceBadge and TrainChip exactly: Name.tsx, Name.module.css, README.md whose first sentence is the summary, preview.html starting with the @dsCard marker and showing every variant plus a dark-theme mount, and an export in src/index.ts. Tokens only, no raw hex. React 18 and 19 compatible. Real elements, visible focus, 44px targets.
 
-After each group: pnpm build && pnpm check && pnpm ds:build must pass; open the preview of each new component with Playwright at 390 wide in both themes, screenshot it, and run an axe scan; fix what fails before the commit. Push the branch after each group and open one PR titled "kit: <group>" per group so I can review as you go.
+After each group: pnpm build && pnpm check && pnpm ds:build must pass; open the preview of each new component with Playwright at 390 wide in both themes, screenshot it, and run an axe scan with @axe-core/playwright; fix what fails before the commit. Push the branch after each group and open one PR titled "kit: <group>" per group so I can review as you go.
 
 When all groups are in and the final PR is up, run /design-sync against tools/design-system/dist/ds (the index already says "editing": "code"; keep it) to publish the system as "Caltrip", and paste the Design System artifact's URL in the PR description. Don't touch apps/web except to keep it building.
 ```
@@ -41,7 +41,7 @@ Create packages/data (@caltrip/data, TypeScript, no React, vitest). Implement th
 ```
 Read CLAUDE.md, docs/screens.md and docs/kit.md. You are the `screens` thread: branch thread/screens from main.
 
-Build the Astro routes in docs/screens.md as HTML-first pages that render completely from @caltrip/data fixtures with JavaScript off, then hydrate islands (client:visible except the Now hero). Use only components from @caltrip/ui; where a component is not merged yet, stub it with a local placeholder named <Name>Stub in apps/web/src/stubs and list each stub in the PR so it can be swapped. View Transitions between pages, TabBar everywhere, dark theme from the system setting, the route mark as the only ornament. Budgets: under 70 KB of script per page, LCP element is HTML. Verify every route with Playwright at 390×844 and 1440 in both themes, keyboard-only through each page, axe clean. One PR per screen, titled "screens: <name>", Now first.
+Build the Astro routes in docs/screens.md as HTML-first pages that render completely from @caltrip/data fixtures with JavaScript off, then hydrate islands (client:visible except the Now hero). Use only components from @caltrip/ui; where a component is not merged yet, stub it with a local placeholder named <Name>Stub in apps/web/src/stubs and list each stub in the PR so it can be swapped. View Transitions between pages, TabBar everywhere, dark theme from the system setting, the route mark as the only ornament. Budgets: under 70 KB of script per page, LCP element is HTML. Verify every route with Playwright at 390×844 and 1440 in both themes, keyboard-only through each page, axe clean (@axe-core/playwright). One PR per screen, titled "screens: <name>", Now first.
 ```
 
 ### Prompt — map
@@ -59,6 +59,12 @@ Read CLAUDE.md and docs/live-service.md. You are the `live` thread: branch threa
 
 Write services/live in Go 1.25: 511 GTFS-RT polling with validation and stale marking, join to the schedule JSON from packages/data, diffing, SSE with resume, /now and /healthz, OpenTelemetry traces, -race tests against recorded fixtures in testdata/. Without TRANSIT_511_API_KEY the service replays testdata on a timer so the web app can be developed against it. Dockerfile with a distroless image. PR titled "live: ingest and SSE".
 ```
+
+## Before a thread's final push
+
+Write `docs/handoff/<thread>.md` from `docs/handoff/TEMPLATE.md` and commit it in the final PR: shipped, stubbed, deviations (with the spec edited to match), known bugs as issues, things noticed outside scope. The next pass reads every handoff first.
+
+**Stacked PRs**: if a thread opens one PR per group, every PR targets `main`, not the previous group's branch — stacking onto a thread branch leaves the later groups unmerged when the first PR lands and the branches are deleted.
 
 ## When a PR is ready
 

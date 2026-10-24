@@ -15,3 +15,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check
+  live:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/live/go.mod
+          cache-dependency-path: services/live/go.sum
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: docker build -f services/live/Dockerfile -t caltrip-live .
+        working-directory: .

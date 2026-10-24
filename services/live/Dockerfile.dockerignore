@@ -1,0 +1,8 @@
+# Context is the repo root; send only what the image needs.
+*
+!services/live/go.mod
+!services/live/go.sum
+!services/live/cmd
+!services/live/internal
+!services/live/testdata
+!packages/data/generated

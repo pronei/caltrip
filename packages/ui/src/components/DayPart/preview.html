@@ -1,0 +1,14 @@
+<!-- @dsCard group="Time" height=260 -->
+<div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { DayPart } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(DayPart, { now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8 }),
+    h(DayPart, { now: new Date(2026, 9, 22, 7, 40), ageSeconds: 140 }),
+    h(DayPart, { now: new Date(2026, 9, 22, 12, 10) }),
+    h(DayPart, { now: new Date(2026, 9, 22, 23, 50), label: "Last train tonight", ageSeconds: 12 })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

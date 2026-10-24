@@ -1,0 +1,27 @@
+<!-- @dsCard group="Map" height=760 -->
+<div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { PlatformPlan, Provenance } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(PlatformPlan, {
+      station: "San Jose Diridon", tracks: 4,
+      platforms: [{ after: 0, label: "Platform A" }, { after: 2, label: "Platform B" }, { after: 4, label: "Platform C" }],
+      closed: [0], tunnelAt: 0.6,
+      trains: [
+        { number: 153, service: "local", track: 4, status: "boarding" },
+        { number: 527, service: "express", track: 3, status: "arriving" },
+        { number: 151, service: "local", track: 2, status: "departed" }
+      ],
+      landmarks: [{ label: "Depot", side: "top", at: 0.12 }, { label: "Plaza", side: "bottom", at: 0.45 }, { label: "VTA", side: "bottom", at: 0.85 }]
+    }),
+    h(PlatformPlan, {
+      station: "Palo Alto", tracks: 2,
+      platforms: [{ after: 0 }, { after: 2 }], tunnelAt: 0.3,
+      trains: [{ number: 428, service: "limited", track: 2, status: "arriving" }]
+    }),
+    h(Provenance, { source: "illustrative", detail: "Layouts are schematic; tracks, closures and train positions are not real." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

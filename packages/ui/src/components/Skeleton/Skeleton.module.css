@@ -1,0 +1,31 @@
+.root { display: block; }
+.shapes { display: flex; flex-direction: column; }
+.bone {
+  display: block; border-radius: var(--ct-radius-badge);
+  /* Ink at low strength reads on canvas, surface and surface-2 alike, in both themes. */
+  --ct-bone: color-mix(in srgb, var(--ct-ink) 8%, transparent);
+  --ct-bone-hi: color-mix(in srgb, var(--ct-ink) 3%, transparent);
+  background: linear-gradient(90deg, var(--ct-bone) 0%, var(--ct-bone-hi) 40%, var(--ct-bone) 80%) 0 0 / 250% 100%;
+  animation: ct-shimmer 1.4s linear infinite;
+}
+@keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
+.row { display: flex; align-items: center; gap: var(--ct-space-3); min-height: 48px; border-bottom: 1px solid var(--ct-hairline); }
+.chip { width: 46px; height: 24px; flex: none; }
+.clock { width: 64px; height: 16px; flex: none; }
+.dest { height: 14px; flex: 1; max-width: 140px; }
+.until { width: 56px; height: 14px; margin-left: auto; flex: none; }
+
+.card { display: flex; flex-direction: column; gap: var(--ct-space-2); padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline); }
+.card + .card { margin-top: var(--ct-space-3); }
+.title { width: 55%; height: 18px; margin-bottom: var(--ct-space-1); }
+
+.time { width: 132px; height: 36px; }
+.time + .time { margin-top: var(--ct-space-2); }
+
+.text { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.text + .text { margin-top: var(--ct-space-4); }
+.line { height: 12px; width: 100%; }
+.short { width: 60%; }
+
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; background: var(--ct-bone); } }

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=200 -->
+<div id="root" style="display:flex;flex-wrap:wrap;gap:8px;padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;flex-wrap:wrap;gap:8px;padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Checkbox } = window.Caltrain;
+  function Demo() {
+    const [fast, setFast] = useState(true);
+    const [bikes, setBikes] = useState(false);
+    return h(React.Fragment, null,
+      h(Checkbox, { label: "Fastest only", checked: fast, onChange: setFast }),
+      h(Checkbox, { label: "Bike cars", checked: bikes, onChange: setBikes }),
+      h(Checkbox, { label: "Accessible", checked: false, onChange: () => {}, disabled: true })
+    );
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>

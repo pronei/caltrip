@@ -1,0 +1,28 @@
+.root { display: block; width: 100%; height: auto; font-family: var(--ct-font-sans); }
+.north { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
+.track { stroke: var(--ct-ink-3); stroke-width: 2; }
+.trackNo { font-family: var(--ct-font-mono); font-size: 11px; font-weight: 700; fill: var(--ct-ink-2); }
+.platform { fill: var(--ct-surface-2); stroke: var(--ct-border); stroke-width: 1; }
+.platformLabel { font-size: 9px; font-weight: 700; letter-spacing: .04em; fill: var(--ct-ink-2); }
+.hatchBg { fill: var(--ct-surface-2); }
+.hatchLine { stroke: var(--ct-local-ring); stroke-width: 2; }
+.tunnel { fill: color-mix(in srgb, var(--ct-ink) 10%, transparent); stroke: var(--ct-local-ring); stroke-dasharray: 3 2; stroke-width: 1; }
+.ramp { fill: var(--ct-ink-2); }
+.landmark { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; fill: var(--ct-ink-2); }
+
+.pill { stroke-width: 1.5; }
+.pillText { font-family: var(--ct-font-mono); font-size: 10px; font-weight: 700; }
+.status { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
+.express .pill { fill: var(--ct-signal); stroke: var(--ct-signal); }
+.express .pillText { fill: var(--ct-on-signal); }
+.limited .pill { fill: var(--ct-limited); stroke: var(--ct-limited-ink); }
+.limited .pillText { fill: var(--ct-limited-ink); }
+.local .pill { fill: var(--ct-surface); stroke: var(--ct-local-ring); }
+.local .pillText { fill: var(--ct-ink); }
+.departed .pill { fill: var(--ct-past); stroke: var(--ct-border); }
+.departed .pillText, .departed .status { fill: var(--ct-ink-3); }
+.arriving .pill { stroke-dasharray: 3 2; }
+.boarding .status { fill: var(--ct-signal-ink); }
+/* A surface halo keeps words readable where they cross a track. */
+.status, .platformLabel, .landmark { paint-order: stroke; stroke: var(--ct-surface); stroke-width: 4px; stroke-linejoin: round; }
+.platformLabel { stroke: var(--ct-surface-2); }

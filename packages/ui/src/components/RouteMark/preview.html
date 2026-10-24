@@ -1,0 +1,16 @@
+<!-- @dsCard group="Foundations" height=420 -->
+<div id="root" style="display:grid;grid-template-columns:1fr 24px;gap:20px;padding:20px;background:var(--ct-surface);color:var(--ct-ink-3);font:13px/18px var(--ct-font-sans)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;grid-template-columns:1fr 24px;gap:20px;padding:20px;background:var(--ct-surface);color:var(--ct-ink-3);font:13px/18px var(--ct-font-sans)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { RouteMark } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h("div", { style: { display: "grid", gap: 8, alignContent: "start" } },
+      h("span", null, "Plain"), h(RouteMark, null),
+      h("span", null, "40% progress, labelled"), h(RouteMark, { progress: 0.4, labelled: true }),
+      h("span", null, "Progress with the current station"), h(RouteMark, { progress: 0.4, active: 12 })
+    ),
+    h("div", { style: { height: 180 } }, h(RouteMark, { orientation: "vertical", progress: 0.6, active: 18 }))
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

@@ -1,0 +1,6 @@
+.root { display: block; overflow: visible; }
+.horizontal { width: 100%; height: 12px; }
+.vertical { width: 12px; height: 100%; }
+.line, .tick { stroke: var(--ct-border); stroke-width: 1; }
+.on { stroke: var(--ct-ink); stroke-width: 1.5; }
+.ring { fill: var(--ct-surface); stroke: var(--ct-signal); stroke-width: 2; }

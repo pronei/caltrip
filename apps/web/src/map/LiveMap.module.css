@@ -1,0 +1,126 @@
+/* The live map's layout. The frame's insets are the camera padding: the map fits the line inside the frame, chips
+   stay inside it, and the first-paint SVG fills it. JS reads the frame's box rather than repeating these numbers. */
+.shell {
+  --sheet-h: max(232px, 36dvh);
+  /* Below the top bar (68px), with room for the name above San Francisco. */
+  --pad-top: 92px;
+  --pad-right: 16px;
+  --pad-bottom: calc(var(--sheet-h) + 60px);
+  --pad-left: 16px;
+  position: fixed; inset: 0; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
+}
+.shell[data-sheet="half"] { --sheet-h: 64dvh; }
+.shell[data-sheet="half"] .frame { bottom: calc(max(232px, 36dvh) + 60px); } /* the camera keeps the peek framing */
+
+.map { position: absolute; inset: 0; opacity: 0; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
+.mapReady { opacity: 1; }
+.stationTier .map { opacity: 0; pointer-events: none; }
+
+.frame { position: absolute; top: var(--pad-top); right: var(--pad-right); bottom: var(--pad-bottom); left: var(--pad-left); pointer-events: none; }
+.preview { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The same rule as the Line tier's camera (tiers.ts isPortrait): turned on an upright phone, north-up elsewhere. */
+.previewLandscape { display: none; }
+@media (min-width: 900px), (orientation: landscape) { .previewPortrait { display: none; } .previewLandscape { display: block; } }
+.previewHidden { opacity: 0; }
+.previewCasing { fill: none; stroke: var(--ct-canvas); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.previewLine { fill: none; stroke: var(--ct-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.previewRing, .previewHole, .previewTrain, .previewTrainRing { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.previewRing { stroke: var(--ct-ink); }
+.previewHole { stroke: var(--ct-surface); }
+.previewStation .previewRing { stroke-width: 7.6; } .previewStation .previewHole { stroke-width: 4.8; }
+.previewExpress .previewRing { stroke-width: 13; } .previewExpress .previewHole { stroke-width: 9; }
+.previewFocus .previewRing { stroke-width: 18; } .previewFocus .previewHole { stroke-width: 12; }
+.previewTrainRing { stroke: var(--ct-surface); stroke-width: 13.6; }
+.previewTrain { stroke-width: 10; }
+.preview_express { stroke: var(--ct-signal); }
+.preview_limited { stroke: var(--ct-limited-ink); }
+.preview_local { stroke: var(--ct-ink-2); }
+
+/* Chips and their leaders, positioned by the map every frame. They fade while the camera snaps between tiers. */
+.chips { position: absolute; inset: 0; pointer-events: none; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll); }
+.chips[data-snapping="true"], .stationTier .chips { opacity: 0; transition-duration: 0ms; }
+.chip { position: absolute; top: 0; left: 0; visibility: hidden; will-change: transform; filter: drop-shadow(0 1px 1px rgba(21, 23, 28, 0.12)); }
+.leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.leaders line { stroke: var(--ct-ink-2); stroke-width: 1; }
+.stationTier .leaders { display: none; }
+
+/* The Station tier: the platform plan where the map was. */
+.plan { position: absolute; top: var(--pad-top); left: var(--pad-left); right: var(--pad-right); bottom: calc(var(--sheet-h) + 12px); overflow-y: auto; padding: var(--ct-space-2) 0; opacity: 0; visibility: hidden; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors); }
+.stationTier .plan { opacity: 1; visibility: visible; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s; }
+.planCaption { margin: var(--ct-space-2) 0 0; text-align: center; }
+
+/* Chrome floating over the map. */
+.topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: var(--ct-space-2); }
+.back {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
+}
+.back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The page's h1. On a phone it is read but not shown (the tier control says where you are); wide screens show it. */
+.title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.titleText { margin: 0; }
+.unofficial { color: var(--ct-ink-3); }
+.zoom { flex: 1; max-width: 340px; margin: 0 auto; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); }
+.floating { position: absolute; z-index: 2; bottom: calc(var(--sheet-h) + 8px); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
+.scale { left: 12px; margin-bottom: 4px; }
+.compass { right: 6px; bottom: calc(var(--sheet-h) + 26px); }
+.attribution { right: 8px; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
+.attribution a { color: inherit; }
+.stationTier .scale, .stationTier .compass { visibility: hidden; }
+
+/* Sheet content. */
+.sheetHead { display: flex; flex-direction: column; gap: 2px; }
+.sheetTitle { margin: 0; }
+.sheetMeta { margin: 0; color: var(--ct-ink-2); }
+.section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
+.section + .section { margin-top: var(--ct-space-4); }
+.sectionTitle { margin: 0; color: var(--ct-ink-3); }
+.keyRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2) var(--ct-space-4); }
+.stopKey { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.stopKey i { display: inline-block; width: 10px; height: 10px; border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: inset 0 0 0 2.5px var(--ct-ink); }
+.stopKey i.small { width: 7px; height: 7px; box-shadow: inset 0 0 0 1.75px var(--ct-ink); }
+.stations { margin: 0; padding: 0; list-style: none; columns: 2 150px; column-gap: var(--ct-space-4); }
+.stations li { break-inside: avoid; }
+.stationLink { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; font-size: 15px; line-height: 20px; }
+.stationName { color: var(--ct-ink); }
+.stationLink:hover .stationName { text-decoration: underline; }
+.stationDot { flex: none; width: 7px; height: 7px; border-radius: var(--ct-radius-pill); box-shadow: inset 0 0 0 1.75px var(--ct-ink); }
+.stationDot.express { width: 10px; height: 10px; box-shadow: inset 0 0 0 2.5px var(--ct-ink); }
+.stationNote { color: var(--ct-ink-3); font-size: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.actionLink {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface);
+  color: var(--ct-ink); font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.actionLink:hover { background: var(--ct-surface-2); }
+.along { display: flex; justify-content: space-between; gap: var(--ct-space-2); }
+.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); font-size: 14px; font-weight: 700; text-decoration: none; }
+.along svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.notice { margin: 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
+.rows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; }
+.sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
+
+@media (min-width: 900px) {
+  .shell { --pad-top: 104px; --pad-right: calc(392px + 12px + 24px); --pad-bottom: 64px; --pad-left: 24px; --sheet-h: 0px; }
+  .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
+  /* The header pill: back, the page's name, and the tier control in one floating surface. */
+  .topbar {
+    right: auto; left: 24px; top: 16px; width: min(600px, calc(100vw - 392px - 72px)); padding: 6px;
+    border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
+  }
+  .back { background: var(--ct-surface-2); box-shadow: none; }
+  .title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: flex; flex-direction: column; flex: none; padding: 0 var(--ct-space-2); }
+  .zoom { flex: 1; margin: 0; box-shadow: none; }
+  .floating { bottom: 16px; }
+  .scale { left: 24px; }
+  .compass { right: calc(392px + 12px + 16px); bottom: 40px; }
+  .attribution { right: calc(392px + 12px + 16px); bottom: 12px; }
+  .plan { top: var(--pad-top); right: var(--pad-right); bottom: 24px; left: var(--pad-left); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map, .preview, .chips, .plan, .floating { transition: none; }
+}

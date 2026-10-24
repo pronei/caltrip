@@ -1,0 +1,16 @@
+<!-- @dsCard group="Time" height=140 -->
+<div id="root" style="display:flex;gap:16px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:16px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { DelayTag } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(DelayTag, { minutes: 4 }),
+    h(DelayTag, { minutes: 1 }),
+    h(DelayTag, { minutes: 0 }),
+    h(DelayTag, { onTime: true }),
+    h(DelayTag, { onTime: true, compact: true }),
+    h("span", null, "[ILLUSTRATIVE] delays")
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

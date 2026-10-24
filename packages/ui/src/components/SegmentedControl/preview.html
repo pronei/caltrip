@@ -1,0 +1,15 @@
+<!-- @dsCard group="Navigation" height=380 -->
+<div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { SegmentedControl } = window.Caltrain;
+  function Demo() {
+    const [tier, setTier] = useState("line");
+    return h(React.Fragment, null,
+      h(SegmentedControl, { label: "Map tier", items: [{ id: "line", label: "Line" }, { id: "area", label: "Area" }, { id: "station", label: "Station" }], value: tier, onChange: setTier }),
+      h(SegmentedControl, { label: "Schedule", items: [{ label: "Weekday", href: "#weekday" }, { label: "Weekend", href: "#weekend" }], active: 0 })
+    );
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>

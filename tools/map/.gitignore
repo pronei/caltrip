@@ -1,0 +1,3 @@
+# Downloads (pmtiles CLI, raw extracts, GTFS zips, fonts) and the production archive
+.cache/
+dist/

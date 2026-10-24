@@ -1,0 +1,12 @@
+<!-- @dsCard group="Content" height=640 -->
+<div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { EmptyState, Button } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(EmptyState, { title: "No saved trip yet", body: "Pick the two stations you ride most and Caltrip opens on them.", action: h(Button, { variant: "primary", href: "#pick" }, "Pick stations") }),
+    h(EmptyState, { title: "No alerts", body: "Nothing affects the line right now.", headingLevel: 3 })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

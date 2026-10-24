@@ -1,0 +1,14 @@
+<!-- @dsCard group="Foundations" height=760 -->
+<div id="root" style="display:grid;gap:20px;padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:20px;padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Skeleton } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(Skeleton, { variant: "row", count: 3 }),
+    h(Skeleton, { variant: "card", lines: 2 }),
+    h(Skeleton, { variant: "time" }),
+    h(Skeleton, { variant: "text", lines: 3 })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
