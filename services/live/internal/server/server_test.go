@@ -262,3 +262,40 @@ func TestPollWithHTTPSource(t *testing.T) {
 		t.Errorf("health = %+v", h)
 	}
 }
+
+type blocking struct{ release chan struct{} }
+
+func (b blocking) Fetch(ctx context.Context, k feed.Kind) ([]byte, error) {
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+	}
+	return nil, ctx.Err()
+}
+
+// /healthz answers while a poll is waiting on 511.
+func TestHealthDuringSlowFetch(t *testing.T) {
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := blocking{release: make(chan struct{})}
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: sse.NewBroker(4),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	polled := make(chan struct{})
+	go func() { p.Poll(context.Background()); close(polled) }()
+	time.Sleep(50 * time.Millisecond)
+
+	done := make(chan Health, 1)
+	go func() { done <- p.Health() }()
+	select {
+	case h := <-done:
+		if h.Status != "degraded" {
+			t.Errorf("status %s before any feed arrived", h.Status)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Health blocked behind a fetch")
+	}
+	close(src.release)
+	<-polled
+}

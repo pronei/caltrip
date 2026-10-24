@@ -120,22 +120,42 @@ func (p *Poller) Run(ctx context.Context, interval, refresh time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-poll.C:
-			p.Poll(ctx)
+			pctx, cancel := context.WithTimeout(ctx, interval)
+			p.Poll(pctx)
+			cancel()
 		case <-re.C:
 			p.Refresh(ctx)
 		}
 	}
 }
 
-// Poll fetches and validates every feed, then merges and publishes.
+// Poll fetches every feed, then validates, merges and publishes. Fetching
+// happens outside mu so /healthz and metrics never wait on 511.
 func (p *Poller) Poll(ctx context.Context) {
 	ctx, span := tracer.Start(ctx, "poll", trace.WithNewRoot(), trace.WithAttributes(attribute.Bool("replay", p.replay)))
 	defer span.End()
+	type fetched struct {
+		b   []byte
+		err error
+	}
+	got := map[feed.Kind]fetched{}
+	for _, k := range feed.Kinds {
+		fctx, fspan := tracer.Start(ctx, "fetch "+string(k), trace.WithAttributes(attribute.String("feed", string(k))))
+		b, err := p.source.Fetch(fctx, k)
+		fspan.SetAttributes(attribute.Int("feed.bytes", len(b)))
+		if err != nil {
+			fspan.RecordError(err)
+			fspan.SetStatus(codes.Error, err.Error())
+		}
+		fspan.End()
+		got[k] = fetched{b, err}
+	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.resetIfClockWentBack()
 	for _, k := range feed.Kinds {
-		p.pollFeed(ctx, k, now)
+		p.accept(ctx, k, got[k].b, got[k].err, now)
 	}
 	p.mergeAndPublish(ctx, now)
 }
@@ -165,8 +185,10 @@ func (p *Poller) resetIfClockWentBack() time.Time {
 	return now
 }
 
-func (p *Poller) pollFeed(ctx context.Context, k feed.Kind, now time.Time) {
-	ctx, span := tracer.Start(ctx, "fetch "+string(k), trace.WithAttributes(attribute.String("feed", string(k))))
+// accept validates one fetched feed and keeps it, or keeps the last good
+// copy marked rejected. Called with mu held.
+func (p *Poller) accept(ctx context.Context, k feed.Kind, b []byte, fetchErr error, now time.Time) {
+	ctx, span := tracer.Start(ctx, "validate "+string(k), trace.WithAttributes(attribute.String("feed", string(k))))
 	defer span.End()
 	f := p.feeds[k]
 	f.lastPoll, f.polls = now, f.polls+1
@@ -182,12 +204,10 @@ func (p *Poller) pollFeed(ctx context.Context, k feed.Kind, now time.Time) {
 		p.log.Warn("feed "+result, "feed", k, "err", err)
 	}
 
-	b, err := p.source.Fetch(ctx, k)
-	if err != nil {
-		fail("error", err)
+	if fetchErr != nil {
+		fail("error", fetchErr)
 		return
 	}
-	span.SetAttributes(attribute.Int("feed.bytes", len(b)))
 	msg, err := feed.Decode(b)
 	if err != nil {
 		f.rejected++

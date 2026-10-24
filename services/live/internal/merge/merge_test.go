@@ -600,3 +600,59 @@ func applyChanges[T any](items []T, c *Changes[T], key func(T) string) []T {
 	}
 	return out
 }
+
+// A train far behind schedule keeps its realtime past the scheduled end of
+// its run. The 90 minutes are invented for the test.
+func TestVeryLateTrain(t *testing.T) {
+	s := loadSchedule(t)
+	tr, _ := s.TrainByNumber("154")
+	n := len(tr.Stops)
+	day := la(t, "2026-10-22 00:00")
+	var updates []*gtfs.TripUpdate_StopTimeUpdate
+	for i := n - 3; i < n; i++ {
+		arr, _ := s.StopTimes(tr, i, day)
+		st, _ := s.Station(tr.Stops[i].StationID)
+		updates = append(updates, stu(st.Platforms[1], arr.Add(90*time.Minute))) // southbound platform
+	}
+	lastArr, _ := s.StopTimes(tr, n-1, day)
+	now := lastArr.Add(61 * time.Minute)
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, &gtfs.TripUpdate{
+		Trip: &gtfs.TripDescriptor{TripId: proto.String("154")}, StopTimeUpdate: updates})})
+
+	v := st.Trips["154"]
+	if v.Status != "running" {
+		t.Errorf("trip status %s, want running", v.Status)
+	}
+	last := v.Stops[n-1]
+	if last.Status != "upcoming" || last.Provenance != FromLive || last.DelayMinutes == nil || *last.DelayMinutes != 90 {
+		t.Errorf("terminus = %+v", last)
+	}
+	penultimate := tr.Stops[n-2].StationID
+	if d, ok := departure(st.Stations[penultimate], "154"); !ok || d.Status != "scheduled" || d.Provenance != FromLive {
+		t.Errorf("154 at %s = %+v (found %v), want on the board, live", penultimate, d, ok)
+	}
+}
+
+// A cancellation published hours ahead shows on the board straight away.
+func TestEarlyCancellation(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-20 16:00") // Tuesday; 154 leaves SF at 18:25
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{
+		TripId: proto.String("154"), ScheduleRelationship: gtfs.TripDescriptor_CANCELED.Enum()}})})
+	if d, _ := departure(st.Stations["san_francisco"], "154"); d.Status != "cancelled" || d.Provenance != FromLive {
+		t.Errorf("154 from SF = %+v", d)
+	}
+	v := st.Trips["154"]
+	if v.Status != "cancelled" {
+		t.Errorf("trip status %s", v.Status)
+	}
+	for _, s := range v.Stops {
+		if s.Status != "cancelled" {
+			t.Errorf("stop %s of a cancelled trip is %s", s.StationID, s.Status)
+		}
+	}
+	// The same update on the next day's run is not applied to today's.
+	if d, _ := departure(st.Stations["san_francisco"], "526"); d.Status == "cancelled" {
+		t.Error("526 cancelled by 154's update")
+	}
+}

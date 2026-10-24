@@ -17,10 +17,12 @@ const (
 	// The departures window per station, around now.
 	WindowBack  = 45 * time.Minute
 	WindowAhead = 4 * time.Hour
-	// A run takes realtime updates from this long before its first departure
-	// until this long after its last arrival.
-	runLeadIn  = 90 * time.Minute
+	// Yesterday's run counts as under way until this long after its last
+	// arrival (expected, when 511 has one).
 	runLeadOut = 60 * time.Minute
+	// Realtime about a trip is applied to the run nearest now, if that run is
+	// within this distance of now.
+	maxRunGap = 6 * time.Hour
 	// A train whose reported position is this close to a station, before its
 	// expected departure, is boarding there.
 	boardingRadiusM = 300
@@ -151,10 +153,50 @@ type stopInfo struct {
 	live           bool // 511 said something about this stop
 }
 
-func (m *merger) active(t *schedule.Train, d time.Time) bool {
-	_, firstDep := m.s.StopTimes(t, 0, d)
-	lastArr, _ := m.s.StopTimes(t, len(t.Stops)-1, d)
-	return !m.in.Now.Before(firstDep.Add(-runLeadIn)) && m.in.Now.Before(lastArr.Add(runLeadOut))
+// rtDay is the service day of the run that realtime about t refers to.
+// 511 sends no start_date, and runs of one trip are a day apart, so it is the
+// run nearest now: a train hours late, or cancelled hours ahead, still
+// matches. A start_date in the feed, when present, wins.
+func (m *merger) rtDay(t *schedule.Train) (time.Time, bool) {
+	if tu := m.tu[t.TripID]; tu != nil && tu.GetTrip().GetStartDate() != "" {
+		if d, err := time.ParseInLocation("20060102", tu.GetTrip().GetStartDate(), m.s.Location); err == nil {
+			return d, m.s.RunsOn(t, d)
+		}
+	}
+	var best time.Time
+	bestGap := time.Duration(math.MaxInt64)
+	for _, d := range []time.Time{m.today.AddDate(0, 0, -1), m.today, m.today.AddDate(0, 0, 1)} {
+		if !m.s.RunsOn(t, d) {
+			continue
+		}
+		_, first := m.s.StopTimes(t, 0, d)
+		last, _ := m.s.StopTimes(t, len(t.Stops)-1, d)
+		var gap time.Duration
+		switch {
+		case m.in.Now.Before(first):
+			gap = first.Sub(m.in.Now)
+		case m.in.Now.After(last):
+			gap = m.in.Now.Sub(last)
+		}
+		if gap < bestGap {
+			best, bestGap = d, gap
+		}
+	}
+	return best, bestGap <= maxRunGap
+}
+
+// lastAt is when the run reaches its terminus, expected if 511 says.
+func (r *run) lastAt() time.Time {
+	s := r.stops[len(r.stops)-1]
+	if s.expected != nil {
+		return *s.expected
+	}
+	return s.arrive
+}
+
+// underway: the run has started (or is about to) and has not long finished.
+func (m *merger) underway(r *run) bool {
+	return !m.in.Now.Before(r.stops[0].depart.Add(-time.Hour)) && m.in.Now.Before(r.lastAt().Add(runLeadOut))
 }
 
 func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
@@ -162,7 +204,7 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 	for i := range t.Stops {
 		r.stops[i].arrive, r.stops[i].depart = m.s.StopTimes(t, i, d)
 	}
-	if !m.active(t, d) {
+	if rd, ok := m.rtDay(t); !ok || !rd.Equal(d) {
 		return r
 	}
 	r.vp = m.vp[t.TripID]
@@ -349,7 +391,7 @@ func (m *merger) departureStatus(r *run, i int) string {
 func (m *merger) runFor(t *schedule.Train, runs []*run) (*run, bool) {
 	y := m.today.AddDate(0, 0, -1)
 	for _, r := range runs {
-		if r.train == t && r.day.Equal(y) && m.active(t, y) {
+		if r.train == t && r.day.Equal(y) && m.underway(r) {
 			return r, true
 		}
 	}
@@ -383,7 +425,7 @@ func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Head
 		return v
 	}
 	v.ServiceDate = r.day.Format("2006-01-02")
-	v.RunsToday = today || m.active(t, r.day)
+	v.RunsToday = today || (r.day.Before(m.today) && m.underway(r))
 	for i, s := range r.stops {
 		ts := TripStop{
 			StationID:    t.Stops[i].StationID,
@@ -399,6 +441,8 @@ func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Head
 		switch st := m.departureStatus(r, i); {
 		case s.skipped:
 			ts.Status = "skipped"
+		case r.cancelled:
+			ts.Status = "cancelled"
 		case st == "departed":
 			ts.Status = "departed"
 		default:

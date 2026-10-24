@@ -82,7 +82,7 @@ Station view:
 
 `departures` covers 45 minutes back to 4 hours ahead, without a terminus's arrivals. `status` is `scheduled | boarding | departed | cancelled`. `expectedAt` and `delayMinutes` are present only when 511 says something about the train. Departure fields follow `Departure` in `docs/data.md`, plus `direction`, `destination`, `scheduledAt` and `expectedAt`. There is no `track`: GTFS-RT doesn't carry it.
 
-Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
+Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
 
 `position` is `VehiclePosition` from `docs/data.md`: `train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance`. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point.
 
@@ -130,7 +130,7 @@ The service reads the compact JSON that `packages/data` generates (`generated/ca
 
 ## Observability
 
-Traces go from poll to send. Each poll is a root span `poll` with children `fetch <feed>`, `merge` and `publish`. Every `sse.send` that delivers one of its events is a child of `publish`.
+Traces go from poll to send. Each poll is a root span `poll` with children `fetch <feed>`, `validate <feed>`, `merge` and `publish`. Every `sse.send` that delivers one of its events is a child of `publish`.
 
 Metrics:
 

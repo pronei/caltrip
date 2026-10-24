@@ -90,7 +90,7 @@ type TripStop struct {
 	ScheduledAt  time.Time  `json:"scheduledAt"`
 	ExpectedAt   *time.Time `json:"expectedAt,omitempty"`
 	DelayMinutes *int       `json:"delayMinutes,omitempty"`
-	Status       string     `json:"status"` // upcoming | departed | skipped
+	Status       string     `json:"status"` // upcoming | departed | skipped | cancelled
 	Provenance   Provenance `json:"provenance"`
 }
 
