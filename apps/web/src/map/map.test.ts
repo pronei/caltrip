@@ -51,9 +51,9 @@ describe("tiers", () => {
 
   it("shows 10 km at the Line tier and 500 m at the Area tier", () => {
     const area = areaCamera("san-jose-diridon");
-    expect(scaleBar("area", area)).toEqual({ label: "500 m", width: Math.round(500 / metersPerPixel(area.center[1], area.zoom)) });
-    expect(scaleBar("area", area)!.width).toBeGreaterThan(80);
-    expect(scaleBar("line", lineCamera(corridor.line, phone.w, phone.h, phone.pad, PORTRAIT_BEARING))!.label).toBe("10 km");
+    expect(scaleBar("area", area)).toEqual({ meters: 500, pixels: Math.round(500 / metersPerPixel(area.center[1], area.zoom)) });
+    expect(scaleBar("area", area)!.pixels).toBeGreaterThan(80);
+    expect(scaleBar("line", lineCamera(corridor.line, phone.w, phone.h, phone.pad, PORTRAIT_BEARING))!.meters).toBe(10_000);
     expect(scaleBar("station", area)).toBeNull();
   });
 

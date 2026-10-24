@@ -12,7 +12,7 @@
   background: var(--ct-surface); box-shadow: var(--ct-shadow-float); opacity: 0; transform: scale(0.96);
   transition: opacity var(--ct-dur-roll) var(--ct-ease-roll), transform var(--ct-dur-roll) var(--ct-ease-roll);
 }
-.item[aria-current="page"] { color: var(--ct-ink); }
+.item[aria-current="page"] { color: var(--ct-ink); font-weight: 800; }
 .item[aria-current="page"]::before { opacity: 1; transform: none; }
 .item:not([aria-current]):hover { color: var(--ct-ink); }
 @media (prefers-reduced-motion: reduce) { .item::before { transition: none; } }

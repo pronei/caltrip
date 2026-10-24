@@ -4,7 +4,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { connectionsAt, station, stations } from "./data";
 import { departuresAt, minutesUntil } from "./data/board";
 import { CONNECTION_TIMES, NOTICES, PLANS, TRACKS } from "./data/scenario";
-import { chipService, SERVICE_NAME, type Connection, type VehiclePosition } from "./data/types";
+import { chipService, type Connection, type VehiclePosition } from "./data/types";
 import { describeTrain, trainsNear } from "./describe";
 import { cx, formatClock, hhmmOf } from "./format";
 import s from "./LiveMap.module.css";
@@ -156,7 +156,6 @@ export function AreaSheet({ stationId, positions, openCard, onToggleCard, go }: 
               return (
                 <li key={key}>
                   <ConnectionCardStub
-                    id={`card-${key}`}
                     agency={c.abbr}
                     name={c.name}
                     summary={c.summary}
@@ -246,18 +245,17 @@ export function stationPlan(stationId: string, positions: VehiclePosition[]): Pl
       : !p.boarding && p.between[0] === stationId && p.fraction <= 0.2 ? "departed"
       : null;
     if (!status) return [];
-    // Without published track numbers, a station's tracks are its two directions; Diridon's come from the fixture.
-    const track = plan ? Number(TRACKS[stationId]?.[p.train]?.track) : p.direction === "nb" ? 2 : 1;
+    // Diridon's tracks come from the fixture; elsewhere a train's track is its direction's.
+    const track = plan ? Number(TRACKS[stationId]?.[p.train]?.track) : p.direction === "nb" ? 1 : 2;
     if (!track) return [];
-    return [{ number: p.train, service: chipService(p.service), serviceName: SERVICE_NAME[p.service], track, status, direction: p.direction } as const];
+    return [{ number: p.train, service: chipService(p.service), track, status, direction: p.direction } as const];
   });
   if (plan) return { station: st?.name ?? stationId, ...plan, trains };
   return {
     station: st?.name ?? stationId,
     tracks: 2,
-    trackLabels: { 2: "Northbound", 1: "Southbound" },
-    platforms: [{ kind: "side", beside: [2] }, { kind: "side", beside: [1] }],
+    trackLabels: { 1: "Northbound", 2: "Southbound" },
+    platforms: [{ after: 0, label: "Northbound platform" }, { after: 2, label: "Southbound platform" }],
     trains,
   };
 }
-

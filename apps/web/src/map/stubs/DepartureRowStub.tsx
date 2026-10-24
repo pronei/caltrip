@@ -1,6 +1,5 @@
 // Stub of the kit's DepartureRow, with the TimeDisplay, DelayTag and TrackPill it is made of (docs/kit.md › Trains
-// and time), until that group merges; then import them from "@caltrip/ui". Adds `destination` and `minutesUntil`,
-// which the kit's anatomy shows but its props do not name yet.
+// and time; thread/kit has the same props), until the kit merges; then import them from "@caltrip/ui".
 import { TrainChip } from "@caltrip/ui";
 import type { Service } from "../data/types";
 import { cx, splitClock } from "../format";
@@ -32,12 +31,12 @@ export function TimeDisplayStub({ time, muted }: { time: string; muted?: boolean
   );
 }
 
-export function TrackPillStub({ track, changedFrom }: { track?: string; changedFrom?: string }) {
-  if (!track) return null;
+export function TrackPillStub({ track, changed }: { track?: string | number; changed?: { from: string | number } }) {
+  if (track === undefined || track === "") return null;
   return (
-    <span className={cx(s.track, changedFrom && s.changed)}>
+    <span className={cx(s.track, changed && s.changed)}>
       Trk {track}
-      {changedFrom ? <span className="ct-sr">, moved from track {changedFrom}</span> : null}
+      {changed ? <span className="ct-sr">, moved from track {changed.from}</span> : null}
     </span>
   );
 }
@@ -61,7 +60,7 @@ export function DepartureRowStub(p: DepartureRowStubProps) {
         <span className={s.line}>
           <TimeDisplayStub time={p.departs} muted={p.departed} />
           <DelayTagStub minutes={p.delayMinutes} />
-          <TrackPillStub track={p.track} changedFrom={p.trackChangedFrom} />
+          <TrackPillStub track={p.track} changed={p.trackChangedFrom ? { from: p.trackChangedFrom } : undefined} />
         </span>
         {p.destination ? <span className={s.destination}>to {p.destination}</span> : null}
       </span>

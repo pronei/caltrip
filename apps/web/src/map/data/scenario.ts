@@ -53,19 +53,21 @@ export const CONNECTION_TIMES: Record<string, Partial<Connection>[]> = {
 };
 
 /**
- * Platform plans for the Station tier. Every station gets one track per direction, as GTFS models them (a
- * northbound and a southbound platform). San Jose Diridon's plan is the fixture's and is illustrative: four tracks
- * on two island platforms, the one at tracks 1–2 closed for construction (which is why 153 moved from track 2 to 4),
- * the tunnel to the platforms, the depot, the plaza and the VTA light rail stop.
+ * Platform plans for the Station tier, in the kit PlatformPlan's terms (tracks numbered from the top). Stations
+ * without one get a platform per direction, as the timetable lists them (sheets.tsx). San Jose Diridon's is the
+ * fixture's and is illustrative: four tracks on two islands, the one at tracks 1–2 closed for construction (which is
+ * why 153 moved from track 2 to 4), the tunnel to the platforms, and the depot, plaza and VTA stop beyond track 1.
  */
-export const PLANS: Record<string, { tracks: number; platforms: { kind: "side" | "island"; beside: number[] }[]; closed?: number[]; landmarks?: { below?: string[]; belowRight?: string; tunnel?: boolean } }> = {
+export const PLANS: Record<string, { tracks: number; platforms: { after: number; label?: string }[]; closed?: number[]; landmarks?: { label: string; side: "top" | "bottom"; at: number }[]; tunnelAt?: number }> = {
   "san-jose-diridon": {
     tracks: 4,
-    platforms: [
-      { kind: "island", beside: [1, 2] },
-      { kind: "island", beside: [3, 4] },
+    platforms: [{ after: 1 }, { after: 3 }],
+    closed: [0],
+    landmarks: [
+      { label: "Depot", side: "top", at: 0.3 },
+      { label: "Plaza", side: "top", at: 0.52 },
+      { label: "VTA light rail", side: "top", at: 0.9 },
     ],
-    closed: [1, 2],
-    landmarks: { below: ["Depot", "Plaza"], belowRight: "VTA light rail", tunnel: true },
+    tunnelAt: 0.4,
   },
 };

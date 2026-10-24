@@ -2,7 +2,7 @@
 // and Station tiers, with the sheet below it on phones and beside it on wide screens. It renders completely on the
 // server from fixtures (sheet, station list, the line as SVG); MapLibre loads only after hydration, from here.
 import { TrainChip } from "@caltrip/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { LiveMapController, MapView } from "../map/controller";
 import { station, stations } from "../map/data";
 import { positionsAt, replayFeed } from "../map/data/replay";
@@ -93,6 +93,14 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
       else if (v.tier === "area") go("station", v.stationId);
     } else if (v.tier === "station") go("area", v.stationId);
     else if (v.tier === "area") go("line");
+  }, [go]);
+
+  const onTierLink = useCallback((e: MouseEvent) => {
+    const a = (e.target as Element).closest("a");
+    const to = a ? parseTierPath(new URL(a.href).pathname) : null;
+    if (!to || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    go(to.tier, to.stationId);
   }, [go]);
 
   const measurePadding = useCallback((): Padding => {
@@ -266,19 +274,17 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
           <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
-        <SegmentedControlStub
-          className={s.zoom}
-          label="Map zoom"
-          active={view.tier}
-          items={TIERS.map((t) => ({ id: t, label: TIER_LABEL[t], href: tierPath(t, sid) }))}
-          onNavigate={(id, e) => {
-            e.preventDefault();
-            go(id as Tier, sid);
-          }}
-        />
+        {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
+        <div className={s.zoom} onClickCapture={onTierLink}>
+          <SegmentedControlStub
+            label="Map zoom"
+            active={TIERS.indexOf(view.tier)}
+            items={TIERS.map((t) => ({ label: TIER_LABEL[t], href: tierPath(t, sid) }))}
+          />
+        </div>
       </header>
 
-      {scale ? <ScaleBarStub className={cx(s.floating, s.scale)} label={scale.label} width={scale.width} /> : null}
+      {scale ? <ScaleBarStub className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
       {camera && view.tier === "line" ? (
         <CompassStub className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
       ) : null}

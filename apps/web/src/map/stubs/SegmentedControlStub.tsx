@@ -1,35 +1,25 @@
-// Stub of the kit's SegmentedControl (docs/kit.md › Navigation and controls), links mode, until the kit's Navigation
-// group merges; then import { SegmentedControl } from "@caltrip/ui" instead.
-import type { MouseEvent } from "react";
+// Stub of the kit's SegmentedControl in links mode (docs/kit.md › Navigation and controls; thread/kit has the same
+// props) until the kit merges; then import { SegmentedControl } from "@caltrip/ui". Plain links: the page decides
+// whether a click navigates or acts in place.
 import { cx } from "../format";
 import s from "./SegmentedControlStub.module.css";
 
 export type SegmentedControlStubProps = {
-  /** Accessible name of the control, e.g. "Map zoom". */
+  /** Names the group for assistive tech, e.g. "Map tier". */
   label: string;
-  items: { id: string; label: string; href: string }[];
-  /** id of the current item; it gets aria-current="page". */
-  active: string;
-  /** Called on a plain left click, so the page can act in place (the map snaps) instead of navigating. */
-  onNavigate?: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  items: { label: string; href: string }[];
+  /** Index of the current page's item; it gets aria-current="page". */
+  active: number;
   className?: string;
 };
 
-export function SegmentedControlStub({ label, items, active, onNavigate, className }: SegmentedControlStubProps) {
+export function SegmentedControlStub({ label, items, active, className }: SegmentedControlStubProps) {
   return (
     <nav aria-label={label} className={cx(s.root, className)}>
       <ul className={s.track}>
-        {items.map((item) => (
-          <li key={item.id} className={s.cell}>
-            <a
-              href={item.href}
-              className={s.item}
-              aria-current={item.id === active ? "page" : undefined}
-              onClick={(e) => {
-                if (!onNavigate || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                onNavigate(item.id, e);
-              }}
-            >
+        {items.map((item, i) => (
+          <li key={item.href} className={s.cell}>
+            <a href={item.href} className={s.item} aria-current={i === active ? "page" : undefined}>
               {item.label}
             </a>
           </li>

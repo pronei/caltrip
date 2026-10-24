@@ -92,12 +92,9 @@ export function areaCamera(stationId: string, width?: number, height?: number, p
   return { center: s.at, zoom, bearing: 0 };
 }
 
-/** The ScaleBar for a tier at a camera: its label and how many pixels that distance spans. */
-export function scaleBar(tier: Tier, camera: Pick<Camera, "center" | "zoom">): { label: string; width: number } | null {
+/** The ScaleBar for a tier at a camera: the distance it stands for and how many pixels that spans. */
+export function scaleBar(tier: Tier, camera: Pick<Camera, "center" | "zoom">): { meters: number; pixels: number } | null {
   if (tier === "station") return null;
-  const metres = SCALE_METRES[tier];
-  return {
-    label: metres >= 1000 ? `${metres / 1000} km` : `${metres} m`,
-    width: Math.round(metres / metersPerPixel(camera.center[1], camera.zoom)),
-  };
+  const meters = SCALE_METRES[tier];
+  return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
 }
