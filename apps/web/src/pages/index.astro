@@ -1,6 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
 import NowCard from "../islands/NowCard";
+import { caltrain } from "@caltrip/data/caltrain";
+import { scenario } from "@caltrip/data/fixtures";
+
+// Built from the fixture scenario (2026-10-22, 5:57 PM) until services/live streams real data.
+const { from, to } = scenario.savedTrip;
+const [next] = caltrain.departures(from, to, scenario.now, { realtime: scenario.realtime, limit: 1 });
+if (!next) throw new Error(`No train from ${from} to ${to} after ${scenario.now}`);
 ---
 <Base title="Caltrip · Now">
   <main class="page">
@@ -11,7 +18,7 @@ import NowCard from "../islands/NowCard";
       </a>
       <span class="ct-text-small unofficial">Unofficial · not affiliated with Caltrain</span>
     </header>
-    <NowCard client:load />
+    <NowCard client:load fromName={caltrain.station(from)!.name} toName={caltrain.station(to)!.name} departure={next} />
     <p class="ct-text-small note">Skeleton. Screens arrive as the kit in <code>packages/ui</code> grows; every time shown will come from the published schedule or the live feed.</p>
   </main>
 </Base>
