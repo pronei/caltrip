@@ -1,0 +1,10 @@
+---
+import MapPage from "../../../map/MapPage.astro";
+import { stations } from "../../../map/data";
+
+export function getStaticPaths() {
+  return stations.map((s) => ({ params: { station: s.id } }));
+}
+const { station } = Astro.params;
+---
+<MapPage tier="station" stationId={station} />

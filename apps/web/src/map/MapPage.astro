@@ -1,0 +1,25 @@
+---
+// The page around the live map island, shared by /map, /map/[station] and /map/[station]/platforms.
+import Base from "../layouts/Base.astro";
+import LiveMap, { mapTitle } from "../islands/LiveMap";
+import { station } from "./data";
+import type { Tier } from "./tiers";
+
+interface Props {
+  tier: Tier;
+  stationId?: string;
+}
+const { tier, stationId } = Astro.props;
+// Production tiles live on Cloudflare R2 (PMTILES_URL); without it, the committed z7–10 dev fixture.
+const tiles = import.meta.env.PMTILES_URL || "/map/dev.pmtiles";
+const name = stationId ? station(stationId)?.name : undefined;
+const description =
+  tier === "line"
+    ? "Every Caltrain train on the line, San Francisco to Gilroy, on a live map. Unofficial."
+    : tier === "area"
+      ? `Trains and connecting transit around ${name} station on a live map. Unofficial.`
+      : `Platforms and departures at ${name} station. Unofficial.`;
+---
+<Base title={mapTitle(tier, stationId)} description={description}>
+  <LiveMap client:visible tier={tier} stationId={stationId} tiles={tiles} />
+</Base>

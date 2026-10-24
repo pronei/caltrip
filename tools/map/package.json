@@ -1,0 +1,20 @@
+{
+  "name": "@caltrip/map-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds the live map's static assets: corridor tiles (PMTiles), Archivo glyphs (PBF), and line, station, timetable and connection data from GTFS.",
+  "scripts": {
+    "tiles": "node build-tiles.mjs",
+    "tiles:dev": "node build-tiles.mjs --dev",
+    "glyphs": "node build-glyphs.mjs",
+    "corridor": "node build-corridor.mjs",
+    "connections": "node build-connections.mjs",
+    "check": "node check-assets.mjs"
+  },
+  "dependencies": {
+    "fontnik": "^0.7.7",
+    "pbf": "^5.1.2",
+    "pmtiles": "^4.5.0"
+  }
+}

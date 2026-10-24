@@ -1,0 +1,52 @@
+// Checks the map assets committed to apps/web against docs/map.md, without the network: CI runs it in `pnpm check`.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { openArchive } from "./lib/archive.mjs";
+import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP } from "./lib/paths.mjs";
+
+const problems = [];
+const expect = (ok, message) => ok || problems.push(message);
+const json = (file) => JSON.parse(readFileSync(file, "utf8"));
+
+// Tiles: the dev fixture is z7–10, the corridor's bbox, water and roads only, ≤ 2 MB.
+const tiles = join(PUBLIC_MAP, "dev.pmtiles");
+expect(existsSync(tiles), "apps/web/public/map/dev.pmtiles is missing (pnpm --filter @caltrip/map-tools tiles:dev)");
+if (existsSync(tiles)) {
+  const size = statSync(tiles).size;
+  expect(size <= DEV_TILES_MAX_BYTES, `dev.pmtiles is ${(size / 1024 / 1024).toFixed(2)} MB, over the 2 MB budget`);
+  const { archive, close } = await openArchive(tiles);
+  const h = await archive.getHeader();
+  const meta = await archive.getMetadata();
+  await close();
+  expect(h.minZoom === 7 && h.maxZoom === 10, `dev.pmtiles covers z${h.minZoom}–${h.maxZoom}, not z7–10`);
+  const bounds = [h.minLon, h.minLat, h.maxLon, h.maxLat];
+  expect(bounds.every((v, i) => Math.abs(v - BBOX[i]) < 1e-6), `dev.pmtiles bounds ${bounds.join(",")} are not the corridor ${BBOX.join(",")}`);
+  const layers = (meta.vector_layers ?? []).map((l) => l.id).sort();
+  expect(JSON.stringify(layers) === JSON.stringify(["roads", "water"]), `dev.pmtiles has layers ${layers.join(", ")}; the style draws only roads and water`);
+}
+
+// Glyphs: every stack the style names, with Basic Latin and General Punctuation, and the font's licence beside them.
+for (const stack of FONT_STACKS) {
+  for (const range of ["0-255", "8192-8447"]) expect(existsSync(join(PUBLIC_MAP, "fonts", stack, `${range}.pbf`)), `glyphs ${stack}/${range}.pbf are missing (pnpm --filter @caltrip/map-tools glyphs)`);
+}
+expect(existsSync(join(PUBLIC_MAP, "fonts", "OFL.txt")), "apps/web/public/map/fonts/OFL.txt is missing: Archivo's licence travels with the glyphs");
+
+// Line, stations, timetable and connections.
+const corridor = json(join(MAP_DATA, "corridor.json"));
+expect(corridor.stations.length === 30, `corridor.json has ${corridor.stations.length} stations, not the 30 with scheduled service`);
+expect(corridor.stations.every((s, i, a) => !i || s.measure > a[i - 1].measure), "corridor.json stations are not in order along the line");
+expect(corridor.line.length > 100, "corridor.json has too few line points");
+const schedule = json(join(MAP_DATA, "schedule.json"));
+expect(schedule.serviceDate === "2026-10-22" && schedule.trips.length > 0, "schedule.json is not the fixture day's timetable");
+expect(schedule.trips.every((t) => t.stops.every((s) => s[0] >= 0 && s[0] < corridor.stations.length)), "schedule.json calls at a station corridor.json does not have");
+const connections = json(join(MAP_DATA, "connections.json"));
+for (const s of corridor.stations) {
+  expect(Array.isArray(connections.stations[s.id]), `connections.json has no entry for ${s.id}`);
+  expect(existsSync(join(PUBLIC_MAP, "connections", `${s.id}.json`)), `public/map/connections/${s.id}.json is missing`);
+}
+
+if (problems.length) {
+  console.error(problems.map((p) => `✗ ${p}`).join("\n"));
+  process.exit(1);
+}
+console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${schedule.trips.length} trips`);
