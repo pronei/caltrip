@@ -1,0 +1,2 @@
+/* Bundled with the components so hidden text stays hidden wherever the bundle runs (previews load only tokens.css + bundle.css). */
+.ct-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

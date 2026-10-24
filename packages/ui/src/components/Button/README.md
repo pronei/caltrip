@@ -1,0 +1,3 @@
+The one action on a screen, in Caltrain red, with quieter outlined and text variants beside it.
+
+Use `primary` once per screen for the thing a rider came to do (Start this trip, Board). `secondary` for the alternative beside it (Remind me), `ghost` for row-level actions. Pass `href` and it renders a real link, so prototypes and screen readers both get navigation; otherwise it is a `<button type="button">`. Minimum height 40px, default 48px; the hit area never drops below the 44px `target` token. Icons are 20px stroke SVGs passed as `icon`; icon-only buttons need `aria-label`. Motion is the Roll easing at 180ms and nothing bounces.

@@ -1,0 +1,15 @@
+<!-- @dsCard group="Actions" height=120 -->
+<div id="root" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:20px;background:var(--ct-canvas)"></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Button } = window.Caltrain;
+  const arrow = h("svg", { viewBox: "0 0 24 24" }, h("path", { d: "M5 12h14M13 6l6 6-6 6" }));
+  window.ReactDOM.createRoot(document.getElementById("root")).render(
+    h(React.Fragment, null,
+      h(Button, { variant: "primary", icon: arrow, iconPosition: "end" }, "Start this trip"),
+      h(Button, { variant: "secondary" }, "Remind me"),
+      h(Button, { variant: "ghost", size: "sm" }, "All trains"),
+      h(Button, { variant: "secondary", size: "sm", href: "#" }, "As a link")
+    )
+  );
+</script>

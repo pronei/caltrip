@@ -1,0 +1,11 @@
+<!-- @dsCard group="Trains" height=72 -->
+<div id="root" style="display:flex;gap:8px;align-items:center;padding:20px;background:var(--ct-surface)"></div>
+<script>
+  const { createElement: h } = window.React;
+  const { ServiceBadge } = window.Caltrain;
+  window.ReactDOM.createRoot(document.getElementById("root")).render(
+    h(React.Fragment, null,
+      h(ServiceBadge, { service: "express" }), h(ServiceBadge, { service: "limited" }), h(ServiceBadge, { service: "local" }), h(ServiceBadge, { service: "local", departed: true })
+    )
+  );
+</script>

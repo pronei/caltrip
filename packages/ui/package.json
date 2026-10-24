@@ -1,0 +1,28 @@
+{
+  "name": "@caltrip/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Caltrip design system: tokens, base styles and React components. Source of truth for the Design System artifact.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens/tokens.css",
+    "./base.css": "./src/base.css",
+    "./tokens.json": "./src/tokens/tokens.json"
+  },
+  "scripts": {
+    "tokens": "node scripts/build-tokens.mjs",
+    "check": "pnpm tokens && tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.9.0"
+  }
+}

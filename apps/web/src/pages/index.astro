@@ -1,0 +1,26 @@
+---
+import Base from "../layouts/Base.astro";
+import NowCard from "../islands/NowCard";
+---
+<Base title="Caltrip · Now">
+  <main class="page">
+    <header class="top">
+      <a href="/" class="brand" aria-label="Caltrip home">
+        <span class="mark" aria-hidden="true"><i></i><i></i></span>
+        <span class="ct-text-title">Caltrip</span>
+      </a>
+      <span class="ct-text-small unofficial">Unofficial · not affiliated with Caltrain</span>
+    </header>
+    <NowCard client:load />
+    <p class="ct-text-small note">Skeleton. Screens arrive as the kit in <code>packages/ui</code> grows; every time shown will come from the published schedule or the live feed.</p>
+  </main>
+</Base>
+
+<style>
+  .page { max-width: 480px; margin: 0 auto; padding: var(--ct-space-4); display: flex; flex-direction: column; gap: var(--ct-space-3); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); }
+  .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ct-ink); text-decoration: none; }
+  .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ct-signal); display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; }
+  .mark i { display: block; height: 2.5px; border-radius: 2px; background: #fff; }
+  .unofficial, .note { color: var(--ct-ink-3); }
+</style>

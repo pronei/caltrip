@@ -1,0 +1,11 @@
+/* Caltrip base: load after tokens.css. Page basics only; components carry their own styles. */
+html { color-scheme: light dark; }
+body {
+  margin: 0;
+  background: var(--ct-canvas);
+  color: var(--ct-ink);
+  font-family: var(--ct-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--ct-link); }
+:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
