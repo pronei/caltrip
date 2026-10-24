@@ -1,0 +1,658 @@
+package merge
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+	"time"
+
+	gtfs "github.com/MobilityData/gtfs-realtime-bindings/golang/gtfs"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/schedule"
+)
+
+func loadSchedule(t *testing.T) *schedule.Schedule {
+	t.Helper()
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// recorded returns the recorded polls in order, each as merge feeds.
+func recorded(t *testing.T) []Input {
+	t.Helper()
+	dirs, err := filepath.Glob("../../testdata/recorded/*")
+	if err != nil || len(dirs) == 0 {
+		t.Fatalf("no recordings: %v", err)
+	}
+	sort.Strings(dirs)
+	var out []Input
+	for _, d := range dirs {
+		in := Input{}
+		for _, k := range feed.Kinds {
+			b, err := os.ReadFile(filepath.Join(d, string(k)+".pb"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := feed.Decode(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &Feed{Msg: m, AsOf: time.Unix(int64(m.GetHeader().GetTimestamp()), 0)}
+			switch k {
+			case feed.TripUpdates:
+				in.Trips = f
+				in.Now = f.AsOf.Add(5 * time.Second)
+			case feed.VehiclePositions:
+				in.Vehicles = f
+			case feed.ServiceAlerts:
+				in.Alerts = f
+			}
+		}
+		out = append(out, in)
+	}
+	return out
+}
+
+func la(t *testing.T, s string) time.Time {
+	t.Helper()
+	loc, _ := time.LoadLocation("America/Los_Angeles")
+	v, err := time.ParseInLocation("2006-01-02 15:04", s, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func departure(v *StationView, train string) (Departure, bool) {
+	for _, d := range v.Departures {
+		if d.Train == train {
+			return d, true
+		}
+	}
+	return Departure{}, false
+}
+
+func stop(v *TripView, station string) TripStop {
+	for _, s := range v.Stops {
+		if s.StationID == station {
+			return s
+		}
+	}
+	return TripStop{}
+}
+
+// The first recording: Friday 2026-10-23 22:46 PT, train 170 southbound
+// between San Bruno and Millbrae.
+func TestRecordedFrame(t *testing.T) {
+	s := loadSchedule(t)
+	in := recorded(t)[0]
+	st := Merge(s, in)
+
+	if st.Stale || st.Source != "511" || st.AsOf == nil || !st.AsOf.Equal(in.Trips.AsOf) {
+		t.Fatalf("header = %+v", st.Header)
+	}
+	trip := st.Trips["170"]
+	if trip.Status != "running" || trip.ServiceDate != "2026-10-23" || !trip.RunsToday {
+		t.Fatalf("170: status %s date %s runsToday %v", trip.Status, trip.ServiceDate, trip.RunsToday)
+	}
+	if got := stop(trip, "san_bruno"); got.Status != "departed" || got.Provenance != FromLive {
+		t.Errorf("170 at San Bruno: %+v", got)
+	}
+	mb := stop(trip, "place_MLBR")
+	if mb.Status != "upcoming" || mb.ExpectedAt == nil || mb.DelayMinutes == nil {
+		t.Fatalf("170 at Millbrae: %+v", mb)
+	}
+	// 511 predicts arrival 22:45:42 against a 22:46 timetable: on time.
+	if *mb.DelayMinutes != 0 {
+		t.Errorf("170 at Millbrae delay = %d, want 0 (arrival compared with timetable)", *mb.DelayMinutes)
+	}
+	if trip.Position == nil || trip.Position.Between != [2]string{"san_bruno", "place_MLBR"} {
+		t.Fatalf("170 position = %+v", trip.Position)
+	}
+	if f := trip.Position.Fraction; f <= 0 || f >= 1 {
+		t.Errorf("fraction %v not inside the segment", f)
+	}
+
+	sf := st.Stations["san_francisco"]
+	d, ok := departure(sf, "172")
+	if !ok || d.Status != "scheduled" || d.Provenance != FromLive || d.Departs != "22:55" || d.Destination != "tamien" {
+		t.Errorf("SF 172 = %+v (found %v)", d, ok)
+	}
+	// Positions are only for trains 511 reports.
+	if len(st.Positions) != len(in.Vehicles.Msg.Entity) {
+		t.Errorf("%d positions for %d vehicles", len(st.Positions), len(in.Vehicles.Msg.Entity))
+	}
+	for _, v := range sf.Departures {
+		if v.ScheduledAt.Before(in.Now.Add(-WindowBack)) || v.ScheduledAt.After(in.Now.Add(WindowAhead)) {
+			if v.ExpectedAt == nil {
+				t.Errorf("departure %s at %s is outside the window", v.Train, v.ScheduledAt)
+			}
+		}
+	}
+}
+
+func TestReplayIsIllustrative(t *testing.T) {
+	s := loadSchedule(t)
+	in := recorded(t)[0]
+	in.Replay = true
+	st := Merge(s, in)
+	if st.Source != "replay" {
+		t.Fatalf("source = %q", st.Source)
+	}
+	if got := stop(st.Trips["170"], "place_MLBR").Provenance; got != FromIllustrative {
+		t.Errorf("replayed stop provenance = %s", got)
+	}
+	if st.Trips["170"].Position.Provenance != FromIllustrative {
+		t.Errorf("replayed position provenance = %s", st.Trips["170"].Position.Provenance)
+	}
+	// Trains 511 says nothing about stay schedule.
+	d, _ := departure(st.Stations["palo_alto"], "166")
+	if d.Provenance != FromSchedule {
+		t.Errorf("166 at Palo Alto provenance = %s, want schedule", d.Provenance)
+	}
+}
+
+func TestStale(t *testing.T) {
+	s := loadSchedule(t)
+	base := recorded(t)[0]
+
+	in := base
+	in.Now = base.Trips.AsOf.Add(StaleAfter + time.Second)
+	if !Merge(s, in).Stale {
+		t.Error("feed older than 90 s is not stale")
+	}
+
+	in = base
+	in.Now = base.Trips.AsOf.Add(StaleAfter - time.Second)
+	if Merge(s, in).Stale {
+		t.Error("feed younger than 90 s is stale")
+	}
+
+	in = base
+	rejected := *base.Vehicles
+	rejected.Rejected = true
+	in.Vehicles = &rejected
+	if !Merge(s, in).Stale {
+		t.Error("last poll rejected but not stale")
+	}
+
+	in = Input{Now: base.Now}
+	st := Merge(s, in)
+	if !st.Stale || st.AsOf != nil {
+		t.Errorf("no feeds yet: header %+v", st.Header)
+	}
+	if d := st.Stations["san_francisco"].Departures; len(d) == 0 || d[0].Provenance != FromSchedule {
+		t.Errorf("no feeds yet: departures should come from the schedule: %+v", d)
+	}
+}
+
+// tripFeed builds a TripUpdates feed in code. Every delay in these tests is
+// invented for the test.
+func tripFeed(at time.Time, updates ...*gtfs.TripUpdate) *Feed {
+	m := &gtfs.FeedMessage{Header: &gtfs.FeedHeader{GtfsRealtimeVersion: proto.String("2.0"), Timestamp: proto.Uint64(uint64(at.Unix()))}}
+	for _, u := range updates {
+		m.Entity = append(m.Entity, &gtfs.FeedEntity{Id: proto.String(u.GetTrip().GetTripId()), TripUpdate: u})
+	}
+	return &Feed{Msg: m, AsOf: at}
+}
+
+func stu(stopID string, at time.Time) *gtfs.TripUpdate_StopTimeUpdate {
+	return &gtfs.TripUpdate_StopTimeUpdate{StopId: proto.String(stopID),
+		Arrival: &gtfs.TripUpdate_StopTimeEvent{Time: proto.Int64(at.Unix())}}
+}
+
+// The design scenario (docs/data.md): Thursday 2026-10-22, 5:57 PM, from San
+// Francisco. 526 leaves 6:20 on time; 154 at 6:25 runs +4 min. The schedule
+// times are the real published ones; the +4 is the scenario's illustrative
+// delay, fed in here as if 511 had reported it.
+func TestScenarioDelay(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 17:57")
+	tu := &gtfs.TripUpdate{
+		Trip: &gtfs.TripDescriptor{TripId: proto.String("154")},
+		StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{
+			stu("70012", la(t, "2026-10-22 18:29")), // San Francisco southbound platform
+			stu("70022", la(t, "2026-10-22 18:34")), // 22nd Street
+		},
+	}
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now.Add(-10*time.Second), tu)})
+	sf := st.Stations["san_francisco"]
+
+	var next []string
+	for _, d := range sf.Departures {
+		if d.Direction == "sb" && d.Status == "scheduled" {
+			next = append(next, d.Train)
+		}
+	}
+	if len(next) < 3 || next[0] != "526" || next[1] != "154" || next[2] != "428" {
+		t.Fatalf("next southbound from SF = %v, want 526, 154, 428 first", next)
+	}
+	d526, _ := departure(sf, "526")
+	if d526.Departs != "18:20" || d526.Provenance != FromSchedule || d526.DelayMinutes != nil {
+		t.Errorf("526 = %+v", d526)
+	}
+	d154, _ := departure(sf, "154")
+	if d154.DelayMinutes == nil || *d154.DelayMinutes != 4 || d154.Provenance != FromLive || d154.Departs != "18:25" {
+		t.Errorf("154 = %+v", d154)
+	}
+	// The delay carries forward to stops 511 did not mention.
+	pa := stop(st.Trips["154"], "palo_alto")
+	if pa.DelayMinutes == nil || *pa.DelayMinutes != 4 {
+		t.Errorf("154 at Palo Alto delay = %v, want the +4 carried from 22nd Street", pa.DelayMinutes)
+	}
+	// "around 7:18 with today's delay" (docs/screens.md)
+	if pa.ExpectedAt == nil || pa.ExpectedAt.Format("15:04") != "19:18" {
+		t.Errorf("154 at Palo Alto expected %v", pa.ExpectedAt)
+	}
+	// Departed trains from the scenario are in the window, by schedule.
+	if d, ok := departure(sf, "152"); !ok || d.Status != "departed" {
+		t.Errorf("152 = %+v (found %v)", d, ok)
+	}
+}
+
+func TestCancelledAndSkipped(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 17:57")
+	cancelled := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("526"),
+		ScheduleRelationship: gtfs.TripDescriptor_CANCELED.Enum()}}
+	skip := stu("70172", la(t, "2026-10-22 19:14")) // 154 skips Palo Alto
+	skip.ScheduleRelationship = gtfs.TripUpdate_StopTimeUpdate_SKIPPED.Enum()
+	skipped := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("154")},
+		StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{stu("70012", la(t, "2026-10-22 18:25")), skip}}
+
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, cancelled, skipped)})
+	if d, _ := departure(st.Stations["san_francisco"], "526"); d.Status != "cancelled" {
+		t.Errorf("526 from SF = %s", d.Status)
+	}
+	if st.Trips["526"].Status != "cancelled" {
+		t.Errorf("trip 526 = %s", st.Trips["526"].Status)
+	}
+	if d, _ := departure(st.Stations["palo_alto"], "154"); d.Status != "cancelled" {
+		t.Errorf("154 at Palo Alto = %s, want cancelled (skipped stop)", d.Status)
+	}
+	if got := stop(st.Trips["154"], "palo_alto").Status; got != "skipped" {
+		t.Errorf("154 stop at Palo Alto = %s", got)
+	}
+	if d, _ := departure(st.Stations["san_francisco"], "154"); d.Status != "scheduled" {
+		t.Errorf("154 from SF = %s", d.Status)
+	}
+}
+
+func TestBoarding(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 18:19")
+	tu := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("526")},
+		StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{stu("70012", la(t, "2026-10-22 18:20"))}}
+	sf, _ := s.Station("san_francisco")
+	vp := &gtfs.FeedMessage{Header: &gtfs.FeedHeader{GtfsRealtimeVersion: proto.String("2.0"), Timestamp: proto.Uint64(uint64(now.Unix()))},
+		Entity: []*gtfs.FeedEntity{{Id: proto.String("526"), Vehicle: &gtfs.VehiclePosition{
+			Trip:     &gtfs.TripDescriptor{TripId: proto.String("526")},
+			Position: &gtfs.Position{Latitude: proto.Float32(float32(sf.Lat)), Longitude: proto.Float32(float32(sf.Lon))},
+		}}}}
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, tu), Vehicles: &Feed{Msg: vp, AsOf: now}})
+	if d, _ := departure(st.Stations["san_francisco"], "526"); d.Status != "boarding" {
+		t.Errorf("526 at SF with the train on the platform = %s", d.Status)
+	}
+	if p := st.Trips["526"].Position; p == nil || p.Between != [2]string{"san_francisco", "22nd_street"} || p.Fraction != 0 {
+		t.Errorf("526 position = %+v", p)
+	}
+}
+
+func TestTripNotRunningToday(t *testing.T) {
+	s := loadSchedule(t)
+	// 526 is a weekday train; on Saturday the trip view shows Monday's run.
+	st := Merge(s, Input{Now: la(t, "2026-10-24 12:00")})
+	v := st.Trips["526"]
+	if v.RunsToday || v.ServiceDate != "2026-10-26" || v.Status != "scheduled" {
+		t.Errorf("526 on Saturday: runsToday %v date %s status %s", v.RunsToday, v.ServiceDate, v.Status)
+	}
+	if len(st.Stations["san_francisco"].Departures) == 0 {
+		t.Error("no weekend departures from SF")
+	}
+	for _, d := range st.Stations["san_francisco"].Departures {
+		if d.Service != "weekend" && d.Service != "south-county" {
+			// South County never reaches SF; anything else would be a weekday train on a Saturday.
+			t.Errorf("weekday train %s (%s) listed on a Saturday", d.Train, d.Service)
+		}
+	}
+}
+
+func alertFeed(at time.Time, alerts map[string]*gtfs.Alert) *Feed {
+	m := &gtfs.FeedMessage{Header: &gtfs.FeedHeader{GtfsRealtimeVersion: proto.String("2.0"), Timestamp: proto.Uint64(uint64(at.Unix()))}}
+	ids := make([]string, 0, len(alerts))
+	for id := range alerts {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		m.Entity = append(m.Entity, &gtfs.FeedEntity{Id: proto.String(id), Alert: alerts[id]})
+	}
+	return &Feed{Msg: m, AsOf: at}
+}
+
+func text(s string) *gtfs.TranslatedString {
+	return &gtfs.TranslatedString{Translation: []*gtfs.TranslatedString_Translation{{Text: proto.String(s), Language: proto.String("en")}}}
+}
+
+func period(start, end time.Time) *gtfs.TimeRange {
+	r := &gtfs.TimeRange{}
+	if !start.IsZero() {
+		r.Start = proto.Uint64(uint64(start.Unix()))
+	}
+	if !end.IsZero() {
+		r.End = proto.Uint64(uint64(end.Unix()))
+	}
+	return r
+}
+
+// Alert text here is made up for the test; targeting is what is checked.
+func TestAlerts(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 17:57")
+	f := alertFeed(now, map[string]*gtfs.Alert{
+		"delay-154": {
+			HeaderText:     text("Train 154 delayed"),
+			Effect:         gtfs.Alert_SIGNIFICANT_DELAYS.Enum(),
+			SeverityLevel:  gtfs.Alert_WARNING.Enum(),
+			InformedEntity: []*gtfs.EntitySelector{{Trip: &gtfs.TripDescriptor{TripId: proto.String("154")}}},
+		},
+		"diridon": {
+			HeaderText:     text("Construction at San Jose Diridon"),
+			ActivePeriod:   []*gtfs.TimeRange{period(la(t, "2026-10-01 00:00"), la(t, "2026-12-31 23:59"))},
+			InformedEntity: []*gtfs.EntitySelector{{StopId: proto.String("70261")}},
+		},
+		"later": {
+			HeaderText:     text("Planned change"),
+			ActivePeriod:   []*gtfs.TimeRange{period(la(t, "2027-01-01 00:00"), time.Time{})},
+			InformedEntity: []*gtfs.EntitySelector{{AgencyId: proto.String("CT")}},
+		},
+		"over": {
+			HeaderText:     text("Yesterday's problem"),
+			ActivePeriod:   []*gtfs.TimeRange{period(la(t, "2026-10-21 08:00"), la(t, "2026-10-21 09:00"))},
+			InformedEntity: []*gtfs.EntitySelector{{RouteId: proto.String("Express")}},
+		},
+	})
+	st := Merge(s, Input{Now: now, Alerts: f})
+
+	byID := map[string]Alert{}
+	for _, a := range st.Alerts {
+		byID[a.ID] = a
+	}
+	if _, ok := byID["over"]; ok {
+		t.Error("ended alert kept")
+	}
+	if a := byID["delay-154"]; a.Severity != "minor" || a.Effect != "significant-delays" || len(a.Affects.TrainNumbers) != 1 || a.Affects.TrainNumbers[0] != "154" {
+		t.Errorf("delay-154 = %+v", a)
+	}
+	if a := byID["diridon"]; a.Severity != "info" || len(a.Affects.StationIDs) != 1 || a.Affects.StationIDs[0] != "sj_diridon" || a.EndsAt == nil {
+		t.Errorf("diridon = %+v", a)
+	}
+	if a := byID["later"]; a.Severity != "planned" || !a.Affects.AgencyWide {
+		t.Errorf("later = %+v", a)
+	}
+
+	ids := func(as []Alert) map[string]bool {
+		m := map[string]bool{}
+		for _, a := range as {
+			m[a.ID] = true
+		}
+		return m
+	}
+	sf := ids(st.Stations["san_francisco"].Alerts)
+	if !sf["delay-154"] || sf["diridon"] || !sf["later"] {
+		t.Errorf("SF alerts = %v: want the 154 delay (154 departs SF) and the agency-wide one, not Diridon", sf)
+	}
+	if t526 := ids(st.Trips["526"].Alerts); !t526["diridon"] || t526["delay-154"] {
+		t.Errorf("526 alerts = %v: 526 ends at Diridon; 154's delay is not its", t526)
+	}
+}
+
+// Applying each patch to the previous snapshot must give the next snapshot,
+// across every recorded poll and a refresh between them.
+func TestPatchesReproduceSnapshots(t *testing.T) {
+	s := loadSchedule(t)
+	frames := recorded(t)
+	var inputs []Input
+	for _, f := range frames {
+		inputs = append(inputs, f)
+		later := f
+		later.Now = f.Now.Add(40 * time.Second)
+		inputs = append(inputs, later)
+	}
+	var prev *State
+	patches, freshness := 0, 0
+	for _, in := range inputs {
+		next := Merge(s, in)
+		for id, v := range next.Stations {
+			var old *StationView
+			if prev != nil {
+				old = prev.Stations[id]
+			}
+			ev, ok := DiffStation(old, v)
+			if !ok {
+				if !jsonEqual(t, old, v) {
+					t.Fatalf("station %s changed but no event", id)
+				}
+				continue
+			}
+			got := applyStation(t, old, ev)
+			if !jsonEqual(t, got, v) {
+				t.Fatalf("station %s: patch did not reproduce snapshot\n got %s\nwant %s", id, mustJSON(got), mustJSON(v))
+			}
+			switch ev.Type {
+			case EventPatch:
+				patches++
+			case EventFreshness:
+				freshness++
+			}
+		}
+		for n, v := range next.Trips {
+			var old *TripView
+			if prev != nil {
+				old = prev.Trips[n]
+			}
+			ev, ok := DiffTrip(old, v)
+			if !ok {
+				continue
+			}
+			got := applyTrip(t, old, ev)
+			if !jsonEqual(t, got, v) {
+				t.Fatalf("trip %s: patch did not reproduce snapshot\n got %s\nwant %s", n, mustJSON(got), mustJSON(v))
+			}
+		}
+		prev = next
+	}
+	if patches == 0 || freshness == 0 {
+		t.Errorf("expected both patches and freshness-only events, got %d and %d", patches, freshness)
+	}
+}
+
+func TestNoEventWhenNothingChanged(t *testing.T) {
+	s := loadSchedule(t)
+	in := recorded(t)[0]
+	a, b := Merge(s, in), Merge(s, in)
+	if _, ok := DiffStation(a.Stations["palo_alto"], b.Stations["palo_alto"]); ok {
+		t.Error("identical station views produced an event")
+	}
+	if _, ok := DiffTrip(a.Trips["170"], b.Trips["170"]); ok {
+		t.Error("identical trip views produced an event")
+	}
+}
+
+func jsonEqual(t *testing.T, a, b any) bool {
+	t.Helper()
+	return string(mustJSON(a)) == string(mustJSON(b))
+}
+
+func roundTrip[T any](t *testing.T, v any) T {
+	t.Helper()
+	var out T
+	if err := json.Unmarshal(mustJSON(v), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// applyStation is what a client does with an event.
+func applyStation(t *testing.T, old *StationView, ev Event) *StationView {
+	switch ev.Type {
+	case EventSnapshot:
+		v := roundTrip[StationView](t, ev.Data)
+		return &v
+	case EventFreshness:
+		v := roundTrip[StationView](t, old)
+		v.Header = roundTrip[Header](t, ev.Data)
+		return &v
+	}
+	p := roundTrip[StationPatch](t, ev.Data)
+	v := roundTrip[StationView](t, old)
+	v.Header = p.Header
+	if p.Departures != nil {
+		v.Departures = applyChanges(v.Departures, p.Departures, func(d Departure) string { return d.Train })
+		sort.SliceStable(v.Departures, func(i, j int) bool {
+			a, b := v.Departures[i], v.Departures[j]
+			if !a.ScheduledAt.Equal(b.ScheduledAt) {
+				return a.ScheduledAt.Before(b.ScheduledAt)
+			}
+			return trainLess(a.Train, b.Train)
+		})
+	}
+	if p.Alerts != nil {
+		v.Alerts = applyChanges(v.Alerts, p.Alerts, func(a Alert) string { return a.ID })
+		sort.Slice(v.Alerts, func(i, j int) bool { return v.Alerts[i].ID < v.Alerts[j].ID })
+	}
+	return &v
+}
+
+func applyTrip(t *testing.T, old *TripView, ev Event) *TripView {
+	switch ev.Type {
+	case EventSnapshot:
+		v := roundTrip[TripView](t, ev.Data)
+		return &v
+	case EventFreshness:
+		v := roundTrip[TripView](t, old)
+		v.Header = roundTrip[Header](t, ev.Data)
+		return &v
+	}
+	p := roundTrip[TripPatch](t, ev.Data)
+	v := roundTrip[TripView](t, old)
+	v.Header = p.Header
+	if p.Status != "" {
+		v.Status = p.Status
+	}
+	if p.Stops != nil {
+		// Stops keep their order; patches replace in place.
+		for _, u := range p.Stops.Upsert {
+			for i := range v.Stops {
+				if v.Stops[i].StationID == u.StationID {
+					v.Stops[i] = u
+				}
+			}
+		}
+	}
+	if p.Position != nil {
+		v.Position = nil
+		if string(p.Position) != "null" {
+			if err := json.Unmarshal(p.Position, &v.Position); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if p.Alerts != nil {
+		v.Alerts = applyChanges(v.Alerts, p.Alerts, func(a Alert) string { return a.ID })
+		sort.Slice(v.Alerts, func(i, j int) bool { return v.Alerts[i].ID < v.Alerts[j].ID })
+	}
+	return &v
+}
+
+func applyChanges[T any](items []T, c *Changes[T], key func(T) string) []T {
+	gone := map[string]bool{}
+	for _, k := range c.Remove {
+		gone[k] = true
+	}
+	up := map[string]T{}
+	for _, u := range c.Upsert {
+		up[key(u)] = u
+	}
+	out := []T{}
+	for _, x := range items {
+		k := key(x)
+		if gone[k] {
+			continue
+		}
+		if u, ok := up[k]; ok {
+			x = u
+			delete(up, k)
+		}
+		out = append(out, x)
+	}
+	for _, u := range c.Upsert {
+		if _, ok := up[key(u)]; ok {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// A train far behind schedule keeps its realtime past the scheduled end of
+// its run. The 90 minutes are invented for the test.
+func TestVeryLateTrain(t *testing.T) {
+	s := loadSchedule(t)
+	tr, _ := s.TrainByNumber("154")
+	n := len(tr.Stops)
+	day := la(t, "2026-10-22 00:00")
+	var updates []*gtfs.TripUpdate_StopTimeUpdate
+	for i := n - 3; i < n; i++ {
+		arr, _ := s.StopTimes(tr, i, day)
+		st, _ := s.Station(tr.Stops[i].StationID)
+		updates = append(updates, stu(st.Platforms[1], arr.Add(90*time.Minute))) // southbound platform
+	}
+	lastArr, _ := s.StopTimes(tr, n-1, day)
+	now := lastArr.Add(61 * time.Minute)
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, &gtfs.TripUpdate{
+		Trip: &gtfs.TripDescriptor{TripId: proto.String("154")}, StopTimeUpdate: updates})})
+
+	v := st.Trips["154"]
+	if v.Status != "running" {
+		t.Errorf("trip status %s, want running", v.Status)
+	}
+	last := v.Stops[n-1]
+	if last.Status != "upcoming" || last.Provenance != FromLive || last.DelayMinutes == nil || *last.DelayMinutes != 90 {
+		t.Errorf("terminus = %+v", last)
+	}
+	penultimate := tr.Stops[n-2].StationID
+	if d, ok := departure(st.Stations[penultimate], "154"); !ok || d.Status != "scheduled" || d.Provenance != FromLive {
+		t.Errorf("154 at %s = %+v (found %v), want on the board, live", penultimate, d, ok)
+	}
+}
+
+// A cancellation published hours ahead shows on the board straight away.
+func TestEarlyCancellation(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-20 16:00") // Tuesday; 154 leaves SF at 18:25
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{
+		TripId: proto.String("154"), ScheduleRelationship: gtfs.TripDescriptor_CANCELED.Enum()}})})
+	if d, _ := departure(st.Stations["san_francisco"], "154"); d.Status != "cancelled" || d.Provenance != FromLive {
+		t.Errorf("154 from SF = %+v", d)
+	}
+	v := st.Trips["154"]
+	if v.Status != "cancelled" {
+		t.Errorf("trip status %s", v.Status)
+	}
+	for _, s := range v.Stops {
+		if s.Status != "cancelled" {
+			t.Errorf("stop %s of a cancelled trip is %s", s.StationID, s.Status)
+		}
+	}
+	// The same update on the next day's run is not applied to today's.
+	if d, _ := departure(st.Stations["san_francisco"], "526"); d.Status == "cancelled" {
+		t.Error("526 cancelled by 154's update")
+	}
+}

@@ -1,0 +1,118 @@
+// Package merge joins the published schedule with the 511 GTFS-Realtime feeds
+// into the payloads the web app reads: departures per station, one view per
+// train, vehicle positions and targeted alerts. It also diffs successive
+// states so the SSE layer only sends what changed.
+package merge
+
+import "time"
+
+// Provenance says where a value came from (docs/data.md). Values joined from
+// a replayed recording are real but not about now, so they are illustrative.
+type Provenance string
+
+const (
+	FromSchedule     Provenance = "schedule"
+	FromLive         Provenance = "live"
+	FromIllustrative Provenance = "illustrative"
+)
+
+// Header is on every payload: when the realtime data was published, whether
+// it is older than StaleAfter (or its last poll was rejected), and whether it
+// is the 511 feed or a replay.
+type Header struct {
+	AsOf   *time.Time `json:"asOf"`
+	Stale  bool       `json:"stale"`
+	Source string     `json:"source"` // "511" | "replay"
+}
+
+// Departure matches the Departure type in packages/data, plus the absolute
+// instants and the train's direction and terminus so a client can sort and
+// label rows without the schedule.
+type Departure struct {
+	Train        string     `json:"train"`
+	Service      string     `json:"service"`
+	Direction    string     `json:"direction"`
+	Destination  string     `json:"destination"`
+	Departs      string     `json:"departs"`
+	ScheduledAt  time.Time  `json:"scheduledAt"`
+	ExpectedAt   *time.Time `json:"expectedAt,omitempty"`
+	DelayMinutes *int       `json:"delayMinutes,omitempty"`
+	Status       string     `json:"status"` // scheduled | boarding | departed | cancelled
+	Provenance   Provenance `json:"provenance"`
+}
+
+type VehiclePosition struct {
+	Train      string     `json:"train"`
+	Lat        float64    `json:"lat"`
+	Lon        float64    `json:"lon"`
+	Bearing    *float32   `json:"bearing,omitempty"`
+	Between    [2]string  `json:"between"`
+	Fraction   float64    `json:"fraction"`
+	AsOf       time.Time  `json:"asOf"`
+	Provenance Provenance `json:"provenance"`
+}
+
+type Affects struct {
+	StationIDs   []string `json:"stationIds"`
+	TrainNumbers []string `json:"trainNumbers"`
+	RouteIDs     []string `json:"routeIds"`
+	// AgencyWide is set when the alert names the agency rather than a stop,
+	// train or route, so a client shows it whatever trips are saved.
+	AgencyWide bool `json:"agencyWide,omitempty"`
+}
+
+type Alert struct {
+	ID         string     `json:"id"`
+	Severity   string     `json:"severity"` // minor | major | planned | info (AlertCard)
+	Title      string     `json:"title"`
+	Body       string     `json:"body"`
+	Effect     string     `json:"effect,omitempty"` // GTFS-RT effect, kebab-case
+	URL        string     `json:"href,omitempty"`
+	Affects    Affects    `json:"affects"`
+	StartsAt   time.Time  `json:"startsAt"`
+	EndsAt     *time.Time `json:"endsAt,omitempty"`
+	Provenance Provenance `json:"provenance"`
+}
+
+// StationView is the payload of /now/station/{id} and the snapshot event of
+// /sse/station/{id}.
+type StationView struct {
+	Header
+	Station    string      `json:"station"`
+	Departures []Departure `json:"departures"`
+	Alerts     []Alert     `json:"alerts"`
+}
+
+type TripStop struct {
+	StationID    string     `json:"stationId"`
+	Departs      string     `json:"departs"`
+	Arrives      string     `json:"arrives,omitempty"`
+	ScheduledAt  time.Time  `json:"scheduledAt"`
+	ExpectedAt   *time.Time `json:"expectedAt,omitempty"`
+	DelayMinutes *int       `json:"delayMinutes,omitempty"`
+	Status       string     `json:"status"` // upcoming | departed | skipped | cancelled
+	Provenance   Provenance `json:"provenance"`
+}
+
+// TripView is the payload of /sse/trip/{train}.
+type TripView struct {
+	Header
+	Train       string           `json:"train"`
+	Service     string           `json:"service"`
+	Direction   string           `json:"direction"`
+	ServiceDate string           `json:"serviceDate,omitempty"` // YYYY-MM-DD of the run shown
+	RunsToday   bool             `json:"runsToday"`
+	Status      string           `json:"status"` // scheduled | running | finished | cancelled | not-running
+	Stops       []TripStop       `json:"stops"`
+	Position    *VehiclePosition `json:"position"`
+	Alerts      []Alert          `json:"alerts"`
+}
+
+// State is everything one poll produces.
+type State struct {
+	Header
+	Stations  map[string]*StationView
+	Trips     map[string]*TripView
+	Positions []VehiclePosition
+	Alerts    []Alert
+}
