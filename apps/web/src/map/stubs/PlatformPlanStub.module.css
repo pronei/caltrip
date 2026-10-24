@@ -1,0 +1,27 @@
+.root { display: flex; flex-direction: column; gap: var(--ct-space-2); width: 100%; max-width: 640px; margin: 0 auto; font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.north { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ct-ink-3); }
+.north svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.plan { padding: var(--ct-space-3); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); overflow: hidden; }
+/* Rows share one box with the tunnel, so the tunnel band and its ramp dots line up: both sit 34% into the track area. */
+.rows { --label: 88px; position: relative; display: flex; flex-direction: column; gap: 2px; }
+.track { position: relative; display: flex; align-items: center; height: 34px; }
+.trackLabel { position: relative; z-index: 1; flex: none; width: var(--label); font-family: var(--ct-font-mono); font-size: 12px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ct-ink-2); }
+.rail { flex: 1; height: 0; border-top: 2px solid var(--ct-ink-3); border-bottom: 2px solid var(--ct-ink-3); padding-top: 3px; box-sizing: content-box; opacity: 0.55; }
+.platform { position: relative; display: flex; align-items: center; height: 22px; margin-left: var(--label); padding: 0 var(--ct-space-2); border-radius: var(--ct-radius-badge); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-border); }
+.closed { background: repeating-linear-gradient(135deg, var(--ct-surface-2) 0 5px, var(--ct-sand) 5px 8px); box-shadow: inset 0 0 0 1px var(--ct-sand-ink); }
+.platformLabel { position: relative; z-index: 1; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--ct-ink-2); padding: 0 4px; border-radius: 4px; background: var(--ct-surface-2); }
+.closed .platformLabel { color: var(--ct-sand-ink); background: var(--ct-sand); }
+.tunnel { position: absolute; top: 0; bottom: 0; left: calc(var(--label) + (100% - var(--label)) * 0.34); width: 34px; background: var(--ct-hairline); border-left: 1px dashed var(--ct-border); border-right: 1px dashed var(--ct-border); }
+.tunnel span { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; line-height: 12px; font-weight: 700; color: var(--ct-ink-3); }
+.ramp { position: absolute; top: 50%; left: calc(34% + 13px); width: 8px; height: 8px; margin-top: -4px; border-radius: var(--ct-radius-pill); background: var(--ct-ink-2); }
+.train { position: absolute; z-index: 2; top: 50%; display: inline-flex; align-items: center; gap: 4px; transform: translateY(-50%); }
+.status { font-size: 11px; line-height: 14px; font-weight: 700; color: var(--ct-ink-2); padding: 1px 4px; border-radius: 4px; background: var(--ct-surface); }
+.boarding { left: calc(var(--label) + (100% - var(--label)) * 0.6); transform: translate(-50%, -50%); }
+.boarding .status { color: var(--ct-ink); font-weight: 800; }
+.arriving.nb { left: calc(var(--label) + 4px); }
+.arriving.sb { right: 4px; }
+.departed.nb { right: 4px; }
+.departed.sb { left: calc(var(--label) + 4px); }
+.landmarks { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); padding-left: calc(88px + var(--ct-space-3)); }
+.landmark { padding: 4px 8px; border-radius: var(--ct-radius-badge); border: 1px dashed var(--ct-border); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ct-ink-2); }
+.right { margin-left: auto; }

@@ -1,0 +1,80 @@
+// Stubs of the kit's ConnectionCard and LogoWell (docs/kit.md › Content) until that group merges; then import
+// { ConnectionCard, LogoWell } from "@caltrip/ui". Controlled like the kit's: the list keeps one card open at a time.
+import { formatClock, cx } from "../format";
+import s from "./ConnectionCardStub.module.css";
+
+export type ConnectionCardStubProps = {
+  id: string;
+  /** The LogoWell's word until the agency supplies a mark: VTA, ACE, CAP COR, HWY 17. */
+  agency: string;
+  name: string;
+  summary: string;
+  /** Next departures per direction, "18:05" 24-hour. */
+  directions?: { to: string; times: string[] }[];
+  note?: string;
+  href?: string;
+  /** Link text for `href`. */
+  linkLabel?: string;
+  open: boolean;
+  onToggle: () => void;
+  className?: string;
+};
+
+/** A dashed well holding an agency's abbreviation. Never draws a real agency logo. */
+export function LogoWellStub({ label }: { label: string }) {
+  return (
+    <span className={s.well} aria-hidden="true">
+      {label}
+    </span>
+  );
+}
+
+export function ConnectionCardStub({ id, agency, name, summary, directions, note, href, linkLabel, open, onToggle, className }: ConnectionCardStubProps) {
+  const panel = `${id}-panel`;
+  const hasMore = Boolean(directions?.length || note || href);
+  const head = (
+    <>
+      <LogoWellStub label={agency} />
+      <span className={s.text}>
+        <span className={s.name}>{name}</span>
+        {summary ? <span className={s.summary}>{summary}</span> : null}
+      </span>
+    </>
+  );
+  return (
+    <article className={cx(s.root, className)}>
+      <h3 className={s.heading}>
+        {hasMore ? (
+          <button type="button" className={s.toggle} aria-expanded={open} aria-controls={panel} onClick={onToggle}>
+            {head}
+            <svg className={cx(s.chevron, open && s.open, "ct-motion")} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        ) : (
+          <span className={s.toggle}>{head}</span>
+        )}
+      </h3>
+      {hasMore ? (
+        <div id={panel} className={s.panel} hidden={!open}>
+          {directions?.length ? (
+            <ul className={s.directions}>
+              {directions.map((d) => (
+                <li key={d.to}>
+                  <span className={s.to}>To {d.to}</span>
+                  <span className={s.times}>{d.times.map(formatClock).join(" · ")}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {note ? <p className={s.note}>{note}</p> : null}
+          {href ? (
+            <a className={s.link} href={href} rel="noopener">
+              {linkLabel ?? "Timetables and fares"}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+    </article>
+  );
+}
