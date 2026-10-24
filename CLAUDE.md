@@ -10,6 +10,8 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Verify: `pnpm build` (tokens → app → design-system files) and `pnpm check`.
 - Secrets only in `apps/web/.env` (see `.env.example`), provided through boxes.dev Project settings → Environment files. Never paste keys into chat or commit them. Without `TRANSIT_511_API_KEY` the app runs on fixtures.
 - Never commit `dist/`, `.astro/` or `node_modules/`.
+- Accessibility checks use `@axe-core/playwright` (free); no Deque account is needed.
+- PRs target `main`. Don't stack PRs on another thread's branch.
 
 ## Layout
 
