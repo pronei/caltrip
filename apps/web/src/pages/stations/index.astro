@@ -1,0 +1,12 @@
+---
+import Base from "../../layouts/Base.astro";
+import StationSearchIsland from "../../islands/StationSearchIsland";
+import { STATIONS } from "../../data";
+---
+<Base title="Caltrip · Stations" tab="stations">
+  <div class="frame stack stations">
+    <h1 class="ct-text-display page-title">Stations</h1>
+    <StationSearchIsland client:visible stations={STATIONS.map(({ id, name, zone }) => ({ id, name, zone }))} />
+  </div>
+</Base>
+<style>@media (min-width: 960px) { .stations { max-width: 880px; } }</style>

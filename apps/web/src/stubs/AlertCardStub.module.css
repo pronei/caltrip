@@ -1,0 +1,14 @@
+.root { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--ct-space-3); padding: var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); color: var(--ct-ink); text-decoration: none; }
+a.root:hover { background: var(--ct-surface-2); }
+.mark { width: 10px; height: 10px; border-radius: 2px; margin-top: 4px; }
+.minor { background: var(--ct-late); }
+.major { background: var(--ct-signal); }
+.planned { background: var(--ct-sand); box-shadow: inset 0 0 0 1px var(--ct-sand-ink); }
+.info { background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--ct-ink-3); }
+.text { display: flex; flex-direction: column; gap: 4px; }
+.eyebrow { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .04em; color: var(--ct-ink-3); }
+.title { font-size: 15px; line-height: 21px; font-weight: 800; }
+.body { font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.impact { margin-top: 4px; padding: var(--ct-space-2) var(--ct-space-3); border-radius: 10px; background: var(--ct-surface-2); font-size: 14px; line-height: 20px; font-weight: 700; }
+.impactLabel { display: block; font-size: 12px; font-weight: 700; color: var(--ct-ink-3); }
+.chev { color: var(--ct-ink-3); }

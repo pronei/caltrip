@@ -3,9 +3,12 @@ import Base from "../layouts/Base.astro";
 import SavedTripIsland from "../islands/SavedTripIsland";
 import StatusStripIsland from "../islands/StatusStripIsland";
 import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { Button } from "@caltrip/ui";
+import { CadenceStub } from "../stubs/CadenceStub";
+import { DepartureRowStub } from "../stubs/DepartureRowStub";
 import {
   LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, addMinutes, departures, fare, formatFare, formatTime,
-  minutesUntil, sortedAlerts, stationName, stopsBetween,
+  board, minutesUntil, sortedAlerts, stationName, stopsBetween,
 } from "../data";
 
 const { from, to } = SAVED_TRIP;
@@ -20,7 +23,7 @@ const trip = {
   now: NOW, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
   alsoLeaving: rest.slice(0, 2).map((d) => ({
     train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
-    destination: stationName(to), untilMinutes: minutesUntil(d.departs), href: `/ride/${d.train}`,
+    destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
   })),
 };
 
@@ -28,6 +31,13 @@ const trip = {
 const backup = rest[0];
 const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
 const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
+
+// Desktop: the live board and the line at a glance, for the stations the fixture has boards for.
+const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
+const glance = [
+  { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
+  { id: "san-jose-diridon", dir: "Northbound", list: board("san-jose-diridon", "nb") },
+].map((g) => ({ ...g, departures: g.list.filter((d) => d.status !== "departed").map((d) => ({ time: d.departs, service: svc(d.service) })) }));
 
 const alerts = sortedAlerts();
 const mine = alerts.filter((a) => a.affectsYou);
@@ -55,15 +65,75 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
       href="/alerts"
     />
 
+    <section class="card desk" aria-labelledby="desk-plan">
+      <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
+      <form class="plan-form" action="/plan" method="get">
+        <label><span class="ct-text-label">From</span>
+          <select name="from">{STATIONS.map((x) => <option value={x.id} selected={x.id === from}>{x.name}</option>)}</select>
+        </label>
+        <label><span class="ct-text-label">To</span>
+          <select name="to">{STATIONS.map((x) => <option value={x.id} selected={x.id === to}>{x.name}</option>)}</select>
+        </label>
+        <Button type="submit" variant="secondary">Show trains</Button>
+      </form>
+    </section>
+
+    <section class="card desk" aria-labelledby="desk-board">
+      <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
+      <ul class="rows">
+        {live.map((d) => (
+          <li><DepartureRowStub train={d.train} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
+            delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
+        ))}
+      </ul>
+      <a class="more" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
+    </section>
+
+    <section class="card desk" aria-labelledby="desk-line">
+      <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
+      <ul class="glance">
+        {glance.map((g) => (
+          <li>
+            <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
+            <CadenceStub now={NOW} departures={g.departures} />
+          </li>
+        ))}
+      </ul>
+      <p class="ct-text-small muted">The prototype has boards for these two stations; every station's cadence comes from GTFS once generated.</p>
+    </section>
+
     <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
     </div>
+
+    <section class="desk below" aria-labelledby="desk-more">
+      <h2 id="desk-more" class="ct-text-heading">From Caltrain</h2>
+      <ul class="more-grid">
+        <li class="card"><a href="https://www.caltrain.com" rel="external">News</a><p class="ct-text-small muted">Service news and announcements, on caltrain.com.</p></li>
+        <li class="card"><a href="https://www.caltrain.com" rel="external">Board meetings</a><p class="ct-text-small muted">Agendas and minutes, on caltrain.com.</p></li>
+        <li class="card"><a href="https://www.caltrain.com" rel="external">Jobs</a><p class="ct-text-small muted">Openings, on caltrain.com.</p></li>
+      </ul>
+    </section>
   </div>
 </Base>
 
 <style>
   .now { padding-top: var(--ct-space-1); }
+  .desk { display: none; }
+  .muted { color: var(--ct-ink-3); }
   @media (min-width: 960px) {
     .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
+    .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+    .below { grid-column: 1 / -1; margin-top: var(--ct-space-8); }
+    .plan-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: var(--ct-space-2); }
+    .plan-form label { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink-3); }
+    .plan-form select { height: var(--ct-target); padding: 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-weight: 700; }
+    .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
+    .rows li + li { border-top: 1px solid var(--ct-hairline); }
+    .more, .more-grid a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
+    .glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-4); }
+    .glance-name { display: inline-flex; gap: var(--ct-space-2); align-items: baseline; min-height: var(--ct-target); color: var(--ct-ink); font-weight: 800; text-decoration: none; }
+    .glance-name span { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
+    .more-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ct-space-3); }
   }
   .tip p { color: var(--ct-ink-2); }
   .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }

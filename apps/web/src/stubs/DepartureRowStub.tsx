@@ -20,7 +20,7 @@ export type DepartureRowStubProps = {
   /** Not in the kit spec: the destination name printed before the arrival time ("Palo Alto", "San Francisco"). */
   destination?: string;
   /** Not in the kit spec: minutes until departure for the trailing "in 25 min". */
-  untilMinutes?: number;
+  minutesUntil?: number;
   /** Not in the kit spec: says "track soon" when the live window has no track yet. */
   trackPending?: boolean;
   className?: string;
@@ -29,7 +29,7 @@ export type DepartureRowStubProps = {
 export function DepartureRowStub(p: DepartureRowStubProps) {
   const { label = "chip", departed = false, boarding = false } = p;
   const cls = [s.root, boarding ? s.boarding : "", departed ? s.departed : "", p.className].filter(Boolean).join(" ");
-  const trailing = departed ? "Left" : boarding ? "Boarding" : p.untilMinutes !== undefined ? (p.untilMinutes <= 0 ? "Now" : `in ${p.untilMinutes} min`) : null;
+  const trailing = departed ? "Left" : boarding ? "Boarding" : p.minutesUntil !== undefined ? (p.minutesUntil <= 0 ? "Now" : `in ${p.minutesUntil} min`) : null;
   const body = (
     <>
       <span className={s.lead}>
