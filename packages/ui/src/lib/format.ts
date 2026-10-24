@@ -15,9 +15,26 @@ export function formatClock(time: string): string {
   return `${clock} ${meridiem}`;
 }
 
-/** A Date as "HH:MM" in local time. */
-export function toHHMM(d: Date): string {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+/** The line's time zone. Every "now" in the kit is read in this zone, not the machine's: a UTC build server must still say 5:57 PM. */
+export const LINE_TIMEZONE = "America/Los_Angeles";
+
+/** Hours, minutes and seconds of a Date as a wall clock in `timeZone` (default: the line's). */
+export function clockParts(d: Date, timeZone: string = LINE_TIMEZONE): { hours: number; minutes: number; seconds: number } {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(d);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { hours: get("hour") % 24, minutes: get("minute"), seconds: get("second") };
+}
+
+/** Minutes since midnight of a Date on the line's clock (or `timeZone`). */
+export function minutesSinceMidnight(d: Date, timeZone?: string): number {
+  const { hours, minutes } = clockParts(d, timeZone);
+  return hours * 60 + minutes;
+}
+
+/** A Date as "HH:MM" on the line's clock (or `timeZone`). */
+export function toHHMM(d: Date, timeZone?: string): string {
+  const { hours, minutes } = clockParts(d, timeZone);
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
 /** Minutes since midnight for "HH:MM" (GTFS hours past 24 kept, so 24:10 sorts after 23:50). */
