@@ -1,0 +1,57 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cx } from "../../lib/format";
+import s from "./Dialog.module.css";
+
+export type DialogProps = {
+  open: boolean;
+  title: string;
+  children?: ReactNode;
+  /** Buttons, primary last. A destructive action is a secondary Button with plain words, never red. */
+  actions?: ReactNode;
+  /** Called when the dialog closes itself (Escape). Close it by setting `open` to false. */
+  onClose?: () => void;
+  /** `true` (default) opens with showModal(): centred, backdrop, the page inert. `false` renders it in place without taking focus. */
+  modal?: boolean;
+  className?: string;
+};
+
+/** A centred native <dialog> for a decision that blocks everything else: title, body and actions. */
+export function Dialog({ open, title, children, actions, onClose, modal = true, className }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const returnTo = useRef<HTMLElement | null>(null);
+  const closeCb = useRef(onClose);
+  closeCb.current = onClose;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      returnTo.current = document.activeElement as HTMLElement | null;
+      // Inline dialogs open without moving focus; show() would pull focus into them on render.
+      if (modal) d.showModal(); else d.setAttribute("open", "");
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open, modal]);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const onDialogClose = () => {
+      returnTo.current?.focus?.();
+      returnTo.current = null;
+      closeCb.current?.();
+    };
+    d.addEventListener("close", onDialogClose);
+    return () => d.removeEventListener("close", onDialogClose);
+  }, []);
+
+  return (
+    <dialog ref={ref} className={cx(s.root, !modal && s.inline, className)} aria-labelledby={titleId}>
+      <h2 id={titleId} className={s.title}>{title}</h2>
+      {children ? <div className={s.body}>{children}</div> : null}
+      {actions ? <div className={s.actions}>{actions}</div> : null}
+    </dialog>
+  );
+}

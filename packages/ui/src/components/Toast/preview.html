@@ -1,0 +1,17 @@
+<!-- @dsCard group="Feedback" height=420 -->
+<div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Toast, Button } = window.Caltrain;
+  function Demo() {
+    const [a, setA] = useState({ message: "Reminder set for 6:10 PM", icon: "bell", action: { label: "Undo", onClick: () => {} } });
+    const [b, setB] = useState({ message: "Timetable saved for offline", icon: "check" });
+    return h(React.Fragment, null,
+      h(Toast, { toast: a, onDismiss: () => setA(null), position: "static", durationMs: 600000 }),
+      h(Toast, { toast: b, onDismiss: () => setB(null), position: "static", durationMs: 600000 }),
+      h("div", null, h(Button, { variant: "secondary", size: "sm", onClick: () => setB({ message: "Trip saved", icon: "check" }) }, "Show a toast"))
+    );
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>
