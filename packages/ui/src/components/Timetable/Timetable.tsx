@@ -5,7 +5,7 @@ import { TimeDisplay } from "../TimeDisplay/TimeDisplay";
 import { DelayTag } from "../DelayTag/DelayTag";
 import { TrackPill } from "../TrackPill/TrackPill";
 import { Legend } from "../Legend/Legend";
-import { cx, formatClock, minutesOf, toHHMM } from "../../lib/format";
+import { cx, formatClock, minutesOf, minutesSinceMidnight, toHHMM } from "../../lib/format";
 import s from "./Timetable.module.css";
 
 export type TimetableRow = {
@@ -24,6 +24,8 @@ export type TimetableProps = {
   rows: TimetableRow[];
   /** Splits departed rows from upcoming ones and places the now line. */
   now: Date;
+  /** IANA zone the clock is read in; defaults to the line's, America/Los_Angeles. */
+  timeZone?: string;
   /** Origin and destination station names, used in the caption. */
   from: string;
   to: string;
@@ -35,8 +37,8 @@ export type TimetableProps = {
 };
 
 /** The two-station timetable: a real table with departed rows greyed, a red now line, the next train highlighted and a legend. */
-export function Timetable({ rows, now, from, to, caption, showTracks = false, className }: TimetableProps) {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+export function Timetable({ rows, now, timeZone, from, to, caption, showTracks = false, className }: TimetableProps) {
+  const nowMin = minutesSinceMidnight(now, timeZone);
   const sorted = [...rows].sort((a, b) => minutesOf(a.departs) - minutesOf(b.departs));
   const nextIndex = sorted.findIndex((r) => minutesOf(r.departs) >= nowMin);
   const cols = showTracks ? 5 : 4;
@@ -44,7 +46,7 @@ export function Timetable({ rows, now, from, to, caption, showTracks = false, cl
     <tr className={s.nowRow}>
       <td colSpan={cols}>
         <span className={cx(s.nowLine, "ct-motion")} aria-hidden="true" />
-        <span className={s.nowLabel}>{formatClock(toHHMM(now))} · now</span>
+        <span className={s.nowLabel}>{formatClock(toHHMM(now, timeZone))} · now</span>
       </td>
     </tr>
   );

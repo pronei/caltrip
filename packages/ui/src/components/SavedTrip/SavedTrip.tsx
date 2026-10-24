@@ -9,7 +9,7 @@ import { TrackPill } from "../TrackPill/TrackPill";
 import { Button } from "../Button/Button";
 import { DepartureRow, type DepartureRowProps } from "../DepartureRow/DepartureRow";
 import { Provenance, type ProvenanceSource } from "../Provenance/Provenance";
-import { cx, minutesOf } from "../../lib/format";
+import { cx, minutesOf, minutesSinceMidnight } from "../../lib/format";
 import s from "./SavedTrip.module.css";
 
 export type SavedTripProps = {
@@ -31,6 +31,8 @@ export type SavedTripProps = {
   delayMinutes?: number;
   /** The clock: drives the DayPart word and "Leaves in 23 min". */
   now: Date;
+  /** IANA zone the clock is read in; defaults to the line's, America/Los_Angeles. */
+  timeZone?: string;
   /** Age of live data for the LiveDot; omit for schedule only. */
   ageSeconds?: number;
   /** The next few trains on the same trip. */
@@ -45,13 +47,13 @@ export type SavedTripProps = {
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, ageSeconds, alsoLeaving = [], source, onReverse, onStart, onRemind, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, alsoLeaving = [], source, onReverse, onStart, onRemind, className } = props;
   const headingId = useId();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nowMin = minutesSinceMidnight(now, timeZone);
   const leavesIn = Math.max(0, minutesOf(departs) + Math.max(0, delayMinutes ?? 0) - nowMin);
   return (
     <section className={cx(s.root, className)} aria-labelledby={headingId}>
-      <DayPart now={now} ageSeconds={ageSeconds} />
+      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} />
       <div className={s.head}>
         <h1 id={headingId} className={s.title}>
           {from}<span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span>{to}
