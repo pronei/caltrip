@@ -1,0 +1,21 @@
+<!-- @dsCard group="Trains" height=1700 -->
+<div id="root" style="padding:16px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:16px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { SavedTrip } = window.Caltrain;
+  const stops = [
+    { name: "22nd Street", time: "18:24" }, { name: "South San Francisco", time: "18:32" }, { name: "Millbrae", time: "18:38" },
+    { name: "San Mateo", time: "18:43" }, { name: "Hillsdale", time: "18:46" }, { name: "Redwood City", time: "18:53" },
+    { name: "Palo Alto", time: "18:59", isYours: true }
+  ];
+  const demo = () => h(SavedTrip, {
+    from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
+    stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, source: "illustrative",
+    alsoLeaving: [
+      { train: 154, service: "local", departs: "18:25", arrives: "19:14", delayMinutes: 4, minutesUntil: 28, href: "#154" },
+      { train: 428, service: "limited", departs: "18:48", arrives: "19:29", delayMinutes: 0, minutesUntil: 51, href: "#428" }
+    ]
+  });
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

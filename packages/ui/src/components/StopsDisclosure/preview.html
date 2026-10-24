@@ -1,0 +1,17 @@
+<!-- @dsCard group="Time" height=640 -->
+<div id="root" style="display:grid;gap:8px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:8px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { StopsDisclosure } = window.Caltrain;
+  const stops = [
+    { name: "22nd Street", time: "18:24" }, { name: "South San Francisco", time: "18:32" }, { name: "Millbrae", time: "18:38" },
+    { name: "San Mateo", time: "18:43" }, { name: "Hillsdale", time: "18:46" }, { name: "Redwood City", time: "18:53" },
+    { name: "Palo Alto", time: "18:59", isYours: true }
+  ];
+  const demo = () => h(React.Fragment, null,
+    h(StopsDisclosure, { durationMinutes: 39, stops }),
+    h(StopsDisclosure, { durationMinutes: 39, stops, defaultOpen: true })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

@@ -1,0 +1,12 @@
+<!-- @dsCard group="Trains" height=150 -->
+<div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Legend } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(Legend, null),
+    h(Legend, { announce: true, items: [{ swatch: "express", label: "Express, 59 min SF–SJ" }, { swatch: "local", label: "Local, every stop" }] })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
