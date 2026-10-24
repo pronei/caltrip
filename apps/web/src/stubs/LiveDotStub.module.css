@@ -1,0 +1,8 @@
+.root { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-good-ink); white-space: nowrap; }
+.dot { position: relative; width: 8px; height: 8px; border-radius: var(--ct-radius-pill); background: var(--ct-good); }
+.dot::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--ct-good); opacity: 0; animation: signal var(--ct-dur-signal) cubic-bezier(.2,0,0,1) infinite; }
+.stale { color: var(--ct-late-ink); }
+.stale .dot { background: var(--ct-late); }
+.stale .dot::after { display: none; }
+@keyframes signal { 0% { transform: scale(.6); opacity: .7; } 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dot::after { animation: none; } }

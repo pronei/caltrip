@@ -3,20 +3,32 @@ import "@fontsource-variable/archivo";
 import "@fontsource-variable/overpass-mono";
 import "@caltrip/ui/tokens.css";
 import "@caltrip/ui/base.css";
-interface Props { title: string; description?: string }
-const { title, description = "Caltrip: an unofficial rethink of caltrain.com." } = Astro.props;
+import "../styles/app.css";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import type { TabId } from "../stubs/TabBarStub";
+import { sortedAlerts } from "../data";
+
+interface Props { title: string; description?: string; tab?: TabId }
+const { title, description = "Caltrip: an unofficial rethink of caltrain.com.", tab } = Astro.props;
+const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
   </head>
   <body>
-    <slot />
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteHeader tab={tab} alertsCount={alertsCount} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter />
   </body>
 </html>

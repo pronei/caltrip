@@ -1,0 +1,3 @@
+.picker { display: grid; gap: var(--ct-space-3); width: 100%; max-width: 360px; text-align: left; }
+.field { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink-3); }
+.select { height: var(--ct-target); padding: 0 var(--ct-space-3); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 16px; }
