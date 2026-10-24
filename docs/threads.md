@@ -69,3 +69,60 @@ Write `docs/handoff/<thread>.md` from `docs/handoff/TEMPLATE.md` and commit it i
 ## When a PR is ready
 
 Review happens in the PR. The canvas (Claude Design) is updated from the published Design System, not the other way round: once `kit` publishes, the Design canvas installs the system and its screens mount `window.Caltrain.*`.
+
+---
+
+# Pass 2 — stitch
+
+Pass 1 is merged (PRs #1–#17 plus #18 clock fix and #19 cover). The Design System "Caltrip" is published, code-synced and read-only; it is republished from `main` after every kit change (`pnpm ds:build` → publish), so kit threads never need `/design-login`.
+
+Four threads, each owning a disjoint set of paths so they never conflict. Start all four at once after #17, #18 and #19 are merged. Every thread: branch from `main`, PRs target `main`, `pnpm build && pnpm check` green, a `docs/handoff/<thread>.md` in the final PR, issues for anything it can't finish.
+
+| thread | branch | owns | must not touch |
+| --- | --- | --- | --- |
+| stitch | `thread/stitch` | `apps/web/**` | `packages/**`, `services/**` |
+| a11y-dark | `thread/a11y-dark` | `packages/ui/src/tokens/tokens.json`, component CSS and previews | `apps/web/**` |
+| live-wire | `thread/live-wire` | `packages/data/src/live/**`, `services/live/**`, root `package.json` scripts | `apps/web/**`, `packages/ui/**` |
+| deploy | `thread/deploy` | `.github/workflows/**`, `apps/web/astro.config.mjs`, `apps/web/wrangler.*`, README deploy section | everything else |
+
+### Prompt — stitch
+
+```
+Read CLAUDE.md, docs/screens.md, docs/kit.md, docs/data.md and every file in docs/handoff/. You are the `stitch` thread: branch thread/stitch from main. You own apps/web only; do not edit packages/ or services/ (open an issue labelled kit or data instead).
+
+Goal: one coherent app from the merged pieces. In order:
+1. Replace every stub in apps/web/src/stubs and apps/web/src/map with the real component from @caltrip/ui (the handoffs list all 26 plus the map's). Delete the stubs folder when it is empty.
+2. Make every page read from @caltrip/data instead of apps/web/src/data: the fixture scenario (departures, stopsBetween, fare, positionsAt, alerts, connections) through the queries, not raw literals. Delete apps/web/src/data when nothing imports it. Pass timeZone="America/Los_Angeles" wherever a component takes `now`.
+3. Build the late-night takeover on the Now screen from data's last/first-train queries (docs/screens.md › Late night).
+4. Wire /map into the TabBar and the station pages into the map's Area and Station tiers; View Transitions across all routes; dark theme from the system setting everywhere.
+5. Verify: every route at 390×844 and 1440 in both themes with JS off and on, keyboard-only through each page, axe clean with @axe-core/playwright, script per page measured gzip and brotli and recorded in docs/handoff/stitch.md against the 70 KB budget.
+One PR per step, titled "stitch: <step>". Write docs/handoff/stitch.md in the last one.
+```
+
+### Prompt — a11y-dark
+
+```
+Read CLAUDE.md, docs/kit.md and docs/handoff/kit.md and docs/handoff/screens.md. You are the `a11y-dark` thread: branch thread/a11y-dark from main. You own packages/ui only.
+
+The handoffs report white text on `signal` failing contrast in the dark theme (#FF5A5F is ~3:1) on ServiceBadge express, Button primary and TrainChip express. Fix it at the source: in packages/ui/src/tokens/tokens.json choose a dark-theme `signal` (and `signal-ink` if needed) that keeps the red identity and clears 4.5:1 under white text and 3:1 against `canvas`/`surface`; keep light untouched. Then run every component preview at 390 wide in dark with @axe-core/playwright and fix anything else that fails, in CSS or tokens, never by hiding text. Regenerate tokens.css with pnpm tokens; pnpm build && pnpm check && pnpm ds:build green. One PR titled "kit: dark-theme contrast", with before/after contrast ratios in the description and docs/handoff/a11y-dark.md.
+```
+
+### Prompt — live-wire
+
+```
+Read CLAUDE.md, docs/data.md, docs/live-service.md, docs/handoff/live.md and docs/handoff/data.md (the data PR description). You are the `live-wire` thread: branch thread/live-wire from main. You own packages/data/src/live, services/live and root package.json scripts; do not touch apps/web or packages/ui.
+
+Goal: the web app can consume live data from the Go service with one import, with or without a 511 key.
+1. In packages/data/src/live add a browser-safe client: subscribe(stationId | tripId) over EventSource to services/live's SSE with Last-Event-ID resume, exposing a snapshot and an `asOf`/`stale` flag; falls back to the fixture replay when the service is unreachable.
+2. Make services/live load packages/data/generated/caltrain.json and serve the replay from testdata when TRANSIT_511_API_KEY is absent; add `pnpm live:dev` at the root that runs it on :8787; CORS for localhost:4321.
+3. Confirm the Go service's departures for Diridon northbound at the fixture time match the data package's (153, 527, 155) in a test on both sides.
+PR titled "live-wire: SSE client and dev service"; docs/handoff/live-wire.md.
+```
+
+### Prompt — deploy
+
+```
+Read CLAUDE.md and docs/handoff/screens.md. You are the `deploy` thread: branch thread/deploy from main. You own .github/workflows, apps/web/astro.config.mjs, apps/web/wrangler.* and the README's deploy section only.
+
+Goal: a preview URL per PR and a production URL from main on Cloudflare Pages, static output (no adapter needed unless /map's tiles require headers; if so, add @astrojs/cloudflare and say why). Add the workflow (build with Node 26 + corepack, deploy with wrangler), the env var names it expects as repository secrets (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID) without values, PMTILES_URL as a Pages env var, and a README section telling the owner exactly what to create in Cloudflare and GitHub. Do not request or paste any token. Prove the workflow is syntactically valid (actionlint) and that `pnpm build` output is what wrangler would upload. PR titled "deploy: Cloudflare Pages previews"; docs/handoff/deploy.md listing what the owner must do by hand.
+```
