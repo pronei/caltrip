@@ -56,7 +56,7 @@ export function SavedTrip(props: SavedTripProps) {
       <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} />
       <div className={s.head}>
         <h1 id={headingId} className={s.title}>
-          {from}<span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span>{to}
+          <span className={s.place}>{from}</span><span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span><wbr /><span className={s.place}>{to}</span>
         </h1>
         <button type="button" className={s.reverse} aria-label={`Reverse trip: ${to} to ${from}`} onClick={onReverse}>
           <Icon name="arrow-swap" size={20} />

@@ -1,3 +1,5 @@
 .root { white-space: nowrap; color: var(--ct-ink); }
+.colon { letter-spacing: -0.12em; margin-left: -0.12em; }
+:global(.ct-text-time-hero) .colon { margin-left: -0.09em; }
 .meridiem { font-family: var(--ct-font-sans); font-size: 14px; font-weight: 600; margin-left: 3px; letter-spacing: 0; }
 .muted { color: var(--ct-ink-3); }
