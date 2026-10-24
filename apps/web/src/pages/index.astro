@@ -20,7 +20,7 @@ const trip = {
   now: NOW, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
   alsoLeaving: rest.slice(0, 2).map((d) => ({
     train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
-    destination: stationName(to), untilMinutes: minutesUntil(d.departs), href: `/ride/${d.train}`,
+    destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
   })),
 };
 
