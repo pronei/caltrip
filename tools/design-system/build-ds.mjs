@@ -32,6 +32,10 @@ for (const n of comps) {
   cpSync(join(ui, "src/components", n, "preview.html"), join(out, "components", n, "preview.html"));
 }
 
+// 1b. The cover: a bare folder with only preview.html (a README or types beside it would make it a component).
+mkdirSync(join(out, "components/Cover"), { recursive: true });
+cpSync(join(ui, "src/cover/preview.html"), join(out, "components/Cover/preview.html"));
+
 // 2. The bundle: one classic script assigning window.Caltrain, React from the page's globals.
 const globals = {
   name: "react-globals",
