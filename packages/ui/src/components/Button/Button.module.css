@@ -8,7 +8,7 @@
 .root:active { transform: translateY(1px); }
 .md { height: 48px; }
 .sm { height: 40px; font-size: 15px; font-weight: 700; }
-.primary { background: var(--ct-signal); color: #fff; }
+.primary { background: var(--ct-signal); color: var(--ct-on-signal); }
 .primary:hover { filter: brightness(.94); }
 .secondary { background: var(--ct-surface); color: var(--ct-ink); border-color: var(--ct-border); }
 .secondary:hover { background: var(--ct-surface-2); }

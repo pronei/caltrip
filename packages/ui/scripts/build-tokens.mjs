@@ -20,9 +20,10 @@ const block = (selector, theme) => {
   return `${selector} {\n${body}\n}`;
 };
 
-lines.push(block(":root", first));
+// Themes also apply to any subtree marked data-theme, so a preview can mount a dark instance beside a light one.
+lines.push(block(`:root, [data-theme="${first}"]`, first));
 for (const theme of themes.slice(1)) {
-  lines.push(block(`:root[data-theme="${theme}"]`, theme));
+  lines.push(block(`:root[data-theme="${theme}"], [data-theme="${theme}"]`, theme));
   if (theme === "dark") {
     lines.push(`@media (prefers-color-scheme: dark) {\n${block(':root:not([data-theme="light"])', theme).replace(/^/gm, "  ")}\n}`);
   }
@@ -32,6 +33,7 @@ const families = Object.entries(t.type.families).map(([k, v]) => `  ${P}font-${k
 const spacing = t.spacing.tokens.map((tok) => `  ${P}${tok.name}: ${tok.value};`);
 const radius = t.radius.tokens.map((tok) => `  ${P}${tok.name}: ${tok.value};`);
 const shadow = (t.shadow?.tokens ?? []).map((tok) => `  ${P}${tok.name}: ${tok.value};`);
+lines.push(themes.map((id) => `[data-theme="${id}"] { color-scheme: ${id === "dark" ? "dark" : "light"}; }`).join("\n"));
 lines.push(`:root {\n${[...families, ...spacing, ...radius, ...shadow].join("\n")}\n}`);
 
 // Motion lives here, not in tokens.json: the Design System type has no motion family.

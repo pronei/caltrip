@@ -1,11 +1,11 @@
-<!-- @dsCard group="Trains" height=72 -->
+<!-- @dsCard group="Trains" height=120 -->
 <div id="root" style="display:flex;gap:8px;align-items:center;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:8px;align-items:center;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { TrainChip } = window.Caltrain;
-  window.ReactDOM.createRoot(document.getElementById("root")).render(
-    h(React.Fragment, null,
-      h(TrainChip, { number: 526, service: "express" }), h(TrainChip, { number: 428, service: "limited" }), h(TrainChip, { number: 154, service: "local" }), h(TrainChip, { number: 522, service: "express", departed: true }), h(TrainChip, { number: 153, service: "local", size: "sm" })
-    )
+  const demo = () => h(React.Fragment, null,
+    h(TrainChip, { number: 526, service: "express" }), h(TrainChip, { number: 428, service: "limited" }), h(TrainChip, { number: 154, service: "local" }), h(TrainChip, { number: 522, service: "express", departed: true }), h(TrainChip, { number: 153, service: "local", size: "sm" })
   );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

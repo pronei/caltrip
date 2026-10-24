@@ -1,0 +1,10 @@
+.root { display: inline-flex; align-items: center; gap: var(--ct-space-2); font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
+.dot { position: relative; flex: none; width: 8px; height: 8px; border-radius: var(--ct-radius-pill); background: var(--ct-good); }
+.dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--ct-good);
+  animation: ct-signal var(--ct-dur-signal) cubic-bezier(.2, 0, 0, 1) infinite;
+}
+.stale .dot { background: var(--ct-late); }
+.stale .dot::after { content: none; }
+@keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(2.75); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dot::after { animation: none; content: none; } }
