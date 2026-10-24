@@ -1,0 +1,3 @@
+An end-capped line with its distance ("10 km", "500 m") in 10px `ink-2`, for the corner of the live map.
+
+Pass the ground distance in `meters` and the bar's length in `pixels` at the current zoom; the map works these out (round numbers: 10 km at Line, 500 m at Area). Distances of 1000 m and more read in km. The bar is a 1.5px `ink-2` line with end caps; `ink-2` rather than `ink-3` because `ink-3` drops to 4.4:1 over `water`. The whole thing is `aria-hidden`, because the map's text equivalents (station list, trains near stations) carry the meaning a scale cannot. Tokens: `ink-2`, `font-sans`. It reads on `canvas` and `water` in both themes; do not use it on the PlatformPlan, which is schematic and has no scale.

@@ -1,0 +1,25 @@
+<!-- @dsCard group="Map" height=300 -->
+<div id="root" style="padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { TrainMarker, TrainChip } = window.Caltrain;
+  const row = { display: "flex", alignItems: "center", gap: 28, minHeight: 40, font: "12px/16px var(--ct-font-sans)", color: "var(--ct-ink-3)" };
+  const demo = () => h(React.Fragment, null,
+    h("div", { style: row },
+      h(TrainMarker, { service: "express", label: "Express train 522 near Palo Alto" }),
+      h(TrainMarker, { service: "limited", label: "Limited train 428 near Millbrae" }),
+      h(TrainMarker, { service: "local", label: "Local train 154 near San Mateo" }),
+      h("span", null, "md, no heading")),
+    h("div", { style: row },
+      h(TrainMarker, { service: "express", size: "sm", heading: 140, label: "Express train 526 near 22nd Street, heading south" }),
+      h(TrainMarker, { service: "limited", size: "sm", heading: 320, label: "Limited train 427 near Hillsdale, heading north" }),
+      h(TrainMarker, { service: "local", size: "sm", heading: 180, label: "Local train 156 near Redwood City, heading south" }),
+      h("span", null, "sm, with heading")),
+    h("div", { style: row },
+      h(TrainMarker, { service: "express", heading: 160, label: "Express train 526 heading south" }),
+      h(TrainChip, { number: 526, service: "express", size: "sm" }),
+      h("span", null, "[ILLUSTRATIVE] positions"))
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
