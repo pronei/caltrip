@@ -1,0 +1,24 @@
+.root { width: 100%; border-collapse: collapse; font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.caption { caption-side: top; text-align: left; padding: 0 0 var(--ct-space-2); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); }
+.root th, .root td { padding: 0 6px; text-align: left; vertical-align: middle; white-space: nowrap; }
+.root th:first-child, .root td:first-child { padding-left: 0; }
+.root th:last-child, .root td:last-child { padding-right: 0; }
+.root thead th { height: 28px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); border-bottom: 1px solid var(--ct-border); }
+.root tbody tr { height: 36px; border-bottom: 1px solid var(--ct-hairline); }
+.root tbody th { font-weight: inherit; }
+.leaves { display: inline-flex; align-items: center; gap: 4px; }
+.ride { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ct-ink-2); }
+
+.departed, .departed .ride { color: var(--ct-ink-3); }
+.root tbody tr.next { height: 40px; background: var(--ct-surface-2); }
+.next .ride { color: var(--ct-ink); font-weight: 700; }
+.next th:first-child, .next td:first-child { box-shadow: inset 3px 0 0 var(--ct-signal); padding-left: var(--ct-space-2); }
+
+.root tbody tr.nowRow { height: 22px; border-bottom: 0; }
+.nowRow td { position: relative; padding: 0; }
+.nowLine { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--ct-signal); transform-origin: left center; animation: ct-draw .8s var(--ct-ease-doors) both; }
+.nowLabel { position: relative; display: inline-block; margin-left: 52px; padding: 0 6px; background: var(--ct-surface); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-signal-ink); }
+@keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.root tfoot td { padding-top: var(--ct-space-3); }
+@media (prefers-reduced-motion: reduce) { .nowLine { animation: none; } }

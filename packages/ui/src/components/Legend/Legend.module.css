@@ -1,0 +1,7 @@
+.root { display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-4); margin: 0; padding: 0; list-style: none; font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.item { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 16px; height: 12px; border-radius: 3px; flex: none; }
+.express { background: var(--ct-signal); }
+.limited { background: var(--ct-limited); box-shadow: inset 0 0 0 1.5px var(--ct-limited-ink); }
+.local { background: var(--ct-surface); box-shadow: inset 0 0 0 1.5px var(--ct-local-ring); }
+.departed { background: var(--ct-past); box-shadow: inset 0 0 0 1px var(--ct-border); }

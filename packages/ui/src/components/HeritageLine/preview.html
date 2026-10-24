@@ -1,0 +1,12 @@
+<!-- @dsCard group="Content" height=260 -->
+<div id="root" style="display:grid;gap:24px;padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:24px;padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { HeritageLine } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(HeritageLine, null),
+    h(HeritageLine, { showMark: false, text: "Electric service since September 21, 2024." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

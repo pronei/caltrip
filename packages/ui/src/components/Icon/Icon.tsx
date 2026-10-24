@@ -23,6 +23,7 @@ const PATHS = {
   wifi: <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.75 15.9a5 5 0 0 1 6.5 0M12 19.5h.01" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
   north: <path d="M12 3.5 17.5 20 12 16.5 6.5 20z" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

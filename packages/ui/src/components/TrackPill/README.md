@@ -1,0 +1,3 @@
+The track a train leaves from, as "Trk 6" in a small mono pill, turning sand when the track has changed.
+
+Tracks exist only in the live window (about the next hour, from 511), so the pill is props-only and renders nothing when `track` is absent: never fill a track in from memory. When `changed` is given the pill turns `sand` / `sand-ink` and shows the old number struck through ("Trk ~~2~~ 4"), so the change does not rely on colour; screen readers hear "Track 4, moved from track 2". Mono 11px, 1px `border`, `radius-badge`, padding 1px 5px. Tokens: `border`, `ink-2`, `sand`, `sand-ink`, `font-mono`, `radius-badge`. Use it in DepartureRow, Timetable (with `showTracks`) and the SavedTrip footer. Do not use it for platforms on the PlatformPlan, which draws its own.

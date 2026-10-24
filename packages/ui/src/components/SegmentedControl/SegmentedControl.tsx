@@ -1,0 +1,74 @@
+import { useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { cx } from "../../lib/format";
+import s from "./SegmentedControl.module.css";
+
+type Common = {
+  /** Names the group for assistive tech: "Map tier", "Schedule". */
+  label: string;
+  className?: string;
+};
+export type SegmentedTabsProps = Common & {
+  /** Buttons in a tablist; arrow keys move between them. */
+  items: { id: string; label: string; controls?: string }[];
+  value: string;
+  onChange: (id: string) => void;
+};
+export type SegmentedLinksProps = Common & {
+  /** Links in a nav; the active one gets aria-current="page". */
+  items: { label: string; href: string }[];
+  /** Index of the current page's item. */
+  active: number;
+};
+export type SegmentedControlProps = SegmentedTabsProps | SegmentedLinksProps;
+
+/** A row of two to four equal options on a sunken track, the selected one raised; as tabs (buttons) or as page links. */
+export function SegmentedControl(props: SegmentedControlProps) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const n = props.items.length;
+  const isTabs = "value" in props;
+  const index = isTabs ? Math.max(0, props.items.findIndex((i) => (i as { id: string }).id === props.value)) : props.active;
+  const style = { "--ct-seg-n": n, "--ct-seg-i": index } as CSSProperties;
+  const thumb = <span className={cx(s.thumb, "ct-motion")} aria-hidden="true" />;
+
+  if (isTabs) {
+    const { items, value, onChange, label, className } = props;
+    const onKey = (e: KeyboardEvent) => {
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      const jump = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+      if (!step && jump < 0) return;
+      e.preventDefault();
+      const next = jump >= 0 ? jump : (index + step + n) % n;
+      onChange(items[next].id);
+      refs.current[next]?.focus();
+    };
+    return (
+      <div className={cx(s.root, className)} style={style} role="tablist" aria-label={label} onKeyDown={onKey}>
+        {thumb}
+        {items.map((it, i) => (
+          <button
+            key={it.id}
+            ref={(el) => { refs.current[i] = el; }}
+            type="button"
+            role="tab"
+            className={s.item}
+            aria-selected={it.id === value}
+            aria-controls={it.controls}
+            tabIndex={it.id === value ? 0 : -1}
+            onClick={() => onChange(it.id)}
+          >
+            {it.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const { items, label, className } = props;
+  return (
+    <nav className={cx(s.root, className)} style={style} aria-label={label}>
+      {thumb}
+      {items.map((it, i) => (
+        <a key={it.href} href={it.href} className={s.item} aria-current={i === index ? "page" : undefined}>{it.label}</a>
+      ))}
+    </nav>
+  );
+}

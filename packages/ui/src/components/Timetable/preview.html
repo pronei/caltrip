@@ -1,0 +1,25 @@
+<!-- @dsCard group="Time" height=1180 -->
+<div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Timetable, Provenance } = window.Caltrain;
+  const now = new Date(2026, 9, 22, 17, 57);
+  const rows = [
+    { train: 522, service: "express", departs: "17:20", arrives: "17:59" },
+    { train: 150, service: "local", departs: "17:25", arrives: "18:14" },
+    { train: 424, service: "limited", departs: "17:48", arrives: "18:29" },
+    { train: 152, service: "local", departs: "17:55", arrives: "18:44" },
+    { train: 526, service: "express", departs: "18:20", arrives: "18:59", delayMinutes: 0, track: 6 },
+    { train: 154, service: "local", departs: "18:25", arrives: "19:14", delayMinutes: 4, track: 4, trackChangedFrom: 2 },
+    { train: 428, service: "limited", departs: "18:48", arrives: "19:29" },
+    { train: 156, service: "local", departs: "18:55", arrives: "19:44" }
+  ];
+  const demo = () => h(React.Fragment, null,
+    h(Timetable, { rows, now, from: "San Francisco", to: "Palo Alto" }),
+    h(Provenance, { source: "schedule", detail: "Weekday, Thu Oct 22." }),
+    h(Timetable, { rows: rows.slice(3, 7), now, from: "San Francisco", to: "Palo Alto", caption: "Next hour, with tracks", showTracks: true }),
+    h(Provenance, { source: "illustrative", detail: "Delays and tracks in this table are not real." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

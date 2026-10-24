@@ -1,0 +1,17 @@
+<!-- @dsCard group="Time" height=260 -->
+<div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Cadence, Provenance } = window.Caltrain;
+  const now = new Date(2026, 9, 22, 17, 57);
+  const sf = [{ time: "18:20", service: "express" }, { time: "18:25", service: "local" }, { time: "18:48", service: "limited" }, { time: "18:55", service: "local" }];
+  const even = [{ time: "18:10", service: "local" }, { time: "18:25", service: "local" }, { time: "18:40", service: "local" }, { time: "18:55", service: "local" }];
+  const demo = () => h(React.Fragment, null,
+    h(Cadence, { now, departures: sf }),
+    h(Cadence, { now, departures: even }),
+    h(Cadence, { now, departures: [] }),
+    h(Provenance, { source: "schedule", detail: "The even strip is [ILLUSTRATIVE]." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

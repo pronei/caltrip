@@ -24,5 +24,9 @@ export const STATIONS: Station[] = [
   ...z(6, [["morgan-hill", "Morgan Hill"], ["san-martin", "San Martin"], ["gilroy", "Gilroy"]]),
 ];
 
+// Illustrative facilities for the scenario's station; the rest arrive with GTFS and live feeds.
+const diridon = STATIONS.find((s) => s.id === "san-jose-diridon")!;
+diridon.facilities = { elevators: [{ name: "Platform elevators", working: true, provenance: "illustrative" }], bikeRacks: true, parking: "parkmobile" };
+
 export const stationById = (id: string): Station | undefined => STATIONS.find((s) => s.id === id);
 export const stationName = (id: string): string => stationById(id)?.name ?? id;
