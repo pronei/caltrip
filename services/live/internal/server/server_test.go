@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -220,5 +221,44 @@ func TestNowThenStream(t *testing.T) {
 	json.Unmarshal([]byte(data), &hdr)
 	if hdr.AsOf == nil || hdr.Source != "511" {
 		t.Errorf("event header = %+v", hdr)
+	}
+}
+
+// The 511 client reports RateLimit-Remaining from inside Fetch, while Poll
+// holds the poller's lock.
+func TestPollWithHTTPSource(t *testing.T) {
+	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := "../../testdata/recorded/20261024T054624Z/"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := os.ReadFile(dir + strings.TrimPrefix(r.URL.Path, "/") + ".pb")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("RateLimit-Remaining", "57")
+		w.Write(b)
+	}))
+	defer upstream.Close()
+
+	src := &feed.HTTP{BaseURL: upstream.URL, APIKey: "test"}
+	b := sse.NewBroker(16)
+	recordedAt := time.Unix(1792820784, 0)
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	src.RateLimitRemaining = p.SetRateLimitRemaining
+
+	done := make(chan struct{})
+	go func() { p.Poll(context.Background()); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Poll deadlocked")
+	}
+	h := p.Health()
+	if h.Status != "ok" || h.RateLimitRemaining == nil || *h.RateLimitRemaining != 57 || h.Source != "511" {
+		t.Errorf("health = %+v", h)
 	}
 }

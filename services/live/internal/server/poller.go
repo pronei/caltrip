@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -33,11 +34,13 @@ type Poller struct {
 
 	polls metric.Int64Counter
 
-	mu        sync.Mutex
-	feeds     map[feed.Kind]*feedState
-	state     *merge.State
-	lastNow   time.Time
-	rateLimit int
+	mu      sync.Mutex
+	feeds   map[feed.Kind]*feedState
+	state   *merge.State
+	lastNow time.Time
+
+	// Set from inside Fetch, which runs under mu: atomic, not mu.
+	rateLimit atomic.Int64
 }
 
 type feedState struct {
@@ -66,8 +69,9 @@ func NewPoller(o Options) *Poller {
 	}
 	p := &Poller{
 		sched: o.Schedule, source: o.Source, replay: o.Replay, now: o.Now, broker: o.Broker, log: o.Log,
-		feeds: map[feed.Kind]*feedState{}, rateLimit: -1,
+		feeds: map[feed.Kind]*feedState{},
 	}
+	p.rateLimit.Store(-1)
 	for _, k := range feed.Kinds {
 		p.feeds[k] = &feedState{}
 	}
@@ -92,20 +96,17 @@ func NewPoller(o Options) *Poller {
 			}
 			o.ObserveInt64(stale, isStale, attrs)
 		}
-		if p.rateLimit >= 0 {
-			o.ObserveInt64(quota, int64(p.rateLimit))
+		if n := p.rateLimit.Load(); n >= 0 {
+			o.ObserveInt64(quota, n)
 		}
 		return nil
 	}, age, stale, quota)
 	return p
 }
 
-// SetRateLimitRemaining records 511's RateLimit-Remaining header.
-func (p *Poller) SetRateLimitRemaining(n int) {
-	p.mu.Lock()
-	p.rateLimit = n
-	p.mu.Unlock()
-}
+// SetRateLimitRemaining records 511's RateLimit-Remaining header. It is
+// called during Poll, so it must not take mu.
+func (p *Poller) SetRateLimitRemaining(n int) { p.rateLimit.Store(int64(n)) }
 
 // Run polls every interval and re-merges every refresh in between, so
 // statuses and staleness move with the clock even when 511 is quiet.
@@ -298,8 +299,7 @@ func (p *Poller) Health() Health {
 	if p.replay {
 		h.Source = "replay"
 	}
-	if p.rateLimit >= 0 {
-		n := p.rateLimit
+	if n := int(p.rateLimit.Load()); n >= 0 {
 		h.RateLimitRemaining = &n
 	}
 	for k, f := range p.feeds {
