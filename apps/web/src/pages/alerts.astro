@@ -1,0 +1,44 @@
+---
+import Base from "../layouts/Base.astro";
+import { AlertCardStub } from "../stubs/AlertCardStub";
+import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { SAVED_TRIP, sortedAlerts, stationName } from "../data";
+
+const groups = [
+  { rank: 0, title: "On your trips", note: `${stationName(SAVED_TRIP.from)} → ${stationName(SAVED_TRIP.to)}` },
+  { rank: 1, title: "Across the line" },
+  { rank: 2, title: "Planned" },
+];
+const alerts = sortedAlerts();
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
+const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ? fmtDate(a.startsAt) : a.endsAt ? `Through ${fmtDate(a.endsAt)}` : undefined;
+---
+<Base title="Caltrip · Alerts" tab="alerts">
+  <div class="frame stack alerts">
+    <h1 class="ct-text-display page-title">Alerts</h1>
+    {groups.map((g) => {
+      const list = alerts.filter((a) => a.rank === g.rank);
+      return (
+        <section aria-labelledby={`g-${g.rank}`} class="group">
+          <h2 id={`g-${g.rank}`} class="ct-text-heading">{g.title}{g.note ? <span class="note"> · {g.note}</span> : null}</h2>
+          {list.length ? (
+            <ul class="list">
+              {list.map(({ alert: a, affectsYou }) => (
+                <li><AlertCardStub severity={a.severity} title={a.title} body={a.body} impact={a.impact} affectsYou={affectsYou} when={when(a)} /></li>
+              ))}
+            </ul>
+          ) : <p class="none">Nothing here right now.</p>}
+        </section>
+      );
+    })}
+    <ProvenanceStub source="illustrative" detail="Alerts are fixture stand-ins for the 511 service-alerts feed" />
+  </div>
+</Base>
+
+<style>
+  .group { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-2); }
+  .note { font-weight: 400; color: var(--ct-ink-3); font-size: 14px; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  .none { color: var(--ct-ink-3); font-size: 14px; }
+  @media (min-width: 960px) { .alerts { max-width: 720px; } }
+</style>
