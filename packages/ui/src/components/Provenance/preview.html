@@ -1,0 +1,14 @@
+<!-- @dsCard group="Foundations" height=300 -->
+<div id="root" style="display:grid;gap:14px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:14px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Provenance } = window.Caltrain;
+  const now = new Date(2026, 9, 22, 17, 57, 8);
+  const demo = () => h(React.Fragment, null,
+    h(Provenance, { source: "schedule", asOf: new Date(2026, 9, 22) }),
+    h(Provenance, { source: "live", asOf: new Date(2026, 9, 22, 17, 57, 0), now, detail: "Tracks appear for the next hour, from live data." }),
+    h(Provenance, { source: "illustrative", detail: "Delays and tracks here are not real." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

@@ -1,0 +1,18 @@
+<!-- @dsCard group="Foundations" height=640 -->
+<div id="root" style="padding:20px;background:var(--ct-surface);color:var(--ct-ink)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-surface);color:var(--ct-ink)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { Icon, ICON_NAMES } = window.Caltrain;
+  const cell = { display: "grid", justifyItems: "center", gap: 6, padding: "10px 4px", font: "11px/14px var(--ct-font-sans)", color: "var(--ct-ink-3)", textAlign: "center" };
+  const demo = () => h(React.Fragment, null,
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 } },
+      ICON_NAMES.map((n) => h("div", { key: n, style: cell }, h("span", { style: { color: "var(--ct-ink)" } }, h(Icon, { name: n })), n))
+    ),
+    h("div", { style: { display: "flex", gap: 16, alignItems: "center", marginTop: 12, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } },
+      h(Icon, { name: "clock", size: 16 }), "16", h(Icon, { name: "clock", size: 20 }), "20", h(Icon, { name: "clock", size: 24 }), "24",
+      h("span", { style: { color: "var(--ct-signal-ink)" } }, h(Icon, { name: "alert", label: "Alert" }))
+    )
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
