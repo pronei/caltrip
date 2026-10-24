@@ -1,0 +1,3 @@
+.root { display: inline-flex; align-items: flex-end; gap: 6px; font-family: var(--ct-font-sans); }
+.bar { display: block; height: 6px; box-sizing: border-box; border: 1.5px solid var(--ct-ink-2); border-top: 0; }
+.label { font-size: 10px; line-height: 12px; font-weight: 600; color: var(--ct-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }

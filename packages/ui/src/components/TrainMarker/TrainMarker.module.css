@@ -1,0 +1,13 @@
+.root { position: relative; display: inline-block; flex: none; --ct-tm-size: 10px; width: var(--ct-tm-size); height: var(--ct-tm-size); }
+.sm { --ct-tm-size: 8px; }
+.dot { position: absolute; inset: 0; border-radius: var(--ct-radius-pill); background: var(--ct-tm-fill); box-shadow: 0 0 0 1.8px var(--ct-surface); }
+.express { --ct-tm-fill: var(--ct-signal); }
+.limited { --ct-tm-fill: var(--ct-limited-ink); }
+.local { --ct-tm-fill: var(--ct-ink-2); }
+/* The heading notch: a small wedge just outside the ring, turned to the direction of travel. */
+.heading::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin-left: -3.5px;
+  border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-bottom: 4.5px solid var(--ct-tm-fill);
+  transform: rotate(var(--ct-tm-heading)) translateY(calc(var(--ct-tm-size) / -2 - 7px));
+  transform-origin: 50% 0;
+}

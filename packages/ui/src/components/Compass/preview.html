@@ -1,0 +1,16 @@
+<!-- @dsCard group="Map" height=200 -->
+<div id="root" style="display:flex;gap:20px;align-items:center;padding:20px;background:var(--ct-water)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:20px;align-items:center;padding:20px;background:var(--ct-water)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Compass } = window.Caltrain;
+  function Demo() {
+    const [bearing, setBearing] = useState(40);
+    return h(React.Fragment, null,
+      h(Compass, { bearing, onReset: () => setBearing(bearing === 0 ? 40 : 0) }),
+      h(Compass, { bearing: 0, onReset: () => {} }),
+      h(Compass, { bearing: -90, onReset: () => {} })
+    );
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>
