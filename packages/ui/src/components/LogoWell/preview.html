@@ -1,0 +1,11 @@
+<!-- @dsCard group="Content" height=140 -->
+<div id="root" style="display:flex;gap:12px;align-items:center;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:12px;align-items:center;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { LogoWell } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(LogoWell, { abbr: "VTA" }), h(LogoWell, { abbr: "ACE" }), h(LogoWell, { abbr: "CAP COR" }), h(LogoWell, { abbr: "HWY 17" }), h(LogoWell, { abbr: "BART" })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
