@@ -5,3 +5,7 @@ packages:
 
 onlyBuiltDependencies:
   - esbuild
+
+# fontnik ships prebuilt binaries for linux and macOS; its install script would only compile from source.
+ignoredBuiltDependencies:
+  - fontnik
