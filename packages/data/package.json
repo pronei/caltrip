@@ -1,0 +1,28 @@
+{
+  "name": "@caltrip/data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Caltrip data layer: types, the GTFS schedule and queries, the 511 live client, and the fixture scenario. No React.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./caltrain": "./src/caltrain.ts",
+    "./live": "./src/live/index.ts",
+    "./fixtures": "./src/fixtures/scenario-2026-10-22.ts",
+    "./generated/caltrain.json": "./generated/caltrain.json"
+  },
+  "scripts": {
+    "gtfs": "node scripts/gtfs.mjs",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "gtfs-realtime-bindings": "^2.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "fflate": "^0.8.3",
+    "typescript": "^5.9.0",
+    "vitest": "^5.0.0"
+  }
+}
