@@ -1,0 +1,5 @@
+.root { display: grid; justify-items: center; gap: var(--ct-space-2); padding: var(--ct-space-8); text-align: center; font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.mark { max-width: 220px; opacity: .4; margin-bottom: var(--ct-space-3); }
+.title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.body { margin: 0; max-width: 32ch; font-size: 15px; line-height: 21px; color: var(--ct-ink-2); }
+.action { margin-top: var(--ct-space-3); }
