@@ -1,0 +1,27 @@
+<!-- @dsCard height=288 -->
+<!--
+blocks: signal 200×310 (bleeds top and bottom, rx radius-hero 22) · ink 120×120 (rx radius-card 18) · limited 264×144 bleeding right (rx 18) · sand 168×120 bleeding right (rx 18); sides are space-4/space-6 multiples
+arrangement: one tall slab at x=480 with a 2×2 satellite grid to its right, gap space-4 (16), blocks bleeding off the right edge the way the line runs off the map
+pattern: the literal motif — the route mark, one hairline rule with 31 ticks (one per station, SF to Gilroy) crossing the gap between the satellite rows and the slab; chosen because the README names it the system's only ornament
+scales: pitch space-4 (16) per tick, tick height space-2 (8), stroke 1.5 in ink; name Archivo 900 at 100px (≤ 440 wide), tagline 13px ink-3
+-->
+<style>
+  .cover { position: relative; width: 960px; height: 288px; background: var(--ct-canvas); overflow: hidden; }
+  .cover svg { position: absolute; inset: 0; }
+  .signal { fill: var(--ct-signal); } .ink { fill: var(--ct-ink); } .limited { fill: var(--ct-limited); } .sand { fill: var(--ct-sand); }
+  .rule { stroke: var(--ct-ink); stroke-width: 1.5; fill: none; }
+  .name { position: absolute; left: 40px; bottom: 44px; margin: 0; font-family: var(--ct-font-sans); font-weight: 900; font-size: 100px; line-height: .95; letter-spacing: -0.03em; color: var(--ct-ink); max-width: 440px; }
+  .tag { position: absolute; left: 42px; bottom: 22px; margin: 0; font-family: var(--ct-font-sans); font-size: 13px; line-height: 16px; color: var(--ct-ink-3); max-width: 440px; }
+</style>
+<div class="cover">
+  <svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <rect class="signal" x="480" y="-22" width="200" height="332" rx="22"></rect>
+    <rect class="ink" x="696" y="24" width="120" height="120" rx="18"></rect>
+    <rect class="sand" x="832" y="24" width="168" height="120" rx="18"></rect>
+    <rect class="limited" x="696" y="160" width="304" height="144" rx="18"></rect>
+    <path class="rule" d="M480 152H960"></path>
+    <path class="rule" d="M480 148v8M496 148v8M512 148v8M528 148v8M544 148v8M560 148v8M576 148v8M592 148v8M608 148v8M624 148v8M640 148v8M656 148v8M672 148v8M688 148v8M704 148v8M720 148v8M736 148v8M752 148v8M768 148v8M784 148v8M800 148v8M816 148v8M832 148v8M848 148v8M864 148v8M880 148v8M896 148v8M912 148v8M928 148v8M944 148v8M960 148v8"></path>
+  </svg>
+  <p class="name">Caltrip</p>
+  <p class="tag">An unofficial rethink of caltrain.com: HTML first, live where it matters.</p>
+</div>
