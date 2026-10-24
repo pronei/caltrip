@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=380 -->
+<div id="root" style="display:grid;gap:4px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:4px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Toggle } = window.Caltrain;
+  function Demo() {
+    const [live, setLive] = useState(true);
+    const [tracks, setTracks] = useState(false);
+    return h(React.Fragment, null,
+      h(Toggle, { label: "Live updates", description: "Times and tracks from 511 while the app is open.", checked: live, onChange: setLive }),
+      h(Toggle, { label: "Show tracks", checked: tracks, onChange: setTracks }),
+      h(Toggle, { label: "Offline timetable", description: "Saved on this device.", checked: true, onChange: () => {}, disabled: true })
+    );
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>

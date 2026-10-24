@@ -1,0 +1,3 @@
+A native checkbox inside a label pill, the "Fastest only" pattern for filtering lists of trains.
+
+Use it for independent on/off filters beside a list (Plan's "Fastest only", Timetable's "Fastest only"). It is a real `<input type="checkbox">` (18px, `accent-color: var(--ct-signal)`) inside a `<label>`, so the whole pill is the hit area (at least 44px tall) and the browser draws the tick. Checked pills also get a darker `ink-3` border. The 3px `link` focus ring sits on the box. Other input attributes (`name`, `id`, `required`) pass through. Tokens: `surface`, `surface-2`, `border`, `ink`, `ink-3`, `signal`, `link`, `radius-pill`, `ease-roll`. Use Toggle for settings that apply immediately, and SegmentedControl when the options are mutually exclusive.
