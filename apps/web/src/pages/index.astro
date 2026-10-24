@@ -1,26 +1,70 @@
 ---
 import Base from "../layouts/Base.astro";
-import NowCard from "../islands/NowCard";
+import SavedTripIsland from "../islands/SavedTripIsland";
+import StatusStripIsland from "../islands/StatusStripIsland";
+import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import {
+  LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, addMinutes, departures, fare, formatFare, formatTime,
+  minutesUntil, sortedAlerts, stationName, stopsBetween,
+} from "../data";
+
+const { from, to } = SAVED_TRIP;
+const [next, ...rest] = departures(from, to);
+const f = fare(from, to)!;
+const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
+
+const trip = {
+  from: stationName(from), to: stationName(to), train: next.train, service: svc(next.service),
+  departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.cents),
+  stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
+  now: NOW, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
+  alsoLeaving: rest.slice(0, 2).map((d) => ({
+    train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
+    destination: stationName(to), untilMinutes: minutesUntil(d.departs), href: `/ride/${d.train}`,
+  })),
+};
+
+// The tip: the next train after the hero, with today's delay applied to its arrival.
+const backup = rest[0];
+const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
+const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
+
+const alerts = sortedAlerts();
+const mine = alerts.filter((a) => a.affectsYou);
+const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
 ---
-<Base title="Caltrip · Now">
-  <main class="page">
-    <header class="top">
-      <a href="/" class="brand" aria-label="Caltrip home">
-        <span class="mark" aria-hidden="true"><i></i><i></i></span>
-        <span class="ct-text-title">Caltrip</span>
-      </a>
-      <span class="ct-text-small unofficial">Unofficial · not affiliated with Caltrain</span>
-    </header>
-    <NowCard client:load />
-    <p class="ct-text-small note">Skeleton. Screens arrive as the kit in <code>packages/ui</code> grows; every time shown will come from the published schedule or the live feed.</p>
-  </main>
+<Base title="Caltrip · Now" tab="now">
+  <div class="frame stack now">
+    <div class="stack trip">
+    <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
+    <aside slot="tip" class="card tip" aria-label="Tip">
+      <p class="ct-text-body">
+        Miss the {formatTime(next.departs, { meridiem: false })}? The {formatTime(backup.departs, { meridiem: false })} {backup.service[0].toUpperCase() + backup.service.slice(1)} still gets you to {stationName(to)}{firstToArrive ? " first" : ""},
+        around <span class="mono">{formatTime(backupArrives, { meridiem: false })}</span>{backup.delayMinutes ? " with today's delay" : ""}.
+      </p>
+    </aside>
+    </SavedTripIsland>
+    </div>
+
+    <div class="stack side">
+    <StatusStripIsland
+      client:visible
+      status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
+      headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
+      elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
+      href="/alerts"
+    />
+
+    <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
+    </div>
+  </div>
 </Base>
 
 <style>
-  .page { max-width: 480px; margin: 0 auto; padding: var(--ct-space-4); display: flex; flex-direction: column; gap: var(--ct-space-3); }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); }
-  .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ct-ink); text-decoration: none; }
-  .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ct-signal); display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; }
-  .mark i { display: block; height: 2.5px; border-radius: 2px; background: #fff; }
-  .unofficial, .note { color: var(--ct-ink-3); }
+  .now { padding-top: var(--ct-space-1); }
+  @media (min-width: 960px) {
+    .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
+  }
+  .tip p { color: var(--ct-ink-2); }
+  .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 </style>

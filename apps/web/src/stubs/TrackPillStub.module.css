@@ -1,0 +1,2 @@
+.root { display: inline-flex; align-items: center; gap: 2px; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--ct-ink-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-badge); padding: 1px 5px; white-space: nowrap; }
+.changed { background: var(--ct-sand); color: var(--ct-sand-ink); border-color: transparent; }
