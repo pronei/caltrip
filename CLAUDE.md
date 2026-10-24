@@ -28,6 +28,14 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Motion: Doors (220ms, settles), Glide (map positions), Roll (180ms, small UI), Signal (1.6s pulse). Nothing bounces; every animation has a reduced-motion twin.
 - Numbers people scan (times, train numbers, tracks, fares) use `--ct-font-mono` with tabular figures; everything read uses `--ct-font-sans`.
 
+## Shipping a task
+
+- One task per thread, on its own devbox, on a branch from `main` (`thread/<name>`, `fix/<name>`, `docs/<name>`).
+- Before opening a PR: `pnpm build && pnpm check` green; for UI changes also axe at 390 and 1440 wide in both themes.
+- Open the PR with `gh pr create --base main`. Say in the description what changed, how you verified it, and what is illustrative.
+- boxes.dev PR follow-ups send the thread a message when checks fail, reviews arrive or the branch conflicts with `main`. Fix on the same branch and push; don't open a new PR.
+- Don't merge. The owner merges. The serving devbox runs `tools/serve-main/serve-main.sh`, which pulls `main` and restarts `pnpm dev` within a minute, so there is no deploy step. Don't do task work or start another `pnpm dev` on that box.
+
 ## Data honesty
 
 Every time shown comes from the published GTFS schedule or the 511 real-time feed and says which. Illustrative values (delays, tracks, connecting-agency times in fixtures) are labelled as such. Do not invent timetable data.
