@@ -1,0 +1,119 @@
+---
+import Base from "../../layouts/Base.astro";
+import StationBoardIsland from "../../islands/StationBoardIsland";
+import ConnectionListIsland from "../../islands/ConnectionListIsland";
+import { LiveDotStub } from "../../stubs/LiveDotStub";
+import { ProvenanceStub } from "../../stubs/ProvenanceStub";
+import { IconStub } from "../../stubs/IconStub";
+import { LIVE_AGE_SECONDS, STATIONS, board, connectionsAt, minutesUntil, stationName, type Departure, type Station } from "../../data";
+
+export function getStaticPaths() {
+  return STATIONS.map((s) => ({ params: { id: s.id }, props: { station: s } }));
+}
+const { station } = Astro.props as { station: Station };
+const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
+const row = (dir: "nb" | "sb") => (d: Departure) => ({
+  train: d.train, service: svc(d.service), departs: d.departs, arrives: dir === "nb" ? undefined : d.arrives,
+  destination: d.to ? stationName(d.to) : undefined,
+  delayMinutes: d.delayMinutes, track: d.track, trackChangedFrom: d.trackChangedFrom,
+  trackPending: d.provenance === "illustrative" && !d.track && d.status !== "departed",
+  boarding: d.status === "boarding", departed: d.status === "departed",
+  minutesUntil: minutesUntil(d.departs), href: dir === "sb" ? `/ride/${d.train}` : undefined,
+});
+const recent = (list: Departure[]) => list.filter((d) => minutesUntil(d.departs) >= -10 && minutesUntil(d.departs) <= 90);
+const nb = recent(board(station.id, "nb")), sb = recent(board(station.id, "sb"));
+const end = station.id === "san-francisco" ? "nb" : station.id === "gilroy" ? "sb" : null;
+const emptyFor = (dir: "nb" | "sb") => end === dir
+  ? { title: `${station.name} is the end of the line ${dir === "nb" ? "northbound" : "southbound"}`, body: "Trains here only leave the other way." }
+  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the prototype`, body: `The fixture carries the evening boards for San Francisco southbound and San Jose Diridon northbound. ${station.name}'s times come from GTFS once generated.` };
+const panels = [
+  { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyFor("nb") },
+  { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyFor("sb") },
+];
+const initial = sb.length && !nb.length ? "sb" : "nb";
+const hasLive = [...nb, ...sb].some((d) => d.provenance === "illustrative");
+const connections = connectionsAt(station.id);
+const f = station.facilities;
+const construction = station.id === "san-jose-diridon";
+---
+<Base title={`Caltrip · ${station.name}`} tab="stations">
+  <div class="frame station">
+    <header class="head">
+      <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
+      <h1 class="ct-text-display">{station.name}</h1>
+      <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDotStub ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
+    </header>
+
+    <section class="board" aria-labelledby="departures">
+      <h2 id="departures" class="ct-text-heading">Departures</h2>
+      <StationBoardIsland client:visible panels={panels} initial={initial} />
+      <ProvenanceStub
+        source={hasLive ? "illustrative" : "schedule"}
+        detail={hasLive ? `Times are from the published weekday timetable; tracks, boarding and delays are illustrative${construction ? ". Construction through December moves tracks train by train, so each train shows its own" : ""}` : undefined}
+      />
+    </section>
+
+    <section class="facts" aria-labelledby="facts">
+      <h2 id="facts" class="ct-text-heading">At the station</h2>
+      <ul class="grid">
+        <li class="card fact">
+          <IconStub name="elevator" />
+          <span class="fact-title">Elevators</span>
+          {f.elevators?.length
+            ? <span class="fact-body">{f.elevators.every((e) => e.working) ? <><IconStub name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
+            : <span class="fact-body muted">Status arrives with live data</span>}
+        </li>
+        <li class="card fact">
+          <IconStub name="parking" />
+          <span class="fact-title">Parking</span>
+          <a class="fact-link" href="https://parkmobile.io" rel="external">Pay with ParkMobile</a>
+        </li>
+        <li class="card fact">
+          <IconStub name="route" />
+          <span class="fact-title">Clipper</span>
+          <a class="fact-link" href="https://www.clippercard.com" rel="external">Add value or a pass</a>
+        </li>
+        <li class="card fact">
+          <IconStub name="bike" />
+          <span class="fact-title">Bikes</span>
+          {f.bikeRacks ? <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span> : <span class="fact-body muted">Details from GTFS once generated</span>}
+        </li>
+      </ul>
+    </section>
+
+    {connections.length ? (
+      <section class="connections" aria-labelledby="connections">
+        <h2 id="connections" class="ct-text-heading">Connections</h2>
+        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        <ProvenanceStub source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks" />
+      </section>
+    ) : null}
+
+    <p class="map"><a href={`/map/${station.id}/platforms`}><IconStub name="pin" size={20} /> {station.name} platforms on the live map</a></p>
+  </div>
+</Base>
+
+<style>
+  .station { display: grid; gap: var(--ct-space-5); }
+  .head { display: flex; flex-direction: column; gap: var(--ct-space-1); }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); font-weight: 700; text-decoration: none; align-self: flex-start; }
+  .meta { display: flex; align-items: center; gap: var(--ct-space-3); }
+  .zone { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-badge); color: var(--ct-ink-2); }
+  section { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ct-space-2); }
+  .fact { display: flex; flex-direction: column; gap: 4px; padding: var(--ct-space-3); color: var(--ct-ink-2); }
+  .fact-title { font-weight: 800; color: var(--ct-ink); font-size: 15px; }
+  .fact-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--ct-ink); }
+  .fact-body :global(svg) { color: var(--ct-good); }
+  .fact-link { display: inline-flex; align-items: center; min-height: var(--ct-target); font-size: 14px; font-weight: 700; }
+  .muted { color: var(--ct-ink-3); font-size: 13px; }
+  .tag { font-size: 11px; color: var(--ct-ink-3); }
+  .map a { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); font-weight: 700; }
+  @media (min-width: 960px) {
+    .station { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--ct-space-8); align-items: start; }
+    .head, .board { grid-column: 1; }
+    .head { grid-column: 1 / -1; }
+    .facts, .connections, .map { grid-column: 2; }
+    .board { grid-row: span 3; }
+  }
+</style>
