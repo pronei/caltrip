@@ -1,0 +1,16 @@
+.root { width: 100%; border-collapse: collapse; background: var(--ct-surface); border-radius: var(--ct-radius-card); overflow: hidden; font-size: 15px; }
+.caption { text-align: left; padding: 0 0 var(--ct-space-2); font-size: 13px; color: var(--ct-ink-3); caption-side: top; }
+.root th, .root td { padding: 0 var(--ct-space-3); height: 36px; text-align: left; border-bottom: 1px solid var(--ct-hairline); }
+.root thead th { height: 32px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); }
+.root td:nth-child(4), .root thead th:nth-child(4) { text-align: right; }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.chipLink { display: inline-flex; padding: 10px 0; margin: -10px 0; border-radius: 8px; }
+.departed td { color: var(--ct-ink-3); font-weight: 400; }
+.next th, .next td { height: 40px; background: var(--ct-surface-2); }
+.next td { font-weight: 800; }
+.nowRow td { height: 22px; padding-top: 0; padding-bottom: 0; position: relative; border-bottom: 0; }
+.nowLine { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--ct-signal); transform-origin: left; animation: draw .8s var(--ct-ease-doors) both; }
+.nowLabel { position: relative; padding: 0 6px; margin-left: var(--ct-space-2); background: var(--ct-surface); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--ct-signal-ink); }
+.root tfoot td { height: auto; padding: var(--ct-space-3); border-bottom: 0; }
+@keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .nowLine { animation: none; } }
