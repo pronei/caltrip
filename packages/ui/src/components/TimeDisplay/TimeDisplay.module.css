@@ -2,5 +2,7 @@
 .hero { font-size: 34px; line-height: 36px; letter-spacing: -0.03em; }
 .md { font-size: 16px; line-height: 22px; }
 .muted { color: var(--ct-ink-3); }
+.colon { letter-spacing: -0.12em; margin-left: -0.12em; }
+.hero .colon { margin-left: -0.09em; }
 .meridiem { font-family: var(--ct-font-sans); font-size: 14px; font-weight: 600; letter-spacing: 0; margin-left: 3px; }
 .md .meridiem { font-size: 12px; margin-left: 2px; }

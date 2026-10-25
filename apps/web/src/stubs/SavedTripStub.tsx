@@ -44,7 +44,7 @@ export function SavedTripStub(p: SavedTripStubProps) {
       <DayPartStub now={p.now} ageSeconds={p.ageSeconds} />
       <div className={s.head}>
         <h1 id="saved-trip-title" className={`ct-text-title ${s.title}`}>
-          {p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}
+          <span className={s.place}>{p.from}</span> <span aria-hidden="true">→</span><span className="ct-sr"> to </span> <span className={s.place}>{p.to}</span>
         </h1>
         {p.onReverse
           ? <button type="button" className={s.reverse} aria-label={reverseLabel} onClick={p.onReverse}><IconStub name="arrow-swap" size={20} /></button>

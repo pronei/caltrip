@@ -6,7 +6,7 @@ export function TimeDisplayStub({ time, size = "md", muted = false, className }:
   const [h, m] = time.split(":").map(Number);
   return (
     <time dateTime={time} className={[s.root, size === "hero" ? "ct-text-time-hero" : "ct-text-time", muted ? s.muted : "", className].filter(Boolean).join(" ")}>
-      {h % 12 || 12}:{String(m).padStart(2, "0")}<span className={s.meridiem}>{h < 12 ? "AM" : "PM"}</span>
+      {h % 12 || 12}<span className={s.colon}>:</span>{String(m).padStart(2, "0")}<span className={s.meridiem}>{h < 12 ? "AM" : "PM"}</span>
     </time>
   );
 }

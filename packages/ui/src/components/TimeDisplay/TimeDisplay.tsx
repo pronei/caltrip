@@ -14,9 +14,10 @@ export type TimeDisplayProps = {
 /** A clock time in tabular mono with a smaller meridiem: 6:20 PM. Never shows seconds. */
 export function TimeDisplay({ time, size = "md", muted = false, className }: TimeDisplayProps) {
   const { clock, meridiem } = splitClock(time);
+  const [hours, minutes] = clock.split(":");
   return (
     <time className={cx(s.root, s[size], muted && s.muted, className)} dateTime={time.length === 5 ? time : undefined}>
-      {clock}<span className={s.meridiem}><span className="ct-sr"> </span>{meridiem}</span>
+      {hours}<span className={s.colon}>:</span>{minutes}<span className={s.meridiem}><span className="ct-sr"> </span>{meridiem}</span>
     </time>
   );
 }
