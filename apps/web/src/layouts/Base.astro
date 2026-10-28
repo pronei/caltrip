@@ -1,6 +1,7 @@
 ---
-import "@fontsource-variable/archivo";
-import "@fontsource-variable/overpass-mono";
+import "../styles/fonts.css";
+import archivoLatin from "@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url";
+import overpassMonoLatin from "@fontsource-variable/overpass-mono/files/overpass-mono-latin-wght-normal.woff2?url";
 import "@caltrip/ui/tokens.css";
 import "@caltrip/ui/base.css";
 import "../styles/app.css";
@@ -20,6 +21,8 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
+    <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={overpassMonoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
     <noscript><style>.ct-nojs-show[hidden] { display: flex !important; flex-direction: column; } .ct-js-only { display: none !important; }</style></noscript>
