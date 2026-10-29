@@ -1,0 +1,113 @@
+name: gtfs-refresh
+# Weekly: fetch Caltrain's GTFS from 511 (one request of the 60/hour quota), regenerate
+# packages/data/generated/caltrain.json, build and check, and open or update one PR from
+# data/gtfs-refresh when the schedule changed. No change, no PR.
+on:
+  schedule:
+    - cron: "17 13 * * 1" # Mondays 13:17 UTC (05:17 or 06:17 in California)
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: gtfs-refresh
+  cancel-in-progress: false
+env:
+  BRANCH: data/gtfs-refresh
+  GENERATED: packages/data/generated/caltrain.json
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Regenerate the schedule from 511
+        env:
+          TRANSIT_511_API_KEY: ${{ secrets.TRANSIT_511_API_KEY }}
+        run: |
+          if [ -z "$TRANSIT_511_API_KEY" ]; then
+            echo "::error::The TRANSIT_511_API_KEY repository secret is not set."
+            exit 1
+          fi
+          echo "::add-mask::$TRANSIT_511_API_KEY"
+          cp "$GENERATED" "$RUNNER_TEMP/before.json"
+          pnpm --filter @caltrip/data gtfs
+
+      - name: Summarise the change
+        id: summary
+        run: |
+          node packages/data/scripts/gtfs-summary.mjs "$RUNNER_TEMP/before.json" "$GENERATED" > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep main's file when only fetchedAt moved
+        if: steps.summary.outputs.changed != 'true'
+        run: git checkout -- "$GENERATED"
+
+      - name: Build and check
+        id: verify
+        continue-on-error: true
+        run: pnpm build && pnpm check
+
+      - name: Open or update the refresh PR
+        if: steps.summary.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.summary.outputs.version }}
+          VERIFY: ${{ steps.verify.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Scheduled refresh of \`$GENERATED\` from 511's Caltrain GTFS (feed \`$VERSION\`)."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            if [ "$VERIFY" = "success" ]; then
+              echo "\`pnpm build && pnpm check\`: passed in the [workflow run]($RUN_URL)."
+            else
+              echo "\`pnpm build && pnpm check\`: **failed** in the [workflow run]($RUN_URL), so this PR is a draft."
+              echo "If \`test/scenario.test.ts\` fails, the fixture scenario no longer matches the published schedule; fix it in its own PR (lane A)."
+            fi
+            echo
+            echo "Every time in this file is from the published GTFS. CI does not run on PRs opened by the workflow token; the run above is the verification."
+            echo "The workflow rewrites \`$BRANCH\` from main on every run, so don't push to it."
+          } > "$body"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add "$GENERATED"
+          git commit -m "data: Caltrain GTFS feed $VERSION"
+          git push --force origin "$BRANCH"
+
+          title="data: Caltrain GTFS feed $VERSION"
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+            if [ "$VERIFY" = "success" ]; then gh pr ready "$pr" || true; else gh pr ready "$pr" --undo || true; fi
+          elif [ "$VERIFY" = "success" ]; then
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body" --draft
+          fi
+
+      - name: Close a stale refresh PR
+        if: steps.summary.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr close "$pr" --delete-branch --comment "511's feed matches main again; nothing to refresh."
+          fi
+
+      - name: Fail when build or check failed
+        if: steps.verify.outcome != 'success'
+        run: exit 1
