@@ -207,10 +207,10 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 - **Branch:** `thread/map-stitch`  ·  **Lane:** B  ·  **Agent:** Claude Code (needs the Artifact tool or the canvas)
 - **Issue:** #39
 - **Owns:** `apps/web/src/map/**`; `apps/web/src/pages/map/**`; `apps/web/src/islands/LiveMap*`; `packages/ui/src/components/PlatformPlan/**`; `tools/map/**`
-- **Depends on:** #32 merged (fonts); Owner decision: what Sheet's Close means over the map (asked in this issue)
+- **Depends on:** #32 merged (fonts)
 - **Absorbs:** #24, #25, #26
 - **Acceptance:**
-  - apps/web/src/map/stubs is deleted; the map uses @caltrip/ui (Sheet per the owner's decision).
+  - apps/web/src/map/stubs is deleted; the map uses @caltrip/ui. Owner decision (2026-10-29): over the map, Sheet's Close does nothing for now; the sheet stays open.
   - Stations, trips and positions come from @caltrip/data; board.ts, scenario.ts, replay.ts, schedule.json and types.ts in apps/web/src/map/data are gone. corridor.json and connections.json may stay as tools/map output generated from real GTFS, labelled as such, until @caltrip/data covers regional operators.
   - PlatformPlan gains trackLabels and a per-train direction, with preview.html updated, in a PR labelled kit; the Design System is republished from that PR's merge (Claude session).
   - #24, #25 and #26 fixed and closed with screenshots of each tier.
@@ -220,7 +220,7 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 Read CLAUDE.md if you are Claude Code, AGENTS.md if you are Gemini. Then read docs/map.md, docs/kit.md (Map section), docs/handoff/map.md ("Stand-ins to swap") and issues #24, #25, #26. You are task 2.5 (map-stitch), lane B: create branch thread/map-stitch from main. You own apps/web/src/map/**, apps/web/src/pages/map/**, the LiveMap island, tools/map/** and packages/ui/src/components/PlatformPlan/**. Don't edit packages/data: if a query is missing, open an issue labelled data and keep a thin adapter in apps/web/src/map until it lands.
 
 1. Kit PR (label kit): PlatformPlan gets trackLabels (29 stations publish no track numbers) and a per-train direction. Update its README and preview.html. A Claude session republishes the Design System after it merges; a Gemini session builds tools/design-system/dist/ds and says a Claude session must publish.
-2. Swap apps/web/src/map/stubs for @caltrip/ui and delete the folder. Use the owner's answer in this issue for what Sheet's Close does over the map; if there is no answer yet, ship everything else and keep the Sheet stub, saying so.
+2. Swap apps/web/src/map/stubs for @caltrip/ui and delete the folder. The owner decided (2026-10-29) that over the map Sheet's Close does nothing for now: the sheet stays open and keeps resizing from its handle. Hide or no-op Close on the map without changing the kit Sheet's dialog behaviour elsewhere.
 3. Move stations, trips and positions onto @caltrip/data and delete the stand-ins in apps/web/src/map/data. corridor.json and connections.json are generated from real GTFS by tools/map and may stay, labelled.
 4. Fix #24 (Line tier), #25 (Area tier bus routes) and #26 (Station tier uses the kit PlatformPlan with the Diridon plan).
 
@@ -341,7 +341,7 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 - **Branch:** `thread/gtfs-refresh`  ·  **Lane:** F  ·  **Agent:** Claude Code or Gemini
 - **Issue:** #45
 - **Owns:** .github/workflows/gtfs-refresh.yml (new); `packages/data/scripts/**`; packages/data/generated/** (only through the workflow's PRs)
-- **Depends on:** Owner: TRANSIT_511_API_KEY as a repository secret; allow GitHub Actions to create pull requests
+- **Depends on:** nothing, start any time
 - **Acceptance:**
   - A weekly scheduled (and manually dispatchable) workflow runs pnpm --filter @caltrip/data gtfs with the key from a secret, then pnpm build && pnpm check.
   - When generated/caltrain.json changes it opens or updates one PR (branch data/gtfs-refresh) whose description names the new feed version and summarises the diff (stations, trips, fares changed).
@@ -488,10 +488,10 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 ## Needs the owner
 
 - Merge PRs.
-- Answer in #39: what Sheet's Close means over the map.
+- ~~Decide what Sheet's Close means over the map~~: does nothing for now (2026-10-29, #39).
 - Pick where `services/live` is hosted (ADR from #43).
-- Cloudflare: create an account, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets, create an R2 bucket for tiles, and (for 4.2) a Web Analytics token.
-- GitHub: add `TRANSIT_511_API_KEY` as a repo secret and allow Actions to create pull requests (for #45).
+- Cloudflare: create an account, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets, create an R2 bucket for tiles, and (for 4.2) a Web Analytics token (coming later).
+- ~~GitHub: add `TRANSIT_511_API_KEY` as a repo secret and allow Actions to create pull requests~~: done 2026-10-29 (for #45).
 - 511: request a higher quota (address in `docs/handoff/live.md`) so polls can run every 15 s; confirm `TRANSIT_511_API_KEY` is set in the boxes.dev env.
 - Spawn the threads in the order above.
 
