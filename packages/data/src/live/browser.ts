@@ -136,9 +136,15 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
     } else showFallback();
   }
 
+  function retry() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(open, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 60_000);
+  }
+
   function open() {
     if (closed) return;
-    if (!ES) return showFallback();
+    if (!ES) return lost(); // nothing to follow: a first-paint view stays, marked stale
     const url = new URL(`${base}/sse/${topicPath(t)}`);
     // A new EventSource can't set the Last-Event-ID header; the service also reads this.
     if (lastEventId) url.searchParams.set("lastEventId", lastEventId);
@@ -158,7 +164,7 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
         lastEventId = null;
         source.close();
         es = null;
-        open();
+        retry();
         return;
       } else served = type === "patch" ? applyPatch(t, served, data) : applyFreshness(served, data);
       if (ev.lastEventId) lastEventId = ev.lastEventId;
@@ -172,7 +178,6 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
     // A resumed stream with nothing missed sends no event; being open is enough to be live again.
     source.onopen = () => {
       if (es !== source || !served) return;
-      reconnectDelay = reconnectBase;
       if (state.status !== "live") set(stateOf("live", served));
     };
     source.onerror = () => {
@@ -182,9 +187,7 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
       if (source.readyState === CLOSED) {
         source.close();
         es = null;
-        clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(open, reconnectDelay);
-        reconnectDelay = Math.min(reconnectDelay * 2, 60_000);
+        retry();
       }
     };
   }

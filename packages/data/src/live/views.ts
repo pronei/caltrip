@@ -108,11 +108,13 @@ export function topicPath(t: ResolvedTopic): string {
 /* The service writes train numbers as strings. */
 type Wire = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : Number(String(v).replace(/^M/, "")));
+/* An alert can name a trip the schedule doesn't have (a special); it can't match a train number, so it is dropped. */
+const nums = (vs: unknown[]): number[] => vs.map(num).filter((n) => Number.isFinite(n));
 const header = (w: Wire): LiveHeader => ({ asOf: (w.asOf as string | null) ?? null, stale: Boolean(w.stale), source: w.source as LiveHeader["source"] });
 
 export function normalizeAlert(a: Wire): LiveAlert {
   const affects = a.affects as Wire;
-  return { ...(a as unknown as LiveAlert), affects: { ...(affects as unknown as LiveAlert["affects"]), trainNumbers: ((affects.trainNumbers as unknown[]) ?? []).map(num) } };
+  return { ...(a as unknown as LiveAlert), affects: { ...(affects as unknown as LiveAlert["affects"]), trainNumbers: nums((affects.trainNumbers as unknown[]) ?? []) } };
 }
 export function normalizeDeparture(d: Wire): LiveDeparture {
   return { ...(d as unknown as LiveDeparture), train: num(d.train), status: d.status as DepartureStatus };

@@ -247,10 +247,12 @@ describe("browser client", () => {
     expect(live.getSnapshot()).toMatchObject({ status: "live", lastEventId: "p-8" });
     expect((live.getSnapshot().view as StationView).departures.map((d) => d.train)).toEqual([171]);
 
-    // Backoff doubles while the service stays away.
+    // Backoff doubles while the service stays away, even if a proxy accepts each connection first.
+    FakeEventSource.last.open();
     FakeEventSource.last.fail(true);
     vi.advanceTimersByTime(1000);
     expect(FakeEventSource.all).toHaveLength(3);
+    FakeEventSource.last.open();
     FakeEventSource.last.fail(true);
     vi.advanceTimersByTime(1999);
     expect(FakeEventSource.all).toHaveLength(3);
@@ -259,9 +261,12 @@ describe("browser client", () => {
   });
 
   it("starts over from a snapshot when a patch arrives with nothing to apply it to", () => {
-    const live = subscribe("palo-alto", opts);
+    const live = subscribe("palo-alto", { ...opts, reconnectMs: 1000 });
     FakeEventSource.last.emit("patch", "x-2", { ...H, station: "palo-alto", departures: { remove: ["169"] } });
     expect(FakeEventSource.all[0]!.closed).toBe(true);
+    vi.advanceTimersByTime(999); // through the backoff, so a confused server can't make it spin
+    expect(FakeEventSource.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
     expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto");
     FakeEventSource.last.emit("snapshot", "x-3", stationSnap);
     expect(live.getSnapshot().status).toBe("live");
@@ -274,6 +279,18 @@ describe("browser client", () => {
     expect(live.getSnapshot()).toMatchObject({ status: "live", lastEventId: "n-4" });
     FakeEventSource.last.emit("patch", "n-5", { ...H, station: "palo-alto", departures: { remove: ["171"] } });
     expect((live.getSnapshot().view as StationView).departures.map((d) => d.train)).toEqual([169]);
+
+    // With nothing to follow it (SSR), a first paint doesn't pass for live.
+    const frozen = subscribe("palo-alto", { ...opts, EventSource: null, initial });
+    expect(frozen.getSnapshot()).toMatchObject({ status: "reconnecting", stale: true, source: "replay" });
+  });
+
+  it("drops alert train ids that aren't train numbers", () => {
+    const v = normalizeView(resolveTopic("palo-alto"), {
+      ...stationSnap,
+      alerts: [{ id: "a", severity: "info", title: "", body: "", affects: { stationIds: [], trainNumbers: ["171", "M143", "special-1"], routeIds: [] }, startsAt: H.asOf, provenance: "live" }],
+    }) as StationView;
+    expect(v.alerts[0]!.affects.trainNumbers).toEqual([171, 143]);
   });
 
   it("falls back to the fixture scenario when the service is unreachable, labelled as such", () => {
@@ -285,7 +302,9 @@ describe("browser client", () => {
     expect(v.departures.map((d) => [d.train, d.departs, d.direction])).toEqual([[153, "17:58", "nb"], [527, "18:22", "nb"], [155, "18:28", "nb"]]);
     expect(v.departures[0]).toMatchObject({ status: "boarding", track: "4", provenance: "illustrative", scheduledAt: "2026-10-22T17:58:00-07:00" });
     expect(v.departures[2]!.provenance).toBe("schedule");
-    expect(v.alerts.map((a) => a.id)).toContain("construction-diridon");
+    // Targeted as the service does: the station, its trains, their routes, the whole agency.
+    expect(v.alerts.map((a) => a.id).sort()).toEqual(["construction-diridon", "delay-154", "fare-change-2027", "holiday-train-2026"]);
+    expect(subscribe(526, { ...opts, EventSource: null }).getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
 
     // The service comes up: its snapshot replaces the fixture.
     FakeEventSource.last.open();
