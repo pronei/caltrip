@@ -2,8 +2,11 @@
 //   tokens.json, tokens.css, README.md, fonts/*, components/{bundle.js,bundle.css,index.d.ts}, components/<Comp>/{README.md,preview.html}
 //   and design-system.json with "editing": "code".
 // Publish the folder with /design-sync (Claude Code) or the Artifact tool. Never edit the artifact by hand: this build replaces it.
+// The output is reproducible: createdOnFiles comes from created-on-files.json, lastChange from git, and dist/ds-markers.json
+// holds a content hash per published file and per component. --check builds twice and fails if any byte differs.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,7 +80,7 @@ if (/<\/script|<!--/i.test(bundleJs)) throw new Error("bundle.js contains </scri
 // 3. Types as docs: one index.d.ts from the emitted declarations.
 execFileSync("npx", ["tsc", "-p", join(here, "tsconfig.dts.json")], { stdio: "inherit", cwd: here });
 const dts = [];
-const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : f.endsWith(".d.ts") && f !== "index.d.ts" && f !== "css-modules.d.ts" && dts.push(p); } };
+const walk = (d) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : f.endsWith(".d.ts") && f !== "index.d.ts" && f !== "css-modules.d.ts" && dts.push(p); } };
 walk(resolve(here, "dist/types"));
 const types = dts.map((p) => readFileSync(p, "utf8").split("\n").filter((l) => !/^import .* from "\.{1,2}\//.test(l) && !/^export \{\};?$/.test(l)).join("\n")).join("\n\n");
 writeFileSync(join(out, "components/index.d.ts"), `// ${TITLE} — types of window.${NS}, generated from packages/ui\n${types}`);
@@ -109,14 +112,45 @@ ${index}
 Load \`tokens.css\`, then \`components/bundle.css\`, then \`components/bundle.js\`, which assigns \`window.${NS}\` (React 18 or 19 from the page). On a Design canvas: \`<x-import component-from-global-scope="${NS}.Button" variant="primary">Start this trip</x-import>\`. In code: \`import { Button } from "@caltrip/ui"\`. Namespace: \`${NS}\`. Source: \`packages/ui\` in pronei/caltrip; this system is synced from code and read-only here.
 `);
 
-// 5. The index, marked as synced from code.
-const now = new Date().toISOString();
+// 5. The index, marked as synced from code. Nothing here reads the clock, so a rebuild with no source change is byte-identical.
+//    createdOnFiles is the published system's marker, pinned in created-on-files.json; lastChange is the last commit that touched the inputs.
+const createdOnFiles = JSON.parse(readFileSync(join(here, "created-on-files.json"), "utf8"));
+const inputs = [ui, here];
+let last;
+try {
+  const [sha, at] = execFileSync("git", ["log", "-1", "--format=%h %cI", "--", ...inputs], { cwd: here, encoding: "utf8" }).trim().split(" ");
+  if (sha) last = { sha, at: new Date(at).toISOString() };
+  const dirty = execFileSync("git", ["status", "--porcelain", "--", ...inputs], { cwd: here, encoding: "utf8" }).trim();
+  if (dirty) console.warn("uncommitted changes in packages/ui or tools/design-system: lastChange still names the last commit");
+} catch {
+  console.warn("no git history: lastChange falls back to createdOnFiles");
+}
 writeFileSync(join(out, "design-system.json"), JSON.stringify({
-  v: 3, layout: "files", createdOnFiles: { v: 1, at: now }, title: TITLE, namespace: NS, editing: "code",
+  v: 3, layout: "files", createdOnFiles, title: TITLE, namespace: NS, editing: "code",
   libraries: [{ name: "react", version: "18" }, { name: "react-dom", version: "18" }],
   sections: {}, groups: [], assetGroups: {}, blobs: {}, docs: { readme: "project/README.md", sections: [] },
-  lastChange: { by: "Pranay", at: now, via: "pnpm ds:build · pronei/caltrip", note: `${comps.length} components, ${tokens.color.tokens.length} colours` },
+  lastChange: { by: "Pranay", at: last?.at ?? createdOnFiles.at, via: `pnpm ds:build · pronei/caltrip${last ? `@${last.sha}` : ""}`, note: `${comps.length} components, ${tokens.color.tokens.length} colours` },
 }, null, 2) + "\n");
+
+// 6. Markers: a sha256 per published file, and per component one over its source folder, so a changed component changes only its own.
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+const files = (d) => readdirSync(d, { recursive: true }).map(String).filter((f) => statSync(join(d, f)).isFile()).sort();
+const markers = { files: {}, components: {} };
+for (const f of files(resolve(out, ".."))) markers.files[f] = sha(readFileSync(join(out, "..", f)));
+for (const n of comps) {
+  const src = join(ui, "src/components", n);
+  markers.components[n] = sha(files(src).map((f) => `${f}\0${sha(readFileSync(join(src, f)))}\n`).join(""));
+}
+writeFileSync(resolve(here, "dist/ds-markers.json"), JSON.stringify(markers, null, 2) + "\n");
+
+// 7. --check: build again from scratch and compare every published byte.
+if (check) {
+  execFileSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: ["ignore", "ignore", "pipe"] });
+  const again = JSON.parse(readFileSync(resolve(here, "dist/ds-markers.json"), "utf8"));
+  const paths = [...new Set([...Object.keys(markers.files), ...Object.keys(again.files)])].sort();
+  const differ = paths.filter((p) => markers.files[p] !== again.files[p]);
+  if (differ.length) throw new Error(`ds:build is not reproducible; these files differ between two builds:\n  ${differ.join("\n  ")}`);
+}
 
 const size = (p) => (statSync(p).size / 1024).toFixed(1) + " KB";
 console.log(`${check ? "checked" : "built"} ${comps.length} components → ${out}\n  bundle.js ${size(join(out, "components/bundle.js"))}, bundle.css ${size(join(out, "components/bundle.css"))}`);
