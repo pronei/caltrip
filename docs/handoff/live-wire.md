@@ -47,5 +47,5 @@ RECORDING_PLACEHOLDER
 
 ## Noticed outside scope
 
-- **Devbox image lacks Go** (#64): \`pnpm live:dev\` and \`pnpm live:test\` can't run on a fresh devbox.
+- **Devbox image lacks Go** (#64): `pnpm live:dev` and `pnpm live:test` can't run on a fresh devbox.
 - **GTFS refresh (3.5, #45):** the Go tests now pin facts from the generated schedule, so a refresh PR may need test updates. I commented on #45 with the details.
