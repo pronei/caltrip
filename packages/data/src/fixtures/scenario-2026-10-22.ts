@@ -9,12 +9,14 @@
  *
  * Plain literals, no schedule import, so islands can use it without pulling in the GTFS.
  */
-import type { Alert, Connection, Departure, FareChange, RealtimeSnapshot, SavedTrip, TrainStop, VehiclePosition } from "../types.ts";
+import type { Alert, Connection, Departure, FareChange, RealtimeSnapshot, SavedTrip, Station, TrainStop, VehiclePosition } from "../types.ts";
 
 export const NOW = "2026-10-22T17:57:00-07:00";
 export const SERVICE_DATE = "2026-10-22";
 export const DAY_TYPE = "weekday" as const;
 export const SAVED_TRIP = { from: "san-francisco", to: "palo-alto" } as const;
+/** Seconds since the (illustrative) real-time layer last updated, for the LiveDot. */
+export const LIVE_AGE_SECONDS = 8;
 
 // ── Real-time layer (all illustrative) ───────────────────────────────────────
 
@@ -38,10 +40,10 @@ export const alerts: Alert[] = [
   {
     id: "delay-154",
     severity: "minor",
-    title: "Train 154 is running about 4 minutes late",
-    body: "Local 154 from San Francisco is expected about 4 minutes behind schedule.",
-    affects: { stationIds: [], trainNumbers: [154], routeIds: ["Local Weekday"] },
-    impact: "The 6:25 Local reaches Palo Alto around 7:18 instead of 7:14.",
+    title: "Train 154 running 4 min late",
+    body: "The 6:25 PM Local from San Francisco is 4 minutes behind schedule.",
+    affects: { stationIds: ["san-francisco", "palo-alto"], trainNumbers: [154], routeIds: ["Local Weekday"] },
+    impact: "If you take the 154, you reach Palo Alto at 7:18 PM instead of 7:14 PM.",
     startsAt: NOW,
     provenance: "illustrative",
   },
@@ -49,7 +51,7 @@ export const alerts: Alert[] = [
     id: "construction-diridon",
     severity: "info",
     title: "Construction at San Jose Diridon through December",
-    body: "Some trains use a different track at San Jose Diridon. Check the track shown for your train.",
+    body: "Tracks change train by train while work continues. Each departure shows its own track; there is no station-wide change.",
     affects: { stationIds: ["san-jose-diridon"], trainNumbers: [], routeIds: [] },
     startsAt: "2026-10-22T00:00:00-07:00",
     endsAt: "2026-12-31T23:59:00-08:00",
@@ -61,15 +63,15 @@ export const alerts: Alert[] = [
     title: "Fares change on January 1, 2027",
     body: "Fares go up 25¢ for each zone after the first.",
     affects: { stationIds: [], trainNumbers: [], routeIds: ["Express", "Limited", "Local Weekday", "Local Weekend", "South County"] },
-    impact: "Your fare goes from $8.50 to $9.00 on Jan 1",
+    impact: "$8.50 → $9.00 on Jan 1 for San Francisco to Palo Alto.",
     startsAt: "2027-01-01T00:00:00-08:00",
     provenance: "illustrative",
   },
   {
     id: "holiday-train-2026",
     severity: "planned",
-    title: "Holiday Train on December 5",
-    body: "The Holiday Train runs on Saturday, December 5, 2026.",
+    title: "Holiday Train on December 5, 2026",
+    body: "The Holiday Train runs on Saturday, December 5.",
     affects: { stationIds: [], trainNumbers: [], routeIds: [] },
     startsAt: "2026-12-05T00:00:00-08:00",
     endsAt: "2026-12-05T23:59:00-08:00",
@@ -88,6 +90,8 @@ export const realtime: RealtimeSnapshot = {
     { train: 428, stops: [{ stationId: "san-francisco", delayMinutes: 0 }] },
     { train: 153, stops: [{ stationId: "san-jose-diridon", track: "4", trackChangedFrom: "2", boarding: true }] },
     { train: 527, stops: [{ stationId: "san-jose-diridon", track: "3" }] },
+    // The trip is in the feed but no platform is assigned yet: boards say "track soon".
+    { train: 155, stops: [{ stationId: "san-jose-diridon" }] },
   ],
   vehicles,
   alerts,
@@ -153,6 +157,7 @@ export const fareChange: FareChange = {
 export const diridonConnections: Connection[] = [
   {
     agency: "VTA",
+    abbr: "VTA",
     name: "VTA Light Rail · Green Line",
     kind: "lightrail",
     summary: "Every 15 min · last train 12:38 AM",
@@ -165,6 +170,7 @@ export const diridonConnections: Connection[] = [
   },
   {
     agency: "VTA",
+    abbr: "VTA",
     name: "VTA buses",
     kind: "bus",
     summary: "22 · 64A · 64B · 68 · Rapid 500 · 522 · 568",
@@ -174,32 +180,52 @@ export const diridonConnections: Connection[] = [
   },
   {
     agency: "ACE",
-    name: "ACE to Stockton",
+    abbr: "ACE",
+    name: "ACE",
     kind: "rail",
-    summary: "Last train of the day 6:38 PM",
+    summary: "To Stockton 6:38 PM, the last of the day",
     directions: [{ to: "Stockton", times: ["18:38"] }],
     href: "https://acerail.com",
     provenance: "illustrative",
   },
   {
     agency: "Capitol Corridor",
-    name: "Capitol Corridor to Sacramento",
+    abbr: "CAP COR",
+    name: "Capitol Corridor",
     kind: "rail",
-    summary: "Next 6:40 PM",
+    summary: "To Sacramento 6:40 PM",
     directions: [{ to: "Sacramento", times: ["18:40"] }],
     href: "https://www.capitolcorridor.org",
     provenance: "illustrative",
   },
   {
     agency: "Santa Cruz METRO",
-    name: "Highway 17 Express to Santa Cruz",
+    abbr: "HWY 17",
+    name: "Highway 17 Express",
     kind: "bus",
-    summary: "Next 6:20 PM",
+    summary: "To Santa Cruz 6:20 PM",
     directions: [{ to: "Santa Cruz", times: ["18:20"] }],
     href: "https://www.scmtd.com",
     provenance: "illustrative",
   },
+  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Coast Starlight", kind: "rail", summary: "Long-distance rail", directions: [], href: "https://www.amtrak.com", provenance: "illustrative" },
+  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Thruway", kind: "bus", summary: "Connecting buses for Amtrak trains", directions: [], href: "https://www.amtrak.com", provenance: "illustrative" },
+  { agency: "Greyhound", abbr: "GRHD", name: "Greyhound", kind: "bus", summary: "Intercity buses", directions: [], href: "https://www.greyhound.com", provenance: "illustrative" },
+  { agency: "Monterey-Salinas Transit", abbr: "MST", name: "Monterey-Salinas Transit", kind: "bus", summary: "Buses to Monterey County", directions: [], href: "https://mst.org", provenance: "illustrative" },
 ];
+
+/** Connections by station id. Only San Jose Diridon has them in the scenario. */
+export const connections: Record<string, Connection[]> = { "san-jose-diridon": diridonConnections };
+
+// ── Station facilities (illustrative; the GTFS lists elevators, their status is live) ──
+
+export const facilities: Record<string, Station["facilities"]> = {
+  "san-jose-diridon": {
+    elevators: [{ id: "diridon-platform", name: "Platform elevators", status: "in-service", provenance: "illustrative" }],
+    bikeRacks: true,
+    parking: "parkmobile",
+  },
+};
 
 // ── Facts for copy (sourced in the brief) ────────────────────────────────────
 
@@ -220,7 +246,9 @@ export const scenario = {
   boards: { sfToPaloAlto, diridonNorthbound },
   nowRows,
   fareChange,
-  connections: { "san-jose-diridon": diridonConnections },
+  connections,
+  facilities,
+  liveAgeSeconds: LIVE_AGE_SECONDS,
   alerts,
   vehicles,
   facts,
