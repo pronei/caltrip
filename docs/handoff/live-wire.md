@@ -33,7 +33,7 @@ RECORDING_PLACEHOLDER
 
 - **No app wiring.** No screen uses the client yet; that is 3.2 (#42). The app needs a `PUBLIC_LIVE_URL` (or similar) for production; the default is `http://localhost:8787`.
 - **No trip fallback.** The scenario has train 526 only from San Francisco to Palo Alto, and a trip view ending there would show the wrong terminus. Trips fall back to `view: null`; the app has the schedule at build time.
-- **No Go on devboxes.** `pnpm live:dev` needs Go 1.25, which isn't in the devbox image (see ISSUE_GO).
+- **No Go on devboxes.** `pnpm live:dev` needs Go 1.25, which isn't in the devbox image (#64).
 
 ## Deviations from the spec
 
@@ -42,9 +42,10 @@ RECORDING_PLACEHOLDER
 
 ## Known bugs and rough edges
 
-- **Stale doesn't follow the clock between events.** `stale` is the service's flag at the last event. If the service is up but stops sending (it sends `freshness` when `stale` flips, so this needs a hung process), the client can't tell. Heartbeats are SSE comments, which `EventSource` doesn't surface.
-- **Unknown topics.** `subscribe("M143")` follows train 143. Unknown station ids get a 404, which the client treats as unreachable: it shows the fallback and retries with backoff.
+- **Stale doesn't follow the clock between events.** `stale` is the service's flag at the last event. If the service is up but stops sending (it sends `freshness` when `stale` flips, so this needs a hung process), the client can't tell. Heartbeats are SSE comments, which `EventSource` doesn't surface (#65).
+- **Unknown topics.** `subscribe("M143")` follows train 143. Unknown station ids get a 404, which the client treats as unreachable: it shows the fallback and retries with backoff indefinitely (#65).
 
 ## Noticed outside scope
 
-ISSUES_PLACEHOLDER
+- **Devbox image lacks Go** (#64): \`pnpm live:dev\` and \`pnpm live:test\` can't run on a fresh devbox.
+- **GTFS refresh (3.5, #45):** the Go tests now pin facts from the generated schedule, so a refresh PR may need test updates. I commented on #45 with the details.
