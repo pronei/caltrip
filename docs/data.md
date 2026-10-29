@@ -45,6 +45,7 @@ packages/data/
   src/gtfs/parse.ts        # csv → compact JSON
   src/gtfs/query.ts        # departures(from, to, at), stopsBetween(train, from, to), fare(from, to)
   src/live/client.ts       # 511 GTFS-RT + SIRI fetchers (server only; needs TRANSIT_511_API_KEY)
+  src/live/browser.ts      # services/live SSE client for islands: subscribe(station | train | "vehicles"), fixture fallback
   src/live/merge.ts        # schedule + trip updates → Departure[] with delays/tracks/status
   src/fixtures/scenario-2026-10-22.ts   # the scenario above, typed
   generated/caltrain.json  # from GTFS; committed

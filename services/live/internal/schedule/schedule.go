@@ -16,35 +16,40 @@ import (
 	"time"
 )
 
-// File is the on-disk shape. Field names follow the TypeScript types in
-// docs/data.md (Station, Train); tripId, serviceId, route, platforms and
-// services are the extra keys the realtime join needs.
+// File is the on-disk shape of packages/data/generated/caltrain.json. Only
+// the keys the realtime join needs are read; shapes and fares are ignored.
 type File struct {
-	GeneratedAt string    `json:"generatedAt,omitempty"`
-	FeedVersion string    `json:"feedVersion,omitempty"`
-	Timezone    string    `json:"timezone,omitempty"`
-	Source      string    `json:"source,omitempty"`
-	Stations    []Station `json:"stations"`
-	Services    []Service `json:"services"`
-	Trains      []Train   `json:"trains"`
+	Operator  string              `json:"operator,omitempty"`
+	Timezone  string              `json:"timezone,omitempty"`
+	Feed      Feed                `json:"feed"`
+	Stations  []Station           `json:"stations"`
+	Calendars map[string]Calendar `json:"calendars"`
+	Trains    []Train             `json:"trains"`
+}
+
+type Feed struct {
+	Version string `json:"version,omitempty"`
+	Start   string `json:"start,omitempty"`
+	End     string `json:"end,omitempty"`
 }
 
 type Station struct {
-	ID      string  `json:"id"`
+	ID      string  `json:"id"` // name slug: "palo-alto", "san-jose-diridon"
+	GTFSID  string  `json:"gtfsId,omitempty"`
 	Name    string  `json:"name"`
 	Short   string  `json:"short"`
 	Zone    int     `json:"zone"`
 	Lat     float64 `json:"lat"`
 	Lon     float64 `json:"lon"`
 	Express bool    `json:"express"`
-	// Platforms are the GTFS child stop ids (one per direction for Caltrain);
+	// Platforms are the GTFS child stop ids by direction ("nb", "sb");
 	// GTFS-RT stop_time_updates and alerts name these, not the station.
-	Platforms []string `json:"platforms,omitempty"`
+	Platforms map[string]string `json:"platforms,omitempty"`
 }
 
-// Service is a GTFS calendar entry with its calendar_dates exceptions folded in.
-type Service struct {
-	ID      string   `json:"id"`
+// Calendar is a GTFS calendar entry with its calendar_dates exceptions folded
+// in. Start and End are empty for a calendar that only has added dates.
+type Calendar struct {
 	Days    [7]bool  `json:"days"` // Monday first, as in calendar.txt
 	Start   string   `json:"start"`
 	End     string   `json:"end"`
@@ -53,13 +58,33 @@ type Service struct {
 }
 
 type Train struct {
-	Number    string `json:"number"`
-	TripID    string `json:"tripId,omitempty"`
-	ServiceID string `json:"serviceId"`
-	Route     string `json:"route,omitempty"`
-	Service   string `json:"service"`   // express | limited | local | weekend | south-county
-	Direction string `json:"direction"` // nb | sb
-	Stops     []Stop `json:"stops"`
+	// Number is what riders see. Holiday trips (tripId "M143") share their
+	// regular train's number, so several trains can have one number; only
+	// one of them runs on a given day.
+	Number     Number `json:"number"`
+	TripID     string `json:"tripId,omitempty"`
+	CalendarID string `json:"calendarId"`
+	Route      string `json:"routeId,omitempty"`
+	Service    string `json:"service"`   // express | limited | local | weekend | south-county
+	Direction  string `json:"direction"` // nb | sb
+	Stops      []Stop `json:"stops"`
+}
+
+// Number reads a train number written as a JSON number or string.
+type Number string
+
+func (n *Number) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*n = Number(s)
+		return nil
+	}
+	var f json.Number
+	if err := json.Unmarshal(b, &f); err != nil {
+		return fmt.Errorf("train number %s: %w", b, err)
+	}
+	*n = Number(f.String())
+	return nil
 }
 
 type Stop struct {
@@ -78,7 +103,8 @@ type Schedule struct {
 	stationByID   map[string]*Station
 	stationByStop map[string]string
 	trainByTrip   map[string]*Train
-	trainByNumber map[string]*Train
+	trainByNumber map[string][]*Train
+	numbers       []string
 	services      map[string]*serviceDays
 	stopMinutes   map[*Train][]stopTime
 }
@@ -125,13 +151,13 @@ func FromFile(f *File) (*Schedule, error) {
 		return nil, err
 	}
 	s := &Schedule{
-		FeedVersion:   f.FeedVersion,
+		FeedVersion:   f.Feed.Version,
 		Location:      loc,
 		Stations:      f.Stations,
 		stationByID:   map[string]*Station{},
 		stationByStop: map[string]string{},
 		trainByTrip:   map[string]*Train{},
-		trainByNumber: map[string]*Train{},
+		trainByNumber: map[string][]*Train{},
 		services:      map[string]*serviceDays{},
 		stopMinutes:   map[*Train][]stopTime{},
 	}
@@ -139,11 +165,14 @@ func FromFile(f *File) (*Schedule, error) {
 		st := &s.Stations[i]
 		s.stationByID[st.ID] = st
 		s.stationByStop[st.ID] = st.ID
+		if st.GTFSID != "" {
+			s.stationByStop[st.GTFSID] = st.ID
+		}
 		for _, p := range st.Platforms {
 			s.stationByStop[p] = st.ID
 		}
 	}
-	for _, sv := range f.Services {
+	for id, sv := range f.Calendars {
 		d := &serviceDays{days: sv.Days, start: sv.Start, end: sv.End, added: map[string]bool{}, removed: map[string]bool{}}
 		for _, x := range sv.Added {
 			d.added[x] = true
@@ -151,12 +180,15 @@ func FromFile(f *File) (*Schedule, error) {
 		for _, x := range sv.Removed {
 			d.removed[x] = true
 		}
-		s.services[sv.ID] = d
+		s.services[id] = d
 	}
 	for i := range f.Trains {
 		t := &f.Trains[i]
+		if t.Number == "" {
+			return nil, fmt.Errorf("train %d has no number", i)
+		}
 		if t.TripID == "" {
-			t.TripID = t.Number
+			t.TripID = string(t.Number)
 		}
 		if len(t.Stops) < 2 {
 			return nil, fmt.Errorf("train %s has %d stops", t.Number, len(t.Stops))
@@ -180,7 +212,11 @@ func FromFile(f *File) (*Schedule, error) {
 		}
 		s.Trains = append(s.Trains, t)
 		s.trainByTrip[t.TripID] = t
-		s.trainByNumber[t.Number] = t
+		n := string(t.Number)
+		if len(s.trainByNumber[n]) == 0 {
+			s.numbers = append(s.numbers, n)
+		}
+		s.trainByNumber[n] = append(s.trainByNumber[n], t)
 		s.stopMinutes[t] = times
 	}
 	return s, nil
@@ -202,14 +238,24 @@ func (s *Schedule) TrainByTrip(tripID string) (*Train, bool) {
 	return t, ok
 }
 
+// TrainByNumber is the first train with number n (the regular trip when a
+// holiday trip shares it); TrainsByNumber has them all.
 func (s *Schedule) TrainByNumber(n string) (*Train, bool) {
-	t, ok := s.trainByNumber[n]
-	return t, ok
+	ts := s.trainByNumber[n]
+	if len(ts) == 0 {
+		return nil, false
+	}
+	return ts[0], true
 }
+
+func (s *Schedule) TrainsByNumber(n string) []*Train { return s.trainByNumber[n] }
+
+// Numbers lists the distinct train numbers in schedule order.
+func (s *Schedule) Numbers() []string { return s.numbers }
 
 // RunsOn reports whether t runs on the service day d (a local midnight).
 func (s *Schedule) RunsOn(t *Train, d time.Time) bool {
-	sv, ok := s.services[t.ServiceID]
+	sv, ok := s.services[t.CalendarID]
 	if !ok {
 		return false
 	}
@@ -220,7 +266,7 @@ func (s *Schedule) RunsOn(t *Train, d time.Time) bool {
 	if sv.added[ymd] {
 		return true
 	}
-	if ymd < sv.start || ymd > sv.end {
+	if sv.start == "" || ymd < sv.start || ymd > sv.end {
 		return false
 	}
 	return sv.days[(int(d.Weekday())+6)%7]

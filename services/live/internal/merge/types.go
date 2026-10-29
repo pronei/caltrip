@@ -43,6 +43,8 @@ type Departure struct {
 
 type VehiclePosition struct {
 	Train      string     `json:"train"`
+	Service    string     `json:"service,omitempty"`   // so the map can draw the train without the schedule
+	Direction  string     `json:"direction,omitempty"` // nb | sb
 	Lat        float64    `json:"lat"`
 	Lon        float64    `json:"lon"`
 	Bearing    *float32   `json:"bearing,omitempty"`
@@ -108,11 +110,19 @@ type TripView struct {
 	Alerts      []Alert          `json:"alerts"`
 }
 
+// VehiclesView is the payload of /now/vehicles and the snapshot event of
+// /sse/vehicles: every train 511 currently places, for the map.
+type VehiclesView struct {
+	Header
+	Vehicles []VehiclePosition `json:"vehicles"`
+}
+
 // State is everything one poll produces.
 type State struct {
 	Header
 	Stations  map[string]*StationView
 	Trips     map[string]*TripView
 	Positions []VehiclePosition
+	Vehicles  *VehiclesView
 	Alerts    []Alert
 }

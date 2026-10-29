@@ -47,7 +47,7 @@ func (c *clock) add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unloc
 
 func setup(t *testing.T) (*Poller, *flaky, *clock, *httptest.Server) {
 	t.Helper()
-	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,14 +85,14 @@ func TestRejectedFeedKeepsLastGoodAndGoesStale(t *testing.T) {
 	p, src, wall, srv := setup(t)
 	ctx := context.Background()
 
-	resp := getJSON(t, srv.URL+"/now/station/palo_alto", nil)
+	resp := getJSON(t, srv.URL+"/now/station/palo-alto", nil)
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("before the first poll: %d", resp.StatusCode)
 	}
 
 	p.Poll(ctx)
 	var v merge.StationView
-	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	getJSON(t, srv.URL+"/now/station/palo-alto", &v)
 	if v.Stale || v.AsOf == nil || len(v.Departures) == 0 {
 		t.Fatalf("after a good poll: stale %v asOf %v, %d departures", v.Stale, v.AsOf, len(v.Departures))
 	}
@@ -111,7 +111,7 @@ func TestRejectedFeedKeepsLastGoodAndGoesStale(t *testing.T) {
 	wall.add(60 * time.Second)
 	p.Poll(ctx)
 
-	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	getJSON(t, srv.URL+"/now/station/palo-alto", &v)
 	if !v.Stale {
 		t.Error("rejected feed: payload not stale")
 	}
@@ -133,7 +133,7 @@ func TestRejectedFeedKeepsLastGoodAndGoesStale(t *testing.T) {
 	src.mu.Unlock()
 	wall.add(60 * time.Second)
 	p.Poll(ctx)
-	getJSON(t, srv.URL+"/now/station/palo_alto", &v)
+	getJSON(t, srv.URL+"/now/station/palo-alto", &v)
 	if v.Stale || !v.AsOf.After(goodAsOf) {
 		t.Errorf("after recovery: stale %v asOf %v", v.Stale, v.AsOf)
 	}
@@ -144,8 +144,9 @@ func TestRoutes(t *testing.T) {
 	p.Poll(context.Background())
 
 	for path, code := range map[string]int{
-		"/now/station/palo_alto": 200,
+		"/now/station/palo-alto": 200,
 		"/now/trip/170":          200,
+		"/now/vehicles":          200,
 		"/now/station/atlantis":  404,
 		"/now/trip/9999":         404,
 		"/sse/station/atlantis":  404,
@@ -157,7 +158,7 @@ func TestRoutes(t *testing.T) {
 		}
 	}
 
-	req, _ := http.NewRequest(http.MethodOptions, srv.URL+"/sse/station/palo_alto", nil)
+	req, _ := http.NewRequest(http.MethodOptions, srv.URL+"/sse/station/palo-alto", nil)
 	req.Header.Set("Origin", "http://localhost:4321")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -227,7 +228,7 @@ func TestNowThenStream(t *testing.T) {
 // The 511 client reports RateLimit-Remaining from inside Fetch, while Poll
 // holds the poller's lock.
 func TestPollWithHTTPSource(t *testing.T) {
-	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +276,7 @@ func (b blocking) Fetch(ctx context.Context, k feed.Kind) ([]byte, error) {
 
 // /healthz answers while a poll is waiting on 511.
 func TestHealthDuringSlowFetch(t *testing.T) {
-	s, err := schedule.Load("../../testdata/schedule/caltrain.json")
+	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,4 +299,49 @@ func TestHealthDuringSlowFetch(t *testing.T) {
 	}
 	close(src.release)
 	<-polled
+}
+
+// The map's stream: a snapshot of every placed train, then patches by train.
+func TestVehiclesStream(t *testing.T) {
+	p, _, wall, srv := setup(t)
+	ctx := context.Background()
+	p.Poll(ctx)
+
+	var v merge.VehiclesView
+	resp := getJSON(t, srv.URL+"/now/vehicles", &v)
+	if len(v.Vehicles) == 0 || v.AsOf == nil || resp.Header.Get("X-Last-Event-ID") == "" {
+		t.Fatalf("/now/vehicles = %d vehicles, asOf %v", len(v.Vehicles), v.AsOf)
+	}
+	sresp, err := http.Get(srv.URL + "/sse/vehicles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sresp.Body.Close()
+	if ct := sresp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("content type %q", ct)
+	}
+	r := bufio.NewReader(sresp.Body)
+	next := func() (typ, data string) {
+		for typ == "" || data == "" {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.HasPrefix(line, "event: ") {
+				typ = strings.TrimSpace(line[7:])
+			}
+			if strings.HasPrefix(line, "data: ") {
+				data = line[6:]
+			}
+		}
+		return typ, data
+	}
+	if typ, data := next(); typ != merge.EventSnapshot || !strings.Contains(data, `"vehicles":[{`) {
+		t.Fatalf("first event = %s %s", typ, data)
+	}
+	wall.add(60 * time.Second)
+	p.Poll(ctx)
+	if typ, _ := next(); typ != merge.EventPatch && typ != merge.EventFreshness {
+		t.Errorf("after the next poll = %s", typ)
+	}
 }

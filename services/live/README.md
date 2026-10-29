@@ -4,11 +4,23 @@ One Go binary. It polls 511 GTFS-Realtime for Caltrain, validates each feed agai
 
 ## Run it
 
+From the repo root, for the web app (`pnpm dev` on :4321):
+
+```sh
+pnpm live:dev                         # :8787, CORS for localhost:4321; no key: replays testdata, labelled illustrative
+curl localhost:8787/healthz
+curl -N localhost:8787/sse/station/palo-alto
+curl -N localhost:8787/sse/vehicles
+pnpm live:test                        # go test -race ./... and gofmt
+```
+
+`pnpm live:dev` needs Go on the PATH (see below); it doesn't read `apps/web/.env`, so it replays unless `TRANSIT_511_API_KEY` is exported. `LIVE_ADDR` and `ALLOWED_ORIGINS` override its defaults. The browser side is `@caltrip/data/live/browser` (`packages/data/README.md`).
+
+Or directly:
+
 ```sh
 cd services/live
-go run ./cmd/live                     # no key: replays testdata/recorded, values labelled illustrative
-curl localhost:8080/healthz
-curl -N localhost:8080/sse/station/palo_alto
+go run ./cmd/live                     # :8080, any origin
 ```
 
 Against 511 (the key lives in `apps/web/.env`, never in chat or git):
@@ -18,7 +30,7 @@ set -a; . ../../apps/web/.env; set +a
 go run ./cmd/live                     # LIVE_REPLAY=1 forces replay even with a key
 ```
 
-Go 1.25 (`go.mod` pins the toolchain). Tests: `go test -race ./...`. Container: `docker build -f services/live/Dockerfile -t caltrip-live .` from the repo root (distroless, non-root, port 8080).
+Go 1.25 (`go.mod` pins the toolchain). The devbox image doesn't have Go yet: `curl -sSL https://go.dev/dl/go1.25.14.linux-amd64.tar.gz | tar -C ~/.local -xz` and put `~/.local/go/bin` on the PATH. Tests: `go test -race ./...`. Container: `docker build -f services/live/Dockerfile -t caltrip-live .` from the repo root (distroless, non-root, port 8080).
 
 | variable | default | |
 | --- | --- | --- |
@@ -27,7 +39,7 @@ Go 1.25 (`go.mod` pins the toolchain). Tests: `go test -race ./...`. Container: 
 | `POLL_INTERVAL` | `60s` (replay `15s`) | one request per feed per poll |
 | `QUOTA_PER_HOUR` | `60` | the poll interval is widened so 3 feeds × polls/hour stays under this; raise it when 511 grants more |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
-| `SCHEDULE_PATH` | `packages/data/generated/caltrain.json`, else `testdata/schedule/caltrain.json` | |
+| `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
 | `REPLAY_DIR` | `testdata/recorded` | |
 | `LIVE_ADDR` / `PORT` | `:8080` | |
 | `ALLOWED_ORIGINS` | `*` | comma-separated, for CORS |
@@ -41,10 +53,12 @@ Go 1.25 (`go.mod` pins the toolchain). Tests: `go test -race ./...`. Container: 
 
 | route | |
 | --- | --- |
-| `GET /sse/station/{id}` | `text/event-stream` for a station (`palo_alto`, `sj_diridon`, … the schedule's station ids) |
+| `GET /sse/station/{id}` | `text/event-stream` for a station (`palo-alto`, `san-jose-diridon`, … the schedule's station ids) |
 | `GET /sse/trip/{train}` | `text/event-stream` for a train number (`526`) |
 | `GET /now/station/{id}` | the station's current view as JSON, for the first paint; `X-Last-Event-ID` header carries the id it corresponds to |
 | `GET /now/trip/{train}` | same for a train |
+| `GET /sse/vehicles` | `text/event-stream` of every train 511 places, for the map |
+| `GET /now/vehicles` | same as JSON |
 | `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; `status: ok | degraded`. Always 200 while the process runs |
 
 Unknown station or train → 404. `/now` before the first poll → 503.
@@ -56,7 +70,7 @@ Every event has an `id:`. Ids are `<process epoch>-<sequence>`, per topic. `Even
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
-| `patch` | header + `departures` / `alerts` / `stops` as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train |
+| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
 | `freshness` | header only | update `asOf` / `stale` |
 
 A `: ping` comment every 15 s keeps idle streams open through proxies.
@@ -72,7 +86,7 @@ Every payload carries the header `{ asOf, stale, source }`:
 Station view:
 
 ```jsonc
-{ "asOf": "2026-10-24T05:46:24Z", "stale": false, "source": "511", "station": "san_francisco",
+{ "asOf": "2026-10-24T05:46:24Z", "stale": false, "source": "511", "station": "san-francisco",
   "departures": [{ "train": "172", "service": "local", "direction": "sb", "destination": "tamien",
                    "departs": "22:55", "scheduledAt": "2026-10-23T22:55:00-07:00",
                    "expectedAt": "2026-10-23T22:55:00-07:00", "delayMinutes": 0,
@@ -84,7 +98,9 @@ Station view:
 
 Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
 
-`position` is `VehiclePosition` from `docs/data.md`: `train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance`. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point.
+`position` is `VehiclePosition` from `docs/data.md`: `train, service, direction, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance` (`service` and `direction` added so the map can draw a train without the schedule).
+
+Vehicles view: the header plus `vehicles`, one `VehiclePosition` per train 511 currently places, in train order. A train that stops reporting is removed. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point.
 
 Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabulary), title, body, effect?, href?, affects {stationIds, trainNumbers, routeIds, agencyWide?}, startsAt, endsAt?, provenance`.
 
@@ -113,20 +129,25 @@ A handful of unknown trips are dropped and logged; the rest of the feed is used.
 
 ## Schedule contract
 
-The service reads the compact JSON that `packages/data` generates (`generated/caltrain.json`). Until that lands, `go run ./cmd/schedule-json -gtfs <dir or zip> -o testdata/schedule/caltrain.json` builds a stand-in from the 511 GTFS (`operator_id=CT`). The keys follow `Station` and `Train` from `docs/data.md`, plus what the join needs:
+The service reads the compact JSON that `packages/data` generates from the published GTFS (`packages/data/generated/caltrain.json`, regenerated by `pnpm --filter @caltrip/data gtfs`), so the service and the web app agree on station ids, train numbers and times. The Docker image bakes in the same file. Of its keys the service uses:
 
 ```jsonc
-{ "feedVersion": "20260922", "timezone": "America/Los_Angeles",
-  "stations": [{ "id": "palo_alto", "name": "Palo Alto", "short": "Palo Alto", "zone": 3, "lat": 37.44, "lon": -122.16,
-                 "express": true, "platforms": ["70171", "70172"] }],          // platforms: GTFS child stops; RT names these
-  "services": [{ "id": "72982", "days": [true,true,true,true,true,false,false], // Monday first
-                 "start": "20260131", "end": "20270131", "added": [], "removed": ["20261126"] }],
-  "trains": [{ "number": "526", "tripId": "526", "serviceId": "72982", "route": "Express",
+{ "timezone": "America/Los_Angeles", "feed": { "version": "20260922" },
+  "stations": [{ "id": "palo-alto", "gtfsId": "palo_alto", "name": "Palo Alto", "short": "Palo Alto", "zone": 3,
+                 "lat": 37.44, "lon": -122.16, "express": true,
+                 "platforms": { "nb": "70171", "sb": "70172" } }],         // GTFS child stops; RT names these
+  "calendars": { "72982": { "days": [true,true,true,true,true,false,false], // Monday first
+                            "start": "20260131", "end": "20270131", "added": [], "removed": ["20261126"] } },
+  "trains": [{ "number": 526, "tripId": "526", "calendarId": "72982", "routeId": "Express",
                "service": "express", "direction": "sb",
-               "stops": [{ "stationId": "san_francisco", "departs": "18:20" }] }] }  // HH:MM, past 24:00 after midnight
+               "stops": [{ "stationId": "san-francisco", "departs": "18:20" }] }] }  // HH:MM, past 24:00 after midnight
 ```
 
-`tripId` defaults to `number` (true of Caltrain's GTFS). `arrives` is present only when it differs from `departs`.
+- `tripId` defaults to `number`; GTFS-RT names trips by it.
+- Holiday trips (`tripId` `M101`) print as their regular train's number. A number can have several trains, and only one runs on a given day; a trip stream shows whichever runs soonest.
+- A calendar with empty `start`/`end` runs only on its `added` dates.
+- `arrives` is present only when it differs from `departs`.
+- `routes`, `shapes` and `fares` are ignored.
 
 ## Observability
 
@@ -146,7 +167,6 @@ Metrics:
 
 ```
 cmd/live/            main: config, quota guard, HTTP server, graceful shutdown
-cmd/schedule-json/   GTFS → compact schedule JSON (stand-in for packages/data)
 internal/feed/       511 fetch (key never logged), protobuf decode, validation, replay on a virtual clock
 internal/schedule/   load the schedule; service calendars; platform → station
 internal/merge/      schedule + RT → departures, trips, positions, alerts; diffs
@@ -154,5 +174,5 @@ internal/sse/        broker with a per-topic ring for resume; the stream handler
 internal/server/     poll loop, health, routes, CORS
 internal/otel/       OTLP setup
 scripts/record.sh    record polls into testdata/recorded
-testdata/            recorded feeds and the stand-in schedule (see testdata/README.md)
+testdata/            recorded feeds (see testdata/README.md)
 ```

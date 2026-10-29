@@ -233,6 +233,9 @@ func (p *Poller) accept(ctx context.Context, k feed.Kind, b []byte, fetchErr err
 	p.polls.Add(ctx, 1, metric.WithAttributes(attribute.String("feed", string(k)), attribute.String("result", "ok")))
 }
 
+// VehiclesTopic is the broker topic of /sse/vehicles.
+const VehiclesTopic = "vehicles"
+
 type tripLookup struct{ s *schedule.Schedule }
 
 func (t tripLookup) KnownTrip(id string) bool { _, ok := t.s.TrainByTrip(id); return ok }
@@ -277,6 +280,14 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 			p.broker.Publish("trip/"+n, ev.Type, mustJSON(ev.Data), mustJSON(v), sc)
 			published++
 		}
+	}
+	var oldVehicles *merge.VehiclesView
+	if prev != nil {
+		oldVehicles = prev.Vehicles
+	}
+	if ev, ok := merge.DiffVehicles(oldVehicles, next.Vehicles); ok {
+		p.broker.Publish(VehiclesTopic, ev.Type, mustJSON(ev.Data), mustJSON(next.Vehicles), sc)
+		published++
 	}
 	pspan.SetAttributes(attribute.Int("events", published))
 	p.state = next

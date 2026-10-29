@@ -5,11 +5,14 @@
 #
 #   set -a; . ../../apps/web/.env; set +a
 #   scripts/record.sh 5 60
+#   OUT=testdata/evening scripts/record.sh 12 60   # another directory
 set -euo pipefail
 : "${TRANSIT_511_API_KEY:?set TRANSIT_511_API_KEY (see apps/web/.env)}"
 n=${1:-5}
 interval=${2:-60}
-out=$(cd "$(dirname "$0")/.." && pwd)/testdata/recorded
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=${OUT:-testdata/recorded}
+[[ $out = /* ]] || out="$root/$out"
 for ((i = 1; i <= n; i++)); do
   dir="$out/$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$dir"

@@ -16,6 +16,8 @@ import (
 //	GET /sse/trip/{train}   text/event-stream, resumable with Last-Event-ID
 //	GET /now/station/{id}   JSON snapshot for the first paint
 //	GET /now/trip/{train}   JSON snapshot
+//	GET /sse/vehicles       text/event-stream of every train's position, for the map
+//	GET /now/vehicles       JSON snapshot
 //	GET /healthz            JSON feed freshness; 200 while the process is up
 func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []string) http.Handler {
 	mux := http.NewServeMux()
@@ -35,6 +37,7 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 		}
 		return "trip/" + n, true
 	}
+	vehicles := func(http.ResponseWriter, *http.Request) (string, bool) { return VehiclesTopic, true }
 	stream := func(resolve func(http.ResponseWriter, *http.Request) (string, bool)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if t, ok := resolve(w, r); ok {
@@ -64,6 +67,8 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 	mux.HandleFunc("GET /sse/trip/{train}", stream(trip))
 	mux.HandleFunc("GET /now/station/{id}", now(station))
 	mux.HandleFunc("GET /now/trip/{train}", now(trip))
+	mux.HandleFunc("GET /sse/vehicles", stream(vehicles))
+	mux.HandleFunc("GET /now/vehicles", now(vehicles))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
