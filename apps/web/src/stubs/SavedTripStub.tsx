@@ -7,6 +7,7 @@ import { StopsDisclosureStub } from "./StopsDisclosureStub";
 import { TimeDisplayStub } from "./TimeDisplayStub";
 import { TrackPillStub } from "./TrackPillStub";
 import s from "./SavedTripStub.module.css";
+import { clockMinutes } from "../lib/clock";
 
 // Stub for @caltrip/ui SavedTrip (docs/kit.md › Trains and time): the Now screen hero.
 export type SavedTripStubProps = {
@@ -26,6 +27,8 @@ export type SavedTripStubProps = {
   onRemind?: () => void;
   /** Not in the kit spec: ISO "now" and live age for the DayPart eyebrow and "Leaves in". */
   now: string;
+  /** IANA zone `now` is read in ("America/Los_Angeles"). */
+  timeZone: string;
   ageSeconds: number;
   /** Not in the kit spec: links so the hero works before (or without) hydration. */
   startHref?: string;
@@ -37,11 +40,11 @@ export type SavedTripStubProps = {
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 
 export function SavedTripStub(p: SavedTripStubProps) {
-  const leavesIn = mins(p.departs) - mins(p.now.slice(11, 16));
+  const leavesIn = mins(p.departs) - clockMinutes(p.now, p.timeZone);
   const reverseLabel = `Reverse: ${p.to} to ${p.from}`;
   return (
     <section className={s.root} aria-labelledby="saved-trip-title">
-      <DayPartStub now={p.now} ageSeconds={p.ageSeconds} />
+      <DayPartStub now={p.now} timeZone={p.timeZone} ageSeconds={p.ageSeconds} />
       <div className={s.head}>
         <h1 id="saved-trip-title" className={`ct-text-title ${s.title}`}>
           <span className={s.place}>{p.from}</span> <span aria-hidden="true">→</span><span className="ct-sr"> to </span> <span className={s.place}>{p.to}</span>

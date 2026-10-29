@@ -8,7 +8,7 @@ import "../styles/app.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import type { TabId } from "../stubs/TabBarStub";
-import { sortedAlerts } from "../data";
+import { sortedAlerts } from "../lib/schedule";
 
 interface Props { title: string; description?: string; tab?: TabId }
 const { title, description = "Caltrip: an unofficial rethink of caltrain.com.", tab } = Astro.props;

@@ -14,7 +14,7 @@ A new workspace package `@caltrip/data` with no React: types, a GTFS loader, a 5
 `Train { number, service: "express" | "limited" | "local" | "weekend" | "south-county", direction: "nb" | "sb", stops: { stationId, departs: HHMM, arrives?: HHMM }[] }`
 `Departure { train, service, departs, arrives?, delayMinutes?, track?, trackChangedFrom?, status: "scheduled" | "boarding" | "departed" | "cancelled", provenance: "schedule" | "live" | "illustrative" }`
 `Alert { id, severity, title, body, affects: { stationIds[], trainNumbers[], routeIds[] }, impact?, startsAt, endsAt?, provenance }`
-`Connection { agency, name, kind: "rail" | "lightrail" | "bus", summary, directions: { to, times: HHMM[] }[], fareNote?, href?, provenance }`
+`Connection { agency, abbr?, name, kind: "rail" | "lightrail" | "bus", summary, directions: { to, times: HHMM[] }[], fareNote?, href?, provenance }`
 `VehiclePosition { train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf }`
 
 Every object that reaches a screen carries `provenance`. Components print it through `Provenance`.
@@ -27,11 +27,13 @@ Southbound from San Francisco (arrive Palo Alto): departed — 522 Express 5:20 
 
 Train 526 stops before Palo Alto: 22nd Street 6:24, South San Francisco 6:32, Millbrae 6:38, San Mateo 6:43, Hillsdale 6:46, Redwood City 6:53, Palo Alto 6:59. Fare SF → Palo Alto $8.50; planned change to $9.00 on January 1, 2027 (+25¢ per zone after the first).
 
-San Jose Diridon northbound at 5:57: 153 Local 5:58 boarding, Track 4 (moved from 2); 527 Express 6:22, Track 3; 155 Local 6:28, track not yet assigned. Construction at Diridon through December (per-train track changes, no sitewide banner).
+San Jose Diridon northbound at 5:57: 153 Local 5:58 boarding, Track 4 (moved from 2); 527 Express 6:22, Track 3; 155 Local 6:28, track not yet assigned (the trip is in the real-time layer with no platform). The published schedule continues with 429 Limited 6:43 and 157 Local 6:58 inside the station board's 90 minutes. Construction at Diridon through December (per-train track changes, no sitewide banner).
 
 Vehicle positions at 5:57 (illustrative): southbound 152 just left San Francisco, 424 near Bayshore, 150 at Hillsdale, 522 approaching Palo Alto, 148 near Sunnyvale, 420 arriving San Jose Diridon; northbound 153 boarding at Diridon, 425 at Sunnyvale, 151 near Menlo Park, 523 approaching San Mateo, 149 at San Bruno.
 
-Diridon connections (illustrative times): VTA Green Line every 15 min — to Winchester 6:05 · 6:20 · 6:35, to Old Ironsides 6:02 · 6:17 · 6:32, last 12:38 AM; VTA buses 22, 64A, 64B, 68, Rapid 500, 522, 568; ACE to Stockton 6:38 PM (last of the day); Capitol Corridor to Sacramento 6:40 PM; Highway 17 Express to Santa Cruz 6:20 PM.
+Diridon connections (illustrative times): VTA Green Line every 15 min — to Winchester 6:05 · 6:20 · 6:35, to Old Ironsides 6:02 · 6:17 · 6:32, last 12:38 AM; VTA buses 22, 64A, 64B, 68, Rapid 500, 522, 568; ACE to Stockton 6:38 PM (last of the day); Capitol Corridor to Sacramento 6:40 PM; Highway 17 Express to Santa Cruz 6:20 PM; also Amtrak Coast Starlight and Thruway, Greyhound, Monterey-Salinas Transit (no times). `abbr` is the dashed logo well's text (VTA, ACE, CAP COR, HWY 17, AMTK, GRHD, MST).
+
+Also illustrative: Diridon's facilities (platform elevators working, bike racks, ParkMobile) and the real-time layer's age (8 s) for the LiveDot.
 
 Alerts: minor delay on 154 (+4 min, touches the saved trip); construction at Diridon (elsewhere); planned fare change Jan 1, 2027; Holiday Train Dec 5, 2026.
 
@@ -50,5 +52,9 @@ packages/data/
   generated/caltrain.json  # from GTFS; committed
   scripts/gtfs.mjs
 ```
+
+## How the web app reads it
+
+`apps/web/src/lib/schedule.ts` is the only door, used in Astro frontmatter at build time: stations, zones, fares, departures and stops from `@caltrip/data/caltrain` (the GTFS), the real-time layer, alerts, connections and facilities from `@caltrip/data/fixtures`, all at the scenario's `NOW`. Islands get plain props and never import the schedule JSON. Components that take `now` also take `timeZone` (`America/Los_Angeles`). `apps/web/test/zones.test.ts` renders every station page and checks its zone against the feed (#33).
 
 Tests: vitest; `departures()` against the fixture must return the Now screen's three rows in order with the right provenance.

@@ -5,16 +5,17 @@ import { DelayTagStub } from "../stubs/DelayTagStub";
 import { EmptyStateStub } from "../stubs/EmptyStateStub";
 import { IconStub } from "../stubs/IconStub";
 import s from "./PlanIsland.module.css";
+import { clockMinutes } from "../lib/clock";
 
 export type PlanOption = { train: string; service: Service; departs: string; arrives: string; delayMinutes?: number };
 type Pair = { from: string; to: string };
-type Props = { options: PlanOption[]; fixture: Pair; stations: { id: string; name: string }[]; now: string; fare: string };
+type Props = { options: PlanOption[]; fixture: Pair; stations: { id: string; name: string }[]; now: string; timeZone: string; fare: string };
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const fmt = (n: number, meridiem = true) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(n % 60).padStart(2, "0")}${meridiem ? (h < 12 ? " AM" : " PM") : ""}`; };
 
 /** Trip options for a pair of stations as duration bars on one shared time axis. */
-export default function PlanIsland({ options, fixture, stations, now, fare }: Props) {
+export default function PlanIsland({ options, fixture, stations, now, timeZone, fare }: Props) {
   const [pair, setPair] = useState<Pair>(fixture);
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -33,7 +34,7 @@ export default function PlanIsland({ options, fixture, stations, now, fare }: Pr
 
   const hasData = pair.from === fixture.from && pair.to === fixture.to;
   const shown = fastest ? options.filter((o) => o.service !== "local") : options;
-  const start = mins(now.slice(11, 16));
+  const start = clockMinutes(now, timeZone);
   const axisStart = Math.floor(start / 30) * 30;
   const axisEnd = Math.ceil(Math.max(...options.map((o) => mins(o.arrives) + (o.delayMinutes ?? 0))) / 30) * 30;
   const span = axisEnd - axisStart;

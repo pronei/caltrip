@@ -19,8 +19,6 @@ type Props = {
   nowMinutes: number;
   track?: string;
   delayMinutes?: number;
-  /** False when the fixture only knows the end stops (stops between come from GTFS). */
-  complete: boolean;
 };
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
@@ -61,7 +59,7 @@ export default function RideIsland(p: Props) {
   }, [replaying]);
   useEffect(() => {
     if (phase === "arrived" && replaying) { setNotice("arrived"); setReplaying(false); }
-    const near = p.complete ? stopsAway === 2 : last.t - clock <= 5;
+    const near = stopsAway === 2;
     if (remind && phase === "riding" && near && !reminded.current) { reminded.current = true; setNotice("remind"); }
   }, [clock, remind]);
 
@@ -109,12 +107,12 @@ export default function RideIsland(p: Props) {
         <ToggleStub
           checked={remind}
           onChange={setRemind}
-          label={p.complete ? "Remind me two stops out" : "Remind me 5 minutes out"}
-          description={p.complete ? `Before ${last.name}, while there is time to get ready.` : "The fixture has no stops between, so the reminder uses time."}
+          label="Remind me two stops out"
+          description={`Before ${last.name}, while there is time to get ready.`}
         />
 
         {notice === "remind" ? (
-          <p className={`${s.notice} ${s.heads}`} role="status"><IconStub name="bell" size={20} /> {p.complete ? `Two stops to ${last.name}: ${next.name}, then yours.` : `About 5 minutes to ${last.name}.`}</p>
+          <p className={`${s.notice} ${s.heads}`} role="status"><IconStub name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
         ) : notice === "arrived" || phase === "arrived" ? (
           <p className={`${s.notice} ${s.tap}`} role="status"><IconStub name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
         ) : null}
@@ -140,7 +138,7 @@ export default function RideIsland(p: Props) {
               if (!x.time) return (
                 <li key={x.id} className={`${s.pass} ${passed ? s.passed : ""}`} style={{ height: PASS_H }}>
                   <span className={s.tick} aria-hidden="true" />
-                  <span>{x.name}<span className="ct-sr">{p.complete ? ", not a stop for this train" : ""}</span></span>
+                  <span>{x.name}<span className="ct-sr">, not a stop for this train</span></span>
                 </li>
               );
               return (
@@ -153,7 +151,6 @@ export default function RideIsland(p: Props) {
             })}
           </ol>
         </div>
-        {!p.complete ? <p className={s.note}>The prototype fixture has this train's end stops only; the stops between come from the GTFS schedule once it is generated.</p> : null}
       </section>
     </div>
   );
