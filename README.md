@@ -24,6 +24,25 @@ pnpm check
 
 Secrets live in `apps/web/.env` (see `.env.example`); on boxes.dev they come from Project settings → Environment files. Without a 511 key the app runs on fixtures.
 
+## Deploy
+
+Cloudflare Pages hosts the static build of `apps/web`. `.github/workflows/deploy.yml` builds it with Node 26 and corepack, then uploads `apps/web/dist` with wrangler. Every pull request gets a preview URL in a comment, and every push to `main` deploys production. The build takes no secrets of its own, and nothing is configured in the repo beyond the project name (`caltrip`, `PAGES_PROJECT` in the workflow).
+
+What the owner sets up by hand, once:
+
+1. **Cloudflare → My Profile → API Tokens → Create token → Custom token**, with one permission: *Account → Cloudflare Pages → Edit*, scoped to your account. Copy the token straight into step 3; don't paste it anywhere else.
+2. **Cloudflare dashboard**: copy your **Account ID** (Workers & Pages → Overview, right-hand column).
+3. **GitHub → Settings → Secrets and variables → Actions → New repository secret**: `CLOUDFLARE_API_TOKEN` (step 1) and `CLOUDFLARE_ACCOUNT_ID` (step 2).
+4. **Merge to `main`** (or run the workflow from the Actions tab). The first deploy creates the Pages project `caltrip`, with `main` as its production branch, at `https://caltrip.pages.dev`.
+5. **Workers & Pages → caltrip → Settings → Variables and Secrets**: add `PMTILES_URL` as a plain-text variable (not a secret) in both **Production** and **Preview**, set to the R2 URL of `caltrain-corridor.pmtiles` (task 3.4 uploads it). The workflow reads it from the Pages project at build time, because the map's tile URL is baked into the static HTML. Re-run the latest deploy afterwards.
+6. Optional: **Custom domains** on the Pages project.
+
+Without the two secrets, the workflow still builds, lists what it would upload in the run summary, and skips the deploy with a notice. Pull requests from forks always skip it, because forks get neither secret.
+
+Without `PMTILES_URL`, `/map` points at the committed `/map/dev.pmtiles`. Pages answers range requests with a full `200`, which the PMTiles client rejects, so the deployed map has no basemap until step 5 is done.
+
+The live service (`services/live`) isn't deployed yet. Where it should run is open in [docs/adr/0001-live-hosting.md](docs/adr/0001-live-hosting.md).
+
 ## Design system
 
 `packages/ui/src/tokens/tokens.json` is the single source of truth for colour, type, spacing, radius and shadow; `pnpm tokens` regenerates `tokens.css`. Components are React 18/19-compatible so the Design canvas (React 18) and the app (React 19) run the same code. `pnpm ds:build` produces `tools/design-system/dist/ds/project`, which `/design-sync` in Claude Code publishes to the Design System artifact as a read-only, code-synced system.
