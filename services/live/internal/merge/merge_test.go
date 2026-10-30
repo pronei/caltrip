@@ -24,10 +24,14 @@ func loadSchedule(t *testing.T) *schedule.Schedule {
 	return s
 }
 
-// recorded returns the recorded polls in order, each as merge feeds.
-func recorded(t *testing.T) []Input {
+// recorded returns the late-night recorded polls in order, each as merge feeds.
+func recorded(t *testing.T) []Input { t.Helper(); return recordedIn(t, "recorded") }
+
+// recordedIn reads the polls in testdata/<set>: "recorded" (Fri 2026-10-23,
+// 22:46 PT, quiet) or "evening" (Thu 2026-10-29, 17:50 PT, the commute peak).
+func recordedIn(t *testing.T, set string) []Input {
 	t.Helper()
-	dirs, err := filepath.Glob("../../testdata/recorded/*")
+	dirs, err := filepath.Glob("../../testdata/" + set + "/*")
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no recordings: %v", err)
 	}
@@ -143,6 +147,47 @@ func TestRecordedFrame(t *testing.T) {
 			if v.ExpectedAt == nil {
 				t.Errorf("departure %s at %s is outside the window", v.Train, v.ScheduledAt)
 			}
+		}
+	}
+}
+
+// The evening recording: real 511 polls at the Thursday commute peak, every
+// trip known to the schedule, every vehicle placed, and a real alert.
+func TestEveningRecording(t *testing.T) {
+	s := loadSchedule(t)
+	frames := recordedIn(t, "evening")
+	if len(frames) < 10 {
+		t.Fatalf("%d evening frames", len(frames))
+	}
+	for _, in := range frames {
+		st := Merge(s, in)
+		if st.Stale || st.Source != "511" {
+			t.Fatalf("%s: header %+v", in.Now, st.Header)
+		}
+		for _, e := range in.Trips.Msg.GetEntity() {
+			if id := e.GetTripUpdate().GetTrip().GetTripId(); id != "" {
+				if _, ok := s.TrainByTrip(id); !ok {
+					t.Errorf("%s: trip %s not in the schedule", in.Now, id)
+				}
+			}
+		}
+		if len(st.Positions) != len(in.Vehicles.Msg.Entity) || len(st.Positions) < 12 {
+			t.Errorf("%s: %d positions for %d vehicles", in.Now, len(st.Positions), len(in.Vehicles.Msg.Entity))
+		}
+		// The one alert names San Mateo's northbound elevator as its stop.
+		if len(st.Alerts) != 1 || st.Alerts[0].Affects.AgencyWide || !has(st.Alerts[0].Affects.StationIDs, "san-mateo") {
+			t.Errorf("%s: alerts %s", in.Now, mustJSON(st.Alerts))
+		} else if len(st.Stations["san-mateo"].Alerts) != 1 || len(st.Stations["belmont"].Alerts) != 0 {
+			t.Errorf("%s: elevator alert not targeted at San Mateo only", in.Now)
+		}
+		live := 0
+		for _, d := range st.Stations["san-francisco"].Departures {
+			if d.Provenance == FromLive {
+				live++
+			}
+		}
+		if live < 5 {
+			t.Errorf("%s: %d live rows at SF", in.Now, live)
 		}
 	}
 }
@@ -460,8 +505,13 @@ func TestAlerts(t *testing.T) {
 // Applying each patch to the previous snapshot must give the next snapshot,
 // across every recorded poll and a refresh between them.
 func TestPatchesReproduceSnapshots(t *testing.T) {
+	for _, set := range []string{"recorded", "evening"} {
+		t.Run(set, func(t *testing.T) { patchesReproduceSnapshots(t, recordedIn(t, set)) })
+	}
+}
+
+func patchesReproduceSnapshots(t *testing.T, frames []Input) {
 	s := loadSchedule(t)
-	frames := recorded(t)
 	var inputs []Input
 	for _, f := range frames {
 		inputs = append(inputs, f)

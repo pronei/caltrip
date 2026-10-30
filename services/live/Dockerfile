@@ -19,7 +19,7 @@ ARG SCHEDULE
 COPY --from=build /out/live /live
 COPY ${SCHEDULE} /data/caltrain.json
 # Recorded feeds: without TRANSIT_511_API_KEY the container replays these.
-COPY services/live/testdata/recorded /data/recorded
+COPY services/live/testdata/evening /data/recorded
 ENV SCHEDULE_PATH=/data/caltrain.json \
     REPLAY_DIR=/data/recorded \
     LIVE_ADDR=:8080 \

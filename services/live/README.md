@@ -40,7 +40,7 @@ Go 1.25 (`go.mod` pins the toolchain). The devbox image doesn't have Go yet: `cu
 | `QUOTA_PER_HOUR` | `60` | the poll interval is widened so 3 feeds × polls/hour stays under this; raise it when 511 grants more |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
-| `REPLAY_DIR` | `testdata/recorded` | |
+| `REPLAY_DIR` | `testdata/evening` (Thursday commute), else `testdata/recorded` | |
 | `LIVE_ADDR` / `PORT` | `:8080` | |
 | `ALLOWED_ORIGINS` | `*` | comma-separated, for CORS |
 | `SSE_RING` | `128` | events kept per topic for resume |
@@ -173,6 +173,6 @@ internal/merge/      schedule + RT → departures, trips, positions, alerts; dif
 internal/sse/        broker with a per-topic ring for resume; the stream handler
 internal/server/     poll loop, health, routes, CORS
 internal/otel/       OTLP setup
-scripts/record.sh    record polls into testdata/recorded
+scripts/record.sh    record polls into testdata/recorded (OUT= for another directory)
 testdata/            recorded feeds (see testdata/README.md)
 ```

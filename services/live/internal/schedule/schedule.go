@@ -45,6 +45,14 @@ type Station struct {
 	// Platforms are the GTFS child stop ids by direction ("nb", "sb");
 	// GTFS-RT stop_time_updates and alerts name these, not the station.
 	Platforms map[string]string `json:"platforms,omitempty"`
+	// Elevators listed in the GTFS. 511's accessibility alerts name an
+	// elevator id ("SMT-01-NB") as the stop.
+	Elevators []Elevator `json:"elevators,omitempty"`
+}
+
+type Elevator struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Calendar is a GTFS calendar entry with its calendar_dates exceptions folded
@@ -171,6 +179,9 @@ func FromFile(f *File) (*Schedule, error) {
 		for _, p := range st.Platforms {
 			s.stationByStop[p] = st.ID
 		}
+		for _, e := range st.Elevators {
+			s.stationByStop[e.ID] = st.ID
+		}
 	}
 	for id, sv := range f.Calendars {
 		d := &serviceDays{days: sv.Days, start: sv.Start, end: sv.End, added: map[string]bool{}, removed: map[string]bool{}}
@@ -227,7 +238,8 @@ func (s *Schedule) Station(id string) (*Station, bool) {
 	return st, ok
 }
 
-// StationForStop maps a GTFS stop id (platform or station) to a station id.
+// StationForStop maps a GTFS stop id (platform, parent station or elevator)
+// or a station id to a station id.
 func (s *Schedule) StationForStop(stopID string) (string, bool) {
 	id, ok := s.stationByStop[stopID]
 	return id, ok

@@ -103,6 +103,8 @@ function index(schedule: Schedule): Index {
   for (const s of schedule.data.stations) {
     platformToStation.set(s.gtfsId, s.id);
     for (const id of Object.values(s.platforms)) if (id) platformToStation.set(id, s.id);
+    // 511's accessibility alerts name the elevator ("SMT-01-NB") as the stop.
+    for (const e of s.elevators ?? []) platformToStation.set(e.id, s.id);
   }
   return { schedule, platformToStation, byTripId: new Map(schedule.data.trains.map((t) => [t.tripId, t])) };
 }

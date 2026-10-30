@@ -58,7 +58,7 @@ func TestRunsOn(t *testing.T) {
 
 func TestStationForStop(t *testing.T) {
 	s := load(t)
-	for stop, want := range map[string]string{"70171": "palo-alto", "70172": "palo-alto", "palo-alto": "palo-alto", "70262": "san-jose-diridon"} {
+	for stop, want := range map[string]string{"70171": "palo-alto", "70172": "palo-alto", "palo-alto": "palo-alto", "70262": "san-jose-diridon", "SMT-01-NB": "san-mateo"} {
 		if got, ok := s.StationForStop(stop); !ok || got != want {
 			t.Errorf("stop %s → %q", stop, got)
 		}

@@ -27,7 +27,12 @@ Task 3.1 (#41), lane C. The web app can follow live data with one import, whethe
 - **Both sides agree on the scenario:** Diridon northbound at 17:57 on 2026-10-22 is 153, 527, 155. Go: `TestScenarioDiridonNorthbound`. TS: `Diridon northbound at the fixture time` in `live.test.ts`, which checks the schedule query and the client's fallback.
 - **`record.sh`:** takes `OUT=` for another directory.
 
-RECORDING_PLACEHOLDER
+- **Evening replay:** `services/live/testdata/evening/` holds 12 real 511 polls from Thursday 2026-10-29, 5:50–6:01 PM PT. That cost 36 requests and every one returned 200.
+  - Each poll has 20–22 trips, 14–16 vehicles and one real alert.
+  - It is the default replay for `go run`, `pnpm live:dev` and the Docker image, labelled illustrative.
+  - `TestEveningRecording` checks it, and `TestPatchesReproduceSnapshots` runs over both recordings.
+- **Elevator alerts:** the recording showed that 511 names an elevator id (`SMT-01-NB`) as an accessibility alert's stop. Both the Go loader and `@caltrip/data/live`'s `toSnapshot` now map the schedule's `elevators` ids to their station. Before, the Go service called the alert agency-wide and the TS client dropped the station.
+  - Test fixture: `packages/data/test/fixtures/511/servicealerts-2026-10-29-evening.pb`.
 
 ## Stubbed or deferred
 

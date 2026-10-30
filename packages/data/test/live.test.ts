@@ -54,6 +54,12 @@ describe("toSnapshot on recorded 511 feeds", () => {
   it("reads an empty alerts feed as no alerts", () => {
     expect(snap.alerts).toEqual([]);
   });
+
+  it("targets an elevator alert at its station (recorded Thursday 2026-10-29, 5:50 PM)", () => {
+    const evening = toSnapshot(caltrain, { ...feeds, serviceAlerts: decodeFeed(fixture("servicealerts-2026-10-29-evening.pb")) });
+    expect(evening.alerts).toHaveLength(1);
+    expect(evening.alerts[0]).toMatchObject({ title: expect.stringContaining("elevator"), affects: { stationIds: ["san-mateo"] }, provenance: "live" });
+  });
 });
 
 describe("SIRI StopMonitoring", () => {

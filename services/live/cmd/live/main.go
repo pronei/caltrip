@@ -1,7 +1,7 @@
 // Command live polls 511 GTFS-Realtime for Caltrain, joins it to the
 // published schedule and serves one resumable SSE stream per station or
 // trip. Without TRANSIT_511_API_KEY (or with LIVE_REPLAY=1) it replays the
-// recordings in testdata/recorded on a looping virtual clock.
+// recordings in testdata/evening on a looping virtual clock.
 package main
 
 import (
@@ -67,7 +67,8 @@ func run(log *slog.Logger) error {
 	var interval time.Duration
 	var httpSource *feed.HTTP
 	if replay {
-		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/recorded", "services/live/testdata/recorded")
+		// The evening commute recording is busier; the late-night one is the fallback.
+		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/evening", "services/live/testdata/evening", "testdata/recorded", "services/live/testdata/recorded")
 		rp, err := feed.LoadReplay(dir, time.Now)
 		if err != nil {
 			return err
