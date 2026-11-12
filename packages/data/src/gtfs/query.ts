@@ -4,6 +4,7 @@
  * same code runs at build time, in tests and in `services/live`'s fixtures.
  */
 import { mergeDepartures, type ScheduledDeparture } from "../live/merge.ts";
+import { firstDeparture, lastDeparture, nextTrips, runsOn, type PairTrip } from "./pair.ts";
 import { localParts, previousDate, toLocalIso, toMinutes } from "../time.ts";
 import type { Departure, Direction, Fare, RealtimeSnapshot, ScheduleData, ScheduleTrain, Station, TrainStop, VehiclePosition } from "../types.ts";
 
@@ -39,6 +40,12 @@ export interface Schedule {
   fare(from: string, to: string): Fare;
   /** Where each running train should be by the timetable, interpolated along its shape. */
   positionsAt(at: Date | string): VehiclePosition[];
+  /** Trains from `from` to `to` leaving at or after `at`, across service days (pair.ts). */
+  nextTrips(from: string, to: string, at: Date | string, opts?: { departedWithin?: number; limit?: number }): PairTrip[];
+  /** Tonight's last train from `from` to `to`: the last of the service day in effect at `at`, even if it has gone. */
+  lastDeparture(from: string, to: string, at: Date | string): PairTrip | undefined;
+  /** When service resumes: the first train of the next service day starting at or after `at`. */
+  firstDeparture(from: string, to: string, at: Date | string): PairTrip | undefined;
 }
 
 type Point = [number, number];
@@ -121,14 +128,8 @@ export function createSchedule(data: ScheduleData): Schedule {
   function calendarsOn(date: string): Set<string> {
     let set = calendarCache.get(date);
     if (set) return set;
-    const ymd = date.replaceAll("-", "");
-    const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
     set = new Set();
-    for (const [id, c] of Object.entries(data.calendars)) {
-      if (c.removed.includes(ymd)) continue;
-      const regular = c.start !== "" && c.start <= ymd && ymd <= c.end && c.days[weekday];
-      if (regular || c.added.includes(ymd)) set.add(id);
-    }
+    for (const [id, c] of Object.entries(data.calendars)) if (runsOn(c, date)) set.add(id);
     calendarCache.set(date, set);
     return set;
   }
@@ -276,5 +277,8 @@ export function createSchedule(data: ScheduleData): Schedule {
     stopsBetween,
     fare,
     positionsAt,
+    nextTrips: (from, to, at, opts) => (need(from), need(to), nextTrips(data, from, to, at, opts)),
+    lastDeparture: (from, to, at) => (need(from), need(to), lastDeparture(data, from, to, at)),
+    firstDeparture: (from, to, at) => (need(from), need(to), firstDeparture(data, from, to, at)),
   };
 }

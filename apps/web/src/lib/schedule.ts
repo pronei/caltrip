@@ -47,11 +47,9 @@ export const board = (stationId: string, direction: Direction): Departure[] =>
 export const stationBoard = (stationId: string, direction: Direction): Departure[] =>
   board(stationId, direction).filter((d) => minutesUntil(d.departs) >= -10 && minutesUntil(d.departs) <= 90);
 
-/** Every train a page links to with /ride/N: the saved trip's trains and the southbound station boards. */
+/** Trains with a /ride/N page: every train running on the scenario's service day (islands link to any of them). */
 export function rideTrains(): number[] {
-  const set = new Set(trips(fx.SAVED_TRIP.from, fx.SAVED_TRIP.to).map((d) => d.train));
-  for (const s of caltrain.stations) for (const d of stationBoard(s.id, "sb")) set.add(d.train);
-  return [...set].sort((a, b) => a - b);
+  return [...new Set(caltrain.trainsOn(fx.SERVICE_DATE).map((t) => t.number))].sort((a, b) => a - b);
 }
 
 /** Stops after `from` up to and including `to`, with names and times. */
