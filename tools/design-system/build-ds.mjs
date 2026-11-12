@@ -89,6 +89,14 @@ writeFileSync(join(out, "components/index.d.ts"), `// ${TITLE} — types of wind
 cpSync(join(ui, "src/tokens/tokens.json"), join(out, "tokens.json"));
 cpSync(join(ui, "src/tokens/tokens.css"), join(out, "tokens.css"));
 const tokens = JSON.parse(readFileSync(join(ui, "src/tokens/tokens.json"), "utf8"));
+// The artifact's preview frames load a stylesheet the page compiles from tokens.json (--canvas, --space-4, --font-sans),
+// then bundle.css; they never load tokens.css. The components read --ct-*, so bundle.css carries tokens.css at its top.
+{
+  const css = join(out, "components/bundle.css");
+  const tokensCss = readFileSync(join(out, "tokens.css"), "utf8");
+  if (/<\/style/i.test(tokensCss)) throw new Error("tokens.css contains </style");
+  writeFileSync(css, `/* tokens.css, inlined so the --ct-* variables reach every preview */\n${tokensCss}\n/* components */\n${readFileSync(css, "utf8")}`);
+}
 const fontSrc = {
   "fonts/archivo-variable.woff2": resolve(here, "node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2"),
   "fonts/overpass-mono-variable.woff2": resolve(here, "node_modules/@fontsource-variable/overpass-mono/files/overpass-mono-latin-wght-normal.woff2"),
