@@ -6,8 +6,10 @@ import s from "./ConnectionCard.module.css";
 
 export type ConnectionDirection = { to: string; times: string[] };
 export type ConnectionCardProps = {
-  /** Abbreviation for the LogoWell: VTA, ACE, CAP COR, HWY 17. */
+  /** The agency: "VTA", "Santa Cruz METRO". Used in the deep link's text, and in the LogoWell when there is no `abbr`. */
   agency: string;
+  /** The LogoWell's text when it differs from `agency`: "HWY 17" for Santa Cruz METRO's Highway 17 Express, "CAP COR". */
+  abbr?: string;
   /** A mark the agency supplied, if any. */
   logoSrc?: string;
   /** "VTA Light Rail · Green Line". */
@@ -32,14 +34,14 @@ export type ConnectionCardProps = {
 
 /** Accordion card for one connecting service at a station: name and summary, then next departures, fare note and a link when open. */
 export function ConnectionCard(props: ConnectionCardProps) {
-  const { agency, logoSrc, name, summary, directions = [], note, href, linkLabel, open, onToggle, headingLevel = 3, className } = props;
+  const { agency, abbr, logoSrc, name, summary, directions = [], note, href, linkLabel, open, onToggle, headingLevel = 3, className } = props;
   const panelId = useId();
   const H = `h${headingLevel}` as "h3";
   return (
     <div className={cx(s.root, open && s.open, "ct-motion", className)}>
       <H className={s.heading}>
         <button type="button" className={s.toggle} aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-          <LogoWell abbr={agency} src={logoSrc} />
+          <LogoWell abbr={abbr ?? agency} src={logoSrc} />
           <span className={s.titles}>
             <span className={s.name}>{name}</span>
             <span className={s.summary}>{summary}</span>

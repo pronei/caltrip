@@ -6,6 +6,10 @@
 .root thead th { height: 28px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); border-bottom: 1px solid var(--ct-border); }
 .root tbody tr { height: 36px; border-bottom: 1px solid var(--ct-hairline); }
 .root tbody th { font-weight: inherit; }
+/* The chip link keeps the 36px row; its hit area reaches 44px tall with an invisible extension. */
+.chipLink { position: relative; display: inline-flex; align-items: center; text-decoration: none; border-radius: var(--ct-radius-badge); }
+.chipLink::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: var(--ct-target); transform: translateY(-50%); }
+.chipLink:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .leaves { display: inline-flex; align-items: center; gap: 4px; }
 .ride { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ct-ink-2); }
 

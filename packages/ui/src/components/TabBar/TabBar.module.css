@@ -1,6 +1,6 @@
 .root { background: var(--ct-surface); font-family: var(--ct-font-sans); }
 .list { display: flex; margin: 0; padding: 0; list-style: none; }
-.item { flex: 1; display: flex; }
+.item { flex: 1; display: flex; min-width: 0; }
 .tab {
   position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
   min-width: var(--ct-target); min-height: var(--ct-target); color: var(--ct-ink-3); text-decoration: none;
@@ -11,16 +11,17 @@
 .tab[aria-current="page"] { color: var(--ct-signal-ink); }
 .tab[aria-current="page"] .label { font-weight: 800; }
 .icon { position: relative; display: inline-flex; }
-.label { font-size: 12px; line-height: 16px; font-weight: 600; }
+.label { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .badge {
   position: absolute; top: -4px; left: 15px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
   border-radius: var(--ct-radius-pill); background: var(--ct-signal); color: var(--ct-on-signal); box-shadow: 0 0 0 2px var(--ct-surface);
   font-size: 10px; line-height: 16px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
 }
 
-.bottom { height: var(--ct-tab-bar); box-sizing: content-box; padding-bottom: env(safe-area-inset-bottom, 0); border-top: 1px solid var(--ct-hairline); }
-.bottom .list { height: 100%; padding: 0 var(--ct-space-1); }
-.bottom .tab { flex-direction: column; gap: 3px; margin: var(--ct-space-1) 0; }
+/* Bottom bar: phones. `responsive` is the bottom bar below 960px and the top nav from 960px. */
+.bottom, .responsive { height: var(--ct-tab-bar); box-sizing: content-box; padding-bottom: env(safe-area-inset-bottom, 0); border-top: 1px solid var(--ct-hairline); }
+.bottom .list, .responsive .list { height: 100%; padding: 0 var(--ct-space-1); }
+.bottom .tab, .responsive .tab { flex-direction: column; gap: 3px; margin: var(--ct-space-1) 0; }
 .fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 
 .top { border-bottom: 1px solid var(--ct-hairline); }
@@ -30,4 +31,15 @@
 .top .tab[aria-current="page"] { background: color-mix(in srgb, var(--ct-signal) 8%, var(--ct-surface)); }
 .top .label { font-size: 15px; line-height: 20px; }
 .top .badge { left: 14px; }
+
+/* From 960px a responsive bar is the top nav, sitting in the header row: no ground or rule of its own. */
+@media (min-width: 960px) {
+  .responsive { position: static; height: auto; padding-bottom: 0; border-top: 0; background: transparent; }
+  .responsive .list { height: auto; flex-wrap: wrap; gap: var(--ct-space-1); padding: 0; }
+  .responsive .item { flex: none; }
+  .responsive .tab { flex-direction: row; gap: var(--ct-space-2); margin: 0; padding: 0 var(--ct-space-3); }
+  .responsive .tab[aria-current="page"] { background: color-mix(in srgb, var(--ct-signal) 8%, var(--ct-surface)); }
+  .responsive .label { font-size: 15px; line-height: 20px; }
+  .responsive .badge { left: 14px; }
+}
 @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }

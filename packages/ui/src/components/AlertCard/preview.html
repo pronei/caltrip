@@ -6,8 +6,8 @@
   const { AlertCard, Provenance } = window.Caltrain;
   const demo = () => h(React.Fragment, null,
     h(AlertCard, { severity: "minor", affectsYou: true, title: "Train 154 running 4 minutes late", body: "Southbound 154 left San Francisco 4 minutes behind schedule.", impact: "The 6:25 still reaches Palo Alto before 7:20.", href: "#154" }),
-    h(AlertCard, { severity: "planned", affectsYou: true, title: "Fares change January 1, 2027", body: "Fares rise 25¢ per zone after the first.", impact: "Your fare goes from $8.50 to $9.00 on Jan 1", href: "#fares" }),
-    h(AlertCard, { severity: "major", title: "Construction at San Jose Diridon", body: "Through December, some trains use different tracks. Check the track on the board before boarding." }),
+    h(AlertCard, { severity: "planned", affectsYou: true, title: "Fares change January 1, 2027", when: "Starts Jan 1, 2027", body: "Fares rise 25¢ per zone after the first.", impact: "Your fare goes from $8.50 to $9.00 on Jan 1", href: "#fares" }),
+    h(AlertCard, { severity: "major", title: "Construction at San Jose Diridon", when: "Through Dec 31, 2026", body: "Through December, some trains use different tracks. Check the track on the board before boarding." }),
     h(AlertCard, { severity: "info", title: "Holiday Train, December 5", body: "The Holiday Train runs on Saturday, December 5, 2026." }),
     h(Provenance, { source: "illustrative", detail: "Alert wording is for the prototype." })
   );

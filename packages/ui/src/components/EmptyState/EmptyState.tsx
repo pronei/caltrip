@@ -10,8 +10,8 @@ export type EmptyStateProps = {
   body?: string;
   /** Usually one Button. */
   action?: ReactNode;
-  /** Heading level for the title. Default 2. */
-  headingLevel?: 2 | 3 | 4;
+  /** Heading level for the title. Default 2; 1 when the empty state is the whole screen (Now with no saved trip). */
+  headingLevel?: 1 | 2 | 3 | 4;
   className?: string;
 };
 

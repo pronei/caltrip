@@ -24,6 +24,8 @@ export type DepartureRowProps = {
   track?: string | number;
   /** The track this train moved from. */
   trackChangedFrom?: string | number;
+  /** The trip is in the live feed but has no track yet: a dashed "track soon" pill where the TrackPill will go. */
+  trackSoon?: boolean;
   /** Doors open now: tinted row, bold text, "Boarding" in place of the countdown. */
   boarding?: boolean;
   /** Already left: ink-3 text, grey chip, "Departed". */
@@ -37,7 +39,7 @@ export type DepartureRowProps = {
 
 /** One train on a board or in the Now screen's "Also leaving": chip, time with delay and track, destination, minutes until. */
 export function DepartureRow(props: DepartureRowProps) {
-  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, boarding = false, departed = false, label = "chip", href, className } = props;
+  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", href, className } = props;
   const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : `in ${Math.round(minutesUntil)} min`) : null;
   const content = (
     <>
@@ -56,6 +58,7 @@ export function DepartureRow(props: DepartureRowProps) {
           <TimeDisplay time={departs} muted={departed} />
           {!departed ? <DelayTag minutes={delayMinutes} /> : null}
           {!departed ? <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} /> : null}
+          {!departed && trackSoon && (track === undefined || track === "") ? <span className={s.trackSoon}>track soon</span> : null}
         </span>
         {arrives ? (
           <span className={s.line2}>arr. <TimeDisplay time={arrives} muted /></span>

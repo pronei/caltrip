@@ -1,4 +1,4 @@
-<!-- @dsCard group="Trains" height=760 -->
+<!-- @dsCard group="Trains" height=860 -->
 <div id="root" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div></div>
 <script>
@@ -10,6 +10,7 @@
     h(DepartureRow, { train: 428, service: "limited", departs: "18:48", arrives: "19:29", minutesUntil: 51 }),
     h(DepartureRow, { train: 153, service: "local", departs: "17:58", destination: "San Francisco", boarding: true, track: 4, trackChangedFrom: 2 }),
     h(DepartureRow, { train: 527, service: "express", departs: "18:22", destination: "San Francisco", label: "badge", minutesUntil: 25, track: 3 }),
+    h(DepartureRow, { train: 155, service: "local", departs: "18:28", destination: "San Francisco", minutesUntil: 31, trackSoon: true }),
     h(DepartureRow, { train: 522, service: "express", departs: "17:20", arrives: "17:59", departed: true }),
     h(Provenance, { source: "illustrative", detail: "Times from the published weekday timetable; delays and tracks are not real." })
   );
