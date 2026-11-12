@@ -10,7 +10,9 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Install: `pnpm install --frozen-lockfile` (this is the devbox startup step; it finishes in under a minute).
 - App entrypoint (long-running, not a startup step): `pnpm dev` → http://localhost:4321 (Astro, `--host`). Run it in the background; don't block your session waiting for it to exit.
 - Verify: `pnpm build` (tokens → app → design-system files) and `pnpm check`. Run both before you say a change is done, and quote any failures as they appear in the output.
-- Secrets only in `apps/web/.env` (see `.env.example`), provided through boxes.dev Project settings → Environment files. Never paste keys into chat or commit them. Without `TRANSIT_511_API_KEY` the app runs on fixtures.
+- The devbox needs no secrets. Without `TRANSIT_511_API_KEY` the app runs on fixtures and the live service replays recorded data; without `PMTILES_URL` the map uses the dev tiles. Build and verify that way.
+- Credentials live in GitHub (Actions secrets and variables), Cloudflare and Fly.io, never on the box or in the repo. Anything that needs one (Pages deploy, R2 tile upload, Fly.io deploy, GTFS refresh) runs as a GitHub Actions workflow. Use the secret and variable names given in your issue; don't invent new ones, and never print a value.
+- Live service: `pnpm live:dev` (Go, :8787, replay mode) and `pnpm live:test`. Both need Go on the PATH; if it is missing, see `services/live/README.md`.
 - Never commit `dist/`, `.astro/` or `node_modules/`.
 - Accessibility checks use `@axe-core/playwright` (free); no Deque account is needed.
 - PRs target `main`. Don't stack PRs on another thread's branch.
@@ -20,7 +22,9 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - `apps/web` — Astro 7 + React 19 islands, static output. HTML first: islands hydrate on view, no client router, under 70 KB of script per page.
 - `packages/ui` — the design system. `src/tokens/tokens.json` is the only source of truth for colour, type, spacing, radius, shadow; `pnpm tokens` regenerates `tokens.css` (never edit it by hand). Components live in `src/components/<Name>/` with `Name.tsx`, `Name.module.css`, `README.md` (first sentence = summary) and `preview.html` (line 1 is a `<!-- @dsCard group="…" height=N -->` marker; it mounts `window.Caltrain.<Name>`).
 - `tools/design-system` — `pnpm ds:build` produces `dist/ds/project/**` in the Design System artifact format. The published system is read-only (`"editing": "code"`): change things here, then sync again.
-- `services/live` — reserved for the Go GTFS-Realtime ingest + SSE API.
+- `packages/data` — `@caltrip/data`: types, the schedule generated from the 511 GTFS (`generated/caltrain.json`, refreshed weekly by a workflow), queries, the labelled fixture scenario, and the browser client for the live service (`src/live`). The schedule JSON never goes into an island bundle.
+- `services/live` — the Go GTFS-Realtime ingest and SSE API. Exactly one instance may run in production (511 quota: 60 requests an hour per key; never rotate keys round it).
+- `docs/roadmap.md` — the current plan. Each work package has a brief in `docs/roadmap/` and a GitHub issue created from it.
 
 ## Publishing the design system
 
@@ -38,15 +42,19 @@ Publishing uses `/design-sync`, which is a Claude Code command. Gemini 4 Argon c
 
 Every time shown comes from the published GTFS schedule or the 511 real-time feed and says which. Illustrative values (delays, tracks, connecting-agency times in fixtures) are labelled as such. Do not invent timetable data. If you don't have a real value, use a fixture and label it as illustrative.
 
-## Shipping a task
+## Shipping a work package
 
-- One task per session, on its own devbox, on a branch from `main` (`thread/<name>`, `fix/<name>`, `docs/<name>`).
-- Before opening a PR: `pnpm build && pnpm check` green; for UI changes also axe at 390 and 1440 wide in both themes.
-- Open the PR with `gh pr create --base main`. Say in the description what changed, how you verified it, and what is illustrative.
+Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `docs/README.md`, the issue and `docs/roadmap.md` win.
+
+- One package per thread, on its own devbox, on one branch from `main`, ending in one PR to `main` (`gh pr create --base main`). Never stack PRs.
+- A package is a vertical slice: it owns every layer it needs. A kit prop addition ships in the same PR as the screen that needs it, in its own commit, with the component's README and `preview.html` updated.
+- Stay inside the paths your issue lists under "You own". For anything else, open an issue with the owning area's label.
+- Commit per milestone, in the issue's order, so the PR reads in steps.
+- Finish your own leftovers: anything inside your paths that takes under about an hour is done in this PR. Open an issue only for work in someone else's paths or work that needs the owner.
+- Verify once, at the end: `pnpm build && pnpm check` green (and `pnpm ds:build` if you touched the kit); for UI, Playwright screenshots and `@axe-core/playwright` (WCAG 2.2 A/AA) at 390×844 and 1440×900 in light and dark, with `document.fonts` reporting Archivo loaded.
+- The PR description says what changed, how you verified it, what is illustrative, and which issues it closes. Fill in `.github/pull_request_template.md`. Add `docs/handoff/<package>.md` from `docs/handoff/TEMPLATE.md`, and edit the specs in `docs/` to match what you built.
+- Every PR gets a Cloudflare Pages preview URL in a comment; check your change there before you say it is done.
+- Don't republish the Design System. The release check (WP6) does it once.
 - boxes.dev PR follow-ups (messages about failed checks, reviews and conflicts) only reach boxes.dev Codex and Claude threads, not Gemini sessions. So after opening or updating a PR, wait for CI with `gh pr checks --watch`, read feedback with `gh pr view --comments`, fix on the same branch and push. Don't open a new PR, and don't finish while checks are red.
-- Don't merge. The owner merges. The serving devbox runs `tools/serve-main/serve-main.sh`, which pulls `main` and restarts `pnpm dev` within a minute, so there is no deploy step. Don't do task work or start another `pnpm dev` on that box.
-
-## Working as a thread
-
-- Thread specs live in `docs/` and handoffs in `docs/handoff/` (format: `docs/handoff/TEMPLATE.md`). Read your spec before you write code.
-- Stay inside the paths your thread owns in `docs/threads.md`. If you need a change somewhere else, open an issue with the owning thread's label.
+- Don't merge. The owner merges; `main` deploys to production on its own.
+- If you are blocked on a decision that is the owner's, ask in a comment on your issue and carry on with the milestones that don't depend on it.
