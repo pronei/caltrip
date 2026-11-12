@@ -2,11 +2,9 @@
 # Build from the repo root so the schedule from packages/data is in context:
 #   docker build -f services/live/Dockerfile -t caltrip-live .
 #
-# SCHEDULE is the compact schedule baked into the image. It defaults to the
-# stand-in generated into testdata until packages/data/generated/caltrain.json
-# lands; then build with --build-arg SCHEDULE=packages/data/generated/caltrain.json
-# (and make that the default).
-ARG SCHEDULE=services/live/testdata/schedule/caltrain.json
+# SCHEDULE is the compact schedule baked into the image: the one packages/data
+# generates from the published GTFS, so the service and the web app agree.
+ARG SCHEDULE=packages/data/generated/caltrain.json
 
 FROM golang:1.25 AS build
 WORKDIR /src
@@ -21,7 +19,7 @@ ARG SCHEDULE
 COPY --from=build /out/live /live
 COPY ${SCHEDULE} /data/caltrain.json
 # Recorded feeds: without TRANSIT_511_API_KEY the container replays these.
-COPY services/live/testdata/recorded /data/recorded
+COPY services/live/testdata/evening /data/recorded
 ENV SCHEDULE_PATH=/data/caltrain.json \
     REPLAY_DIR=/data/recorded \
     LIVE_ADDR=:8080 \

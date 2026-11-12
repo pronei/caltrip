@@ -99,12 +99,13 @@ func Merge(s *schedule.Schedule, in Input) *State {
 		}
 	}
 	sort.Slice(st.Positions, func(i, j int) bool { return trainLess(st.Positions[i].Train, st.Positions[j].Train) })
+	st.Vehicles = &VehiclesView{Header: st.Header, Vehicles: append([]VehiclePosition{}, st.Positions...)}
 
 	for _, station := range s.Stations {
 		st.Stations[station.ID] = m.stationView(station.ID, runs, st.Alerts, st.Header)
 	}
-	for _, t := range s.Trains {
-		st.Trips[t.Number] = m.tripView(t, runs, st.Alerts, st.Header)
+	for _, n := range s.Numbers() {
+		st.Trips[n] = m.tripView(m.pick(s.TrainsByNumber(n), runs), runs, st.Alerts, st.Header)
 	}
 	return st
 }
@@ -330,7 +331,7 @@ func (m *merger) stationView(id string, runs []*run, alerts []Alert, h Header) *
 			continue
 		}
 		d := Departure{
-			Train:        r.train.Number,
+			Train:        string(r.train.Number),
 			Service:      r.train.Service,
 			Direction:    r.train.Direction,
 			Destination:  r.train.Stops[len(r.train.Stops)-1].StationID,
@@ -342,7 +343,7 @@ func (m *merger) stationView(id string, runs []*run, alerts []Alert, h Header) *
 			Provenance:   m.prov(s.live),
 		}
 		v.Departures = append(v.Departures, d)
-		trains[r.train.Number] = true
+		trains[string(r.train.Number)] = true
 		routes[r.train.Route] = true
 	}
 	sort.Slice(v.Departures, func(i, j int) bool {
@@ -410,14 +411,37 @@ func (m *merger) runFor(t *schedule.Train, runs []*run) (*run, bool) {
 	return nil, false
 }
 
+// pick chooses which of the trains sharing a number (a regular trip and its
+// holiday "M" twin) a trip page shows: the one runFor would show soonest.
+func (m *merger) pick(ts []*schedule.Train, runs []*run) *schedule.Train {
+	if len(ts) == 1 {
+		return ts[0]
+	}
+	var best *schedule.Train
+	var bestDay time.Time
+	for _, t := range ts {
+		r, _ := m.runFor(t, runs)
+		if r == nil {
+			continue
+		}
+		if best == nil || r.day.Before(bestDay) {
+			best, bestDay = t, r.day
+		}
+	}
+	if best == nil {
+		return ts[0]
+	}
+	return best
+}
+
 func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Header) *TripView {
-	v := &TripView{Header: h, Train: t.Number, Service: t.Service, Direction: t.Direction, Status: "not-running", Stops: []TripStop{}}
+	v := &TripView{Header: h, Train: string(t.Number), Service: t.Service, Direction: t.Direction, Status: "not-running", Stops: []TripStop{}}
 	stations := map[string]bool{}
 	for _, s := range t.Stops {
 		stations[s.StationID] = true
 	}
 	v.Alerts = filterAlerts(alerts, func(a Alert) bool {
-		return a.Affects.AgencyWide || has(a.Affects.TrainNumbers, t.Number) ||
+		return a.Affects.AgencyWide || has(a.Affects.TrainNumbers, string(t.Number)) ||
 			has(a.Affects.RouteIDs, t.Route) || hasAny(a.Affects.StationIDs, stations)
 	})
 	r, today := m.runFor(t, runs)
@@ -500,7 +524,9 @@ func (m *merger) position(r *run) *VehiclePosition {
 		asOf = m.in.Vehicles.AsOf
 	}
 	vp := &VehiclePosition{
-		Train:      r.train.Number,
+		Train:      string(r.train.Number),
+		Service:    r.train.Service,
+		Direction:  r.train.Direction,
 		Lat:        lat,
 		Lon:        lon,
 		Between:    [2]string{stops[seg].StationID, stops[seg+1].StationID},
@@ -596,7 +622,7 @@ func (m *merger) alerts() []Alert {
 			}
 			if tid := ie.GetTrip().GetTripId(); tid != "" {
 				if t, ok := m.s.TrainByTrip(tid); ok {
-					trains[t.Number] = true
+					trains[string(t.Number)] = true
 				} else {
 					trains[tid] = true
 				}

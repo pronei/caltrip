@@ -1,7 +1,18 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { caltrain } from "../src/caltrain.ts";
-import { realtime } from "../src/fixtures/scenario-2026-10-22.ts";
+import { NOW as realtimeNow, realtime, vehicles as fixtureVehicles } from "../src/fixtures/scenario-2026-10-22.ts";
+import {
+  fetchNow,
+  fixtureView,
+  normalizeView,
+  resolveTopic,
+  subscribe,
+  type EventSourceCtor,
+  type EventSourceLike,
+  type StationView,
+  type TripView,
+} from "../src/live/browser.ts";
 import { createLiveClient, decodeFeed, fetchFeed, parseStopMonitoring, toSnapshot, withStopVisits } from "../src/live/client.ts";
 import { stopState } from "../src/live/merge.ts";
 
@@ -43,6 +54,12 @@ describe("toSnapshot on recorded 511 feeds", () => {
   it("reads an empty alerts feed as no alerts", () => {
     expect(snap.alerts).toEqual([]);
   });
+
+  it("targets an elevator alert at its station (recorded Thursday 2026-10-29, 5:50 PM)", () => {
+    const evening = toSnapshot(caltrain, { ...feeds, serviceAlerts: decodeFeed(fixture("servicealerts-2026-10-29-evening.pb")) });
+    expect(evening.alerts).toHaveLength(1);
+    expect(evening.alerts[0]).toMatchObject({ title: expect.stringContaining("elevator"), affects: { stationIds: ["san-mateo"] }, provenance: "live" });
+  });
 });
 
 describe("SIRI StopMonitoring", () => {
@@ -83,5 +100,295 @@ describe("createLiveClient", () => {
     const err = await fetchFeed("tripupdates", { apiKey: "secret-key", fetch: failing }).catch((e: Error) => e);
     expect(String(err)).toMatch(/401/);
     expect(String(err)).not.toMatch(/secret-key/);
+  });
+});
+
+// ── The browser client ("@caltrip/data/live/browser") ───────────────────────
+
+/** Stands in for the browser's EventSource: records URLs, lets a test send events and errors. */
+class FakeEventSource implements EventSourceLike {
+  static all: FakeEventSource[] = [];
+  static get last() {
+    return FakeEventSource.all.at(-1)!;
+  }
+  readyState = 0;
+  onopen: ((ev: unknown) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  closed = false;
+  private handlers = new Map<string, ((ev: { data: string; lastEventId: string }) => void)[]>();
+  constructor(readonly url: string) {
+    FakeEventSource.all.push(this);
+  }
+  addEventListener(type: string, fn: (ev: { data: string; lastEventId: string }) => void) {
+    this.handlers.set(type, [...(this.handlers.get(type) ?? []), fn]);
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+  emit(type: string, id: string, data: unknown) {
+    for (const fn of this.handlers.get(type) ?? []) fn({ data: JSON.stringify(data), lastEventId: id });
+  }
+  /** `fatal`: the browser gave up (404, wrong type) rather than retrying. */
+  fail(fatal = false) {
+    this.readyState = fatal ? 2 : 0;
+    this.onerror?.({});
+  }
+  close() {
+    this.closed = true;
+    this.readyState = 2;
+  }
+}
+
+/* Payloads as services/live writes them: train numbers are strings. */
+const H = { asOf: "2026-10-23T22:46:24-07:00", stale: false, source: "replay" };
+const dep = (train: string, departs: string, extra: object = {}) => ({
+  train, service: "local", direction: "nb", destination: "san-francisco", departs,
+  scheduledAt: `2026-10-23T${departs}:00-07:00`, status: "scheduled", provenance: "schedule", ...extra,
+});
+const stationSnap = { ...H, station: "palo-alto", departures: [dep("169", "22:40"), dep("171", "23:10")], alerts: [] };
+
+describe("browser client", () => {
+  beforeEach(() => {
+    FakeEventSource.all = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+  const opts = { baseUrl: "http://live.test/", EventSource: FakeEventSource as unknown as EventSourceCtor };
+
+  it("reads a station id, a train number or 'vehicles' as the topic", () => {
+    expect(resolveTopic("san-jose-diridon")).toEqual({ kind: "station", id: "san-jose-diridon" });
+    expect(resolveTopic(526)).toEqual({ kind: "trip", train: 526 });
+    expect(resolveTopic("526")).toEqual({ kind: "trip", train: 526 });
+    expect(resolveTopic("M143")).toEqual({ kind: "trip", train: 143 });
+    expect(resolveTopic("vehicles")).toEqual({ kind: "vehicles" });
+    subscribe("palo-alto", opts);
+    subscribe(526, opts);
+    subscribe("vehicles", opts);
+    expect(FakeEventSource.all.map((e) => e.url)).toEqual([
+      "http://live.test/sse/station/palo-alto",
+      "http://live.test/sse/trip/526",
+      "http://live.test/sse/vehicles",
+    ]);
+  });
+
+  it("takes a snapshot, then patches and freshness, in the package's terms", () => {
+    const live = subscribe("palo-alto", opts);
+    const seen: string[] = [];
+    live.listen(() => seen.push(live.getSnapshot().status));
+    expect(live.getSnapshot()).toMatchObject({ status: "connecting", view: null, stale: true });
+
+    FakeEventSource.last.emit("snapshot", "e-1", stationSnap);
+    const s1 = live.getSnapshot();
+    expect(s1).toMatchObject({ status: "live", asOf: H.asOf, stale: false, source: "replay", lastEventId: "e-1" });
+    expect((s1.view as StationView).departures.map((d) => d.train)).toEqual([169, 171]);
+    expect(live.getSnapshot()).toBe(s1); // stable until something changes
+
+    FakeEventSource.last.emit("patch", "e-2", {
+      ...H, asOf: "2026-10-23T22:47:24-07:00", station: "palo-alto",
+      departures: { upsert: [dep("171", "23:10", { delayMinutes: 3, provenance: "illustrative" }), dep("173", "22:55")], remove: ["169"] },
+      alerts: { upsert: [{ id: "a1", severity: "minor", title: "t", body: "b", affects: { stationIds: [], trainNumbers: ["171"], routeIds: [] }, startsAt: H.asOf, provenance: "illustrative" }] },
+    });
+    const v2 = live.getSnapshot().view as StationView;
+    // Re-sorted by scheduledAt: 173 (22:55) before 171 (23:10).
+    expect(v2.departures.map((d) => [d.train, d.delayMinutes])).toEqual([[173, undefined], [171, 3]]);
+    expect(v2.alerts[0]!.affects.trainNumbers).toEqual([171]);
+    expect(live.getSnapshot()).toMatchObject({ asOf: "2026-10-23T22:47:24-07:00", lastEventId: "e-2" });
+
+    FakeEventSource.last.emit("freshness", "e-3", { ...H, asOf: "2026-10-23T22:47:24-07:00", stale: true });
+    expect(live.getSnapshot()).toMatchObject({ stale: true, status: "live", lastEventId: "e-3" });
+    expect((live.getSnapshot().view as StationView).departures).toHaveLength(2);
+    expect(seen).toEqual(["live", "live", "live"]);
+  });
+
+  it("patches a trip's stops in place, its status and its position", () => {
+    const live = subscribe(526, opts);
+    const stop = (stationId: string, departs: string) => ({ stationId, departs, scheduledAt: `2026-10-22T${departs}:00-07:00`, status: "upcoming", provenance: "schedule" });
+    const pos = { train: "526", service: "express", direction: "sb", lat: 37.7, lon: -122.4, between: ["san-francisco", "22nd-street"], fraction: 0.5, asOf: H.asOf, provenance: "live" };
+    FakeEventSource.last.emit("snapshot", "1", {
+      ...H, train: "526", service: "express", direction: "sb", serviceDate: "2026-10-22", runsToday: true, status: "scheduled",
+      stops: [stop("san-francisco", "18:20"), stop("22nd-street", "18:24")], position: null, alerts: [],
+    });
+    FakeEventSource.last.emit("patch", "2", { ...H, train: "526", status: "running", stops: { upsert: [{ ...stop("san-francisco", "18:20"), status: "departed" }] }, position: pos });
+    let v = live.getSnapshot().view as TripView;
+    expect(v.train).toBe(526);
+    expect(v.status).toBe("running");
+    expect(v.stops.map((s) => `${s.stationId}:${s.status}`)).toEqual(["san-francisco:departed", "22nd-street:upcoming"]);
+    expect(v.position).toMatchObject({ train: 526, fraction: 0.5 });
+    FakeEventSource.last.emit("patch", "3", { ...H, train: "526", position: null });
+    v = live.getSnapshot().view as TripView;
+    expect(v.position).toBeNull();
+    expect(v.status).toBe("running");
+  });
+
+  it("follows the vehicles stream for the map", () => {
+    const live = subscribe("vehicles", opts);
+    const veh = (train: string, fraction: number) => ({ train, lat: 37.5, lon: -122.3, between: ["hillsdale", "san-mateo"], fraction, asOf: H.asOf, provenance: "illustrative" });
+    FakeEventSource.last.emit("snapshot", "1", { ...H, vehicles: [veh("169", 0.2), veh("168", 0)] });
+    FakeEventSource.last.emit("patch", "2", { ...H, vehicles: { upsert: [veh("169", 0.6), veh("171", 0)], remove: ["168"] } });
+    expect(live.getSnapshot().view!.vehicles.map((v) => [v.train, v.fraction])).toEqual([[169, 0.6], [171, 0]]);
+  });
+
+  it("resumes from the last event id when the stream drops, keeping the view, stale meanwhile", () => {
+    const live = subscribe("palo-alto", { ...opts, reconnectMs: 1000 });
+    const first = FakeEventSource.last;
+    first.open();
+    first.emit("snapshot", "p-7", stationSnap);
+
+    // A transient error: the browser retries by itself (with Last-Event-ID).
+    first.fail();
+    expect(live.getSnapshot()).toMatchObject({ status: "reconnecting", stale: true, source: "replay" });
+    expect((live.getSnapshot().view as StationView).station).toBe("palo-alto");
+    first.open(); // resumed; nothing was missed, so no event
+    expect(live.getSnapshot()).toMatchObject({ status: "live", stale: false });
+
+    // The browser gives up: the client reopens, passing the id as a query parameter.
+    first.fail(true);
+    expect(FakeEventSource.all).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    expect(FakeEventSource.all).toHaveLength(2);
+    expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto?lastEventId=p-7");
+    // The service replays what was missed, as patches on the view the client kept.
+    FakeEventSource.last.emit("patch", "p-8", { ...H, station: "palo-alto", departures: { remove: ["169"] } });
+    expect(live.getSnapshot()).toMatchObject({ status: "live", lastEventId: "p-8" });
+    expect((live.getSnapshot().view as StationView).departures.map((d) => d.train)).toEqual([171]);
+
+    // Backoff doubles while the service stays away, even if a proxy accepts each connection first.
+    FakeEventSource.last.open();
+    FakeEventSource.last.fail(true);
+    vi.advanceTimersByTime(1000);
+    expect(FakeEventSource.all).toHaveLength(3);
+    FakeEventSource.last.open();
+    FakeEventSource.last.fail(true);
+    vi.advanceTimersByTime(1999);
+    expect(FakeEventSource.all).toHaveLength(3);
+    vi.advanceTimersByTime(1);
+    expect(FakeEventSource.all).toHaveLength(4);
+  });
+
+  it("starts over from a snapshot when a patch arrives with nothing to apply it to", () => {
+    const live = subscribe("palo-alto", { ...opts, reconnectMs: 1000 });
+    FakeEventSource.last.emit("patch", "x-2", { ...H, station: "palo-alto", departures: { remove: ["169"] } });
+    expect(FakeEventSource.all[0]!.closed).toBe(true);
+    vi.advanceTimersByTime(999); // through the backoff, so a confused server can't make it spin
+    expect(FakeEventSource.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto");
+    FakeEventSource.last.emit("snapshot", "x-3", stationSnap);
+    expect(live.getSnapshot().status).toBe("live");
+  });
+
+  it("starts from a first-paint view and its id without a gap", () => {
+    const initial = { view: normalizeView(resolveTopic("palo-alto"), stationSnap), lastEventId: "n-4" };
+    const live = subscribe("palo-alto", { ...opts, initial });
+    expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto?lastEventId=n-4");
+    expect(live.getSnapshot()).toMatchObject({ status: "live", lastEventId: "n-4" });
+    FakeEventSource.last.emit("patch", "n-5", { ...H, station: "palo-alto", departures: { remove: ["171"] } });
+    expect((live.getSnapshot().view as StationView).departures.map((d) => d.train)).toEqual([169]);
+
+    // With nothing to follow it (SSR), a first paint doesn't pass for live.
+    const frozen = subscribe("palo-alto", { ...opts, EventSource: null, initial });
+    expect(frozen.getSnapshot()).toMatchObject({ status: "reconnecting", stale: true, source: "replay" });
+  });
+
+  it("drops alert train ids that aren't train numbers", () => {
+    const v = normalizeView(resolveTopic("palo-alto"), {
+      ...stationSnap,
+      alerts: [{ id: "a", severity: "info", title: "", body: "", affects: { stationIds: [], trainNumbers: ["171", "M143", "special-1"], routeIds: [] }, startsAt: H.asOf, provenance: "live" }],
+    }) as StationView;
+    expect(v.alerts[0]!.affects.trainNumbers).toEqual([171, 143]);
+  });
+
+  it("falls back to the fixture scenario when the service is unreachable, labelled as such", () => {
+    const live = subscribe("san-jose-diridon", opts);
+    FakeEventSource.last.fail();
+    const s = live.getSnapshot();
+    expect(s).toMatchObject({ status: "fallback", source: "fixture", stale: true, asOf: realtimeNow });
+    const v = s.view as StationView;
+    expect(v.departures.map((d) => [d.train, d.departs, d.direction])).toEqual([[153, "17:58", "nb"], [527, "18:22", "nb"], [155, "18:28", "nb"]]);
+    expect(v.departures[0]).toMatchObject({ status: "boarding", track: "4", provenance: "illustrative", scheduledAt: "2026-10-22T17:58:00-07:00" });
+    expect(v.departures[2]!.provenance).toBe("schedule");
+    // Targeted as the service does: the station, its trains, their routes, the whole agency.
+    expect(v.alerts.map((a) => a.id).sort()).toEqual(["construction-diridon", "delay-154", "fare-change-2027", "holiday-train-2026"]);
+    expect(subscribe(526, { ...opts, EventSource: null }).getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
+
+    // The service comes up: its snapshot replaces the fixture.
+    FakeEventSource.last.open();
+    FakeEventSource.last.emit("snapshot", "s-1", { ...H, station: "san-jose-diridon", departures: [], alerts: [] });
+    expect(live.getSnapshot()).toMatchObject({ status: "live", source: "replay" });
+    // And once it has answered, losing it keeps its view rather than the fixture.
+    FakeEventSource.last.fail();
+    expect(live.getSnapshot()).toMatchObject({ status: "reconnecting", source: "replay" });
+  });
+
+  it("falls back after a timeout when the service never answers, and without EventSource at all", () => {
+    const live = subscribe("vehicles", { ...opts, fallbackAfterMs: 500 });
+    vi.advanceTimersByTime(499);
+    expect(live.getSnapshot().status).toBe("connecting");
+    vi.advanceTimersByTime(1);
+    expect(live.getSnapshot().view!.vehicles.map((v) => v.train)).toEqual(fixtureVehicles.map((v) => v.train).sort((a, b) => a - b));
+
+    const ssr = subscribe("san-francisco", { baseUrl: "http://live.test", EventSource: null });
+    expect(ssr.getSnapshot()).toMatchObject({ status: "fallback", source: "fixture" });
+    expect((ssr.getSnapshot().view as StationView).departures.find((d) => d.train === 526)).toMatchObject({ departs: "18:20", track: "6", direction: "sb" });
+    // A topic the scenario doesn't cover falls back to nothing, still labelled.
+    const other = subscribe("belmont", { ...opts, fallbackAfterMs: 0 });
+    vi.advanceTimersByTime(0);
+    expect(other.getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
+    const none = subscribe("san-jose-diridon", { ...opts, fallback: false, fallbackAfterMs: 0 });
+    vi.advanceTimersByTime(0);
+    expect(none.getSnapshot().view).toBeNull();
+  });
+
+  it("closes cleanly", () => {
+    const live = subscribe("palo-alto", opts);
+    live.close();
+    expect(FakeEventSource.last.closed).toBe(true);
+    expect(live.getSnapshot().status).toBe("closed");
+    vi.advanceTimersByTime(10_000);
+    expect(live.getSnapshot().status).toBe("closed");
+  });
+
+  it("fetches a first-paint view with its event id, or null when the service is away", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify(stationSnap), { headers: { "X-Last-Event-ID": "n-9" } }));
+    const now = await fetchNow("palo-alto", { baseUrl: "http://live.test", fetch: fetch as unknown as typeof globalThis.fetch });
+    expect(fetch).toHaveBeenCalledWith("http://live.test/now/station/palo-alto", expect.anything());
+    expect(now).toMatchObject({ lastEventId: "n-9", view: { station: "palo-alto", departures: [{ train: 169 }, { train: 171 }] } });
+    const down = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await fetchNow(526, { fetch: down as unknown as typeof globalThis.fetch })).toBeNull();
+  });
+});
+
+// The design scenario at San Jose Diridon, on both sides: services/live asserts
+// the same rows (internal/merge TestScenarioDiridonNorthbound).
+describe("Diridon northbound at the fixture time", () => {
+  it("is 153, 527, 155 from the published schedule", () => {
+    const rows = caltrain.departures("san-jose-diridon", null, realtimeNow, { direction: "nb", limit: 3 });
+    expect(rows.map((r) => [r.train, r.departs, r.provenance])).toEqual([[153, "17:58", "schedule"], [527, "18:22", "schedule"], [155, "18:28", "schedule"]]);
+  });
+
+  it("is 153, 527, 155 in the browser client's fallback", () => {
+    const v = fixtureView(resolveTopic("san-jose-diridon")) as StationView;
+    expect(v.departures.filter((d) => d.direction === "nb" && d.status !== "departed").map((d) => d.train)).toEqual([153, 527, 155]);
+  });
+});
+
+describe("the browser entry", () => {
+  it("imports nothing from Node, the schedule JSON or protobuf", () => {
+    const seen = new Set<string>();
+    const walk = (url: URL) => {
+      if (seen.has(url.href)) return;
+      seen.add(url.href);
+      const src = readFileSync(url, "utf8");
+      for (const [, spec] of src.matchAll(/^(?:import|export)[^;]*?from\s+"([^"]+)"/gms)) {
+        expect(spec, `${url.pathname} imports ${spec}`).toMatch(/^\.\.?\//);
+        expect(spec).not.toMatch(/caltrain|generated|client/);
+        walk(new URL(spec!, url));
+      }
+    };
+    walk(new URL("../src/live/browser.ts", import.meta.url));
+    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["fixtures/scenario-2026-10-22.ts", "live/browser.ts", "live/fallback.ts", "live/views.ts", "types.ts"]);
   });
 });

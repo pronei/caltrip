@@ -1,7 +1,7 @@
 // Command live polls 511 GTFS-Realtime for Caltrain, joins it to the
 // published schedule and serves one resumable SSE stream per station or
 // trip. Without TRANSIT_511_API_KEY (or with LIVE_REPLAY=1) it replays the
-// recordings in testdata/recorded on a looping virtual clock.
+// recordings in testdata/evening on a looping virtual clock.
 package main
 
 import (
@@ -52,7 +52,7 @@ func run(log *slog.Logger) error {
 	key := os.Getenv("TRANSIT_511_API_KEY")
 	replay := key == "" || os.Getenv("LIVE_REPLAY") == "1"
 
-	schedPath, err := schedulePath(replay)
+	schedPath, err := schedulePath()
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,8 @@ func run(log *slog.Logger) error {
 	var interval time.Duration
 	var httpSource *feed.HTTP
 	if replay {
-		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/recorded", "services/live/testdata/recorded")
+		// The evening commute recording is busier; the late-night one is the fallback.
+		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/evening", "services/live/testdata/evening", "testdata/recorded", "services/live/testdata/recorded")
 		rp, err := feed.LoadReplay(dir, time.Now)
 		if err != nil {
 			return err
@@ -143,20 +144,15 @@ func quotaSafe(log *slog.Logger, interval time.Duration, quota int) time.Duratio
 }
 
 // schedulePath prefers SCHEDULE_PATH, then packages/data's generated file
-// (from the repo root or from services/live). In replay mode it falls back
-// to the stand-in generated into testdata.
-func schedulePath(replay bool) (string, error) {
+// (from the repo root or from services/live).
+func schedulePath() (string, error) {
 	if p := os.Getenv("SCHEDULE_PATH"); p != "" {
 		return p, nil
 	}
 	if p := firstExisting("packages/data/generated/caltrain.json", "../../packages/data/generated/caltrain.json"); p != "" {
 		return p, nil
 	}
-	if p := firstExisting("testdata/schedule/caltrain.json", "services/live/testdata/schedule/caltrain.json"); p != "" {
-		slog.Warn("packages/data/generated/caltrain.json not found; using the testdata schedule", "path", p, "replay", replay)
-		return p, nil
-	}
-	return "", errors.New("no schedule: set SCHEDULE_PATH or generate packages/data/generated/caltrain.json")
+	return "", errors.New("no schedule: set SCHEDULE_PATH or run from the repo (packages/data/generated/caltrain.json)")
 }
 
 func firstExisting(paths ...string) string {

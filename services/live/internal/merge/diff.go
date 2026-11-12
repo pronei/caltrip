@@ -40,6 +40,13 @@ type TripPatch struct {
 	Alerts   *Changes[Alert]    `json:"alerts,omitempty"`
 }
 
+// VehiclesPatch: vehicles are keyed by train number. A train that stops
+// reporting is removed.
+type VehiclesPatch struct {
+	Header
+	Vehicles *Changes[VehiclePosition] `json:"vehicles,omitempty"`
+}
+
 // Event is one message for one topic, before it gets an id.
 type Event struct {
 	Type string
@@ -74,6 +81,16 @@ func DiffTrip(old, new *TripView) (Event, bool) {
 		p.Position = nb
 	}
 	return finish(old.Header, new.Header, p, p.Status == "" && p.Stops.empty() && p.Alerts.empty() && p.Position == nil)
+}
+
+// DiffVehicles is DiffStation for the map's vehicles stream.
+func DiffVehicles(old, new *VehiclesView) (Event, bool) {
+	if old == nil {
+		return Event{EventSnapshot, new}, true
+	}
+	p := VehiclesPatch{Header: new.Header}
+	p.Vehicles = diffKeyed(old.Vehicles, new.Vehicles, func(v VehiclePosition) string { return v.Train })
+	return finish(old.Header, new.Header, p, p.Vehicles.empty())
 }
 
 func finish(oldH, newH Header, patch any, unchanged bool) (Event, bool) {
