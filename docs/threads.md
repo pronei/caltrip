@@ -1,6 +1,6 @@
 # Parallel threads on boxes.dev
 
-**Current work is [Pass 3](#pass-3--stitch-live-deploy-refine)** (tracked in #34). Pass 1, below, is merged and kept for reference.
+**The current plan is [`docs/roadmap.md`](roadmap.md)** (issues #67 to #72, tracked in #34). It replaces this file's Pass 3 task split, spawn order and "Every task" rules; where they disagree, the roadmap wins. Pass 3's acceptance lists below still apply where a package brief says so. Pass 1 is merged and kept for reference.
 
 ## Pass 1
 
