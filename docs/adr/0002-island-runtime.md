@@ -41,4 +41,25 @@ A, stay on React. The owner's rule for WP1 to WP4 is that **no page grows by mor
 
 ## After WP1
 
-The WP1 PR records the per-page numbers after the stub swap, the late-night hero and the per-origin schedule fetch, against the `main` column above. See `docs/handoff/screens-whole.md` › Script per page.
+Measured at the end of WP1 (#67), against the `main` column above (KB gzip):
+
+| page | `main` | WP1 | change | framework | app | inline | brotli | over 70 KB gzip by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` (Now) | 78.2 | 79.7 | +1.49 | 67.1 | 10.7 | 1.9 | 69.3 | 9.7 |
+| `/plan` | 76.6 | 77.7 | +1.18 | 67.1 | 8.6 | 2.0 | 67.5 | 7.7 |
+| `/timetable` | 76.5 | 78.3 | +1.82 | 67.1 | 9.2 | 2.0 | 68.1 | 8.3 |
+| `/stations/san-jose-diridon` | 77.1 | 76.3 | −0.81 | 67.1 | 7.2 | 2.0 | 66.3 | 6.3 |
+| `/stations/22nd-street` | 76.0 | 75.2 | −0.75 | 67.1 | 6.1 | 2.0 | 65.3 | 5.2 |
+| `/stations` | 71.5 | 72.1 | +0.55 | 67.1 | 3.0 | 2.0 | 62.5 | 2.1 |
+| `/ride/526` | 75.5 | 75.0 | −0.50 | 67.1 | 5.9 | 2.0 | 65.1 | 5.0 |
+| `/alerts` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | — |
+| `/map` (WP2's) | 98.0 | 96.7 | −1.31 | 67.1 | 27.6 | 2.0 | 80.3 | 26.7 |
+
+Every page is within the 2 KB rule. What kept it there:
+
+- **Kit tree-shaking.** `astro.config.mjs` marks the kit's component modules free of side effects. Without that, importing from the `@caltrip/ui` barrel put the whole kit (27.7 KB raw) into every island page, and the stub swap alone grew pages by up to 7 KB gzip.
+- **Lazy pair code.** Other station pairs and `?at=` moments load `lib/trips.ts` (1.8 KB gzip) or `lib/hero.ts` (0.8 KB) with `import()`, and only when needed. The cost is Vite's preload helper (0.8 KB gzip) in the initial script of Now, Plan and Timetable.
+- **Fewer islands.** StatusStrip on Now and the Cadence on Plan are no longer islands of their own: the strip is static HTML, and the Cadence lives inside the Plan island.
+- **A plain line for an empty Timetable panel** instead of EmptyState, which saves 0.7 KB on that page.
+
+Every island page is still 5–10 KB gzip over 70 because of React, as D2 accepted. Counted in brotli, all of them except `/map` are under.
