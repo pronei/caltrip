@@ -19,7 +19,7 @@ export default function StationBoardIsland({ panels, initial }: Props) {
       />
       {panels.map((p) => (
         <div key={p.id} id={`board-${p.id}`} role="tabpanel" aria-label={p.label} className={`${s.panel} ct-nojs-show`} hidden={p.id !== dir} tabIndex={0}>
-          <h3 className={`ct-text-label ${s.nojsHeading}`}>{p.label}</h3>
+          <h3 className={`ct-text-label ct-nojs-heading ${s.nojsHeading}`}>{p.label}</h3>
           {p.rows.length ? (
             <ul className={s.rows}>{p.rows.map((r) => <li key={r.train}><DepartureRow {...r} /></li>)}</ul>
           ) : (
