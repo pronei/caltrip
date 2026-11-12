@@ -13,6 +13,11 @@ export type PlatformPlanTrain = {
   service: Service;
   track: number;
   status: "boarding" | "arriving" | "departed";
+  /**
+   * Which way the train runs. Southbound (the default) comes in at the north end and leaves by the south;
+   * northbound is the mirror image, so it arrives on the left and departs to the right.
+   */
+  direction?: "nb" | "sb";
 };
 export type PlatformPlanLandmark = {
   label: string;
@@ -34,32 +39,51 @@ export type PlatformPlanProps = {
   landmarks?: PlatformPlanLandmark[];
   /** Pedestrian tunnel under the tracks at this position (0–1), with ramp dots on each platform it reaches. */
   tunnelAt?: number;
+  /**
+   * Words in place of track numbers, by track: `{ 1: "Northbound", 2: "Southbound" }` for the many stations that
+   * publish no track numbers, only a platform per direction. Tracks without an entry keep their number.
+   */
+  trackLabels?: Record<number, string>;
+  /** Tracks out of use: drawn dashed with "closed" written on them, and described as closed. */
+  closedTracks?: number[];
   className?: string;
 };
 
 const W = 358;
 const X0 = 26;
 const X1 = W - 8;
+/** Width of a label character at the plan's 10px bold sans, for sizing the gutter that holds track names. */
+const LABEL_CHAR = 6.2;
 const SERVICE: Record<Service, string> = { express: "Express", limited: "Limited", local: "Local" };
+const DIRECTION = { nb: "Northbound", sb: "Southbound" } as const;
+/** Where a pill sits along its track, 0 = south (left) to 1 = north (right), by status, for a southbound train. */
 const STATUS_X = { departed: 0.08, boarding: 0.45, arriving: 0.72 };
 
+/** Northbound trains run left to right: they arrive at the south end and leave by the north. */
+function pillAt(t: PlatformPlanTrain): number {
+  if (t.direction !== "nb" || t.status === "boarding") return STATUS_X[t.status];
+  return t.status === "arriving" ? STATUS_X.departed : STATUS_X.arriving;
+}
+
 function describe(p: PlatformPlanProps): string {
-  const { station, tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt } = p;
-  const parts = [`Schematic plan of ${station}: ${tracks} tracks, numbered from the top, north to the right.`];
+  const { station, tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt, trackLabels, closedTracks = [] } = p;
+  const name = (t: number) => (trackLabels?.[t] ? `the ${trackLabels[t]} track` : `track ${t}`);
+  const parts = [`Schematic plan of ${station}: ${tracks} tracks, ${trackLabels ? "one per direction" : "numbered from the top"}, north to the right.`];
   platforms.forEach((pl, i) => {
     const island = pl.after > 0 && pl.after < tracks;
-    const where = island ? `Island platform between tracks ${pl.after} and ${pl.after + 1}` : `Side platform beside track ${pl.after === 0 ? 1 : tracks}`;
+    const where = island ? `Island platform between ${name(pl.after)} and ${name(pl.after + 1)}` : `Side platform beside ${name(pl.after === 0 ? 1 : tracks)}`;
     parts.push(`${where}${pl.label ? ` (${pl.label})` : ""}${closed.includes(i) ? ", closed" : ""}.`);
   });
+  for (const t of closedTracks) parts.push(`${name(t).replace(/^./, (c) => c.toUpperCase())} is closed.`);
   if (tunnelAt !== undefined) parts.push("A pedestrian tunnel under the tracks joins the platforms, with ramps.");
-  for (const t of trains) parts.push(`${SERVICE[t.service]} train ${t.number} ${t.status} on track ${t.track}.`);
-  for (const l of landmarks) parts.push(`${l.label} ${l.side === "top" ? "beyond track 1" : `beyond track ${tracks}`}, toward the ${l.at < 0.5 ? "south" : "north"} end.`);
+  for (const t of trains) parts.push(`${t.direction ? `${DIRECTION[t.direction]} ` : ""}${SERVICE[t.service]} train ${t.number} ${t.status} on ${name(t.track)}.`);
+  for (const l of landmarks) parts.push(`${l.label} ${l.side === "top" ? `beyond ${name(1)}` : `beyond ${name(tracks)}`}, toward the ${l.at < 0.5 ? "south" : "north"} end.`);
   return parts.join(" ");
 }
 
 /** The Station tier: a schematic SVG plan of tracks, platforms, tunnel and landmarks, with trains on their tracks. */
 export function PlatformPlan(props: PlatformPlanProps) {
-  const { tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt, className } = props;
+  const { tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt, trackLabels, closedTracks = [], className } = props;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const titleId = `${uid}-t`, descId = `${uid}-d`, hatchId = `${uid}-h`;
 
@@ -82,7 +106,10 @@ export function PlatformPlan(props: PlatformPlanProps) {
   const plan = { top: platformRows.length ? Math.min(...platformRows.map((r) => r.y)) : trackY[1] - 11, bottom: y - 6 };
   y += landmarks.some((l) => l.side === "bottom") ? 16 : 0;
   const H = y + 4;
-  const px = (at: number) => X0 + at * (X1 - X0);
+  // Track names need a wider gutter than numbers do.
+  const longest = Math.max(0, ...Object.values(trackLabels ?? {}).map((l) => l.length));
+  const x0 = longest ? Math.max(X0, Math.ceil(12 + longest * LABEL_CHAR)) : X0;
+  const px = (at: number) => x0 + at * (X1 - x0);
   const platX0 = px(0.22), platX1 = px(0.92);
 
   return (
@@ -114,15 +141,23 @@ export function PlatformPlan(props: PlatformPlanProps) {
           </g>
         ) : null}
 
-        {Array.from({ length: tracks }, (_, k) => k + 1).map((t) => (
-          <g key={`t${t}`}>
-            <text x={4} y={trackY[t] + 3.5} className={s.trackNo}>{t}</text>
-            <line x1={X0 - 8} x2={X1} y1={trackY[t]} y2={trackY[t]} className={s.track} />
-          </g>
-        ))}
+        {Array.from({ length: tracks }, (_, k) => k + 1).map((t) => {
+          const isClosed = closedTracks.includes(t);
+          return (
+            <g key={`t${t}`} className={isClosed ? s.closedTrack : undefined}>
+              {trackLabels?.[t] ? (
+                <text x={4} y={trackY[t] + 3.5} className={s.trackName}>{trackLabels[t]}</text>
+              ) : (
+                <text x={4} y={trackY[t] + 3.5} className={s.trackNo}>{t}</text>
+              )}
+              <line x1={x0 - 8} x2={X1} y1={trackY[t]} y2={trackY[t]} className={s.track} />
+              {isClosed ? <text x={px(0.08)} y={trackY[t] + 3.5} className={s.closedLabel}>closed</text> : null}
+            </g>
+          );
+        })}
 
         {trains.filter((t) => trackY[t.track] !== undefined).map((t) => {
-          const cx0 = px(STATUS_X[t.status]);
+          const cx0 = px(pillAt(t));
           const ty = trackY[t.track];
           return (
             <g key={`${t.number}-${t.track}`} className={cx(s.train, t.status === "departed" ? s.departed : s[t.service], s[t.status])}>

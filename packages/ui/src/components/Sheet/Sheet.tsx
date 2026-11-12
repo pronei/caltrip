@@ -3,17 +3,29 @@ import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
 import s from "./Sheet.module.css";
 
+export type SheetHeight = "peek" | "half" | "full";
+
 export type SheetProps = {
   open: boolean;
-  onClose: () => void;
+  /** Required unless `persistent`: the Close button, Escape, and the parent setting `open` to false. */
+  onClose?: () => void;
+  /**
+   * The live map's sheet: always there, never closed. Renders a labelled region instead of a dialog, with no Close
+   * button; Escape does nothing and focus is never moved. Everywhere else the sheet stays a dismissable dialog.
+   */
+  persistent?: boolean;
   /** Heading at the top of the sheet; also its accessible name. */
   title?: string;
+  /** A line under the title that stays in view while the body scrolls: a count, a date, a status. */
+  subtitle?: ReactNode;
   /** Accessible name when there is no visible title. */
   label?: string;
-  /** peek (a strip over the map), half, or full (modal: aria-modal, focus moves in). */
-  height?: "peek" | "half" | "full";
-  /** `bottom` on phones; `right` renders the same content as a desktop side panel. */
-  side?: "bottom" | "right";
+  /** peek (a strip over the map), half, or full (modal: aria-modal, focus moves in). Peek is `--ct-sheet-peek` tall, 148px unless set. */
+  height?: SheetHeight;
+  /** Lets the rider resize a bottom sheet: the grab handle becomes a button that switches between peek and half. */
+  onHeightChange?: (height: "peek" | "half") => void;
+  /** `bottom` on phones; `right` renders the same content as a desktop side panel; `auto` is bottom below 900px and right from 900px. */
+  side?: "bottom" | "right" | "auto";
   /** `fixed` to the viewport (default) or `absolute` inside a positioned parent such as the map. */
   position?: "fixed" | "absolute";
   children?: ReactNode;
@@ -23,12 +35,12 @@ export type SheetProps = {
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
 /** The Platform: a bottom sheet that opens like train doors, or a side panel on desktop. */
-export function Sheet({ open, onClose, title, label, height = "half", side = "bottom", position = "fixed", children, className }: SheetProps) {
+export function Sheet({ open, onClose, persistent = false, title, subtitle, label, height = "half", onHeightChange, side = "bottom", position = "fixed", children, className }: SheetProps) {
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
   const wasOpen = useRef(open);
   const returnTo = useRef<HTMLElement | null>(null);
-  const modal = height === "full" && side === "bottom";
+  const modal = !persistent && height === "full" && side === "bottom";
   const body = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
 
@@ -46,6 +58,7 @@ export function Sheet({ open, onClose, title, label, height = "half", side = "bo
 
   // Focus moves in when the sheet opens (and on first render only if it is modal, so a peek sheet on page load never steals focus); it returns on close.
   useEffect(() => {
+    if (persistent) return;
     const opening = open && (!wasOpen.current || (modal && returnTo.current === null));
     if (opening) {
       returnTo.current = document.activeElement as HTMLElement | null;
@@ -57,13 +70,13 @@ export function Sheet({ open, onClose, title, label, height = "half", side = "bo
       returnTo.current = null;
     }
     wasOpen.current = open;
-  }, [open, modal]);
+  }, [open, modal, persistent]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || persistent) return;
     const onKey = (e: KeyboardEvent) => {
       const inside = ref.current?.contains(document.activeElement);
-      if (e.key === "Escape" && inside) onClose();
+      if (e.key === "Escape" && inside) onClose?.();
       // A modal sheet keeps Tab inside itself.
       if (e.key === "Tab" && modal && inside && ref.current) {
         const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -75,25 +88,44 @@ export function Sheet({ open, onClose, title, label, height = "half", side = "bo
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, modal, onClose]);
+  }, [open, modal, persistent, onClose]);
 
   if (!open) return null;
+  const bottom = side !== "right";
+  const expanded = height !== "peek";
   return (
     <section
       ref={ref}
-      role="dialog"
+      role={persistent ? undefined : "dialog"}
       aria-modal={modal || undefined}
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : label}
-      tabIndex={-1}
-      className={cx(s.root, s[side], side === "bottom" && s[height], s[position], "ct-motion", className)}
+      tabIndex={persistent ? undefined : -1}
+      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", className)}
     >
-      {side === "bottom" ? <span className={s.handle} aria-hidden="true" /> : null}
-      <header className={s.header}>
-        {title ? <h2 id={titleId} className={s.title}>{title}</h2> : <span />}
-        <button type="button" className={s.close} aria-label="Close" onClick={onClose}>
-          <Icon name="close" size={20} />
+      {bottom && onHeightChange ? (
+        <button
+          type="button"
+          className={s.handleButton}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Show less of the sheet" : "Show more of the sheet"}
+          onClick={() => onHeightChange(expanded ? "peek" : "half")}
+        >
+          <span className={s.handle} aria-hidden="true" />
         </button>
+      ) : bottom ? (
+        <span className={s.handle} aria-hidden="true" />
+      ) : null}
+      <header className={s.header}>
+        <div className={s.titles}>
+          {title ? <h2 id={titleId} className={s.title}>{title}</h2> : null}
+          {subtitle ? <p className={s.subtitle}>{subtitle}</p> : null}
+        </div>
+        {persistent ? null : (
+          <button type="button" className={s.close} aria-label="Close" onClick={onClose}>
+            <Icon name="close" size={20} />
+          </button>
+        )}
       </header>
       <div ref={body} className={s.body} tabIndex={scrolls ? 0 : undefined}>{children}</div>
     </section>

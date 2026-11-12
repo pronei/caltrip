@@ -11,7 +11,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0);
   animation: ct-doors-up var(--ct-dur-doors) var(--ct-ease-doors);
 }
-.peek { height: 148px; }
+.peek { height: var(--ct-sheet-peek, 148px); }
 .half { height: 50%; }
 .fixed.half { height: 50vh; }
 .full { top: var(--ct-space-6); }
@@ -21,8 +21,18 @@
   animation: ct-doors-side var(--ct-dur-doors) var(--ct-ease-doors);
 }
 
+/* The resizable sheet's handle: the 36×4 grip in a 44px-tall button across the top. */
+.handleButton {
+  flex: none; display: flex; justify-content: center; align-items: flex-start; height: 20px; padding: 0; margin: 0 auto;
+  width: 96px; border: 0; background: transparent; cursor: pointer; position: relative;
+}
+.handleButton::before { content: ""; position: absolute; inset: -4px 0 -20px; }
+.handleButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; border-radius: var(--ct-radius-control); }
+.handleButton .handle { margin-top: var(--ct-space-2); }
 .handle { align-self: center; flex: none; width: 36px; height: 4px; margin-top: var(--ct-space-2); border-radius: var(--ct-radius-pill); background: var(--ct-border); }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); flex: none; padding: var(--ct-space-1) var(--ct-space-2) 0 var(--ct-space-4); }
+.titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--ct-space-1) 0; }
+.subtitle { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .close {
   display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
@@ -33,6 +43,20 @@
 .body:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 .body { flex: 1; min-height: 0; overflow: auto; padding: var(--ct-space-2) var(--ct-space-4) var(--ct-space-4); }
 
+/* auto: a bottom sheet on phones, the side panel from 900px. */
+.auto {
+  left: 0; right: 0; bottom: 0; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  animation: ct-doors-up var(--ct-dur-doors) var(--ct-ease-doors);
+}
+@media (min-width: 900px) {
+  .auto, .auto.peek, .auto.half, .auto.full {
+    top: 0; left: auto; height: auto; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
+    padding-bottom: 0; animation-name: ct-doors-side;
+  }
+  .auto .handle, .auto .handleButton { display: none; }
+}
+
 @keyframes ct-doors-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ct-doors-side { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .bottom, .right { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bottom, .right, .auto { animation: none; } }

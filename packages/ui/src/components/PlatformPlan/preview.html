@@ -1,4 +1,4 @@
-<!-- @dsCard group="Map" height=760 -->
+<!-- @dsCard group="Map" height=1060 -->
 <div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div></div>
 <script>
@@ -6,20 +6,23 @@
   const { PlatformPlan, Provenance } = window.Caltrain;
   const demo = () => h(React.Fragment, null,
     h(PlatformPlan, {
-      station: "San Jose Diridon", tracks: 4,
-      platforms: [{ after: 0, label: "Platform A" }, { after: 2, label: "Platform B" }, { after: 4, label: "Platform C" }],
-      closed: [0], tunnelAt: 0.6,
+      station: "San Jose Diridon", tracks: 9,
+      platforms: [{ after: 0 }, { after: 2 }, { after: 4 }, { after: 6 }, { after: 8 }],
+      closedTracks: [2], tunnelAt: 0.4,
       trains: [
-        { number: 153, service: "local", track: 4, status: "boarding" },
-        { number: 527, service: "express", track: 3, status: "arriving" },
-        { number: 151, service: "local", track: 2, status: "departed" }
+        { number: 153, service: "local", track: 4, status: "boarding", direction: "nb" },
+        { number: 420, service: "limited", track: 5, status: "arriving", direction: "sb" },
+        { number: 527, service: "express", track: 3, status: "arriving", direction: "nb" }
       ],
-      landmarks: [{ label: "Depot", side: "top", at: 0.12 }, { label: "Plaza", side: "bottom", at: 0.45 }, { label: "VTA", side: "bottom", at: 0.85 }]
+      landmarks: [{ label: "Depot", side: "top", at: 0.3 }, { label: "Plaza", side: "top", at: 0.55 }, { label: "VTA", side: "top", at: 0.9 }]
     }),
     h(PlatformPlan, {
-      station: "Palo Alto", tracks: 2,
+      station: "Palo Alto", tracks: 2, trackLabels: { 1: "Northbound", 2: "Southbound" },
       platforms: [{ after: 0 }, { after: 2 }], tunnelAt: 0.3,
-      trains: [{ number: 428, service: "limited", track: 2, status: "arriving" }]
+      trains: [
+        { number: 151, service: "local", track: 1, status: "departed", direction: "nb" },
+        { number: 428, service: "limited", track: 2, status: "arriving", direction: "sb" }
+      ]
     }),
     h(Provenance, { source: "illustrative", detail: "Layouts are schematic; tracks, closures and train positions are not real." })
   );
