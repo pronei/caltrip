@@ -13,6 +13,8 @@ interface Props {
 const { tier, stationId } = Astro.props;
 // Production tiles live on Cloudflare R2 (PMTILES_URL); without it, the committed z7–10 dev fixture.
 const tiles = import.meta.env.PMTILES_URL || "/map/dev.pmtiles";
+// The 0.36 MB fixture is fetched whole: Cloudflare Pages (and other static hosts) don't serve byte ranges (#57).
+const tilesWhole = !import.meta.env.PMTILES_URL;
 const stations = mapStations();
 const name = stationId ? stations.find((s) => s.id === stationId)?.name : undefined;
 const description =
@@ -28,6 +30,7 @@ const description =
     tier={tier}
     stationId={stationId}
     tiles={tiles}
+    tilesWhole={tilesWhole}
     stations={stations}
     first={firstPaint(stationId ?? (tier === "line" ? undefined : HOME_STATION))}
     notices={mapNotices()}

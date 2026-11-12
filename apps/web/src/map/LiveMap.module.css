@@ -76,6 +76,10 @@
 .attribution { right: 8px; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
 .attribution a { color: inherit; }
 .stationTier .scale, .stationTier .compass { visibility: hidden; }
+.basemapNote {
+  left: 12px; right: 12px; margin: 0 0 28px; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control);
+  background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
+}
 
 /* Sheet content. */
 .section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
@@ -126,6 +130,7 @@
   .scale { left: 24px; }
   .compass { right: calc(400px + 16px); top: 16px; bottom: auto; }
   .attribution { right: calc(400px + 16px); bottom: 12px; }
+  .basemapNote { right: auto; left: 24px; max-width: 420px; margin-bottom: 28px; }
   .plan { top: var(--pad-top); right: var(--pad-right); bottom: 24px; left: var(--pad-left); }
 }
 

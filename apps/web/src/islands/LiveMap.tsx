@@ -25,6 +25,8 @@ export type LiveMapProps = {
   stationId?: string;
   /** The corridor tiles: PMTILES_URL when set, otherwise the committed dev fixture. */
   tiles: string;
+  /** The tiles are the dev fixture: read it whole, since a host may not serve byte ranges (#57). */
+  tilesWhole: boolean;
   /** The 30 stations, from @caltrip/data, with their places on the line. */
   stations: MapStation[];
   /** The scenario's 5:57 PM: trains and the page's board, so the page is complete without JavaScript. */
@@ -58,7 +60,7 @@ function currentTheme(): Theme {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export default function LiveMap({ tier, stationId, tiles, stations, first, notices, connections, home, timetableUrl, liveAgeSeconds }: LiveMapProps) {
+export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, first, notices, connections, home, timetableUrl, liveAgeSeconds }: LiveMapProps) {
   const corridor = useMemo(() => createCorridor(stations), [stations]);
   const [view, setView] = useState<MapView>({ tier, stationId: stationId ?? home, northUp: false });
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
@@ -67,6 +69,7 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
   const [sheet, setSheet] = useState<SheetHeight>("peek");
   const [mapWanted, setMapWanted] = useState(tier !== "station");
   const [mapReady, setMapReady] = useState(false);
+  const [basemapFailed, setBasemapFailed] = useState(false);
   const [camera, setCamera] = useState<Camera | null>(null);
   const [openCard, setOpenCard] = useState<string | null>(null);
 
@@ -159,6 +162,8 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
           chips,
           leaders,
           tiles: new URL(tiles, location.href).href,
+          tilesWhole,
+          onBasemapError: () => setBasemapFailed(true),
           glyphs: `${location.origin}/map/fonts/{fontstack}/{range}.pbf`,
           theme: currentTheme(),
           padding: measurePadding(),
@@ -179,7 +184,7 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
     return () => {
       cancelled = true;
     };
-  }, [mapWanted, tiles, corridor, measurePadding, onSnap, onStationTap]);
+  }, [mapWanted, tiles, tilesWhole, corridor, measurePadding, onSnap, onStationTap]);
 
   useEffect(() => () => controller.current?.remove(), []);
 
@@ -323,6 +328,11 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
       {scale ? <ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
       {camera && view.tier === "line" ? (
         <Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
+      ) : null}
+      {basemapFailed && view.tier !== "station" ? (
+        <p className={cx(s.floating, s.basemapNote, "ct-text-small")} role="status">
+          The background map couldn't load here. The line, stations and trains still show.
+        </p>
       ) : null}
       {/* The Station tier is a plan, not tiles: no map data to attribute. */}
       {view.tier !== "station" ? (

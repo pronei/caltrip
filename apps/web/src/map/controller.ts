@@ -28,6 +28,10 @@ export interface MapOptions {
   leaders: SVGSVGElement;
   /** Absolute URL of the corridor's .pmtiles archive. */
   tiles: string;
+  /** Read the archive in one request instead of by ranges: the small dev fixture, on hosts without byte serving. */
+  tilesWhole: boolean;
+  /** The basemap could not be read; the line, stations and trains still draw. */
+  onBasemapError(): void;
   /** Absolute glyph URL template. */
   glyphs: string;
   theme: Theme;
@@ -41,12 +45,13 @@ export interface MapOptions {
   onReady(): void;
 }
 
-let protocolAdded = false;
+let protocol: import("pmtiles").Protocol | null = null;
 
 export async function createMap(options: MapOptions): Promise<LiveMapController> {
-  const [ml, { Protocol }, worker] = await Promise.all([
+  const [ml, { PMTiles, Protocol }, { WholeFileSource }, worker] = await Promise.all([
     import("maplibre-gl"),
     import("pmtiles"),
+    import("./tiles"),
     // Start fetching the worker alongside MapLibre itself rather than after it (the HTTP cache serves it to the Worker).
     import("maplibre-gl/dist/maplibre-gl-worker.mjs?url").then((w) => {
       fetch(w.default).catch(() => {});
@@ -57,10 +62,12 @@ export async function createMap(options: MapOptions): Promise<LiveMapController>
   ]);
   // MapLibre finds its worker relative to its own file, which a bundler moves; tell it where the worker went.
   ml.setWorkerUrl(worker.default);
-  if (!protocolAdded) {
-    ml.addProtocol("pmtiles", new Protocol().tile);
-    protocolAdded = true;
+  if (!protocol) {
+    protocol = new Protocol();
+    ml.addProtocol("pmtiles", protocol.tile);
   }
+  // The dev fixture is read whole (issue #57); production tiles by range requests, PMTiles' default.
+  if (options.tilesWhole) protocol.add(new PMTiles(new WholeFileSource(options.tiles)));
   return new LiveMapController(ml, options);
 }
 
@@ -106,6 +113,7 @@ export class LiveMapController {
   private pinch: { start: number; done: boolean } | null = null;
   private resizeTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private removed = false;
+  private basemapFailed = false;
   /** Whether the train layer needs new data: after a feed update, and while (and just after) markers glide. */
   private trainsStale = true;
 
@@ -172,6 +180,13 @@ export class LiveMapController {
     this.map.on("idle", () => {
       this.coverKey = "";
       this.kick();
+    });
+    this.map.on("error", (e) => {
+      const { sourceId } = e as { sourceId?: string };
+      if (sourceId !== "basemap" || this.basemapFailed) return;
+      this.basemapFailed = true;
+      console.warn("The basemap could not load; the line, stations and trains still show.", e.error?.message ?? "");
+      this.o.onBasemapError();
     });
     this.map.on("click", (e) => this.tap(e.point));
     this.map.on("mousemove", (e) => {
