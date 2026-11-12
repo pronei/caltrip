@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview --host --port 4321",
     "check": "astro check && vitest run",
-    "test": "vitest run"
+    "test": "vitest run",
+    "size": "node scripts/script-size.mjs dist"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.0",
