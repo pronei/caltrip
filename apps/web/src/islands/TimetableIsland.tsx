@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@caltrip/ui";
-import { CheckboxStub } from "../stubs/CheckboxStub";
-import { EmptyStateStub } from "../stubs/EmptyStateStub";
-import { IconStub } from "../stubs/IconStub";
-import { OfflineBannerStub } from "../stubs/OfflineBannerStub";
-import { SegmentedControlStub } from "../stubs/SegmentedControlStub";
-import { TimetableStub, type TimetableRow } from "../stubs/TimetableStub";
+import { Button, Checkbox, EmptyState, Icon, OfflineBanner, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
 import s from "./TimetableIsland.module.css";
 
 type Props = { rows: TimetableRow[]; now: string; timeZone: string; from: string; to: string; nowLabel: string };
@@ -37,26 +31,26 @@ export default function TimetableIsland({ rows, now, timeZone, from, to, nowLabe
 
   return (
     <div className={s.root}>
-      {!online ? <OfflineBannerStub>{`Offline · timetable from Thu 22, last live times ${nowLabel}`}</OfflineBannerStub> : null}
+      <OfflineBanner offline={!online} text={`timetable from Thu 22, last live times ${nowLabel}`} />
       <div className={s.bar}>
-        <SegmentedControlStub className="ct-js-only" label="Schedule" value={day} onChange={(id) => setDay(id as "weekday" | "weekend")}
+        <SegmentedControl className="ct-js-only" label="Schedule" value={day} onChange={(id) => setDay(id as "weekday" | "weekend")}
           items={[{ id: "weekday", label: "Weekday", controls: "tt-weekday" }, { id: "weekend", label: "Weekend", controls: "tt-weekend" }]} />
-        <CheckboxStub label="Fastest only" className={s.fastest} checked={fastest} onChange={(e) => setFastest(e.target.checked)} />
+        <Checkbox label="Fastest only" className={s.fastest} checked={fastest} onChange={setFastest} />
       </div>
       <div id="tt-weekday" role="tabpanel" aria-label="Weekday" className="ct-nojs-show" hidden={day !== "weekday"}>
-        <TimetableStub rows={rows} now={now} timeZone={timeZone} from={from} to={to} />
+        <Timetable rows={rows} now={new Date(now)} timeZone={timeZone} from={from} to={to} />
       </div>
       <div id="tt-weekend" role="tabpanel" aria-label="Weekend" className="ct-nojs-show" hidden={day !== "weekend"}>
-        <EmptyStateStub headingLevel={2} title="Weekend timetable is not in the prototype"
+        <EmptyState headingLevel={2} title="Weekend timetable is not in the prototype"
           body={`This page carries the weekday evening trains from ${from} to ${to}. Weekend times are in the published schedule but not on this page yet.`} />
       </div>
       <div className={s.actions}>
         <span className={s.saved} aria-live="polite">
-          {saved === "saved" ? <><IconStub name="check" size={16} /> Saved offline</>
-            : saved === "saving" ? <><IconStub name="download" size={16} /> Saving for offline…</>
+          {saved === "saved" ? <><Icon name="check" size={16} /> Saved offline</>
+            : saved === "saving" ? <><Icon name="download" size={16} /> Saving for offline…</>
             : saved === "unsupported" ? "This browser can't save it offline" : null}
         </span>
-        <Button variant="secondary" size="sm" className="ct-js-only" onClick={() => print()} icon={<IconStub name="download" size={20} />}>Download PDF</Button>
+        <Button variant="secondary" size="sm" className="ct-js-only" onClick={() => print()} icon={<Icon name="download" size={20} />}>Download PDF</Button>
       </div>
     </div>
   );

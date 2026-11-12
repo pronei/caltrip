@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import TimetableIsland from "../islands/TimetableIsland";
-import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { Provenance } from "@caltrip/ui";
 import { NOW, SAVED_TRIP, TIME_ZONE, formatTime, nowHHMM, stationName, svc, trips } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
@@ -12,7 +12,7 @@ const rows = trips(from, to).map((d) => ({ train: String(d.train), service: svc(
     <h1 class="ct-text-display page-title">{stationName(from)} <span aria-hidden="true">→</span><span class="ct-sr"> to </span> {stationName(to)}</h1>
     <p class="sub">Timetable, anchored at now. <a href={`/plan?from=${from}&to=${to}`}>Change stations in Plan</a></p>
     <TimetableIsland client:visible rows={rows} now={NOW} timeZone={TIME_ZONE} from={stationName(from)} to={stationName(to)} nowLabel={formatTime(nowHHMM(), { meridiem: true })} />
-    <ProvenanceStub source="schedule" detail="Weekday schedule for Thursday, October 22, 2026" />
+    <Provenance source="schedule" detail="Weekday schedule for Thursday, October 22, 2026." />
     <p class="line"><a href="https://www.caltrain.com" rel="external">Whole line, all stations, on caltrain.com</a></p>
   </div>
 </Base>

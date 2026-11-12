@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, ServiceBadge, type Service } from "@caltrip/ui";
-import { CheckboxStub } from "../stubs/CheckboxStub";
-import { DelayTagStub } from "../stubs/DelayTagStub";
-import { EmptyStateStub } from "../stubs/EmptyStateStub";
-import { IconStub } from "../stubs/IconStub";
+import { Button, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, type Service } from "@caltrip/ui";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
 
@@ -50,27 +46,28 @@ export default function PlanIsland({ options, fixture, stations, now, timeZone, 
           </select>
         </label>
         <button type="button" className={s.swap} aria-label="Swap origin and destination" onClick={() => update({ from: pair.to, to: pair.from })}>
-          <IconStub name="arrow-swap" size={20} />
+          <Icon name="arrow-swap" size={20} />
         </button>
         <label className={s.field}><span className="ct-text-label">To</span>
           <select name="to" className={s.select} value={pair.to} onChange={(e) => update({ ...pair, to: e.target.value })}>
             {stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </label>
-        <p className={s.when}><IconStub name="clock" size={16} /> Leaving now · <span className={s.mono}>{fmt(start)}</span></p>
+        <p className={s.when}><Icon name="clock" size={16} /> Leaving now · <span className={s.mono}>{fmt(start)}</span></p>
         {!hydrated ? <Button type="submit" variant="secondary" size="sm" className={s.submit}>Show trains</Button> : null}
       </form>
 
       {!hasData ? (
-        <EmptyStateStub
+        <EmptyState
           title={`No trains in the prototype for ${name(pair.from)} → ${name(pair.to)}`}
-          body={<>The prototype carries the weekday evening San Francisco → Palo Alto schedule. <a href={`/plan?from=${fixture.from}&to=${fixture.to}`} onClick={(e) => { e.preventDefault(); update(fixture); }}>Show that trip</a>.</>}
+          body="The prototype carries the weekday evening San Francisco → Palo Alto schedule."
+          action={<Button variant="secondary" href={`/plan?from=${fixture.from}&to=${fixture.to}`} onClick={(e) => { e.preventDefault(); update(fixture); }}>Show that trip</Button>}
         />
       ) : (
         <section className={s.results} aria-labelledby="plan-options">
           <div className={s.bar}>
             <h2 id="plan-options" className="ct-text-heading">Trains to {name(pair.to)}</h2>
-            <CheckboxStub label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={(e) => setFastest(e.target.checked)} />
+            <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={setFastest} />
           </div>
           <p className={s.count} aria-live="polite">
             {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(mins(options[0].departs))} to ${fmt(mins(options.at(-1)!.departs))}`}
@@ -94,9 +91,9 @@ export default function PlanIsland({ options, fixture, stations, now, timeZone, 
                         <span className={s.times}>
                           <span className={s.mono}>{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
                         </span>
-                        <DelayTagStub minutes={o.delayMinutes} />
+                        <DelayTag minutes={o.delayMinutes} />
                         <span className={s.fare}><span className="ct-sr">, fare </span>{fare}</span>
-                        <IconStub name="chevron-down" size={16} className={s.chev} />
+                        <Icon name="chevron-down" size={16} className={s.chev} />
                       </span>
                       <span className={s.track} aria-hidden="true">
                         <span className={`${s.dur} ${s[o.service]}`} style={{ left: pct(d), width: `${((a - d) / span) * 100}%` }} />
@@ -104,7 +101,7 @@ export default function PlanIsland({ options, fixture, stations, now, timeZone, 
                       </span>
                     </summary>
                     <div className={s.detail}>
-                      <p className={s.tap}><IconStub name="check" size={16} /> Tap on with Clipper at {name(pair.from)} before you board, and tap off at {name(pair.to)}.</p>
+                      <p className={s.tap}><Icon name="check" size={16} /> Tap on with Clipper at {name(pair.from)} before you board, and tap off at {name(pair.to)}.</p>
                       <Button variant="secondary" size="sm" href={`/ride/${o.train}`}>Ride the {o.train}</Button>
                     </div>
                   </details>

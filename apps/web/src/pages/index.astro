@@ -2,13 +2,10 @@
 import Base from "../layouts/Base.astro";
 import SavedTripIsland from "../islands/SavedTripIsland";
 import StatusStripIsland from "../islands/StatusStripIsland";
-import { ProvenanceStub } from "../stubs/ProvenanceStub";
-import { Button } from "@caltrip/ui";
-import { CadenceStub } from "../stubs/CadenceStub";
-import { DepartureRowStub } from "../stubs/DepartureRowStub";
+import { Button, Cadence, DepartureRow, Provenance } from "@caltrip/ui";
 import {
   LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, addMinutes, departures, fare, formatFare, formatTime,
-  board, minutesUntil, sortedAlerts, stationName, stopsBetween, svc,
+  board, minutesUntil, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
@@ -22,7 +19,7 @@ const trip = {
   now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
   alsoLeaving: rest.slice(0, 2).map((d) => ({
     train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
-    destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
+    minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
   })),
 };
 
@@ -81,7 +78,7 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
       <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
       <ul class="rows">
         {live.map((d) => (
-          <li><DepartureRowStub train={String(d.train)} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
+          <li><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={stationName(terminus(d.train)!)}
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
       </ul>
@@ -94,14 +91,14 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
         {glance.map((g) => (
           <li>
             <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
-            <CadenceStub now={NOW} timeZone={TIME_ZONE} departures={g.departures} />
+            <Cadence now={new Date(NOW)} timeZone={TIME_ZONE} departures={g.departures} />
           </li>
         ))}
       </ul>
       <p class="ct-text-small muted">Two stations for now, from the published weekday timetable; every station has its own board.</p>
     </section>
 
-    <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
+    <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
     </div>
 
     <section class="desk below" aria-labelledby="desk-more">

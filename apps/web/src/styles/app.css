@@ -28,6 +28,7 @@ h1, h2, h3, p { margin: 0; }
 .lang { position: relative; }
 .lang-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; width: 220px; padding: var(--ct-space-3); background: var(--ct-surface); border-radius: var(--ct-radius-control); box-shadow: var(--ct-shadow-card); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .site-nav { display: contents; }
+.tabbar { view-transition-name: tabbar; }
 
 main { flex: 1; padding-bottom: var(--ct-space-6); }
 .stack { display: flex; flex-direction: column; gap: var(--ct-space-3); }

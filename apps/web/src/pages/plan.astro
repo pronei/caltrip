@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
 import CadenceIsland from "../islands/CadenceIsland";
-import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { Provenance } from "@caltrip/ui";
 import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, departures, fare, formatFare, stationName, svc } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
@@ -18,7 +18,7 @@ const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: String(d.tra
     </section>
     <PlanIsland client:visible options={options} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))} now={NOW} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} />
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
-    <ProvenanceStub source="illustrative" detail="Times are from the published weekday timetable; the delay on the 154 is illustrative" />
+    <Provenance source="illustrative" detail="Times are from the published weekday timetable; the delay on the 154 is illustrative." />
   </div>
 </Base>
 

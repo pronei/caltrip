@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button } from "@caltrip/ui";
-import { SavedTripStub, type SavedTripStubProps } from "../stubs/SavedTripStub";
-import { EmptyStateStub } from "../stubs/EmptyStateStub";
+import { Button, EmptyState, SavedTrip, type SavedTripProps } from "@caltrip/ui";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
 type Pair = { from: string; to: string };
 type Props = {
-  trip: Omit<SavedTripStubProps, "onReverse" | "onStart" | "onRemind" | "reminded">;
+  /** The hero's props, with `now` as an ISO string (island props are JSON). */
+  trip: Omit<SavedTripProps, "now" | "onReverse" | "onStart" | "onRemind" | "reminded"> & { now: string };
   saved: Pair;
   stations: { id: string; name: string }[];
   /** Static HTML from the page, shown under the hero only while there is a trip. */
@@ -31,8 +30,9 @@ export default function SavedTripIsland({ trip, saved, stations, tip }: Props) {
   if (pair && hasData) {
     return (
       <>
-        <SavedTripStub
+        <SavedTrip
           {...trip}
+          now={new Date(trip.now)}
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${trip.train}`, next ? "1" : "0"); }}
         />
@@ -49,12 +49,11 @@ export default function SavedTripIsland({ trip, saved, stations, tip }: Props) {
     setPair(next);
   };
   return (
-    <EmptyStateStub
+    <EmptyState
       headingLevel={1}
       title={pair ? `No trains in the prototype for ${name(pair.from)} → ${name(pair.to)}` : "Save the trip you ride most"}
       body={pair ? "The prototype only carries the weekday evening San Francisco → Palo Alto schedule. Pick that pair to see it." : "Pick two stations. Caltrip keeps them on this device, no account."}
-    >
-      <form className={s.picker} action="/plan" method="get" onSubmit={save}>
+      action={<form className={s.picker} action="/plan" method="get" onSubmit={save}>
         <label className={s.field}><span className="ct-text-label">From</span>
           <select name="from" defaultValue={saved.from} className={s.select}>{stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </label>
@@ -62,7 +61,7 @@ export default function SavedTripIsland({ trip, saved, stations, tip }: Props) {
           <select name="to" defaultValue={saved.to} className={s.select}>{stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </label>
         <Button type="submit" variant="primary">Save this trip</Button>
-      </form>
-    </EmptyStateStub>
+      </form>}
+    />
   );
 }

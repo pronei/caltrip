@@ -1,6 +1,5 @@
 ---
-import { TabBarStub, type TabId } from "../stubs/TabBarStub";
-import { IconStub } from "../stubs/IconStub";
+import { Icon, TabBar, type TabId } from "@caltrip/ui";
 interface Props { tab?: TabId; alertsCount: number }
 const { tab, alertsCount } = Astro.props;
 ---
@@ -10,13 +9,13 @@ const { tab, alertsCount } = Astro.props;
       <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
       <span class="ct-text-title">Caltrip</span>
     </a>
-    <div class="site-nav"><TabBarStub active={tab} alertsCount={alertsCount} /></div>
+    <div class="site-nav"><TabBar orientation="responsive" active={tab} alertsCount={alertsCount} className="tabbar" /></div>
     <div class="header-tools">
       <details class="lang">
         <summary class="round">EN<span class="ct-sr">, language: English</span></summary>
         <p class="lang-panel">Caltrip is in English for now.</p>
       </details>
-      <a class="round" href="/stations#station-search" aria-label="Search stations"><IconStub name="search" size={20} /></a>
+      <a class="round" href="/stations#station-search" aria-label="Search stations"><Icon name="search" size={20} /></a>
     </div>
   </div>
 </header>

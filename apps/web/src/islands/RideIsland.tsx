@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, ServiceBadge, type Service } from "@caltrip/ui";
-import { DelayTagStub } from "../stubs/DelayTagStub";
-import { IconStub } from "../stubs/IconStub";
-import { TimeDisplayStub } from "../stubs/TimeDisplayStub";
-import { ToggleStub } from "../stubs/ToggleStub";
-import { TrackPillStub } from "../stubs/TrackPillStub";
+import { Button, DelayTag, Icon, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
 import s from "./RideIsland.module.css";
 
 /** Every station between the rider's origin and stop; `time` only where this train is scheduled to stop and the schedule says when. */
@@ -73,7 +68,7 @@ export default function RideIsland(p: Props) {
         <p className={s.train}>
           <ServiceBadge service={p.service} />
           <span className={s.mono}>Train {p.train}</span>
-          <DelayTagStub minutes={p.delayMinutes} />
+          <DelayTag minutes={p.delayMinutes} />
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>
 
@@ -82,13 +77,13 @@ export default function RideIsland(p: Props) {
             <>
               <p className="ct-text-label">Boards at</p>
               <p className={s.big}>{first.name}</p>
-              <p className={s.eta}><TimeDisplayStub time={hhmm(first.t)} /> <span>leaves {label(first.t - clock)}</span> <TrackPillStub track={p.track} /></p>
+              <p className={s.eta}><TimeDisplay time={hhmm(first.t)} /> <span>leaves {label(first.t - clock)}</span> <TrackPill track={p.track} /></p>
             </>
           ) : phase === "riding" ? (
             <>
               <p className="ct-text-label">{next.i === last.i ? "Next stop is yours" : "Next stop"}</p>
               <p className={s.big}>{next.name}</p>
-              <p className={s.eta}><TimeDisplayStub time={hhmm(next.t)} /> <span>{label(next.t - clock)}</span></p>
+              <p className={s.eta}><TimeDisplay time={hhmm(next.t)} /> <span>{label(next.t - clock)}</span></p>
             </>
           ) : (
             <>
@@ -100,11 +95,11 @@ export default function RideIsland(p: Props) {
 
         <p className={s.arrive}>
           <span>Arrive {p.to}</span>
-          <TimeDisplayStub time={hhmm(yourTime)} />
+          <TimeDisplay time={hhmm(yourTime)} />
           {p.delayMinutes ? <span className={s.note}>with the {p.delayMinutes} min delay</span> : null}
         </p>
 
-        <ToggleStub
+        <Toggle
           checked={remind}
           onChange={setRemind}
           label="Remind me two stops out"
@@ -112,9 +107,9 @@ export default function RideIsland(p: Props) {
         />
 
         {notice === "remind" ? (
-          <p className={`${s.notice} ${s.heads}`} role="status"><IconStub name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
+          <p className={`${s.notice} ${s.heads}`} role="status"><Icon name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
         ) : notice === "arrived" || phase === "arrived" ? (
-          <p className={`${s.notice} ${s.tap}`} role="status"><IconStub name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
+          <p className={`${s.notice} ${s.tap}`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
         ) : null}
 
         <div className={s.replay}>
@@ -145,7 +140,7 @@ export default function RideIsland(p: Props) {
                 <li key={x.id} className={`${s.stop} ${passed ? s.passed : ""} ${yours ? s.yours : ""}`} style={{ height: STOP_H }}>
                   <span className={s.dot} aria-hidden="true" />
                   <span className={s.name}>{x.name}{yours ? <span className={s.tag}>your stop</span> : null}</span>
-                  <TimeDisplayStub time={x.time} muted={passed} />
+                  <TimeDisplay time={x.time} muted={passed} />
                 </li>
               );
             })}

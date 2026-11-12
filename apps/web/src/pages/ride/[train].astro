@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import RideIsland, { type RideStation } from "../../islands/RideIsland";
-import { ProvenanceStub } from "../../stubs/ProvenanceStub";
+import { Provenance } from "@caltrip/ui";
 import { SAVED_TRIP, STATIONS, nowHHMM, rideTrains, stationName, svc, toMinutes, train as trainOn, trips } from "../../lib/schedule";
 
 export function getStaticPaths() {
@@ -26,9 +26,9 @@ const live = trips(from, to).find((d) => d.train === train.number);
       train={String(train.number)} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
       nowMinutes={toMinutes(nowHHMM())} track={live?.track} delayMinutes={live?.delayMinutes}
     />
-    <ProvenanceStub
+    <Provenance
       source="schedule"
-      detail={`Positions are estimated from scheduled times; no live position for this train${live?.provenance === "illustrative" ? ". Track and delay are [ILLUSTRATIVE]" : ""}`}
+      detail={`Positions are estimated from scheduled times; no live position for this train.${live?.provenance === "illustrative" ? " Track and delay are [ILLUSTRATIVE]." : ""}`}
     />
   </div>
 </Base>

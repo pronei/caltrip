@@ -1,7 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { AlertCardStub } from "../stubs/AlertCardStub";
-import { ProvenanceStub } from "../stubs/ProvenanceStub";
+import { AlertCard, Provenance } from "@caltrip/ui";
 import { SAVED_TRIP, sortedAlerts, stationName } from "../lib/schedule";
 
 const groups = [
@@ -24,14 +23,14 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
           {list.length ? (
             <ul class="list">
               {list.map(({ alert: a, affectsYou }) => (
-                <li><AlertCardStub severity={a.severity} title={a.title} body={a.body} impact={a.impact} affectsYou={affectsYou} when={when(a)} /></li>
+                <li><AlertCard severity={a.severity} title={a.title} body={a.body} impact={a.impact} affectsYou={affectsYou} when={when(a)} /></li>
               ))}
             </ul>
           ) : <p class="none">Nothing here right now.</p>}
         </section>
       );
     })}
-    <ProvenanceStub source="illustrative" detail="Alerts are fixture stand-ins for the 511 service-alerts feed" />
+    <Provenance source="illustrative" detail="Alerts are fixture stand-ins for the 511 service-alerts feed." />
   </div>
 </Base>
 

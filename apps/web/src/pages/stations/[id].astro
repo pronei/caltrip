@@ -2,9 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import StationBoardIsland from "../../islands/StationBoardIsland";
 import ConnectionListIsland from "../../islands/ConnectionListIsland";
-import { LiveDotStub } from "../../stubs/LiveDotStub";
-import { ProvenanceStub } from "../../stubs/ProvenanceStub";
-import { IconStub } from "../../stubs/IconStub";
+import { Icon, LiveDot, Provenance } from "@caltrip/ui";
 import { LIVE_AGE_SECONDS, STATIONS, connectionsAt, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
 
 export function getStaticPaths() {
@@ -12,10 +10,10 @@ export function getStaticPaths() {
 }
 const { station } = Astro.props as { station: Station };
 const row = (dir: "nb" | "sb") => (d: Departure) => ({
-  train: String(d.train), service: svc(d.service), departs: d.departs, arrives: dir === "nb" ? undefined : d.arrives,
+  train: String(d.train), service: svc(d.service), departs: d.departs,
   destination: stationName(terminus(d.train)!),
   delayMinutes: d.delayMinutes, track: d.track, trackChangedFrom: d.trackChangedFrom,
-  trackPending: trackPending(d, station.id),
+  trackSoon: trackPending(d, station.id),
   boarding: d.status === "boarding", departed: d.status === "departed",
   minutesUntil: minutesUntil(d.departs), href: dir === "sb" ? `/ride/${d.train}` : undefined,
 });
@@ -39,15 +37,15 @@ const construction = station.id === "san-jose-diridon";
     <header class="head">
       <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
       <h1 class="ct-text-display">{station.name}</h1>
-      <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDotStub ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
+      <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDot ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
     </header>
 
     <section class="board" aria-labelledby="departures">
       <h2 id="departures" class="ct-text-heading">Departures</h2>
       <StationBoardIsland client:visible panels={panels} initial={initial} />
-      <ProvenanceStub
+      <Provenance
         source={hasLive ? "illustrative" : "schedule"}
-        detail={hasLive ? `Times are from the published weekday timetable; tracks, boarding and delays are illustrative${construction ? ". Construction through December moves tracks train by train, so each train shows its own" : ""}` : undefined}
+        detail={hasLive ? `Times are from the published weekday timetable; tracks, boarding and delays are illustrative${construction ? ". Construction through December moves tracks train by train, so each train shows its own" : ""}.` : undefined}
       />
     </section>
 
@@ -55,24 +53,24 @@ const construction = station.id === "san-jose-diridon";
       <h2 id="facts" class="ct-text-heading">At the station</h2>
       <ul class="grid">
         <li class="card fact">
-          <IconStub name="elevator" />
+          <Icon name="elevator" />
           <span class="fact-title">Elevators</span>
           {f.elevators?.length
-            ? <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><IconStub name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
+            ? <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><Icon name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
             : <span class="fact-body muted">Status arrives with live data</span>}
         </li>
         <li class="card fact">
-          <IconStub name="parking" />
+          <Icon name="parking" />
           <span class="fact-title">Parking</span>
           <a class="fact-link" href="https://parkmobile.io" rel="external">Pay with ParkMobile</a>
         </li>
         <li class="card fact">
-          <IconStub name="route" />
+          <Icon name="route" />
           <span class="fact-title">Clipper</span>
           <a class="fact-link" href="https://www.clippercard.com" rel="external">Add value or a pass</a>
         </li>
         <li class="card fact">
-          <IconStub name="bike" />
+          <Icon name="bike" />
           <span class="fact-title">Bikes</span>
           {f.bikeRacks ? <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span> : <span class="fact-body muted">Not in the published schedule</span>}
         </li>
@@ -82,12 +80,12 @@ const construction = station.id === "san-jose-diridon";
     {connections.length ? (
       <section class="connections" aria-labelledby="connections">
         <h2 id="connections" class="ct-text-heading">Connections</h2>
-        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr ?? c.agency, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
-        <ProvenanceStub source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks" />
+        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
       </section>
     ) : null}
 
-    <p class="map"><a href={`/map/${station.id}/platforms`}><IconStub name="pin" size={20} /> {station.name} platforms on the live map</a></p>
+    <p class="map"><a href={`/map/${station.id}/platforms`}><Icon name="pin" size={20} /> {station.name} platforms on the live map</a></p>
   </div>
 </Base>
 
