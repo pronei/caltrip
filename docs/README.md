@@ -1,6 +1,8 @@
 # Caltrip — working docs
 
-These files are the spec. Every boxes.dev thread reads `CLAUDE.md`, then its spec here, then builds on its own branch and opens a PR to `main`.
+**The current plan is [`roadmap.md`](roadmap.md)**: six work packages (#67 to #72, tracked in #34), their order, the sizing rules and the owner's decisions. Each package's issue is its whole brief. Where an issue disagrees with this file or `threads.md`, the issue and `roadmap.md` win.
+
+The other files here are the spec. Every boxes.dev thread reads `CLAUDE.md`, then its issue, then the specs the issue names. It builds on its own branch and opens one PR to `main`.
 
 | file | what it specifies | thread |
 | --- | --- | --- |
@@ -10,7 +12,8 @@ These files are the spec. Every boxes.dev thread reads `CLAUDE.md`, then its spe
 | `map.md` | the live map: three zoom tiers, tile pipeline, vehicle layer | `map` |
 | `live-service.md` | the Go ingest and SSE service | `live` |
 | `roadmap.md`, `roadmap/` | the current plan: six work packages, their order, the sizing rules and the owner's decisions; one brief per package | all |
-| `threads.md` | the parallel plan: branch names, dependencies, merge order, and the prompt for each thread | all |
+| `threads.md` | Pass 1 and Pass 3 thread plans, kept for reference; package briefs cite its Pass 3 acceptance lists | all |
+| `handoff/` | one file per thread from `handoff/TEMPLATE.md`: what shipped, what is stubbed, deviations, for the next pass | all |
 
 ## Rules every thread follows
 
