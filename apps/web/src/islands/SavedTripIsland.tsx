@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, EmptyState, SavedTrip } from "@caltrip/ui";
-import { heroAt, loadOrigin, type Hero, type Pair } from "../lib/trips";
+import { noDirect, type Pair } from "../components/StationBar";
+import type { Hero } from "../lib/hero";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -11,7 +12,7 @@ type Props = {
   stations: { id: string; name: string }[];
   /** Trains with a /ride page. */
   rides: number[];
-  /** Static HTML from the page, shown under the hero only with the page's own trip. */
+  /** Static HTML from the page (the tip and the route status), shown under the hero only with the page's own trip. */
   tip?: ReactNode;
 };
 type View = { kind: "page" } | { kind: "loading" } | { kind: "hero"; hero: Hero; at: Date } | { kind: "empty"; reason: "none" | "no-trains" | "offline" };
@@ -34,8 +35,8 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
     if (!at && p.from === saved.from && p.to === saved.to) return setView({ kind: "page" });
     setView({ kind: "loading" });
     const when = at ?? new Date(trip.now);
-    loadOrigin(p.from).then((o) => {
-      const hero = heroAt(o.src, o.fares, p, when, name, rides);
+    // Loaded only for another pair or moment: the default page needs none of it.
+    import("../lib/hero").then((m) => m.loadHero(p, when, name, rides)).then((hero) => {
       setView(hero ? { kind: "hero", hero, at: when } : { kind: "empty", reason: "no-trains" });
     }, () => setView({ kind: "empty", reason: "offline" }));
   };
@@ -86,7 +87,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
     : `No trains from ${name(pair!.from)} to ${name(pair!.to)}`;
   const body = view.reason === "none" ? "Pick two stations. Caltrip keeps them on this device, no account."
     : view.reason === "offline" ? "You seem to be offline. Pick the trip again when you're back online."
-    : "The published timetable has no train between these two stations. Pick another pair.";
+    : `${noDirect(pair!)} Pick another pair.`;
   return (
     <EmptyState
       headingLevel={1}

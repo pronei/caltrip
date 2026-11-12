@@ -5,8 +5,8 @@
  *
  * Imports ~350 KB of schedule JSON: use it in Astro frontmatter only and hand islands plain props.
  */
-import { addMinutes, formatTime, fromMinutes, localParts, TIMEZONE, toMinutes, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
-import { caltrain } from "@caltrip/data/caltrain";
+import { addMinutes, formatTime, fromMinutes, localParts, shiftDate, TIMEZONE, toMinutes, tripsOn, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
+import { caltrain, caltrainData } from "@caltrip/data/caltrain";
 import * as fx from "@caltrip/data/fixtures";
 
 export { addMinutes, formatTime, toMinutes };
@@ -57,6 +57,15 @@ export const stopsBetween = (number: number, from: string, to: string) =>
   caltrain.stopsBetween(train(number)!, from, to).map((s) => ({ stationId: s.stationId, name: stationName(s.stationId), time: s.arrives ?? s.departs }));
 
 export const fare = (from: string, to: string) => caltrain.fare(from, to);
+
+/** The weekend day the Timetable shows: the Saturday after the scenario's date. */
+export const WEEKEND_DATE = (() => {
+  let d = fx.SERVICE_DATE;
+  while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 6) d = shiftDate(d, 1);
+  return d;
+})();
+/** A whole weekend day's trains from `from` to `to`, from the schedule. */
+export const weekendTrips = (from: string, to: string) => tripsOn(caltrainData, from, to, WEEKEND_DATE);
 
 /** The trip is in the real-time feed but has no track yet at this station. */
 export const trackPending = (d: Departure, stationId: string): boolean =>

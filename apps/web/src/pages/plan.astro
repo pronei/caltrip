@@ -1,30 +1,25 @@
 ---
 import Base from "../layouts/Base.astro";
 import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
-import CadenceIsland from "../islands/CadenceIsland";
 import { Provenance } from "@caltrip/ui";
-import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, departures, fare, formatFare, stationName, svc } from "../lib/schedule";
+import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, departures, fare, formatFare, minutesUntil, rideTrains, svc, toMinutes } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
 const next = departures(from, to);
-const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives!, delayMinutes: d.delayMinutes }));
+const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, dep: toMinutes(d.departs), delayMinutes: d.delayMinutes }));
+const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ time: d.departs, service: svc(d.service) }));
 ---
 <Base title="Caltrip · Plan a trip" tab="plan">
   <div class="frame stack plan">
     <h1 class="ct-text-display page-title">Plan a trip</h1>
-    <section class="card cadence" aria-labelledby="cadence-title">
-      <h2 id="cadence-title" class="ct-text-label">Leaving {stationName(from)} southbound, next hour</h2>
-      <CadenceIsland client:visible now={NOW} timeZone={TIME_ZONE} departures={next.map((d) => ({ time: d.departs, service: svc(d.service) }))} />
-    </section>
-    <PlanIsland client:visible options={options} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))} now={NOW} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} />
+    <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
+      now={NOW} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
+    <Provenance source="schedule" detail="Times are from the published timetable for Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
-    <Provenance source="illustrative" detail="Times are from the published weekday timetable; the delay on the 154 is illustrative." />
   </div>
 </Base>
 
 <style>
-  .cadence { display: flex; flex-direction: column; gap: var(--ct-space-2); }
-  .cadence h2 { color: var(--ct-ink-3); }
   .later { font-size: 14px; }
   .later a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
   @media (min-width: 960px) { .plan { max-width: 880px; } }

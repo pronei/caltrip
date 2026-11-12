@@ -42,22 +42,25 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
   <div class="frame stack now">
     <div class="stack trip">
     <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} rides={rideTrains()} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
-    <aside slot="tip" class="card tip" aria-label="Tip">
+    <Fragment slot="tip">
+    <aside class="card tip" aria-label="Tip">
       <p class="ct-text-body">
         Miss the {formatTime(next.departs, { meridiem: false })}? The {formatTime(backup.departs, { meridiem: false })} {backup.service[0].toUpperCase() + backup.service.slice(1)} still gets you to {stationName(to)}{firstToArrive ? " first" : ""},
         around <span class="mono">{formatTime(backupArrives, { meridiem: false })}</span>{backup.delayMinutes ? " with today's delay" : ""}.
       </p>
     </aside>
+      <StatusStrip
+        status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
+        headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
+        elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
+        href="/alerts"
+      />
+    </Fragment>
     </SavedTripIsland>
     </div>
 
     <div class="stack side">
-    <StatusStrip
-      status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
-      headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
-      elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
-      href="/alerts"
-    />
+
 
     <section class="card desk" aria-labelledby="desk-plan">
       <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>

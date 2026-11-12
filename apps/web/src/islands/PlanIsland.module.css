@@ -35,3 +35,5 @@ details[open] .chev { transform: rotate(180deg); }
 
 /* Without script the Checkbox still filters: Fastest only hides Local options. */
 .root:has(.fastest input:checked) .option[data-service="local"] { display: none; }
+.cadence { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.cadence h2 { color: var(--ct-ink-3); }

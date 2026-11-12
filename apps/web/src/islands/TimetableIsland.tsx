@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, EmptyState, Icon, OfflineBanner, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
-import { StationBar, type Pair } from "../components/StationBar";
+import { Button, Checkbox, Icon, OfflineBanner, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
+import { StationBar, noDirect, type Pair } from "../components/StationBar";
 import s from "./TimetableIsland.module.css";
 
 type Props = {
-  /** Today's rows for the default pair, tracks inside the live window. */
+  /** Today's rows for the default pair (40 min back to 3 h ahead), tracks inside the live window. */
   rows: TimetableRow[];
+  /** The default pair's whole weekend day, from the schedule, rendered at build time. */
+  weekend: TimetableRow[];
+  /** The weekend day shown: "2026-10-24" and "Saturday, Oct 24". */
+  weekendDate: string;
+  weekendLabel: string;
+  /** Trains with a /ride page. */
+  rides: number[];
   pair: Pair;
   stations: { id: string; name: string }[];
   now: string;
@@ -14,8 +21,9 @@ type Props = {
 };
 
 /** Two-station timetable, weekday or weekend, saved for offline use by the service worker. */
-export default function TimetableIsland({ rows, pair: initial, stations, now, timeZone, nowLabel }: Props) {
+export default function TimetableIsland({ rows, weekend, weekendDate, weekendLabel, rides, pair: initial, stations, now, timeZone, nowLabel }: Props) {
   const [pair, setPair] = useState<Pair>(initial);
+  const [data, setData] = useState<{ weekday: TimetableRow[]; weekend: TimetableRow[] } | "loading" | "offline">({ weekday: rows, weekend });
   const [day, setDay] = useState<"weekday" | "weekend">("weekday");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -26,7 +34,7 @@ export default function TimetableIsland({ rows, pair: initial, stations, now, ti
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const from = q.get("from"), to = q.get("to");
-    if (from && to && from !== to && stations.some((x) => x.id === from) && stations.some((x) => x.id === to)) setPair({ from, to });
+    if (from && to && from !== to && stations.some((x) => x.id === from) && stations.some((x) => x.id === to)) show({ from, to });
     setHydrated(true);
     setOnline(navigator.onLine);
     const on = () => setOnline(true), off = () => setOnline(false);
@@ -44,13 +52,22 @@ export default function TimetableIsland({ rows, pair: initial, stations, now, ti
     }
     return () => { removeEventListener("online", on); removeEventListener("offline", off); };
   }, []);
+  function show(p: Pair) {
+    setPair(p);
+    if (p.from === initial.from && p.to === initial.to) return setData({ weekday: rows, weekend });
+    setData("loading");
+    // Loaded only for another pair: the default page needs none of it.
+    import("../lib/trips").then((m) => m.timetableFor(p, now, weekendDate, rides)).then(setData, () => setData("offline"));
+  }
   const update = (next: Pair) => {
-    setPair(next);
+    show(next);
     history.replaceState(null, "", `/timetable?from=${next.from}&to=${next.to}`);
   };
 
   const isDefault = pair.from === initial.from && pair.to === initial.to;
   const from = name(pair.from), to = name(pair.to);
+  // A plain line, not EmptyState: it keeps this page inside the script budget (docs/adr/0002-island-runtime.md).
+  const none = (when: string) => <p className={s.status}>No trains from {from} to {to} {when}. {noDirect(pair)}</p>;
   return (
     <div className={s.root}>
       <OfflineBanner offline={!online} text={`timetable from Thu 22, last live times ${nowLabel}`} />
@@ -71,17 +88,18 @@ export default function TimetableIsland({ rows, pair: initial, stations, now, ti
           items={[{ id: "weekday", label: "Weekday", controls: "tt-weekday" }, { id: "weekend", label: "Weekend", controls: "tt-weekend" }]} />
         <Checkbox label="Fastest only" className={s.fastest} checked={fastest} onChange={setFastest} />
       </div>
-      {!isDefault ? (
-        <EmptyState title={`No trains in the prototype for ${from} → ${to}`} body="This page carries the weekday evening San Francisco → Palo Alto trains."
-          action={<Button variant="secondary" href="/timetable" onClick={(e) => { e.preventDefault(); update(initial); }}>Show that timetable</Button>} />
-      ) : (
+      {typeof data === "string" ? (
+        <p className={s.status} role="status">{data === "loading" ? `Loading the timetable from ${from}…` : `Can't load the timetable from ${from}: you seem to be offline. San Francisco to Palo Alto is saved on this device.`}</p>      ) : (
         <>
           <div id="tt-weekday" role="tabpanel" aria-label="Weekday" className="ct-nojs-show" hidden={day !== "weekday"}>
-            <Timetable rows={rows} now={new Date(now)} timeZone={timeZone} from={from} to={to} caption={`${from} to ${to}, today`} showTracks />
+            {data.weekday.length
+              ? <Timetable rows={data.weekday} now={new Date(now)} timeZone={timeZone} from={from} to={to} caption={`${from} to ${to}, today`} showTracks={isDefault} />
+              : none("in the next three hours")}
           </div>
           <div id="tt-weekend" role="tabpanel" aria-label="Weekend" className="ct-nojs-show" hidden={day !== "weekend"}>
-            <EmptyState headingLevel={2} title="Weekend timetable is not in the prototype"
-              body={`This page carries the weekday evening trains from ${from} to ${to}. Weekend times are in the published schedule but not on this page yet.`} />
+            {data.weekend.length
+              ? <Timetable rows={data.weekend} timeZone={timeZone} from={from} to={to} caption={`${from} to ${to}, ${weekendLabel}`} />
+              : none(`on ${weekendLabel}`)}
           </div>
         </>
       )}

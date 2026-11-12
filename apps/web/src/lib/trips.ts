@@ -1,10 +1,11 @@
 /**
  * Trips for any station pair, in islands: fetch the origin's /schedule/<id>.json (one per station, built from the
  * GTFS) and ask @caltrip/data's pair queries. Every time here is from the published schedule; nothing live.
- * Also the Now hero's late-night rules (docs/screens.md › Late night), shared by the page and the island.
+ * The Now hero's late-night rules are in hero.ts.
  */
-import { firstDeparture, formatTime, lastDeparture, nextTrips, pairSource, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
-import type { DepartureRowProps, SavedTripProps } from "@caltrip/ui";
+import { nextTrips, pairSource, tripsOn, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
+import type { DepartureRowProps, Service, TimetableRow } from "@caltrip/ui";
+import { clockMinutes } from "./clock";
 
 export type Pair = { from: string; to: string };
 export type Origin = { src: PairSource; fares: Record<string, number>; feed: OriginFile["feed"] };
@@ -27,59 +28,33 @@ export function loadOrigin(id: string): Promise<Origin> {
 /** The kit draws three services; weekend and South County trains stop like locals. */
 export const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
 export const fmtFare = (n: number | undefined) => (n === undefined ? "–" : `$${n.toFixed(2)}`);
-const at12 = (t: string) => formatTime(t, { meridiem: true });
 const minutesFrom = (t: number, trip: PairTrip) => Math.round((trip.departsAt - t) / 60_000);
-
-export type Hero = {
-  trip: Omit<SavedTripProps, "now" | "onReverse" | "onStart" | "onRemind" | "reminded">;
-  /** The late-night state, for tests and the page's provenance line. */
-  state: "day" | "last" | "resumes" | "first";
-};
-
-/**
- * The Now hero for `pair` at `at`, from the schedule. When tonight's last train leaves within the hour it takes over
- * ("Last train tonight"); once it has gone the hero shows the first train back ("Service resumes at 4:55 AM"); and
- * the first train of the morning says so.
- */
-export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pair, at: Date, name: (id: string) => string, rides: number[]): Hero | null {
-  const t = at.getTime();
-  const next = nextTrips(src, pair.from, pair.to, at, { limit: 3 });
-  const last = lastDeparture(src, pair.from, pair.to, at);
-  const first = firstDeparture(src, pair.from, pair.to, at);
-  const to = name(pair.to);
-  let state: Hero["state"] = "day", eyebrow: string | undefined, notice: string | undefined;
-  let hero = next[0];
-  if (last && last.departsAt < t && first) {
-    hero = first;
-    const soon = first.departsAt - t <= 90 * 60_000;
-    state = soon ? "first" : "resumes";
-    eyebrow = soon ? "First train this morning" : `Service resumes at ${at12(first.departs)}`;
-    notice = `The last train to ${to} left at ${at12(last.departs)}. Trains run again at ${at12(first.departs)}.`;
-  } else if (last && last.departsAt - t <= 60 * 60_000) {
-    state = "last";
-    const isLast = hero && hero.train === last.train && hero.serviceDate === last.serviceDate;
-    eyebrow = isLast ? "Last train tonight" : undefined;
-    notice = isLast
-      ? `This is the last train to ${to} tonight.${first ? ` After it, trains run again at ${at12(first.departs)}.` : ""}`
-      : `The last train to ${to} tonight leaves at ${at12(last.departs)}.`;
-  }
-  if (!hero) return null;
-  // Only the same night's (or morning's) trains: after the last train, nothing else is "also leaving".
-  const also = nextTrips(src, pair.from, pair.to, hero.departsAt + 1, { limit: 2 }).filter((d) => d.serviceDate === hero.serviceDate);
-  return {
-    state,
-    trip: {
-      from: name(pair.from), to, train: hero.train, service: svc(hero.service), departs: hero.departs, arrives: hero.arrives,
-      stops: hero.stops.map((s) => ({ name: name(s.stationId), time: s.arrives ?? s.departs, isYours: s.stationId === pair.to })),
-      fare: fmtFare(fares[pair.to]), timeZone: src.timezone, source: "schedule", eyebrow, notice,
-      startHref: rides.includes(hero.train) ? `/ride/${hero.train}` : undefined, reverseHref: `/plan?from=${pair.to}&to=${pair.from}`,
-      alsoLeaving: also.map((d) => rowFor(d, t, rides)),
-    },
-  };
-}
 
 /** A trip as a DepartureRow ("arr. 7:14 PM", "in 28 min"). */
 export const rowFor = (d: PairTrip, t: number, rides: number[]): DepartureRowProps => ({
   train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, minutesUntil: minutesFrom(t, d),
   href: rides.includes(d.train) ? `/ride/${d.train}` : undefined,
 });
+
+/** Timetable rows for a pair: today 40 min back to 3 h ahead of `now`, and the whole weekend day. */
+export async function timetableFor(p: Pair, now: string, weekendDate: string, rides: number[]) {
+  const o = await loadOrigin(p.from);
+  const t = new Date(now).getTime();
+  const row = (d: PairTrip): TimetableRow => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, href: rides.includes(d.train) ? `/ride/${d.train}` : undefined });
+  return {
+    weekday: nextTrips(o.src, p.from, p.to, now, { departedWithin: 40 }).filter((d) => d.departsAt <= t + 3 * 3_600_000).map(row),
+    weekend: tripsOn(o.src, p.from, p.to, weekendDate).map(row),
+  };
+}
+
+/** Plan's options for a pair at `at`: the next five, `dep` on the moment's clock, and the next hour for the Cadence. */
+export async function planFor(p: Pair, at: string, timeZone: string) {
+  const o = await loadOrigin(p.from);
+  const t = new Date(at).getTime(), start = clockMinutes(at, timeZone);
+  const trips = nextTrips(o.src, p.from, p.to, at, { limit: 8 });
+  return {
+    options: trips.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service) as Service, departs: d.departs, arrives: d.arrives, dep: start + Math.round((d.departsAt - t) / 60_000) })),
+    cadence: trips.filter((d) => d.departsAt - t <= 3_600_000).map((d) => ({ time: d.departs, service: svc(d.service) as Service })),
+    fare: fmtFare(o.fares[p.to]),
+  };
+}

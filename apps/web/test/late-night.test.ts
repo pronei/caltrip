@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caltrain, caltrainData } from "@caltrip/data/caltrain";
-import { heroAt } from "../src/lib/trips";
+import { heroAt } from "../src/lib/hero";
 
 const name = (id: string) => caltrain.station(id)?.name ?? id;
 const fares = { "palo-alto": 8.5 };
