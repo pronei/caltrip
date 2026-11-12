@@ -40,7 +40,7 @@ export type DepartureRowProps = {
 /** One train on a board or in the Now screen's "Also leaving": chip, time with delay and track, destination, minutes until. */
 export function DepartureRow(props: DepartureRowProps) {
   const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", href, className } = props;
-  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : `in ${Math.round(minutesUntil)} min`) : null;
+  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : minutesUntil < 60 ? `in ${Math.round(minutesUntil)} min` : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
   const content = (
     <>
       <span className={s.lead}>
