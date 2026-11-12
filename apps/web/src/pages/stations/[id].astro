@@ -5,27 +5,25 @@ import ConnectionListIsland from "../../islands/ConnectionListIsland";
 import { LiveDotStub } from "../../stubs/LiveDotStub";
 import { ProvenanceStub } from "../../stubs/ProvenanceStub";
 import { IconStub } from "../../stubs/IconStub";
-import { LIVE_AGE_SECONDS, STATIONS, board, connectionsAt, minutesUntil, stationName, type Departure, type Station } from "../../data";
+import { LIVE_AGE_SECONDS, STATIONS, connectionsAt, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
 
 export function getStaticPaths() {
   return STATIONS.map((s) => ({ params: { id: s.id }, props: { station: s } }));
 }
 const { station } = Astro.props as { station: Station };
-const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
 const row = (dir: "nb" | "sb") => (d: Departure) => ({
-  train: d.train, service: svc(d.service), departs: d.departs, arrives: dir === "nb" ? undefined : d.arrives,
-  destination: d.to ? stationName(d.to) : undefined,
+  train: String(d.train), service: svc(d.service), departs: d.departs, arrives: dir === "nb" ? undefined : d.arrives,
+  destination: stationName(terminus(d.train)!),
   delayMinutes: d.delayMinutes, track: d.track, trackChangedFrom: d.trackChangedFrom,
-  trackPending: d.provenance === "illustrative" && !d.track && d.status !== "departed",
+  trackPending: trackPending(d, station.id),
   boarding: d.status === "boarding", departed: d.status === "departed",
   minutesUntil: minutesUntil(d.departs), href: dir === "sb" ? `/ride/${d.train}` : undefined,
 });
-const recent = (list: Departure[]) => list.filter((d) => minutesUntil(d.departs) >= -10 && minutesUntil(d.departs) <= 90);
-const nb = recent(board(station.id, "nb")), sb = recent(board(station.id, "sb"));
+const nb = stationBoard(station.id, "nb"), sb = stationBoard(station.id, "sb");
 const end = station.id === "san-francisco" ? "nb" : station.id === "gilroy" ? "sb" : null;
 const emptyFor = (dir: "nb" | "sb") => end === dir
   ? { title: `${station.name} is the end of the line ${dir === "nb" ? "northbound" : "southbound"}`, body: "Trains here only leave the other way." }
-  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the prototype`, body: `The fixture carries the evening boards for San Francisco southbound and San Jose Diridon northbound. ${station.name}'s times come from GTFS once generated.` };
+  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the next 90 minutes`, body: "From the published weekday timetable." };
 const panels = [
   { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyFor("nb") },
   { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyFor("sb") },
@@ -60,7 +58,7 @@ const construction = station.id === "san-jose-diridon";
           <IconStub name="elevator" />
           <span class="fact-title">Elevators</span>
           {f.elevators?.length
-            ? <span class="fact-body">{f.elevators.every((e) => e.working) ? <><IconStub name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
+            ? <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><IconStub name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
             : <span class="fact-body muted">Status arrives with live data</span>}
         </li>
         <li class="card fact">
@@ -76,7 +74,7 @@ const construction = station.id === "san-jose-diridon";
         <li class="card fact">
           <IconStub name="bike" />
           <span class="fact-title">Bikes</span>
-          {f.bikeRacks ? <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span> : <span class="fact-body muted">Details from GTFS once generated</span>}
+          {f.bikeRacks ? <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span> : <span class="fact-body muted">Not in the published schedule</span>}
         </li>
       </ul>
     </section>
@@ -84,7 +82,7 @@ const construction = station.id === "san-jose-diridon";
     {connections.length ? (
       <section class="connections" aria-labelledby="connections">
         <h2 id="connections" class="ct-text-heading">Connections</h2>
-        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr ?? c.agency, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
         <ProvenanceStub source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks" />
       </section>
     ) : null}

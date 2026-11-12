@@ -8,10 +8,10 @@ import { SegmentedControlStub } from "../stubs/SegmentedControlStub";
 import { TimetableStub, type TimetableRow } from "../stubs/TimetableStub";
 import s from "./TimetableIsland.module.css";
 
-type Props = { rows: TimetableRow[]; now: string; from: string; to: string; nowLabel: string };
+type Props = { rows: TimetableRow[]; now: string; timeZone: string; from: string; to: string; nowLabel: string };
 
 /** Two-station timetable, weekday or weekend, saved for offline use by the service worker. */
-export default function TimetableIsland({ rows, now, from, to, nowLabel }: Props) {
+export default function TimetableIsland({ rows, now, timeZone, from, to, nowLabel }: Props) {
   const [day, setDay] = useState<"weekday" | "weekend">("weekday");
   const [fastest, setFastest] = useState(false);
   const [saved, setSaved] = useState<"unknown" | "saving" | "saved" | "unsupported">("unknown");
@@ -44,11 +44,11 @@ export default function TimetableIsland({ rows, now, from, to, nowLabel }: Props
         <CheckboxStub label="Fastest only" className={s.fastest} checked={fastest} onChange={(e) => setFastest(e.target.checked)} />
       </div>
       <div id="tt-weekday" role="tabpanel" aria-label="Weekday" className="ct-nojs-show" hidden={day !== "weekday"}>
-        <TimetableStub rows={rows} now={now} from={from} to={to} />
+        <TimetableStub rows={rows} now={now} timeZone={timeZone} from={from} to={to} />
       </div>
       <div id="tt-weekend" role="tabpanel" aria-label="Weekend" className="ct-nojs-show" hidden={day !== "weekend"}>
         <EmptyStateStub headingLevel={2} title="Weekend timetable is not in the prototype"
-          body={`The fixture carries the weekday evening trains from ${from} to ${to}. Weekend times come from the GTFS schedule once it is generated.`} />
+          body={`This page carries the weekday evening trains from ${from} to ${to}. Weekend times are in the published schedule but not on this page yet.`} />
       </div>
       <div className={s.actions}>
         <span className={s.saved} aria-live="polite">

@@ -2,13 +2,13 @@
 import Base from "../../layouts/Base.astro";
 import RideIsland, { type RideStation } from "../../islands/RideIsland";
 import { ProvenanceStub } from "../../stubs/ProvenanceStub";
-import { NOW, SAVED_TRIP, STATIONS, TRAINS, hasAllStops, nowHHMM, stationName, toMinutes, trips, type Train } from "../../data";
+import { SAVED_TRIP, STATIONS, nowHHMM, rideTrains, stationName, svc, toMinutes, train as trainOn, trips } from "../../lib/schedule";
 
 export function getStaticPaths() {
-  // Trains whose schedule the fixture knows at two or more stops (the southbound evening trains).
-  return TRAINS.filter((t) => t.stops.length >= 2).map((t) => ({ params: { train: t.number }, props: { train: t } }));
+  // Every train a page links to (all southbound), with its stops as published for the scenario's service day.
+  return rideTrains().map((n) => ({ params: { train: String(n) }, props: { train: trainOn(n)! } }));
 }
-const { train } = Astro.props as { train: Train };
+const { train } = Astro.props as { train: NonNullable<ReturnType<typeof trainOn>> };
 const from = train.stops.some((s) => s.stationId === SAVED_TRIP.from) ? SAVED_TRIP.from : train.stops[0].stationId;
 const to = train.stops.some((s) => s.stationId === SAVED_TRIP.to) ? SAVED_TRIP.to : train.stops.at(-1)!.stationId;
 const a = STATIONS.findIndex((s) => s.id === from), b = STATIONS.findIndex((s) => s.id === to);
@@ -17,16 +17,14 @@ const stations: RideStation[] = STATIONS.slice(a, b + 1).map((s) => {
   return { id: s.id, name: s.name, time: stop ? stop.arrives ?? stop.departs : undefined };
 });
 const live = trips(from, to).find((d) => d.train === train.number);
-const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
-const complete = hasAllStops(train.number);
 ---
 <Base title={`Caltrip · Train ${train.number} to ${stationName(to)}`} tab="now">
   <div class="frame stack ride">
     <a class="back" href="/"><span aria-hidden="true">←</span> Now</a>
     <RideIsland
       client:visible
-      train={train.number} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
-      nowMinutes={toMinutes(nowHHMM(NOW))} track={live?.track} delayMinutes={live?.delayMinutes} complete={complete}
+      train={String(train.number)} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
+      nowMinutes={toMinutes(nowHHMM())} track={live?.track} delayMinutes={live?.delayMinutes}
     />
     <ProvenanceStub
       source="schedule"

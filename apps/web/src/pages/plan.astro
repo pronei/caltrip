@@ -3,21 +3,20 @@ import Base from "../layouts/Base.astro";
 import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
 import CadenceIsland from "../islands/CadenceIsland";
 import { ProvenanceStub } from "../stubs/ProvenanceStub";
-import { NOW, SAVED_TRIP, STATIONS, departures, fare, formatFare, stationName } from "../data";
+import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, departures, fare, formatFare, stationName, svc } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
-const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as PlanOption["service"];
 const next = departures(from, to);
-const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, delayMinutes: d.delayMinutes }));
+const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives!, delayMinutes: d.delayMinutes }));
 ---
 <Base title="Caltrip · Plan a trip" tab="plan">
   <div class="frame stack plan">
     <h1 class="ct-text-display page-title">Plan a trip</h1>
     <section class="card cadence" aria-labelledby="cadence-title">
       <h2 id="cadence-title" class="ct-text-label">Leaving {stationName(from)} southbound, next hour</h2>
-      <CadenceIsland client:visible now={NOW} departures={next.map((d) => ({ time: d.departs, service: svc(d.service) }))} />
+      <CadenceIsland client:visible now={NOW} timeZone={TIME_ZONE} departures={next.map((d) => ({ time: d.departs, service: svc(d.service) }))} />
     </section>
-    <PlanIsland client:visible options={options} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))} now={NOW} fare={formatFare(fare(from, to)!.cents)} />
+    <PlanIsland client:visible options={options} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))} now={NOW} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} />
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
     <ProvenanceStub source="illustrative" detail="Times are from the published weekday timetable; the delay on the 154 is illustrative" />
   </div>

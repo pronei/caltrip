@@ -2,17 +2,16 @@
 import Base from "../layouts/Base.astro";
 import TimetableIsland from "../islands/TimetableIsland";
 import { ProvenanceStub } from "../stubs/ProvenanceStub";
-import { NOW, SAVED_TRIP, formatTime, nowHHMM, stationName, trips } from "../data";
+import { NOW, SAVED_TRIP, TIME_ZONE, formatTime, nowHHMM, stationName, svc, trips } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
-const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
-const rows = trips(from, to).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: `/ride/${d.train}` }));
+const rows = trips(from, to).map((d) => ({ train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: `/ride/${d.train}` }));
 ---
 <Base title={`Caltrip · Timetable, ${stationName(from)} to ${stationName(to)}`} tab="timetable">
   <div class="frame stack timetable">
     <h1 class="ct-text-display page-title">{stationName(from)} <span aria-hidden="true">→</span><span class="ct-sr"> to </span> {stationName(to)}</h1>
     <p class="sub">Timetable, anchored at now. <a href={`/plan?from=${from}&to=${to}`}>Change stations in Plan</a></p>
-    <TimetableIsland client:visible rows={rows} now={NOW} from={stationName(from)} to={stationName(to)} nowLabel={formatTime(nowHHMM())} />
+    <TimetableIsland client:visible rows={rows} now={NOW} timeZone={TIME_ZONE} from={stationName(from)} to={stationName(to)} nowLabel={formatTime(nowHHMM(), { meridiem: true })} />
     <ProvenanceStub source="schedule" detail="Weekday schedule for Thursday, October 22, 2026" />
     <p class="line"><a href="https://www.caltrain.com" rel="external">Whole line, all stations, on caltrain.com</a></p>
   </div>

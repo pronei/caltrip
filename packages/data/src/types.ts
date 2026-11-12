@@ -98,6 +98,8 @@ export interface Alert {
 
 export interface Connection {
   agency: string;
+  /** Abbreviation for the dashed logo well ("VTA", "CAP COR"). Never a real mark. */
+  abbr?: string;
   name: string;
   kind: "rail" | "lightrail" | "bus";
   summary: string;

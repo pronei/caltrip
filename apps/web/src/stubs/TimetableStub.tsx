@@ -3,17 +3,18 @@ import { TrainChip, type Service } from "@caltrip/ui";
 import { LegendStub } from "./LegendStub";
 import { TrackPillStub } from "./TrackPillStub";
 import s from "./TimetableStub.module.css";
+import { clockHHMM, clockMinutes } from "../lib/clock";
 
 // Stub for @caltrip/ui Timetable (docs/kit.md › Trains and time).
 export type TimetableRow = { train: string; service: Service; departs: string; arrives: string; track?: string; href?: string };
-export type TimetableStubProps = { rows: TimetableRow[]; now: string; from: string; to: string; showTracks?: boolean; className?: string };
+export type TimetableStubProps = { rows: TimetableRow[]; now: string; timeZone: string; from: string; to: string; showTracks?: boolean; className?: string };
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const fmt = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}`; };
 const fmtM = (t: string) => `${fmt(t)} ${Number(t.slice(0, 2)) < 12 ? "AM" : "PM"}`;
 
-export function TimetableStub({ rows, now, from, to, showTracks = false, className }: TimetableStubProps) {
-  const n = mins(now.slice(11, 16));
+export function TimetableStub({ rows, now, timeZone, from, to, showTracks = false, className }: TimetableStubProps) {
+  const n = clockMinutes(now, timeZone);
   const nextIdx = rows.findIndex((r) => mins(r.departs) >= n);
   const cols = showTracks ? 5 : 4;
   return (
@@ -31,7 +32,7 @@ export function TimetableStub({ rows, now, from, to, showTracks = false, classNa
           return (
             <Fragment key={r.train}>
               {i === nextIdx ? (
-                <tr className={s.nowRow} aria-hidden="true"><td colSpan={cols}><span className={s.nowLine} /><span className={s.nowLabel}>{fmtM(now.slice(11, 16))} · now</span></td></tr>
+                <tr className={s.nowRow} aria-hidden="true"><td colSpan={cols}><span className={s.nowLine} /><span className={s.nowLabel}>{fmtM(clockHHMM(now, timeZone))} · now</span></td></tr>
               ) : null}
               <tr className={[departed ? s.departed : "", i === nextIdx ? s.next : ""].join(" ")} data-service={r.service}>
                 <th scope="row">

@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { AlertCardStub } from "../stubs/AlertCardStub";
 import { ProvenanceStub } from "../stubs/ProvenanceStub";
-import { SAVED_TRIP, sortedAlerts, stationName } from "../data";
+import { SAVED_TRIP, sortedAlerts, stationName } from "../lib/schedule";
 
 const groups = [
   { rank: 0, title: "On your trips", note: `${stationName(SAVED_TRIP.from)} → ${stationName(SAVED_TRIP.to)}` },

@@ -7,22 +7,21 @@ import { Button } from "@caltrip/ui";
 import { CadenceStub } from "../stubs/CadenceStub";
 import { DepartureRowStub } from "../stubs/DepartureRowStub";
 import {
-  LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, addMinutes, departures, fare, formatFare, formatTime,
-  board, minutesUntil, sortedAlerts, stationName, stopsBetween,
-} from "../data";
+  LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, addMinutes, departures, fare, formatFare, formatTime,
+  board, minutesUntil, sortedAlerts, stationName, stopsBetween, svc,
+} from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
 const [next, ...rest] = departures(from, to);
-const f = fare(from, to)!;
-const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
+const f = fare(from, to);
 
 const trip = {
-  from: stationName(from), to: stationName(to), train: next.train, service: svc(next.service),
-  departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.cents),
+  from: stationName(from), to: stationName(to), train: String(next.train), service: svc(next.service),
+  departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
   stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
-  now: NOW, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
+  now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
   alsoLeaving: rest.slice(0, 2).map((d) => ({
-    train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
+    train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
     destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
   })),
 };
@@ -32,7 +31,7 @@ const backup = rest[0];
 const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
 const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
 
-// Desktop: the live board and the line at a glance, for the stations the fixture has boards for.
+// Desktop: the live board, and the line at a glance for the scenario's two boards.
 const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
 const glance = [
   { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
@@ -82,7 +81,7 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
       <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
       <ul class="rows">
         {live.map((d) => (
-          <li><DepartureRowStub train={d.train} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
+          <li><DepartureRowStub train={String(d.train)} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
       </ul>
@@ -95,11 +94,11 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
         {glance.map((g) => (
           <li>
             <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
-            <CadenceStub now={NOW} departures={g.departures} />
+            <CadenceStub now={NOW} timeZone={TIME_ZONE} departures={g.departures} />
           </li>
         ))}
       </ul>
-      <p class="ct-text-small muted">The prototype has boards for these two stations; every station's cadence comes from GTFS once generated.</p>
+      <p class="ct-text-small muted">Two stations for now, from the published weekday timetable; every station has its own board.</p>
     </section>
 
     <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
