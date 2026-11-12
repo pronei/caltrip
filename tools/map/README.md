@@ -17,14 +17,18 @@ Downloads are cached in `tools/map/.cache/` (ignored). The 511 key is read from 
 
 `build-tiles.mjs` runs `pmtiles extract` against the newest Protomaps daily build (or `--build=YYYYMMDD`) for the corridor, lon −122.60…−121.45, lat 36.95…37.85, then cuts every tile down to what the style draws: water, highways and major roads, with only `kind`, `kind_detail` and `min_zoom` kept. The raw extract is 2.3 MB at z7–10 and 53 MB at z7–14; the cut archives are 0.4 MB and 4.4 MB. It uses `pmtiles` from your PATH, or downloads go-pmtiles 1.31.2 and checks it against the SHA-256 pinned in `lib/pmtiles-cli.mjs`.
 
-Production tiles go to R2, and `PMTILES_URL` in `apps/web/.env` (Project settings → Environment files) points the app at them:
+### Production tiles on R2
 
-```sh
-pnpm --filter @caltrip/map-tools tiles
-npx wrangler r2 object put <bucket>/caltrain-corridor.pmtiles --file tools/map/dist/caltrain-corridor.pmtiles --content-type application/octet-stream
-```
+The `tiles` workflow (`.github/workflows/tiles.yml`) builds the z7–14 archive and uploads it; nothing on a devbox needs credentials. Run it from Actions → tiles → Run workflow (optionally with a Protomaps build date). It:
 
-The bucket needs CORS allowing `GET` and `HEAD` with the `Range` header from the site's origin. PMTiles reads byte ranges, so no tile server is involved.
+1. runs `tiles` (fails over the 40 MB budget),
+2. uploads `caltrain-corridor.pmtiles` to the bucket named by the repository variable `R2_BUCKET`, through R2's S3 API at `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` with the secrets `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`,
+3. sets the bucket's CORS from `r2-cors.json`: `GET` and `HEAD` from any origin (the tiles are public, read-only and carry no credentials, and previews have a new origin each time), the `Range` header allowed, `Content-Range`, `Content-Length` and `ETag` exposed,
+4. checks that a ranged request to the public URL (`R2_PUBLIC_URL`) from a browser origin answers `206` with `Access-Control-Allow-Origin`.
+
+Pull requests that touch the tile tooling get the same build as a dry run, without uploading.
+
+Then point the app at the tiles: in the Cloudflare Pages project, set the plain-text environment variable `PMTILES_URL` to `${R2_PUBLIC_URL}/caltrain-corridor.pmtiles` (the variable's value followed by `/caltrain-corridor.pmtiles`) for both Production and Preview. The deploy workflow reads it at build time. Locally, put the same value in `apps/web/.env`. Without it, the map uses the committed z7–10 dev fixture, which it fetches whole, so it works on hosts that don't serve byte ranges, Cloudflare Pages included.
 
 ## Glyphs
 
