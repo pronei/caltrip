@@ -1,9 +1,9 @@
 ---
 import MapPage from "../../../map/MapPage.astro";
-import { stations } from "../../../map/data";
+import { mapStations } from "../../../map/server";
 
 export function getStaticPaths() {
-  return stations.map((s) => ({ params: { station: s.id } }));
+  return mapStations().map((s) => ({ params: { station: s.id } }));
 }
 const { station } = Astro.params;
 ---

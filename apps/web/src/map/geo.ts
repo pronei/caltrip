@@ -1,5 +1,5 @@
 // Geometry for the live map: positions along the Caltrain line, Web Mercator, and map scale.
-import type { LngLat } from "./data/types";
+import type { LngLat } from "./model";
 
 const R = 6371008.8;
 const RAD = Math.PI / 180;
