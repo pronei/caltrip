@@ -73,3 +73,18 @@ export function sortedAlerts(saved = fx.SAVED_TRIP) {
 }
 
 export const connectionsAt = (stationId: string) => fx.connections[stationId] ?? [];
+
+/** Alerts about the station itself (not a train, not planned): the notice under a station page's header. */
+export const stationNotices = (stationId: string) =>
+  fx.alerts.filter((a) => a.severity !== "planned" && !a.affects.trainNumbers.length && a.affects.stationIds.includes(stationId));
+
+/** The minor connections as one line: "Amtrak Coast Starlight and Thruway, Greyhound, Monterey-Salinas Transit". */
+export function alsoConnections(list: { agency: string; name: string; href?: string }[]) {
+  const byAgency = new Map<string, { label: string; href?: string }>();
+  for (const c of list) {
+    const prev = byAgency.get(c.agency);
+    if (prev) prev.label += ` and ${c.name.replace(`${c.agency} `, "")}`;
+    else byAgency.set(c.agency, { label: c.name, href: c.href });
+  }
+  return [...byAgency.values()];
+}

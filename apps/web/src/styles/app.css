@@ -8,7 +8,8 @@
 /* Same rule as packages/ui/src/components/sr.css, here so pages that import no kit component still hide it. */
 .ct-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-body { min-height: 100dvh; display: flex; flex-direction: column; }
+/* Below 960px the TabBar is fixed to the bottom: everything scrolls clear of it and the home indicator (#29). */
+body { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(var(--ct-tab-bar) + 1px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
 h1, h2, h3, p { margin: 0; }
 
 .skip { position: absolute; left: var(--ct-space-2); top: -60px; z-index: 20; padding: var(--ct-space-2) var(--ct-space-3); background: var(--ct-surface); color: var(--ct-link); border-radius: var(--ct-radius-control); box-shadow: var(--ct-shadow-card); font-weight: 800; }
@@ -16,7 +17,8 @@ h1, h2, h3, p { margin: 0; }
 
 .frame { width: 100%; max-width: 560px; margin: 0 auto; padding: 0 var(--ct-space-4); box-sizing: border-box; }
 
-.site-header { view-transition-name: header; }
+/* The header holds the fixed TabBar; its view-transition-name makes it a stacking context, so lift the whole of it above the content. */
+.site-header { view-transition-name: header; position: relative; z-index: 10; }
 .site-header .frame { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: 60px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
 .brand-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ct-signal); display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; box-sizing: border-box; }
@@ -33,7 +35,7 @@ h1, h2, h3, p { margin: 0; }
 main { flex: 1; padding-bottom: var(--ct-space-6); }
 .stack { display: flex; flex-direction: column; gap: var(--ct-space-3); }
 
-.site-footer { padding: var(--ct-space-6) 0 calc(var(--ct-tab-bar) + var(--ct-space-6)); }
+.site-footer { padding: var(--ct-space-6) 0; }
 .site-footer .frame { display: flex; flex-direction: column; gap: var(--ct-space-3); }
 .footer-links { display: flex; flex-wrap: wrap; gap: var(--ct-space-1) var(--ct-space-4); list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .footer-links a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
@@ -46,6 +48,7 @@ main { flex: 1; padding-bottom: var(--ct-space-6); }
   .frame { max-width: 1280px; padding: 0 var(--ct-space-10); }
   .site-header .frame { min-height: 76px; }
   .site-nav { display: block; flex: 1; }
+  body { padding-bottom: 0; }
   .site-footer { padding-bottom: var(--ct-space-8); }
 }
 
@@ -53,4 +56,5 @@ main { flex: 1; padding-bottom: var(--ct-space-6); }
   .site-header, .site-footer, .skip { display: none !important; }
   body { background: #fff; }
   main { padding: 0; }
+  body { padding-bottom: 0; }
 }

@@ -2,23 +2,29 @@
 import Base from "../layouts/Base.astro";
 import TimetableIsland from "../islands/TimetableIsland";
 import { Provenance } from "@caltrip/ui";
-import { NOW, SAVED_TRIP, TIME_ZONE, formatTime, nowHHMM, stationName, svc, trips } from "../lib/schedule";
+import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, formatTime, minutesUntil, nowHHMM, stationName, svc, trips } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
-const rows = trips(from, to).map((d) => ({ train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: `/ride/${d.train}` }));
+/** Tracks come from the live feed and only for the next hour, as on the canvas. */
+const LIVE_WINDOW = 60;
+const rows = trips(from, to).map((d) => {
+  const live = minutesUntil(d.departs) >= 0 && minutesUntil(d.departs) <= LIVE_WINDOW;
+  return {
+    train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: `/ride/${d.train}`,
+    ...(live ? { track: d.track, trackChangedFrom: d.trackChangedFrom, delayMinutes: d.delayMinutes } : {}),
+  };
+});
 ---
 <Base title={`Caltrip · Timetable, ${stationName(from)} to ${stationName(to)}`} tab="timetable">
   <div class="frame stack timetable">
-    <h1 class="ct-text-display page-title">{stationName(from)} <span aria-hidden="true">→</span><span class="ct-sr"> to </span> {stationName(to)}</h1>
-    <p class="sub">Timetable, anchored at now. <a href={`/plan?from=${from}&to=${to}`}>Change stations in Plan</a></p>
-    <TimetableIsland client:visible rows={rows} now={NOW} timeZone={TIME_ZONE} from={stationName(from)} to={stationName(to)} nowLabel={formatTime(nowHHMM(), { meridiem: true })} />
-    <Provenance source="schedule" detail="Weekday schedule for Thursday, October 22, 2026." />
+    <TimetableIsland client:visible rows={rows} pair={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
+      now={NOW} timeZone={TIME_ZONE} nowLabel={formatTime(nowHHMM(), { meridiem: true })} />
+    <Provenance source="schedule" detail="Weekday schedule for Thursday, October 22, 2026. Tracks appear for the next hour; here they and the delay are [ILLUSTRATIVE]." />
     <p class="line"><a href="https://www.caltrain.com" rel="external">Whole line, all stations, on caltrain.com</a></p>
   </div>
 </Base>
 
 <style>
-  .sub { color: var(--ct-ink-2); font-size: 15px; }
-  .sub a, .line a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
+  .line a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
   @media (min-width: 960px) { .timetable { max-width: 880px; } }
 </style>

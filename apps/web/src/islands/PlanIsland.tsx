@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, type Service } from "@caltrip/ui";
+import { StationBar } from "../components/StationBar";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
 
@@ -39,23 +40,9 @@ export default function PlanIsland({ options, fixture, stations, now, timeZone, 
 
   return (
     <div className={s.root}>
-      <form className={`card ${s.od}`} action="/plan" method="get" onSubmit={(e) => e.preventDefault()}>
-        <label className={s.field}><span className="ct-text-label">From</span>
-          <select name="from" className={s.select} value={pair.from} onChange={(e) => update({ ...pair, from: e.target.value })}>
-            {stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className={s.swap} aria-label="Swap origin and destination" onClick={() => update({ from: pair.to, to: pair.from })}>
-          <Icon name="arrow-swap" size={20} />
-        </button>
-        <label className={s.field}><span className="ct-text-label">To</span>
-          <select name="to" className={s.select} value={pair.to} onChange={(e) => update({ ...pair, to: e.target.value })}>
-            {stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </label>
+      <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>
         <p className={s.when}><Icon name="clock" size={16} /> Leaving now · <span className={s.mono}>{fmt(start)}</span></p>
-        {!hydrated ? <Button type="submit" variant="secondary" size="sm" className={s.submit}>Show trains</Button> : null}
-      </form>
+      </StationBar>
 
       {!hasData ? (
         <EmptyState

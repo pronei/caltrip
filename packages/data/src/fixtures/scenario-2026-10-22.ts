@@ -208,10 +208,10 @@ export const diridonConnections: Connection[] = [
     href: "https://www.scmtd.com",
     provenance: "illustrative",
   },
-  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Coast Starlight", kind: "rail", summary: "Long-distance rail", directions: [], href: "https://www.amtrak.com", provenance: "illustrative" },
-  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Thruway", kind: "bus", summary: "Connecting buses for Amtrak trains", directions: [], href: "https://www.amtrak.com", provenance: "illustrative" },
-  { agency: "Greyhound", abbr: "GRHD", name: "Greyhound", kind: "bus", summary: "Intercity buses", directions: [], href: "https://www.greyhound.com", provenance: "illustrative" },
-  { agency: "Monterey-Salinas Transit", abbr: "MST", name: "Monterey-Salinas Transit", kind: "bus", summary: "Buses to Monterey County", directions: [], href: "https://mst.org", provenance: "illustrative" },
+  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Coast Starlight", kind: "rail", summary: "Long-distance rail", directions: [], href: "https://www.amtrak.com", minor: true, provenance: "illustrative" },
+  { agency: "Amtrak", abbr: "AMTK", name: "Amtrak Thruway", kind: "bus", summary: "Connecting buses for Amtrak trains", directions: [], href: "https://www.amtrak.com", minor: true, provenance: "illustrative" },
+  { agency: "Greyhound", abbr: "GRHD", name: "Greyhound", kind: "bus", summary: "Intercity buses", directions: [], href: "https://www.greyhound.com", minor: true, provenance: "illustrative" },
+  { agency: "Monterey-Salinas Transit", abbr: "MST", name: "Monterey-Salinas Transit", kind: "bus", summary: "Buses to Monterey County", directions: [], href: "https://mst.org", minor: true, provenance: "illustrative" },
 ];
 
 /** Connections by station id. Only San Jose Diridon has them in the scenario. */

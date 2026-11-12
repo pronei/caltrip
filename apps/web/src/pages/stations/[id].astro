@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import StationBoardIsland from "../../islands/StationBoardIsland";
 import ConnectionListIsland from "../../islands/ConnectionListIsland";
 import { Icon, LiveDot, Provenance } from "@caltrip/ui";
-import { LIVE_AGE_SECONDS, STATIONS, connectionsAt, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
+import { LIVE_AGE_SECONDS, STATIONS, alsoConnections, connectionsAt, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
 
 export function getStaticPaths() {
   return STATIONS.map((s) => ({ params: { id: s.id }, props: { station: s } }));
@@ -29,8 +29,10 @@ const panels = [
 const initial = sb.length && !nb.length ? "sb" : "nb";
 const hasLive = [...nb, ...sb].some((d) => d.provenance === "illustrative");
 const connections = connectionsAt(station.id);
+const cards = connections.filter((c) => !c.minor);
+const also = alsoConnections(connections.filter((c) => c.minor));
+const notices = stationNotices(station.id);
 const f = station.facilities;
-const construction = station.id === "san-jose-diridon";
 ---
 <Base title={`Caltrip · ${station.name}`} tab="stations">
   <div class="frame station">
@@ -38,6 +40,9 @@ const construction = station.id === "san-jose-diridon";
       <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
       <h1 class="ct-text-display">{station.name}</h1>
       <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDot ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
+      {notices.map((a) => (
+        <p class="notice"><Icon name="alert" size={20} /><span><strong>{a.title}.</strong> {a.body} <span class="tag">[ILLUSTRATIVE]</span></span></p>
+      ))}
     </header>
 
     <section class="board" aria-labelledby="departures">
@@ -45,7 +50,7 @@ const construction = station.id === "san-jose-diridon";
       <StationBoardIsland client:visible panels={panels} initial={initial} />
       <Provenance
         source={hasLive ? "illustrative" : "schedule"}
-        detail={hasLive ? `Times are from the published weekday timetable; tracks, boarding and delays are illustrative${construction ? ". Construction through December moves tracks train by train, so each train shows its own" : ""}.` : undefined}
+        detail={hasLive ? "Times are from the published weekday timetable; tracks, boarding and delays are illustrative." : undefined}
       />
     </section>
 
@@ -80,7 +85,10 @@ const construction = station.id === "san-jose-diridon";
     {connections.length ? (
       <section class="connections" aria-labelledby="connections">
         <h2 id="connections" class="ct-text-heading">Connections</h2>
-        <ConnectionListIsland client:visible cards={connections.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        <ConnectionListIsland client:visible cards={cards.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        {also.length ? (
+          <p class="also">Also: {also.map((c, i) => <>{i ? ", " : ""}{c.href ? <a href={c.href} rel="external">{c.label}</a> : c.label}</>)}.</p>
+        ) : null}
         <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
       </section>
     ) : null}
@@ -104,6 +112,10 @@ const construction = station.id === "san-jose-diridon";
   .fact-link { display: inline-flex; align-items: center; min-height: var(--ct-target); font-size: 14px; font-weight: 700; }
   .muted { color: var(--ct-ink-3); font-size: 13px; }
   .tag { font-size: 11px; color: var(--ct-ink-3); }
+  .notice { display: flex; gap: var(--ct-space-2); align-items: flex-start; margin-top: var(--ct-space-2); padding: var(--ct-space-3); border-radius: var(--ct-radius-card); background: var(--ct-surface); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+  .notice strong { color: var(--ct-ink); }
+  .notice :global(svg) { flex: none; color: var(--ct-ink-2); }
+  .also { font-size: 14px; line-height: 22px; color: var(--ct-ink-2); }
   .map a { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); font-weight: 700; }
   @media (min-width: 960px) {
     .station { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--ct-space-8); align-items: start; }

@@ -30,6 +30,9 @@ export default function RideIsland(p: Props) {
   const [remind, setRemind] = useState(false);
   const [notice, setNotice] = useState<"remind" | "arrived" | null>(null);
   const reminded = useRef(false);
+  // The replay is a prototype control, not a rider feature: dev server, or ?replay on a built page (#27).
+  const [devReplay, setDevReplay] = useState(import.meta.env.DEV);
+  useEffect(() => { if (new URLSearchParams(location.search).has("replay")) setDevReplay(true); }, []);
 
   // Fractional station index along the trip, interpolated on scheduled times (no dwell).
   let pos = 0;
@@ -112,12 +115,12 @@ export default function RideIsland(p: Props) {
           <p className={`${s.notice} ${s.tap}`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
         ) : null}
 
-        <div className={s.replay}>
+        {devReplay ? <div className={s.replay}>
           {replaying
             ? <Button variant="secondary" size="sm" onClick={() => setReplaying(false)}>Pause replay</Button>
             : <Button variant="secondary" size="sm" onClick={startReplay}>{phase === "before" ? "Replay this ride" : "Replay from the start"}</Button>}
-          <span className={s.note}>{replaying ? `Schedule replay at 60×, ${clock12(clock)}` : "Plays the published schedule at 60× speed"}</span>
-        </div>
+          <span className={s.note}>{replaying ? `Schedule replay at 60×, ${clock12(clock)}` : "Dev only: plays the published schedule at 60× speed"}</span>
+        </div> : null}
       </section>
 
       <section className={`card ${s.route}`} aria-labelledby="ride-stops">
