@@ -299,7 +299,7 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
       <svg ref={leadersEl} className={s.leaders} aria-hidden="true" />
 
       <div ref={planEl} className={s.plan} aria-hidden={view.tier !== "station" || undefined}>
-        <PlatformPlan {...plan} />
+        <PlatformPlan {...plan} className={s.planSvg} />
         <div className={s.planCaption}>
           <Provenance source={planIllustrative ? "illustrative" : "schedule"} detail={planIllustrative ? "The track layout, closures and tracks are fixture values, drawn schematically." : "Schematic: one track and platform per direction, as the timetable lists them."} />
         </div>

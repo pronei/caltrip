@@ -49,9 +49,11 @@
 .stationTier .leaders { display: none; }
 
 /* The Station tier: the platform plan where the map was. */
-.plan { position: absolute; top: var(--pad-top); left: var(--pad-left); right: var(--pad-right); bottom: calc(var(--sheet-h) + 12px); overflow-y: auto; padding: var(--ct-space-2) 0; opacity: 0; visibility: hidden; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors); }
+/* The plan fits the space it has (an SVG scales without scrolling), so nothing here needs a keyboard scroll. */
+.plan { position: absolute; top: var(--pad-top); left: var(--pad-left); right: var(--pad-right); bottom: calc(var(--sheet-h) + 12px); display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; opacity: 0; visibility: hidden; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors); }
 .stationTier .plan { opacity: 1; visibility: visible; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s; }
-.planCaption { margin: var(--ct-space-2) 0 0; text-align: center; }
+.plan .planSvg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; max-width: 720px; }
+.planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
 
 /* Chrome floating over the map. */
 .topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: var(--ct-space-2); }

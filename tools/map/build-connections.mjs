@@ -23,9 +23,10 @@ const BUSES_DRAWN = 6;
 const MIN_TRIPS = 4; // drops owl runs, school trips and bus bridges that barely touch the station
 
 // Display names and LogoWell abbreviations. Agencies supply their own marks later; until then a word stands in.
+// The well is 36×28: words of five letters or fewer, two at most ("CAP COR").
 const AGENCIES = {
-  SC: ["VTA", "VTA"], SM: ["SamTrans", "SAMTRANS"], SF: ["Muni", "MUNI"], BA: ["BART", "BART"], CE: ["ACE", "ACE"],
-  AM: ["Capitol Corridor", "CAP COR"], CM: ["Commute.org", "SHUTTLE"], DE: ["Dumbarton Express", "DB EXP"],
+  SC: ["VTA", "VTA"], SM: ["SamTrans", "SAM TRANS"], SF: ["Muni", "MUNI"], BA: ["BART", "BART"], CE: ["ACE", "ACE"],
+  AM: ["Capitol Corridor", "CAP COR"], CM: ["Commute.org", "C.ORG"], DE: ["Dumbarton Express", "DB EXP"],
   MV: ["MVgo", "MVGO"], MC: ["Mountain View Community Shuttle", "MV CS"], MB: ["Mission Bay TMA", "MB TMA"],
   SS: ["South San Francisco Shuttle", "SSF"], SI: ["SFO", "SFO"],
 };
