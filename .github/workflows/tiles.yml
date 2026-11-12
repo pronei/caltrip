@@ -117,10 +117,12 @@ jobs:
           echo "The R2 token can't set bucket CORS; trying wrangler with CLOUDFLARE_API_TOKEN."
           cors=$(mktemp --suffix .json)
           jq '{rules: [.CORSRules[] | {allowed: {origins: .AllowedOrigins, methods: .AllowedMethods, headers: .AllowedHeaders}, exposeHeaders: .ExposeHeaders, maxAgeSeconds: .MaxAgeSeconds}]}' tools/map/r2-cors.json > "$cors"
-          if npx --yes wrangler@4.156.0 r2 bucket cors set "$BUCKET" --file "$cors" --force; then
+          # Wrangler's output names the bucket and the account, so it stays out of the log.
+          if npx --yes wrangler@4.156.0 r2 bucket cors set "$BUCKET" --file "$cors" --force > "$RUNNER_TEMP/wrangler.log" 2>&1; then
             echo "CORS set with wrangler." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning title=CORS not set::Neither token may change the bucket's CORS. Set it by hand: R2 → the bucket → Settings → CORS policy, from tools/map/r2-cors.json (tools/map/README.md)."
+            echo "CORS not set: neither token has R2 bucket-settings permission." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Check range requests and CORS from a browser origin
@@ -140,7 +142,13 @@ jobs:
           echo "Range request: HTTP $status; CORS header present: $([ "$cors" -gt 0 ] && echo yes || echo no)" | tee -a "$GITHUB_STEP_SUMMARY"
           # What answered, without the URL: Cloudflare's edge (cf-mitigated means a security rule), or R2.
           grep -iE '^(server|content-type|content-range|cf-mitigated|cf-cache-status):' "$headers" || true
-          [ "$status" = "206" ] || head -c 200 "$body" | tr -c '[:print:]\n' '.' | sed "s#${url#https://}#<url>#g; s#${PUBLIC_URL#https://}#<host>#g"
+          # Cloudflare's bot protection on the bucket's domain may challenge GitHub's runners; a browser isn't affected,
+          # but then nothing can be checked from here.
+          if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+            echo "::warning title=Not verifiable from GitHub::Cloudflare challenged this runner (cf-mitigated: challenge). Check the public URL from a browser: expect 206 and Access-Control-Allow-Origin."
+            echo "Not verifiable from GitHub's network: Cloudflare challenged the runner." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$status" != "206" ] || [ "$cors" -eq 0 ]; then
             echo "::error title=Tiles not readable from the browser::Expected 206 with Access-Control-Allow-Origin from the public URL."
             exit 1

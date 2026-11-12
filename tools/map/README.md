@@ -23,8 +23,13 @@ The `tiles` workflow (`.github/workflows/tiles.yml`) builds the z7–14 archive 
 
 1. runs `tiles` (fails over the 40 MB budget),
 2. uploads `caltrain-corridor.pmtiles` to the bucket named by the repository variable `R2_BUCKET`, through R2's S3 API at `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` with the secrets `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`,
-3. sets the bucket's CORS from `r2-cors.json`: `GET` and `HEAD` from any origin (the tiles are public, read-only and carry no credentials, and previews have a new origin each time), the `Range` header allowed, `Content-Range`, `Content-Length` and `ETag` exposed,
-4. checks that a ranged request to the public URL (`R2_PUBLIC_URL`) from a browser origin answers `206` with `Access-Control-Allow-Origin`.
+3. sets the bucket's CORS from `r2-cors.json`: `GET` and `HEAD` from any origin (the tiles are public, read-only and carry no credentials, and previews have a new origin each time), the `Range` header allowed, `Content-Range`, `Content-Length` and `ETag` exposed. It tries the R2 token first, then wrangler with `CLOUDFLARE_API_TOKEN`; setting CORS needs a token with R2 bucket-settings permission (an object read/write token is refused). Without one the run warns, and the policy can be pasted by hand in the Cloudflare dashboard (R2 → the bucket → Settings → CORS policy) as:
+
+   ```json
+   [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["range", "if-match"], "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"], "MaxAgeSeconds": 86400 }]
+   ```
+
+4. checks that a ranged request to the public URL (`R2_PUBLIC_URL`) from a browser origin answers `206` with `Access-Control-Allow-Origin`. If Cloudflare's bot protection on the bucket's domain challenges the runner (`cf-mitigated: challenge`), the check can't see the bucket and only warns; check from a browser instead. The map fetches tiles with `fetch()`, which can't answer a challenge, so the domain's security settings should not challenge requests for `/caltrain-corridor.pmtiles`.
 
 Pull requests that touch the tile tooling get the same build as a dry run, without uploading.
 
