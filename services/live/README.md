@@ -14,7 +14,7 @@ curl -N localhost:8787/sse/vehicles
 pnpm live:test                        # go test -race ./... and gofmt
 ```
 
-`pnpm live:dev` needs Go on the PATH (see below); it doesn't read `apps/web/.env`, so it replays unless `TRANSIT_511_API_KEY` is exported. `LIVE_ADDR` and `ALLOWED_ORIGINS` override its defaults. The browser side is `@caltrip/data/live/browser` (`packages/data/README.md`).
+`pnpm live:dev` needs Go on the PATH (devboxes have it; see below); it doesn't read `apps/web/.env`, so it replays unless `TRANSIT_511_API_KEY` is exported. `LIVE_ADDR` and `ALLOWED_ORIGINS` override its defaults. The browser side is `@caltrip/data/live/browser` (`packages/data/README.md`).
 
 Or directly:
 
@@ -30,7 +30,7 @@ set -a; . ../../apps/web/.env; set +a
 go run ./cmd/live                     # LIVE_REPLAY=1 forces replay even with a key
 ```
 
-Go 1.25 (`go.mod` pins the toolchain). The devbox image doesn't have Go yet: `curl -sSL https://go.dev/dl/go1.25.14.linux-amd64.tar.gz | tar -C ~/.local -xz` and put `~/.local/go/bin` on the PATH. Tests: `go test -race ./...`. Container: `docker build -f services/live/Dockerfile -t caltrip-live .` from the repo root (distroless, non-root, port 8080).
+Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template's maintenance script installs the toolchain `go.mod` names, so there is nothing to install. On another machine, install Go from [go.dev/dl](https://go.dev/dl/). Any Go from 1.21 up downloads the pinned toolchain on first use, unless `GOTOOLCHAIN=local` is set. Tests: `go test -race ./...`. Container: `docker build -f services/live/Dockerfile -t caltrip-live .` from the repo root (distroless, non-root, port 8080).
 
 | variable | default | |
 | --- | --- | --- |
