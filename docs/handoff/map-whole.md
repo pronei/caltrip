@@ -41,3 +41,7 @@ Written in PR #79. `docs/map.md` carries the spec; this file is what the next th
 ## Noticed outside scope
 
 - #77 (kit `sideEffects`), #78 (Compass needle).
+
+## Screenshots
+
+From the preview deploy (dev tiles, which Pages now serves), 2026-11-12, in `docs/handoff/map-whole/`: `<tier>-<width>-<theme>.jpg` for Line (`/map`), Area (`/map/san-jose-diridon`) and Station (`/map/san-jose-diridon/platforms`) at 390×844 and 1440×900, light and dark. `area-production-tiles-1440-light.jpg` is the production archive from the bucket at the Palo Alto Area tier (z13–14 roads and creeks), served to the page in place of the dev fixture because the bucket has no CORS yet.
