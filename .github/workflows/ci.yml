@@ -1,8 +1,11 @@
 name: ci
+# workflow_dispatch: gtfs-refresh.yml starts this on data/gtfs-refresh after it pushes. Its PR is opened with
+# GITHUB_TOKEN, which triggers no pull_request runs, and a dispatched run's checks land on the same head commit.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
