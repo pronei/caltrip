@@ -1,0 +1,165 @@
+name: deploy
+# Cloudflare Pages: a preview per pull request, production from main. Static output, uploaded with wrangler.
+# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; without them (forks, or before the
+# owner sets them up) the job still builds and lists what it would upload, then skips the deploy.
+# PMTILES_URL is a Pages environment variable (preview and production), read from the Pages project at build time.
+# Setup: README.md › Deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PAGES_PROJECT: caltrip
+  WRANGLER_VERSION: 4.156.0
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide whether to deploy
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice title=Deploy skipped::Pull request from a fork ($HEAD_REPO); building only."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
+            echo "::notice title=Deploy skipped::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; building only. See README.md › Deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "environment=preview" >> "$GITHUB_OUTPUT"
+          else
+            echo "environment=production" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      # Creates the Pages project on the first deploy, so the owner only sets secrets and PMTILES_URL.
+      - name: Ensure the Pages project exists
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT")
+          if [ "$status" = "404" ]; then
+            npx --yes "wrangler@$WRANGLER_VERSION" pages project create "$PAGES_PROJECT" --production-branch main
+          elif [ "$status" != "200" ]; then
+            echo "::error::Cloudflare API answered $status for project $PAGES_PROJECT; check the token's Pages permission."
+            exit 1
+          fi
+
+      # PMTILES_URL is read at build time (apps/web/src/map/MapPage.astro), so it is fetched from the Pages
+      # project's environment variables for this environment. Plain-text variables only; nothing is stored here.
+      - name: Read PMTILES_URL from the Pages project
+        id: pages-env
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ENVIRONMENT: ${{ steps.gate.outputs.environment }}
+        run: |
+          body=$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT") || {
+            echo "::error::Could not read Pages project $PAGES_PROJECT; see README.md › Deploy."
+            exit 1
+          }
+          url=$(jq -r --arg env "$ENVIRONMENT" \
+            '.result.deployment_configs[$env].env_vars.PMTILES_URL | select(. != null and .type == "plain_text") | .value' <<<"$body")
+          if [ -z "$url" ]; then
+            echo "::warning title=PMTILES_URL unset::No plain-text PMTILES_URL in the $ENVIRONMENT Pages environment. /map falls back to /map/dev.pmtiles, which Pages cannot serve (no 206 range responses), so the basemap will not load."
+          fi
+          echo "pmtiles_url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          PMTILES_URL: ${{ steps.pages-env.outputs.pmtiles_url }}
+        run: |
+          pnpm --filter @caltrip/ui tokens
+          pnpm --filter @caltrip/web build
+
+      - name: List what wrangler uploads
+        run: |
+          cd apps/web/dist
+          files=$(find . -type f | wc -l)
+          size=$(du -sh . | cut -f1)
+          largest=$(find . -type f -printf '%s\t%P\n' | sort -rn | head -1)
+          {
+            echo "### apps/web/dist → Cloudflare Pages"
+            echo
+            echo "$files files, $size. Largest: \`${largest#*	}\` (${largest%%	*} bytes); Pages caps files at 25 MiB."
+            echo
+            echo '<details><summary>Top-level entries</summary>'
+            echo
+            echo '```'
+            du -sh -- * | sort -k2
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$files files, $size"
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+        run: |
+          npx --yes "wrangler@$WRANGLER_VERSION" pages deploy apps/web/dist \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$BRANCH"
+          line=$(grep '"pages-deploy-detailed"' "$WRANGLER_OUTPUT_FILE_PATH" | tail -1)
+          url=$(jq -r '.url // empty' <<<"$line")
+          alias=$(jq -r '.alias // empty' <<<"$line")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "alias=${alias:-$url}" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url (alias ${alias:-none})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment the preview URL on the pull request
+        if: steps.deploy.outputs.url != '' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.deploy.outputs.url }}
+          ALIAS: ${{ steps.deploy.outputs.alias }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          TILES: ${{ steps.pages-env.outputs.pmtiles_url != '' && 'production tiles (PMTILES_URL)' || 'PMTILES_URL unset, so /map has no basemap' }}
+        run: |
+          marker='<!-- caltrip-pages-preview -->'
+          body=$(printf '%s\n**Preview:** %s\n\nThis commit: %s (%s) · %s' "$marker" "$ALIAS" "$URL" "${SHA:0:7}" "$TILES")
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh pr comment "$PR" --body "$body"
+          fi
