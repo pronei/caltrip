@@ -56,6 +56,10 @@ export interface StyleOptions {
   glyphs: string;
 }
 
+const isLine: ExpressionSpecification = ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]];
+const dashed: ExpressionSpecification = ["boolean", ["get", "dashed"], false];
+const agencyColor: ExpressionSpecification = ["match", ["get", "kind"], "lightrail", AGENCY_COLORS.lightrail, "rail", AGENCY_COLORS.rail, AGENCY_COLORS.bus];
+
 export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecification {
   const c = palette(theme);
   const halo = { "text-halo-color": c.canvas, "text-halo-width": 1.6, "text-halo-blur": 0.4 };
@@ -76,17 +80,21 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
         "line-width": byZoom(11, ["match", ["get", "kind"], "highway", 1, 0.6], 15, ["match", ["get", "kind"], "highway", 3, 1.6]),
       },
     },
-    // Connecting services at the Area tier, under the Caltrain line.
+    // Connecting services at the Area tier, under the Caltrain line (tools/map/lib/area.mjs decides what is drawn):
+    // light rail solid; bus corridors, and rail that shares the Caltrain tracks, dashed at 2.5 px.
     {
-      id: "connections", type: "line", source: "connections", filter: ["==", ["geometry-type"], "LineString"],
+      id: "connections", type: "line", source: "connections", filter: ["all", isLine, ["!", dashed]],
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": ["match", ["get", "kind"], "lightrail", AGENCY_COLORS.lightrail, "rail", AGENCY_COLORS.rail, AGENCY_COLORS.bus],
-        "line-width": ["match", ["get", "kind"], "bus", 2, 3],
-      },
+      paint: { "line-color": agencyColor, "line-width": 3 },
     },
     {
-      id: "connection-labels", type: "symbol", source: "connections", filter: ["==", ["geometry-type"], "LineString"],
+      id: "connections-dashed", type: "line", source: "connections", filter: ["all", isLine, dashed],
+      layout: { "line-cap": "butt", "line-join": "round" },
+      // Rail on the Caltrain tracks runs just beside the Caltrain line, so it shows instead of hiding under it.
+      paint: { "line-color": agencyColor, "line-width": 2.5, "line-dasharray": [2.4, 1.6], "line-offset": ["case", ["==", ["get", "kind"], "rail"], 6, 0] },
+    },
+    {
+      id: "connection-labels", type: "symbol", source: "connections", filter: isLine,
       layout: {
         "symbol-placement": "line", "symbol-spacing": 280, "text-field": ["get", "label"], "text-font": FONT.strong,
         "text-size": 11, "text-letter-spacing": 0.02, "text-max-angle": 28, "text-padding": 4,
@@ -98,7 +106,7 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       id: "connection-stops", type: "circle", source: "connections", filter: ["==", ["get", "stop"], true],
       paint: {
         "circle-radius": 3.5, "circle-color": c.surface, "circle-stroke-width": 2,
-        "circle-stroke-color": ["match", ["get", "kind"], "lightrail", AGENCY_COLORS.lightrail, "rail", AGENCY_COLORS.rail, AGENCY_COLORS.bus],
+        "circle-stroke-color": agencyColor,
       },
     },
     // The Caltrain line, cased in canvas so crossing lines read as passing under it.
@@ -116,6 +124,8 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
     },
     {
       id: LAYER.stationLabels, type: "symbol", source: "stations",
+      // The controller decides which stations are named at each tier (controller.ts, LINE_NAMES).
+      filter: ["boolean", ["get", "named"], true],
       layout: {
         "text-field": ["get", "name"],
         "text-font": ["case", ["get", "focused"], ["literal", FONT.strong], ["literal", FONT.label]],

@@ -8,17 +8,24 @@ export type PlanLayout = Pick<PlatformPlanProps, "tracks" | "platforms" | "close
   arrivals?: Record<number, number>;
 };
 
+/**
+ * San Jose Diridon (illustrative, issue #26): nine tracks as rows, west at the top and north to the right; a side
+ * platform by Track 1 and four islands; the pedestrian tunnel with a ramp on every platform; the depot, the plaza
+ * and the VTA stop on the west side. Track 2 is closed for construction, which is why 153 boards on Track 4
+ * instead (the fixture's track change); 420 comes in on Track 5.
+ */
 export const PLANS: Record<string, PlanLayout> = {
   "san-jose-diridon": {
-    tracks: 4,
-    platforms: [{ after: 1 }, { after: 3 }],
-    closed: [0],
+    tracks: 9,
+    platforms: [{ after: 0 }, { after: 2 }, { after: 4 }, { after: 6 }, { after: 8 }],
+    closedTracks: [2],
+    tunnelAt: 0.4,
     landmarks: [
       { label: "Depot", side: "top", at: 0.3 },
-      { label: "Plaza", side: "top", at: 0.52 },
-      { label: "VTA light rail", side: "top", at: 0.9 },
+      { label: "Plaza", side: "top", at: 0.55 },
+      { label: "VTA", side: "top", at: 0.85 },
     ],
-    tunnelAt: 0.4,
+    arrivals: { 420: 5 },
   },
 };
 

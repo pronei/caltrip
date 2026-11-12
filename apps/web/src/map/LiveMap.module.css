@@ -1,8 +1,8 @@
 /* The live map's layout. The frame's insets are the camera padding: the map fits the line inside the frame, chips
    stay inside it, and the first-paint SVG fills it. JS reads the frame's box rather than repeating these numbers. */
 .shell {
-  /* The kit Sheet's peek height; the camera frame and the floating controls sit above it. */
-  --ct-sheet-peek: max(232px, 36dvh);
+  /* The kit Sheet's compact peek (issue #24): the title and its line, so the map gets the height. */
+  --ct-sheet-peek: 92px;
   --sheet-h: var(--ct-sheet-peek);
   /* Below the top bar (68px), with room for the name above San Francisco. */
   --pad-top: 92px;
@@ -13,6 +13,7 @@
 }
 .shell[data-sheet="half"] { --sheet-h: 50dvh; } /* the kit's half sheet: 50% of the shell, which fills the viewport */
 .shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 60px); } /* the camera keeps the peek framing */
+.shell[data-sheet="half"] .compass { visibility: hidden; }
 .sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
 
 .map { position: absolute; inset: 0; opacity: 0; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
@@ -59,14 +60,19 @@
   border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
 }
 .back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* The page's h1. On a phone it is read but not shown (the tier control says where you are); wide screens show it. */
-.title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.titleText { margin: 0; }
-.unofficial { color: var(--ct-ink-3); }
-.zoom { flex: 1; max-width: 340px; margin: 0 auto; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); }
+/* The page's h1 and the real-time layer's age. On a phone they sit in a pill beside the back button. */
+.title {
+  flex: none; display: flex; flex-direction: column; justify-content: center; min-height: var(--ct-target); padding: 2px 12px;
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
+}
+.titleText { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
+.age { font-size: 12px; line-height: 16px; white-space: nowrap; }
+.unofficial { display: none; color: var(--ct-ink-3); }
+.zoom { flex: 1; min-width: 0; max-width: 340px; margin-left: auto; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); }
 .floating { position: absolute; z-index: 2; bottom: calc(var(--sheet-h) + 8px); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
 .scale { left: 12px; margin-bottom: 4px; }
-.compass { right: 6px; bottom: calc(var(--sheet-h) + 26px); }
+/* Top right, under the header: a north arrow that says how far the map is turned. */
+.compass { right: 12px; top: 72px; bottom: auto; }
 .attribution { right: 8px; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
 .attribution a { color: inherit; }
 .stationTier .scale, .stationTier .compass { visibility: hidden; }
@@ -112,11 +118,13 @@
     border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   }
   .back { background: var(--ct-surface-2); box-shadow: none; }
-  .title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: flex; flex-direction: column; flex: none; padding: 0 var(--ct-space-2); }
+  .title { min-height: 0; padding: 0 var(--ct-space-2); background: none; box-shadow: none; border-radius: 0; }
+  .titleText { font-size: inherit; line-height: inherit; }
+  .unofficial { display: block; }
   .zoom { flex: 1; margin: 0; box-shadow: none; }
   .floating { bottom: 16px; }
   .scale { left: 24px; }
-  .compass { right: calc(400px + 16px); bottom: 40px; }
+  .compass { right: calc(400px + 16px); top: 16px; bottom: auto; }
   .attribution { right: calc(400px + 16px); bottom: 12px; }
   .plan { top: var(--pad-top); right: var(--pad-right); bottom: 24px; left: var(--pad-left); }
 }

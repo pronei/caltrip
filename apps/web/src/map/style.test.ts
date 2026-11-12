@@ -28,6 +28,17 @@ describe("map style", () => {
       for (const id of ["roads", "water-lines"]) expect(style.layers.find((l) => l.id === id)?.minzoom).toBe(11);
     });
 
+    it(`dashes bus corridors and shared-track rail at 2.5 px; light rail stays solid (${theme})`, () => {
+      const dashedLayer = style.layers.find((l) => l.id === "connections-dashed") as { paint: Record<string, unknown>; filter: unknown };
+      expect(dashedLayer.paint["line-width"]).toBe(2.5);
+      expect(dashedLayer.paint["line-dasharray"]).toBeDefined();
+      expect(JSON.stringify(style.layers.find((l) => l.id === "connections")!)).toContain('"!"');
+    });
+
+    it(`names stations only where they are \`named\` (the Line tier's short list) (${theme})`, () => {
+      expect(JSON.stringify((style.layers.find((l) => l.id === "station-labels") as { filter?: unknown }).filter)).toContain("named");
+    });
+
     it(`uses no colour outside tokens.json and the four agency colours (${theme})`, () => {
       const allowed = new Set([...Object.values(palette(theme)), ...Object.values(AGENCY_COLORS)].map((c) => c.toLowerCase()));
       const colours = JSON.stringify(style.layers).match(/#[0-9a-fA-F]{6}\b/g) ?? [];

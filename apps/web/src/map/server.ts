@@ -51,6 +51,9 @@ export function firstPaint(stationId?: string): MapFirstPaint {
 /** Connecting services with next departures, where the fixture scenario has them (San Jose Diridon; illustrative). */
 export const fixtureConnections: Record<string, Connection[]> = fx.connections;
 
+/** Seconds since the fixture's real-time layer last updated, at the scenario's moment (illustrative). */
+export const LIVE_AGE_SECONDS = fx.LIVE_AGE_SECONDS;
+
 /** The rider's saved trip starts here: the Area and Station tiers open on it when no station is named. */
 export const HOME_STATION = fx.SAVED_TRIP.from;
 

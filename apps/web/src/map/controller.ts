@@ -75,6 +75,9 @@ function stylesheet(href: string): Promise<void> {
 }
 
 const SNAP_COOLDOWN_MS = 650;
+/** At the Line tier only the Express stops and the South County stations a rider looks for are named (issue #24). */
+const LINE_NAMES = new Set(["tamien", "blossom-hill", "morgan-hill", "gilroy"]);
+const namedAt = (tier: MapView["tier"], s: { id: string; express: boolean }) => tier !== "line" || s.express || LINE_NAMES.has(s.id);
 /** How far the Area tier may be dragged from its station before it settles back. */
 const AREA_LEASH_METRES = 4500;
 
@@ -355,7 +358,7 @@ export class LiveMapController {
         const isFocused = s.id === focused;
         return {
           type: "Feature" as const,
-          properties: { id: s.id, name: s.name, express: s.express, focused: isFocused, rank: isFocused ? 0 : s.express ? 1 : 2, anchor },
+          properties: { id: s.id, name: s.name, express: s.express, focused: isFocused, named: namedAt(this.view.tier, s), rank: isFocused ? 0 : s.express ? 1 : 2, anchor },
           geometry: { type: "Point" as const, coordinates: s.at },
         };
       }),
@@ -519,7 +522,7 @@ export class LiveMapController {
     const focused = this.view.tier === "line" ? null : this.view.stationId;
     return this.o.corridor.stations.flatMap((s) => {
       const place = this.labelPlace.get(s.id);
-      if (!place) return [];
+      if (!place || !namedAt(this.view.tier, s)) return [];
       const size = (s.id === focused ? 13 : 11) + 2 * t;
       const ems = s.name.length * 0.56;
       const lines = ems > 9 ? 2 : 1;

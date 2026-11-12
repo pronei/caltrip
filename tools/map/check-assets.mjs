@@ -43,7 +43,15 @@ expect(corridor.line.length > 100, "corridor.json has too few line points");
 const connections = json(join(MAP_DATA, "connections.json"));
 for (const s of corridor.stations) {
   expect(Array.isArray(connections.stations[s.id]), `connections.json has no entry for ${s.id}`);
-  expect(existsSync(join(PUBLIC_MAP, "connections", `${s.id}.json`)), `public/map/connections/${s.id}.json is missing`);
+  const file = join(PUBLIC_MAP, "connections", `${s.id}.json`);
+  expect(existsSync(file), `public/map/connections/${s.id}.json is missing`);
+  if (!existsSync(file)) continue;
+  // The Area tier's corridors (lib/area.mjs): at most two bus corridors, dashed, each with its stop.
+  const features = json(file).features;
+  const buses = features.filter((f) => f.properties.kind === "bus" && f.geometry.type !== "Point");
+  expect(buses.length <= 2, `${s.id}: ${buses.length} bus corridors drawn, at most 2`);
+  expect(buses.every((f) => f.properties.dashed), `${s.id}: a bus corridor is not dashed`);
+  expect(features.filter((f) => f.properties.kind === "bus" && f.properties.stop).length === buses.length, `${s.id}: a bus corridor has no stop marker`);
 }
 
 if (problems.length) {

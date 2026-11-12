@@ -3,7 +3,7 @@
 // server from what MapPage.astro builds out of @caltrip/data (sheet, station list, the line as SVG); after hydration
 // it fetches the timetable slice and runs the scenario clock, and MapLibre loads, from here only.
 import type { Connection } from "@caltrip/data";
-import { Compass, PlatformPlan, Provenance, ScaleBar, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
+import { Compass, LiveDot, PlatformPlan, Provenance, ScaleBar, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { LiveMapController, MapView } from "../map/controller";
 import { createCorridor, type Corridor } from "../map/corridor";
@@ -37,6 +37,8 @@ export type LiveMapProps = {
   home: string;
   /** /map/timetable.json: the timetable slice the clock replays. */
   timetableUrl: string;
+  /** How old the real-time layer was at the scenario's moment (the fixture's, illustrative). */
+  liveAgeSeconds: number;
 };
 
 export function mapTitle(tier: Tier, name?: string): string {
@@ -56,7 +58,7 @@ function currentTheme(): Theme {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export default function LiveMap({ tier, stationId, tiles, stations, first, notices, connections, home, timetableUrl }: LiveMapProps) {
+export default function LiveMap({ tier, stationId, tiles, stations, first, notices, connections, home, timetableUrl, liveAgeSeconds }: LiveMapProps) {
   const corridor = useMemo(() => createCorridor(stations), [stations]);
   const [view, setView] = useState<MapView>({ tier, stationId: stationId ?? home, northUp: false });
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
@@ -304,6 +306,8 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
         </a>
         <div className={s.title}>
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
+          {/* The real-time layer never updates in the fixture, so its age grows with the clock and it goes stale. */}
+          <LiveDot className={s.age} ageSeconds={Math.round(liveAgeSeconds + (clock - Date.parse(first.now)) / 1000)} />
           <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
         {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
@@ -320,9 +324,12 @@ export default function LiveMap({ tier, stationId, tiles, stations, first, notic
       {camera && view.tier === "line" ? (
         <Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
       ) : null}
-      <p className={cx(s.floating, s.attribution)}>
-        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
-      </p>
+      {/* The Station tier is a plan, not tiles: no map data to attribute. */}
+      {view.tier !== "station" ? (
+        <p className={cx(s.floating, s.attribution)}>
+          <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        </p>
+      ) : null}
 
       {/* Over the map the sheet is part of the page and never closes (owner decision, 2026-10-29). */}
       <Sheet
