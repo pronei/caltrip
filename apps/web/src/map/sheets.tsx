@@ -1,5 +1,6 @@
 // What the sheet says at each tier: the Line's trains and stations, an Area's connections, a Station's departures.
 // The station lists and links are the accessible route through the map; each tier also lists its trains in words.
+import { ConnectionCard, DepartureRow, Legend, Provenance, type PlatformPlanProps } from "@caltrip/ui";
 import type { MouseEvent, ReactNode } from "react";
 import { connectionsAt, station, stations } from "./data";
 import { departuresAt, minutesUntil } from "./data/board";
@@ -8,11 +9,6 @@ import { chipService, type Connection, type VehiclePosition } from "./data/types
 import { describeTrain, trainsNear } from "./describe";
 import { cx, formatClock, hhmmOf } from "./format";
 import s from "./LiveMap.module.css";
-import { ConnectionCardStub } from "./stubs/ConnectionCardStub";
-import { DepartureRowStub } from "./stubs/DepartureRowStub";
-import { LegendStub } from "./stubs/LegendStub";
-import type { PlatformPlanStubProps } from "./stubs/PlatformPlanStub";
-import { ProvenanceStub } from "./stubs/ProvenanceStub";
 import { tierPath, type Tier } from "./tiers";
 
 type Go = (tier: Tier, stationId?: string) => void;
@@ -70,10 +66,10 @@ export function LineSheet({ positions, go }: { positions: VehiclePosition[]; go:
     <>
       <div className={s.section}>
         <div className={s.keyRow}>
-          <LegendStub items={[{ swatch: "express", label: "Express" }, { swatch: "limited", label: "Limited" }, { swatch: "local", label: "Local" }]} />
+          <Legend items={[{ swatch: "express", label: "Express" }, { swatch: "limited", label: "Limited" }, { swatch: "local", label: "Local" }]} />
           <span className={s.stopKey} aria-hidden="true"><i /> Express stop</span>
         </div>
-        <ProvenanceStub source="illustrative" detail={POSITIONS_NOTE} />
+        <Provenance source="illustrative" detail={POSITIONS_NOTE} />
         <TrainList title="Trains and where they are" positions={positions} />
       </div>
       <nav className={s.section} aria-labelledby="map-stations">
@@ -155,7 +151,7 @@ export function AreaSheet({ stationId, positions, openCard, onToggleCard, go }: 
               const key = `${stationId}-${i}`;
               return (
                 <li key={key}>
-                  <ConnectionCardStub
+                  <ConnectionCard
                     agency={c.abbr}
                     name={c.name}
                     summary={c.summary}
@@ -174,9 +170,9 @@ export function AreaSheet({ stationId, positions, openCard, onToggleCard, go }: 
           <p className={s.empty}>No other transit stops within 350 m of this station.</p>
         )}
         {illustrative ? (
-          <ProvenanceStub source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency's published timetable on 511." />
+          <Provenance source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency's published timetable on 511." />
         ) : (
-          <ProvenanceStub source="schedule" detail="Routes stopping within 350 m, from each agency's timetable on 511. Their departure times are not shown yet." />
+          <Provenance source="schedule" detail="Routes stopping within 350 m, from each agency's timetable on 511. Their departure times are not shown yet." />
         )}
       </section>
     </>
@@ -196,7 +192,7 @@ export function StationSheet({ stationId, clock, go }: { stationId: string; cloc
   const illustrative = rows.some((r) => r.illustrative);
   const row = (d: (typeof rows)[number]) => (
     <li key={d.train}>
-      <DepartureRowStub
+      <DepartureRow
         train={d.train}
         service={chipService(d.service)}
         departs={d.departs}
@@ -220,7 +216,7 @@ export function StationSheet({ stationId, clock, go }: { stationId: string; cloc
       <section className={s.section} aria-labelledby="map-next">
         <h3 id="map-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
         {next.length ? <ul className={s.rows}>{next.map(row)}</ul> : <p className={s.empty}>No more departures in the next hour.</p>}
-        <ProvenanceStub
+        <Provenance
           source={illustrative ? "illustrative" : "schedule"}
           detail={illustrative ? "Times are the published timetable; tracks, delays and boarding status are fixture values." : "Tracks appear for the next hour, from live data."}
         />
@@ -236,7 +232,7 @@ export function StationSheet({ stationId, clock, go }: { stationId: string; cloc
 }
 
 /** The platform plan for a station at a moment: trains standing at it, arriving, or just gone. */
-export function stationPlan(stationId: string, positions: VehiclePosition[]): PlatformPlanStubProps {
+export function stationPlan(stationId: string, positions: VehiclePosition[]): PlatformPlanProps {
   const st = station(stationId);
   const plan = PLANS[stationId];
   const trains = positions.flatMap((p) => {

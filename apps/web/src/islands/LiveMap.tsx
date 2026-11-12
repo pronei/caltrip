@@ -1,7 +1,7 @@
 // The live map island (/map, /map/[station], /map/[station]/platforms): one map that snaps between the Line, Area
 // and Station tiers, with the sheet below it on phones and beside it on wide screens. It renders completely on the
 // server from fixtures (sheet, station list, the line as SVG); MapLibre loads only after hydration, from here.
-import { TrainChip } from "@caltrip/ui";
+import { Compass, PlatformPlan, Provenance, ScaleBar, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { LiveMapController, MapView } from "../map/controller";
 import { station, stations } from "../map/data";
@@ -15,13 +15,9 @@ import s from "../map/LiveMap.module.css";
 import { prefersReducedMotion } from "../map/motion";
 import { AreaSheet, areaHeader, LineSheet, lineHeader, StationSheet, stationHeader, stationPlan } from "../map/sheets";
 import type { Theme } from "../map/style";
-import { CompassStub } from "../map/stubs/CompassStub";
-import { PlatformPlanStub } from "../map/stubs/PlatformPlanStub";
-import { ProvenanceStub } from "../map/stubs/ProvenanceStub";
-import { ScaleBarStub } from "../map/stubs/ScaleBarStub";
-import { SegmentedControlStub } from "../map/stubs/SegmentedControlStub";
-import { SheetStub, type SheetHeight } from "../map/stubs/SheetStub";
 import { parseTierPath, PORTRAIT_BEARING, scaleBar, TIER_LABEL, TIERS, tierPath, type Camera, type Padding, type Tier } from "../map/tiers";
+
+type SheetHeight = "peek" | "half";
 
 export type LiveMapProps = {
   tier: Tier;
@@ -260,9 +256,9 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
       <svg ref={leadersEl} className={s.leaders} aria-hidden="true" />
 
       <div ref={planEl} className={s.plan} aria-hidden={view.tier !== "station" || undefined}>
-        <PlatformPlanStub {...plan} />
+        <PlatformPlan {...plan} />
         <div className={s.planCaption}>
-          <ProvenanceStub source={plan.tracks > 2 ? "illustrative" : "schedule"} detail={plan.tracks > 2 ? "The track layout is a fixture, drawn schematically." : "Schematic: one platform per direction, as the timetable lists them."} />
+          <Provenance source={plan.tracks > 2 ? "illustrative" : "schedule"} detail={plan.tracks > 2 ? "The track layout is a fixture, drawn schematically." : "Schematic: one platform per direction, as the timetable lists them."} />
         </div>
       </div>
 
@@ -276,7 +272,7 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
         </div>
         {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
         <div className={s.zoom} onClickCapture={onTierLink}>
-          <SegmentedControlStub
+          <SegmentedControl
             label="Map zoom"
             active={TIERS.indexOf(view.tier)}
             items={TIERS.map((t) => ({ label: TIER_LABEL[t], href: tierPath(t, sid) }))}
@@ -284,24 +280,25 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
         </div>
       </header>
 
-      {scale ? <ScaleBarStub className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
+      {scale ? <ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
       {camera && view.tier === "line" ? (
-        <CompassStub className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
+        <Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
       ) : null}
       <p className={cx(s.floating, s.attribution)}>
         <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
       </p>
 
-      <SheetStub
-        labelledBy="map-sheet-title"
+      {/* Over the map the sheet is part of the page and never closes (owner decision, 2026-10-29). */}
+      <Sheet
+        open
+        persistent
+        title={header.title}
+        subtitle={header.meta}
         height={sheet}
         onHeightChange={setSheet}
-        header={
-          <div className={s.sheetHead}>
-            <h2 id="map-sheet-title" className={cx(s.sheetTitle, "ct-text-title")}>{header.title}</h2>
-            <p className={cx(s.sheetMeta, "ct-text-small")}>{header.meta}</p>
-          </div>
-        }
+        side="auto"
+        position="absolute"
+        className={s.sheet}
       >
         {view.tier === "line" ? (
           <LineSheet positions={positions} go={go} />
@@ -311,7 +308,7 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
           <StationSheet stationId={sid} clock={clock} go={go} />
         )}
         <p className={cx(s.sheetFoot, "ct-text-small")}>Caltrip is unofficial and not affiliated with Caltrain.</p>
-      </SheetStub>
+      </Sheet>
     </div>
   );
 }

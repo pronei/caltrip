@@ -1,3 +1,0 @@
-.root { margin: 0; font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 400; color: var(--ct-ink-3); }
-.source { font-weight: 600; }
-.illustrative .source { color: var(--ct-sand-ink); background: var(--ct-sand); border-radius: var(--ct-radius-badge); padding: 0 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

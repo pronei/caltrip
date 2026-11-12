@@ -1,7 +1,9 @@
 /* The live map's layout. The frame's insets are the camera padding: the map fits the line inside the frame, chips
    stay inside it, and the first-paint SVG fills it. JS reads the frame's box rather than repeating these numbers. */
 .shell {
-  --sheet-h: max(232px, 36dvh);
+  /* The kit Sheet's peek height; the camera frame and the floating controls sit above it. */
+  --ct-sheet-peek: max(232px, 36dvh);
+  --sheet-h: var(--ct-sheet-peek);
   /* Below the top bar (68px), with room for the name above San Francisco. */
   --pad-top: 92px;
   --pad-right: 16px;
@@ -9,8 +11,9 @@
   --pad-left: 16px;
   position: fixed; inset: 0; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
 }
-.shell[data-sheet="half"] { --sheet-h: 64dvh; }
-.shell[data-sheet="half"] .frame { bottom: calc(max(232px, 36dvh) + 60px); } /* the camera keeps the peek framing */
+.shell[data-sheet="half"] { --sheet-h: 50dvh; } /* the kit's half sheet: 50% of the shell, which fills the viewport */
+.shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 60px); } /* the camera keeps the peek framing */
+.sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
 
 .map { position: absolute; inset: 0; opacity: 0; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
 .mapReady { opacity: 1; }
@@ -69,9 +72,6 @@
 .stationTier .scale, .stationTier .compass { visibility: hidden; }
 
 /* Sheet content. */
-.sheetHead { display: flex; flex-direction: column; gap: 2px; }
-.sheetTitle { margin: 0; }
-.sheetMeta { margin: 0; color: var(--ct-ink-2); }
 .section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
 .section + .section { margin-top: var(--ct-space-4); }
 .sectionTitle { margin: 0; color: var(--ct-ink-3); }
@@ -104,11 +104,11 @@
 .sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
 
 @media (min-width: 900px) {
-  .shell { --pad-top: 104px; --pad-right: calc(392px + 12px + 24px); --pad-bottom: 64px; --pad-left: 24px; --sheet-h: 0px; }
+  .shell { --pad-top: 104px; --pad-right: calc(400px + 24px); --pad-bottom: 64px; --pad-left: 24px; --sheet-h: 0px; }
   .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
   /* The header pill: back, the page's name, and the tier control in one floating surface. */
   .topbar {
-    right: auto; left: 24px; top: 16px; width: min(600px, calc(100vw - 392px - 72px)); padding: 6px;
+    right: auto; left: 24px; top: 16px; width: min(600px, calc(100vw - 400px - 60px)); padding: 6px;
     border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   }
   .back { background: var(--ct-surface-2); box-shadow: none; }
@@ -116,11 +116,11 @@
   .zoom { flex: 1; margin: 0; box-shadow: none; }
   .floating { bottom: 16px; }
   .scale { left: 24px; }
-  .compass { right: calc(392px + 12px + 16px); bottom: 40px; }
-  .attribution { right: calc(392px + 12px + 16px); bottom: 12px; }
+  .compass { right: calc(400px + 16px); bottom: 40px; }
+  .attribution { right: calc(400px + 16px); bottom: 12px; }
   .plan { top: var(--pad-top); right: var(--pad-right); bottom: 24px; left: var(--pad-left); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map, .preview, .chips, .plan, .floating { transition: none; }
+  .map, .preview, .chips, .plan, .floating, .sheet { transition: none; }
 }

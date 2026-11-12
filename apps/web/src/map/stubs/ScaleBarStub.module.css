@@ -1,3 +1,0 @@
-.root { display: inline-flex; align-items: flex-end; gap: 6px; padding: 3px 7px 4px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 82%, transparent); }
-.bar { display: block; height: 5px; border: 1.5px solid var(--ct-ink-2); border-top: 0; }
-.label { font-family: var(--ct-font-sans); font-size: 10px; line-height: 10px; font-weight: 600; color: var(--ct-ink-3); white-space: nowrap; }
