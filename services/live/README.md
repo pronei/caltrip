@@ -61,19 +61,21 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `GET /now/vehicles` | same as JSON |
 | `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; `status: ok | degraded`. Always 200 while the process runs |
 
-Unknown station or train → 404. `/now` before the first poll → 503.
+Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
 ### Events
 
-Every event has an `id:`. Ids are `<process epoch>-<sequence>`, per topic. `EventSource` reconnects with `Last-Event-ID`; clients that can't set it may pass `?lastEventId=`. If the id is still in the topic's ring the stream replays exactly the events missed. Otherwise (too old, another process, garbage) it starts with a `snapshot`. To go from first paint to live without a gap, open the stream with the `X-Last-Event-ID` from `/now`.
+Every event except `heartbeat` and `not-found` has an `id:`. Ids are `<process epoch>-<sequence>`, per topic. `EventSource` reconnects with `Last-Event-ID`; clients that can't set it may pass `?lastEventId=`. If the id is still in the topic's ring the stream replays exactly the events missed. Otherwise (too old, another process, garbage) it starts with a `snapshot`. To go from first paint to live without a gap, open the stream with the `X-Last-Event-ID` from `/now`.
 
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
 | `patch` | header + `departures` / `alerts` / `stops` / `vehicles` as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
 | `freshness` | header only | update `asOf` / `stale` |
+| `heartbeat` | `{"now": "…Z"}`, the service's clock (a replay's virtual one); no `id` | note the stream is alive; line countdowns up with `now` |
+| `not-found` | `{"status": 404, "error": "unknown station atlantis"}`; no `id`, then the stream ends | stop; don't retry |
 
-A `: ping` comment every 15 s keeps idle streams open through proxies.
+A `heartbeat` goes out as soon as the backlog is sent and every 15 s after (`sse.Heartbeat`), on every stream. It keeps idle streams open through proxies (Fly.io's closes connections idle for 60 s), and unlike a comment line EventSource surfaces it, so the browser client (`@caltrip/data/live/browser`) marks its view stale and reopens the stream when nothing at all has arrived for 45 s.
 
 ### Payloads
 

@@ -36,6 +36,9 @@ const (
 type Broker struct {
 	epoch string
 	ring  int
+	// Now is the clock heartbeats report: the replay's virtual clock when
+	// replaying. Set it before serving.
+	Now func() time.Time
 
 	mu     sync.Mutex
 	topics map[string]*topic
@@ -70,6 +73,7 @@ func NewBroker(ring int) *Broker {
 	return &Broker{
 		epoch:   strconv.FormatInt(time.Now().UnixNano(), 36),
 		ring:    ring,
+		Now:     time.Now,
 		topics:  map[string]*topic{},
 		clients: clients, events: events, dropped: dropped,
 	}

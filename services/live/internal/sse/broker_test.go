@@ -172,7 +172,8 @@ func readEvents(t *testing.T, r *bufio.Reader, n int) []sseEvent {
 		line = strings.TrimRight(line, "\n")
 		switch {
 		case line == "":
-			if cur.typ != "" {
+			// Heartbeats come between events whenever the clock says; callers count real events.
+			if cur.typ != "" && cur.typ != EventHeartbeat {
 				out = append(out, cur)
 			}
 			cur = sseEvent{}
@@ -236,6 +237,8 @@ func TestHeartbeat(t *testing.T) {
 	Heartbeat = 20 * time.Millisecond
 	defer func() { Heartbeat = old }()
 	b := NewBroker(8)
+	b.Now = func() time.Time { return time.Date(2026, 10, 29, 0, 49, 55, 0, time.UTC) }
+	pub(b, "t", 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.Serve(w, r, "t") }))
 	defer srv.Close()
 	resp, err := http.Get(srv.URL)
@@ -244,17 +247,60 @@ func TestHeartbeat(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	r := bufio.NewReader(resp.Body)
+	// The snapshot, then a heartbeat at once (the client learns the service's clock), then one every tick.
+	var got []sseEvent
 	deadline := time.After(2 * time.Second)
-	for {
-		lineC := make(chan string, 1)
-		go func() { l, _ := r.ReadString('\n'); lineC <- l }()
+	for len(got) < 3 {
+		evC := make(chan sseEvent, 1)
+		go func() { evC <- readOne(r) }()
 		select {
-		case l := <-lineC:
-			if l == ": ping\n" {
-				return
-			}
+		case ev := <-evC:
+			got = append(got, ev)
 		case <-deadline:
-			t.Fatal("no heartbeat")
+			t.Fatalf("got %+v, want a snapshot and two heartbeats", got)
 		}
+	}
+	if got[0].typ != "snapshot" {
+		t.Errorf("first = %+v", got[0])
+	}
+	for _, ev := range got[1:] {
+		// No id: Last-Event-ID stays on the last real event.
+		if ev.typ != EventHeartbeat || ev.id != "" || ev.data != `{"now":"2026-10-29T00:49:55Z"}` {
+			t.Errorf("heartbeat = %+v", ev)
+		}
+	}
+}
+
+// readOne reads the next event of any type, heartbeats included.
+func readOne(r *bufio.Reader) sseEvent {
+	cur := sseEvent{}
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return cur
+		}
+		line = strings.TrimRight(line, "\n")
+		switch {
+		case line == "" && cur.typ != "":
+			return cur
+		case strings.HasPrefix(line, "id: "):
+			cur.id = line[4:]
+		case strings.HasPrefix(line, "event: "):
+			cur.typ = line[7:]
+		case strings.HasPrefix(line, "data: "):
+			cur.data = line[6:]
+		}
+	}
+}
+
+func TestNotFound(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NotFound(rec, "unknown station atlantis")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
+	ev := readOne(bufio.NewReader(rec.Body))
+	if ev.typ != EventNotFound || ev.id != "" || ev.data != `{"error":"unknown station atlantis","status":404}` {
+		t.Errorf("event = %+v", ev)
 	}
 }

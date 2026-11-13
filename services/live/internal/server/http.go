@@ -12,6 +12,9 @@ import (
 
 // Handler serves:
 //
+// An unknown station or train is a 404 on /now and a one-event stream
+// (`not-found`) on /sse, which EventSource clients can read.
+//
 //	GET /sse/station/{id}   text/event-stream, resumable with Last-Event-ID
 //	GET /sse/trip/{train}   text/event-stream, resumable with Last-Event-ID
 //	GET /now/station/{id}   JSON snapshot for the first paint
@@ -21,34 +24,38 @@ import (
 //	GET /healthz            JSON feed freshness; 200 while the process is up
 func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []string) http.Handler {
 	mux := http.NewServeMux()
-	station := func(w http.ResponseWriter, r *http.Request) (string, bool) {
+	// Each resolver returns the broker topic, or the reason it doesn't exist.
+	type resolver func(*http.Request) (topic, missing string)
+	station := func(r *http.Request) (string, string) {
 		id := r.PathValue("id")
 		if _, ok := s.Station(id); !ok {
-			writeError(w, http.StatusNotFound, "unknown station "+id)
-			return "", false
+			return "", "unknown station " + id
 		}
-		return "station/" + id, true
+		return "station/" + id, ""
 	}
-	trip := func(w http.ResponseWriter, r *http.Request) (string, bool) {
+	trip := func(r *http.Request) (string, string) {
 		n := r.PathValue("train")
 		if _, ok := s.TrainByNumber(n); !ok {
-			writeError(w, http.StatusNotFound, "unknown train "+n)
-			return "", false
+			return "", "unknown train " + n
 		}
-		return "trip/" + n, true
+		return "trip/" + n, ""
 	}
-	vehicles := func(http.ResponseWriter, *http.Request) (string, bool) { return VehiclesTopic, true }
-	stream := func(resolve func(http.ResponseWriter, *http.Request) (string, bool)) http.HandlerFunc {
+	vehicles := func(*http.Request) (string, string) { return VehiclesTopic, "" }
+	stream := func(resolve resolver) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if t, ok := resolve(w, r); ok {
-				b.Serve(w, r, t)
+			t, missing := resolve(r)
+			if missing != "" {
+				sse.NotFound(w, missing)
+				return
 			}
+			b.Serve(w, r, t)
 		}
 	}
-	now := func(resolve func(http.ResponseWriter, *http.Request) (string, bool)) http.HandlerFunc {
+	now := func(resolve resolver) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			t, ok := resolve(w, r)
-			if !ok {
+			t, missing := resolve(r)
+			if missing != "" {
+				writeError(w, http.StatusNotFound, missing)
 				return
 			}
 			ev, ok := b.Snapshot(t)

@@ -7,12 +7,18 @@
  *   const state = useSyncExternalStore(live.listen, live.getSnapshot);
  *
  * Reconnects resume with Last-Event-ID, so a dropped connection gets exactly
- * the events it missed. Until the service has answered (or when it can't be
- * reached at all) the state is the fixture scenario, labelled `source:
- * "fixture"` and stale. Once the service has answered, a lost connection keeps
- * its last view and marks it stale; it never falls back to the fixture.
+ * the events it missed. Once the service has answered, a lost connection keeps
+ * its last view and marks it stale. The service sends a `heartbeat` every 15 s;
+ * when nothing at all has arrived for 45 s (a hung process behind an open
+ * connection) the view is marked stale and the stream reopened. A topic the
+ * service says doesn't exist (`not-found`) is given up on, not retried.
+ *
+ * Until the service has answered (or when it can't be reached) there is no
+ * view, unless `fallback` supplies one: `fallback: fixtureView` shows the
+ * fixture scenario, labelled `source: "fixture"` and stale. The default is
+ * none, so a production page never shows illustrative values by accident and
+ * the scenario stays out of its bundle.
  */
-import { fixtureView } from "./fallback.ts";
 import {
   applyFreshness,
   applyPatch,
@@ -36,10 +42,11 @@ export const DEFAULT_LIVE_URL = "http://localhost:8787";
  * - `connecting`: nothing heard yet.
  * - `live`: following the service.
  * - `reconnecting`: had the service, lost it; `view` is the last one, `stale` is true.
- * - `fallback`: the service hasn't answered; `view` is the fixture scenario (or null if it has nothing for this topic).
+ * - `fallback`: the service hasn't answered; `view` is the `fallback` option's (null by default).
+ * - `not-found`: the service says the topic doesn't exist; no more retries.
  * - `closed`: `close()` was called.
  */
-export type LiveStatus = "connecting" | "live" | "reconnecting" | "fallback" | "closed";
+export type LiveStatus = "connecting" | "live" | "reconnecting" | "fallback" | "not-found" | "closed";
 
 export interface LiveState<V extends LiveView = LiveView> {
   status: LiveStatus;
@@ -51,6 +58,12 @@ export interface LiveState<V extends LiveView = LiveView> {
   source: V["source"] | null;
   /** The id of the last event applied; reconnects resume from it. */
   lastEventId: string | null;
+  /**
+   * The service's clock minus this device's, in ms, from its last heartbeat; `null` before one arrived. A replay
+   * runs on a virtual clock (a recorded evening), so a page lines its countdowns up with it; with 511 it is the
+   * device's clock error.
+   */
+  clockOffsetMs: number | null;
 }
 
 export interface LiveSubscription<V extends LiveView = LiveView> {
@@ -79,8 +92,12 @@ export interface SubscribeOptions<V extends LiveView = LiveView> {
   EventSource?: EventSourceCtor | null;
   /** Show the fallback if no snapshot arrives within this long. Default 3000 ms. */
   fallbackAfterMs?: number;
-  /** The view to show when the service can't be reached. Default: the fixture scenario. `false` for none. */
+  /** The view to show when the service can't be reached: `fixtureView` for the fixture scenario. Default none. */
   fallback?: false | ((topic: ResolvedTopic) => LiveView | undefined);
+  /** Mark the view stale and reopen the stream when nothing (not even a heartbeat) arrives for this long. Default 45 000 ms. */
+  silenceMs?: number;
+  /** For the probe after the browser gives up on a stream (was it a 404?). Defaults to `globalThis.fetch`. */
+  fetch?: typeof fetch;
   /** A first-paint view from `fetchNow` and its id, to go live without a gap. */
   initial?: { view: V; lastEventId: string };
   /** Delay before reopening a stream the browser gave up on (404, network), doubling to 60 s. Default 3000 ms. */
@@ -96,18 +113,22 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
   const t = resolveTopic(topic);
   const base = (options.baseUrl ?? DEFAULT_LIVE_URL).replace(/\/+$/, "");
   const ES = options.EventSource === undefined ? (globalThis as { EventSource?: EventSourceCtor }).EventSource : options.EventSource;
-  const fallback = options.fallback === false ? () => undefined : (options.fallback ?? fixtureView);
+  const fallback = options.fallback || (() => undefined);
   const fallbackAfter = options.fallbackAfterMs ?? 3000;
   const reconnectBase = options.reconnectMs ?? 3000;
+  const silence = options.silenceMs ?? 45_000;
+  const probe = options.fetch ?? (globalThis as { fetch?: typeof fetch }).fetch;
 
   const listeners = new Set<() => void>();
   // The last view the service sent (patches apply to this), and its event id.
   let served: LiveView | null = options.initial?.view ?? null;
   let lastEventId: string | null = options.initial?.lastEventId ?? null;
-  let state: LiveState = served ? stateOf("live", served) : { status: "connecting", view: null, asOf: null, stale: true, source: null, lastEventId };
+  let clockOffsetMs: number | null = null;
+  let state: LiveState = served ? stateOf("live", served) : { status: "connecting", view: null, asOf: null, stale: true, source: null, lastEventId, clockOffsetMs };
   let es: EventSourceLike | null = null;
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let silenceTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectDelay = reconnectBase;
   let closed = false;
 
@@ -119,6 +140,7 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
       stale: view ? view.stale || status !== "live" : true,
       source: view?.source ?? null,
       lastEventId,
+      clockOffsetMs,
     };
   }
   function set(next: LiveState) {
@@ -140,6 +162,29 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(open, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 2, 60_000);
+  }
+
+  /** Something arrived: the stream is alive. Restart the watch for a silent one. */
+  function heard(source: EventSourceLike) {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => {
+      if (es !== source) return;
+      // Open but silent past three heartbeats: the service (or a proxy) is hung. Say so, and start a new stream.
+      source.close();
+      es = null;
+      lost();
+      open();
+    }, silence);
+  }
+
+  /** The service says the topic doesn't exist: stop. A fallback view, if any, stays. */
+  function gone() {
+    clearTimeout(fallbackTimer);
+    clearTimeout(reconnectTimer);
+    clearTimeout(silenceTimer);
+    es?.close();
+    es = null;
+    if (!closed) set({ ...stateOf("not-found", served ?? fallback(t) ?? null), stale: true });
   }
 
   function open() {
@@ -170,24 +215,48 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
       if (ev.lastEventId) lastEventId = ev.lastEventId;
       reconnectDelay = reconnectBase;
       clearTimeout(fallbackTimer);
+      heard(source);
       set(stateOf("live", served));
     };
     source.addEventListener("snapshot", handle("snapshot"));
     source.addEventListener("patch", handle("patch"));
     source.addEventListener("freshness", handle("freshness"));
+    // No id and no view change: the stream is alive, and here is the service's clock.
+    source.addEventListener("heartbeat", (ev) => {
+      if (es !== source) return;
+      heard(source);
+      try {
+        const now = Date.parse((JSON.parse(ev.data) as { now?: string }).now ?? "");
+        if (Number.isFinite(now)) clockOffsetMs = now - Date.now();
+      } catch {
+        /* a heartbeat without a clock still counts */
+      }
+      if (served && state.status !== "live") set(stateOf("live", served));
+      else if (state.clockOffsetMs !== clockOffsetMs) set({ ...state, clockOffsetMs });
+    });
+    source.addEventListener("not-found", () => {
+      if (es === source) gone();
+    });
     // A resumed stream with nothing missed sends no event; being open is enough to be live again.
     source.onopen = () => {
-      if (es !== source || !served) return;
-      if (state.status !== "live") set(stateOf("live", served));
+      if (es !== source) return;
+      heard(source);
+      if (served && state.status !== "live") set(stateOf("live", served));
     };
     source.onerror = () => {
       if (es !== source) return;
       lost();
-      // CONNECTING: the browser retries by itself, sending Last-Event-ID. CLOSED: it gave up; we retry.
+      // CONNECTING: the browser retries by itself, sending Last-Event-ID. CLOSED: it gave up; we retry, unless the
+      // service answers the same path with a 404 (an older service, or a proxy, that couldn't send `not-found`).
       if (source.readyState === CLOSED) {
+        clearTimeout(silenceTimer);
         source.close();
         es = null;
-        retry();
+        if (!probe) return retry();
+        probe(`${base}/now/${topicPath(t)}`, { headers: { accept: "application/json" } }).then(
+          (res) => (closed ? undefined : res.status === 404 ? gone() : retry()),
+          () => (closed ? undefined : retry()),
+        );
       }
     };
   }
@@ -207,6 +276,7 @@ export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSub
       closed = true;
       clearTimeout(fallbackTimer);
       clearTimeout(reconnectTimer);
+      clearTimeout(silenceTimer);
       es?.close();
       es = null;
       set({ ...state, status: "closed", stale: true });

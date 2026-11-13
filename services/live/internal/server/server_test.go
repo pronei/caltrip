@@ -149,7 +149,7 @@ func TestRoutes(t *testing.T) {
 		"/now/vehicles":          200,
 		"/now/station/atlantis":  404,
 		"/now/trip/9999":         404,
-		"/sse/station/atlantis":  404,
+		"/sse/station/atlantis":  200, // a not-found event EventSource can read
 		"/healthz":               200,
 	} {
 		resp := getJSON(t, srv.URL+path, nil)
@@ -169,6 +169,17 @@ func TestRoutes(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
 		t.Errorf("preflight: %d %v", resp.StatusCode, resp.Header)
 	}
+	// An unknown topic's stream says so in an event, and ends.
+	sresp, err := http.Get(srv.URL + "/sse/trip/9999")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(sresp.Body)
+	sresp.Body.Close()
+	if !strings.HasPrefix(string(body), "event: not-found\ndata: ") || !strings.Contains(string(body), `"status":404`) {
+		t.Errorf("/sse/trip/9999 = %q", body)
+	}
+
 	req.Header.Set("Origin", "https://elsewhere.example")
 	req.Method = http.MethodGet
 	req.URL.Path = "/healthz"
@@ -203,7 +214,10 @@ func TestNowThenStream(t *testing.T) {
 	defer sresp.Body.Close()
 	r := bufio.NewReader(sresp.Body)
 	var typ, data string
-	for typ == "" || data == "" {
+	for typ == "" || data == "" || typ == sse.EventHeartbeat {
+		if typ == sse.EventHeartbeat && data != "" {
+			typ, data = "", ""
+		}
 		line, err := r.ReadString('\n')
 		if err != nil {
 			t.Fatal(err)
@@ -322,7 +336,10 @@ func TestVehiclesStream(t *testing.T) {
 	}
 	r := bufio.NewReader(sresp.Body)
 	next := func() (typ, data string) {
-		for typ == "" || data == "" {
+		for typ == "" || data == "" || typ == sse.EventHeartbeat {
+			if typ == sse.EventHeartbeat && data != "" {
+				typ, data = "", ""
+			}
 			line, err := r.ReadString('\n')
 			if err != nil {
 				t.Fatal(err)

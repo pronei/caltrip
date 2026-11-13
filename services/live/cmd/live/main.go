@@ -74,6 +74,7 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		opts.Source, opts.Now = rp, rp.Now
+		broker.Now = rp.Now // heartbeats carry the replay's clock
 		interval = envDuration("POLL_INTERVAL", 15*time.Second)
 		log.Info("replaying recorded feeds; values are labelled illustrative", "dir", dir, "frames", rp.Frames(), "virtualNow", rp.Now())
 	} else {

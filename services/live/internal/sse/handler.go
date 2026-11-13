@@ -2,6 +2,7 @@ package sse
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -11,9 +12,19 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// Heartbeat is how often an idle stream gets a comment line, so proxies and
-// load balancers keep it open.
+// Heartbeat is how often every stream gets a `heartbeat` event, so proxies
+// keep it open (Fly.io's closes connections idle for 60 s) and the client can
+// tell a quiet stream from a hung one: it marks its view stale when nothing
+// at all has arrived for 45 s. A comment line would keep the proxy happy, but
+// EventSource never surfaces comments, so the client couldn't see it.
 var Heartbeat = 15 * time.Second
+
+// Heartbeat and not-found events carry no id, so a client's Last-Event-ID
+// stays on the last real event and resuming skips nothing.
+const (
+	EventHeartbeat = "heartbeat"
+	EventNotFound  = "not-found"
+)
 
 // RetryMs is the reconnect delay the client is told to use.
 const RetryMs = 3000
@@ -55,13 +66,20 @@ func (b *Broker) Serve(w http.ResponseWriter, r *http.Request, name string) {
 		return flush()
 	}
 
+	// The service's clock, so a client can line its countdowns up with a
+	// replay's virtual time (and see that the stream is alive).
+	heartbeat := func() error {
+		fmt.Fprintf(bw, "event: %s\ndata: {\"now\":%q}\n\n", EventHeartbeat, b.Now().UTC().Format(time.RFC3339))
+		return flush()
+	}
+
 	fmt.Fprintf(bw, "retry: %d\n\n", RetryMs)
 	for _, ev := range backlog {
 		if err := send(ev); err != nil {
 			return
 		}
 	}
-	if err := flush(); err != nil {
+	if err := heartbeat(); err != nil {
 		return
 	}
 
@@ -79,10 +97,22 @@ func (b *Broker) Serve(w http.ResponseWriter, r *http.Request, name string) {
 				return
 			}
 		case <-tick.C:
-			fmt.Fprint(bw, ": ping\n\n")
-			if err := flush(); err != nil {
+			if err := heartbeat(); err != nil {
 				return
 			}
 		}
 	}
+}
+
+// NotFound answers a stream for a topic that doesn't exist. EventSource can't
+// read the status of a failed response, so the answer is a 200 stream with
+// one `not-found` event, and the client stops retrying. Other clients see the
+// same event; /now/... still answers 404.
+func NotFound(w http.ResponseWriter, msg string) {
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	data, _ := json.Marshal(map[string]any{"status": http.StatusNotFound, "error": msg})
+	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", EventNotFound, data)
 }
