@@ -8,5 +8,7 @@
 .root:hover { background: var(--ct-surface-2); }
 .root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .needle { display: inline-flex; transform: rotate(var(--ct-compass)); transition: transform var(--ct-dur-doors) var(--ct-ease-doors); }
-.needle :global(svg) { fill: var(--ct-signal); stroke: var(--ct-signal); }
+.needle svg { display: block; }
+.north { fill: var(--ct-signal); }
+.south { fill: var(--ct-surface); stroke: var(--ct-ink-3); stroke-width: 1.5; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .needle { transition: none; } }
