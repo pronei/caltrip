@@ -1,0 +1,99 @@
+name: deploy-live
+# services/live on Fly.io: app caltrip-live, one Machine in sjc (services/live/fly.toml, docs/adr/0001-live-hosting.md).
+# Pushes to main that touch the service or the generated schedule deploy it; pull requests that touch them validate
+# fly.toml against the platform. Needs the repository secret FLY_API_TOKEN; without it (forks, or before the owner
+# sets it) the job skips with a notice. The 511 key is a Fly secret (fly secrets set), never in the repo or here.
+# Setup: README.md › Deploy.
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/live/**
+      - packages/data/generated/caltrain.json
+      - .github/workflows/deploy-live.yml
+  pull_request:
+    paths:
+      - services/live/**
+      - packages/data/generated/caltrain.json
+      - .github/workflows/deploy-live.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel one halfway; a newer PR validation replaces an older one.
+concurrency:
+  group: deploy-live-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLY_APP: caltrip-live
+  FLYCTL_VERSION: 0.5.10
+  LIVE_URL: https://caltrip-live.fly.dev
+
+jobs:
+  fly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide whether to validate and deploy
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.FLY_API_TOKEN != '' }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice title=Fly.io skipped::Pull request from a fork ($HEAD_REPO); forks get no FLY_API_TOKEN."
+            echo "fly=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice title=Fly.io skipped::FLY_API_TOKEN is not set. See README.md › Deploy › Live service."
+            echo "fly=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fly=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+        if: steps.gate.outputs.fly == 'true'
+        with:
+          version: ${{ env.FLYCTL_VERSION }}
+
+      - name: Validate fly.toml against the platform
+        if: steps.gate.outputs.fly == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl config validate --strict --config services/live/fly.toml --app "$FLY_APP"
+
+      # From the repo root: the image bakes in packages/data/generated/caltrain.json. --ha=false keeps one Machine,
+      # so exactly one poller spends the 511 quota; the default rolling strategy replaces it in place (never two at once).
+      - name: Deploy
+        if: steps.gate.outputs.fly == 'true' && steps.gate.outputs.deploy == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl deploy . --config services/live/fly.toml --dockerfile services/live/Dockerfile --app "$FLY_APP" \
+            --remote-only --ha=false --wait-timeout 5m0s
+
+      - name: Exactly one Machine
+        if: steps.gate.outputs.fly == 'true' && steps.gate.outputs.deploy == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          count=$(flyctl machines list --app "$FLY_APP" --json | jq length)
+          echo "Machines: $count" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" != "1" ]; then
+            echo "::error title=More than one Machine::$FLY_APP has $count Machines; two pollers break 511's quota. Run: fly scale count 1 --app $FLY_APP"
+            exit 1
+          fi
+
+      # Through Fly's proxy: health, then a stream held past the 60 s idle timeout, its heartbeats arriving as sent.
+      - name: Smoke test through Fly's proxy
+        if: steps.gate.outputs.fly == 'true' && steps.gate.outputs.deploy == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do curl -fsS --max-time 10 "$LIVE_URL/healthz" > /dev/null && break; sleep 10; done
+          services/live/scripts/sse-smoke.sh "$LIVE_URL" 75 | tee -a "$GITHUB_STEP_SUMMARY"

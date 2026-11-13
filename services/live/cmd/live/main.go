@@ -51,6 +51,10 @@ func run(log *slog.Logger) error {
 
 	key := os.Getenv("TRANSIT_511_API_KEY")
 	replay := key == "" || os.Getenv("LIVE_REPLAY") == "1"
+	// Production (fly.toml) sets this: recorded polls are illustrative, so a missing key is an error there, not a replay.
+	if replay && os.Getenv("REQUIRE_511_KEY") == "1" {
+		return errors.New("REQUIRE_511_KEY=1 but TRANSIT_511_API_KEY is not set (or LIVE_REPLAY=1): refusing to serve a replay; set the key with fly secrets set")
+	}
 
 	schedPath, err := schedulePath()
 	if err != nil {

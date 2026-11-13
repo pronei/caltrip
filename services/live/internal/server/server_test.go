@@ -169,6 +169,21 @@ func TestRoutes(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
 		t.Errorf("preflight: %d %v", resp.StatusCode, resp.Header)
 	}
+	// Pages previews: a wildcard origin allows subdomains of it, and nothing else.
+	for origin, ok := range map[string]bool{
+		"https://caltrip.pages.dev":                    true,
+		"https://1a2b3c4d.caltrip.pages.dev":           true,
+		"https://thread-live-in-app.caltrip.pages.dev": true,
+		"http://1a2b3c4d.caltrip.pages.dev":            false,
+		"https://evilcaltrip.pages.dev":                false,
+		"https://caltrip.pages.dev.evil.example":       false,
+		"https://x.caltrip.pages.dev:8443":             false,
+	} {
+		if got := originAllowed([]string{"https://caltrip.pages.dev", "https://*.caltrip.pages.dev"}, origin); got != ok {
+			t.Errorf("origin %s allowed = %v, want %v", origin, got, ok)
+		}
+	}
+
 	// An unknown topic's stream says so in an event, and ends.
 	sresp, err := http.Get(srv.URL + "/sse/trip/9999")
 	if err != nil {

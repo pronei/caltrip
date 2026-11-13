@@ -41,7 +41,19 @@ Without the two secrets, the workflow still builds, lists what it would upload i
 
 Without `PMTILES_URL`, `/map` points at the committed `/map/dev.pmtiles`. Pages answers range requests with a full `200`, which the PMTiles client rejects, so the deployed map has no basemap until step 5 is done.
 
-The live service (`services/live`) isn't deployed yet. Where it should run is open in [docs/adr/0001-live-hosting.md](docs/adr/0001-live-hosting.md).
+### Live service (Fly.io)
+
+`services/live` runs on Fly.io as the app `caltrip-live`: one Machine in `sjc`, always on, restarted if it exits, with a health check on `/healthz` ([ADR 0001](docs/adr/0001-live-hosting.md), [`services/live/fly.toml`](services/live/fly.toml)). Exactly one Machine may run, because two pollers would spend 511's 60 requests an hour twice. `.github/workflows/deploy-live.yml` deploys it on every push to `main` that touches `services/live/**` or `packages/data/generated/caltrain.json` (the image bakes in the schedule), then checks there is one Machine and that an SSE stream stays open past Fly's 60 s proxy idle timeout with heartbeats arriving as sent. Pull requests that touch those paths run `flyctl config validate --strict` only. Without `FLY_API_TOKEN` the workflow skips with a notice. It can also be run by hand from the Actions tab.
+
+What the owner sets up, once:
+
+1. **Fly.io → create the app** `caltrip-live` (`fly apps create caltrip-live`), with no Machine yet.
+2. **The 511 key as a Fly secret:** `fly secrets set TRANSIT_511_API_KEY=… --app caltrip-live --stage`. It applies on the next deploy and never goes in the repo or GitHub. In production the service refuses to start without it (`REQUIRE_511_KEY=1` in `fly.toml`) rather than serve the recorded replay.
+3. **A deploy token:** `fly tokens create deploy --app caltrip-live`, stored as the repository secret **`FLY_API_TOKEN`** (GitHub → Settings → Secrets and variables → Actions).
+4. **Merge to `main`.** The first deploy creates the Machine (`--ha=false`, so one). Check `https://caltrip-live.fly.dev/healthz`: `"source": "511"` and each feed's `ageSeconds`.
+5. **Point the web app at it:** add the repository **variable** (not a secret) **`PUBLIC_LIVE_URL`** = `https://caltrip-live.fly.dev`, then re-run the latest `deploy` workflow on `main`. The web build bakes the URL into the pages. Until it is set, every page shows the published schedule only, labelled as such.
+
+`ALLOWED_ORIGINS` in `fly.toml` lets `https://caltrip.pages.dev` and every preview (`https://*.caltrip.pages.dev`) read the streams; add a custom domain there if the site gets one. Steps 1 to 3 were done on 2026-11-12/13.
 
 ## Design system
 

@@ -91,7 +91,8 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 }
 
 // cors allows the web app (another origin in dev and production) to read the
-// API. The data is public; "*" is the default.
+// API. The data is public; "*" is the default. An entry "https://*.example.dev"
+// allows every subdomain of example.dev over https (Pages previews).
 func cors(next http.Handler, origins []string) http.Handler {
 	anyOrigin := len(origins) == 0 || slices.Contains(origins, "*")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +100,7 @@ func cors(next http.Handler, origins []string) http.Handler {
 			switch {
 			case anyOrigin:
 				w.Header().Set("Access-Control-Allow-Origin", "*")
-			case slices.Contains(origins, strings.TrimRight(o, "/")):
+			case originAllowed(origins, strings.TrimRight(o, "/")):
 				w.Header().Set("Access-Control-Allow-Origin", o)
 				w.Header().Add("Vary", "Origin")
 			}
@@ -114,4 +115,21 @@ func cors(next http.Handler, origins []string) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func originAllowed(allowed []string, origin string) bool {
+	for _, a := range allowed {
+		a = strings.TrimRight(strings.TrimSpace(a), "/")
+		if a == origin {
+			return true
+		}
+		// "https://*.caltrip.pages.dev": one or more labels in front of the suffix, same scheme.
+		if scheme, rest, ok := strings.Cut(a, "://*."); ok {
+			host, found := strings.CutPrefix(origin, scheme+"://")
+			if found && strings.HasSuffix(host, "."+rest) && len(host) > len(rest)+1 && !strings.ContainsAny(host, "/:@") {
+				return true
+			}
+		}
+	}
+	return false
 }
