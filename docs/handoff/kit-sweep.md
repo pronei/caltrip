@@ -13,7 +13,7 @@
 - The canvas board (LiveMapLine) was not compared. The artifact stays on Cloudflare's bot check from the devbox, so the issue's fallback (a two-tone needle with the north half in `signal`) was built instead.
 
 ## Known bugs and rough edges
-- The `/map` pages are 2 B gzip larger than on `main`. Their shared kit chunk is now named `Icon.*.js` instead of `src.*.js`, so each import path is one character longer. The code inside the chunk is the same.
+- The `/map` pages and `/plan/` are 2 B gzip larger than on `main`. Their shared kit chunk is now named `Icon.*.js` instead of `src.*.js`, so each import path is one character longer. The code inside the chunk is the same.
 
 ## Noticed outside scope
 - #83: the site header paints over the full-screen map on `main` (since #81) and catches clicks on the map's top bar and the Compass at 1440.
