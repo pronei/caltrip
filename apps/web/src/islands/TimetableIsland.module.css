@@ -1,9 +1,11 @@
 .root { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-2); padding-top: var(--ct-space-2); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-2); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-2); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2); }
+.status { margin: 0; font-size: 14px; color: var(--ct-ink-2); }
 .saved { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ct-ink-2); }
 .saved :global(svg) { color: var(--ct-good); }
 /* Fastest only hides Local rows, with or without script. */
 .root:has(.fastest input:checked) tr[data-service="local"] { display: none; }
 .root :global([role="tabpanel"][hidden]) { display: none; }
-@media print { .bar, .actions { display: none; } }
+@media print { .bar, .actions, .root > form { display: none; } }

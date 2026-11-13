@@ -31,3 +31,5 @@
 .alsoList li + li { border-top: 1px solid var(--ct-hairline); }
 .provenance { margin-top: var(--ct-space-1); }
 @media (prefers-reduced-motion: reduce) { .reverse { transition: none; } }
+a.reverse { text-decoration: none; }
+.notice { padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 15px; line-height: 21px; font-weight: 700; }

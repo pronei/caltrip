@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { SearchStub } from "../stubs/SearchStub";
+import { Search } from "@caltrip/ui";
 import s from "./StationSearchIsland.module.css";
 
 type Props = { stations: { id: string; name: string; zone: number }[] };
 
-/** Station finder: filters the list as you type; the list is plain links, so it works without script. */
+/** Station finder: filters the list as you type; the list is plain links and the form GETs ?q=, so it works without script. */
 export default function StationSearchIsland({ stations }: Props) {
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function StationSearchIsland({ stations }: Props) {
   return (
     <div className={s.root}>
       <div id="station-search">
-        <SearchStub label="Find a station" value={q} onChange={setQ} onSubmit={() => {
+        <Search label="Find a station" placeholder="Station name" value={q} onChange={setQ} action="/stations" name="q" onSubmit={() => {
           if (shown.length === 1) location.href = `/stations/${shown[0].id}`;
         }} />
       </div>

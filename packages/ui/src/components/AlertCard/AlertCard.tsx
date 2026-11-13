@@ -7,6 +7,8 @@ export type AlertCardProps = {
   severity: AlertSeverity;
   title: string;
   body: string;
+  /** When it applies, as a short dated line under the title: "Through Dec 31, 2026", "Starts Jan 1, 2027". */
+  when?: string;
   /** What it means for this rider: "Your fare goes from $8.50 to $9.00 on Jan 1". */
   impact?: string;
   /** The alert touches one of the rider's saved trips: adds "Your route" and sorts first. */
@@ -21,7 +23,7 @@ export type AlertCardProps = {
 const WORD: Record<AlertSeverity, string> = { minor: "Minor delay", major: "Major disruption", planned: "Planned change", info: "Information" };
 
 /** One service alert: a status mark with its severity in words, a title, the body and what it means for the rider. */
-export function AlertCard({ severity, title, body, impact, affectsYou = false, href, headingLevel = 3, className }: AlertCardProps) {
+export function AlertCard({ severity, title, when, body, impact, affectsYou = false, href, headingLevel = 3, className }: AlertCardProps) {
   const H = `h${headingLevel}` as "h3";
   const content = (
     <>
@@ -30,6 +32,7 @@ export function AlertCard({ severity, title, body, impact, affectsYou = false, h
         <span>{affectsYou ? <>Your route · </> : null}{WORD[severity]}</span>
       </span>
       <H className={s.title}>{title}</H>
+      {when ? <span className={s.when}>{when}</span> : null}
       <span className={s.body}>{body}</span>
       {impact ? <span className={s.impact}><span className={s.impactLabel}>For you:</span> {impact}</span> : null}
       {href ? <span className={s.chevron}><Icon name="chevron-right" size={20} /></span> : null}

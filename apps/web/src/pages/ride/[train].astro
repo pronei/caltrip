@@ -1,18 +1,20 @@
 ---
 import Base from "../../layouts/Base.astro";
 import RideIsland, { type RideStation } from "../../islands/RideIsland";
-import { ProvenanceStub } from "../../stubs/ProvenanceStub";
+import { Provenance } from "@caltrip/ui";
 import { SAVED_TRIP, STATIONS, nowHHMM, rideTrains, stationName, svc, toMinutes, train as trainOn, trips } from "../../lib/schedule";
 
 export function getStaticPaths() {
-  // Every train a page links to (all southbound), with its stops as published for the scenario's service day.
+  // Every train running on the scenario's service day, with its stops as published that day.
   return rideTrains().map((n) => ({ params: { train: String(n) }, props: { train: trainOn(n)! } }));
 }
 const { train } = Astro.props as { train: NonNullable<ReturnType<typeof trainOn>> };
 const from = train.stops.some((s) => s.stationId === SAVED_TRIP.from) ? SAVED_TRIP.from : train.stops[0].stationId;
 const to = train.stops.some((s) => s.stationId === SAVED_TRIP.to) ? SAVED_TRIP.to : train.stops.at(-1)!.stationId;
 const a = STATIONS.findIndex((s) => s.id === from), b = STATIONS.findIndex((s) => s.id === to);
-const stations: RideStation[] = STATIONS.slice(a, b + 1).map((s) => {
+// In the direction of travel: northbound trains run up the list.
+const span = a <= b ? STATIONS.slice(a, b + 1) : STATIONS.slice(b, a + 1).reverse();
+const stations: RideStation[] = span.map((s) => {
   const stop = train.stops.find((x) => x.stationId === s.id);
   return { id: s.id, name: s.name, time: stop ? stop.arrives ?? stop.departs : undefined };
 });
@@ -26,9 +28,9 @@ const live = trips(from, to).find((d) => d.train === train.number);
       train={String(train.number)} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
       nowMinutes={toMinutes(nowHHMM())} track={live?.track} delayMinutes={live?.delayMinutes}
     />
-    <ProvenanceStub
+    <Provenance
       source="schedule"
-      detail={`Positions are estimated from scheduled times; no live position for this train${live?.provenance === "illustrative" ? ". Track and delay are [ILLUSTRATIVE]" : ""}`}
+      detail={`Positions are estimated from scheduled times; no live position for this train.${live?.provenance === "illustrative" ? " Track and delay are [ILLUSTRATIVE]." : ""}`}
     />
   </div>
 </Base>

@@ -14,7 +14,7 @@ A new workspace package `@caltrip/data` with no React: types, a GTFS loader, a 5
 `Train { number, service: "express" | "limited" | "local" | "weekend" | "south-county", direction: "nb" | "sb", stops: { stationId, departs: HHMM, arrives?: HHMM }[] }`
 `Departure { train, service, departs, arrives?, delayMinutes?, track?, trackChangedFrom?, status: "scheduled" | "boarding" | "departed" | "cancelled", provenance: "schedule" | "live" | "illustrative" }`
 `Alert { id, severity, title, body, affects: { stationIds[], trainNumbers[], routeIds[] }, impact?, startsAt, endsAt?, provenance }`
-`Connection { agency, abbr?, name, kind: "rail" | "lightrail" | "bus", summary, directions: { to, times: HHMM[] }[], fareNote?, href?, provenance }`
+`Connection { agency, abbr?, name, kind: "rail" | "lightrail" | "bus", summary, directions: { to, times: HHMM[] }[], fareNote?, href?, minor?, provenance }` (`minor`: named on the station's one "Also" line instead of a card)
 `VehiclePosition { train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf }`
 
 Every object that reaches a screen carries `provenance`. Components print it through `Provenance`.
@@ -45,7 +45,9 @@ Facts for copy (sourced in the brief): electric service since September 21, 2024
 packages/data/
   src/types.ts
   src/gtfs/parse.ts        # csv → compact JSON
-  src/gtfs/query.ts        # departures(from, to, at), stopsBetween(train, from, to), fare(from, to)
+  src/gtfs/query.ts        # departures(from, to, at), stopsBetween(train, from, to), fare(from, to), and the pair queries below
+  src/gtfs/pair.ts         # nextTrips, lastDeparture, firstDeparture, tripsOn over any schedule-shaped source; no JSON import
+  src/gtfs/origin.ts       # originFile(data, station) → /schedule/<origin>.json; pairSource(file) for the pair queries
   src/live/client.ts       # 511 GTFS-RT + SIRI fetchers (server only; needs TRANSIT_511_API_KEY)
   src/live/browser.ts      # services/live SSE client for islands: subscribe(station | train | "vehicles"), fixture fallback
   src/live/merge.ts        # schedule + trip updates → Departure[] with delays/tracks/status
@@ -54,8 +56,23 @@ packages/data/
   scripts/gtfs.mjs
 ```
 
+## Pair queries: next, last and first trains
+
+`gtfs/pair.ts` answers for two stations over a `PairSource` (calendars and trains with stops). `ScheduleData` fits, and so does an origin file through `pairSource()`. The build and the islands therefore share one implementation, and `Schedule` exposes the same three methods. Each returns `PairTrip { train, service, direction, serviceDate, departs, arrives, stops, departsAt, provenance: "schedule" }`, with times in service-day form ("24:05") and `departsAt` in epoch ms.
+
+- `nextTrips(src, from, to, at, { departedWithin?, limit? })`: trains leaving at or after `at`, across yesterday's, today's and tomorrow's service days.
+- `lastDeparture(src, from, to, at)`: tonight's last train, meaning the last of the service day in effect. That is yesterday's while one of its trains has yet to leave (00:01 after a 24:05 last train), today's once today's first train has left, and between services the last train that left (its `departsAt` is before `at`, so a screen can say when it left).
+- `firstDeparture(src, from, to, at)`: when service resumes, meaning the first train of the next service day starting at or after `at` (4:55 AM on weekdays, 7:55 AM on weekends and on Thanksgiving and Christmas, which run the weekend calendar).
+- `tripsOn(src, from, to, date)`: one service day's trains between the two, in order (the Timetable's Weekend tab).
+
+Service days follow GTFS: calendars add and remove dates (holidays; the modified weekday timetable on Nov 27 and Dec 24), and times count from noon minus 12 h, so wall-clock times stay right on DST days. `test/pair.test.ts` checks the 11:30 PM, 12:45 AM and 4:30 AM states, Saturday, Thanksgiving, Christmas, the day after Thanksgiving, the end of DST on Nov 1, 2026, and that origin files give the same answers as the whole schedule. The feed ends Jan 31, 2027, so the spring DST change isn't in it yet.
+
+## Per-origin schedule files (D3)
+
+`/schedule/<station>.json` is built by `apps/web/src/pages/schedule/[station].json.ts` from `originFile()`, one per station (31). Each holds `{ station, timezone, feed: { version, start, end }, services: { <calendarId>: { days, start, end, added, removed, description, trains: [{ number, service, direction, stops }] } }, fares: { <stationId>: dollars }, provenance: "schedule" }`. `stops` start at the origin and run to the end of the train's trip. Sizes for feed 20260922 (KiB): from 0.7 raw / 0.4 gzip (Stanford, which has no regular trains) up to 142.8 raw / 10.9 gzip (Palo Alto); `docs/handoff/screens-whole.md` lists every file. Past about 30 KiB gzip, split a file by service day.
+
 ## How the web app reads it
 
-`apps/web/src/lib/schedule.ts` is the only door, used in Astro frontmatter at build time: stations, zones, fares, departures and stops from `@caltrip/data/caltrain` (the GTFS), the real-time layer, alerts, connections and facilities from `@caltrip/data/fixtures`, all at the scenario's `NOW`. Islands get plain props and never import the schedule JSON. Components that take `now` also take `timeZone` (`America/Los_Angeles`). `apps/web/test/zones.test.ts` renders every station page and checks its zone against the feed (#33).
+`apps/web/src/lib/schedule.ts` is the only door, used in Astro frontmatter at build time: stations, zones, fares, departures and stops from `@caltrip/data/caltrain` (the GTFS), the real-time layer, alerts, connections and facilities from `@caltrip/data/fixtures`, all at the scenario's `NOW`. Islands get plain props and never import the schedule JSON. For any other pair or moment they lazy-load `apps/web/src/lib/trips.ts` (Plan, Timetable) or `lib/hero.ts` (Now), which fetch `/schedule/<origin>.json` and run the pair queries; `apps/web/test/late-night.test.ts` covers the hero's states. Components that take `now` also take `timeZone` (`America/Los_Angeles`). `apps/web/test/zones.test.ts` renders every station page and checks its zone against the feed (#33).
 
 Tests: vitest; `departures()` against the fixture must return the Now screen's three rows in order with the right provenance.

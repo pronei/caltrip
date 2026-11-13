@@ -10,7 +10,7 @@
     const [q, setQ] = useState("pa");
     const hits = stations.filter((s) => s.toLowerCase().includes(q.toLowerCase()));
     return h(React.Fragment, null,
-      h(Search, { value: "", onChange: () => {} }),
+      h(Search, { value: "", onChange: () => {}, action: "#stations", name: "q", label: "Find a station" }),
       h(Search, { value: q, onChange: setQ, results: q ? h("ul", { style: { margin: 0, padding: 4, listStyle: "none", background: "var(--ct-surface)", borderRadius: 14 } }, hits.map((s) => h("li", { key: s }, h("a", { href: "#" + s, style: link }, s)))) : null })
     );
   }

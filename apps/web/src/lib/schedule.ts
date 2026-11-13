@@ -5,8 +5,8 @@
  *
  * Imports ~350 KB of schedule JSON: use it in Astro frontmatter only and hand islands plain props.
  */
-import { addMinutes, formatTime, fromMinutes, localParts, TIMEZONE, toMinutes, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
-import { caltrain } from "@caltrip/data/caltrain";
+import { addMinutes, formatTime, fromMinutes, localParts, shiftDate, TIMEZONE, toMinutes, tripsOn, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
+import { caltrain, caltrainData } from "@caltrip/data/caltrain";
 import * as fx from "@caltrip/data/fixtures";
 
 export { addMinutes, formatTime, toMinutes };
@@ -47,11 +47,9 @@ export const board = (stationId: string, direction: Direction): Departure[] =>
 export const stationBoard = (stationId: string, direction: Direction): Departure[] =>
   board(stationId, direction).filter((d) => minutesUntil(d.departs) >= -10 && minutesUntil(d.departs) <= 90);
 
-/** Every train a page links to with /ride/N: the saved trip's trains and the southbound station boards. */
+/** Trains with a /ride/N page: every train running on the scenario's service day (islands link to any of them). */
 export function rideTrains(): number[] {
-  const set = new Set(trips(fx.SAVED_TRIP.from, fx.SAVED_TRIP.to).map((d) => d.train));
-  for (const s of caltrain.stations) for (const d of stationBoard(s.id, "sb")) set.add(d.train);
-  return [...set].sort((a, b) => a - b);
+  return [...new Set(caltrain.trainsOn(fx.SERVICE_DATE).map((t) => t.number))].sort((a, b) => a - b);
 }
 
 /** Stops after `from` up to and including `to`, with names and times. */
@@ -59,6 +57,15 @@ export const stopsBetween = (number: number, from: string, to: string) =>
   caltrain.stopsBetween(train(number)!, from, to).map((s) => ({ stationId: s.stationId, name: stationName(s.stationId), time: s.arrives ?? s.departs }));
 
 export const fare = (from: string, to: string) => caltrain.fare(from, to);
+
+/** The weekend day the Timetable shows: the Saturday after the scenario's date. */
+export const WEEKEND_DATE = (() => {
+  let d = fx.SERVICE_DATE;
+  while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 6) d = shiftDate(d, 1);
+  return d;
+})();
+/** A whole weekend day's trains from `from` to `to`, from the schedule. */
+export const weekendTrips = (from: string, to: string) => tripsOn(caltrainData, from, to, WEEKEND_DATE);
 
 /** The trip is in the real-time feed but has no track yet at this station. */
 export const trackPending = (d: Departure, stationId: string): boolean =>
@@ -73,3 +80,18 @@ export function sortedAlerts(saved = fx.SAVED_TRIP) {
 }
 
 export const connectionsAt = (stationId: string) => fx.connections[stationId] ?? [];
+
+/** Alerts about the station itself (not a train, not planned): the notice under a station page's header. */
+export const stationNotices = (stationId: string) =>
+  fx.alerts.filter((a) => a.severity !== "planned" && !a.affects.trainNumbers.length && a.affects.stationIds.includes(stationId));
+
+/** The minor connections as one line: "Amtrak Coast Starlight and Thruway, Greyhound, Monterey-Salinas Transit". */
+export function alsoConnections(list: { agency: string; name: string; href?: string }[]) {
+  const byAgency = new Map<string, { label: string; href?: string }>();
+  for (const c of list) {
+    const prev = byAgency.get(c.agency);
+    if (prev) prev.label += ` and ${c.name.replace(`${c.agency} `, "")}`;
+    else byAgency.set(c.agency, { label: c.name, href: c.href });
+  }
+  return [...byAgency.values()];
+}

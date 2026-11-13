@@ -19,11 +19,13 @@ export type TimetableRow = {
   delayMinutes?: number;
   track?: string | number;
   trackChangedFrom?: string | number;
+  /** The train's own page; the chip becomes a link (never underlined). */
+  href?: string;
 };
 export type TimetableProps = {
   rows: TimetableRow[];
-  /** Splits departed rows from upcoming ones and places the now line. */
-  now: Date;
+  /** Splits departed rows from upcoming ones and places the now line. Leave it out for another day's timetable (no now line, nothing departed). */
+  now?: Date;
   /** IANA zone the clock is read in; defaults to the line's, America/Los_Angeles. */
   timeZone?: string;
   /** Origin and destination station names, used in the caption. */
@@ -38,15 +40,15 @@ export type TimetableProps = {
 
 /** The two-station timetable: a real table with departed rows greyed, a red now line, the next train highlighted and a legend. */
 export function Timetable({ rows, now, timeZone, from, to, caption, showTracks = false, className }: TimetableProps) {
-  const nowMin = minutesSinceMidnight(now, timeZone);
+  const nowMin = now ? minutesSinceMidnight(now, timeZone) : -1;
   const sorted = [...rows].sort((a, b) => minutesOf(a.departs) - minutesOf(b.departs));
-  const nextIndex = sorted.findIndex((r) => minutesOf(r.departs) >= nowMin);
+  const nextIndex = now ? sorted.findIndex((r) => minutesOf(r.departs) >= nowMin) : -2;
   const cols = showTracks ? 5 : 4;
   const nowRow = (
     <tr className={s.nowRow}>
       <td colSpan={cols}>
         <span className={cx(s.nowLine, "ct-motion")} aria-hidden="true" />
-        <span className={s.nowLabel}>{formatClock(toHHMM(now, timeZone))} · now</span>
+        <span className={s.nowLabel}>{now ? formatClock(toHHMM(now, timeZone)) : ""} · now</span>
       </td>
     </tr>
   );
@@ -64,14 +66,16 @@ export function Timetable({ rows, now, timeZone, from, to, caption, showTracks =
       </thead>
       <tbody>
         {sorted.map((r, i) => {
-          const departed = nextIndex === -1 || i < nextIndex;
+          const departed = nextIndex === -1 || (nextIndex >= 0 && i < nextIndex);
           const next = i === nextIndex;
           return (
             <Fragment key={`${r.train}-${r.departs}`}>
               {next ? nowRow : null}
-              <tr className={cx(departed && s.departed, next && s.next)}>
+              <tr className={cx(departed && s.departed, next && s.next)} data-service={r.service}>
                 <th scope="row">
-                  <TrainChip number={r.train} service={r.service} departed={departed} />
+                  {r.href
+                    ? <a className={s.chipLink} href={r.href}><TrainChip number={r.train} service={r.service} departed={departed} /><span className="ct-sr">, train page</span></a>
+                    : <TrainChip number={r.train} service={r.service} departed={departed} />}
                   {next ? <span className="ct-sr">, next train</span> : null}
                 </th>
                 <td>

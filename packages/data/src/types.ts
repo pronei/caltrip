@@ -106,6 +106,8 @@ export interface Connection {
   directions: { to: string; times: HHMM[] }[];
   fareNote?: string;
   href?: string;
+  /** A minor connection: named on the station's one "Also" line instead of getting a card. */
+  minor?: boolean;
   provenance: Provenance;
 }
 

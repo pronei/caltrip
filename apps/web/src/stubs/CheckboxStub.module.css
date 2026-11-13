@@ -1,5 +1,0 @@
-.root { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 var(--ct-space-3); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); font-size: 14px; font-weight: 700; cursor: pointer; box-sizing: border-box; }
-.root:has(:checked) { border-color: var(--ct-ink-3); }
-.root:has(:focus-visible) { outline: 3px solid var(--ct-link); outline-offset: 2px; }
-.input { width: 18px; height: 18px; margin: 0; accent-color: var(--ct-signal); }
-.input:focus-visible { outline: none; }

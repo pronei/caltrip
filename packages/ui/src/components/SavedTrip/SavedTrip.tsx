@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { ServiceBadge, type Service } from "../ServiceBadge/ServiceBadge";
 import { DayPart } from "../DayPart/DayPart";
 import { Icon } from "../Icon/Icon";
@@ -39,29 +39,45 @@ export type SavedTripProps = {
   alsoLeaving?: DepartureRowProps[];
   /** Adds a Provenance line at the foot of the card. */
   source?: ProvenanceSource;
+  /** Replace the DayPart eyebrow: "Last train tonight", "First train this morning". */
+  eyebrow?: string;
+  /** A sand strip under the title for what the rider must know before anything else (the last train, when service resumes). */
+  notice?: ReactNode;
   onReverse?: () => void;
   onStart?: () => void;
   onRemind?: () => void;
+  /** Links used when there is no handler, so the hero works before (or without) hydration. */
+  reverseHref?: string;
+  startHref?: string;
+  /** A reminder is set: Remind me becomes a pressed toggle reading "Reminder set". */
+  reminded?: boolean;
   className?: string;
 };
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, alsoLeaving = [], source, onReverse, onStart, onRemind, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, alsoLeaving = [], source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
   const headingId = useId();
   const nowMin = minutesSinceMidnight(now, timeZone);
-  const leavesIn = Math.max(0, minutesOf(departs) + Math.max(0, delayMinutes ?? 0) - nowMin);
+  // The clock wraps at midnight but GTFS times don't ("24:05"); a train more than 12 h "ago" is tomorrow's.
+  let leavesIn = (minutesOf(departs) % 1440) + Math.max(0, delayMinutes ?? 0) - nowMin;
+  if (leavesIn < -720) leavesIn += 1440;
+  leavesIn = Math.max(0, leavesIn);
+  const reverseLabel = `Reverse trip: ${to} to ${from}`;
   return (
     <section className={cx(s.root, className)} aria-labelledby={headingId}>
-      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} />
+      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} label={eyebrow} />
       <div className={s.head}>
         <h1 id={headingId} className={s.title}>
           <span className={s.place}>{from}</span><span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span><wbr /><span className={s.place}>{to}</span>
         </h1>
-        <button type="button" className={s.reverse} aria-label={`Reverse trip: ${to} to ${from}`} onClick={onReverse}>
-          <Icon name="arrow-swap" size={20} />
-        </button>
+        {!onReverse && reverseHref ? (
+          <a className={s.reverse} href={reverseHref} aria-label={reverseLabel}><Icon name="arrow-swap" size={20} /></a>
+        ) : (
+          <button type="button" className={s.reverse} aria-label={reverseLabel} onClick={onReverse}><Icon name="arrow-swap" size={20} /></button>
+        )}
       </div>
+      {notice ? <p className={s.notice}>{notice}</p> : null}
 
       <div className={s.inset}>
         <p className={s.trainLine}>
@@ -75,15 +91,19 @@ export function SavedTrip(props: SavedTripProps) {
           <p className={s.stopRow}><TimeDisplay time={arrives} size="hero" /><span className={s.station}>{to}</span></p>
         </div>
         <p className={s.footer}>
-          <span className={s.leaves}>{leavesIn < 1 ? <strong>Leaving now</strong> : <>Leaves in <strong>{leavesIn} min</strong></>}</span>
+          <span className={s.leaves}>{leavesIn < 1 ? <strong>Leaving now</strong> : <>Leaves in <strong>{leavesIn < 60 ? `${leavesIn} min` : `${Math.floor(leavesIn / 60)} h ${leavesIn % 60} min`}</strong></>}</span>
           <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} />
           <span className={s.fare}><span className="ct-sr">Fare </span>{fare}</span>
         </p>
       </div>
 
       <div className={s.actions}>
-        <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" onClick={onStart}>Start this trip</Button>
-        <Button variant="secondary" icon={<Icon name="bell" size={20} />} onClick={onRemind}>Remind me</Button>
+        {!onStart && startHref
+          ? <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" href={startHref}>Start this trip</Button>
+          : <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" onClick={onStart}>Start this trip</Button>}
+        <Button variant="secondary" icon={<Icon name={reminded ? "check" : "bell"} size={20} />} onClick={onRemind} aria-pressed={reminded === undefined ? undefined : reminded}>
+          {reminded ? "Reminder set" : "Remind me"}
+        </Button>
       </div>
 
       {alsoLeaving.length ? (

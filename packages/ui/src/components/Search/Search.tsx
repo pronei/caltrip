@@ -10,28 +10,34 @@ export type SearchProps = {
   /** Accessible label for the field. Default "Search stations, trains and help". */
   label?: string;
   placeholder?: string;
+  /** URL the form GETs when there is no `onSubmit` (and before hydration), so search works without script. A string only. */
+  action?: string;
+  /** Query parameter name for the field when the form submits itself. Default "q". */
+  name?: string;
   /** Results list slot, rendered under the field (e.g. a <ul> of links). */
   results?: ReactNode;
   className?: string;
 };
 
 /** The search field: a labelled search input in a role="search" form, with a leading icon, a clear button and a results slot. */
-export function Search({ value, onChange, onSubmit, label = "Search stations, trains and help", placeholder = "Station, train or help", results, className }: SearchProps) {
+export function Search({ value, onChange, onSubmit, action, name = "q", label = "Search stations, trains and help", placeholder = "Station, train or help", results, className }: SearchProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const submit = (e: FormEvent) => {
+    if (!onSubmit && action) return; // let the browser GET the action URL
     e.preventDefault();
     onSubmit?.(value);
   };
   return (
     <div className={cx(s.root, className)}>
-      <form role="search" className={s.form} onSubmit={submit}>
+      <form role="search" className={s.form} onSubmit={submit} action={action} method={action ? "get" : undefined}>
         <label htmlFor={id} className="ct-sr">{label}</label>
         <span className={s.icon}><Icon name="search" size={20} /></span>
         <input
           ref={input}
           id={id}
           type="search"
+          name={name}
           className={s.input}
           value={value}
           placeholder={placeholder}

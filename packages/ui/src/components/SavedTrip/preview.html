@@ -1,4 +1,4 @@
-<!-- @dsCard group="Trains" height=1700 -->
+<!-- @dsCard group="Trains" height=2900 -->
 <div id="root" style="padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:16px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -9,7 +9,7 @@
     { name: "San Mateo", time: "18:43" }, { name: "Hillsdale", time: "18:46" }, { name: "Redwood City", time: "18:53" },
     { name: "Palo Alto", time: "18:59", isYours: true }
   ];
-  const demo = () => h(SavedTrip, {
+  const evening = () => h(SavedTrip, {
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
     stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, source: "illustrative",
     alsoLeaving: [
@@ -17,5 +17,12 @@
       { train: 428, service: "limited", departs: "18:48", arrives: "19:29", delayMinutes: 0, minutesUntil: 51, href: "#428" }
     ]
   });
+  const lastTrain = () => h(SavedTrip, {
+    from: "San Francisco", to: "Palo Alto", train: 176, service: "local", departs: "24:05", arrives: "24:59",
+    stops: [{ name: "Palo Alto", time: "24:59", isYours: true }], fare: "$8.50", now: new Date(2026, 9, 22, 23, 30), source: "schedule",
+    eyebrow: "Last train tonight", notice: "The last train to Palo Alto tonight. After it, trains run again at 4:55 AM.",
+    startHref: "#ride", reverseHref: "#reverse", reminded: true
+  });
+  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), lastTrain());
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

@@ -1,14 +1,10 @@
 ---
 import Base from "../layouts/Base.astro";
 import SavedTripIsland from "../islands/SavedTripIsland";
-import StatusStripIsland from "../islands/StatusStripIsland";
-import { ProvenanceStub } from "../stubs/ProvenanceStub";
-import { Button } from "@caltrip/ui";
-import { CadenceStub } from "../stubs/CadenceStub";
-import { DepartureRowStub } from "../stubs/DepartureRowStub";
+import { Button, Cadence, DepartureRow, Provenance, StatusStrip } from "@caltrip/ui";
 import {
   LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, addMinutes, departures, fare, formatFare, formatTime,
-  board, minutesUntil, sortedAlerts, stationName, stopsBetween, svc,
+  board, minutesUntil, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 
 const { from, to } = SAVED_TRIP;
@@ -16,13 +12,13 @@ const [next, ...rest] = departures(from, to);
 const f = fare(from, to);
 
 const trip = {
-  from: stationName(from), to: stationName(to), train: String(next.train), service: svc(next.service),
-  departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
+  from: stationName(from), to: stationName(to), service: svc(next.service),
+  train: next.train, departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
   stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
   now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
   alsoLeaving: rest.slice(0, 2).map((d) => ({
     train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
-    destination: stationName(to), minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
+    minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
   })),
 };
 
@@ -45,24 +41,26 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
 <Base title="Caltrip · Now" tab="now">
   <div class="frame stack now">
     <div class="stack trip">
-    <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
-    <aside slot="tip" class="card tip" aria-label="Tip">
+    <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} rides={rideTrains()} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
+    <Fragment slot="tip">
+    <aside class="card tip" aria-label="Tip">
       <p class="ct-text-body">
         Miss the {formatTime(next.departs, { meridiem: false })}? The {formatTime(backup.departs, { meridiem: false })} {backup.service[0].toUpperCase() + backup.service.slice(1)} still gets you to {stationName(to)}{firstToArrive ? " first" : ""},
         around <span class="mono">{formatTime(backupArrives, { meridiem: false })}</span>{backup.delayMinutes ? " with today's delay" : ""}.
       </p>
     </aside>
+      <StatusStrip
+        status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
+        headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
+        elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
+        href="/alerts"
+      />
+    </Fragment>
     </SavedTripIsland>
     </div>
 
     <div class="stack side">
-    <StatusStripIsland
-      client:visible
-      status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
-      headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
-      elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
-      href="/alerts"
-    />
+
 
     <section class="card desk" aria-labelledby="desk-plan">
       <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
@@ -81,7 +79,7 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
       <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
       <ul class="rows">
         {live.map((d) => (
-          <li><DepartureRowStub train={String(d.train)} service={svc(d.service)} departs={d.departs} arrives={d.arrives} destination={stationName(to)}
+          <li><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={stationName(terminus(d.train)!)}
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
       </ul>
@@ -94,14 +92,15 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
         {glance.map((g) => (
           <li>
             <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
-            <CadenceStub now={NOW} timeZone={TIME_ZONE} departures={g.departures} />
+            <Cadence now={new Date(NOW)} timeZone={TIME_ZONE} departures={g.departures} />
           </li>
         ))}
       </ul>
       <p class="ct-text-small muted">Two stations for now, from the published weekday timetable; every station has its own board.</p>
     </section>
 
-    <ProvenanceStub source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative" />
+    <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
+    <noscript><p class="ct-text-small muted">Without script this page shows the San Francisco to Palo Alto trip at the prototype's moment, 5:57 PM on Thursday, October 22; your saved trip and late-night times need script.</p></noscript>
     </div>
 
     <section class="desk below" aria-labelledby="desk-more">

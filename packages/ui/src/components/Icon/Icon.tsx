@@ -24,6 +24,7 @@ const PATHS = {
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
   north: <path d="M12 3.5 17.5 20 12 16.5 6.5 20z" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  map: <path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2zM9 4.5v13M15 6.5v13" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
