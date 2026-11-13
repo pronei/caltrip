@@ -2,6 +2,8 @@
 
 **The current plan is [`docs/roadmap.md`](roadmap.md)** (issues #67 to #72, tracked in #34). It replaces this file's Pass 3 task split, spawn order and "Every task" rules; where they disagree, the roadmap wins. Pass 3's acceptance lists below still apply where a package brief says so. Pass 1 is merged and kept for reference.
 
+The Pass 1 handoffs `docs/handoff/live.md` and `docs/handoff/data.md` have been folded into `docs/live-service.md` and `packages/data/README.md` and deleted (WP3, #69). Older prompts below that cite them should read those two files instead.
+
 ## Pass 1
 
 Five threads, each on its own devbox and branch. `kit` goes first and is the only one allowed to touch `packages/ui` until its first PR merges; the others start at the same time against the three existing components and the specs, and rebase onto `main` when the kit lands.
@@ -489,9 +491,9 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 
 - Merge PRs.
 - ~~Decide what Sheet's Close means over the map~~: does nothing for now (2026-10-29, #39).
-- Pick where `services/live` is hosted (ADR from #43).
+- ~~Pick where `services/live` is hosted (ADR from #43)~~: Fly.io, one Machine in `sjc` (2026-11-11, `docs/roadmap.md` › D1).
 - Cloudflare: create an account, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets, create an R2 bucket for tiles, and (for 4.2) a Web Analytics token (coming later).
 - ~~GitHub: add `TRANSIT_511_API_KEY` as a repo secret and allow Actions to create pull requests~~: done 2026-10-29 (for #45).
-- 511: request a higher quota (address in `docs/handoff/live.md`) so polls can run every 15 s; confirm `TRANSIT_511_API_KEY` is set in the boxes.dev env.
+- 511: request a higher quota so polls can run every 15 s; `docs/live-service.md` › Behaviour says what to change once it is granted. The repo has no contact address for the request. Confirm `TRANSIT_511_API_KEY` is set in the boxes.dev env.
 - Spawn the threads in the order above.
 

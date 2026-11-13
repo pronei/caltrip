@@ -40,7 +40,24 @@ pnpm --filter @caltrip/data gtfs                      # fetch operator CT from 5
 pnpm --filter @caltrip/data gtfs -- --zip feed.zip    # parse a GTFS zip already on disk
 ```
 
-The key comes from `TRANSIT_511_API_KEY` in the environment or `apps/web/.env`. The output has one station, train, calendar or shape per line, so a new feed reads as a reviewable diff. Shapes are simplified to 4 m. Only Caltrain is parsed so far. Connecting operators in 511 are `SC` (VTA), `BA` (BART), `SM` (SamTrans), `CE` (ACE), `AM` (Capitol Corridor) and `CR` (Santa Cruz METRO, Highway 17 Express), and they are next.
+The key comes from `TRANSIT_511_API_KEY` in the environment or `apps/web/.env`. The output has one station, train, calendar or shape per line, so a new feed reads as a reviewable diff. Shapes are simplified to 4 m. `feed.version` is 511's feed version and `feed.fetchedAt` is when it was fetched.
+
+**Weekly refresh.** You rarely need to run this by hand. `.github/workflows/gtfs-refresh.yml` regenerates `generated/caltrain.json` every Monday at 13:17 UTC, or when it is started from the Actions tab. It uses the `TRANSIT_511_API_KEY` repository secret, which is one request of the quota. If the schedule changed, it runs `pnpm build && pnpm check`. Then it opens or updates a single PR from `data/gtfs-refresh` and starts `ci` on that branch. The PR is a draft when the build or check failed. If nothing but `fetchedAt` moved, there is no PR, and an open refresh PR is closed. The workflow rewrites `data/gtfs-refresh` from `main` on every run, so don't push to it. When `test/scenario.test.ts` fails on a refresh, the fixture no longer matches the published schedule. Fix the fixture in its own PR.
+
+**Summary of a regeneration.** `node scripts/gtfs-summary.mjs before.json after.json` prints Markdown listing the stations, trips, fares, calendars, routes and shapes that were added, removed or changed. It ignores `feed.fetchedAt`, so refetching the same feed is not a change. The refresh workflow uses it for the PR body. Under GitHub Actions it also writes `changed=true|false` and `version=<feed version>` to `$GITHUB_OUTPUT`. To see what a local regeneration did:
+
+```sh
+cp generated/caltrain.json /tmp/before.json
+pnpm gtfs
+node scripts/gtfs-summary.mjs /tmp/before.json generated/caltrain.json
+```
+
+## Not in the schedule yet
+
+- **Connecting operators.** Only Caltrain (`CT`) is parsed. The connecting operators in 511 are `SC` (VTA), `BA` (BART), `SM` (SamTrans), `CE` (ACE), `AM` (Capitol Corridor) and `CR` (Santa Cruz METRO, Highway 17 Express; not `SC`). Their times in the fixture are illustrative.
+- **Station facilities.** `Station.facilities` is `{}` for every station. There is no source yet: elevator *presence* is in the GTFS, but its *status* only comes from a live feed.
+- **Tracks.** GTFS-Realtime doesn't carry them, and Caltrain's SIRI StopMonitoring has no platform names today (see Real time).
+- **Facts beyond the timetable.** The brief's "Express SF–SJ in 59 min" doesn't match this schedule, where the fastest SF → San Jose Diridon run is 60 min. Copy should quote the GTFS or cite a source (WP5, `docs/facts.md`).
 
 ## Real time
 

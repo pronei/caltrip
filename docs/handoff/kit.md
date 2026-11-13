@@ -165,4 +165,6 @@ Last of the six stacked kit PRs. The base is `thread/kit-overlays-and-feedback` 
 - Final regression over all 37 component previews (the 3 originals and the 34 new ones): 148 of 148 runs pass.
 
 ### Design System
-Not published yet. `/design-sync` needs a claude.ai design-system authorization, and this session can't run `/design-login` because it isn't interactive. The publishable output is built and ready in `tools/design-system/dist/ds`: 37 components, title "Caltrip", namespace `Caltrain`, `"editing": "code"`. I'll add the artifact URL here once it is published.
+Published. This thread couldn't publish it (no claude.ai design-system authorization in a non-interactive session), so a later session did. #34 records the Design System "Caltrip" as published read-only and code-synced: 37 components, namespace `Caltrain`, `"editing": "code"`, last re-synced to `64205f3`. `pnpm ds:build` builds it into `tools/design-system/dist/ds`. Pass 3 kit changes are republished once, by WP6 (`docs/roadmap.md`).
+
+_Corrected on 2026-11-12 by WP3 (#69). The spec deviations above, still to move into `docs/kit.md`, are listed in `docs/handoff/ops-sweep.md` › For docs/kit.md._

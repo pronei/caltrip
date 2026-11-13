@@ -1,0 +1,15 @@
+# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# Astro copies this file to the root of dist/; wrangler uploads it with the site.
+
+# Hashed build output (scripts, styles, the woff2 web fonts): a new build gets new names, so cache forever.
+# sw.js serves these cache-first too.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Map glyph ranges (Archivo PBFs): unhashed, rarely change.
+/map/fonts/*
+  Cache-Control: public, max-age=604800
+
+# The service worker must be revalidated every time, so a new deploy's worker is picked up.
+/sw.js
+  Cache-Control: no-cache

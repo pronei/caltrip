@@ -1,12 +1,15 @@
 name: gtfs-refresh
 # Weekly: fetch Caltrain's GTFS from 511 (one request of the 60/hour quota), regenerate
 # packages/data/generated/caltrain.json, build and check, and open or update one PR from
-# data/gtfs-refresh when the schedule changed. No change, no PR.
+# data/gtfs-refresh when the schedule changed. No change, no PR. Then it dispatches ci.yml on that branch:
+# events made with GITHUB_TOKEN start no pull_request runs, but workflow_dispatch is exempt, and the dispatched
+# run's checks attach to the PR's head commit.
 on:
   schedule:
     - cron: "17 13 * * 1" # Mondays 13:17 UTC (05:17 or 06:17 in California)
   workflow_dispatch:
 permissions:
+  actions: write # gh workflow run ci.yml
   contents: write
   pull-requests: write
 concurrency:
@@ -76,7 +79,7 @@ jobs:
               echo "If \`test/scenario.test.ts\` fails, the fixture scenario no longer matches the published schedule; fix it in its own PR (lane A)."
             fi
             echo
-            echo "Every time in this file is from the published GTFS. CI does not run on PRs opened by the workflow token; the run above is the verification."
+            echo "Every time in this file is from the published GTFS. The workflow starts \`ci\` on this branch, so its checks appear below; if they don't, run it with \`gh workflow run ci.yml --ref $BRANCH\`."
             echo "The workflow rewrites \`$BRANCH\` from main on every run, so don't push to it."
           } > "$body"
 
@@ -97,6 +100,9 @@ jobs:
           else
             gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body" --draft
           fi
+
+          # The PR was opened or pushed with GITHUB_TOKEN, so pull_request didn't start ci.yml. Dispatch it on the branch.
+          gh workflow run ci.yml --ref "$BRANCH"
 
       - name: Close a stale refresh PR
         if: steps.summary.outputs.changed != 'true'
