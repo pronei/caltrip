@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Icon, OfflineBanner, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
+import { Button, Checkbox, Icon, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
 import { StationBar, noDirect, type Pair } from "../components/StationBar";
 import { useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
@@ -23,11 +23,10 @@ type Props = {
   /** Scenario: its moment. Otherwise absent: the island reads the clock after hydration. */
   now?: string;
   timeZone: string;
-  nowLabel?: string;
 };
 
 /** Two-station timetable, weekday or weekend, saved for offline use by the service worker. */
-export default function TimetableIsland({ rows, weekend, weekendDate, weekendLabel, rides, pair: initial, stations, now: scenarioNow, timeZone, nowLabel }: Props) {
+export default function TimetableIsland({ rows, weekend, weekendDate, weekendLabel, rides, pair: initial, stations, now: scenarioNow, timeZone }: Props) {
   const scenario = SCENARIO && scenarioNow ? scenarioNow : null;
   const [pair, setPair] = useState<Pair>(initial);
   // Without the scenario the first tab is "today" once the clock is known, and the weekend is the coming one.
@@ -39,7 +38,6 @@ export default function TimetableIsland({ rows, weekend, weekendDate, weekendLab
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<"unknown" | "saving" | "saved" | "unsupported">("unknown");
-  const [online, setOnline] = useState(true);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
   useEffect(() => {
@@ -47,21 +45,17 @@ export default function TimetableIsland({ rows, weekend, weekendDate, weekendLab
     const from = q.get("from"), to = q.get("to");
     if (from && to && from !== to && stations.some((x) => x.id === from) && stations.some((x) => x.id === to)) setPair({ from, to });
     setHydrated(true);
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true), off = () => setOnline(false);
-    addEventListener("online", on); addEventListener("offline", off);
+    // Base.astro registers the service worker, which keeps this page; say so once it has.
     if (!("serviceWorker" in navigator) || !("caches" in window)) setSaved("unsupported");
     else {
       setSaved("saving");
-      navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(async () => {
-        const urls = [location.pathname, ...performance.getEntriesByType("resource").map((e) => e.name)]
-          .filter((u) => new URL(u, location.href).origin === location.origin);
-        const cache = await caches.open("caltrip-v1");
-        await cache.addAll([...new Set(urls)]);
-        setSaved("saved");
-      }).catch(async () => setSaved((await caches.match(location.pathname, { ignoreVary: true })) ? "saved" : "unsupported"));
+      const check = () => caches.match("/timetable/").then((hit) => setSaved(hit ? "saved" : navigator.onLine ? "saving" : "unsupported"), () => setSaved("unsupported"));
+      check();
+      addEventListener("caltrip:saved", check);
+      // The worker keeps the page as it installs; look again once it has had the chance.
+      const t = setTimeout(check, 3000);
+      return () => { clearTimeout(t); removeEventListener("caltrip:saved", check); };
     }
-    return () => { removeEventListener("online", on); removeEventListener("offline", off); };
   }, []);
   // Today's rows for the pair once the clock is known (and each minute), or the scenario's for another pair.
   const minute = now ? Math.floor(new Date(now).getTime() / 60_000) : null;
@@ -87,7 +81,6 @@ export default function TimetableIsland({ rows, weekend, weekendDate, weekendLab
   const none = (when: string) => <p className={s.status}>No trains from {from} to {to} {when}. {noDirect(pair)}</p>;
   return (
     <div className={s.root}>
-      {scenario ? <OfflineBanner offline={!online} text={`timetable from Thu 22, last live times ${nowLabel}`} /> : null}
       <div className={s.head}>
         <h1 className="ct-text-title">Timetable</h1>
         <div className={s.actions}>

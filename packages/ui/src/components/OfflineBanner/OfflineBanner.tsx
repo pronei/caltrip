@@ -4,9 +4,9 @@ import s from "./OfflineBanner.module.css";
 export type OfflineBannerProps = {
   /** Show the strip. The status region stays mounted either way so the change is announced. */
   offline: boolean;
-  /** Date of the timetable saved on the device: "timetable from Tue 22". */
+  /** When the timetable was saved on the device: "timetable saved Tue 22". */
   timetableFrom?: Date;
-  /** When live times last arrived: "last live times 5:57 PM". */
+  /** When the live times on the page were published: "live times as of 5:57 PM". */
   lastLiveAt?: Date;
   /** Replace the generated sentence. */
   text?: string;
@@ -15,13 +15,13 @@ export type OfflineBannerProps = {
 
 const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 
-/** "Offline · timetable from Tue 22, last live times 5:57 PM": a thin sand strip under the header. */
+/** "Offline · timetable saved Tue 22, live times as of 5:57 PM": a thin sand strip under the header. */
 export function OfflineBanner({ offline, timetableFrom, lastLiveAt, text, className }: OfflineBannerProps) {
   const parts = [
-    timetableFrom ? `timetable from ${DAY.format(timetableFrom)} ${timetableFrom.getDate()}` : null,
-    lastLiveAt ? `last live times ${formatClock(toHHMM(lastLiveAt))}` : null,
+    timetableFrom ? `timetable saved ${DAY.format(timetableFrom)} ${timetableFrom.getDate()}` : null,
+    lastLiveAt ? `live times as of ${formatClock(toHHMM(lastLiveAt))}` : null,
   ].filter(Boolean);
-  const sentence = text ?? (parts.length ? parts.join(", ") : "showing the saved timetable");
+  const sentence = text ?? (parts.length ? parts.join(", ") : "showing what's saved on this device");
   return (
     <div className={cx(s.region, className)} role="status">
       {offline ? (

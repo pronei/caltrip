@@ -1,0 +1,104 @@
+// /sw.js, written at build time so every deploy gets its own cache name: a new worker installs, takes over, and
+// deletes the caches of older deploys (_headers serves this file with no-cache, so browsers check it each visit).
+//
+// What it keeps for offline use, in one cache per deploy:
+//   - pages: network first, the cached copy offline. It keeps /timetable/, Now, Plan, Alerts and ride pages as
+//     visited, and of the station pages only the last one visited. Offline, a page it doesn't have falls back to
+//     /timetable/.
+//   - /schedule/<station>.json (the islands' timetables): network first, the four most recent kept.
+//   - /_astro/* (hashed build output) and fonts: cache first.
+// The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
+// and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
+// OfflineBanner (Base.astro) says what is being shown.
+import { caltrainData } from "@caltrip/data/caltrain";
+
+const VERSION = `${caltrainData.feed.version}-${Date.now().toString(36)}`;
+
+const worker = (version: string) => `// Caltrip service worker, build ${version}. Source: apps/web/src/pages/sw.js.ts
+const CACHE = "caltrip-${version}";
+const KEEP_SCHEDULES = 4;
+
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  // The timetable works offline from the first visit after a deploy, with the files its HTML names.
+  e.waitUntil(caches.open(CACHE).then(async (c) => {
+    const res = await fetch("/timetable/", { cache: "no-cache" });
+    if (!res.ok) return;
+    const html = await res.clone().text();
+    await c.put("/timetable/", res);
+    const assets = [...new Set(html.match(/\\/_astro\\/[^"'\\s)]+/g) || [])];
+    await Promise.all(assets.map((u) => c.add(u).catch(() => {})));
+  }).catch(() => {}));
+});
+
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith("caltrip-") && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+const isStation = (p) => /^\\/stations\\/[^/]+\\/?$/.test(p);
+const pageKey = (url) => (url.pathname.endsWith("/") ? url.pathname : url.pathname + "/");
+
+async function keep(req, res, key) {
+  const c = await caches.open(CACHE);
+  const path = new URL(typeof key === "string" ? key : req.url, location.origin).pathname;
+  // One station page: the last one visited.
+  if (isStation(path)) for (const r of await c.keys()) { const p = new URL(r.url).pathname; if (isStation(p) && p !== path) await c.delete(r); }
+  if (path.startsWith("/schedule/")) {
+    const old = (await c.keys()).filter((r) => new URL(r.url).pathname.startsWith("/schedule/") && new URL(r.url).pathname !== path);
+    for (const r of old.slice(0, Math.max(0, old.length - (KEEP_SCHEDULES - 1)))) await c.delete(r);
+  }
+  await c.put(key, res);
+}
+
+async function offline() {
+  for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ type: "caltrip-offline" });
+}
+
+self.addEventListener("message", (e) => {
+  // A page lists what it loaded before this worker controlled it: keep it too.
+  if (e.data?.type !== "caltrip-keep") return;
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all((e.data.urls || []).map(async (u) => {
+    const url = new URL(u, location.origin);
+    if (url.origin !== location.origin || (await c.match(url.pathname, { ignoreSearch: true }))) return;
+    const res = await fetch(url.pathname).catch(() => null);
+    if (res?.ok) await keep(url.pathname, res, url.pathname);
+  }))));
+});
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  if (req.mode === "navigate") {
+    // Map pages need tiles from the network; they aren't kept.
+    const cacheable = !url.pathname.startsWith("/map");
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok && cacheable) e.waitUntil(keep(req, res.clone(), pageKey(url)));
+      return res;
+    }).catch(async () => {
+      e.waitUntil(offline());
+      return (await caches.match(pageKey(url), { ignoreSearch: true })) || (await caches.match("/timetable/")) || Response.error();
+    }));
+    return;
+  }
+  if (url.pathname.startsWith("/schedule/") || url.pathname === "/map/timetable.json") {
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) e.waitUntil(keep(req, res.clone(), url.pathname));
+      return res;
+    }).catch(async () => (await caches.match(url.pathname)) || Response.error()));
+    return;
+  }
+  if (url.pathname.startsWith("/_astro/") || /\\.(woff2?|svg)$/.test(url.pathname)) {
+    // Match on the path alone: module requests differ in mode/Vary, and Astro retries with ?astro-retry=.
+    e.respondWith(caches.match(url.pathname, { ignoreVary: true, ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(url.pathname, copy))); }
+      return res;
+    })));
+  }
+});
+`;
+
+export function GET() {
+  return new Response(worker(VERSION), { headers: { "content-type": "text/javascript; charset=utf-8" } });
+}
