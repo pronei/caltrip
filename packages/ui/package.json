@@ -4,6 +4,9 @@
   "private": true,
   "description": "Caltrip design system: tokens, base styles and React components. Source of truth for the Design System artifact.",
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens/tokens.css",
