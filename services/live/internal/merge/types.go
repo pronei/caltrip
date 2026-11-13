@@ -16,9 +16,10 @@ const (
 	FromIllustrative Provenance = "illustrative"
 )
 
-// Header is on every payload: when the realtime data was published, whether
-// it is older than StaleAfter (or its last poll was rejected), and whether it
-// is the 511 feed or a replay.
+// Header is on every payload: when the feed behind the view was published
+// (trip updates for stations and trips, vehicle positions for the map),
+// whether that feed is stale (Feed.Stale), and whether it is the 511 feed or
+// a replay.
 type Header struct {
 	AsOf   *time.Time `json:"asOf"`
 	Stale  bool       `json:"stale"`

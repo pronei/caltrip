@@ -130,7 +130,7 @@ func TestRecordedFrame(t *testing.T) {
 		t.Errorf("SF 172 = %+v (found %v)", d, ok)
 	}
 	// Positions are only for trains 511 reports, and the vehicles view has them all.
-	if !jsonEqual(t, st.Vehicles.Vehicles, st.Positions) || st.Vehicles.Header != st.Header {
+	if !jsonEqual(t, st.Vehicles.Vehicles, st.Positions) || st.Vehicles.Stale || !st.Vehicles.AsOf.Equal(in.Vehicles.AsOf) {
 		t.Errorf("vehicles view %s, positions %s", mustJSON(st.Vehicles), mustJSON(st.Positions))
 	}
 	for _, p := range st.Positions {
@@ -229,21 +229,61 @@ func TestStale(t *testing.T) {
 		t.Error("feed younger than 90 s is stale")
 	}
 
+	// Per feed: a rejected vehicles feed makes the map stale, not the boards.
 	in = base
 	rejected := *base.Vehicles
 	rejected.Rejected = true
 	in.Vehicles = &rejected
-	if !Merge(s, in).Stale {
-		t.Error("last poll rejected but not stale")
+	if st := Merge(s, in); st.Stale || !st.Vehicles.Stale {
+		t.Errorf("vehicles rejected: boards stale %v, map stale %v", st.Stale, st.Vehicles.Stale)
+	}
+	in = base
+	rejected = *base.Trips
+	rejected.Rejected = true
+	in.Trips = &rejected
+	if st := Merge(s, in); !st.Stale || st.Vehicles.Stale || !st.Trips["170"].Stale {
+		t.Errorf("trip updates rejected: boards stale %v, map stale %v", st.Stale, st.Vehicles.Stale)
 	}
 
 	in = Input{Now: base.Now}
 	st := Merge(s, in)
-	if !st.Stale || st.AsOf != nil {
+	if !st.Stale || st.AsOf != nil || !st.Vehicles.Stale {
 		t.Errorf("no feeds yet: header %+v", st.Header)
 	}
 	if d := st.Stations["san-francisco"].Departures; len(d) == 0 || d[0].Provenance != FromSchedule {
 		t.Errorf("no feeds yet: departures should come from the schedule: %+v", d)
+	}
+}
+
+// A feed polled every 90 s is up to 90 s old just before its next poll, and
+// isn't stale until that poll is 90 s overdue.
+func TestStaleFollowsPollInterval(t *testing.T) {
+	s := loadSchedule(t)
+	in := recorded(t)[0]
+	trips := *in.Trips
+	trips.Every = 90 * time.Second
+	in.Trips = &trips
+	for _, c := range []struct {
+		age   time.Duration
+		stale bool
+	}{
+		{89 * time.Second, false},               // the next poll is due in a second
+		{90*time.Second + StaleAfter, false},    // the poll is 90 s overdue: the edge
+		{90*time.Second + StaleAfter + 1, true}, // past it
+		{5 * time.Minute, true},                 // two polls missed
+	} {
+		in.Now = trips.AsOf.Add(c.age)
+		if got := Merge(s, in).Stale; got != c.stale {
+			t.Errorf("trip updates %s old, polled every 90 s: stale %v, want %v", c.age, got, c.stale)
+		}
+	}
+	// Vehicle positions every 5 min: 4 minutes old is current.
+	vp := *in.Vehicles
+	vp.Every = 5 * time.Minute
+	in.Vehicles = &vp
+	in.Now = vp.AsOf.Add(4 * time.Minute)
+	if Merge(s, in).Vehicles.Stale {
+		t.Error("vehicle positions 4 min old, polled every 5 min, are stale")
 	}
 }
 
