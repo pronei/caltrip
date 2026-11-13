@@ -56,7 +56,7 @@ function acquire(topic: string): Entry {
   if (!e) {
     const entry: Entry = { state: null, refs: 0, listeners: new Set(), cachedAt: null };
     entries.set(topic, entry);
-    import("@caltrip/data/live/browser").then(({ subscribe }) => {
+    import("./live-client").then(({ subscribe }) => {
       if (!entry.refs) return;
       const sub = subscribe(topic, {
         baseUrl: LIVE_URL,

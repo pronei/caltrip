@@ -4,7 +4,7 @@ import { caltrain } from "../src/caltrain.ts";
 import { NOW as realtimeNow, realtime, vehicles as fixtureVehicles } from "../src/fixtures/scenario-2026-10-22.ts";
 import {
   fetchNow,
-  fixtureView,
+  loadFixtureView,
   normalizeView,
   resolveTopic,
   subscribe,
@@ -13,6 +13,7 @@ import {
   type StationView,
   type TripView,
 } from "../src/live/browser.ts";
+import { fixtureView } from "../src/live/fallback.ts";
 import { createLiveClient, decodeFeed, fetchFeed, parseStopMonitoring, toSnapshot, withStopVisits } from "../src/live/client.ts";
 import { stopState } from "../src/live/merge.ts";
 
@@ -445,6 +446,11 @@ describe("the browser entry", () => {
       }
     };
     walk(new URL("../src/live/browser.ts", import.meta.url));
-    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["fixtures/scenario-2026-10-22.ts", "live/browser.ts", "live/fallback.ts", "live/views.ts", "types.ts"]);
+    // The fixture scenario isn't among them: it is a lazy import (loadFixtureView), so no bundle carries it unasked.
+    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["live/browser.ts", "live/views.ts", "types.ts"]);
+  });
+
+  it("loads the fixture fallback on demand", async () => {
+    expect(await loadFixtureView()).toBe(fixtureView);
   });
 });

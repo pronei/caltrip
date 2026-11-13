@@ -14,10 +14,11 @@
  * service says doesn't exist (`not-found`) is given up on, not retried.
  *
  * Until the service has answered (or when it can't be reached) there is no
- * view, unless `fallback` supplies one: `fallback: fixtureView` shows the
- * fixture scenario, labelled `source: "fixture"` and stale. The default is
- * none, so a production page never shows illustrative values by accident and
- * the scenario stays out of its bundle.
+ * view, unless `fallback` supplies one: `fallback: await loadFixtureView()`
+ * shows the fixture scenario, labelled `source: "fixture"` and stale. The
+ * default is none, so a production page never shows illustrative values by
+ * accident, and the scenario is a lazy chunk that only a page asking for it
+ * loads (a static import would keep it in every bundle: its module runs code).
  */
 import {
   applyFreshness,
@@ -34,7 +35,11 @@ import {
 } from "./views.ts";
 
 export * from "./views.ts";
-export { fixtureView } from "./fallback.ts";
+
+/** The fixture scenario as a `fallback` (development and the labelled scenario only), loaded on demand. */
+export async function loadFixtureView(): Promise<(topic: ResolvedTopic) => LiveView | undefined> {
+  return (await import("./fallback.ts")).fixtureView;
+}
 
 export const DEFAULT_LIVE_URL = "http://localhost:8787";
 
@@ -92,7 +97,7 @@ export interface SubscribeOptions<V extends LiveView = LiveView> {
   EventSource?: EventSourceCtor | null;
   /** Show the fallback if no snapshot arrives within this long. Default 3000 ms. */
   fallbackAfterMs?: number;
-  /** The view to show when the service can't be reached: `fixtureView` for the fixture scenario. Default none. */
+  /** The view to show when the service can't be reached: `await loadFixtureView()` for the fixture scenario. Default none. */
   fallback?: false | ((topic: ResolvedTopic) => LiveView | undefined);
   /** Mark the view stale and reopen the stream when nothing (not even a heartbeat) arrives for this long. Default 45 000 ms. */
   silenceMs?: number;

@@ -12,6 +12,7 @@ import { chipService, type MapDeparture, type MapVehicle } from "./model";
 import { BY_DIRECTION, PLANS } from "./plans";
 import { formatWhen, minutesUntil } from "./timetable";
 import { tierPath, type Tier } from "./tiers";
+import { SCENARIO } from "../lib/mode";
 
 type Go = (tier: Tier, stationId?: string) => void;
 
@@ -221,7 +222,8 @@ export type StationPlan = PlatformPlanProps & { illustrative: boolean };
 /** The platform plan for a station at a moment: trains standing at it, arriving, or just gone, on their tracks. */
 export function stationPlan(corridor: Corridor, stationId: string, vehicles: MapVehicle[], board: MapDeparture[] | null): StationPlan {
   const name = corridor.station(stationId)?.name ?? stationId;
-  const plan = PLANS[stationId];
+  // Diridon's surveyed-looking plan is the scenario's (illustrative); without it every station is schematic.
+  const plan = SCENARIO ? PLANS[stationId] : undefined;
   const { arrivals, ...layout } = plan ?? BY_DIRECTION;
   const trains = vehicles.flatMap((p) => {
     const at = p.between[0] === p.between[1];
