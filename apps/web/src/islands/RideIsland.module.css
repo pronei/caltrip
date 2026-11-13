@@ -39,3 +39,4 @@
 @media (min-width: 960px) {
   .root { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
 }
+.source { display: flex; flex-direction: column; gap: var(--ct-space-1); }

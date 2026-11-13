@@ -5,6 +5,7 @@ import Base from "../layouts/Base.astro";
 import LiveMap, { mapTitle } from "../islands/LiveMap";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "./server";
 import type { Tier } from "./tiers";
+import { SCENARIO } from "../lib/mode";
 
 interface Props {
   tier: Tier;
@@ -37,6 +38,6 @@ const description =
     connections={fixtureConnections}
     home={HOME_STATION}
     timetableUrl="/map/timetable.json"
-    liveAgeSeconds={LIVE_AGE_SECONDS}
+    liveAgeSeconds={SCENARIO ? LIVE_AGE_SECONDS : undefined}
   />
 </Base>

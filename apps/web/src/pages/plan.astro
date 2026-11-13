@@ -2,10 +2,14 @@
 import Base from "../layouts/Base.astro";
 import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
 import { Provenance } from "@caltrip/ui";
-import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, departures, fare, formatFare, minutesUntil, rideTrains, svc, toMinutes } from "../lib/schedule";
+import DayTimes from "../components/DayTimes.astro";
+import NoScript from "../components/NoScript.astro";
+import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, minutesUntil, pairDay, rideTrains, stationName, svc, toMinutes } from "../lib/schedule";
+import { SCENARIO } from "../lib/mode";
 
 const { from, to } = SAVED_TRIP;
-const next = departures(from, to);
+// The scenario's options at its moment; without it the island works them out after hydration.
+const next = SCENARIO ? departures(from, to) : [];
 const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, dep: toMinutes(d.departs), delayMinutes: d.delayMinutes }));
 const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ time: d.departs, service: svc(d.service) }));
 ---
@@ -13,14 +17,29 @@ const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ 
   <div class="frame stack plan">
     <h1 class="ct-text-display page-title">Plan a trip</h1>
     <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
-      now={NOW} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
-    <Provenance source="schedule" detail="Times are from the published timetable for Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
+      now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
+    {SCENARIO ? (
+      <Provenance source="schedule" detail="Times are from the published timetable for Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
+    ) : (
+      <>
+        <Provenance source="schedule" detail="Times are from the published timetable, for the service running today." />
+        <NoScript>
+          <div class="nojs">
+            <p class="muted">Without script Plan can't tell which trains are next, so here is the whole day from {stationName(from)} to {stationName(to)}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+            <DayTimes title="Weekdays" rows={pairDay(from, to, TYPICAL.weekday)} headingLevel={2} />
+            <DayTimes title="Weekends and holidays" rows={pairDay(from, to, TYPICAL.weekend)} headingLevel={2} />
+          </div>
+        </NoScript>
+      </>
+    )}
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
   </div>
 </Base>
 
 <style>
   .later { font-size: 14px; }
+  .nojs { display: flex; flex-direction: column; gap: var(--ct-space-4); }
+  .muted { color: var(--ct-ink-3); font-size: 14px; }
   .later a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
   @media (min-width: 960px) { .plan { max-width: 880px; } }
 </style>

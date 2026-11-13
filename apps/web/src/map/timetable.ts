@@ -20,22 +20,22 @@ import {
 } from "@caltrip/data";
 import type { MapDeparture, MapVehicle } from "./model";
 
-/** What /map/timetable.json holds: the service day's trains, the real-time layer, and the moment the replay starts. */
+/** What /map/timetable.json holds: the trains, the real-time layer, and the moment the replay starts. */
 export interface TimetablePayload {
-  /** ISO 8601 with offset: the scenario's "now", 5:57 PM. */
-  now: string;
+  /** ISO 8601 with offset: the scenario's "now", 5:57 PM. Null without the scenario: the clock is the rider's. */
+  now: string | null;
   data: ScheduleData;
   realtime: RealtimeSnapshot;
 }
 
 /**
  * The trains running on `date` that are still out at `from` ("17:57", the replay's start; the clock only runs
- * forward), with the calendars they use; no shapes or fares, because the map draws its own line.
+ * forward), with the calendars they use; no shapes or fares, because the map draws its own line. With `date` null,
+ * every train on every calendar.
  */
-export function timetableSlice(data: ScheduleData, date: string, from = "00:00"): ScheduleData {
-  const trains = createSchedule(data)
-    .trainsOn(date)
-    .filter((t) => toMinutes(t.stops.at(-1)?.arrives ?? t.stops.at(-1)?.departs ?? "99:00") >= toMinutes(from))
+export function timetableSlice(data: ScheduleData, date: string | null, from = "00:00"): ScheduleData {
+  const trains = (date ? createSchedule(data).trainsOn(date) : data.trains)
+    .filter((t) => !date || toMinutes(t.stops.at(-1)?.arrives ?? t.stops.at(-1)?.departs ?? "99:00") >= toMinutes(from))
     .map(({ shapeId: _shape, ...t }) => t);
   const used = new Set(trains.map((t) => t.calendarId));
   return {
@@ -47,6 +47,9 @@ export function timetableSlice(data: ScheduleData, date: string, from = "00:00")
     reducedFares: {},
   };
 }
+
+/** No real-time layer: the timetable alone (live positions come from the service's vehicles stream). */
+export const NO_REALTIME: RealtimeSnapshot = { asOf: "", provenance: "live", serviceDate: "", trips: [], vehicles: [], alerts: [] };
 
 /** Minutes late per train, from the real-time layer (a stop's delay holds for the rest of the run). */
 function delays(realtime: RealtimeSnapshot): Map<number, number> {
@@ -127,14 +130,14 @@ export interface TimetableFeed {
 }
 
 /**
- * The timetable as a feed: the clock starts at the scenario's 5:57 PM when the page opened (`openedAt`, from
- * performance.now()) and runs in real time; positions go out every 15 s. services/live's vehicle stream can take
- * this shape's place.
+ * The timetable as a feed, positions every 15 s. With the scenario the clock starts at its 5:57 PM when the page
+ * opened (`openedAt`, from performance.now()) and runs in real time; otherwise it is `clock`, the rider's (or a
+ * replay's) clock. The live service's vehicle positions are laid over it in the island.
  */
-export function timetableFeed(payload: TimetablePayload, openedAt = performance.now(), everySeconds = UPDATE_SECONDS): TimetableFeed {
+export function timetableFeed(payload: TimetablePayload, openedAt = performance.now(), everySeconds = UPDATE_SECONDS, clock: () => Date = () => new Date()): TimetableFeed {
   const schedule = createSchedule(payload.data);
-  const start = Date.parse(payload.now);
-  const now = () => new Date(start + (performance.now() - openedAt));
+  const start = payload.now ? Date.parse(payload.now) : null;
+  const now = start === null ? clock : () => new Date(start + (performance.now() - openedAt));
   return {
     now,
     schedule,
@@ -144,8 +147,8 @@ export function timetableFeed(payload: TimetablePayload, openedAt = performance.
       const tick = () => {
         const at = now();
         cb(vehiclesAt(schedule, payload.realtime, at), at);
-        // The next update on the replay's 15 s grid, so updates stay evenly spaced whatever the timer drift.
-        const elapsed = (at.getTime() - start) / 1000;
+        // The next update on a 15 s grid, so updates stay evenly spaced whatever the timer drift.
+        const elapsed = (at.getTime() - (start ?? 0)) / 1000;
         const next = Math.ceil((elapsed + 0.001) / everySeconds) * everySeconds;
         timer = setTimeout(tick, Math.max(50, (next - elapsed) * 1000));
       };
@@ -153,4 +156,21 @@ export function timetableFeed(payload: TimetablePayload, openedAt = performance.
       return () => clearTimeout(timer);
     },
   };
+}
+
+/**
+ * The trains to draw: 511's positions where the live service places a train (provenance "live", or "illustrative"
+ * from a replay), the timetable's estimate for every other train still running.
+ */
+export function withLiveVehicles(scheduled: MapVehicle[], live: VehiclePosition[] | null, schedule: Schedule): MapVehicle[] {
+  if (!live?.length) return scheduled;
+  const placed = new Map<number, MapVehicle>();
+  for (const v of live as (VehiclePosition & { service?: MapVehicle["service"]; direction?: MapVehicle["direction"] })[]) {
+    const t = schedule.train(v.train);
+    const service = v.service ?? t?.service, direction = v.direction ?? t?.direction;
+    if (!service || !direction) continue;
+    const terminus = t?.stops.at(-1)?.stationId;
+    placed.set(v.train, { ...v, service, direction, boarding: v.between[0] === v.between[1] && v.between[0] !== terminus });
+  }
+  return [...scheduled.filter((p) => !placed.has(p.train)), ...placed.values()].sort((a, b) => a.train - b.train);
 }

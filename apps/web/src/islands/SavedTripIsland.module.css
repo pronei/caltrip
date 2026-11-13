@@ -3,3 +3,6 @@
 .select { height: var(--ct-target); padding: 0 var(--ct-space-3); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 16px; }
 .moment { margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 .loading { margin: 0; min-height: 320px; color: var(--ct-ink-2); }
+.fresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2); margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
+.tip p { margin: 0; color: var(--ct-ink-2); }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }

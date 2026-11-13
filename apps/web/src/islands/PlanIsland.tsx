@@ -4,17 +4,20 @@ import { StationBar, noDirect } from "../components/StationBar";
 import type { Pair } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
+import { useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
 
 /** One option; `dep` is minutes on the moment's clock (past 1440 after midnight), so the bars share one axis. */
 export type PlanOption = { train: number; service: Service; departs: string; arrives: string; dep: number; delayMinutes?: number };
 type Props = {
-  /** The default pair's options at the scenario's moment, with the illustrative live layer. */
+  /** Scenario: the default pair's options at its moment, with the illustrative live layer. Otherwise empty. */
   options: PlanOption[];
   /** Departures to the destination in the next hour, for the Cadence strip. */
   cadence: { time: string; service: Service }[];
   fixture: Pair;
   stations: { id: string; name: string }[];
-  now: string;
+  /** Scenario: its moment. Otherwise absent, and the island reads the clock after hydration. */
+  now?: string;
   timeZone: string;
   fare: string;
   /** Trains with a /ride page. */
@@ -25,37 +28,49 @@ type Result = { options: PlanOption[]; cadence: Props["cadence"]; fare: string; 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const fmt = (n: number, meridiem = true) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(n % 60).padStart(2, "0")}${meridiem ? (h < 12 ? " AM" : " PM") : ""}`; };
 
-/** Trip options for any pair of stations as duration bars on one shared time axis. Other pairs come from the origin's schedule file. */
-export default function PlanIsland({ options: initial, cadence, fixture, stations, now, timeZone, fare, rides }: Props) {
+/**
+ * Trip options for any pair of stations as duration bars on one shared time axis, from the origin's schedule file.
+ * With the scenario on, the page renders the default pair at its moment; otherwise the options are worked out after
+ * hydration at the rider's clock (or `?at=`), and again each minute.
+ */
+export default function PlanIsland({ options: initial, cadence, fixture, stations, now: scenarioNow, timeZone, fare, rides }: Props) {
+  const scenario = SCENARIO && scenarioNow ? scenarioNow : null;
   const [pair, setPair] = useState<Pair>(fixture);
-  const [moment, setMoment] = useState(now);
-  const [result, setResult] = useState<Result>({ options: initial, cadence, fare, source: "illustrative" });
+  const [at, setAt] = useState<string | null>(scenario);
+  const clock = useNow();
+  const moment = at ?? (scenario ? null : clock?.toISOString() ?? null);
+  const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative" } : "loading");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
-  const show = (p: Pair, at: string) => {
+  const show = (p: Pair, when: string, quiet = false) => {
     setPair(p);
-    if (at === now && p.from === fixture.from && p.to === fixture.to) return setResult({ options: initial, cadence, fare, source: "illustrative" });
-    setResult("loading");
-    // Loaded only for another pair or moment: the default page needs none of it.
-    import("../lib/trips").then((m) => m.planFor(p, at, timeZone)).then((r) => setResult({ ...r, source: "schedule" }), () => setResult("offline"));
+    if (scenario && when === scenario && p.from === fixture.from && p.to === fixture.to) return setResult({ options: initial, cadence, fare, source: "illustrative" });
+    if (!quiet) setResult("loading");
+    // Loaded after hydration (and only then): the page's first script carries none of it.
+    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule" }), () => setResult("offline"));
   };
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    const from = q.get("from"), to = q.get("to"), at = q.get("at");
+    const from = q.get("from"), to = q.get("to"), a = q.get("at");
     const valid = (id: string | null) => !!id && stations.some((x) => x.id === id);
-    const m = at && !Number.isNaN(new Date(at).getTime()) ? at : now;
-    setMoment(m);
-    if ((valid(from) && valid(to) && from !== to) || m !== now) show(valid(from) && valid(to) && from !== to ? { from: from!, to: to! } : fixture, m);
+    if (valid(from) && valid(to) && from !== to) setPair({ from: from!, to: to! });
+    if (a && !Number.isNaN(new Date(a).getTime())) setAt(a);
     setHydrated(true);
   }, []);
+  // Once the moment is known, and each minute after: the next trains from it.
+  const minute = moment ? Math.floor(new Date(moment).getTime() / 60_000) : null;
+  useEffect(() => {
+    if (moment && hydrated) show(pair, moment, typeof result !== "string");
+  }, [minute, hydrated]);
   const update = (next: Pair) => {
-    show(next, moment);
+    if (moment) show(next, moment);
+    else setPair(next);
     history.replaceState(null, "", `/plan?from=${next.from}&to=${next.to}`);
   };
 
-  const start = clockMinutes(moment, timeZone);
+  const start = moment ? clockMinutes(moment, timeZone) : 0;
   const r = typeof result === "string" ? null : result;
   const options = r?.options ?? [];
   const shown = fastest ? options.filter((o) => o.service !== "local") : options;
@@ -70,14 +85,14 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     <div className={s.root}>
       <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
         <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
-        <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} />
+        {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} /> : <p className={`${s.count} ct-js-only`} role="status">Loading…</p>}
       </section>
       <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>
-        <p className={s.when}><Icon name="clock" size={16} /> Leaving {moment === now ? "now" : "at"} · <span className={s.mono}>{fmt(start)}</span></p>
+        <p className={`${s.when} ${scenario ? "" : "ct-js-only"}`}><Icon name="clock" size={16} /> Leaving {!at || at === scenario ? "now" : "at"}{moment ? <> · <span className={s.mono}>{fmt(start)}</span></> : null}</p>
       </StationBar>
 
       {result === "loading" ? (
-        <p className={s.count} role="status">Loading trains from {name(pair.from)}…</p>
+        <p className={`${s.count} ct-js-only`} role="status">Loading trains from {name(pair.from)}…</p>
       ) : result === "offline" || !options.length ? (
         <EmptyState
           title={result === "offline" ? `Can't load trains from ${name(pair.from)}` : `No trains from ${name(pair.from)} to ${name(pair.to)}`}

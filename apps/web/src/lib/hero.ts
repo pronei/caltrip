@@ -1,6 +1,7 @@
 /** The Now hero for any pair and moment, with the late-night rules from docs/screens.md › Late night. Schedule only. */
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
-import type { SavedTripProps } from "@caltrip/ui";
+import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
+import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -9,6 +10,9 @@ export type Hero = {
   trip: Omit<SavedTripProps, "now" | "onReverse" | "onStart" | "onRemind" | "reminded">;
   /** The late-night state, for tests and the page's provenance line. */
   state: "day" | "last" | "resumes" | "first";
+  /** Epoch ms of the hero's departure and of each "also leaving" train's, to match live values to the run. */
+  departsAt: number;
+  alsoAt: number[];
 };
 
 /**
@@ -43,6 +47,8 @@ export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pai
   const also = nextTrips(src, pair.from, pair.to, hero.departsAt + 1, { limit: 2 }).filter((d) => d.serviceDate === hero.serviceDate);
   return {
     state,
+    departsAt: hero.departsAt,
+    alsoAt: also.map((d) => d.departsAt),
     trip: {
       from: name(pair.from), to, train: hero.train, service: svc(hero.service), departs: hero.departs, arrives: hero.arrives,
       stops: hero.stops.map((s) => ({ name: name(s.stationId), time: s.arrives ?? s.departs, isYours: s.stationId === pair.to })),
@@ -58,4 +64,53 @@ export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pai
 export async function loadHero(pair: Pair, at: Date, name: (id: string) => string, rides: number[]) {
   const o = await loadOrigin(pair.from);
   return heroAt(o.src, o.fares, pair, at, name, rides);
+}
+
+const runOf = (view: StationView | null, train: number, departsAt: number): LiveDeparture | undefined =>
+  view?.departures.find((d) => d.train === train && Date.parse(d.scheduledAt) === departsAt && d.provenance !== "schedule");
+
+/**
+ * The hero with the live service's values: the delay on the hero and on each "also leaving" train, and countdowns
+ * from 511's expected times. `source` says "live" only when 511 said something about one of these trains.
+ */
+export function withLive(hero: Hero, view: StationView | null, at: Date): Hero {
+  const t = at.getTime();
+  const own = runOf(view, Number(hero.trip.train), hero.departsAt);
+  let live = Boolean(own);
+  const alsoLeaving = (hero.trip.alsoLeaving ?? []).map((row, i) => {
+    const d = runOf(view, Number(row.train), hero.alsoAt[i]!);
+    if (!d) return row;
+    live = true;
+    const when = d.expectedAt ? Date.parse(d.expectedAt) : hero.alsoAt[i]! + (d.delayMinutes ?? 0) * 60_000;
+    return { ...row, delayMinutes: d.delayMinutes, minutesUntil: Math.round((when - t) / 60_000) };
+  });
+  return { ...hero, trip: { ...hero.trip, delayMinutes: own?.delayMinutes, alsoLeaving, source: live ? "live" : "schedule" } };
+}
+
+/** The tip under the hero: the next train, and whether it still gets the rider there first (live delays applied). */
+export function tipFor(hero: Hero): { missed: string; backup: { departs: string; service: string; arrives: string; first: boolean; delayed: boolean } } | null {
+  const [backup, ...later] = hero.trip.alsoLeaving ?? [];
+  if (!backup?.arrives) return null;
+  const arr = (r: { arrives?: string; delayMinutes?: number }) => toMin(r.arrives!) + (r.delayMinutes ?? 0);
+  return {
+    missed: hero.trip.departs,
+    backup: {
+      departs: backup.departs, service: backup.service, arrives: fromMin(arr(backup)), delayed: Boolean(backup.delayMinutes),
+      first: later.every((r) => !r.arrives || arr(r) >= arr(backup)),
+    },
+  };
+}
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+
+/** The route status strip from 511's alerts for the rider's trains and the whole line; planned work isn't news. */
+export function routeStatus(view: StationView, pair: Pair, trains: number[]): Omit<StatusStripProps, "href"> {
+  const now = (a: LiveAlert) => a.severity !== "planned";
+  const mine = view.alerts.filter((a) => now(a) && (a.affects.trainNumbers.some((n) => trains.includes(n)) || a.affects.stationIds.some((id) => id === pair.from || id === pair.to)));
+  const elsewhere = view.alerts.find((a) => now(a) && !mine.includes(a));
+  return {
+    status: mine.some((a) => a.severity === "major") ? "major" : mine.length ? "minor" : "ok",
+    headline: mine.length ? `Your route: ${mine.length} ${mine.length === 1 ? "alert" : "alerts"} from 511` : "Your route: no alerts from 511",
+    elsewhere: elsewhere ? `Across the line: ${elsewhere.title}` : undefined,
+  };
 }

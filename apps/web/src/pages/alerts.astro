@@ -1,7 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
+import AlertsIsland from "../islands/AlertsIsland";
 import { AlertCard, Provenance } from "@caltrip/ui";
-import { SAVED_TRIP, sortedAlerts, stationName } from "../lib/schedule";
+import { SAVED_TRIP, STATIONS, sortedAlerts, stationName } from "../lib/schedule";
+import { LIVE_URL, SCENARIO } from "../lib/mode";
 
 const groups = [
   { rank: 0, title: "On your trips", note: `${stationName(SAVED_TRIP.from)} → ${stationName(SAVED_TRIP.to)}` },
@@ -15,7 +17,16 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
 <Base title="Caltrip · Alerts" tab="alerts">
   <div class="frame stack alerts">
     <h1 class="ct-text-display page-title">Alerts</h1>
-    {groups.map((g) => {
+    {!SCENARIO ? (
+      LIVE_URL ? (
+        <AlertsIsland client:load saved={SAVED_TRIP} names={Object.fromEntries(STATIONS.map((x) => [x.id, x.name]))} />
+      ) : (
+        <>
+          <p class="none-live">Caltrip shows alerts from 511's service-alerts feed through its live service, which this site isn't connected to yet. Current alerts are on <a href="https://www.caltrain.com" rel="external">caltrain.com</a>.</p>
+          <Provenance source="schedule" detail="No alerts are shown rather than old or made-up ones." />
+        </>
+      )
+    ) : groups.map((g) => {
       const list = alerts.filter((a) => a.rank === g.rank);
       return (
         <section aria-labelledby={`g-${g.rank}`} class="group">
@@ -30,7 +41,7 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
         </section>
       );
     })}
-    <Provenance source="illustrative" detail="Alerts are fixture stand-ins for the 511 service-alerts feed." />
+    {SCENARIO ? <Provenance source="illustrative" detail="Alerts are fixture stand-ins for the 511 service-alerts feed." /> : null}
   </div>
 </Base>
 
@@ -39,5 +50,7 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
   .note { font-weight: 400; color: var(--ct-ink-3); font-size: 14px; }
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
   .none { color: var(--ct-ink-3); font-size: 14px; }
+  .none-live { color: var(--ct-ink-2); }
+  .none-live a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
   @media (min-width: 960px) { .alerts { max-width: 720px; } }
 </style>
