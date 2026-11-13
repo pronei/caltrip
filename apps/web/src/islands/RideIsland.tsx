@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { localParts, runsOn, serviceTimeToEpoch, shiftDate, type ScheduleCalendar } from "@caltrip/data";
+import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
 import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
 import { ageSeconds, useLive, useNow } from "../lib/live";
@@ -23,25 +23,10 @@ type Props = {
   track?: string;
   delayMinutes?: number;
 };
-type Run = { date: string; times: (string | null)[]; first: number; dayStart: number };
+export type Run = { date: string; times: (string | null)[]; first: number; dayStart: number };
 
-/** The run that matters at `now`: under way, or the next to start, up to a week ahead. */
-function pickRun(runs: RideRun[], now: number): Run | null {
-  const today = localParts(now).date;
-  let best: Run | null = null;
-  for (let k = -1; k <= 8; k++) {
-    const date = shiftDate(today, k);
-    for (const r of runs) {
-      const ts = r.times.filter((t): t is string => Boolean(t));
-      if (ts.length < 2 || !runsOn(r.calendar, date)) continue;
-      if (serviceTimeToEpoch(date, ts.at(-1)!) + 30 * 60_000 < now) continue;
-      const first = serviceTimeToEpoch(date, ts[0]!);
-      if (!best || first < best.first) best = { date, times: r.times, first, dayStart: serviceTimeToEpoch(date, "00:00") };
-    }
-  }
-  return best;
-}
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" });
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const hhmm = (n: number) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(Math.floor(n) % 60).padStart(2, "0")}`;
@@ -54,7 +39,10 @@ export default function RideIsland(p: Props) {
   const live = useLive<TripView>(SCENARIO ? null : Number(p.train));
   const now = useNow(live);
   const minute = now ? Math.floor(now.getTime() / 60_000) : null;
-  const run = useMemo(() => (p.runs && now ? pickRun(p.runs, now.getTime()) : null), [minute]);
+  // The calendar code is a lazy chunk (lib/runs.ts), loaded after hydration.
+  const [runs, setRuns] = useState<typeof import("../lib/runs") | null>(null);
+  useEffect(() => { if (p.runs) import("../lib/runs").then(setRuns); }, []);
+  const run = useMemo(() => (p.runs && now && runs ? runs.pickRun(p.runs, now.getTime()) : null), [minute, runs]);
   const stations = run ? p.stations.map((x, i) => ({ ...x, time: run.times[i] ?? undefined })) : p.stations;
   const timed = stations.map((x, i) => ({ i, name: x.name, t: x.time ? mins(x.time) : NaN })).filter((x) => !Number.isNaN(x.t));
   const first = timed[0], last = timed.at(-1)!;
@@ -113,7 +101,7 @@ export default function RideIsland(p: Props) {
     if (n <= 0) return "now";
     if (n < 120) return `in ${Math.round(n)} min`;
     // Not today, or hours away: say when.
-    const today = now ? localParts(now).date : null;
+    const today = now ? TODAY.format(now) : null;
     return run && today && run.date !== today && n > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(n / 60)} h ${Math.round(n % 60)} min`;
   };
   const age = ageSeconds(live, now);
@@ -130,7 +118,7 @@ export default function RideIsland(p: Props) {
 
         <div className={s.next} aria-live="polite">
           {clock === null ? (
-            <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
+            <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
           ) : phase === "before" ? (
             <>
               <p className="ct-text-label">Boards at</p>
