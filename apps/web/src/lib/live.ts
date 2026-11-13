@@ -30,20 +30,22 @@ const KEY = "caltrip.live.";
 /** A copy older than this isn't worth showing, even labelled stale. */
 const KEEP_MS = 6 * 3_600_000;
 
-type Entry = { state: LiveState | null; sub?: LiveSubscription; refs: number; listeners: Set<() => void>; cachedAt: number | null };
+type Entry = { state: LiveState | null; sub?: LiveSubscription; refs: number; listeners: Set<() => void>; cachedAt: number | null; cachedOffset: number | null };
 const entries = new Map<string, Entry>();
 
-function readCopy(topic: string): { view: LiveView; savedAt: number } | null {
+type Copy = { view: LiveView; savedAt: number; offsetMs?: number | null };
+function readCopy(topic: string): Copy | null {
   try {
-    const c = JSON.parse(localStorage.getItem(KEY + topic) ?? "null") as { view: LiveView; savedAt: number } | null;
+    const c = JSON.parse(localStorage.getItem(KEY + topic) ?? "null") as Copy | null;
     return c && Date.now() - c.savedAt < KEEP_MS ? c : null;
   } catch {
     return null;
   }
 }
-function saveCopy(topic: string, view: LiveView) {
+function saveCopy(topic: string, view: LiveView, offsetMs: number | null) {
   try {
-    localStorage.setItem(KEY + topic, JSON.stringify({ view, savedAt: Date.now() }));
+    // A replay's copy keeps its clock offset, so it lines up with the recording when shown again.
+    localStorage.setItem(KEY + topic, JSON.stringify({ view, savedAt: Date.now(), offsetMs: view.source === "replay" ? offsetMs : null }));
     // The OfflineBanner's "last live times 6:12 PM".
     if (view.asOf) localStorage.setItem("caltrip.lastLive", view.asOf);
   } catch {
@@ -54,7 +56,7 @@ function saveCopy(topic: string, view: LiveView) {
 function acquire(topic: string): Entry {
   let e = entries.get(topic);
   if (!e) {
-    const entry: Entry = { state: null, refs: 0, listeners: new Set(), cachedAt: null };
+    const entry: Entry = { state: null, refs: 0, listeners: new Set(), cachedAt: null, cachedOffset: null };
     entries.set(topic, entry);
     import("./live-client").then(({ subscribe }) => {
       if (!entry.refs) return;
@@ -64,6 +66,7 @@ function acquire(topic: string): Entry {
         fallback: (_t: ResolvedTopic) => {
           const c = readCopy(topic);
           entry.cachedAt = c?.savedAt ?? null;
+          entry.cachedOffset = c?.offsetMs ?? null;
           return c ? { ...c.view, stale: true } : undefined;
         },
       });
@@ -71,7 +74,7 @@ function acquire(topic: string): Entry {
       const update = () => {
         const s = sub.getSnapshot();
         entry.state = s;
-        if (s.status === "live" && s.view && (s.source === "511" || ACCEPT_REPLAY)) saveCopy(topic, s.view);
+        if (s.status === "live" && s.view && (s.source === "511" || ACCEPT_REPLAY)) saveCopy(topic, s.view, s.clockOffsetMs);
         for (const l of [...entry.listeners]) l();
       };
       sub.listen(update);
@@ -102,7 +105,7 @@ function read<V extends LiveView>(e: Entry | null): Live<V> | null {
     asOf: view?.asOf ? Date.parse(view.asOf) : null,
     source,
     status: s.status,
-    offsetMs: source === "replay" && s.clockOffsetMs != null ? s.clockOffsetMs : 0,
+    offsetMs: source === "replay" ? (s.clockOffsetMs ?? (cached ? e!.cachedOffset : null) ?? 0) : 0,
     cached,
   };
 }

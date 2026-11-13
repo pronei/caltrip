@@ -91,7 +91,7 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
         ) : status(loaded === "offline" ? "Can't load the timetable: you seem to be offline." : "Loading…")}
         <p className={`ct-text-small ${s.muted}`}>Two stations for now; every station has its own board.</p>
       </section>
-      <Provenance source={anyLive ? "live" : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
+      <Provenance source={anyLive ? "live" : "schedule"} asOf={anyLive && live?.asOf ? new Date(live.asOf) : undefined} now={now ?? undefined} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
   );
 }

@@ -48,7 +48,7 @@ export default function AlertsIsland({ saved, names }: Props) {
         </section>
       ))}
       {age !== null ? <LiveDot ageSeconds={age} stale={live.stale} /> : null}
-      <Provenance source={live.source === "replay" ? "illustrative" : "live"} detail={live.cached ? "This device's last copy of 511's alerts, not current." : live.source === "replay" ? "A replayed 511 recording's alerts." : `Alerts touching ${names[pair.from]} and the whole line, from 511's service-alerts feed.`} />
+      <Provenance source={live.source === "replay" ? "illustrative" : "live"} asOf={live.asOf ? new Date(live.asOf) : undefined} now={now ?? undefined} detail={live.cached ? "This device's last copy of 511's alerts, not current." : live.source === "replay" ? "A replayed 511 recording's alerts." : `Alerts touching ${names[pair.from]} and the whole line, from 511's service-alerts feed.`} />
     </>
   );
 }

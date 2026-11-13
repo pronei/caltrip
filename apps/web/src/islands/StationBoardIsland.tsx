@@ -83,6 +83,8 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
           {anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
           <Provenance
             source={anyLive ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
+            asOf={anyLive && live!.asOf ? new Date(live!.asOf) : undefined}
+            now={now ?? undefined}
             detail={anyLive
               ? live!.cached ? "Times are the published timetable; delays and boarding are this device's last copy from 511, not current."
                 : live!.source === "replay" ? "Times are the published timetable; delays and boarding are a replayed 511 recording, on its clock."

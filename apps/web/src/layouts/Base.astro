@@ -63,9 +63,11 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
         navigator.serviceWorker.addEventListener("message", (e) => e.data && e.data.type === "caltrip-offline" && show(true));
         addEventListener("load", () => {
           navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then((reg) => {
-            // What this page loaded before the worker controlled it: keep that too.
-            const urls = [location.pathname, ...performance.getEntriesByType("resource").map((r) => r.name)].filter((u) => new URL(u, location.href).origin === location.origin);
-            reg.active && reg.active.postMessage({ type: "caltrip-keep", urls });
+            // What this page loaded before the worker controlled it: keep that too, and again a little later for the
+            // chunks islands load after hydration.
+            const keep = () => reg.active && reg.active.postMessage({ type: "caltrip-keep", urls: [location.pathname, ...performance.getEntriesByType("resource").map((r) => r.name)].filter((u) => new URL(u, location.href).origin === location.origin) });
+            keep();
+            setTimeout(keep, 4000);
             if (/^\/timetable\/?$/.test(location.pathname) && navigator.onLine) localStorage.setItem("caltrip.savedAt", String(Date.now()));
             dispatchEvent(new Event("caltrip:saved"));
           }).catch(() => {});
