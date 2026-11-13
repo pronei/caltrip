@@ -1,6 +1,9 @@
 .root { display: block; width: 100%; height: auto; font-family: var(--ct-font-sans); }
 .north { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
 .track { stroke: var(--ct-ink-3); stroke-width: 2; }
+.trackName { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
+.closedTrack .track { stroke-dasharray: 4 4; }
+.closedLabel { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
 .trackNo { font-family: var(--ct-font-mono); font-size: 11px; font-weight: 700; fill: var(--ct-ink-2); }
 .platform { fill: var(--ct-surface-2); stroke: var(--ct-border); stroke-width: 1; }
 .platformLabel { font-size: 9px; font-weight: 700; letter-spacing: .04em; fill: var(--ct-ink-2); }
@@ -24,5 +27,5 @@
 .arriving .pill { stroke-dasharray: 3 2; }
 .boarding .status { fill: var(--ct-signal-ink); }
 /* A surface halo keeps words readable where they cross a track. */
-.status, .platformLabel, .landmark { paint-order: stroke; stroke: var(--ct-surface); stroke-width: 4px; stroke-linejoin: round; }
+.status, .platformLabel, .landmark, .closedLabel { paint-order: stroke; stroke: var(--ct-surface); stroke-width: 4px; stroke-linejoin: round; }
 .platformLabel { stroke: var(--ct-surface-2); }

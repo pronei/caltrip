@@ -2,9 +2,8 @@
 // the train layer fed by the vehicle feed, and the TrainChip labels placed beside the trains every frame.
 // MapLibre, PMTiles and their worker and CSS are imported dynamically from here, so they load only on /map routes.
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { corridor, station, stations } from "./data";
-import { line as measuredLine } from "./data/replay";
-import { chipService, type LngLat, type VehiclePosition } from "./data/types";
+import type { Corridor } from "./corridor";
+import { chipService, type LngLat, type MapVehicle } from "./model";
 import { labelAnchor, MARKER_RADIUS, placeChips, screenDirection, sidesOf, type Box, type Pt } from "./collision";
 import { distance, headingAround } from "./geo";
 import { GLIDE_MS, readMotion, SNAP_MS } from "./motion";
@@ -21,12 +20,18 @@ export interface MapView {
 
 export interface MapOptions {
   container: HTMLElement;
+  /** The stations and the drawn line. */
+  corridor: Corridor;
   /** Holds one element per train with `data-train`; the controller positions them. */
   chips: HTMLElement;
   /** Hairline leaders from displaced chips to their markers. */
   leaders: SVGSVGElement;
   /** Absolute URL of the corridor's .pmtiles archive. */
   tiles: string;
+  /** Read the archive in one request instead of by ranges: the small dev fixture, on hosts without byte serving. */
+  tilesWhole: boolean;
+  /** The basemap could not be read; the line, stations and trains still draw. */
+  onBasemapError(): void;
   /** Absolute glyph URL template. */
   glyphs: string;
   theme: Theme;
@@ -40,12 +45,13 @@ export interface MapOptions {
   onReady(): void;
 }
 
-let protocolAdded = false;
+let protocol: import("pmtiles").Protocol | null = null;
 
 export async function createMap(options: MapOptions): Promise<LiveMapController> {
-  const [ml, { Protocol }, worker] = await Promise.all([
+  const [ml, { PMTiles, Protocol }, { WholeFileSource }, worker] = await Promise.all([
     import("maplibre-gl"),
     import("pmtiles"),
+    import("./tiles"),
     // Start fetching the worker alongside MapLibre itself rather than after it (the HTTP cache serves it to the Worker).
     import("maplibre-gl/dist/maplibre-gl-worker.mjs?url").then((w) => {
       fetch(w.default).catch(() => {});
@@ -56,10 +62,12 @@ export async function createMap(options: MapOptions): Promise<LiveMapController>
   ]);
   // MapLibre finds its worker relative to its own file, which a bundler moves; tell it where the worker went.
   ml.setWorkerUrl(worker.default);
-  if (!protocolAdded) {
-    ml.addProtocol("pmtiles", new Protocol().tile);
-    protocolAdded = true;
+  if (!protocol) {
+    protocol = new Protocol();
+    ml.addProtocol("pmtiles", protocol.tile);
   }
+  // The dev fixture is read whole (issue #57); production tiles by range requests, PMTiles' default.
+  if (options.tilesWhole) protocol.add(new PMTiles(new WholeFileSource(options.tiles)));
   return new LiveMapController(ml, options);
 }
 
@@ -74,6 +82,9 @@ function stylesheet(href: string): Promise<void> {
 }
 
 const SNAP_COOLDOWN_MS = 650;
+/** At the Line tier only the Express stops and the South County stations a rider looks for are named (issue #24). */
+const LINE_NAMES = new Set(["tamien", "blossom-hill", "morgan-hill", "gilroy"]);
+const namedAt = (tier: MapView["tier"], s: { id: string; express: boolean }) => tier !== "line" || s.express || LINE_NAMES.has(s.id);
 /** How far the Area tier may be dragged from its station before it settles back. */
 const AREA_LEASH_METRES = 4500;
 
@@ -102,6 +113,7 @@ export class LiveMapController {
   private pinch: { start: number; done: boolean } | null = null;
   private resizeTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private removed = false;
+  private basemapFailed = false;
   /** Whether the train layer needs new data: after a feed update, and while (and just after) markers glide. */
   private trainsStale = true;
 
@@ -113,7 +125,7 @@ export class LiveMapController {
     this.padding = o.padding;
     this.theme = o.theme;
     this.reducedMotion = o.reducedMotion;
-    this.animator = new VehicleAnimator(measuredLine, this.motion.glide, o.reducedMotion ? 0 : GLIDE_MS);
+    this.animator = new VehicleAnimator(o.corridor, this.motion.glide, o.reducedMotion ? 0 : GLIDE_MS);
     const camera = this.cameraFor(o.view);
     this.map = new ml.Map({
       container: o.container,
@@ -169,6 +181,13 @@ export class LiveMapController {
       this.coverKey = "";
       this.kick();
     });
+    this.map.on("error", (e) => {
+      const { sourceId } = e as { sourceId?: string };
+      if (sourceId !== "basemap" || this.basemapFailed) return;
+      this.basemapFailed = true;
+      console.warn("The basemap could not load; the line, stations and trains still show.", e.error?.message ?? "");
+      this.o.onBasemapError();
+    });
     this.map.on("click", (e) => this.tap(e.point));
     this.map.on("mousemove", (e) => {
       this.map.getCanvas().style.cursor = this.stationNear(e.point) ? "pointer" : "";
@@ -186,9 +205,9 @@ export class LiveMapController {
     const { clientWidth: w, clientHeight: h } = this.o.container;
     if (view.tier === "line" || !view.stationId) {
       const turn = !view.northUp && isPortrait(window.innerWidth, window.innerHeight);
-      return lineCamera(corridor.line, w, h, this.padding, turn ? PORTRAIT_BEARING : 0);
+      return lineCamera(this.o.corridor.line.coords, w, h, this.padding, turn ? PORTRAIT_BEARING : 0);
     }
-    const area = areaCamera(view.stationId, w, h, this.padding);
+    const area = areaCamera(this.o.corridor, view.stationId, w, h, this.padding);
     // The Station tier is the PlatformPlan, not tiles: the map dives a little further in as the plan fades up.
     return view.tier === "station" ? { ...area, zoom: area.zoom + 2 } : area;
   }
@@ -252,7 +271,7 @@ export class LiveMapController {
   /** At the Area tier the map may be dragged to look around, but not wander off down the line. */
   private leash(): void {
     if (this.view.tier !== "area" || !this.view.stationId) return;
-    const home = station(this.view.stationId);
+    const home = this.o.corridor.station(this.view.stationId);
     const c = this.map.getCenter();
     if (home && distance([c.lng, c.lat], home.at) > AREA_LEASH_METRES) {
       this.map.easeTo({ center: home.at, duration: this.reducedMotion ? 0 : SNAP_MS, easing: this.motion.doors });
@@ -314,7 +333,7 @@ export class LiveMapController {
     const hits = this.map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [LAYER.stations, LAYER.stationLabels] });
     let best: string | null = null, bestD = Infinity;
     for (const f of hits) {
-      const s = station(String(f.properties?.id));
+      const s = this.o.corridor.station(String(f.properties?.id));
       if (!s) continue;
       const q = this.map.project(s.at);
       const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
@@ -335,17 +354,18 @@ export class LiveMapController {
   }
 
   private pushStatic(): void {
-    this.source("line")?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: corridor.line } });
+    this.source("line")?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } });
     this.pushStations(this.map.getBearing());
   }
 
   /** Stations, with their labels put on the side of the line away from the chips, for the bearing the map will have. */
   private pushStations(mapBearing: number): void {
     const focused = this.view.tier === "line" ? null : this.view.stationId;
+    const { stations, line } = this.o.corridor;
     this.source("stations")?.setData({
       type: "FeatureCollection",
       features: stations.map((s, i) => {
-        const along = screenDirection(headingAround(measuredLine, s.measure), mapBearing);
+        const along = screenDirection(headingAround(line, s.measure), mapBearing);
         // At the two ends the line turns away, so the name goes beyond the end of the line instead.
         const side = i === 0 ? { x: -along.x, y: -along.y } : i === stations.length - 1 ? along : sidesOf(along).names;
         const { anchor, offset } = labelAnchor(side, LABEL_OFFSET_EM);
@@ -353,7 +373,7 @@ export class LiveMapController {
         const isFocused = s.id === focused;
         return {
           type: "Feature" as const,
-          properties: { id: s.id, name: s.name, express: s.express, focused: isFocused, rank: isFocused ? 0 : s.express ? 1 : 2, anchor },
+          properties: { id: s.id, name: s.name, express: s.express, focused: isFocused, named: namedAt(this.view.tier, s), rank: isFocused ? 0 : s.express ? 1 : 2, anchor },
           geometry: { type: "Point" as const, coordinates: s.at },
         };
       }),
@@ -377,7 +397,7 @@ export class LiveMapController {
   }
 
   /** A feed update: markers glide to the new positions. */
-  setVehicles(positions: VehiclePosition[]): void {
+  setVehicles(positions: MapVehicle[]): void {
     this.animator.update(positions, performance.now());
     this.trainsStale = true;
     this.kick();
@@ -458,7 +478,8 @@ export class LiveMapController {
         const p = this.map.project(c);
         return { x: p.x, y: p.y };
       };
-      const pts = corridor.line.map(project);
+      const { stations } = this.o.corridor;
+      const pts = this.o.corridor.line.coords.map(project);
       const segments: [Pt, Pt][] = [];
       for (let i = 1; i < pts.length; i++) segments.push([pts[i - 1], pts[i]]);
       const zoom = this.map.getZoom();
@@ -469,14 +490,15 @@ export class LiveMapController {
       ];
       const bearing = this.map.getBearing();
       const requests = trains.flatMap((t) => {
-        const el = els.get(t.position.train);
+        const id = String(t.position.train);
+        const el = els.get(id);
         if (!el) return [];
         const at = project(t.at);
         if (at.x < bounds.left || at.x > bounds.right || at.y < bounds.top || at.y > bounds.bottom) return [];
         let size = this.chipSizes.get(el);
         if (!size) this.chipSizes.set(el, (size = { w: el.offsetWidth || 34, h: el.offsetHeight || 20 }));
         const along = screenDirection(t.lineHeading, bearing);
-        return [{ id: t.position.train, at, along, side: sidesOf(along).chips, width: size.w, height: size.h }];
+        return [{ id, at, along, side: sidesOf(along).chips, width: size.w, height: size.h }];
       });
       const soft = this.labelBoxes(project, zoom);
       for (const p of placeChips(requests, { segments, dots, bounds, soft }, this.slots)) placements.set(p.id, p);
@@ -513,9 +535,9 @@ export class LiveMapController {
   private labelBoxes(project: (c: LngLat) => Pt, zoom: number): { box: Box; cost: number }[] {
     const t = Math.max(0, Math.min(1, (zoom - 8) / 5));
     const focused = this.view.tier === "line" ? null : this.view.stationId;
-    return stations.flatMap((s) => {
+    return this.o.corridor.stations.flatMap((s) => {
       const place = this.labelPlace.get(s.id);
-      if (!place) return [];
+      if (!place || !namedAt(this.view.tier, s)) return [];
       const size = (s.id === focused ? 13 : 11) + 2 * t;
       const ems = s.name.length * 0.56;
       const lines = ems > 9 ? 2 : 1;

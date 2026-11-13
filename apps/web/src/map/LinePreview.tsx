@@ -1,9 +1,9 @@
 // The map's first paint, before MapLibre arrives (and all there is with JavaScript off): the line, its stations and
 // the trains as SVG, in the Line tier's projection. It fills the same padded frame the map's camera fits the line
 // into, so when the map fades in on top, the line lands where it already was.
-import { corridor, station } from "./data";
-import { chipService, type LngLat, type VehiclePosition } from "./data/types";
-import { mercX, mercY } from "./geo";
+import type { Corridor } from "./corridor";
+import { mercX, mercY, pointAt } from "./geo";
+import { chipService, type LngLat, type MapVehicle } from "./model";
 import s from "./LiveMap.module.css";
 
 const SCALE = 100_000;
@@ -16,11 +16,11 @@ function projector(bearing: number) {
   };
 }
 
-export function LinePreview({ bearing, trains, focus, className }: { bearing: number; trains: VehiclePosition[]; focus?: string; className?: string }) {
+export function LinePreview({ corridor, bearing, trains, focus, className }: { corridor: Corridor; bearing: number; trains: MapVehicle[]; focus?: string; className?: string }) {
   const project = projector(bearing);
-  const line = corridor.line.map(project);
+  const line = corridor.line.coords.map(project);
   // Frame the whole line, or a station and its surroundings at the Area tier.
-  const f = focus ? station(focus) : undefined;
+  const f = focus ? corridor.station(focus) : undefined;
   const frame = f ? [project([f.at[0] - 0.02, f.at[1] - 0.016]), project([f.at[0] + 0.02, f.at[1] + 0.016])] : line;
   const xs = frame.map((p) => p[0]), ys = frame.map((p) => p[1]);
   const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -43,12 +43,16 @@ export function LinePreview({ bearing, trains, focus, className }: { bearing: nu
           </g>
         );
       })}
-      {trains.map((t) => (
-        <g key={t.train}>
-          <path d={dot([t.lon, t.lat])} className={s.previewTrainRing} />
-          <path d={dot([t.lon, t.lat])} className={`${s.previewTrain} ${s[`preview_${chipService(t.service)}`]}`} />
-        </g>
-      ))}
+      {trains.map((t) => {
+        // Where the map will draw it: on the line, at its distance along it.
+        const at = pointAt(corridor.line, corridor.measureOf(t)).at;
+        return (
+          <g key={t.train}>
+            <path d={dot(at)} className={s.previewTrainRing} />
+            <path d={dot(at)} className={`${s.previewTrain} ${s[`preview_${chipService(t.service)}`]}`} />
+          </g>
+        );
+      })}
     </svg>
   );
 }

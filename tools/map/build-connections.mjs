@@ -2,15 +2,16 @@
 //
 //   pnpm --filter @caltrip/map-tools connections   → apps/web/src/map/data/connections.json
 //                                                    apps/web/public/map/connections/<station>.json
-//   --gtfs-rg=<zip> uses a local feed instead of downloading one (TRANSIT_511_API_KEY). Run `corridor` first.
+//   --gtfs-rg=<zip> uses a local feed instead of downloading one (TRANSIT_511_API_KEY).
 //
 // A route connects at a station when it stops within 350 m of it on the fixture day (Thursday 2026-10-22).
 // connections.json groups those routes per agency and mode for the Area tier's ConnectionCards. The per-station
-// GeoJSON holds what the Area tier draws: every rail and light rail route, and the six busiest bus routes, each
-// as its most used shape, clipped to 4 km around the station; plus the rail stops near it.
+// GeoJSON holds what the Area tier draws (lib/area.mjs): light rail as it runs, with its stops; rail and bus routes
+// merged into the corridors they share, the busiest bus corridors only, dashed, each with its stop and a label.
 // Highway 17 Express (Santa Cruz METRO) is not in 511's feeds, so it has no line here.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { areaFeatures } from "./lib/area.mjs";
 import { boxAround, clipLine, distance, projector, round6, simplify } from "./lib/geo.mjs";
 import { feed, openZip, rows, servicesOn, table } from "./lib/gtfs.mjs";
 import { MAP_DATA, PUBLIC_MAP, REPO } from "./lib/paths.mjs";
@@ -22,9 +23,10 @@ const BUSES_DRAWN = 6;
 const MIN_TRIPS = 4; // drops owl runs, school trips and bus bridges that barely touch the station
 
 // Display names and LogoWell abbreviations. Agencies supply their own marks later; until then a word stands in.
+// The well is 36×28: words of five letters or fewer, two at most ("CAP COR").
 const AGENCIES = {
-  SC: ["VTA", "VTA"], SM: ["SamTrans", "SAMTRANS"], SF: ["Muni", "MUNI"], BA: ["BART", "BART"], CE: ["ACE", "ACE"],
-  AM: ["Capitol Corridor", "CAP COR"], CM: ["Commute.org", "SHUTTLE"], DE: ["Dumbarton Express", "DB EXP"],
+  SC: ["VTA", "VTA"], SM: ["SamTrans", "SAM TRANS"], SF: ["Muni", "MUNI"], BA: ["BART", "BART"], CE: ["ACE", "ACE"],
+  AM: ["Capitol Corridor", "CAP COR"], CM: ["Commute.org", "C.ORG"], DE: ["Dumbarton Express", "DB EXP"],
   MV: ["MVgo", "MVGO"], MC: ["Mountain View Community Shuttle", "MV CS"], MB: ["Mission Bay TMA", "MB TMA"],
   SS: ["South San Francisco Shuttle", "SSF"], SI: ["SFO", "SFO"],
 };
@@ -49,7 +51,10 @@ function towards(headsigns, stationName) {
 }
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
 
-const corridor = JSON.parse(readFileSync(join(MAP_DATA, "corridor.json"), "utf8"));
+// The map's stations (corridor.json), with names and positions from @caltrip/data.
+const line = JSON.parse(readFileSync(join(MAP_DATA, "corridor.json"), "utf8"));
+const data = JSON.parse(readFileSync(join(REPO, "packages/data/generated/caltrain.json"), "utf8"));
+const corridor = { line: line.line, stations: line.stations.map((g) => ({ ...data.stations.find((s) => s.id === g.id), ...g })) };
 const zip = await openZip(await feed("RG"));
 const [stops, routes, agencies] = await Promise.all(["stops.txt", "routes.txt", "agency.txt"].map((t) => table(zip, t)));
 const agencyUrl = new Map(agencies.map((a) => [a.agency_id, a.agency_url]));
@@ -201,7 +206,7 @@ for (const station of corridor.stations) {
       }
     }
   }
-  const json = JSON.stringify({ type: "FeatureCollection", features });
+  const json = JSON.stringify({ type: "FeatureCollection", features: areaFeatures(features, [station.lon, station.lat], corridor.line) });
   writeFileSync(join(outDir, `${station.id}.json`), json + "\n");
   bytes += json.length;
 }

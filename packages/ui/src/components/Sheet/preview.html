@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=1500 -->
+<!-- @dsCard group="Overlays" height=1820 -->
 <div id="root" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -17,7 +17,15 @@
     h(DepartureRow, { train: 154, service: "local", departs: "18:25", arrives: "19:14", minutesUntil: 28 }),
     h(Provenance, { source: "schedule" })
   );
+  // The live map's sheet: persistent (no Close), resizable from its handle, a subtitle under the title.
+  function MapFrame() {
+    const [height, setHeight] = useState("peek");
+    return h("div", { style: { ...frame, ["--ct-sheet-peek"]: "92px" } },
+      h(Sheet, { open: true, persistent: true, title: "11 trains on the line", subtitle: "Thursday, Oct 22, 5:57 PM", height, onHeightChange: setHeight, side: "bottom", position: "absolute" }, rows())
+    );
+  }
   const demo = () => h(React.Fragment, null,
+    h(MapFrame),
     h(Frame, { height: "peek", title: "Palo Alto" }, h("p", { style: { margin: 0, color: "var(--ct-ink-2)" } }, "2 trains in the next 30 min")),
     h(Frame, { height: "half", title: "Palo Alto" }, rows()),
     h(Frame, { height: "full", title: "Train 526" }, rows()),

@@ -1,12 +1,12 @@
 // Train markers between feed updates. Every update, each train glides from where it is drawn to its newly reported
 // position, along the line (so it never cuts a curve) and with the Glide easing. The map drives this from
 // requestAnimationFrame, never from a CSS transition on the layer. With reduced motion, markers jump.
-import { measureOf } from "./data/replay";
-import type { LngLat, VehiclePosition } from "./data/types";
-import { headingAround, pointAt, type MeasuredLine } from "./geo";
+import type { Corridor } from "./corridor";
+import { headingAround, pointAt } from "./geo";
+import type { LngLat, MapVehicle } from "./model";
 
 export interface DrawnTrain {
-  position: VehiclePosition;
+  position: MapVehicle;
   measure: number;
   at: LngLat;
   /** Degrees clockwise from north, the way the train runs. */
@@ -16,7 +16,7 @@ export interface DrawnTrain {
 }
 
 interface Track {
-  position: VehiclePosition;
+  position: MapVehicle;
   from: number;
   to: number;
   start: number;
@@ -26,19 +26,19 @@ interface Track {
 const TELEPORT_METRES = 5000;
 
 export class VehicleAnimator {
-  private tracks = new Map<string, Track>();
+  private tracks = new Map<number, Track>();
 
   constructor(
-    private line: MeasuredLine,
+    private corridor: Corridor,
     private ease: (t: number) => number,
     private durationMs: number,
   ) {}
 
   /** Takes a feed update at time `now` (performance.now()). Trains missing from it leave the map. */
-  update(positions: VehiclePosition[], now: number, instant = false): void {
-    const next = new Map<string, Track>();
+  update(positions: MapVehicle[], now: number, instant = false): void {
+    const next = new Map<number, Track>();
     for (const p of positions) {
-      const to = measureOf(p);
+      const to = this.corridor.measureOf(p);
       const prev = this.tracks.get(p.train);
       const from = prev && !instant && Math.abs(this.measureAt(prev, now) - to) < TELEPORT_METRES ? this.measureAt(prev, now) : to;
       next.set(p.train, { position: p, from, to, start: now });
@@ -65,12 +65,12 @@ export class VehicleAnimator {
     for (const t of this.tracks.values()) {
       if (t.from !== t.to && this.progress(t, now) < 1) moving = true;
       const measure = this.measureAt(t, now);
-      const { at, heading } = pointAt(this.line, measure);
+      const { at, heading } = pointAt(this.corridor.line, measure);
       trains.push({
         position: t.position,
         measure,
         at,
-        lineHeading: headingAround(this.line, measure),
+        lineHeading: headingAround(this.corridor.line, measure),
         bearing: t.position.direction === "sb" ? heading : (heading + 180) % 360,
       });
     }

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { openArchive } from "./lib/archive.mjs";
-import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP } from "./lib/paths.mjs";
+import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP, REPO } from "./lib/paths.mjs";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
@@ -31,22 +31,31 @@ for (const stack of FONT_STACKS) {
 }
 expect(existsSync(join(PUBLIC_MAP, "fonts", "OFL.txt")), "apps/web/public/map/fonts/OFL.txt is missing: Archivo's licence travels with the glyphs");
 
-// Line, stations, timetable and connections.
+// Line and stations: the same stations as @caltrip/data, in its order, less Stanford (event days only).
 const corridor = json(join(MAP_DATA, "corridor.json"));
-expect(corridor.stations.length === 30, `corridor.json has ${corridor.stations.length} stations, not the 30 with scheduled service`);
+const data = json(join(REPO, "packages/data/generated/caltrain.json"));
+const expected = data.stations.map((s) => s.id).filter((id) => id !== "stanford");
+const ids = corridor.stations.map((s) => s.id);
+expect(JSON.stringify(ids) === JSON.stringify(expected), `corridor.json stations (${ids.length}) are not @caltrip/data's ${expected.length} in order: ${ids.join(" ")}`);
 expect(corridor.stations.every((s, i, a) => !i || s.measure > a[i - 1].measure), "corridor.json stations are not in order along the line");
+expect(corridor.stations.every((s) => Object.keys(s).sort().join() === "at,id,measure"), "corridor.json stations carry more than their place on the line; names, zones and days come from @caltrip/data");
 expect(corridor.line.length > 100, "corridor.json has too few line points");
-const schedule = json(join(MAP_DATA, "schedule.json"));
-expect(schedule.serviceDate === "2026-10-22" && schedule.trips.length > 0, "schedule.json is not the fixture day's timetable");
-expect(schedule.trips.every((t) => t.stops.every((s) => s[0] >= 0 && s[0] < corridor.stations.length)), "schedule.json calls at a station corridor.json does not have");
 const connections = json(join(MAP_DATA, "connections.json"));
 for (const s of corridor.stations) {
   expect(Array.isArray(connections.stations[s.id]), `connections.json has no entry for ${s.id}`);
-  expect(existsSync(join(PUBLIC_MAP, "connections", `${s.id}.json`)), `public/map/connections/${s.id}.json is missing`);
+  const file = join(PUBLIC_MAP, "connections", `${s.id}.json`);
+  expect(existsSync(file), `public/map/connections/${s.id}.json is missing`);
+  if (!existsSync(file)) continue;
+  // The Area tier's corridors (lib/area.mjs): at most two bus corridors, dashed, each with its stop.
+  const features = json(file).features;
+  const buses = features.filter((f) => f.properties.kind === "bus" && f.geometry.type !== "Point");
+  expect(buses.length <= 2, `${s.id}: ${buses.length} bus corridors drawn, at most 2`);
+  expect(buses.every((f) => f.properties.dashed), `${s.id}: a bus corridor is not dashed`);
+  expect(features.filter((f) => f.properties.kind === "bus" && f.properties.stop).length === buses.length, `${s.id}: a bus corridor has no stop marker`);
 }
 
 if (problems.length) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${schedule.trips.length} trips`);
+console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations`);

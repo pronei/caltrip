@@ -1,6 +1,6 @@
 // The three snapped tiers: what each shows, where its camera goes, and the URL that names it.
-import { neighbours, station } from "./data";
-import type { LngLat } from "./data/types";
+import type { Corridor } from "./corridor";
+import type { LngLat } from "./model";
 import { latOf, lonOf, mercX, mercY, metersPerPixel } from "./geo";
 
 export type Tier = "line" | "area" | "station";
@@ -22,11 +22,12 @@ export function tierPath(tier: Tier, stationId?: string): string {
   return tier === "area" ? `/map/${stationId}` : `/map/${stationId}/platforms`;
 }
 
-export function parseTierPath(pathname: string): { tier: Tier; stationId?: string } | null {
+/** The tier a /map URL names; `isStation` rejects ids the map does not have. */
+export function parseTierPath(pathname: string, isStation: (id: string) => boolean): { tier: Tier; stationId?: string } | null {
   const m = /^\/map(?:\/([a-z0-9-]+)(\/platforms)?)?\/?$/.exec(pathname);
   if (!m) return null;
   if (!m[1]) return { tier: "line" };
-  if (!station(m[1])) return null;
+  if (!isStation(m[1])) return null;
   return { tier: m[2] ? "station" : "area", stationId: m[1] };
 }
 
@@ -78,13 +79,13 @@ export function lineCamera(coords: LngLat[], width: number, height: number, p: P
  * The Area tier: centred on the station, north up, zoomed in as far as keeps both neighbouring stations (and the
  * start of their names) in the padded viewport, within the Area zoom bounds.
  */
-export function areaCamera(stationId: string, width?: number, height?: number, p?: Padding): Camera {
-  const s = station(stationId);
+export function areaCamera(corridor: Corridor, stationId: string, width?: number, height?: number, p?: Padding): Camera {
+  const s = corridor.station(stationId);
   if (!s) throw new Error(`No station ${stationId}`);
   if (!width || !height || !p) return { center: s.at, zoom: AREA_ZOOM, bearing: 0 };
   const halfW = (width - p.left - p.right) / 2 - 40, halfH = (height - p.top - p.bottom) / 2 - 24;
   let scale = Infinity;
-  for (const n of neighbours(stationId)) {
+  for (const n of corridor.neighbours(stationId)) {
     const dx = Math.abs(mercX(n.at[0]) - mercX(s.at[0])), dy = Math.abs(mercY(n.at[1]) - mercY(s.at[1]));
     scale = Math.min(scale, halfW / dx, halfH / dy);
   }

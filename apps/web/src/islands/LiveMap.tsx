@@ -1,44 +1,56 @@
 // The live map island (/map, /map/[station], /map/[station]/platforms): one map that snaps between the Line, Area
 // and Station tiers, with the sheet below it on phones and beside it on wide screens. It renders completely on the
-// server from fixtures (sheet, station list, the line as SVG); MapLibre loads only after hydration, from here.
-import { TrainChip } from "@caltrip/ui";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+// server from what MapPage.astro builds out of @caltrip/data (sheet, station list, the line as SVG); after hydration
+// it fetches the timetable slice and runs the scenario clock, and MapLibre loads, from here only.
+import type { Connection } from "@caltrip/data";
+import { Compass, LiveDot, PlatformPlan, Provenance, ScaleBar, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { LiveMapController, MapView } from "../map/controller";
-import { station, stations } from "../map/data";
-import { positionsAt, replayFeed } from "../map/data/replay";
-import { SAVED_TRIP, SCENARIO_SECONDS } from "../map/data/scenario";
-import { chipService, type LngLat, type VehiclePosition } from "../map/data/types";
+import { createCorridor, type Corridor } from "../map/corridor";
 import { cx } from "../map/format";
 import { distance } from "../map/geo";
 import { LinePreview } from "../map/LinePreview";
 import s from "../map/LiveMap.module.css";
+import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { prefersReducedMotion } from "../map/motion";
 import { AreaSheet, areaHeader, LineSheet, lineHeader, StationSheet, stationHeader, stationPlan } from "../map/sheets";
+import { boardAt, timetableFeed, type TimetableFeed, type TimetablePayload } from "../map/timetable";
 import type { Theme } from "../map/style";
-import { CompassStub } from "../map/stubs/CompassStub";
-import { PlatformPlanStub } from "../map/stubs/PlatformPlanStub";
-import { ProvenanceStub } from "../map/stubs/ProvenanceStub";
-import { ScaleBarStub } from "../map/stubs/ScaleBarStub";
-import { SegmentedControlStub } from "../map/stubs/SegmentedControlStub";
-import { SheetStub, type SheetHeight } from "../map/stubs/SheetStub";
 import { parseTierPath, PORTRAIT_BEARING, scaleBar, TIER_LABEL, TIERS, tierPath, type Camera, type Padding, type Tier } from "../map/tiers";
+
+type SheetHeight = "peek" | "half";
 
 export type LiveMapProps = {
   tier: Tier;
   stationId?: string;
   /** The corridor tiles: PMTILES_URL when set, otherwise the committed dev fixture. */
   tiles: string;
+  /** The tiles are the dev fixture: read it whole, since a host may not serve byte ranges (#57). */
+  tilesWhole: boolean;
+  /** The 30 stations, from @caltrip/data, with their places on the line. */
+  stations: MapStation[];
+  /** The scenario's 5:57 PM: trains and the page's board, so the page is complete without JavaScript. */
+  first: MapFirstPaint;
+  /** The scenario's notices per station (illustrative). */
+  notices: Record<string, string[]>;
+  /** Connecting services with next departures where the fixture has them (illustrative). */
+  connections: Record<string, Connection[]>;
+  /** The saved trip's origin: where the Area and Station tiers open when no station is named. */
+  home: string;
+  /** /map/timetable.json: the timetable slice the clock replays. */
+  timetableUrl: string;
+  /** How old the real-time layer was at the scenario's moment (the fixture's, illustrative). */
+  liveAgeSeconds: number;
 };
 
-export function mapTitle(tier: Tier, stationId?: string): string {
-  const name = stationId ? station(stationId)?.name : undefined;
+export function mapTitle(tier: Tier, name?: string): string {
   if (tier === "line" || !name) return "Live map · Caltrip";
   return tier === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
 }
 
-function nearestStation(at: LngLat): string {
-  let best = stations[0];
-  for (const st of stations) if (distance(st.at, at) < distance(best.at, at)) best = st;
+function nearestStation(corridor: Corridor, at: LngLat): string {
+  let best = corridor.stations[0];
+  for (const st of corridor.stations) if (distance(st.at, at) < distance(best.at, at)) best = st;
   return best.id;
 }
 
@@ -48,13 +60,16 @@ function currentTheme(): Theme {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
-  const [view, setView] = useState<MapView>({ tier, stationId: stationId ?? SAVED_TRIP.from, northUp: false });
-  const [positions, setPositions] = useState<VehiclePosition[]>(() => positionsAt(SCENARIO_SECONDS));
-  const [clock, setClock] = useState(SCENARIO_SECONDS);
+export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, first, notices, connections, home, timetableUrl, liveAgeSeconds }: LiveMapProps) {
+  const corridor = useMemo(() => createCorridor(stations), [stations]);
+  const [view, setView] = useState<MapView>({ tier, stationId: stationId ?? home, northUp: false });
+  const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
+  const [clock, setClock] = useState(() => Date.parse(first.now));
+  const [feed, setFeed] = useState<TimetableFeed | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>("peek");
   const [mapWanted, setMapWanted] = useState(tier !== "station");
   const [mapReady, setMapReady] = useState(false);
+  const [basemapFailed, setBasemapFailed] = useState(false);
   const [camera, setCamera] = useState<Camera | null>(null);
   const [openCard, setOpenCard] = useState<string | null>(null);
 
@@ -72,13 +87,13 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
   /** Moves to a tier: state, the URL (so it can be shared, reloaded and gone back from), and the title. */
   const go = useCallback((next: Tier, id?: string, push = true) => {
     const v = viewRef.current;
-    const sid = id ?? v.stationId ?? SAVED_TRIP.from;
+    const sid = id ?? v.stationId ?? home;
     if (next === v.tier && (next === "line" || sid === v.stationId)) return;
     setView({ ...v, tier: next, stationId: sid });
     if (next !== "station") setMapWanted(true);
     if (push) history.pushState({ tier: next, stationId: sid }, "", tierPath(next, sid));
-    document.title = mapTitle(next, sid);
-  }, []);
+    document.title = mapTitle(next, corridor.station(sid)?.name);
+  }, [corridor, home]);
 
   const onStationTap = useCallback((id: string) => {
     const v = viewRef.current;
@@ -89,19 +104,19 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
   const onSnap = useCallback((direction: "in" | "out", at: LngLat | null) => {
     const v = viewRef.current;
     if (direction === "in") {
-      if (v.tier === "line") go("area", at ? nearestStation(at) : v.stationId);
+      if (v.tier === "line") go("area", at ? nearestStation(corridor, at) : v.stationId);
       else if (v.tier === "area") go("station", v.stationId);
     } else if (v.tier === "station") go("area", v.stationId);
     else if (v.tier === "area") go("line");
-  }, [go]);
+  }, [go, corridor]);
 
   const onTierLink = useCallback((e: MouseEvent) => {
     const a = (e.target as Element).closest("a");
-    const to = a ? parseTierPath(new URL(a.href).pathname) : null;
+    const to = a ? parseTierPath(new URL(a.href).pathname, (id) => Boolean(corridor.station(id))) : null;
     if (!to || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     go(to.tier, to.stationId);
-  }, [go]);
+  }, [go, corridor]);
 
   const measurePadding = useCallback((): Padding => {
     const m = mapEl.current?.getBoundingClientRect(), f = frameEl.current?.getBoundingClientRect();
@@ -109,15 +124,30 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
     return { top: f.top - m.top, right: m.right - f.right, bottom: m.bottom - f.bottom, left: f.left - m.left };
   }, []);
 
-  // The vehicle feed: the timetable replay, sending positions every 15 s like a polled feed.
+  // The vehicle feed: the timetable slice replayed from 5:57 PM, sending positions every 15 s like a polled feed.
+  // The clock starts when the page opened, not when the file arrived. If it never arrives, 5:57 PM stays.
   useEffect(() => {
-    const feed = replayFeed();
-    return feed.subscribe((p, t) => {
-      setPositions(p);
-      setClock(t);
-      controller.current?.setVehicles(p);
-    });
-  }, []);
+    const openedAt = performance.now();
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    fetch(timetableUrl)
+      .then((res) => (res.ok ? (res.json() as Promise<TimetablePayload>) : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((payload) => {
+        if (cancelled) return;
+        const f = timetableFeed(payload, openedAt);
+        setFeed(f);
+        stop = f.subscribe((p, at) => {
+          setPositions(p);
+          setClock(at.getTime());
+          controller.current?.setVehicles(p);
+        });
+      })
+      .catch((err) => console.warn("The map's timetable could not load; showing 5:57 PM:", err));
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [timetableUrl]);
 
   // MapLibre, once a tier needs it (landing on the Station tier, it waits until the rider zooms out).
   useEffect(() => {
@@ -128,9 +158,12 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
       .then(({ createMap }) =>
         createMap({
           container,
+          corridor,
           chips,
           leaders,
           tiles: new URL(tiles, location.href).href,
+          tilesWhole,
+          onBasemapError: () => setBasemapFailed(true),
           glyphs: `${location.origin}/map/fonts/{fontstack}/{range}.pbf`,
           theme: currentTheme(),
           padding: measurePadding(),
@@ -151,7 +184,7 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
     return () => {
       cancelled = true;
     };
-  }, [mapWanted, tiles, measurePadding, onSnap, onStationTap]);
+  }, [mapWanted, tiles, tilesWhole, corridor, measurePadding, onSnap, onStationTap]);
 
   useEffect(() => () => controller.current?.remove(), []);
 
@@ -168,16 +201,16 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
   // Back and forward move between tiers.
   useEffect(() => {
     const onPop = () => {
-      const p = parseTierPath(location.pathname);
+      const p = parseTierPath(location.pathname, (id) => Boolean(corridor.station(id)));
       if (!p) return;
       const v = viewRef.current;
       setView({ ...v, tier: p.tier, stationId: p.stationId ?? v.stationId });
       if (p.tier !== "station") setMapWanted(true);
-      document.title = mapTitle(p.tier, p.stationId);
+      document.title = mapTitle(p.tier, p.stationId ? corridor.station(p.stationId)?.name : undefined);
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
-  }, []);
+  }, [corridor]);
 
   // Theme, motion and size follow the system and the window.
   useEffect(() => {
@@ -230,10 +263,16 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
     };
   }, [go]);
 
-  const sid = view.stationId ?? SAVED_TRIP.from;
-  const header = view.tier === "line" ? lineHeader(positions, clock) : view.tier === "area" ? areaHeader(sid) : stationHeader(sid, clock);
+  const sid = view.stationId ?? home;
+  // The board for the station in view: the page's first paint until the timetable is here, then from the clock.
+  const minute = Math.floor(clock / 60_000);
+  const board: MapDeparture[] | null = useMemo(() => {
+    if (feed) return boardAt(feed.schedule, feed.realtime, sid, new Date(minute * 60_000));
+    return sid === stationId && first.board ? first.board : null;
+  }, [feed, sid, minute, stationId, first.board]);
+  const header = view.tier === "line" ? lineHeader(positions, clock) : view.tier === "area" ? areaHeader(corridor, sid) : stationHeader(corridor, sid, clock);
   const scale = camera && view.tier !== "station" ? scaleBar(view.tier, camera) : null;
-  const plan = stationPlan(sid, positions);
+  const { illustrative: planIllustrative, ...plan } = stationPlan(corridor, sid, positions, board);
 
   return (
     <div className={cx(s.shell, view.tier === "station" && s.stationTier)} data-sheet={sheet}>
@@ -242,11 +281,11 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
       <div ref={frameEl} className={s.frame} aria-hidden="true">
         {view.tier === "line" ? (
           <>
-            <LinePreview className={cx(s.preview, s.previewPortrait, mapReady && s.previewHidden)} bearing={PORTRAIT_BEARING} trains={positions} />
-            <LinePreview className={cx(s.preview, s.previewLandscape, mapReady && s.previewHidden)} bearing={0} trains={positions} />
+            <LinePreview corridor={corridor} className={cx(s.preview, s.previewPortrait, mapReady && s.previewHidden)} bearing={PORTRAIT_BEARING} trains={positions} />
+            <LinePreview corridor={corridor} className={cx(s.preview, s.previewLandscape, mapReady && s.previewHidden)} bearing={0} trains={positions} />
           </>
         ) : view.tier === "area" ? (
-          <LinePreview className={cx(s.preview, mapReady && s.previewHidden)} bearing={0} trains={positions} focus={sid} />
+          <LinePreview corridor={corridor} className={cx(s.preview, mapReady && s.previewHidden)} bearing={0} trains={positions} focus={sid} />
         ) : null}
       </div>
 
@@ -260,9 +299,9 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
       <svg ref={leadersEl} className={s.leaders} aria-hidden="true" />
 
       <div ref={planEl} className={s.plan} aria-hidden={view.tier !== "station" || undefined}>
-        <PlatformPlanStub {...plan} />
+        <PlatformPlan {...plan} className={s.planSvg} />
         <div className={s.planCaption}>
-          <ProvenanceStub source={plan.tracks > 2 ? "illustrative" : "schedule"} detail={plan.tracks > 2 ? "The track layout is a fixture, drawn schematically." : "Schematic: one platform per direction, as the timetable lists them."} />
+          <Provenance source={planIllustrative ? "illustrative" : "schedule"} detail={planIllustrative ? "The track layout, closures and tracks are fixture values, drawn schematically." : "Schematic: one track and platform per direction, as the timetable lists them."} />
         </div>
       </div>
 
@@ -272,11 +311,13 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
         </a>
         <div className={s.title}>
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
+          {/* The real-time layer never updates in the fixture, so its age grows with the clock and it goes stale. */}
+          <LiveDot className={s.age} ageSeconds={Math.round(liveAgeSeconds + (clock - Date.parse(first.now)) / 1000)} />
           <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
         {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
         <div className={s.zoom} onClickCapture={onTierLink}>
-          <SegmentedControlStub
+          <SegmentedControl
             label="Map zoom"
             active={TIERS.indexOf(view.tier)}
             items={TIERS.map((t) => ({ label: TIER_LABEL[t], href: tierPath(t, sid) }))}
@@ -284,34 +325,43 @@ export default function LiveMap({ tier, stationId, tiles }: LiveMapProps) {
         </div>
       </header>
 
-      {scale ? <ScaleBarStub className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
+      {scale ? <ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
       {camera && view.tier === "line" ? (
-        <CompassStub className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
+        <Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
       ) : null}
-      <p className={cx(s.floating, s.attribution)}>
-        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
-      </p>
+      {basemapFailed && view.tier !== "station" ? (
+        <p className={cx(s.floating, s.basemapNote, "ct-text-small")} role="status">
+          The background map couldn't load here. The line, stations and trains still show.
+        </p>
+      ) : null}
+      {/* The Station tier is a plan, not tiles: no map data to attribute. */}
+      {view.tier !== "station" ? (
+        <p className={cx(s.floating, s.attribution)}>
+          <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        </p>
+      ) : null}
 
-      <SheetStub
-        labelledBy="map-sheet-title"
+      {/* Over the map the sheet is part of the page and never closes (owner decision, 2026-10-29). */}
+      <Sheet
+        open
+        persistent
+        title={header.title}
+        subtitle={header.meta}
         height={sheet}
         onHeightChange={setSheet}
-        header={
-          <div className={s.sheetHead}>
-            <h2 id="map-sheet-title" className={cx(s.sheetTitle, "ct-text-title")}>{header.title}</h2>
-            <p className={cx(s.sheetMeta, "ct-text-small")}>{header.meta}</p>
-          </div>
-        }
+        side="auto"
+        position="absolute"
+        className={s.sheet}
       >
         {view.tier === "line" ? (
-          <LineSheet positions={positions} go={go} />
+          <LineSheet corridor={corridor} positions={positions} go={go} />
         ) : view.tier === "area" ? (
-          <AreaSheet stationId={sid} positions={positions} openCard={openCard} onToggleCard={(key) => setOpenCard((k) => (k === key ? null : key))} go={go} />
+          <AreaSheet corridor={corridor} stationId={sid} positions={positions} connections={connections} openCard={openCard} onToggleCard={(key) => setOpenCard((k) => (k === key ? null : key))} go={go} />
         ) : (
-          <StationSheet stationId={sid} clock={clock} go={go} />
+          <StationSheet stationId={sid} board={board} notices={notices[sid] ?? []} clock={clock} go={go} />
         )}
         <p className={cx(s.sheetFoot, "ct-text-small")}>Caltrip is unofficial and not affiliated with Caltrain.</p>
-      </SheetStub>
+      </Sheet>
     </div>
   );
 }

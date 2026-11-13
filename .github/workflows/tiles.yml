@@ -1,0 +1,161 @@
+name: tiles
+# Production basemap tiles for the live map: builds the z7–14 corridor extract with tools/map (≤ 40 MB, the script
+# fails over budget) and uploads it to Cloudflare R2, with CORS for browsers and range requests (R2 serves byte
+# ranges natively). Run it by hand (Actions → tiles → Run workflow); pull requests that touch the tile tooling get a
+# dry run that builds and checks the budget without uploading.
+#
+# Names, no values: secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, CLOUDFLARE_ACCOUNT_ID (the S3 endpoint is
+# https://<account-id>.r2.cloudflarestorage.com); variables R2_BUCKET and R2_PUBLIC_URL. GitHub prints variables in
+# each step's env (it masks only secrets), so either may be stored as a secret of the same name instead, and is then
+# read from there and masked. The app reads the tiles from
+# PMTILES_URL = ${R2_PUBLIC_URL}/caltrain-corridor.pmtiles, set in the Pages project (tools/map/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Protomaps daily build, YYYYMMDD (empty for the newest)
+        required: false
+        default: ""
+      upload:
+        description: Upload to R2 (off builds and checks only)
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - tools/map/build-tiles.mjs
+      - tools/map/lib/**
+      - tools/map/r2-cors.json
+      - .github/workflows/tiles.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tiles-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  OBJECT: caltrain-corridor.pmtiles
+
+jobs:
+  tiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the z7–14 extract
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          if [ -n "$BUILD" ]; then
+            pnpm --filter @caltrip/map-tools tiles "--build=$BUILD"
+          else
+            pnpm --filter @caltrip/map-tools tiles
+          fi
+          size=$(stat -c %s "tools/map/dist/$OBJECT")
+          echo "### Corridor tiles" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$OBJECT\`: $((size / 1024)) KB (budget 40 MB), z7–14." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Decide whether to upload
+        id: gate
+        env:
+          WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
+          HAS_KEYS: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_BUCKET: ${{ (secrets.R2_BUCKET || vars.R2_BUCKET) != '' && (secrets.R2_PUBLIC_URL || vars.R2_PUBLIC_URL) != '' }}
+        run: |
+          if [ "$WANTED" != "true" ]; then
+            echo "::notice title=Dry run::Built and checked the budget; nothing uploaded."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_KEYS" != "true" ] || [ "$HAS_BUCKET" != "true" ]; then
+            echo "::error title=R2 not configured::Needs secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, CLOUDFLARE_ACCOUNT_ID and variables R2_BUCKET, R2_PUBLIC_URL."
+            exit 1
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # R2's S3 API. Recent AWS CLIs send checksums R2 doesn't accept unless asked to only when required.
+      - name: Upload to R2 and set CORS
+        if: steps.gate.outputs.upload == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BUCKET: ${{ secrets.R2_BUCKET || vars.R2_BUCKET }}
+        run: |
+          endpoint="https://${ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "tools/map/dist/$OBJECT" "s3://$BUCKET/$OBJECT" --endpoint-url "$endpoint" \
+            --content-type application/octet-stream --cache-control "public, max-age=86400" --only-show-errors
+          echo "Uploaded \`$OBJECT\` to the R2 bucket named in \`vars.R2_BUCKET\`." >> "$GITHUB_STEP_SUMMARY"
+
+      # Browsers read the archive cross-origin, by byte ranges. The rules are public-read only (tools/map/r2-cors.json).
+      # An object-scoped R2 token can't change bucket settings, so wrangler with CLOUDFLARE_API_TOKEN is tried next.
+      - name: Set the bucket's CORS
+        if: steps.gate.outputs.upload == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BUCKET: ${{ secrets.R2_BUCKET || vars.R2_BUCKET }}
+        run: |
+          endpoint="https://${ACCOUNT_ID}.r2.cloudflarestorage.com"
+          if aws s3api put-bucket-cors --bucket "$BUCKET" --endpoint-url "$endpoint" --cors-configuration file://tools/map/r2-cors.json 2>/dev/null; then
+            echo "CORS set with the R2 token." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "The R2 token can't set bucket CORS; trying wrangler with CLOUDFLARE_API_TOKEN."
+          cors=$(mktemp --suffix .json)
+          jq '{rules: [.CORSRules[] | {allowed: {origins: .AllowedOrigins, methods: .AllowedMethods, headers: .AllowedHeaders}, exposeHeaders: .ExposeHeaders, maxAgeSeconds: .MaxAgeSeconds}]}' tools/map/r2-cors.json > "$cors"
+          # Wrangler's output names the bucket and the account, so it stays out of the log.
+          if npx --yes wrangler@4.156.0 r2 bucket cors set "$BUCKET" --file "$cors" --force > "$RUNNER_TEMP/wrangler.log" 2>&1; then
+            echo "CORS set with wrangler." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=CORS not set::Neither token may change the bucket's CORS. Set it by hand: R2 → the bucket → Settings → CORS policy, from tools/map/r2-cors.json (tools/map/README.md)."
+            echo "CORS not set: neither token has R2 bucket-settings permission." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check range requests and CORS from a browser origin
+        if: steps.gate.outputs.upload == 'true'
+        env:
+          PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL || vars.R2_PUBLIC_URL }}
+        run: |
+          url="${PUBLIC_URL%/}/$OBJECT"
+          headers=$(mktemp)
+          body=$(mktemp)
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -s -o "$body" -D "$headers" -w '%{http_code}' -H 'Range: bytes=0-16383' -H 'Origin: https://caltrip.pages.dev' "$url" || true)
+            [ "$status" = "206" ] && break
+            sleep 10
+          done
+          cors=$(grep -ci '^access-control-allow-origin:' "$headers" || true)
+          echo "Range request: HTTP $status; CORS header present: $([ "$cors" -gt 0 ] && echo yes || echo no)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # What answered, without the URL: Cloudflare's edge (cf-mitigated means a security rule), or R2.
+          grep -iE '^(server|content-type|content-range|cf-mitigated|cf-cache-status):' "$headers" || true
+          # Cloudflare's bot protection on the bucket's domain may challenge GitHub's runners; a browser isn't affected,
+          # but then nothing can be checked from here.
+          if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+            echo "::warning title=Not verifiable from GitHub::Cloudflare challenged this runner (cf-mitigated: challenge). Check the public URL from a browser: expect 206 and Access-Control-Allow-Origin."
+            echo "Not verifiable from GitHub's network: Cloudflare challenged the runner." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$status" != "206" ] || [ "$cors" -eq 0 ]; then
+            echo "::error title=Tiles not readable from the browser::Expected 206 with Access-Control-Allow-Origin from the public URL."
+            exit 1
+          fi
+          {
+            echo
+            echo "Set \`PMTILES_URL\` in the Pages project (Production and Preview) to the value of \`R2_PUBLIC_URL\` followed by \`/$OBJECT\`, then redeploy."
+          } >> "$GITHUB_STEP_SUMMARY"
