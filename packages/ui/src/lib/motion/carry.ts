@@ -29,9 +29,10 @@ function translation(el: HTMLElement): { x: number; y: number } {
 
 /**
  * Records where el is under `key`. If `key` was last seen somewhere else on the page, glides el
- * from there. For the same element the move is measured in layout offsets; for a different
- * element (or a new offsetParent) it is measured in document coordinates, which assumes no
- * nested-container scroll happened since the key was last seen.
+ * from there. The same element under its key is measured by layout offsets (offsetLeft/offsetTop
+ * against the same offsetParent), so scroll and its own transform in flight never read as a move.
+ * A different element under the key (or a new offsetParent) is measured by document position,
+ * which assumes no nested-container scroll happened since the key was last seen.
  */
 export function carry(el: HTMLElement, key: string): Animation | null {
   const r = el.getBoundingClientRect();

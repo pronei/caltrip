@@ -15,7 +15,11 @@ function duration({ curve = "arrive", ms, px }: MoveOptions): number {
   return curve === "depart" ? Math.round(d * motion.departRatio) : d;
 }
 
-/** Animates el to `to`. If el is already moving, continues from where it is. Returns null when nothing animates. */
+/**
+ * Animates el to `to`. If el is already moving, continues from where it is. Returns null when nothing animates.
+ * `to` (and `from`) hold style properties only: no offset, easing or composite keys. A retarget should name the same
+ * properties as the move it interrupts; a property the new move leaves out snaps to its end state.
+ */
 export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Animation | null {
   const last = running.get(el);
   // The entry can outlive its animation (cancelled elsewhere, finish handler replaced): trust playState.

@@ -24,7 +24,11 @@ export function CarryItem({ carryKey, children }: { carryKey: string; children?:
   return createElement("li", { ref: useCarry<HTMLLIElement>(carryKey), "data-carry": carryKey }, children);
 }
 
-/** Keeps a closing surface mounted while it Departs. Call done() from onAnimationEnd. */
+/**
+ * Keeps a closing surface mounted while it Departs. Call done() from onAnimationEnd.
+ * animationend bubbles, so a surface with animated children checks `e.target === e.currentTarget`
+ * before calling done(). A 320 ms safety timer (DUR.stop) ends an exit whose event never comes.
+ */
 export function usePresence(open: boolean): { present: boolean; leaving: boolean; done: () => void } {
   const [held, setHeld] = useState(open);
   const openRef = useRef(open);
@@ -51,7 +55,11 @@ export function usePresence(open: boolean): { present: boolean; leaving: boolean
   return { present: open || leaving, leaving, done };
 }
 
-/** Attach the ref to a figure. When value changes (not on mount) the figure slides in 8px: from below if the value rose, from above if it fell. */
+/**
+ * Attach the ref to a figure. When value changes (not on mount) the figure slides in 8px: from below if the value rose, from above if it fell.
+ * Strings compare lexically, so times must be zero-padded "HH:MM" ("09:59" before "10:00"). One motion hook per element:
+ * useRoll and useCarry on the same node would cancel each other's animation.
+ */
 export function useRoll<T extends HTMLElement>(value: string | number | undefined): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   const previous = useRef(value);
