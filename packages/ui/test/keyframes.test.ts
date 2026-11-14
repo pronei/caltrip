@@ -77,4 +77,17 @@ describe("one motion grammar", () => {
     expect(rule(".ct-stagger")).not.toContain("animation-fill-mode");
     expect(rule(".ct-arrive.ct-stagger")).toMatch(/animation-fill-mode:\s*backwards/);
   });
+
+  it("ct-arrive-solid travels without fading, and connection times use it (figures never fade)", () => {
+    const css = strip(readFileSync(join(root, MOTION), "utf8"));
+    const frames = /@keyframes\s+ct-arrive-solid\s*\{((?:[^{}]*\{[^}]*\})*[^{}]*)\}/.exec(css)?.[1];
+    expect(frames).toBeDefined();
+    expect(frames).toContain("transform");
+    expect(frames).not.toContain("opacity");
+    expect(css).toMatch(/\.ct-arrive-solid\.ct-stagger\s*\{\s*animation-fill-mode:\s*backwards/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^}]*\.ct-arrive-solid[^}]*animation: none/);
+    const card = readFileSync(join(root, "packages/ui/src/components/ConnectionCard/ConnectionCard.tsx"), "utf8");
+    expect(card).toContain("ct-arrive-solid ct-stagger");
+    expect(card).not.toMatch(/["'`\s]ct-arrive[\s"'`]/);
+  });
 });

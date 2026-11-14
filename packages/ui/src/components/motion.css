@@ -14,6 +14,15 @@
   animation: ct-arrive var(--ct-ms, var(--ct-dur-doors)) var(--ct-ease-arrive);
 }
 
+/* Arrive, solid: the same travel at full opacity, for figures (times, numbers), which never fade. */
+@keyframes ct-arrive-solid {
+  from { transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+  to { transform: none; }
+}
+.ct-arrive-solid {
+  animation: ct-arrive-solid var(--ct-ms, var(--ct-dur-doors)) var(--ct-ease-arrive);
+}
+
 /* Depart: the reverse, a quarter faster, holding its end state. */
 @keyframes ct-depart {
   from { opacity: 1; transform: none; }
@@ -37,11 +46,12 @@
 @keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 .ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
 
-/* Stagger: put it on an element that also has ct-arrive or ct-depart; --i is its index, capped at 5. An arrival
+/* Stagger: put it on an element that also has ct-arrive, ct-arrive-solid or ct-depart; --i is its index, capped at 5. An arrival
    holds its start state through the delay; a departure keeps ct-depart's own fill (both). */
 .ct-stagger { animation-delay: calc(min(var(--i, 0), 5) * 30ms); }
 .ct-arrive.ct-stagger { animation-fill-mode: backwards; }
+.ct-arrive-solid.ct-stagger { animation-fill-mode: backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ct-arrive, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
+  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
 }

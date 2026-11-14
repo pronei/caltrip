@@ -62,7 +62,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
             {directions.map((d) => (
               <li key={d.to} className={s.direction}>
                 <span className={s.to}>To {d.to}</span>
-                <span className={s.times}>{d.times.map((t, i) => <Fragment key={t}>{i ? " · " : null}<span className={cx(s.time, "ct-arrive ct-stagger")} style={{ "--i": i } as CSSProperties}>{formatClock(t).replace(/ (AM|PM)$/, "")}</span></Fragment>)}</span>
+                <span className={s.times}>{d.times.map((t, i) => <Fragment key={i}>{i ? " · " : null}<span className={cx(s.time, "ct-arrive-solid ct-stagger")} style={{ "--i": i } as CSSProperties}>{formatClock(t).replace(/ (AM|PM)$/, "")}</span></Fragment>)}</span>
               </li>
             ))}
           </ul>
