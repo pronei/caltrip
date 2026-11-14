@@ -6,7 +6,7 @@ import { distance, mercX, mercY, metersPerPixel, pointAt } from "./geo";
 import type { MapVehicle } from "./model";
 import { fixtureConnections, mapStations } from "./server";
 import * as fx from "@caltrip/data/fixtures";
-import { cubicBezier } from "./motion";
+import { cubicBezier } from "@caltrip/ui";
 import { areaCamera, isPortrait, lineCamera, parseTierPath, PORTRAIT_BEARING, scaleBar, tierPath } from "./tiers";
 import { VehicleAnimator } from "./vehicles";
 
