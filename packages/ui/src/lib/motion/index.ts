@@ -3,3 +3,4 @@ export type { Curve } from "./values";
 export { brake, brakeZoom } from "./brake";
 export { move, tick } from "./move";
 export type { MoveOptions } from "./move";
+export { beat, onMinute } from "./clock";
