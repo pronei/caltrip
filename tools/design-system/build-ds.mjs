@@ -39,6 +39,10 @@ for (const n of comps) {
 mkdirSync(join(out, "components/Cover"), { recursive: true });
 cpSync(join(ui, "src/cover/preview.html"), join(out, "components/Cover/preview.html"));
 
+// 1d. The Motion card: like the cover, a bare folder with only preview.html. It mounts the motion runtime from the bundle.
+mkdirSync(join(out, "components/Motion"), { recursive: true });
+cpSync(join(ui, "src/motion/preview.html"), join(out, "components/Motion/preview.html"));
+
 // 2. The bundle: one classic script assigning window.Caltrain, React from the page's globals.
 const globals = {
   name: "react-globals",

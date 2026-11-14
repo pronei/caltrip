@@ -16,9 +16,36 @@ Two themes, **Daylight** and **Railroad Earth**, switched by the system setting.
 
 **Archivo** for everything read (`sans`), **Overpass Mono** for everything scanned (`mono`: times, train numbers, tracks, fares) with tabular figures so columns align. Styles are the `.ct-text-*` classes in `tokens.css`; the hero time is `time-hero`, labels are `label` (12px, letter-spaced, uppercase).
 
-## Space, shape, motion
+## Space and shape
 
-Spacing steps are 4-based (`space-1` … `space-10`); every tappable thing is at least `target` (44px). Radii grow with the object: `radius-badge` 6, `radius-control` 14, `radius-card` 18, `radius-hero` 22. Motion has four named easings in `tokens.css`: Doors (220ms, settles, never overshoots) for sheets and disclosures, Glide for map positions between updates, Roll (180ms) for small UI, Signal (1.6s) for the live pulse. Everything has a reduced-motion twin.
+Spacing steps are 4-based (`space-1` … `space-10`); every tappable thing is at least `target` (44px). Radii grow with the object: `radius-badge` 6, `radius-control` 14, `radius-card` 18, `radius-hero` 22. Motion has its own section below.
+
+## Motion
+
+Caltrip moves like the railway it describes: things pull out slowly and gather speed, and come in fast and brake to a clean stop. Motion is the link between states: when a rider moves from one train, page or map tier to the next, what they were looking at carries across so they never lose their place.
+
+| Verb | Use | Curve | Length |
+|---|---|---|---|
+| **Arrive** | Anything entering or coming to rest | `cubic-bezier(0, 0, 0.2, 1)`: no ease-in, no overshoot | by braking distance; 220ms for a surface |
+| **Depart** | Anything leaving | `cubic-bezier(0.4, 0, 1, 0.6)`: starts at rest, gathers speed | 0.75 × the matching Arrive (165ms for a surface) |
+| **Glide** | Between two visible places (map markers, a list closing up, the now line) | `cubic-bezier(0.3, 0, 0.2, 1)` | by braking distance; 2s for map markers; 600ms for a line drawing in |
+| **Roll** | A small change in place: a figure, a toggle, a hover, any colour | `cubic-bezier(0.4, 0, 0.2, 1)` | 180ms |
+| **Signal** | The live pulse; nothing else loops except the Skeleton's loading shimmer | Arrive | 1.6s, on the one clock |
+| **Carry** | Parts travelling to their place in the next state | Glide | by braking distance; 320ms between pages |
+| **Doors** | The compound for surfaces (sheet, dialog, disclosure, toast) | Arrive in, Depart out | 220ms in, 165ms out |
+
+Travel is 2px (hover), 8px (rows, figures, notices), 16px (toasts, dialogs) or 24px (sheets). Figures (times, train numbers, tracks, delay minutes) never fade and never show an in-between value: the new value is there from the first frame, travelling at most 8px.
+
+- **Retargeting.** New data mid-move continues from where the element is, towards the latest target; it never snaps back or queues.
+- **Braking distance.** Length follows travel: `clamp(180, 120 + 14 × √px, 640)` ms (40px 209ms, 200px 318ms, 600px 463ms); map snaps scale the same way with zoom levels (220 to 640ms).
+- **One clock.** Every Signal pulse is phase-locked to the document timeline and every minute change fires from one shared timer, so things on screen beat together.
+- **Multi-part carry.** Several keyed parts (the train chip, the station name, the rows of a list) travel at once to their places in the next state while the page stays usable.
+
+**Haptics.** On Android Chrome only, after the rider has touched the page: a 10ms tick when a sheet or carry lands from their own tap, a double tick when their train's delay changes. Nothing depends on it.
+
+**Reduced motion.** Positions change at once, a carry is instant, Signal stops, haptics are off, and pages change without a transition.
+
+Values: `packages/ui/src/tokens/motion.json`. Keyframes: `packages/ui/src/components/motion.css`. Runtime: `packages/ui/src/lib/motion/`. The Motion card in the Design System shows each verb, the braking-distance rule, retargeting and the one clock, a carry, and the reduced-motion twin.
 
 ## The route mark
 
