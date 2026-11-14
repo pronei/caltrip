@@ -140,6 +140,8 @@ const f = station.facilities;
   </div>
 </Base>
 
+<!-- Keep this block small: past Astro's 4 KB inline limit it becomes a separate stylesheet, and taps into a station page
+     then lose their page transition under the service worker. `scripts/motion-css.mjs` fails the build check if that happens. -->
 <style>
   .station { display: grid; gap: var(--ct-space-5); }
   .head { display: flex; flex-direction: column; gap: var(--ct-space-1); }

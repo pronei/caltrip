@@ -3,7 +3,10 @@
 // in the app's bundle, which once left every CSS-driven animation dead. Fails unless
 //   (a) some dist/_astro/*.css file holds every ct-* keyframe, and
 //   (b) every page that uses a motion class or loads an island links a stylesheet that holds @keyframes ct-arrive, and
-//   (c) at least one such page was checked. A missing dist/ skips (exit 0), as honest.mjs does.
+//   (c) at least one such page was checked, and
+//   (d) no station page links a stylesheet the home page does not: its own CSS must stay inlined (under Astro's 4 KB limit),
+//       or taps into it lose the page transition when the service worker serves the page.
+//   A missing dist/ skips (exit 0), as honest.mjs does.
 // Usage: node scripts/motion-css.mjs [dist]
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -51,6 +54,21 @@ for (const page of pages) {
   const inline = [...text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].some((m) => has(m[1], "ct-arrive"));
   if (!loaded && !inline) problems.push(`${page}: uses motion or an island but links no stylesheet with @keyframes ct-arrive`);
 }
+
+// (d) Station pages: every linked stylesheet is one the home page links too.
+const sheetHrefs = (text) => [...text.matchAll(/<link\b[^>]*>/g)].map((m) => m[0]).filter((t) => /rel=["']?stylesheet/.test(t)).map((t) => /href=["']?([^"'\s>]+)/.exec(t)?.[1]).filter(Boolean);
+const home = join(dist, "index.html");
+const stationPages = pages.filter((f) => /[\\/]stations[\\/][^\\/]+[\\/]index\.html$/.test(f));
+if (existsSync(home) && stationPages.length) {
+  const shared = new Set(sheetHrefs(readFileSync(home, "utf8")));
+  for (const page of stationPages) {
+    const own = sheetHrefs(readFileSync(page, "utf8")).filter((h) => !shared.has(h));
+    if (own.length) {
+      problems.push(`${page}: links ${own.join(", ")}, which the home page does not; the station page's CSS has outgrown Astro's 4 KB inline limit and its page transition will be skipped`);
+      break;
+    }
+  }
+} else problems.push(`no home page or no station pages in ${dist}/, so the station stylesheet check looked at nothing`);
 
 // A check that looked at nothing proves nothing: an empty or wrong dist must not pass.
 if (!checked) problems.push(`no page in ${dist}/ uses motion or loads an island, so nothing was checked`);

@@ -135,8 +135,6 @@ describe("carry", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-
-
   const flying = (k: string) => {
     const e = el();
     place(e, 0, 100);

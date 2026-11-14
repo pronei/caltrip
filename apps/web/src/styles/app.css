@@ -1,6 +1,6 @@
 /* App shell: page frame, header, footer, view transitions. Tokens only. */
 @view-transition { navigation: auto; }
-/* The old page Departs (starts at rest, leaves up), the new one Arrives (no ease-in); the chip, the time and the station name glide between pages. */
+/* The old page Departs (starts at rest, leaves up), the new one Arrives (no ease-in); the chip and the station name glide between pages. */
 @keyframes page-depart { to { opacity: 0; transform: translateY(calc(var(--ct-travel-2) * -1)); } }
 @keyframes page-arrive { from { opacity: 0; transform: translateY(var(--ct-travel-2)); } }
 ::view-transition-old(root) { animation: page-depart calc(var(--ct-dur-doors) * .75) var(--ct-ease-depart) both; }
