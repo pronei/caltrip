@@ -115,7 +115,7 @@ Thin `sand` strip under the header: "Offline · timetable from Tue 22, last live
 The dot on the line: 8–10px circle in `signal` / `limited-ink` / `ink-2` by service with a 1.8px `surface` ring; `heading?` draws a small direction notch. Props: `service`, `size`, `heading?`, `label` (hidden text "Express train 522 near Palo Alto"). Position is the map's job; the marker is a presentational element the map layer renders.
 
 ### Compass
-40px round `surface` button showing a north arrow rotated by `bearing`; tapping resets to north-up. Props: `bearing`, `onReset`. `aria-label="North, map turned 40 degrees; reset"`.
+40px round `surface` button showing a two-tone north arrow (long solid `signal` north half, short hollow `ink-3` south half) rotated by `-bearing`, Doors turn with a reduced-motion twin; tapping resets to north-up. Props: `bearing`, `onReset`. `aria-label="North, map turned 40 degrees; reset"`.
 
 ### ScaleBar
 End-capped line with "10 km" / "500 m" label in 10px `ink-3`; `aria-hidden`.
