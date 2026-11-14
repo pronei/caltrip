@@ -2,7 +2,7 @@
 .control { align-self: flex-start; }
 .panel { display: flex; flex-direction: column; gap: var(--ct-space-2); border-radius: var(--ct-radius-card); }
 .panel[hidden] { display: none; }
-.rows { list-style: none; margin: 0; padding: var(--ct-space-1); background: var(--ct-surface); border-radius: var(--ct-radius-card); display: flex; flex-direction: column; }
+.rows { position: relative; list-style: none; margin: 0; padding: var(--ct-space-1); background: var(--ct-surface); border-radius: var(--ct-radius-card); display: flex; flex-direction: column; }
 .rows li + li { border-top: 1px solid var(--ct-hairline); }
 .nojsHeading { display: none; color: var(--ct-ink-3); }
 :global(.ct-nojs-show[hidden]) .nojsHeading { display: block; }

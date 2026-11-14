@@ -6,7 +6,8 @@ import type { Corridor } from "./corridor";
 import { chipService, type LngLat, type MapVehicle } from "./model";
 import { labelAnchor, MARKER_RADIUS, placeChips, screenDirection, sidesOf, type Box, type Pt } from "./collision";
 import { distance, headingAround } from "./geo";
-import { GLIDE_MS, readMotion, SNAP_MS } from "./motion";
+import { curveFn } from "@caltrip/ui";
+import { GLIDE_MS, panMs, snapMs } from "./motion";
 import { buildStyle, LABEL_OFFSET_EM, LAYER, markerColor, palette, type Theme } from "./style";
 import { areaCamera, isPortrait, lineCamera, PORTRAIT_BEARING, type Camera, type Padding, type Tier } from "./tiers";
 import { VehicleAnimator, type DrawnTrain } from "./vehicles";
@@ -91,7 +92,6 @@ const AREA_LEASH_METRES = 4500;
 export class LiveMapController {
   private map: MapLibreMap;
   private animator: VehicleAnimator;
-  private motion = readMotion();
   private view: MapView;
   private padding: Padding;
   private theme: Theme;
@@ -125,7 +125,7 @@ export class LiveMapController {
     this.padding = o.padding;
     this.theme = o.theme;
     this.reducedMotion = o.reducedMotion;
-    this.animator = new VehicleAnimator(o.corridor, this.motion.glide, o.reducedMotion ? 0 : GLIDE_MS);
+    this.animator = new VehicleAnimator(o.corridor, curveFn("glide"), o.reducedMotion ? 0 : GLIDE_MS);
     const camera = this.cameraFor(o.view);
     this.map = new ml.Map({
       container: o.container,
@@ -212,14 +212,14 @@ export class LiveMapController {
     return view.tier === "station" ? { ...area, zoom: area.zoom + 2 } : area;
   }
 
-  /** Snaps to a tier (with the Doors easing, or at once with reduced motion). */
+  /** Snaps to a tier (on the Arrive curve over snapMs, which follows the zoom distance; at once with reduced motion). */
   setView(view: MapView, animate = true): void {
     const changed = view.tier !== this.view.tier || view.stationId !== this.view.stationId;
     this.view = view;
     if (view.tier === "area") this.map.dragPan.enable();
     else this.map.dragPan.disable();
     const camera = this.cameraFor(view);
-    const duration = animate && !this.reducedMotion ? SNAP_MS : 0;
+    const duration = animate && !this.reducedMotion ? snapMs(this.map.getZoom(), camera.zoom) : 0;
     if (changed && duration) {
       this.snapping = true;
       this.o.chips.dataset.snapping = "true";
@@ -227,7 +227,7 @@ export class LiveMapController {
     this.pushStations(camera.bearing);
     this.loadConnections();
     this.o.onCamera(camera);
-    this.map.easeTo({ ...camera, padding: this.padding, duration, easing: this.motion.doors, essential: true });
+    this.map.easeTo({ ...camera, padding: this.padding, duration, easing: curveFn("arrive"), essential: true });
   }
 
   setPadding(padding: Padding): void {
@@ -274,7 +274,10 @@ export class LiveMapController {
     const home = this.o.corridor.station(this.view.stationId);
     const c = this.map.getCenter();
     if (home && distance([c.lng, c.lat], home.at) > AREA_LEASH_METRES) {
-      this.map.easeTo({ center: home.at, duration: this.reducedMotion ? 0 : SNAP_MS, easing: this.motion.doors });
+      const from = this.map.project(c);
+      const to = this.map.project(home.at);
+      const duration = this.reducedMotion ? 0 : panMs(Math.hypot(to.x - from.x, to.y - from.y));
+      this.map.easeTo({ center: home.at, duration, easing: curveFn("arrive") });
     }
   }
 

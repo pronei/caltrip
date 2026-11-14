@@ -1,10 +1,19 @@
-<!-- @dsCard group="Time" height=260 -->
+<!-- @dsCard group="Time" height=330 -->
 <div id="root" style="display:flex;gap:20px;flex-wrap:wrap;align-items:baseline;padding:20px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:flex;gap:20px;flex-wrap:wrap;align-items:baseline;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { TimeDisplay } = window.Caltrain;
+  function Rolling() {
+    const [i, setI] = React.useState(0);
+    const times = ["18:20", "18:27", "18:24"];
+    return h(React.Fragment, null,
+      h(TimeDisplay, { time: times[i], size: "hero" }),
+      h("button", { type: "button", onClick: () => setI((v) => (v + 1) % times.length), style: { minHeight: 44, padding: "0 12px" } }, "Change time (illustrative)")
+    );
+  }
   const demo = () => h(React.Fragment, null,
+    h(Rolling),
     h(TimeDisplay, { time: "18:20", size: "hero" }),
     h(TimeDisplay, { time: "18:59", size: "hero", muted: true }),
     h(TimeDisplay, { time: "18:25" }),

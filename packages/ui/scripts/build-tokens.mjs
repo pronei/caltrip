@@ -36,15 +36,15 @@ const shadow = (t.shadow?.tokens ?? []).map((tok) => `  ${P}${tok.name}: ${tok.v
 lines.push(themes.map((id) => `[data-theme="${id}"] { color-scheme: ${id === "dark" ? "dark" : "light"}; }`).join("\n"));
 lines.push(`:root {\n${[...families, ...spacing, ...radius, ...shadow].join("\n")}\n}`);
 
-// Motion lives here, not in tokens.json: the Design System type has no motion family.
-lines.push(`:root {
-  ${P}ease-doors: cubic-bezier(.2, 0, 0, 1);   /* 220ms, settles, never overshoots */
-  ${P}ease-glide: cubic-bezier(.3, 0, .2, 1);  /* position updates on the map */
-  ${P}ease-roll: cubic-bezier(.4, 0, .2, 1);   /* 180ms, small UI */
-  ${P}dur-doors: 220ms;
-  ${P}dur-roll: 180ms;
-  ${P}dur-signal: 1.6s;
-}`);
+// Motion lives in motion.json, not tokens.json: the Design System type has no motion family.
+const m = JSON.parse(readFileSync(resolve(here, "../src/tokens/motion.json"), "utf8"));
+const motion = [
+  ...Object.entries(m.ease).map(([k, v]) => `  ${P}ease-${k}: cubic-bezier(${v.join(", ")});`),
+  `  ${P}ease-doors: var(${P}ease-arrive);`,
+  ...Object.entries(m.dur).map(([k, v]) => `  ${P}dur-${k}: ${v}ms;`),
+  ...m.travel.map((v, i) => `  ${P}travel-${i + 1}: ${v}px;`),
+];
+lines.push(`:root {\n${motion.join("\n")}\n}`);
 
 // One class per text style, so markup can say class="ct-text-body" and stay literal.
 for (const group of t.type.groups) {

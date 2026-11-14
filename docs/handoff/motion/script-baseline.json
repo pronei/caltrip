@@ -1,0 +1,4514 @@
+[
+  {
+    "route": "/alerts/",
+    "islands": 0,
+    "gzip": {
+      "framework": 0,
+      "app": 0,
+      "inline": 1092,
+      "total": 1092
+    },
+    "brotli": {
+      "framework": 0,
+      "app": 0,
+      "inline": 890,
+      "total": 890
+    }
+  },
+  {
+    "route": "/",
+    "islands": 2,
+    "gzip": {
+      "framework": 68691,
+      "app": 15013,
+      "inline": 3032,
+      "total": 86736
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 13521,
+      "inline": 2634,
+      "total": 75616
+    }
+  },
+  {
+    "route": "/map/22nd-street/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/22nd-street/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/bayshore/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/bayshore/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/belmont/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/belmont/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/blossom-hill/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/blossom-hill/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/broadway/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/broadway/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/burlingame/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/burlingame/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/california-avenue/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/california-avenue/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/capitol/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/capitol/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/college-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/college-park/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/gilroy/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/gilroy/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/hayward-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/hayward-park/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/hillsdale/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/hillsdale/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/lawrence/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/lawrence/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/menlo-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/menlo-park/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/millbrae/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/millbrae/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/morgan-hill/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/morgan-hill/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/mountain-view/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/mountain-view/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/palo-alto/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/palo-alto/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/redwood-city/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/redwood-city/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-antonio/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-antonio/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-bruno/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-bruno/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-carlos/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-carlos/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-francisco/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-francisco/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-jose-diridon/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-jose-diridon/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-martin/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-martin/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-mateo/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/san-mateo/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/santa-clara/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/santa-clara/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/south-san-francisco/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/south-san-francisco/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/sunnyvale/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/sunnyvale/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/tamien/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/map/tamien/platforms/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 30900,
+      "inline": 3057,
+      "total": 102648
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 26636,
+      "inline": 2663,
+      "total": 88760
+    }
+  },
+  {
+    "route": "/plan/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 9370,
+      "inline": 3057,
+      "total": 81118
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8354,
+      "inline": 2663,
+      "total": 70478
+    }
+  },
+  {
+    "route": "/ride/101/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/102/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/103/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/104/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/105/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/106/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/107/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/108/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/109/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/110/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/111/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/112/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/113/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/114/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/115/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/116/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/117/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/118/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/119/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/120/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/121/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/122/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/123/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/124/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/125/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/126/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/127/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/128/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/129/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/130/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/131/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/132/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/133/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/134/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/135/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/136/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/137/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/138/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/139/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/140/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/141/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/142/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/143/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/144/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/145/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/146/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/147/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/148/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/149/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/150/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/151/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/152/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/153/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/154/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/155/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/156/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/157/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/158/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/159/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/160/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/161/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/162/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/163/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/164/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/165/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/166/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/167/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/168/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/169/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/170/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/171/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/172/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/173/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/174/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/176/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/401/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/404/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/405/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/408/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/409/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/412/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/413/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/416/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/417/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/420/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/421/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/424/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/425/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/428/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/429/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/502/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/503/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/506/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/507/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/510/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/511/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/514/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/515/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/518/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/519/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/522/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/523/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/526/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/527/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/601/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/602/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/603/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/604/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/605/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/606/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/607/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/608/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/609/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/610/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/611/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/612/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/613/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/614/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/615/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/616/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/617/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/618/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/619/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/620/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/621/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/622/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/623/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/624/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/625/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/626/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/627/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/628/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/629/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/630/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/631/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/632/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/633/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/634/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/635/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/636/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/637/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/638/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/639/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/640/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/641/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/642/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/643/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/644/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/645/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/646/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/647/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/648/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/649/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/650/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/651/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/652/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/653/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/654/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/655/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/656/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/657/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/658/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/659/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/660/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/661/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/662/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/663/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/664/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/665/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/668/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/805/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/807/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/809/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/811/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/814/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/816/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/819/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/820/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/822/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/825/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/840/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/848/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/901/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/903/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/ride/905/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8860,
+      "inline": 3057,
+      "total": 80608
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 7979,
+      "inline": 2663,
+      "total": 70103
+    }
+  },
+  {
+    "route": "/stations/22nd-street/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/bayshore/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/belmont/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/blossom-hill/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/broadway/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/burlingame/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/california-avenue/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/capitol/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/college-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/gilroy/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/hayward-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/hillsdale/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 2920,
+      "inline": 3057,
+      "total": 74668
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 2601,
+      "inline": 2663,
+      "total": 64725
+    }
+  },
+  {
+    "route": "/stations/lawrence/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/menlo-park/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/millbrae/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/morgan-hill/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/mountain-view/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/palo-alto/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/redwood-city/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-antonio/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-bruno/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-carlos/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-francisco/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-jose-diridon/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-martin/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/san-mateo/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/santa-clara/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/south-san-francisco/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/stanford/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/sunnyvale/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/stations/tamien/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 8995,
+      "inline": 3057,
+      "total": 80743
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8062,
+      "inline": 2663,
+      "total": 70186
+    }
+  },
+  {
+    "route": "/timetable/",
+    "islands": 1,
+    "gzip": {
+      "framework": 68691,
+      "app": 9552,
+      "inline": 3057,
+      "total": 81300
+    },
+    "brotli": {
+      "framework": 59461,
+      "app": 8545,
+      "inline": 2663,
+      "total": 70669
+    }
+  }
+]

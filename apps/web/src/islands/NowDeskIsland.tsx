@@ -4,6 +4,7 @@ import type { StationView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import type { Pair } from "../lib/trips";
+import { Row } from "./Row";
 import s from "./NowDeskIsland.module.css";
 
 type Props = {
@@ -69,8 +70,8 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
           : rows.length ? (
             <ul className={s.rows}>
               {rows.map((d) => (
-                <li key={`${d.train}-${d.departsAt}`}><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={name(d.destination)}
-                  delayMinutes={d.delayMinutes} minutesUntil={Math.round(((d.expectedAt ?? d.departsAt) - now!.getTime()) / 60_000)} href={rides.includes(d.train) ? `/ride/${d.train}` : undefined} /></li>
+                <Row key={`${d.train}-${d.departsAt}`} carryKey={`desk-${d.train}-${d.departsAt}`}><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={name(d.destination)}
+                  delayMinutes={d.delayMinutes} minutesUntil={Math.round(((d.expectedAt ?? d.departsAt) - now!.getTime()) / 60_000)} href={rides.includes(d.train) ? `/ride/${d.train}` : undefined} /></Row>
               ))}
             </ul>
           ) : status("No more trains this way in the next three hours.")}
@@ -83,7 +84,7 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
           <ul className={s.glance}>
             {lines.map((g) => (
               <li key={g.id}>
-                <a href={`/stations/${g.id}`} className={s.glanceName}>{name(g.id)} <span>{g.direction === "sb" ? "Southbound" : "Northbound"}</span></a>
+                <a href={`/stations/${g.id}`} className={s.glanceName}><span data-vt="station">{name(g.id)}</span> <span>{g.direction === "sb" ? "Southbound" : "Northbound"}</span></a>
                 <Cadence now={now} timeZone="America/Los_Angeles" departures={g.departures} />
               </li>
             ))}

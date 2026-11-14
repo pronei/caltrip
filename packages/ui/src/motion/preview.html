@@ -1,0 +1,252 @@
+<!-- @dsCard group="Foundations" height=560 -->
+<!--
+The Motion card: the grammar's verbs, braking distance, retargeting and the one clock, and a multi-part carry.
+Plain DOM over the kit's motion runtime (window.Caltrain: move, carry, beat, brake, tick, easing, DUR, TRAVEL): the card itself
+uses no React, so it runs on whichever React the bundle loaded with (the canvas uses React 18 UMD). Without React the bundle does
+not load, and the card says so. Every changing value is illustrative. No agency logo or wordmark: the wells are dashed.
+-->
+<style>
+  .mc-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); background: var(--ct-canvas); }
+  .mc { display: grid; gap: 10px; padding: 12px 16px 14px; background: var(--ct-surface); color: var(--ct-ink); font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; min-width: 0; }
+  .mc p { margin: 0; }
+  .mc-title { font-size: 15px; font-weight: 800; }
+  .mc-note { color: var(--ct-ink-3); font-size: 12px; line-height: 16px; }
+  .mc-ill { font-weight: 600; color: var(--ct-sand-ink); background: var(--ct-sand); border-radius: var(--ct-radius-badge); padding: 0 4px; }
+  .mc-row { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ct-hairline); min-width: 0; }
+  .mc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mc-head h3 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 800; }
+  .mc-replay { min-height: var(--ct-target); min-width: var(--ct-target); padding: 0 12px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface-2); color: var(--ct-ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .mc-replay:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+  .mc-mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+  .mc-cap { font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
+  .mc-cap b { color: var(--ct-ink); }
+
+  /* Blocks. Decoration only: no colour here carries a meaning. */
+  .mc-block { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 22px; border-radius: var(--ct-radius-badge); background: var(--ct-signal); color: var(--ct-on-signal); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
+  /* Roll: a toggle changing in place, its knob and its colour on the Roll curve. */
+  .mc-toggle { position: relative; display: inline-block; width: 36px; height: 22px; border-radius: var(--ct-radius-pill); background: var(--ct-ink-3); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+  .mc-toggle i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--ct-radius-pill); background: var(--ct-surface); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
+  .mc-toggle[data-on] { background: var(--ct-signal); }
+  .mc-toggle[data-on] i { transform: translateX(14px); }
+  .mc-word { margin-left: 8px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .mc-toggle, .mc-toggle i { transition: none; } }
+  .mc-fig { display: inline-block; }
+
+  .mc-verbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .mc-stage { position: relative; height: 30px; display: flex; align-items: center; }
+  .mc-stop { position: absolute; top: 3px; width: 36px; height: 22px; box-sizing: border-box; border: 1px dashed var(--ct-border); border-radius: var(--ct-radius-badge); }
+
+  .mc-lanes { display: grid; gap: 4px; }
+  .mc-lane { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+  .mc-track { position: relative; height: 24px; border-bottom: 1px solid var(--ct-hairline); min-width: 0; }
+  .mc-track .mc-block { position: absolute; left: 0; top: 0; width: 22px; }
+  .mc-lane .mc-cap { min-width: 100px; text-align: right; }
+
+  .mc-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+  .mc-tag { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 800; color: var(--ct-late-ink); }
+  .mc-tag .mc-fig { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+  .mc-dots { display: flex; gap: 16px; }
+  .mc-dot { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ct-ink-2); }
+  .mc-dot i { position: relative; width: 8px; height: 8px; border-radius: var(--ct-radius-pill); background: var(--ct-good); }
+  .mc-dot i span { position: absolute; inset: 0; border-radius: inherit; background: var(--ct-good); }
+  @media (prefers-reduced-motion: reduce) { .mc-dot i span { display: none; } }
+
+  /* The transfer: a list of two legs, and the detail they carry into. */
+  .mc-legs { position: relative; display: grid; gap: 6px; min-height: 76px; }
+  .mc-leg { display: flex; align-items: center; gap: 10px; }
+  .mc-well { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 28px; box-sizing: border-box; border: 1px dashed var(--ct-border); border-radius: var(--ct-radius-badge); font-size: 9px; font-weight: 800; color: var(--ct-ink-2); }
+  .mc-t { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; }
+  .mc-n, .mc-k { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; color: var(--ct-ink-2); }
+  .mc-link { display: none; height: 2px; align-self: center; background: var(--ct-ink-3); }
+  .mc-legs[data-layout="detail"] { grid-template-columns: 1fr 40px 1fr; align-items: start; }
+  .mc-legs[data-layout="detail"] .mc-leg { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .mc-legs[data-layout="detail"] .mc-t { font-size: 15px; }
+  .mc-legs[data-layout="detail"] .mc-link { display: block; margin-top: 34px; }
+  .mc-legs[data-layout="detail"] .mc-leg:last-child { align-items: flex-end; }
+</style>
+<div class="mc-wrap">
+  <div id="motion-light"></div>
+  <div data-theme="dark"><div id="motion-dark"></div></div>
+</div>
+<script>
+(function () {
+  const C = window.Caltrain;
+  if (!C || typeof C.move !== "function") {
+    // The kit bundle did not load (it needs window.React): say so rather than show a broken card.
+    for (const id of ["motion-light", "motion-dark"]) {
+      const root = document.getElementById(id);
+      root.className = "mc";
+      root.textContent = "Motion: the kit's runtime (window.Caltrain) is not loaded, so this card cannot run.";
+    }
+    return;
+  }
+  const { move, carry, beat, brake, tick, easing, DUR, TRAVEL } = C;
+  const bezier = (curve) => easing(curve).replace("cubic-bezier", "");
+  // Restarts a CSS animation class on el.
+  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const stopAll = (el) => { for (const a of el.getAnimations ? el.getAnimations() : []) a.cancel(); };
+
+  const DEPART_MS = Math.round(DUR.doors * 0.75); // motion.json departRatio, as ct-depart uses it
+  const GLIDE_PX = 96;
+  const LANES = [40, 200, 600];
+
+  function panel(root, theme) {
+    root.className = "mc";
+    root.innerHTML = `
+      <p class="mc-title">Motion <span class="mc-note">(${theme})</span></p>
+      <p class="mc-note"><span class="mc-ill">Illustrative</span> Every changing value in this card is a demonstration, not timetable or live data.</p>
+
+      <section class="mc-row" aria-labelledby="${theme}-verbs">
+        <div class="mc-head"><h3 id="${theme}-verbs">Verbs</h3><button class="mc-replay" type="button" data-row="verbs">Replay<span class="ct-sr"> verbs (${theme})</span></button></div>
+        <div class="mc-verbs">
+          <div><div class="mc-stage"><span class="mc-block" data-v="arrive" aria-hidden="true"></span></div>
+            <p class="mc-cap"><b>Arrive</b> <span class="mc-mono">${bezier("arrive")} · ${DUR.doors} ms</span></p></div>
+          <div><div class="mc-stage"><span class="mc-stop" style="left:0"></span><span class="mc-block" data-v="depart" aria-hidden="true"></span></div>
+            <p class="mc-cap"><b>Depart</b> <span class="mc-mono">${bezier("depart")} · ${DEPART_MS} ms</span></p></div>
+          <div><div class="mc-stage"><span class="mc-stop" style="left:0"></span><span class="mc-stop" style="left:${GLIDE_PX}px"></span><span class="mc-block" data-v="glide" aria-hidden="true"></span></div>
+            <p class="mc-cap"><b>Glide</b> <span class="mc-mono">${bezier("glide")} · ${GLIDE_PX} px in ${brake(GLIDE_PX)} ms</span></p></div>
+          <div><div class="mc-stage"><span class="mc-toggle" data-v="roll" aria-hidden="true"><i></i></span><span class="mc-word" data-roll-word>Off</span></div>
+            <p class="mc-cap"><b>Roll</b> <span class="mc-mono">${bezier("roll")} · ${DUR.roll} ms</span>: a toggle and its colour change in place</p></div>
+        </div>
+      </section>
+
+      <section class="mc-row" aria-labelledby="${theme}-brake">
+        <div class="mc-head"><h3 id="${theme}-brake">Braking distance</h3><button class="mc-replay" type="button" data-row="brake">Replay<span class="ct-sr"> braking distance (${theme})</span></button></div>
+        <div class="mc-lanes">
+          ${LANES.map((px) => `<div class="mc-lane"><div class="mc-track"><span class="mc-block" data-px="${px}" aria-hidden="true"></span></div><p class="mc-cap mc-mono">${px} px · ${brake(px)} ms</p></div>`).join("")}
+        </div>
+        <p class="mc-note" data-scale></p>
+      </section>
+
+      <section class="mc-row" aria-labelledby="${theme}-clock">
+        <div class="mc-head"><h3 id="${theme}-clock">Retargeting and one clock</h3><button class="mc-replay" type="button" data-row="clock">Replay<span class="ct-sr"> retargeting and one clock (${theme})</span></button></div>
+        <div class="mc-pair">
+          <span class="mc-tag"><span class="mc-fig" data-delay>+4</span> min late <span class="mc-ill">illustrative</span></span>
+          <span class="mc-dots" data-dots></span>
+        </div>
+        <p class="mc-note">Replay changes the delay twice, 90 ms apart. A figure swaps at once and rolls ${TRAVEL[1]} px on the Arrive curve in ${brake(TRAVEL[1])} ms; the second roll continues from where the first is. Signal B mounts 700 ms after A and pulses with it.</p>
+      </section>
+
+      <section class="mc-row" aria-labelledby="${theme}-carry">
+        <div class="mc-head"><h3 id="${theme}-carry">Carry (the transfer)</h3><button class="mc-replay" type="button" data-row="carry">Replay<span class="ct-sr"> carry (${theme})</span></button></div>
+        <div class="mc-legs" data-layout="list">
+          <div class="mc-leg"><span class="mc-well" data-k="wa">A</span><span class="mc-t" data-k="ta">6:42 PM</span><span class="mc-n" data-k="na">Train 101</span><span class="mc-k" data-k="ka">Track 2</span></div>
+          <span class="mc-link" aria-hidden="true"></span>
+          <div class="mc-leg"><span class="mc-well" data-k="wb">B</span><span class="mc-t" data-k="tb">6:51 PM</span><span class="mc-n" data-k="nb">Line 22</span><span class="mc-k" data-k="kb">Bay 3</span></div>
+        </div>
+        <p class="mc-note"><span class="mc-ill">Illustrative legs</span> Agencies A and B are placeholders in dashed wells. Times, train and track glide to the detail at full opacity; the connector draws.</p>
+      </section>
+
+      <p class="mc-note">Nothing overshoots or bounces, and nothing loops except the Signal pulse and the Skeleton's loading shimmer.</p>
+      <p class="mc-note">Reduced motion: positions change at once, a carry is instant (no fade), Signal stops, no haptics.</p>`;
+
+    const $ = (s) => root.querySelector(s);
+    const $$ = (s) => [...root.querySelectorAll(s)];
+
+    // 1. Verbs.
+    let glideRight = false;
+    let rollOn = false;
+    function verbs() {
+      const arrive = $('[data-v="arrive"]');
+      move(arrive, { opacity: "1", transform: "none" }, { from: { opacity: "0", transform: `translateY(${TRAVEL[3]}px)` }, ms: DUR.doors, curve: "arrive" });
+
+      const depart = $('[data-v="depart"]');
+      stopAll(depart);
+      depart.style.opacity = "";
+      depart.style.transform = "";
+      const away = move(depart, { opacity: "0", transform: `translateX(${TRAVEL[3]}px)` }, { from: { opacity: "1", transform: "none" }, ms: DEPART_MS, curve: "depart" });
+      const back = () => { depart.style.opacity = ""; depart.style.transform = ""; };
+      // It comes back at once after a pause, so the card always shows its block.
+      if (away) away.finished.then(() => setTimeout(back, 500), () => {}); else back();
+
+      glideRight = !glideRight;
+      move($('[data-v="glide"]'), { transform: `translateX(${glideRight ? GLIDE_PX : 0}px)` }, { px: GLIDE_PX, curve: "glide" });
+
+      rollOn = !rollOn;
+      $('[data-v="roll"]').toggleAttribute("data-on", rollOn);
+      $("[data-roll-word]").textContent = rollOn ? "On" : "Off";
+    }
+
+    // 2. Braking distance. Lanes are drawn to one scale so the longest fits; lengths come from brake(px).
+    function scale() {
+      const room = Math.max(0, $(".mc-track").clientWidth - 22);
+      const s = Math.min(1, room / LANES[LANES.length - 1]);
+      $("[data-scale]").textContent = s < 1 ? `Drawn at ${Math.round(s * 100)}% of the distance to fit; each length is for the full distance.` : "Drawn at full distance.";
+      return s;
+    }
+    function lanes() {
+      const s = scale();
+      for (const el of $$("[data-px]")) {
+        const px = Number(el.dataset.px);
+        stopAll(el);
+        el.style.transform = "none";
+        move(el, { transform: `translateX(${Math.round(px * s)}px)` }, { from: { transform: "translateX(0px)" }, px, curve: "arrive" });
+      }
+    }
+
+    // 3. Retargeting and one clock.
+    let pending;
+    function clock() {
+      const fig = $("[data-delay]");
+      clearTimeout(pending);
+      stopAll(fig);
+      fig.style.transform = "";
+      fig.textContent = "+4";
+      const roll = (to, from) => {
+        const rose = to > from;
+        fig.textContent = `+${to}`;
+        move(fig, { transform: "none" }, { from: { transform: `translateY(${rose ? TRAVEL[1] : -TRAVEL[1]}px)` }, px: TRAVEL[1], curve: "arrive" });
+        tick("change");
+      };
+      roll(9, 4);
+      // Lands mid-roll: move() continues from the current position instead of the "from" given.
+      pending = setTimeout(() => roll(6, 9), 90);
+      dots();
+    }
+
+    let mountB;
+    function dots() {
+      const box = $("[data-dots]");
+      clearTimeout(mountB);
+      box.textContent = "";
+      const dot = (name) => {
+        const d = document.createElement("span");
+        d.className = "mc-dot";
+        d.innerHTML = `<i aria-hidden="true"><span class="ct-signal"></span></i>Signal ${name}`;
+        box.append(d);
+        beat(d);
+      };
+      dot("A");
+      mountB = setTimeout(() => dot("B"), 700);
+    }
+
+    // 4. Carry: record every keyed part, change the layout, carry again. Fresh keys per replay, so a reset never glides.
+    let round = 0;
+    function transfer() {
+      const legs = $(".mc-legs");
+      const parts = $$("[data-k]");
+      for (const el of parts) { stopAll(el); el.style.transform = ""; }
+      legs.dataset.layout = "list";
+      round += 1;
+      const key = (el) => `${theme}-${round}-${el.dataset.k}`;
+      for (const el of parts) carry(el, key(el));
+      legs.dataset.layout = "detail";
+      let last = null;
+      for (const el of parts) last = carry(el, key(el)) || last;
+      restart($(".mc-link"), "ct-draw");
+      if (last) last.finished.then(() => tick("land"), () => {});
+    }
+
+    const rows = { verbs, brake: lanes, clock, carry: transfer };
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-row]");
+      if (b) rows[b.dataset.row]();
+    });
+    scale();
+    dots();
+  }
+
+  panel(document.getElementById("motion-light"), "light");
+  panel(document.getElementById("motion-dark"), "dark");
+})();
+</script>

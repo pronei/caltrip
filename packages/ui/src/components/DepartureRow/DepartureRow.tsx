@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState, type Ref } from "react";
 import { cx } from "../../lib/format";
+import { beat, useRoll } from "../../lib/motion";
 import { ServiceBadge, type Service } from "../ServiceBadge/ServiceBadge";
 import { TrainChip } from "../TrainChip/TrainChip";
 import { TimeDisplay } from "../TimeDisplay/TimeDisplay";
@@ -32,6 +34,8 @@ export type DepartureRowProps = {
   departed?: boolean;
   /** Lead with a TrainChip (default, boards and lists) or a ServiceBadge (where the word fits). */
   label?: "chip" | "badge";
+  /** Which way the train runs; only steers the slide when the row becomes Departed. The route mark draws San Francisco on the left, so southbound moves right. */
+  direction?: "nb" | "sb";
   /** The whole row becomes one link. */
   href?: string;
   className?: string;
@@ -39,13 +43,29 @@ export type DepartureRowProps = {
 
 /** One train on a board or in the Now screen's "Also leaving": chip, time with delay and track, destination, minutes until. */
 export function DepartureRow(props: DepartureRowProps) {
-  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", href, className } = props;
-  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : minutesUntil < 60 ? `in ${Math.round(minutesUntil)} min` : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
+  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", direction, href, className } = props;
+  const phase = departed ? "departed" : boarding || (minutesUntil !== undefined && minutesUntil < 2) ? "boarding" : minutesUntil !== undefined && minutesUntil <= 10 ? "soon" : "calm";
+  const rootRef = useRef<HTMLElement>(null);
+  // Boarding rows pulse their chips on the page's shared beat.
+  useEffect(() => {
+    if (phase === "boarding" && rootRef.current) beat(rootRef.current);
+  }, [phase]);
+  const shortMin = minutesUntil !== undefined && !departed && !boarding && minutesUntil >= 1 && minutesUntil < 60 ? Math.round(minutesUntil) : undefined;
+  // The minutes figure rolls only in the last ten minutes; further out a changing number is noise.
+  const figureRef = useRoll<HTMLSpanElement>(phase === "soon" ? shortMin : undefined);
+  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : shortMin !== undefined ? <>in <span ref={figureRef} className={s.figure}>{shortMin}</span> min</> : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
+  // Departed arrives only when the row becomes departed while mounted; a row rendered departed stays still.
+  const [seenDeparted, setSeenDeparted] = useState(departed);
+  const [justDeparted, setJustDeparted] = useState(false);
+  if (seenDeparted !== departed) {
+    setSeenDeparted(departed);
+    setJustDeparted(departed);
+  }
   const content = (
     <>
-      <span className={s.lead}>
+      <span className={s.lead} data-vt="chip">
         {label === "chip" ? (
-          <TrainChip number={train} service={service} departed={departed} />
+          <TrainChip number={train} service={service} departed={departed} signal={phase === "boarding"} />
         ) : (
           <>
             <ServiceBadge service={service} departed={departed} />
@@ -66,9 +86,11 @@ export function DepartureRow(props: DepartureRowProps) {
           <span className={s.line2}>to {destination}</span>
         ) : null}
       </span>
-      {trailing ? <span className={s.trailing}>{trailing}</span> : null}
+      {trailing ? <span className={cx(s.trailing, justDeparted && "ct-arrive")} data-dir={direction}>{trailing}</span> : null}
     </>
   );
   const cls = cx(s.root, boarding && !departed && s.boarding, departed && s.departed, href && s.link, className);
-  return href ? <a href={href} className={cls}>{content}</a> : <div className={cls}>{content}</div>;
+  // One element either way: a link when there is somewhere to go (a div ignores the undefined href).
+  const Root = (href ? "a" : "div") as "a";
+  return <Root ref={rootRef as Ref<HTMLAnchorElement>} href={href} className={cls} data-phase={phase}>{content}</Root>;
 }

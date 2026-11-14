@@ -1,4 +1,5 @@
 import { cx } from "../../lib/format";
+import { useRoll } from "../../lib/motion";
 import { Icon } from "../Icon/Icon";
 import s from "./DelayTag.module.css";
 
@@ -15,6 +16,9 @@ export type DelayTagProps = {
 /** How late a train is, as "+4" in late-ink, or a check with "On time" in green. Renders nothing without live data. */
 export function DelayTag({ minutes, onTime, compact = false, className }: DelayTagProps) {
   const m = minutes === undefined ? undefined : Math.round(minutes);
+  const late = m !== undefined && m > 0 && !onTime;
+  // The figure slides 8px when the delay changes; it never rolls into or out of "On time".
+  const ref = useRoll<HTMLSpanElement>(late ? m : undefined);
   if (onTime || m === 0 || (m !== undefined && m < 0)) {
     return (
       <span className={cx(s.root, s.onTime, className)}>
@@ -25,7 +29,7 @@ export function DelayTag({ minutes, onTime, compact = false, className }: DelayT
   }
   if (m === undefined) return null;
   return (
-    <span className={cx(s.root, s.late, className)}>
+    <span ref={ref} className={cx(s.root, s.late, className)}>
       +{m}<span className="ct-sr"> {m === 1 ? "minute" : "minutes"} late</span>
     </span>
   );

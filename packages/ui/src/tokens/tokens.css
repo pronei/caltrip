@@ -111,12 +111,20 @@
 }
 
 :root {
-  --ct-ease-doors: cubic-bezier(.2, 0, 0, 1);   /* 220ms, settles, never overshoots */
-  --ct-ease-glide: cubic-bezier(.3, 0, .2, 1);  /* position updates on the map */
-  --ct-ease-roll: cubic-bezier(.4, 0, .2, 1);   /* 180ms, small UI */
-  --ct-dur-doors: 220ms;
+  --ct-ease-arrive: cubic-bezier(0, 0, 0.2, 1);
+  --ct-ease-depart: cubic-bezier(0.4, 0, 1, 0.6);
+  --ct-ease-glide: cubic-bezier(0.3, 0, 0.2, 1);
+  --ct-ease-roll: cubic-bezier(0.4, 0, 0.2, 1);
+  --ct-ease-doors: var(--ct-ease-arrive);
   --ct-dur-roll: 180ms;
-  --ct-dur-signal: 1.6s;
+  --ct-dur-doors: 220ms;
+  --ct-dur-stop: 320ms;
+  --ct-dur-run: 600ms;
+  --ct-dur-signal: 1600ms;
+  --ct-travel-1: 2px;
+  --ct-travel-2: 8px;
+  --ct-travel-3: 16px;
+  --ct-travel-4: 24px;
 }
 
 .ct-text-display { font-family: var(--ct-font-sans); font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em; }

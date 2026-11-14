@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cx } from "../../lib/format";
+import { usePresence } from "../../lib/motion";
 import s from "./Dialog.module.css";
 
 export type DialogProps = {
@@ -22,6 +23,12 @@ export function Dialog({ open, title, children, actions, onClose, modal = true, 
   const returnTo = useRef<HTMLElement | null>(null);
   const closeCb = useRef(onClose);
   closeCb.current = onClose;
+  const { present, leaving, done } = usePresence(open);
+
+  // A leaving surface takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    ref.current?.toggleAttribute("inert", leaving);
+  }, [leaving]);
 
   useEffect(() => {
     const d = ref.current;
@@ -30,10 +37,11 @@ export function Dialog({ open, title, children, actions, onClose, modal = true, 
       returnTo.current = document.activeElement as HTMLElement | null;
       // Inline dialogs open without moving focus; show() would pull focus into them on render.
       if (modal) d.showModal(); else d.setAttribute("open", "");
-    } else if (!open && d.open) {
+    } else if (!present && d.open) {
+      // Closed by prop: wait for Depart (or its safety timer) to finish, then close.
       d.close();
     }
-  }, [open, modal]);
+  }, [open, present, modal]);
 
   useEffect(() => {
     const d = ref.current;
@@ -48,7 +56,12 @@ export function Dialog({ open, title, children, actions, onClose, modal = true, 
   }, []);
 
   return (
-    <dialog ref={ref} className={cx(s.root, !modal && s.inline, className)} aria-labelledby={titleId}>
+    <dialog
+      ref={ref}
+      className={cx(s.root, !modal && s.inline, leaving ? "ct-depart" : "ct-arrive", className)}
+      aria-labelledby={titleId}
+      onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) done(); }}
+    >
       <h2 id={titleId} className={s.title}>{title}</h2>
       {children ? <div className={s.body}>{children}</div> : null}
       {actions ? <div className={s.actions}>{actions}</div> : null}

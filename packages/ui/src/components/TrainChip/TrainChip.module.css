@@ -5,3 +5,8 @@
 .limited { background: var(--ct-limited); color: var(--ct-limited-ink); }
 .local { background: var(--ct-surface); color: var(--ct-ink); box-shadow: inset 0 0 0 1.5px var(--ct-local-ring); }
 .departed { background: var(--ct-past); color: var(--ct-ink-3); }
+/* Dimming into the departed colours is a Roll. */
+.root { transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll), border-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.root { position: relative; }
+.ring { position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--ct-signal); pointer-events: none; --ct-signal-scale: 1.4; }
+@media (prefers-reduced-motion: reduce) { .ring { display: none; } .root { transition: none; } }

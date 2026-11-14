@@ -8,7 +8,7 @@
 .eta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ct-space-2); color: var(--ct-ink-2); font-size: 15px; }
 .arrive { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--ct-space-2); font-size: 15px; color: var(--ct-ink-2); }
 .note { font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
-.notice { display: flex; align-items: flex-start; gap: var(--ct-space-2); padding: var(--ct-space-3); border-radius: 12px; font-size: 15px; line-height: 21px; font-weight: 700; animation: doors var(--ct-dur-doors) var(--ct-ease-doors); }
+.notice { display: flex; align-items: flex-start; gap: var(--ct-space-2); padding: var(--ct-space-3); border-radius: 12px; font-size: 15px; line-height: 21px; font-weight: 700; }
 .notice :global(svg) { flex: none; }
 .heads { background: var(--ct-sand); color: var(--ct-sand-ink); }
 .tap { background: var(--ct-surface-2); color: var(--ct-ink); box-shadow: inset 3px 0 0 var(--ct-good); }
@@ -19,8 +19,8 @@
 .line { position: relative; --x: 11px; }
 .rail, .done { position: absolute; left: var(--x); width: 2px; margin-left: -1px; }
 .rail { background: var(--ct-border); }
-.done { background: var(--ct-ink); transition: height 1s var(--ct-ease-glide); }
-.marker { position: absolute; left: var(--x); top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: var(--ct-radius-pill); box-shadow: 0 0 0 3px var(--ct-surface); transition: transform 1s var(--ct-ease-glide); z-index: 1; }
+.done { background: var(--ct-ink); transition: height var(--ct-dur-run) var(--ct-ease-glide); }
+.marker { position: absolute; left: var(--x); top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: var(--ct-radius-pill); box-shadow: 0 0 0 3px var(--ct-surface); transition: transform var(--ct-dur-run) var(--ct-ease-glide); z-index: 1; }
 .express { background: var(--ct-signal); }
 .limited { background: var(--ct-limited-ink); }
 .local { background: var(--ct-ink-2); }
@@ -34,8 +34,7 @@
 .passed .dot { box-shadow: inset 0 0 0 5px var(--ct-ink); }
 .yours .dot { width: 14px; height: 14px; box-shadow: inset 0 0 0 3px var(--ct-signal); }
 .tag { margin-left: var(--ct-space-2); font-size: 12px; font-weight: 700; color: var(--ct-signal-ink); }
-@keyframes doors { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .marker, .done { transition: none; } .notice { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .marker, .done { transition: none; } }
 @media (min-width: 960px) {
   .root { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
 }

@@ -49,7 +49,10 @@ const f = station.facilities;
   <div class="frame station">
     <header class="head">
       <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
-      <h1 class="ct-text-display">{station.name}</h1>
+      {/* The heading hugs its text (align-self), so the carried station name lands on a box its own size; it wraps as before.
+          Inline, not in the <style> below: one more rule there pushes this page's CSS past Astro's 4 KB inline limit into a
+          new external sheet, and Chrome then skipped the page transition whenever the service worker served the page. */}
+      <h1 class="ct-text-display" data-vt="station" style="view-transition-name: station; align-self: flex-start">{station.name}</h1>
       <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDot ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
       {notices.map((a) => (
         <p class="notice"><Icon name="alert" size={20} /><span><strong>{a.title}.</strong> {a.body} <span class="tag">[ILLUSTRATIVE]</span></span></p>
@@ -137,6 +140,8 @@ const f = station.facilities;
   </div>
 </Base>
 
+<!-- Keep this block small: past Astro's 4 KB inline limit it becomes a separate stylesheet, and taps into a station page
+     then lose their page transition under the service worker. `scripts/motion-css.mjs` fails the build check if that happens. -->
 <style>
   .station { display: grid; gap: var(--ct-space-5); }
   .head { display: flex; flex-direction: column; gap: var(--ct-space-1); }

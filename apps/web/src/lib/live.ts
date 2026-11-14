@@ -9,7 +9,8 @@
  */
 import { useEffect, useReducer, useState } from "react";
 import type { LiveState, LiveStatus, LiveSubscription, LiveView, ResolvedTopic } from "@caltrip/data/live/browser";
-import { ACCEPT_REPLAY, LIVE_URL } from "./mode";
+import { onMinute } from "@caltrip/ui";
+import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "./mode";
 
 export interface Live<V extends LiveView = LiveView> {
   /** The service's view, or this device's last copy of it (`cached`); null when there is nothing honest to show. */
@@ -131,7 +132,11 @@ export function useLive<V extends LiveView = LiveView>(topic: string | number | 
 
 /**
  * The clock, after hydration (null before it, so the server HTML never bakes in a moment), ticking every 15 s.
- * With a replay connected it follows the replay's virtual clock, so countdowns match the recording.
+ * With a replay connected it follows the replay's virtual clock, so countdowns match the recording. On the rider's
+ * own clock it also ticks on the shared wall-clock minute (`onMinute`). What lands on that tick depends on how a
+ * figure counts: the Now hero's "Leaves in" (a minute index) and the Timetable's now line change on it; board and
+ * desk countdowns round the time left to the nearest minute (WP4's convention, `lib/board.ts`), so they change at
+ * the half minute, on the next 15 s tick, every row of one island in the same commit.
  */
 export function useNow(live?: Pick<Live, "offsetMs"> | null, everyMs = 15_000): Date | null {
   const [now, setNow] = useState<Date | null>(null);
@@ -140,7 +145,8 @@ export function useNow(live?: Pick<Live, "offsetMs"> | null, everyMs = 15_000): 
     const tick = () => setNow(new Date(Date.now() + offset));
     tick();
     const id = setInterval(tick, everyMs);
-    return () => clearInterval(id);
+    const off = offset || SCENARIO ? undefined : onMinute(tick);
+    return () => { clearInterval(id); off?.(); };
   }, [offset, everyMs]);
   return now;
 }

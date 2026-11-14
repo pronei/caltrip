@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
-import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
+import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -53,6 +53,13 @@ export default function RideIsland(p: Props) {
   const liveStops = trip?.stops.filter((x) => x.provenance !== "schedule" && x.delayMinutes !== undefined) ?? [];
   const liveDelay = trip ? (trip.stops.find((x) => x.stationId === p.stations.at(-1)!.id && x.delayMinutes !== undefined)?.delayMinutes ?? liveStops.at(-1)?.delayMinutes) : undefined;
   const delay = SCENARIO ? p.delayMinutes : liveDelay;
+  // A tap when 511 changes the delay it gave (not when it first gives one). The trip view carries no track.
+  const lastDelay = useRef(liveDelay);
+  useEffect(() => {
+    if (liveDelay === undefined) return;
+    if (lastDelay.current !== undefined && lastDelay.current !== liveDelay) tick("change");
+    lastDelay.current = liveDelay;
+  }, [liveDelay]);
   const runClock = run && now ? (now.getTime() - run.dayStart) / 60_000 : null;
   const clock = replayClock ?? (SCENARIO ? (p.nowMinutes ?? 0) : runClock);
   const [remind, setRemind] = useState(false);
@@ -111,7 +118,7 @@ export default function RideIsland(p: Props) {
       <section className={`card ${s.panel}`} aria-labelledby="ride-title">
         <p className={s.train}>
           <ServiceBadge service={p.service} />
-          <span className={s.mono}>Train {p.train}</span>
+          <span className={s.mono} data-vt="chip" style={{ viewTransitionName: "chip" }}>Train {p.train}</span>
           <DelayTag minutes={delay} />
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>
@@ -153,9 +160,9 @@ export default function RideIsland(p: Props) {
         />
 
         {notice === "remind" ? (
-          <p className={`${s.notice} ${s.heads}`} role="status"><Icon name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
+          <p className={`${s.notice} ${s.heads} ct-arrive`} role="status"><Icon name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
         ) : notice === "arrived" || phase === "arrived" ? (
-          <p className={`${s.notice} ${s.tap}`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
+          <p className={`${s.notice} ${s.tap} ct-arrive`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
         ) : null}
 
         {devReplay ? <div className={s.replay}>

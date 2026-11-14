@@ -1,7 +1,8 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../Icon/Icon";
 import { TimeDisplay } from "../TimeDisplay/TimeDisplay";
 import { cx } from "../../lib/format";
+import { usePresence } from "../../lib/motion";
 import s from "./StopsDisclosure.module.css";
 
 export type StopsDisclosureStop = { name: string; time: string; isYours?: boolean };
@@ -18,6 +19,12 @@ export type StopsDisclosureProps = {
 export function StopsDisclosure({ durationMinutes, stops, defaultOpen = false, className }: StopsDisclosureProps) {
   const [open, setOpen] = useState(defaultOpen);
   const listId = useId();
+  const { present, leaving, done } = usePresence(open);
+  const list = useRef<HTMLOListElement>(null);
+  // A leaving surface takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    list.current?.toggleAttribute("inert", leaving);
+  }, [leaving]);
   const between = stops.filter((st) => !st.isYours).length;
   return (
     <div className={cx(s.root, open && s.open, "ct-motion", className)}>
@@ -25,7 +32,7 @@ export function StopsDisclosure({ durationMinutes, stops, defaultOpen = false, c
         <span>{durationMinutes} min · {between} {between === 1 ? "stop" : "stops"}</span>
         <span className={s.chevron}><Icon name="chevron-down" size={20} /></span>
       </button>
-      <ol id={listId} className={s.list} hidden={!open}>
+      <ol id={listId} ref={list} className={cx(s.list, leaving ? "ct-depart" : "ct-fade")} hidden={!present} onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) done(); }}>
         {stops.map((st) => (
           <li key={st.name} className={cx(s.stop, st.isYours && s.yours)}>
             <span className={s.dot} aria-hidden="true" />

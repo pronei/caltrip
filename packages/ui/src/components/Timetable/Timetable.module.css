@@ -20,9 +20,7 @@
 
 .root tbody tr.nowRow { height: 22px; border-bottom: 0; }
 .nowRow td { position: relative; padding: 0; }
-.nowLine { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--ct-signal); transform-origin: left center; animation: ct-draw .8s var(--ct-ease-doors) both; }
+.nowLine { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--ct-signal); }
 .nowLabel { position: relative; display: inline-block; margin-left: 52px; padding: 0 6px; background: var(--ct-surface); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-signal-ink); }
-@keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .root tfoot td { padding-top: var(--ct-space-3); }
-@media (prefers-reduced-motion: reduce) { .nowLine { animation: none; } }

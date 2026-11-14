@@ -1,0 +1,57 @@
+/*
+ * The motion grammar's keyframes, in one global file. Components add these classes in TSX and set only the inputs
+ * (--ct-from-x, --ct-from-y, --ct-ms, --i) in their module CSS: CSS Modules scope @keyframes names, so a module
+ * cannot reliably reference a keyframe defined elsewhere. Times and curves come from tokens.css.
+ */
+
+/* Arrive: travels in from --ct-from-x / --ct-from-y while fading up; no ease-in. */
+@keyframes ct-arrive {
+  from { opacity: 0; transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+.ct-arrive {
+  animation: ct-arrive var(--ct-ms, var(--ct-dur-doors)) var(--ct-ease-arrive);
+}
+
+/* Arrive, solid: the same travel at full opacity, for figures (times, numbers), which never fade. */
+@keyframes ct-arrive-solid {
+  from { transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+  to { transform: none; }
+}
+.ct-arrive-solid {
+  animation: ct-arrive-solid var(--ct-ms, var(--ct-dur-doors)) var(--ct-ease-arrive);
+}
+
+/* Depart: the reverse, a quarter faster, holding its end state. */
+@keyframes ct-depart {
+  from { opacity: 1; transform: none; }
+  40% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+}
+.ct-depart {
+  animation: ct-depart calc(var(--ct-ms, var(--ct-dur-doors)) * .75) var(--ct-ease-depart) both;
+}
+
+@keyframes ct-fade { from { opacity: 0; } to { opacity: 1; } }
+.ct-fade { animation: ct-fade var(--ct-dur-roll) var(--ct-ease-roll); }
+
+@keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ct-draw { transform-origin: left center; animation: ct-draw var(--ct-dur-run) var(--ct-ease-glide) both; }
+
+/* Signal: the live pulse, one of only two loops (the other is the Skeleton's loading shimmer, below). */
+@keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(var(--ct-signal-scale, 2.75)); opacity: 0; } }
+.ct-signal { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
+
+@keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
+
+/* Stagger: put it on an element that also has ct-arrive, ct-arrive-solid or ct-depart; --i is its index, capped at 5. An arrival
+   holds its start state through the delay; a departure keeps ct-depart's own fill (both). */
+.ct-stagger { animation-delay: calc(min(var(--i, 0), 5) * 30ms); }
+.ct-arrive.ct-stagger { animation-fill-mode: backwards; }
+.ct-arrive-solid.ct-stagger { animation-fill-mode: backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
+}

@@ -29,7 +29,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - React 18 **and** 19 compatible: the Design canvas mounts the bundle on React 18. No `use()`, `useActionState`, `useOptimistic`, ref-as-prop, `<form action>`.
 - Real elements: `<button>`, `<a href>`, `<input>` + `<label>`; `aria-label` on icon-only controls; hidden text via `.ct-sr` (bundled with the components). Touch targets ≥ 44px (`--ct-target`).
 - Colour never carries meaning alone: a word or glyph travels with it. Text contrast ≥ 4.5:1 on its ground in both themes.
-- Motion: Doors (220ms, settles), Glide (map positions), Roll (180ms, small UI), Signal (1.6s pulse). Nothing bounces; every animation has a reduced-motion twin.
+- Motion: the verbs are Arrive (entering, brakes to a stop), Depart (leaving, slow off the mark), Glide (between two places), Roll (180ms, small changes and colour), Signal (1.6s pulse) and Carry (parts travelling to their place); Doors is Arrive in and Depart out for surfaces, and length follows distance (`brake`). Figures (times, train numbers, tracks, delay minutes) never fade: they swap at once and travel at most 8px. Nothing bounces, and nothing loops except the Signal pulse and the Skeleton's loading shimmer; every animation has a reduced-motion twin. Values live in `packages/ui/src/tokens/motion.json`, keyframes in `packages/ui/src/components/motion.css`.
 - Numbers people scan (times, train numbers, tracks, fares) use `--ct-font-mono` with tabular figures; everything read uses `--ct-font-sans`.
 
 ## Shipping a work package
