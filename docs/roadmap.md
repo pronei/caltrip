@@ -46,6 +46,7 @@ Merge the five open PRs, in this order: #63, #66 (it will need a one-line rebase
 | WP2 | [Map, whole](roadmap/wp2-map.md) | 2.5, 3.4 | #68 #24 #25 #26 #57 | step 0; D4 for the upload | Claude (canvas) | ~2,000 |
 | WP3 | [Ops and docs sweep](roadmap/wp3-ops.md) | loose issues, spec fold-back | #69 #54 #55 #58 #64 | step 0 | any, cheapest | ~400 |
 | WP4 | [Live in the app, on Fly.io, and offline](roadmap/wp4-live.md) | 3.2, 4.4, Fly.io deploy, per-feed poll intervals | #70 #65 | WP1, WP2; a Fly.io account and `FLY_API_TOKEN` for the first deploy | any | ~2,200 |
+| WP7 | [Motion grammar](roadmap/wp7-motion.md) | motion verbs, runtime, five moments | issue: to be opened by the owner | WP4 | any | ~1,500 |
 | WP5 | [Budgets, performance, facts](roadmap/wp5-budgets.md) | rest of 4.1, 4.2, 4.5 | #71 | WP4; D4 | any | ~1,000 |
 | WP6 | [Release check](roadmap/wp6-release.md) | 2.6, 4.3, Design System publish | #72 #59 #34 | WP5; D4 | Claude (Artifact tool) | docs + screenshots |
 
@@ -55,7 +56,7 @@ Sizes are estimates from the PRs above, not measurements.
 
 ```
 step 0 ──┬── WP1 screens ──┐
-         ├── WP2 map ──────┼── WP4 live + offline ── WP5 budgets ── WP6 release check
+         ├── WP2 map ──────┼── WP4 live + offline ── WP7 motion ── WP5 budgets ── WP6 release check
          └── WP3 ops ──────┘
 ```
 
@@ -66,7 +67,7 @@ WP1, WP2 and WP3 run at the same time; their paths don't overlap (each issue lis
 | id | decision | blocks | recommendation |
 | --- | --- | --- | --- |
 | D1 | Where `services/live` is hosted, and whether to ask 511 for more quota | production live data (WP4 ships against the replay either way) | **decided 2026-11-11:** Fly.io, one Machine in `sjc`; the 511 quota request is still to send |
-| D2 | Script budget: every island page is 73.5–76 KB gzip against 70, and `react-dom` alone is 64 | WP5 | **decided 2026-11-10:** fine for now; stay on React, no page grows by more than 2 KB, WP5 revisits |
+| D2 | Script budget: every island page is 73.5–76 KB gzip against 70, and `react-dom` alone is 64 | WP5 | **decided 2026-11-10:** fine for now; stay on React, no page grows by more than 2 KB, WP5 revisits. 2026-11-13: WP7 Motion may grow a page by up to 3 KB so that all four motion rules and haptics ship; WP5 measures after it. |
 | D3 | #62: how Plan, Now and Timetable cover every station pair and the weekend | WP1 | **decided 2026-11-11:** one static JSON file per origin station (31 files), fetched on demand and filtered by destination; weekend rows at build time |
 | D4 | Cloudflare: account, two repo secrets, an R2 bucket, a Web Analytics token | previews, production tiles, Lighthouse CI, WP6 | do it before WP2 finishes |
 | D5 | Adopt the sizing rules above (kit changes inside feature PRs, six packages instead of twenty tasks) | everything | **decided 2026-11-10:** adopted |
