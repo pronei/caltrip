@@ -7,10 +7,10 @@
     "dev": "astro dev --host --port 4321",
     "build": "astro build",
     "preview": "astro preview --host --port 4321",
-    "check": "astro check && vitest run && node scripts/honest.mjs dist",
+    "check": "astro check && vitest run && node scripts/honest.mjs dist && node scripts/motion-css.mjs dist",
     "test": "vitest run",
     "size": "node scripts/script-size.mjs dist",
-    "honest": "node scripts/honest.mjs dist"
+    "honest": "node scripts/honest.mjs dist && node scripts/motion-css.mjs dist"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.0",

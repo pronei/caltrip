@@ -1,3 +1,5 @@
+/* Bare CSS imports in index.ts are tree-shaken away in the app; the Design System bundle gets motion.css through index.ts. */
+@import "./components/motion.css";
 /* Caltrip base: load after tokens.css. Page basics only; components carry their own styles. */
 html { color-scheme: light dark; }
 body {
