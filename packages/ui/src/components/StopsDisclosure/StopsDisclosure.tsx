@@ -25,7 +25,7 @@ export function StopsDisclosure({ durationMinutes, stops, defaultOpen = false, c
         <span>{durationMinutes} min · {between} {between === 1 ? "stop" : "stops"}</span>
         <span className={s.chevron}><Icon name="chevron-down" size={20} /></span>
       </button>
-      <ol id={listId} className={s.list} hidden={!open}>
+      <ol id={listId} className={cx(s.list, "ct-fade")} hidden={!open}>
         {stops.map((st) => (
           <li key={st.name} className={cx(s.stop, st.isYours && s.yours)}>
             <span className={s.dot} aria-hidden="true" />

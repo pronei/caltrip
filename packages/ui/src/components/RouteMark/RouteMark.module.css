@@ -17,7 +17,7 @@
 .base { color: var(--ct-rm-rest); }
 .fill {
   color: var(--ct-ink);
-  transition: clip-path 600ms var(--ct-ease-glide);
+  transition: clip-path var(--ct-dur-run) var(--ct-ease-glide);
 }
 .horizontal .fill { clip-path: inset(0 calc((1 - var(--ct-rm-p)) * 100%) 0 0); }
 .vertical .fill { clip-path: inset(0 0 calc((1 - var(--ct-rm-p)) * 100%) 0); }

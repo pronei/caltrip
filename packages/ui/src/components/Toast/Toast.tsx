@@ -40,7 +40,7 @@ export function Toast({ toast, onDismiss, durationMs = 6000, position = "fixed",
       {toast ? (
         <div
           key={toast.message}
-          className={cx(s.toast, "ct-motion")}
+          className={cx(s.toast, "ct-motion", "ct-arrive")}
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}

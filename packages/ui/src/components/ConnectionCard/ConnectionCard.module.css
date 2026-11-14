@@ -14,7 +14,7 @@
 .open .chevron { transform: rotate(180deg); }
 .open .toggle { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 
-.panel { display: grid; gap: var(--ct-space-3); padding: 0 var(--ct-space-4) var(--ct-space-4) calc(var(--ct-space-4) + 36px + var(--ct-space-3)); animation: ct-fade var(--ct-dur-doors) var(--ct-ease-doors); }
+.panel { display: grid; gap: var(--ct-space-3); padding: 0 var(--ct-space-4) var(--ct-space-4) calc(var(--ct-space-4) + 36px + var(--ct-space-3)); }
 .panel[hidden] { display: none; }
 .directions { display: grid; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
 .direction { display: grid; gap: 2px; }
@@ -23,5 +23,4 @@
 .note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .link { display: inline-flex; align-items: center; gap: var(--ct-space-1); justify-self: start; min-height: var(--ct-target); color: var(--ct-link); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: 4px; }
-@keyframes ct-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } .panel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

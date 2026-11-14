@@ -153,9 +153,9 @@ export default function RideIsland(p: Props) {
         />
 
         {notice === "remind" ? (
-          <p className={`${s.notice} ${s.heads}`} role="status"><Icon name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
+          <p className={`${s.notice} ${s.heads} ct-arrive`} role="status"><Icon name="bell" size={20} /> Two stops to {last.name}: {next.name}, then yours.</p>
         ) : notice === "arrived" || phase === "arrived" ? (
-          <p className={`${s.notice} ${s.tap}`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
+          <p className={`${s.notice} ${s.tap} ct-arrive`} role="status"><Icon name="check" size={20} /> You're at {last.name}. Tap off with Clipper on the platform as you leave.</p>
         ) : null}
 
         {devReplay ? <div className={s.replay}>

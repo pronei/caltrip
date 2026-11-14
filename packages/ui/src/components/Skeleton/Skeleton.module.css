@@ -6,9 +6,7 @@
   --ct-bone: color-mix(in srgb, var(--ct-ink) 8%, transparent);
   --ct-bone-hi: color-mix(in srgb, var(--ct-ink) 3%, transparent);
   background: linear-gradient(90deg, var(--ct-bone) 0%, var(--ct-bone-hi) 40%, var(--ct-bone) 80%) 0 0 / 250% 100%;
-  animation: ct-shimmer 1.4s linear infinite;
 }
-@keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 
 .row { display: flex; align-items: center; gap: var(--ct-space-3); min-height: 48px; border-bottom: 1px solid var(--ct-hairline); }
 .chip { width: 46px; height: 24px; flex: none; }
@@ -28,4 +26,4 @@
 .line { height: 12px; width: 100%; }
 .short { width: 60%; }
 
-@media (prefers-reduced-motion: reduce) { .bone { animation: none; background: var(--ct-bone); } }
+@media (prefers-reduced-motion: reduce) { .bone { background: var(--ct-bone); } }

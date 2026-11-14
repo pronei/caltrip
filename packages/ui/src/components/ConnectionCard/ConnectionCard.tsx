@@ -49,7 +49,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
           <span className={s.chevron}><Icon name="chevron-down" size={20} /></span>
         </button>
       </H>
-      <div id={panelId} className={s.panel} hidden={!open}>
+      <div id={panelId} className={cx(s.panel, "ct-fade")} hidden={!open}>
         {directions.length ? (
           <ul className={s.directions}>
             {directions.map((d) => (

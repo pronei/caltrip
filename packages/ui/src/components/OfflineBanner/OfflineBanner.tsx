@@ -25,7 +25,7 @@ export function OfflineBanner({ offline, timetableFrom, lastLiveAt, text, classN
   return (
     <div className={cx(s.region, className)} role="status">
       {offline ? (
-        <p className={cx(s.root, "ct-motion")}>
+        <p className={cx(s.root, "ct-motion", "ct-arrive")}>
           <strong className={s.lead}>Offline</strong>
           <span aria-hidden="true"> · </span>
           <span className="ct-sr">, </span>

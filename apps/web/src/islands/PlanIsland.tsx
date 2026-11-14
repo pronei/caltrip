@@ -136,7 +136,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                         {o.delayMinutes ? <span className={s.delay} style={{ left: pct(a), width: `${(o.delayMinutes / span) * 100}%` }} /> : null}
                       </span>
                     </summary>
-                    <div className={s.detail}>
+                    <div className={`${s.detail} ct-fade`}>
                       <p className={s.tap}><Icon name="check" size={16} /> Tap on with Clipper at {name(pair.from)} before you board, and tap off at {name(pair.to)}.</p>
                       {rides.includes(o.train) ? <Button variant="secondary" size="sm" href={`/ride/${o.train}`}>Ride the {o.train}</Button> : null}
                     </div>

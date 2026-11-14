@@ -101,7 +101,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : label}
       tabIndex={persistent ? undefined : -1}
-      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", className)}
+      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", "ct-arrive", className)}
     >
       {bottom && onHeightChange ? (
         <button

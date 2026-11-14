@@ -1,0 +1,72 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const MOTION = "packages/ui/src/components/motion.css";
+const TOKENS = "packages/ui/src/tokens/tokens.css";
+const APP = "apps/web/src/styles/app.css";
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+/** CSS text of every .css file and every <style> block of every .astro file. */
+function sources(): { file: string; css: string }[] {
+  const files = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "apps/web/src"))];
+  const found: { file: string; css: string }[] = [];
+  for (const f of files) {
+    const file = relative(root, f);
+    if (f.endsWith(".css")) found.push({ file, css: readFileSync(f, "utf8") });
+    else if (f.endsWith(".astro")) {
+      const blocks = [...readFileSync(f, "utf8").matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)];
+      if (blocks.length) found.push({ file, css: blocks.map((b) => b[1]).join("\n") });
+    }
+  }
+  return found;
+}
+
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const offenders = (pick: (css: string) => string[]) =>
+  sources().flatMap(({ file, css }) => pick(strip(css)).map((m) => `${file}: ${m}`));
+
+describe("one motion grammar", () => {
+  it("(a) @keyframes live only in motion.css and app.css", () => {
+    const bad = sources()
+      .filter(({ file }) => ![MOTION, APP].includes(file))
+      .flatMap(({ file, css }) => [...strip(css).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => `${file}: ${m[1]}`));
+    expect(bad).toEqual([]);
+  });
+
+  it("(b) cubic-bezier( lives only in tokens.css", () => {
+    const bad = sources()
+      .filter(({ file }) => file !== TOKENS)
+      .flatMap(({ file, css }) => (strip(css).includes("cubic-bezier(") ? [file] : []));
+    expect(bad).toEqual([]);
+  });
+
+  it("(c) literal times in transition/animation live only in tokens.css and motion.css", () => {
+    const bad = sources()
+      .filter(({ file }) => ![TOKENS, MOTION].includes(file))
+      .flatMap(({ file, css }) =>
+        [...strip(css).matchAll(/(?:transition|animation)[\w-]*\s*:[^;}]*/g)]
+          .filter((m) => [...m[0].matchAll(/(?<![\w.-])(\d+(?:\.\d+)?|\.\d+)m?s\b/g)].some((t) => !/^0m?s$/.test(t[0])))
+          .map((m) => `${file}: ${m[0].trim()}`),
+      );
+    expect(bad).toEqual([]);
+  });
+
+  it("motion.css defines every grammar class with a reduced-motion twin", () => {
+    const css = readFileSync(join(root, MOTION), "utf8");
+    for (const c of ["ct-arrive", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-shimmer", "ct-stagger"]) {
+      expect(css).toContain(`.${c}`);
+    }
+    expect(css).toMatch(/prefers-reduced-motion: reduce/);
+  });
+});

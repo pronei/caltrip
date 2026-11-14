@@ -1,0 +1,45 @@
+/*
+ * The motion grammar's keyframes, in one global file. Components add these classes in TSX and set only the inputs
+ * (--ct-from-x, --ct-from-y, --ct-ms, --i) in their module CSS: CSS Modules scope @keyframes names, so a module
+ * cannot reliably reference a keyframe defined elsewhere. Times and curves come from tokens.css.
+ */
+
+/* Arrive: travels in from --ct-from-x / --ct-from-y while fading up; no ease-in. */
+@keyframes ct-arrive {
+  from { opacity: 0; transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+.ct-arrive {
+  animation: ct-arrive var(--ct-ms, var(--ct-dur-doors)) var(--ct-ease-arrive);
+}
+
+/* Depart: the reverse, a quarter faster, holding its end state. */
+@keyframes ct-depart {
+  from { opacity: 1; transform: none; }
+  40% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--ct-from-x, 0), var(--ct-from-y, var(--ct-travel-2))); }
+}
+.ct-depart {
+  animation: ct-depart calc(var(--ct-ms, var(--ct-dur-doors)) * .75) var(--ct-ease-depart) both;
+}
+
+@keyframes ct-fade { from { opacity: 0; } to { opacity: 1; } }
+.ct-fade { animation: ct-fade var(--ct-dur-roll) var(--ct-ease-roll); }
+
+@keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ct-draw { transform-origin: left center; animation: ct-draw var(--ct-dur-run) var(--ct-ease-glide) both; }
+
+/* Signal: the one animation that loops. */
+@keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(2.75); opacity: 0; } }
+.ct-signal { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
+
+@keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
+
+/* Stagger: put it on an element that also has ct-arrive; --i is its index, capped at 5. */
+.ct-stagger { animation-delay: calc(min(var(--i, 0), 5) * 30ms); animation-fill-mode: backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-arrive, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
+}

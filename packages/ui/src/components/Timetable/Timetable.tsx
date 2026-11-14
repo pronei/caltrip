@@ -47,7 +47,7 @@ export function Timetable({ rows, now, timeZone, from, to, caption, showTracks =
   const nowRow = (
     <tr className={s.nowRow}>
       <td colSpan={cols}>
-        <span className={cx(s.nowLine, "ct-motion")} aria-hidden="true" />
+        <span className={cx(s.nowLine, "ct-motion", "ct-draw")} aria-hidden="true" />
         <span className={s.nowLabel}>{now ? formatClock(toHHMM(now, timeZone)) : ""} · now</span>
       </td>
     </tr>

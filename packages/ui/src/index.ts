@@ -1,4 +1,5 @@
 import "./components/sr.css";
+import "./components/motion.css";
 export { Button } from "./components/Button/Button";
 export type { ButtonProps } from "./components/Button/Button";
 export { ServiceBadge } from "./components/ServiceBadge/ServiceBadge";

@@ -9,7 +9,7 @@
 .bottom {
   left: 0; right: 0; bottom: 0; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0);
-  animation: ct-doors-up var(--ct-dur-doors) var(--ct-ease-doors);
+  --ct-from-y: var(--ct-travel-4);
 }
 .peek { height: var(--ct-sheet-peek, 148px); }
 .half { height: 50%; }
@@ -18,7 +18,7 @@
 
 .right {
   top: 0; right: 0; bottom: 0; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
-  animation: ct-doors-side var(--ct-dur-doors) var(--ct-ease-doors);
+  --ct-from-x: var(--ct-travel-4); --ct-from-y: 0;
 }
 
 /* The resizable sheet's handle: the 36×4 grip in a 44px-tall button across the top. */
@@ -47,16 +47,13 @@
 .auto {
   left: 0; right: 0; bottom: 0; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0);
-  animation: ct-doors-up var(--ct-dur-doors) var(--ct-ease-doors);
+  --ct-from-y: var(--ct-travel-4);
 }
 @media (min-width: 900px) {
   .auto, .auto.peek, .auto.half, .auto.full {
     top: 0; left: auto; height: auto; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
-    padding-bottom: 0; animation-name: ct-doors-side;
+    padding-bottom: 0; --ct-from-x: var(--ct-travel-4); --ct-from-y: 0;
   }
   .auto .handle, .auto .handleButton { display: none; }
 }
 
-@keyframes ct-doors-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ct-doors-side { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .bottom, .right, .auto { animation: none; } }

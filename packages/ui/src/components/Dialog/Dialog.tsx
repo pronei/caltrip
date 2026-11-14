@@ -48,7 +48,7 @@ export function Dialog({ open, title, children, actions, onClose, modal = true, 
   }, []);
 
   return (
-    <dialog ref={ref} className={cx(s.root, !modal && s.inline, className)} aria-labelledby={titleId}>
+    <dialog ref={ref} className={cx(s.root, !modal && s.inline, "ct-arrive", className)} aria-labelledby={titleId}>
       <h2 id={titleId} className={s.title}>{title}</h2>
       {children ? <div className={s.body}>{children}</div> : null}
       {actions ? <div className={s.actions}>{actions}</div> : null}
