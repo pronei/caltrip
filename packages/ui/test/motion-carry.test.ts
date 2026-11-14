@@ -14,7 +14,19 @@ let n = 0;
 const key = (s: string) => `${s}-${n++}`;
 
 const rects = new WeakMap<HTMLElement, { x: number; y: number; w: number; h: number }>();
-const place = (e: HTMLElement, x: number, y: number, w = 40, h = 20) => rects.set(e, { x, y, w, h });
+const rectOnly = (e: HTMLElement, x: number, y: number, w = 40, h = 20) => rects.set(e, { x, y, w, h });
+const offsets = (e: HTMLElement, x: number, y: number, parent: unknown = null) => {
+  Object.defineProperty(e, "offsetLeft", { value: x, configurable: true });
+  Object.defineProperty(e, "offsetTop", { value: y, configurable: true });
+  Object.defineProperty(e, "offsetParent", { value: parent, configurable: true });
+};
+// Layout moved: the rect and the offsets agree.
+const place = (e: HTMLElement, x: number, y: number, w = 40, h = 20) => {
+  rectOnly(e, x, y, w, h);
+  offsets(e, x, y, (e as unknown as { offsetParent: unknown }).offsetParent);
+};
+let computed: Record<string, string>;
+let anims: { cancel: ReturnType<typeof vi.fn>; playState: string }[];
 const el = () => document.createElement("div");
 
 beforeEach(() => {
@@ -24,14 +36,20 @@ beforeEach(() => {
   origMatchMedia = g.matchMedia;
   origGetComputedStyle = g.getComputedStyle;
   reduced = false;
-  animate = vi.fn(() => ({ cancel: vi.fn(), playState: "running", addEventListener: vi.fn() }));
+  anims = [];
+  animate = vi.fn(() => {
+    const a = { cancel: vi.fn(() => void (a.playState = "idle")), playState: "running", addEventListener: vi.fn() };
+    anims.push(a);
+    return a;
+  });
   proto.animate = animate;
   proto.getBoundingClientRect = function (this: HTMLElement) {
     const r = rects.get(this) ?? { x: 0, y: 0, w: 0, h: 0 };
     return { x: r.x, y: r.y, left: r.x, top: r.y, width: r.w, height: r.h, right: r.x + r.w, bottom: r.y + r.h };
   };
   g.matchMedia = (q: string) => ({ matches: reduced && q.includes("reduce") });
-  g.getComputedStyle = () => ({ transform: "none" });
+  computed = { transform: "none" };
+  g.getComputedStyle = () => computed;
   vi.stubGlobal("scrollX", 0);
   vi.stubGlobal("scrollY", 0);
 });
@@ -102,7 +120,7 @@ describe("carry", () => {
     place(e, 0, 300);
     carry(e, k);
     vi.stubGlobal("scrollY", 150);
-    place(e, 0, 150);
+    rectOnly(e, 0, 150);
     expect(carry(e, k)).toBeNull();
     expect(animate).not.toHaveBeenCalled();
   });
@@ -127,6 +145,74 @@ describe("carry", () => {
     place(e, 0, 130);
     carry(e, k);
     expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -30px)" });
+  });
+
+
+  const flying = (k: string) => {
+    const e = el();
+    place(e, 0, 100);
+    carry(e, k);
+    place(e, 0, 300);
+    carry(e, k);
+    return e;
+  };
+  const midFlight = { transform: "matrix(1, 0, 0, 1, 0, -120)" };
+
+  it("ignores a re-render while its own glide is in flight, and the next one after it", () => {
+    const k = key("fly");
+    const e = flying(k);
+    expect(animate).toHaveBeenCalledTimes(1);
+    computed = midFlight;
+    rectOnly(e, 0, 180);
+    expect(carry(e, k)).toBeNull();
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(anims[0].cancel).not.toHaveBeenCalled();
+    computed = { transform: "none" };
+    rectOnly(e, 0, 300);
+    expect(carry(e, k)).toBeNull();
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
+
+  it("continues from the visual position when layout changes mid-flight", () => {
+    const k = key("retarget");
+    const e = flying(k);
+    computed = midFlight;
+    offsets(e, 0, 500);
+    rectOnly(e, 0, 380);
+    expect(carry(e, k)).not.toBeNull();
+    expect(anims[0].cancel).toHaveBeenCalledTimes(1);
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(animate.mock.calls[1][0]).toEqual([{ transform: "translate(0px, -320px)" }, { transform: "none" }]);
+    expect(animate.mock.calls[1][1].duration).toBe(brake(320));
+  });
+
+  it("a fixed element does not glide when the window scrolls", () => {
+    const k = key("fixed");
+    const e = el();
+    place(e, 0, 300);
+    carry(e, k);
+    vi.stubGlobal("scrollY", 400);
+    expect(carry(e, k)).toBeNull();
+  });
+
+  it("scrolling a container is not a move", () => {
+    const k = key("container");
+    const e = el();
+    place(e, 0, 300);
+    carry(e, k);
+    rectOnly(e, 0, 100);
+    expect(carry(e, k)).toBeNull();
+  });
+
+  it("falls back to document positions when the offsetParent changed", () => {
+    const k = key("reparent");
+    const e = el();
+    place(e, 0, 100);
+    carry(e, k);
+    offsets(e, 0, 0, document.body);
+    rectOnly(e, 0, 250);
+    carry(e, k);
+    expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -150px)" });
   });
 
   it("under reduced motion becomes an opacity change of 180ms with no transform", () => {

@@ -1,27 +1,72 @@
 // carry(): FLIP for elements that change place. An element glides from where its key was last
 // seen. Safe to import on the server: nothing here touches window or document until called.
-import { brake } from "./brake";
+//
+// Positions are measured from layout (offsetLeft/offsetTop, which ignore transforms and every
+// kind of scroll), not from the rect alone, so a glide in flight, a scrolled window, a fixed
+// element and a scrolling container never read as a move.
 import { move } from "./move";
 import { reducedMotion } from "./values";
 
-const seen = new Map<string, { x: number; y: number }>();
+type Seen = {
+  el: WeakRef<HTMLElement>;
+  parent: Element | null;
+  ox: number;
+  oy: number;
+  /** Layout position in document coordinates (rect minus the transform in flight, plus window scroll). */
+  x: number;
+  y: number;
+};
 
-/** Records where el is under `key`. If `key` was last seen somewhere else on the page, glides el from there. */
+const seen = new Map<string, Seen>();
+const gliding = new WeakMap<HTMLElement, Animation>();
+
+/** The translation of a computed `matrix(a, b, c, d, e, f)`; anything else counts as none. */
+function translation(el: HTMLElement): { x: number; y: number } {
+  const m = /^matrix\(([^)]+)\)$/.exec(String(getComputedStyle(el).transform ?? "").trim());
+  const v = m ? m[1].split(",").map(Number) : [];
+  return v.length === 6 && v.every(Number.isFinite) ? { x: v[4], y: v[5] } : { x: 0, y: 0 };
+}
+
+/**
+ * Records where el is under `key`. If `key` was last seen somewhere else on the page, glides el
+ * from there. For the same element the move is measured in layout offsets; for a different
+ * element (or a new offsetParent) it is measured in document coordinates, which assumes no
+ * nested-container scroll happened since the key was last seen.
+ */
 export function carry(el: HTMLElement, key: string): Animation | null {
   const r = el.getBoundingClientRect();
   // A hidden element has no place; recording it would poison the key.
   if (r.width === 0 && r.height === 0) return null;
-  // Document coordinates, so scrolling alone never reads as a move.
-  const here = { x: r.left + window.scrollX, y: r.top + window.scrollY };
+  const t = translation(el);
+  const now: Seen = {
+    el: new WeakRef(el),
+    parent: el.offsetParent,
+    ox: el.offsetLeft,
+    oy: el.offsetTop,
+    x: r.left - t.x + window.scrollX,
+    y: r.top - t.y + window.scrollY,
+  };
   const was = seen.get(key);
-  seen.set(key, here);
+  seen.set(key, now);
   if (!was) return null;
-  const dx = was.x - here.x;
-  const dy = was.y - here.y;
-  const px = Math.hypot(dx, dy);
-  if (px < 1) return null;
+
+  const same = was.el.deref() === el && was.parent === now.parent;
+  const dx = same ? was.ox - now.ox : was.x - now.x;
+  const dy = same ? was.oy - now.oy : was.y - now.y;
+  if (Math.hypot(dx, dy) < 1) return null;
+
   if (reducedMotion()) {
     return typeof el.animate === "function" ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }) : null;
   }
-  return move(el, { transform: "none" }, { from: { transform: `translate(${dx}px, ${dy}px)` }, curve: "glide", ms: brake(px) });
+  // Continue from the visual position: layout delta plus whatever transform is still in flight.
+  const sx = same ? dx + t.x : dx;
+  const sy = same ? dy + t.y : dy;
+  gliding.get(el)?.cancel();
+  const a = move(el, { transform: "none" }, {
+    from: { transform: `translate(${sx}px, ${sy}px)` },
+    curve: "glide",
+    px: Math.hypot(sx, sy),
+  });
+  if (a) gliding.set(el, a);
+  return a;
 }
