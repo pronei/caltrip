@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { move, tick } from "../src/lib/motion";
 
-type FakeAnim = { cancel: ReturnType<typeof vi.fn>; finished: Promise<unknown>; onfinish: null | (() => void) };
+type FakeAnim = {
+  cancel: ReturnType<typeof vi.fn>;
+  finished: Promise<unknown>;
+  onfinish: null | (() => void);
+  playState?: string;
+};
 
 const proto = HTMLElement.prototype as unknown as { animate?: unknown };
 const g = globalThis as unknown as Record<string, unknown>;
@@ -88,6 +93,31 @@ describe("move", () => {
     const e = el();
     move(e, { transform: "none" }, { from: { transform: "translateY(8px)" } });
     anims[0].onfinish?.();
+    move(e, { transform: "none" }, { from: { transform: "translateY(2px)" } });
+    expect(anims[0].cancel).not.toHaveBeenCalled();
+    expect(animate.mock.calls[1][0][0]).toEqual({ transform: "translateY(2px)" });
+  });
+
+  it.each(["idle", "finished"])("ignores a previous animation whose playState is %s", (state) => {
+    const e = el();
+    move(e, { transform: "none" }, { from: { transform: "translateY(8px)" } });
+    anims[0].playState = state;
+    move(e, { transform: "none" }, { from: { transform: "translateY(2px)" } });
+    expect(anims[0].cancel).not.toHaveBeenCalled();
+    expect(animate.mock.calls[1][0][0]).toEqual({ transform: "translateY(2px)" });
+  });
+
+  it("listens with addEventListener when available, so callers may assign onfinish", () => {
+    const e = el();
+    const listeners: Array<() => void> = [];
+    animate.mockImplementationOnce(() => {
+      const a = { cancel: vi.fn(), onfinish: null, addEventListener: (_: string, f: () => void) => listeners.push(f) };
+      anims.push(a as unknown as FakeAnim);
+      return a;
+    });
+    move(e, { transform: "none" }, { from: { transform: "translateY(8px)" } });
+    anims[0].onfinish = () => {};
+    listeners.forEach((f) => f());
     move(e, { transform: "none" }, { from: { transform: "translateY(2px)" } });
     expect(anims[0].cancel).not.toHaveBeenCalled();
     expect(animate.mock.calls[1][0][0]).toEqual({ transform: "translateY(2px)" });

@@ -20,7 +20,9 @@ function duration({ curve = "arrive", ms, px }: MoveOptions): number {
 
 /** Animates el to `to`. If el is already moving, continues from where it is. Returns null when nothing animates. */
 export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Animation | null {
-  const previous = running.get(el);
+  const last = running.get(el);
+  // The entry can outlive its animation (cancelled elsewhere, finish handler replaced): trust playState.
+  const previous = last && last.playState !== "finished" && last.playState !== "idle" ? last : undefined;
   let start: Keyframe = opts.from ?? {};
   if (previous || !opts.from) {
     const cs = getComputedStyle(el) as unknown as Record<string, string>;
@@ -35,9 +37,13 @@ export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Ani
   if (reducedMotion() || typeof el.animate !== "function") return null;
   const a = el.animate([start, to], { duration: duration(opts), easing: easing(opts.curve ?? "arrive") });
   running.set(el, a);
-  a.onfinish = () => {
+  const forget = () => {
     if (running.get(el) === a) running.delete(el);
   };
+  if (typeof a.addEventListener === "function") {
+    a.addEventListener("finish", forget);
+    a.addEventListener("cancel", forget);
+  } else a.onfinish = forget;
   return a;
 }
 
