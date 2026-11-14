@@ -4,3 +4,6 @@ Anatomy: TrainChip (or ServiceBadge plus number with `label="badge"`), TimeDispl
 
 
 `direction` ("nb" or "sb") only steers the slide when a mounted row becomes `departed`: the word "Departed" travels 8px in the train's direction of travel and settles. The route mark draws San Francisco on the left, so southbound moves right. Without it the word rises 8px from below. A row rendered already departed does not animate.
+
+
+Nearing departure is built in. The root carries `data-phase`: `calm` (more than 10 minutes, or no countdown), `soon` (10 to 2 minutes), `boarding` (`boarding`, or under 2 minutes) or `departed`. In `soon` the minutes figure in "in 5 min" slides 8px each time it changes; in `boarding` the chip gets a Signal ring, on the page's shared beat, and the word stays "Boarding" or "Now". Becoming departed dims the row with a Roll and slides "Departed" in (see `direction`). The lead has `data-vt="chip"` and the departure time `data-vt="time"` so a list can shared-element-transition a row between boards. All of it follows props, so a live feed only has to re-render, and none of it runs under reduced motion.

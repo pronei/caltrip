@@ -1,9 +1,16 @@
-<!-- @dsCard group="Trains" height=960 -->
+<!-- @dsCard group="Trains" height=1060 -->
 <div id="root" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { DepartureRow, Provenance } = window.Caltrain;
+  function Counting() {
+    const [m, setM] = React.useState(7);
+    return h(React.Fragment, null,
+      h("button", { type: "button", onClick: () => setM((v) => (v <= 1 ? 12 : v - 1)), style: { justifySelf: "start", minHeight: 44, padding: "0 12px" } }, "Count down a minute (illustrative)"),
+      h(DepartureRow, { train: 430, service: "limited", departs: "18:40", destination: "San Francisco", minutesUntil: m, delayMinutes: m > 5 ? 3 : 6 })
+    );
+  }
   function Leaving() {
     const [gone, setGone] = React.useState(false);
     return h(React.Fragment, null,
@@ -19,6 +26,7 @@
     h(DepartureRow, { train: 527, service: "express", departs: "18:22", destination: "San Francisco", label: "badge", minutesUntil: 25, track: 3 }),
     h(DepartureRow, { train: 155, service: "local", departs: "18:28", destination: "San Francisco", minutesUntil: 31, trackSoon: true }),
     h(DepartureRow, { train: 522, service: "express", departs: "17:20", arrives: "17:59", departed: true }),
+    h(Counting),
     h(Leaving),
     h(Provenance, { source: "illustrative", detail: "Times from the published weekday timetable; delays and tracks are not real." })
   );

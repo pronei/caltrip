@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { cx } from "../../lib/format";
+import { beat, useRoll } from "../../lib/motion";
 import { ServiceBadge, type Service } from "../ServiceBadge/ServiceBadge";
 import { TrainChip } from "../TrainChip/TrainChip";
 import { TimeDisplay } from "../TimeDisplay/TimeDisplay";
@@ -43,7 +44,16 @@ export type DepartureRowProps = {
 /** One train on a board or in the Now screen's "Also leaving": chip, time with delay and track, destination, minutes until. */
 export function DepartureRow(props: DepartureRowProps) {
   const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", direction, href, className } = props;
-  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : minutesUntil < 60 ? `in ${Math.round(minutesUntil)} min` : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
+  const phase = departed ? "departed" : boarding || (minutesUntil !== undefined && minutesUntil < 2) ? "boarding" : minutesUntil !== undefined && minutesUntil <= 10 ? "soon" : "calm";
+  const rootRef = useRef<HTMLElement>(null);
+  // Boarding rows pulse their chips on the page's shared beat.
+  useEffect(() => {
+    if (phase === "boarding" && rootRef.current) beat(rootRef.current);
+  }, [phase]);
+  const shortMin = minutesUntil !== undefined && !departed && !boarding && minutesUntil >= 1 && minutesUntil < 60 ? Math.round(minutesUntil) : undefined;
+  // The minutes figure rolls only in the last ten minutes; further out a changing number is noise.
+  const figureRef = useRoll<HTMLSpanElement>(phase === "soon" ? shortMin : undefined);
+  const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : shortMin !== undefined ? <>in <span ref={figureRef} className={s.figure}>{shortMin}</span> min</> : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
   // Departed arrives only when the row becomes departed while mounted; a row rendered departed stays still.
   const [seenDeparted, setSeenDeparted] = useState(departed);
   const [justDeparted, setJustDeparted] = useState(false);
@@ -54,9 +64,9 @@ export function DepartureRow(props: DepartureRowProps) {
   const departStyle = justDeparted ? ({ "--ct-from-x": direction === "sb" ? "-8px" : direction === "nb" ? "8px" : "0", "--ct-from-y": direction ? "0" : "8px" } as CSSProperties) : undefined;
   const content = (
     <>
-      <span className={s.lead}>
+      <span className={s.lead} data-vt="chip">
         {label === "chip" ? (
-          <TrainChip number={train} service={service} departed={departed} />
+          <TrainChip number={train} service={service} departed={departed} signal={phase === "boarding"} />
         ) : (
           <>
             <ServiceBadge service={service} departed={departed} />
@@ -66,7 +76,7 @@ export function DepartureRow(props: DepartureRowProps) {
       </span>
       <span className={s.main}>
         <span className={s.line1}>
-          <TimeDisplay time={departs} muted={departed} />
+          <span className={s.time} data-vt="time"><TimeDisplay time={departs} muted={departed} /></span>
           {!departed ? <DelayTag minutes={delayMinutes} /> : null}
           {!departed ? <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} /> : null}
           {!departed && trackSoon && (track === undefined || track === "") ? <span className={s.trackSoon}>track soon</span> : null}
@@ -81,5 +91,9 @@ export function DepartureRow(props: DepartureRowProps) {
     </>
   );
   const cls = cx(s.root, boarding && !departed && s.boarding, departed && s.departed, href && s.link, className);
-  return href ? <a href={href} className={cls}>{content}</a> : <div className={cls}>{content}</div>;
+  return href ? (
+    <a ref={rootRef as Ref<HTMLAnchorElement>} href={href} className={cls} data-phase={phase}>{content}</a>
+  ) : (
+    <div ref={rootRef as Ref<HTMLDivElement>} className={cls} data-phase={phase}>{content}</div>
+  );
 }

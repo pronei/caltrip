@@ -1,4 +1,4 @@
-.root { display: inline-flex; align-items: baseline; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); white-space: nowrap; }
+.root { display: inline-flex; align-items: baseline; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); white-space: nowrap; transition: color var(--ct-dur-roll) var(--ct-ease-roll); }
 .hero { font-size: 34px; line-height: 36px; letter-spacing: -0.03em; }
 .md { font-size: 16px; line-height: 22px; }
 .muted { color: var(--ct-ink-3); }
@@ -6,3 +6,4 @@
 .hero .colon { margin-left: -0.09em; }
 .meridiem { font-family: var(--ct-font-sans); font-size: 14px; font-weight: 600; letter-spacing: 0; margin-left: 3px; }
 .md .meridiem { font-size: 12px; margin-left: 2px; }
+@media (prefers-reduced-motion: reduce) { .root { transition: none; } }

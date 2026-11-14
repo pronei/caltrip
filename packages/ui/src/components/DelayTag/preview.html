@@ -1,10 +1,18 @@
-<!-- @dsCard group="Time" height=140 -->
+<!-- @dsCard group="Time" height=190 -->
 <div id="root" style="display:flex;gap:16px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:flex;gap:16px;align-items:center;padding:20px;background:var(--ct-surface);font:13px/18px var(--ct-font-sans);color:var(--ct-ink-3)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { DelayTag } = window.Caltrain;
+  function Rolling() {
+    const [m, setM] = React.useState(4);
+    return h(React.Fragment, null,
+      h(DelayTag, { minutes: m }),
+      h("button", { type: "button", onClick: () => setM((v) => (v >= 9 ? 2 : v + 3)), style: { minHeight: 44, padding: "0 12px" } }, "Change delay (illustrative)")
+    );
+  }
   const demo = () => h(React.Fragment, null,
+    h(Rolling),
     h(DelayTag, { minutes: 4 }),
     h(DelayTag, { minutes: 1 }),
     h(DelayTag, { minutes: 0 }),
