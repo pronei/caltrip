@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
-import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
+import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -53,6 +53,13 @@ export default function RideIsland(p: Props) {
   const liveStops = trip?.stops.filter((x) => x.provenance !== "schedule" && x.delayMinutes !== undefined) ?? [];
   const liveDelay = trip ? (trip.stops.find((x) => x.stationId === p.stations.at(-1)!.id && x.delayMinutes !== undefined)?.delayMinutes ?? liveStops.at(-1)?.delayMinutes) : undefined;
   const delay = SCENARIO ? p.delayMinutes : liveDelay;
+  // A tap when 511 changes the delay it gave (not when it first gives one). The trip view carries no track.
+  const lastDelay = useRef(liveDelay);
+  useEffect(() => {
+    if (liveDelay === undefined) return;
+    if (lastDelay.current !== undefined && lastDelay.current !== liveDelay) tick("change");
+    lastDelay.current = liveDelay;
+  }, [liveDelay]);
   const runClock = run && now ? (now.getTime() - run.dayStart) / 60_000 : null;
   const clock = replayClock ?? (SCENARIO ? (p.nowMinutes ?? 0) : runClock);
   const [remind, setRemind] = useState(false);

@@ -4,6 +4,7 @@ import type { StationView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
+import { Row } from "./Row";
 import s from "./StationBoardIsland.module.css";
 
 type Panel = { id: "nb" | "sb"; label: string; rows: DepartureRowProps[]; empty: { title: string; body: string } };
@@ -71,7 +72,7 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
           <div key={p.id} id={`board-${p.id}`} role="tabpanel" aria-label={p.label} className={`${s.panel} ct-nojs-show`} hidden={p.id !== dir} tabIndex={0}>
             <h3 className={`ct-text-label ct-nojs-heading ${s.nojsHeading}`}>{p.label}</h3>
             {p.rows.length ? (
-              <ul className={s.rows}>{p.rows.map((r) => <li key={`${r.train}-${r.departs}`}><DepartureRow {...r} /></li>)}</ul>
+              <ul className={s.rows}>{p.rows.map((r) => <Row key={`${r.train}-${r.departs}`} carryKey={`row-${p.id}-${r.train}-${r.departs}`}><DepartureRow {...r} direction={p.id} /></Row>)}</ul>
             ) : (
               <EmptyState title={p.empty.title} body={p.empty.body} headingLevel={3} />
             )}

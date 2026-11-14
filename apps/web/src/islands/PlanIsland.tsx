@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, type Service } from "@caltrip/ui";
+import { useEffect, useRef, useState } from "react";
+import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
 import type { Pair } from "../lib/trips";
 import s from "./PlanIsland.module.css";
@@ -42,6 +42,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative" } : "loading");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
   const show = (p: Pair, when: string, quiet = false) => {
@@ -74,6 +75,16 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const r = typeof result === "string" ? null : result;
   const options = r?.options ?? [];
   const shown = fastest ? options.filter((o) => o.service !== "local") : options;
+  // The filter hides rows in CSS (:has(input:checked)), so no commit moves them: the remaining rows glide by hand.
+  // The box has already changed when this runs, so it is set back for a moment to read where the rows were.
+  const filter = (on: boolean) => {
+    const box = list.current?.parentElement?.querySelector<HTMLInputElement>('input[name="fastest"]');
+    const mark = () => list.current?.querySelectorAll<HTMLElement>(":scope > li").forEach((li, i) => carry(li, `opt-${options[i]!.train}-${options[i]!.dep}`));
+    if (box) { box.checked = !on; mark(); box.checked = on; }
+    setFastest(on);
+    requestAnimationFrame(mark);
+    tick("land");
+  };
   const ride = (o: PlanOption) => o.dep - mins(o.departs) + mins(o.arrives);
   const axisStart = Math.floor(start / 30) * 30;
   const axisEnd = Math.ceil(Math.max(start + 30, ...options.map((o) => ride(o) + (o.delayMinutes ?? 0))) / 30) * 30;
@@ -103,7 +114,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
         <section className={s.results} aria-labelledby="plan-options">
           <div className={s.bar}>
             <h2 id="plan-options" className="ct-text-heading">Trains to {name(pair.to)}</h2>
-            <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={setFastest} />
+            <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={filter} />
           </div>
           <p className={s.count} aria-live="polite">
             {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
@@ -111,7 +122,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
           <div className={s.axis} aria-hidden="true">
             {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{fmt(t, false)}</span>)}
           </div>
-          <ol className={s.list}>
+          <ol ref={list} className={s.list}>
             {options.map((o, i) => {
               const d = o.dep, a = ride(o);
               return (
