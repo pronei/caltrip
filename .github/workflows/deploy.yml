@@ -101,6 +101,8 @@ jobs:
       - name: Build
         env:
           PMTILES_URL: ${{ steps.pages-env.outputs.pmtiles_url }}
+          # services/live on Fly.io (repository variable, not a secret). Unset: no live layer, schedule only.
+          PUBLIC_LIVE_URL: ${{ vars.PUBLIC_LIVE_URL }}
         run: |
           pnpm --filter @caltrip/ui tokens
           pnpm --filter @caltrip/web build

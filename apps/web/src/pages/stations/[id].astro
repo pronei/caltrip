@@ -2,8 +2,12 @@
 import Base from "../../layouts/Base.astro";
 import StationBoardIsland from "../../islands/StationBoardIsland";
 import ConnectionListIsland from "../../islands/ConnectionListIsland";
-import { Icon, LiveDot, Provenance } from "@caltrip/ui";
-import { LIVE_AGE_SECONDS, STATIONS, alsoConnections, connectionsAt, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
+import DayTimes from "../../components/DayTimes.astro";
+import NoScript from "../../components/NoScript.astro";
+import { Icon, LiveDot, LogoWell, Provenance } from "@caltrip/ui";
+import { FEED_END, LIVE_AGE_SECONDS, STATIONS, TYPICAL, alsoConnections, connectionsAt, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
+import { gtfsConnections } from "../../map/connections";
+import { SCENARIO } from "../../lib/mode";
 
 export function getStaticPaths() {
   return STATIONS.map((s) => ({ params: { id: s.id }, props: { station: s } }));
@@ -17,20 +21,27 @@ const row = (dir: "nb" | "sb") => (d: Departure) => ({
   boarding: d.status === "boarding", departed: d.status === "departed",
   minutesUntil: minutesUntil(d.departs), href: dir === "sb" ? `/ride/${d.train}` : undefined,
 });
-const nb = stationBoard(station.id, "nb"), sb = stationBoard(station.id, "sb");
+// The scenario's boards at its moment; without it the island fills them after hydration.
+const nb = SCENARIO ? stationBoard(station.id, "nb") : [], sb = SCENARIO ? stationBoard(station.id, "sb") : [];
 const end = station.id === "san-francisco" ? "nb" : station.id === "gilroy" ? "sb" : null;
 const emptyFor = (dir: "nb" | "sb") => end === dir
   ? { title: `${station.name} is the end of the line ${dir === "nb" ? "northbound" : "southbound"}`, body: "Trains here only leave the other way." }
-  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the next 90 minutes`, body: "From the published weekday timetable." };
+  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the next 90 minutes`, body: SCENARIO ? "From the published weekday timetable." : "From the published timetable." };
 const panels = [
   { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyFor("nb") },
   { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyFor("sb") },
 ];
-const initial = sb.length && !nb.length ? "sb" : "nb";
+const initial = end === "nb" || (sb.length && !nb.length) ? "sb" : "nb";
 const hasLive = [...nb, ...sb].some((d) => d.provenance === "illustrative");
-const connections = connectionsAt(station.id);
+// The scenario's connections carry illustrative next departures; otherwise the routes from the agencies' GTFS, no times.
+const connections = SCENARIO ? connectionsAt(station.id) : gtfsConnections(station.id);
 const cards = connections.filter((c) => !c.minor);
 const also = alsoConnections(connections.filter((c) => c.minor));
+const names = Object.fromEntries(STATIONS.map((x) => [x.id, x.name]));
+const days = [
+  { label: "Weekdays", date: TYPICAL.weekday },
+  { label: "Weekends and holidays", date: TYPICAL.weekend },
+];
 const notices = stationNotices(station.id);
 const f = station.facilities;
 ---
@@ -47,11 +58,23 @@ const f = station.facilities;
 
     <section class="board" aria-labelledby="departures">
       <h2 id="departures" class="ct-text-heading">Departures</h2>
-      <StationBoardIsland client:visible panels={panels} initial={initial} />
-      <Provenance
-        source={hasLive ? "illustrative" : "schedule"}
-        detail={hasLive ? "Times are from the published weekday timetable; tracks, boarding and delays are illustrative." : undefined}
-      />
+      <StationBoardIsland client:visible stationId={station.id} panels={panels} initial={initial} names={names} />
+      {SCENARIO ? (
+        <Provenance
+          source={hasLive ? "illustrative" : "schedule"}
+          detail={hasLive ? "Times are from the published weekday timetable; tracks, boarding and delays are illustrative." : undefined}
+        />
+      ) : (
+        <NoScript>
+          <div class="nojs">
+            <p class="muted">Without script Caltrip can't tell which train is next, so here is the whole day at {station.name}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+            {days.map((d) => (["nb", "sb"] as const).map((dir) => (
+              <DayTimes title={`${d.label} · ${dir === "nb" ? "Northbound" : "Southbound"}`} rows={stationDay(station.id, dir, d.date)}
+                empty={end === dir ? "End of the line: trains here only leave the other way." : "No trains this way."} />
+            )))}
+          </div>
+        </NoScript>
+      )}
     </section>
 
     <section class="facts" aria-labelledby="facts">
@@ -85,11 +108,28 @@ const f = station.facilities;
     {connections.length ? (
       <section class="connections" aria-labelledby="connections">
         <h2 id="connections" class="ct-text-heading">Connections</h2>
-        <ConnectionListIsland client:visible cards={cards.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        {SCENARIO ? (
+          <ConnectionListIsland client:visible cards={cards.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        ) : (
+          // Routes without times: nothing to open, so a plain list and no script.
+          <ul class="conns">
+            {cards.map((c) => (
+              <li class="card conn">
+                <LogoWell abbr={c.abbr ?? c.agency} />
+                <span class="conn-text">
+                  {c.href ? <a href={c.href} rel="external" class="conn-name">{c.name}</a> : <span class="conn-name">{c.name}</span>}
+                  <span class="conn-summary">{c.summary}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         {also.length ? (
           <p class="also">Also: {also.map((c, i) => <>{i ? ", " : ""}{c.href ? <a href={c.href} rel="external">{c.label}</a> : c.label}</>)}.</p>
         ) : null}
-        <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
+        {SCENARIO
+          ? <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
+          : <Provenance source="schedule" detail="Routes that stop within 350 m of the station, from 511's regional GTFS; their times are on each agency's site. Dashed wells stand in for agency marks." />}
       </section>
     ) : null}
 
@@ -115,7 +155,13 @@ const f = station.facilities;
   .notice { display: flex; gap: var(--ct-space-2); align-items: flex-start; margin-top: var(--ct-space-2); padding: var(--ct-space-3); border-radius: var(--ct-radius-card); background: var(--ct-surface); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
   .notice strong { color: var(--ct-ink); }
   .notice :global(svg) { flex: none; color: var(--ct-ink-2); }
+  .conns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  .conn { display: flex; align-items: center; gap: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-3); }
+  .conn-text { display: flex; flex-direction: column; }
+  .conn-name { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 800; color: var(--ct-ink); }
+  .conn-summary { font-size: 14px; color: var(--ct-ink-2); }
   .also { font-size: 14px; line-height: 22px; color: var(--ct-ink-2); }
+  .nojs { display: flex; flex-direction: column; gap: var(--ct-space-4); }
   .map a { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); font-weight: 700; }
   @media (min-width: 960px) {
     .station { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--ct-space-8); align-items: start; }

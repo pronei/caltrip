@@ -40,10 +40,10 @@ export const SERVICE_NAME: Record<Service, string> = {
   "south-county": "South County",
 };
 
-/** What the page renders before the island has the timetable: the scenario's moment, its trains, and a board. */
+/** What the page renders before the island has the timetable: the scenario's moment, its trains, and a board (none without it). */
 export interface MapFirstPaint {
-  /** ISO 8601 with offset. */
-  now: string;
+  /** ISO 8601 with offset; null without the scenario (the island reads the clock). */
+  now: string | null;
   vehicles: MapVehicle[];
   /** The page's station board, when the page names a station. */
   board?: MapDeparture[];

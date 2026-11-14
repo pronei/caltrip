@@ -14,7 +14,10 @@ import s from "../map/LiveMap.module.css";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { prefersReducedMotion } from "../map/motion";
 import { AreaSheet, areaHeader, LineSheet, lineHeader, StationSheet, stationHeader, stationPlan } from "../map/sheets";
-import { boardAt, timetableFeed, type TimetableFeed, type TimetablePayload } from "../map/timetable";
+import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed, type TimetablePayload } from "../map/timetable";
+import type { VehiclesView } from "@caltrip/data/live/browser";
+import { ageSeconds, useLive, useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
 import type { Theme } from "../map/style";
 import { parseTierPath, PORTRAIT_BEARING, scaleBar, TIER_LABEL, TIERS, tierPath, type Camera, type Padding, type Tier } from "../map/tiers";
 
@@ -29,7 +32,7 @@ export type LiveMapProps = {
   tilesWhole: boolean;
   /** The 30 stations, from @caltrip/data, with their places on the line. */
   stations: MapStation[];
-  /** The scenario's 5:57 PM: trains and the page's board, so the page is complete without JavaScript. */
+  /** Scenario: its 5:57 PM, trains and the page's board, so the page is complete without JavaScript. Otherwise no moment. */
   first: MapFirstPaint;
   /** The scenario's notices per station (illustrative). */
   notices: Record<string, string[]>;
@@ -39,8 +42,8 @@ export type LiveMapProps = {
   home: string;
   /** /map/timetable.json: the timetable slice the clock replays. */
   timetableUrl: string;
-  /** How old the real-time layer was at the scenario's moment (the fixture's, illustrative). */
-  liveAgeSeconds: number;
+  /** Scenario: how old its real-time layer was at its moment (illustrative). */
+  liveAgeSeconds?: number;
 };
 
 export function mapTitle(tier: Tier, name?: string): string {
@@ -64,7 +67,17 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
   const corridor = useMemo(() => createCorridor(stations), [stations]);
   const [view, setView] = useState<MapView>({ tier, stationId: stationId ?? home, northUp: false });
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
-  const [clock, setClock] = useState(() => Date.parse(first.now));
+  const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
+  // Without the scenario: 511's positions from the live service, over the timetable's estimates.
+  const live = useLive<VehiclesView>(SCENARIO ? null : "vehicles");
+  // A device's old copy of positions isn't worth drawing; a live (even stale) view is, labelled.
+  const liveVehicles = live?.view && !live.cached ? live.view.vehicles : null;
+  const liveRef = useRef<typeof liveVehicles>(null);
+  liveRef.current = liveVehicles;
+  const offsetRef = useRef(0);
+  offsetRef.current = live?.offsetMs ?? 0;
+  const scheduledRef = useRef<MapVehicle[]>(first.vehicles);
+  const liveNow = useNow(live);
   const [feed, setFeed] = useState<TimetableFeed | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>("peek");
   const [mapWanted, setMapWanted] = useState(tier !== "station");
@@ -124,8 +137,9 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
     return { top: f.top - m.top, right: m.right - f.right, bottom: m.bottom - f.bottom, left: f.left - m.left };
   }, []);
 
-  // The vehicle feed: the timetable slice replayed from 5:57 PM, sending positions every 15 s like a polled feed.
-  // The clock starts when the page opened, not when the file arrived. If it never arrives, 5:57 PM stays.
+  // The vehicle feed: the timetable's positions every 15 s like a polled feed, from the rider's clock (a replay's,
+  // with the dev service), or with the scenario replayed from 5:57 PM, its clock starting when the page opened.
+  // 511's positions are laid over them as they arrive.
   useEffect(() => {
     const openedAt = performance.now();
     let stop: (() => void) | undefined;
@@ -134,15 +148,17 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
       .then((res) => (res.ok ? (res.json() as Promise<TimetablePayload>) : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((payload) => {
         if (cancelled) return;
-        const f = timetableFeed(payload, openedAt);
+        const f = timetableFeed(payload, openedAt, undefined, () => new Date(Date.now() + offsetRef.current));
         setFeed(f);
         stop = f.subscribe((p, at) => {
-          setPositions(p);
+          scheduledRef.current = p;
+          const drawn = withLiveVehicles(p, liveRef.current, f.schedule);
+          setPositions(drawn);
           setClock(at.getTime());
-          controller.current?.setVehicles(p);
+          controller.current?.setVehicles(drawn);
         });
       })
-      .catch((err) => console.warn("The map's timetable could not load; showing 5:57 PM:", err));
+      .catch((err) => console.warn("The map's timetable could not load:", err));
     return () => {
       cancelled = true;
       stop?.();
@@ -187,6 +203,18 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
   }, [mapWanted, tiles, tilesWhole, corridor, measurePadding, onSnap, onStationTap]);
 
   useEffect(() => () => controller.current?.remove(), []);
+
+  // A live update between timetable ticks: redraw with 511's newest positions, and the timetable's at the service's
+  // clock (a replay's evening moves the clock, so every estimate moves with it).
+  useEffect(() => {
+    if (!feed || SCENARIO) return;
+    const at = new Date(Date.now() + offsetRef.current);
+    scheduledRef.current = vehiclesAt(feed.schedule, feed.realtime, at);
+    const drawn = withLiveVehicles(scheduledRef.current, liveVehicles, feed.schedule);
+    setPositions(drawn);
+    setClock(at.getTime());
+    controller.current?.setVehicles(drawn);
+  }, [liveVehicles, feed, live?.offsetMs]);
 
   // Tier changes after the first render snap the map.
   const firstView = useRef(true);
@@ -265,12 +293,22 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
 
   const sid = view.stationId ?? home;
   // The board for the station in view: the page's first paint until the timetable is here, then from the clock.
-  const minute = Math.floor(clock / 60_000);
+  const minute = clock === null ? null : Math.floor(clock / 60_000);
   const board: MapDeparture[] | null = useMemo(() => {
-    if (feed) return boardAt(feed.schedule, feed.realtime, sid, new Date(minute * 60_000));
+    if (feed && minute !== null) return boardAt(feed.schedule, feed.realtime, sid, new Date(minute * 60_000));
     return sid === stationId && first.board ? first.board : null;
   }, [feed, sid, minute, stationId, first.board]);
   const header = view.tier === "line" ? lineHeader(positions, clock) : view.tier === "area" ? areaHeader(corridor, sid) : stationHeader(corridor, sid, clock);
+  const placedLive = positions.filter((p) => p.provenance !== "schedule").length;
+  const age = ageSeconds(live, liveNow);
+  // What the positions are, in words: the Line sheet's provenance.
+  const positionsNote = SCENARIO
+    ? { source: positions.some((p) => p.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
+    : placedLive && live?.source === "replay"
+      ? { source: "illustrative" as const, detail: `${placedLive} of ${positions.length} positions are from a replayed 511 recording, on its clock; the rest are estimated from the published timetable.` }
+      : placedLive
+        ? { source: "live" as const, detail: `${placedLive} of ${positions.length} positions are from 511, which reports them every few minutes; the rest are estimated from the published timetable.` }
+        : { source: "schedule" as const, detail: "Train positions are estimated from the published timetable; no live positions right now." };
   const scale = camera && view.tier !== "station" ? scaleBar(view.tier, camera) : null;
   const { illustrative: planIllustrative, ...plan } = stationPlan(corridor, sid, positions, board);
 
@@ -311,8 +349,10 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
         </a>
         <div className={s.title}>
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
-          {/* The real-time layer never updates in the fixture, so its age grows with the clock and it goes stale. */}
-          <LiveDot className={s.age} ageSeconds={Math.round(liveAgeSeconds + (clock - Date.parse(first.now)) / 1000)} />
+          {/* The scenario's real-time layer never updates, so its age grows with the clock and it goes stale. */}
+          {SCENARIO && first.now && clock !== null
+            ? <LiveDot className={s.age} ageSeconds={Math.round((liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
+            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
           <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
         {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
@@ -354,11 +394,11 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
         className={s.sheet}
       >
         {view.tier === "line" ? (
-          <LineSheet corridor={corridor} positions={positions} go={go} />
+          <LineSheet corridor={corridor} positions={positions} go={go} note={positionsNote} />
         ) : view.tier === "area" ? (
           <AreaSheet corridor={corridor} stationId={sid} positions={positions} connections={connections} openCard={openCard} onToggleCard={(key) => setOpenCard((k) => (k === key ? null : key))} go={go} />
         ) : (
-          <StationSheet stationId={sid} board={board} notices={notices[sid] ?? []} clock={clock} go={go} />
+          <StationSheet stationId={sid} board={board} notices={notices[sid] ?? []} clock={clock ?? Date.now()} go={go} />
         )}
         <p className={cx(s.sheetFoot, "ct-text-small")}>Caltrip is unofficial and not affiliated with Caltrain.</p>
       </Sheet>

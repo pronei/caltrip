@@ -4,7 +4,7 @@ import { caltrain } from "../src/caltrain.ts";
 import { NOW as realtimeNow, realtime, vehicles as fixtureVehicles } from "../src/fixtures/scenario-2026-10-22.ts";
 import {
   fetchNow,
-  fixtureView,
+  loadFixtureView,
   normalizeView,
   resolveTopic,
   subscribe,
@@ -13,6 +13,7 @@ import {
   type StationView,
   type TripView,
 } from "../src/live/browser.ts";
+import { fixtureView } from "../src/live/fallback.ts";
 import { createLiveClient, decodeFeed, fetchFeed, parseStopMonitoring, toSnapshot, withStopVisits } from "../src/live/client.ts";
 import { stopState } from "../src/live/merge.ts";
 
@@ -154,7 +155,9 @@ describe("browser client", () => {
     vi.useFakeTimers();
   });
   afterEach(() => vi.useRealTimers());
-  const opts = { baseUrl: "http://live.test/", EventSource: FakeEventSource as unknown as EventSourceCtor };
+  /** The probe after a fatal error: the service is there but the stream failed (not a 404). */
+  const up = vi.fn(async (_url: string) => new Response("", { status: 503 }));
+  const opts = { baseUrl: "http://live.test/", EventSource: FakeEventSource as unknown as EventSourceCtor, fetch: up as unknown as typeof fetch };
 
   it("reads a station id, a train number or 'vehicles' as the topic", () => {
     expect(resolveTopic("san-jose-diridon")).toEqual({ kind: "station", id: "san-jose-diridon" });
@@ -229,7 +232,7 @@ describe("browser client", () => {
     expect(live.getSnapshot().view!.vehicles.map((v) => [v.train, v.fraction])).toEqual([[169, 0.6], [171, 0]]);
   });
 
-  it("resumes from the last event id when the stream drops, keeping the view, stale meanwhile", () => {
+  it("resumes from the last event id when the stream drops, keeping the view, stale meanwhile", async () => {
     const live = subscribe("palo-alto", { ...opts, reconnectMs: 1000 });
     const first = FakeEventSource.last;
     first.open();
@@ -242,10 +245,11 @@ describe("browser client", () => {
     first.open(); // resumed; nothing was missed, so no event
     expect(live.getSnapshot()).toMatchObject({ status: "live", stale: false });
 
-    // The browser gives up: the client reopens, passing the id as a query parameter.
+    // The browser gives up: the client checks it wasn't a 404, then reopens, passing the id as a query parameter.
     first.fail(true);
     expect(FakeEventSource.all).toHaveLength(1);
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(up).toHaveBeenLastCalledWith("http://live.test/now/station/palo-alto", expect.anything());
     expect(FakeEventSource.all).toHaveLength(2);
     expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto?lastEventId=p-7");
     // The service replays what was missed, as patches on the view the client kept.
@@ -256,14 +260,66 @@ describe("browser client", () => {
     // Backoff doubles while the service stays away, even if a proxy accepts each connection first.
     FakeEventSource.last.open();
     FakeEventSource.last.fail(true);
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(FakeEventSource.all).toHaveLength(3);
     FakeEventSource.last.open();
     FakeEventSource.last.fail(true);
-    vi.advanceTimersByTime(1999);
+    await vi.advanceTimersByTimeAsync(1999);
     expect(FakeEventSource.all).toHaveLength(3);
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(FakeEventSource.all).toHaveLength(4);
+  });
+
+  it("marks the view stale when nothing arrives for 45 s, and starts a new stream from where it was", () => {
+    const live = subscribe("palo-alto", opts);
+    const first = FakeEventSource.last;
+    first.open();
+    first.emit("snapshot", "p-7", stationSnap);
+    // Heartbeats keep it live: a quiet stream is not a stale one.
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(15_000);
+      first.emit("heartbeat", "", { now: "2026-10-23T05:47:00Z" });
+    }
+    expect(live.getSnapshot()).toMatchObject({ status: "live", stale: false, lastEventId: "p-7" });
+    // The process hangs with the connection open: no events, no error.
+    vi.advanceTimersByTime(44_999);
+    expect(live.getSnapshot().stale).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(live.getSnapshot()).toMatchObject({ status: "reconnecting", stale: true });
+    expect((live.getSnapshot().view as StationView).station).toBe("palo-alto");
+    expect(first.closed).toBe(true);
+    expect(FakeEventSource.last.url).toBe("http://live.test/sse/station/palo-alto?lastEventId=p-7");
+    // The new stream's heartbeat says the service is back.
+    FakeEventSource.last.emit("heartbeat", "", { now: "2026-10-23T05:48:00Z" });
+    expect(live.getSnapshot()).toMatchObject({ status: "live", stale: false });
+  });
+
+  it("takes the service's clock from its heartbeat", () => {
+    vi.setSystemTime(new Date("2026-11-13T18:00:00Z"));
+    const live = subscribe("palo-alto", opts);
+    expect(live.getSnapshot().clockOffsetMs).toBeNull();
+    FakeEventSource.last.emit("heartbeat", "", { now: "2026-10-30T00:49:55Z" }); // a replay's evening
+    expect(live.getSnapshot().clockOffsetMs).toBe(Date.parse("2026-10-30T00:49:55Z") - Date.parse("2026-11-13T18:00:00Z"));
+    expect(live.getSnapshot().status).toBe("connecting"); // a heartbeat alone isn't a view
+  });
+
+  it("gives up on a topic the service says doesn't exist", async () => {
+    const live = subscribe("atlantis", { ...opts, reconnectMs: 1000 });
+    FakeEventSource.last.emit("not-found", "", { status: 404, error: "unknown station atlantis" });
+    expect(live.getSnapshot()).toMatchObject({ status: "not-found", view: null, stale: true });
+    expect(FakeEventSource.last.closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(FakeEventSource.all).toHaveLength(1);
+    expect(live.getSnapshot().status).toBe("not-found");
+
+    // A service (or proxy) that answers 404 instead: the probe after the fatal error finds out.
+    const missing = vi.fn(async () => new Response("{}", { status: 404 }));
+    const train = subscribe(9999, { ...opts, fetch: missing as unknown as typeof fetch, reconnectMs: 1000 });
+    FakeEventSource.last.fail(true);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(missing).toHaveBeenCalledWith("http://live.test/now/trip/9999", expect.anything());
+    expect(FakeEventSource.all).toHaveLength(2);
+    expect(train.getSnapshot().status).toBe("not-found");
   });
 
   it("starts over from a snapshot when a patch arrives with nothing to apply it to", () => {
@@ -299,8 +355,8 @@ describe("browser client", () => {
     expect(v.alerts[0]!.affects.trainNumbers).toEqual([171, 143]);
   });
 
-  it("falls back to the fixture scenario when the service is unreachable, labelled as such", () => {
-    const live = subscribe("san-jose-diridon", opts);
+  it("falls back to the fixture scenario when asked to and the service is unreachable, labelled as such", () => {
+    const live = subscribe("san-jose-diridon", { ...opts, fallback: fixtureView });
     FakeEventSource.last.fail();
     const s = live.getSnapshot();
     expect(s).toMatchObject({ status: "fallback", source: "fixture", stale: true, asOf: realtimeNow });
@@ -310,7 +366,7 @@ describe("browser client", () => {
     expect(v.departures[2]!.provenance).toBe("schedule");
     // Targeted as the service does: the station, its trains, their routes, the whole agency.
     expect(v.alerts.map((a) => a.id).sort()).toEqual(["construction-diridon", "delay-154", "fare-change-2027", "holiday-train-2026"]);
-    expect(subscribe(526, { ...opts, EventSource: null }).getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
+    expect(subscribe(526, { ...opts, fallback: fixtureView, EventSource: null }).getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
 
     // The service comes up: its snapshot replaces the fixture.
     FakeEventSource.last.open();
@@ -322,22 +378,23 @@ describe("browser client", () => {
   });
 
   it("falls back after a timeout when the service never answers, and without EventSource at all", () => {
-    const live = subscribe("vehicles", { ...opts, fallbackAfterMs: 500 });
+    const live = subscribe("vehicles", { ...opts, fallback: fixtureView, fallbackAfterMs: 500 });
     vi.advanceTimersByTime(499);
     expect(live.getSnapshot().status).toBe("connecting");
     vi.advanceTimersByTime(1);
     expect(live.getSnapshot().view!.vehicles.map((v) => v.train)).toEqual(fixtureVehicles.map((v) => v.train).sort((a, b) => a - b));
 
-    const ssr = subscribe("san-francisco", { baseUrl: "http://live.test", EventSource: null });
+    const ssr = subscribe("san-francisco", { baseUrl: "http://live.test", EventSource: null, fallback: fixtureView });
     expect(ssr.getSnapshot()).toMatchObject({ status: "fallback", source: "fixture" });
     expect((ssr.getSnapshot().view as StationView).departures.find((d) => d.train === 526)).toMatchObject({ departs: "18:20", track: "6", direction: "sb" });
     // A topic the scenario doesn't cover falls back to nothing, still labelled.
-    const other = subscribe("belmont", { ...opts, fallbackAfterMs: 0 });
+    const other = subscribe("belmont", { ...opts, fallback: fixtureView, fallbackAfterMs: 0 });
     vi.advanceTimersByTime(0);
     expect(other.getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
-    const none = subscribe("san-jose-diridon", { ...opts, fallback: false, fallbackAfterMs: 0 });
+    // By default there is no fallback: nothing illustrative unless a page asks for it.
+    const none = subscribe("san-jose-diridon", { ...opts, fallbackAfterMs: 0 });
     vi.advanceTimersByTime(0);
-    expect(none.getSnapshot().view).toBeNull();
+    expect(none.getSnapshot()).toMatchObject({ status: "fallback", view: null, stale: true });
   });
 
   it("closes cleanly", () => {
@@ -389,6 +446,11 @@ describe("the browser entry", () => {
       }
     };
     walk(new URL("../src/live/browser.ts", import.meta.url));
-    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["fixtures/scenario-2026-10-22.ts", "live/browser.ts", "live/fallback.ts", "live/views.ts", "types.ts"]);
+    // The fixture scenario isn't among them: it is a lazy import (loadFixtureView), so no bundle carries it unasked.
+    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["live/browser.ts", "live/views.ts", "types.ts"]);
+  });
+
+  it("loads the fixture fallback on demand", async () => {
+    expect(await loadFixtureView()).toBe(fixtureView);
   });
 });

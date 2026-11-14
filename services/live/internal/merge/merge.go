@@ -12,7 +12,9 @@ import (
 )
 
 const (
-	// StaleAfter: a payload whose realtime data is older than this says stale.
+	// StaleAfter is the grace past a feed's poll interval: a feed is stale
+	// once its copy is older than the interval plus this, i.e. a poll is
+	// overdue by 90 s or more (Feed.Stale).
 	StaleAfter = 90 * time.Second
 	// The departures window per station, around now.
 	WindowBack  = 45 * time.Minute
@@ -37,6 +39,16 @@ type Feed struct {
 	Msg      *gtfs.FeedMessage
 	AsOf     time.Time
 	Rejected bool // the most recent poll of this feed was rejected
+	// Every is how often the feed is polled. Its copy is expected to be up to
+	// that old just before the next poll, so it is only stale past Every +
+	// StaleAfter. Zero (tests, one-off merges) means StaleAfter alone.
+	Every time.Duration
+}
+
+// Stale reports whether a feed can no longer be shown as current at now:
+// missing, its last poll rejected, or older than its poll interval allows.
+func (f *Feed) Stale(now time.Time) bool {
+	return f == nil || f.Rejected || now.Sub(f.AsOf) > f.Every+StaleAfter
 }
 
 type Input struct {
@@ -77,7 +89,11 @@ func Merge(s *schedule.Schedule, in Input) *State {
 		}
 	}
 
-	st := &State{Header: m.header(), Stations: map[string]*StationView{}, Trips: map[string]*TripView{}}
+	// Staleness is judged per feed: station and trip times come from trip
+	// updates, so their header follows that feed; the map's follows vehicle
+	// positions. Alerts (polled least often) don't hold either back; /healthz
+	// reports every feed.
+	st := &State{Header: m.header(in.Trips), Stations: map[string]*StationView{}, Trips: map[string]*TripView{}}
 	st.Alerts = m.alerts()
 
 	// Runs on yesterday, today and tomorrow cover every departure in the
@@ -99,7 +115,7 @@ func Merge(s *schedule.Schedule, in Input) *State {
 		}
 	}
 	sort.Slice(st.Positions, func(i, j int) bool { return trainLess(st.Positions[i].Train, st.Positions[j].Train) })
-	st.Vehicles = &VehiclesView{Header: st.Header, Vehicles: append([]VehiclePosition{}, st.Positions...)}
+	st.Vehicles = &VehiclesView{Header: m.header(in.Vehicles), Vehicles: append([]VehiclePosition{}, st.Positions...)}
 
 	for _, station := range s.Stations {
 		st.Stations[station.ID] = m.stationView(station.ID, runs, st.Alerts, st.Header)
@@ -110,25 +126,14 @@ func Merge(s *schedule.Schedule, in Input) *State {
 	return st
 }
 
-func (m *merger) header() Header {
-	h := Header{Source: "511"}
+// header is a view's freshness, from the feed its values come from.
+func (m *merger) header(f *Feed) Header {
+	h := Header{Source: "511", Stale: f.Stale(m.in.Now)}
 	if m.in.Replay {
 		h.Source = "replay"
 	}
-	var asOf time.Time
-	for _, f := range []*Feed{m.in.Trips, m.in.Vehicles, m.in.Alerts} {
-		if f == nil {
-			h.Stale = true
-			continue
-		}
-		if asOf.IsZero() || f.AsOf.Before(asOf) {
-			asOf = f.AsOf
-		}
-		if f.Rejected || m.in.Now.Sub(f.AsOf) > StaleAfter {
-			h.Stale = true
-		}
-	}
-	if !asOf.IsZero() {
+	if f != nil {
+		asOf := f.AsOf
 		h.AsOf = &asOf
 	}
 	return h

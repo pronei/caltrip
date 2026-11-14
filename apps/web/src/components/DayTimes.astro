@@ -1,0 +1,40 @@
+---
+// The whole day's trains as a compact list: what a page shows when it can't know the moment (no script). Every
+// time is from the published GTFS, and the heading says which day's timetable it is.
+import { formatTime } from "@caltrip/data";
+import type { DayRow } from "../lib/schedule";
+
+interface Props {
+  title: string;
+  rows: DayRow[];
+  /** Shown when there are no trains. */
+  empty?: string;
+  headingLevel?: 2 | 3;
+}
+const { title, rows, empty = "No trains.", headingLevel = 3 } = Astro.props;
+const word = (s: string) => (s === "express" ? "Express" : s === "limited" ? "Limited" : "Local");
+---
+<section class="day">
+  {headingLevel === 2 ? <h2 class="ct-text-label">{title}</h2> : <h3 class="ct-text-label">{title}</h3>}
+  {rows.length ? (
+    <ol>
+      {rows.map((r) => (
+        <li>
+          <span class="t">{formatTime(r.departs, { meridiem: true })}</span>
+          <span class="n">{r.train}</span>
+          <span class="s">{word(r.service)}{r.arrives ? <>, arr. <span class="t">{formatTime(r.arrives, { meridiem: true })}</span></> : r.to ? <> to {r.to}</> : null}</span>
+        </li>
+      ))}
+    </ol>
+  ) : <p class="none">{empty}</p>}
+</section>
+
+<style>
+  .day { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: var(--ct-space-4); }
+  li { display: flex; gap: var(--ct-space-2); align-items: baseline; min-height: 28px; border-bottom: 1px solid var(--ct-hairline); font-size: 14px; color: var(--ct-ink-2); }
+  .t, .n { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+  .t { min-width: 6.2em; }
+  .n { min-width: 2.6em; }
+  .none { color: var(--ct-ink-3); font-size: 14px; }
+</style>

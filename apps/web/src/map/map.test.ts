@@ -5,6 +5,7 @@ import { createCorridor } from "./corridor";
 import { distance, mercX, mercY, metersPerPixel, pointAt } from "./geo";
 import type { MapVehicle } from "./model";
 import { fixtureConnections, mapStations } from "./server";
+import * as fx from "@caltrip/data/fixtures";
 import { cubicBezier } from "./motion";
 import { areaCamera, isPortrait, lineCamera, parseTierPath, PORTRAIT_BEARING, scaleBar, tierPath } from "./tiers";
 import { VehicleAnimator } from "./vehicles";
@@ -43,11 +44,16 @@ describe("connections", () => {
     expect(names).toEqual(expect.arrayContaining(["VTA Light Rail · Green Line", "ACE", "Capitol Corridor", "VTA buses"]));
   });
 
-  it("uses the fixture's illustrative cards at Diridon and timetable-only cards elsewhere", () => {
-    expect(cardsFor("san-jose-diridon", fixtureConnections).every((c) => c.provenance === "illustrative")).toBe(true);
-    const pa = cardsFor("palo-alto", fixtureConnections);
+  it("uses the scenario's illustrative cards at Diridon and timetable-only cards elsewhere", () => {
+    expect(cardsFor("san-jose-diridon", fx.connections).every((c) => c.provenance === "illustrative")).toBe(true);
+    const pa = cardsFor("palo-alto", fx.connections);
     expect(pa.length).toBeGreaterThan(0);
     expect(pa.every((c) => c.provenance === "schedule" && c.directions.length === 0)).toBe(true);
+  });
+
+  it.skipIf(import.meta.env.PUBLIC_SCENARIO === "1")("has no illustrative cards without the scenario: routes only, no times", () => {
+    expect(fixtureConnections).toEqual({});
+    expect(cardsFor("san-jose-diridon", fixtureConnections).every((c) => c.provenance === "schedule" && c.directions.length === 0)).toBe(true);
   });
 });
 

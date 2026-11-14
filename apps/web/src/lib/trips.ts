@@ -3,7 +3,7 @@
  * GTFS) and ask @caltrip/data's pair queries. Every time here is from the published schedule; nothing live.
  * The Now hero's late-night rules are in hero.ts.
  */
-import { nextTrips, pairSource, tripsOn, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
+import { localParts, nextTrips, pairSource, shiftDate, tripsOn, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
 import type { DepartureRowProps, Service, TimetableRow } from "@caltrip/ui";
 import { clockMinutes } from "./clock";
 
@@ -57,4 +57,12 @@ export async function planFor(p: Pair, at: string, timeZone: string) {
     cadence: trips.filter((d) => d.departsAt - t <= 3_600_000).map((d) => ({ time: d.departs, service: svc(d.service) as Service })),
     fare: fmtFare(o.fares[p.to]),
   };
+}
+
+/** The weekend day the Timetable shows from `now`: today on a Saturday or Sunday, otherwise the coming Saturday. */
+export function weekendFrom(now: Date | string, timeZone = "America/Los_Angeles"): { date: string; label: string } {
+  const p = localParts(now, timeZone);
+  const date = p.weekday >= 5 ? p.date : shiftDate(p.date, 5 - p.weekday);
+  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+  return { date, label };
 }

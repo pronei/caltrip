@@ -1,6 +1,6 @@
 # ADR 0001 — Where `services/live` runs
 
-- **Status:** proposed. **The owner decides**; this record compares the options and doesn't choose.
+- **Status:** accepted, 2026-11-11: **Fly.io**, one Machine in `sjc` (owner decision, roadmap D1). Built in WP4 (#70): `services/live/fly.toml`, deployed by `.github/workflows/deploy-live.yml`. The comparison below is kept as it was written.
 - **Date:** 2026-10-29 (task 3.3, #43)
 - **Facts checked:** against each provider's docs on 2026-10-29. Prices change, so re-check the linked pages before deciding.
 

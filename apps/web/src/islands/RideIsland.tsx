@@ -1,20 +1,32 @@
-import { useEffect, useRef, useState } from "react";
-import { Button, DelayTag, Icon, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ScheduleCalendar } from "@caltrip/data";
+import type { TripView } from "@caltrip/data/live/browser";
+import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, type Service } from "@caltrip/ui";
+import { ageSeconds, useLive, useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
 
 /** Every station between the rider's origin and stop; `time` only where this train is scheduled to stop and the schedule says when. */
 export type RideStation = { id: string; name: string; time?: string };
+/** One timetable the train number runs to: its calendar, and its time at each of `stations` (null where it doesn't stop). */
+export type RideRun = { calendar: ScheduleCalendar; times: (string | null)[] };
 type Props = {
   train: string;
   service: Service;
   from: string;
   to: string;
   stations: RideStation[];
-  /** Minutes since midnight, Pacific: the fixture clock. */
-  nowMinutes: number;
+  /** Scenario: minutes since midnight, Pacific, at its moment. Otherwise absent; the island reads the clock. */
+  nowMinutes?: number;
+  /** Without the scenario: every timetable the train runs to, so the island can pick today's run (or the next). */
+  runs?: RideRun[];
   track?: string;
   delayMinutes?: number;
 };
+export type Run = { date: string; times: (string | null)[]; first: number; dayStart: number };
+
+const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" });
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const hhmm = (n: number) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(Math.floor(n) % 60).padStart(2, "0")}`;
@@ -23,10 +35,26 @@ const STOP_H = 52, PASS_H = 26;
 
 /** On board: the trip as a vertical route mark with the train gliding between schedule positions. */
 export default function RideIsland(p: Props) {
-  const timed = p.stations.map((x, i) => ({ i, name: x.name, t: x.time ? mins(x.time) : NaN })).filter((x) => !Number.isNaN(x.t));
+  // Without the scenario: the run that matters now, its times, and 511's view of it.
+  const live = useLive<TripView>(SCENARIO ? null : Number(p.train));
+  const now = useNow(live);
+  const minute = now ? Math.floor(now.getTime() / 60_000) : null;
+  // The calendar code is a lazy chunk (lib/runs.ts), loaded after hydration.
+  const [runs, setRuns] = useState<typeof import("../lib/runs") | null>(null);
+  useEffect(() => { if (p.runs) import("../lib/runs").then(setRuns); }, []);
+  const run = useMemo(() => (p.runs && now && runs ? runs.pickRun(p.runs, now.getTime()) : null), [minute, runs]);
+  const stations = run ? p.stations.map((x, i) => ({ ...x, time: run.times[i] ?? undefined })) : p.stations;
+  const timed = stations.map((x, i) => ({ i, name: x.name, t: x.time ? mins(x.time) : NaN })).filter((x) => !Number.isNaN(x.t));
   const first = timed[0], last = timed.at(-1)!;
-  const [clock, setClock] = useState(p.nowMinutes);
+  const [replayClock, setClock] = useState<number | null>(null);
   const [replaying, setReplaying] = useState(false);
+  // 511 on this run: its delay at the rider's stop (or the latest it gave), and where it places the train.
+  const trip = live?.view && run && live.view.serviceDate === run.date && live.view.runsToday ? live.view : null;
+  const liveStops = trip?.stops.filter((x) => x.provenance !== "schedule" && x.delayMinutes !== undefined) ?? [];
+  const liveDelay = trip ? (trip.stops.find((x) => x.stationId === p.stations.at(-1)!.id && x.delayMinutes !== undefined)?.delayMinutes ?? liveStops.at(-1)?.delayMinutes) : undefined;
+  const delay = SCENARIO ? p.delayMinutes : liveDelay;
+  const runClock = run && now ? (now.getTime() - run.dayStart) / 60_000 : null;
+  const clock = replayClock ?? (SCENARIO ? (p.nowMinutes ?? 0) : runClock);
   const [remind, setRemind] = useState(false);
   const [notice, setNotice] = useState<"remind" | "arrived" | null>(null);
   const reminded = useRef(false);
@@ -34,14 +62,20 @@ export default function RideIsland(p: Props) {
   const [devReplay, setDevReplay] = useState(import.meta.env.DEV);
   useEffect(() => { if (new URLSearchParams(location.search).has("replay")) setDevReplay(true); }, []);
 
-  // Fractional station index along the trip, interpolated on scheduled times (no dwell).
+  // Fractional station index along the trip: where 511 places the train, else interpolated on scheduled times
+  // (shifted by 511's delay when it gave one; no dwell).
+  // The scenario shows its delay without moving the train (as it always has); 511's delay moves it.
+  const shift = SCENARIO || replayClock !== null ? 0 : (delay ?? 0);
+  const at = clock === null ? null : clock - shift;
   let pos = 0;
-  if (clock >= last.t) pos = last.i;
-  else if (clock > first.t) {
-    const k = timed.findIndex((x, j) => clock >= x.t && clock < timed[j + 1].t);
-    pos = timed[k].i + ((clock - timed[k].t) / (timed[k + 1].t - timed[k].t)) * (timed[k + 1].i - timed[k].i);
+  const placed = replayClock === null && trip?.position ? [trip.position.between[0], trip.position.between[1]].map((id) => stations.findIndex((x) => x.id === id)) : null;
+  if (placed && placed[0]! >= 0 && placed[1]! >= 0) pos = placed[0]! + trip!.position!.fraction * (placed[1]! - placed[0]!);
+  else if (at !== null && at >= last.t) pos = last.i;
+  else if (at !== null && at > first.t) {
+    const k = timed.findIndex((x, j) => at >= x.t && at < timed[j + 1].t);
+    pos = timed[k].i + ((at - timed[k].t) / (timed[k + 1].t - timed[k].t)) * (timed[k + 1].i - timed[k].i);
   }
-  const phase = clock < first.t ? "before" : clock >= last.t ? "arrived" : "riding";
+  const phase = at === null || at < first.t ? (placed && pos > first.i ? "riding" : "before") : at >= last.t ? "arrived" : "riding";
   const next = timed.find((x) => x.i > pos) ?? last;
   const stopsAway = timed.filter((x) => x.i > pos).length;
 
@@ -52,7 +86,7 @@ export default function RideIsland(p: Props) {
 
   useEffect(() => {
     if (!replaying) return;
-    const id = setInterval(() => setClock((c) => (c >= last.t + 1 ? c : c + 1)), 1000);
+    const id = setInterval(() => setClock((c) => (c === null || c >= last.t + 1 ? c : c + 1)), 1000);
     return () => clearInterval(id);
   }, [replaying]);
   useEffect(() => {
@@ -62,8 +96,15 @@ export default function RideIsland(p: Props) {
   }, [clock, remind]);
 
   const startReplay = () => { reminded.current = false; setNotice(null); setClock(first.t - 2); setReplaying(true); };
-  const yourTime = last.t + (p.delayMinutes ?? 0);
-  const label = (n: number) => (n <= 0 ? "now" : `in ${Math.round(n)} min`);
+  const yourTime = last.t + (delay ?? 0);
+  const label = (n: number) => {
+    if (n <= 0) return "now";
+    if (n < 120) return `in ${Math.round(n)} min`;
+    // Not today, or hours away: say when.
+    const today = now ? TODAY.format(now) : null;
+    return run && today && run.date !== today && n > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(n / 60)} h ${Math.round(n % 60)} min`;
+  };
+  const age = ageSeconds(live, now);
 
   return (
     <div className={s.root}>
@@ -71,22 +112,24 @@ export default function RideIsland(p: Props) {
         <p className={s.train}>
           <ServiceBadge service={p.service} />
           <span className={s.mono}>Train {p.train}</span>
-          <DelayTag minutes={p.delayMinutes} />
+          <DelayTag minutes={delay} />
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>
 
         <div className={s.next} aria-live="polite">
-          {phase === "before" ? (
+          {clock === null ? (
+            <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
+          ) : phase === "before" ? (
             <>
               <p className="ct-text-label">Boards at</p>
               <p className={s.big}>{first.name}</p>
-              <p className={s.eta}><TimeDisplay time={hhmm(first.t)} /> <span>leaves {label(first.t - clock)}</span> <TrackPill track={p.track} /></p>
+              <p className={s.eta}><TimeDisplay time={hhmm(first.t)} /> <span>leaves {label(first.t + shift - clock)}</span> <TrackPill track={p.track} /></p>
             </>
           ) : phase === "riding" ? (
             <>
               <p className="ct-text-label">{next.i === last.i ? "Next stop is yours" : "Next stop"}</p>
               <p className={s.big}>{next.name}</p>
-              <p className={s.eta}><TimeDisplay time={hhmm(next.t)} /> <span>{label(next.t - clock)}</span></p>
+              <p className={s.eta}><TimeDisplay time={hhmm(next.t)} /> <span>{label(next.t + shift - clock)}</span></p>
             </>
           ) : (
             <>
@@ -99,7 +142,7 @@ export default function RideIsland(p: Props) {
         <p className={s.arrive}>
           <span>Arrive {p.to}</span>
           <TimeDisplay time={hhmm(yourTime)} />
-          {p.delayMinutes ? <span className={s.note}>with the {p.delayMinutes} min delay</span> : null}
+          {delay && delay > 0 ? <span className={s.note}>with the {delay} min delay</span> : delay && delay < 0 ? <span className={s.note}>{-delay} min early</span> : null}
         </p>
 
         <Toggle
@@ -119,7 +162,7 @@ export default function RideIsland(p: Props) {
           {replaying
             ? <Button variant="secondary" size="sm" onClick={() => setReplaying(false)}>Pause replay</Button>
             : <Button variant="secondary" size="sm" onClick={startReplay}>{phase === "before" ? "Replay this ride" : "Replay from the start"}</Button>}
-          <span className={s.note}>{replaying ? `Schedule replay at 60×, ${clock12(clock)}` : "Dev only: plays the published schedule at 60× speed"}</span>
+          <span className={s.note}>{replaying ? `Schedule replay at 60×, ${clock12(clock ?? 0)}` : "Dev only: plays the published schedule at 60× speed"}</span>
         </div> : null}
       </section>
 
@@ -128,10 +171,10 @@ export default function RideIsland(p: Props) {
         <div className={s.line}>
           <span className={s.rail} aria-hidden="true" style={{ top: offsets[0], bottom: total - offsets.at(-1)! }} />
           <span className={s.done} aria-hidden="true" style={{ top: offsets[0], height: markerY - offsets[0] }} />
-          <span className={`${s.marker} ${s[p.service]}`} aria-hidden="true" style={{ transform: `translateY(${markerY}px)` }} />
+          {clock !== null ? <span className={`${s.marker} ${s[p.service]}`} aria-hidden="true" style={{ transform: `translateY(${markerY}px)` }} /> : null}
           <ol className={s.list}>
-            {p.stations.map((x, i) => {
-              const yours = i === p.stations.length - 1;
+            {stations.map((x, i) => {
+              const yours = i === stations.length - 1;
               const passed = i < pos || (phase === "arrived" && !yours);
               if (!x.time) return (
                 <li key={x.id} className={`${s.pass} ${passed ? s.passed : ""}`} style={{ height: PASS_H }}>
@@ -150,6 +193,19 @@ export default function RideIsland(p: Props) {
           </ol>
         </div>
       </section>
+      {!SCENARIO && clock !== null ? (
+        <div className={s.source}>
+          {trip && age !== null && (placed || liveDelay !== undefined) ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+          <Provenance
+            source={trip && (placed || liveDelay !== undefined) ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
+            asOf={trip && live!.asOf ? new Date(live!.asOf) : undefined}
+            now={now ?? undefined}
+            detail={trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; stop times from the published timetable.`
+              : trip && liveDelay !== undefined ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}; the position is estimated from the timetable.`
+              : "Positions are estimated from scheduled times; no live data for this train right now."}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

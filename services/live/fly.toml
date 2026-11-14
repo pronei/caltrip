@@ -1,0 +1,52 @@
+# Fly.io: services/live as one Machine in San Jose (ADR 0001, accepted 2026-11-11).
+#
+# Deployed by .github/workflows/deploy-live.yml from the repo root, so the build context has the schedule:
+#   flyctl deploy --config services/live/fly.toml --remote-only --ha=false
+# --ha=false matters: by default a first deploy makes two Machines, and two pollers would break 511's
+# 60 requests an hour. Never scale this app past one Machine (`fly scale count 1`).
+#
+# The 511 key is a Fly secret, set by the owner and never in this file:  fly secrets set TRANSIT_511_API_KEY=…
+app = "caltrip-live"
+primary_region = "sjc"
+
+[build]
+  # Relative to this file. Its build context is the repo root (see above).
+  dockerfile = "Dockerfile"
+
+[env]
+  # The web app's origins: production, and every Pages preview (<hash> or <branch>.caltrip.pages.dev).
+  ALLOWED_ORIGINS = "https://caltrip.pages.dev,https://*.caltrip.pages.dev"
+  # Exit rather than replay when the key is missing: production never serves recorded (illustrative) data.
+  REQUIRE_511_KEY = "1"
+  QUOTA_PER_HOUR = "60"
+  LOG_FORMAT = "json"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Exactly one poller, always on: it needs CPU between requests, and a stopped Machine polls nothing.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  # Every rider's SSE stream is one long-lived connection; the default hard limit (25) would turn riders away.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+  # 200 while the process runs; the body says how fresh each feed is.
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[restart]]
+  policy = "always"
+  retries = 10
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

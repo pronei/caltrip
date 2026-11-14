@@ -1,32 +1,98 @@
-import { useState } from "react";
-import { DepartureRow, EmptyState, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
+import { useEffect, useMemo, useState } from "react";
+import { DepartureRow, EmptyState, LiveDot, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
+import type { StationView } from "@caltrip/data/live/browser";
+import type { BoardRow } from "../lib/board";
+import { ageSeconds, useLive, useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
 import s from "./StationBoardIsland.module.css";
 
 type Panel = { id: "nb" | "sb"; label: string; rows: DepartureRowProps[]; empty: { title: string; body: string } };
-type Props = { panels: Panel[]; initial: "nb" | "sb" };
+type Props = {
+  stationId: string;
+  /** Scenario: both directions at the fixture moment, rendered into the HTML. Otherwise their labels and empty states, filled after hydration. */
+  panels: Panel[];
+  initial: "nb" | "sb";
+  /** Station names by id, for where each train goes. */
+  names: Record<string, string>;
+};
+type Loaded = { board: typeof import("../lib/board"); src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"] };
 
-/** Departures for one station, one direction at a time. Without script both directions render, each under its heading. */
-export default function StationBoardIsland({ panels, initial }: Props) {
+const svc = (x: string) => (x === "express" || x === "limited" ? x : "local") as "express" | "limited" | "local";
+
+/**
+ * Departures for one station, one direction at a time: the last 10 minutes and the next 90. With the scenario on,
+ * the page renders them at the fixture moment. Otherwise the HTML has no moment (the page's <noscript> lists the
+ * day); after hydration the board comes from the station's schedule file at the rider's clock, with the live
+ * service's delays and boarding laid over it, and says how fresh they are.
+ */
+export default function StationBoardIsland({ stationId, panels, initial, names }: Props) {
   const [dir, setDir] = useState(initial);
+  const [loaded, setLoaded] = useState<Loaded | "offline" | null>(null);
+  const live = useLive<StationView>(SCENARIO ? null : stationId);
+  const now = useNow(live);
+
+  useEffect(() => {
+    if (SCENARIO) return;
+    try { localStorage.setItem("caltrip.lastStation", stationId); } catch { /* not kept */ }
+    Promise.all([import("../lib/board"), import("../lib/trips")])
+      .then(([board, t]) => t.loadOrigin(stationId).then((o) => setLoaded({ board, src: o.src })), () => setLoaded("offline"));
+  }, [stationId]);
+
+  const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
+  const rows: BoardRow[] | null = useMemo(() => {
+    if (SCENARIO || !loaded || loaded === "offline" || !now) return null;
+    return loaded.board.liveBoard(loaded.board.boardAt(loaded.src, stationId, now, 10, 90, loaded.board.LATE_SLACK), live?.view ?? null, now);
+  }, [loaded, minute, live?.view]);
+
+  const shown: Panel[] = SCENARIO || !rows ? panels : panels.map((p) => ({
+    ...p,
+    rows: rows.filter((r) => r.direction === p.id).map((r) => ({
+      train: r.train, service: svc(r.service), departs: r.departs, destination: names[r.destination] ?? r.destination,
+      delayMinutes: r.delayMinutes, boarding: r.status === "boarding", departed: r.status === "departed",
+      minutesUntil: Math.round(((r.expectedAt ?? r.departsAt) - now!.getTime()) / 60_000), href: `/ride/${r.train}`,
+    })),
+  }));
+  const anyLive = rows?.some((r) => r.provenance !== "schedule") ?? false;
+  const age = ageSeconds(live, now);
+
   return (
     <div className={s.root}>
       <SegmentedControl
         className={`${s.control} ct-js-only`}
         label="Direction"
-        items={panels.map((p) => ({ id: p.id, label: p.label, controls: `board-${p.id}` }))}
+        items={shown.map((p) => ({ id: p.id, label: p.label, controls: `board-${p.id}` }))}
         value={dir}
         onChange={(id) => setDir(id as "nb" | "sb")}
       />
-      {panels.map((p) => (
-        <div key={p.id} id={`board-${p.id}`} role="tabpanel" aria-label={p.label} className={`${s.panel} ct-nojs-show`} hidden={p.id !== dir} tabIndex={0}>
-          <h3 className={`ct-text-label ct-nojs-heading ${s.nojsHeading}`}>{p.label}</h3>
-          {p.rows.length ? (
-            <ul className={s.rows}>{p.rows.map((r) => <li key={r.train}><DepartureRow {...r} /></li>)}</ul>
-          ) : (
-            <EmptyState title={p.empty.title} body={p.empty.body} headingLevel={3} />
-          )}
+      {!SCENARIO && !rows ? (
+        <p className={`${s.status} ct-js-only`} role="status">{loaded === "offline" ? "Can't load this station's timetable: you seem to be offline." : "Loading departures…"}</p>
+      ) : (
+        shown.map((p) => (
+          <div key={p.id} id={`board-${p.id}`} role="tabpanel" aria-label={p.label} className={`${s.panel} ct-nojs-show`} hidden={p.id !== dir} tabIndex={0}>
+            <h3 className={`ct-text-label ct-nojs-heading ${s.nojsHeading}`}>{p.label}</h3>
+            {p.rows.length ? (
+              <ul className={s.rows}>{p.rows.map((r) => <li key={`${r.train}-${r.departs}`}><DepartureRow {...r} /></li>)}</ul>
+            ) : (
+              <EmptyState title={p.empty.title} body={p.empty.body} headingLevel={3} />
+            )}
+          </div>
+        ))
+      )}
+      {rows ? (
+        <div className={s.foot}>
+          {anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+          <Provenance
+            source={anyLive ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
+            asOf={anyLive && live!.asOf ? new Date(live!.asOf) : undefined}
+            now={now ?? undefined}
+            detail={anyLive
+              ? live!.cached ? "Times are the published timetable; delays and boarding are this device's last copy from 511, not current."
+                : live!.source === "replay" ? "Times are the published timetable; delays and boarding are a replayed 511 recording, on its clock."
+                : "Times are the published timetable; delays and boarding are from 511."
+              : "No live data for these trains right now."}
+          />
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }

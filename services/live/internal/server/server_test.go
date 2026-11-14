@@ -149,7 +149,7 @@ func TestRoutes(t *testing.T) {
 		"/now/vehicles":          200,
 		"/now/station/atlantis":  404,
 		"/now/trip/9999":         404,
-		"/sse/station/atlantis":  404,
+		"/sse/station/atlantis":  200, // a not-found event EventSource can read
 		"/healthz":               200,
 	} {
 		resp := getJSON(t, srv.URL+path, nil)
@@ -169,6 +169,32 @@ func TestRoutes(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
 		t.Errorf("preflight: %d %v", resp.StatusCode, resp.Header)
 	}
+	// Pages previews: a wildcard origin allows subdomains of it, and nothing else.
+	for origin, ok := range map[string]bool{
+		"https://caltrip.pages.dev":                    true,
+		"https://1a2b3c4d.caltrip.pages.dev":           true,
+		"https://thread-live-in-app.caltrip.pages.dev": true,
+		"http://1a2b3c4d.caltrip.pages.dev":            false,
+		"https://evilcaltrip.pages.dev":                false,
+		"https://caltrip.pages.dev.evil.example":       false,
+		"https://x.caltrip.pages.dev:8443":             false,
+	} {
+		if got := originAllowed([]string{"https://caltrip.pages.dev", "https://*.caltrip.pages.dev"}, origin); got != ok {
+			t.Errorf("origin %s allowed = %v, want %v", origin, got, ok)
+		}
+	}
+
+	// An unknown topic's stream says so in an event, and ends.
+	sresp, err := http.Get(srv.URL + "/sse/trip/9999")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(sresp.Body)
+	sresp.Body.Close()
+	if !strings.HasPrefix(string(body), "event: not-found\ndata: ") || !strings.Contains(string(body), `"status":404`) {
+		t.Errorf("/sse/trip/9999 = %q", body)
+	}
+
 	req.Header.Set("Origin", "https://elsewhere.example")
 	req.Method = http.MethodGet
 	req.URL.Path = "/healthz"
@@ -203,7 +229,10 @@ func TestNowThenStream(t *testing.T) {
 	defer sresp.Body.Close()
 	r := bufio.NewReader(sresp.Body)
 	var typ, data string
-	for typ == "" || data == "" {
+	for typ == "" || data == "" || typ == sse.EventHeartbeat {
+		if typ == sse.EventHeartbeat && data != "" {
+			typ, data = "", ""
+		}
 		line, err := r.ReadString('\n')
 		if err != nil {
 			t.Fatal(err)
@@ -322,7 +351,10 @@ func TestVehiclesStream(t *testing.T) {
 	}
 	r := bufio.NewReader(sresp.Body)
 	next := func() (typ, data string) {
-		for typ == "" || data == "" {
+		for typ == "" || data == "" || typ == sse.EventHeartbeat {
+			if typ == sse.EventHeartbeat && data != "" {
+				typ, data = "", ""
+			}
 			line, err := r.ReadString('\n')
 			if err != nil {
 				t.Fatal(err)

@@ -1,16 +1,24 @@
 ---
 import Base from "../../layouts/Base.astro";
-import RideIsland, { type RideStation } from "../../islands/RideIsland";
+import RideIsland, { type RideRun, type RideStation } from "../../islands/RideIsland";
 import { Provenance } from "@caltrip/ui";
-import { SAVED_TRIP, STATIONS, nowHHMM, rideTrains, stationName, svc, toMinutes, train as trainOn, trips } from "../../lib/schedule";
+import NoScript from "../../components/NoScript.astro";
+import { SAVED_TRIP, STATIONS, nowHHMM, rideTrains, stationName, svc, toMinutes, train as trainOn, trainRuns, trips } from "../../lib/schedule";
+import { SCENARIO } from "../../lib/mode";
 
 export function getStaticPaths() {
-  // Every train running on the scenario's service day, with its stops as published that day.
+  // Scenario: every train running on its service day, as published that day. Otherwise every train in the feed,
+  // drawn from its year-round timetable; the island picks the run that matters now.
   return rideTrains().map((n) => ({ params: { train: String(n) }, props: { train: trainOn(n)! } }));
 }
 const { train } = Astro.props as { train: NonNullable<ReturnType<typeof trainOn>> };
-const from = train.stops.some((s) => s.stationId === SAVED_TRIP.from) ? SAVED_TRIP.from : train.stops[0].stationId;
-const to = train.stops.some((s) => s.stationId === SAVED_TRIP.to) ? SAVED_TRIP.to : train.stops.at(-1)!.stationId;
+// The saved pair's stations where the train calls at both, in the train's direction (a northbound train rides the
+// pair the other way); otherwise the train's ends.
+const at = (id: string) => train.stops.findIndex((s) => s.stationId === id);
+const [a0, b0] = [at(SAVED_TRIP.from), at(SAVED_TRIP.to)];
+const both = a0 >= 0 && b0 >= 0;
+const from = both ? train.stops[Math.min(a0, b0)].stationId : train.stops[0].stationId;
+const to = both ? train.stops[Math.max(a0, b0)].stationId : train.stops.at(-1)!.stationId;
 const a = STATIONS.findIndex((s) => s.id === from), b = STATIONS.findIndex((s) => s.id === to);
 // In the direction of travel: northbound trains run up the list.
 const span = a <= b ? STATIONS.slice(a, b + 1) : STATIONS.slice(b, a + 1).reverse();
@@ -18,7 +26,12 @@ const stations: RideStation[] = span.map((s) => {
   const stop = train.stops.find((x) => x.stationId === s.id);
   return { id: s.id, name: s.name, time: stop ? stop.arrives ?? stop.departs : undefined };
 });
-const live = trips(from, to).find((d) => d.train === train.number);
+const live = SCENARIO ? trips(from, to).find((d) => d.train === train.number) : undefined;
+// Every timetable this number runs to, with its time at each station above.
+const runs: RideRun[] = SCENARIO ? [] : trainRuns(train.number).map(({ train: t, calendar }) => ({
+  calendar,
+  times: span.map((st) => { const stop = t.stops.find((x) => x.stationId === st.id); return stop ? stop.arrives ?? stop.departs : null; }),
+}));
 ---
 <Base title={`Caltrip · Train ${train.number} to ${stationName(to)}`} tab="now">
   <div class="frame stack ride">
@@ -26,15 +39,20 @@ const live = trips(from, to).find((d) => d.train === train.number);
     <RideIsland
       client:visible
       train={String(train.number)} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
-      nowMinutes={toMinutes(nowHHMM())} track={live?.track} delayMinutes={live?.delayMinutes}
+      nowMinutes={SCENARIO ? toMinutes(nowHHMM()) : undefined} runs={SCENARIO ? undefined : runs} track={live?.track} delayMinutes={live?.delayMinutes}
     />
-    <Provenance
-      source="schedule"
-      detail={`Positions are estimated from scheduled times; no live position for this train.${live?.provenance === "illustrative" ? " Track and delay are [ILLUSTRATIVE]." : ""}`}
-    />
+    {SCENARIO ? (
+      <Provenance
+        source="schedule"
+        detail={`Positions are estimated from scheduled times; no live position for this train.${live?.provenance === "illustrative" ? " Track and delay are [ILLUSTRATIVE]." : ""}`}
+      />
+    ) : (
+      <NoScript><p class="muted">Without script Caltrip can't tell where the train is; the stops and times above are from the published timetable{runs.length > 1 ? " (its usual run; some days differ)" : ""}.</p></NoScript>
+    )}
   </div>
 </Base>
 
 <style>
+  .muted { color: var(--ct-ink-3); font-size: 14px; }
   .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); font-weight: 700; text-decoration: none; align-self: flex-start; }
 </style>

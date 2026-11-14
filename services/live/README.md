@@ -36,8 +36,11 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | --- | --- | --- |
 | `TRANSIT_511_API_KEY` | — | absent → replay mode |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
-| `POLL_INTERVAL` | `60s` (replay `15s`) | one request per feed per poll |
-| `QUOTA_PER_HOUR` | `60` | the poll interval is widened so 3 feeds × polls/hour stays under this; raise it when 511 grants more |
+| `POLL_TRIP_UPDATES` | `90s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
+| `POLL_VEHICLE_POSITIONS` | `5m` (replay `15s`) | |
+| `POLL_SERVICE_ALERTS` | `10m` (replay `15s`) | |
+| `POLL_INTERVAL` | — | sets all three at once; the per-feed variables still win |
+| `QUOTA_PER_HOUR` | `60` | if the three feeds' polls would cost more than this an hour, every interval is stretched by the same factor (and a warning logged); raise it when 511 grants more |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
 | `REPLAY_DIR` | `testdata/evening` (Thursday commute), else `testdata/recorded` | |
@@ -47,7 +50,9 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | enables OTLP/HTTP traces and metrics; standard `OTEL_*` variables apply |
 | `LOG_FORMAT` | text | `json` in the container |
 
-**Quota.** 511 sends `RateLimit-Limit: 60` per key per hour. Three feeds every 60 s would be 180 requests, so with the default quota the service polls every 180 s and logs that it did. Each feed is then up to three minutes old, past the 90 s stale line, so payloads say `stale: true` for part of every cycle. That label is accurate. The fix is a higher quota from 511, then `QUOTA_PER_HOUR` and `POLL_INTERVAL=15s`.
+**Quota.** 511 sends `RateLimit-Limit: 60` per key per hour. Each feed is polled on its own interval, by how fast it changes and how much riders lean on it: trip updates (the delays and expected times on every board) every 90 s, vehicle positions (the map) every 5 min, alerts every 10 min. That is 40 + 12 + 6 = 58 requests an hour, leaving two for a restart's first poll (`server.DefaultIntervals`, checked by `TestDefaultIntervalsFitTheQuota`). Exactly one instance runs, and keys are never rotated to get round the quota; the fix for fresher data is a higher quota from 511, then `QUOTA_PER_HOUR` and shorter intervals. `/healthz` shows each feed's interval and the hourly cost.
+
+**Staleness is judged per feed.** A feed's copy is expected to be up to one interval old just before its next poll, so it is stale only once that poll is 90 s overdue (`merge.StaleAfter` past the interval), or its last poll was rejected, or it hasn't arrived. Trip updates polled every 90 s are therefore current up to 180 s old and never flagged between polls.
 
 ## API
 
@@ -61,26 +66,28 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `GET /now/vehicles` | same as JSON |
 | `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; `status: ok | degraded`. Always 200 while the process runs |
 
-Unknown station or train → 404. `/now` before the first poll → 503.
+Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
 ### Events
 
-Every event has an `id:`. Ids are `<process epoch>-<sequence>`, per topic. `EventSource` reconnects with `Last-Event-ID`; clients that can't set it may pass `?lastEventId=`. If the id is still in the topic's ring the stream replays exactly the events missed. Otherwise (too old, another process, garbage) it starts with a `snapshot`. To go from first paint to live without a gap, open the stream with the `X-Last-Event-ID` from `/now`.
+Every event except `heartbeat` and `not-found` has an `id:`. Ids are `<process epoch>-<sequence>`, per topic. `EventSource` reconnects with `Last-Event-ID`; clients that can't set it may pass `?lastEventId=`. If the id is still in the topic's ring the stream replays exactly the events missed. Otherwise (too old, another process, garbage) it starts with a `snapshot`. To go from first paint to live without a gap, open the stream with the `X-Last-Event-ID` from `/now`.
 
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
 | `patch` | header + `departures` / `alerts` / `stops` / `vehicles` as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
 | `freshness` | header only | update `asOf` / `stale` |
+| `heartbeat` | `{"now": "…Z"}`, the service's clock (a replay's virtual one); no `id` | note the stream is alive; line countdowns up with `now` |
+| `not-found` | `{"status": 404, "error": "unknown station atlantis"}`; no `id`, then the stream ends | stop; don't retry |
 
-A `: ping` comment every 15 s keeps idle streams open through proxies.
+A `heartbeat` goes out as soon as the backlog is sent and every 15 s after (`sse.Heartbeat`), on every stream. It keeps idle streams open through proxies (Fly.io's closes connections idle for 60 s), and unlike a comment line EventSource surfaces it, so the browser client (`@caltrip/data/live/browser`) marks its view stale and reopens the stream when nothing at all has arrived for 45 s.
 
 ### Payloads
 
 Every payload carries the header `{ asOf, stale, source }`:
 
-- `asOf` is the oldest of the three feeds' publish times, or `null` before any feed has arrived.
-- `stale` is true when any feed is older than 90 s, its last poll was rejected, or it hasn't arrived yet.
+- `asOf` is the publish time of the feed the view's values come from: trip updates for station and trip views, vehicle positions for the vehicles view. `null` before that feed has arrived.
+- `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. Alerts, polled every 10 min, don't hold a board back; `/healthz` reports every feed.
 - `source` is `"511"` or `"replay"`.
 
 Station view:

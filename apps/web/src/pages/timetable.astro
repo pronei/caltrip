@@ -2,27 +2,33 @@
 import Base from "../layouts/Base.astro";
 import TimetableIsland from "../islands/TimetableIsland";
 import { Provenance } from "@caltrip/ui";
-import { NOW, SAVED_TRIP, STATIONS, TIME_ZONE, WEEKEND_DATE, formatTime, minutesUntil, nowHHMM, rideTrains, stationName, svc, trips, weekendTrips } from "../lib/schedule";
+import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, WEEKEND_DATE, formatTime, minutesUntil, nowHHMM, pairDay, rideTrains, stationName, svc, trips, weekendTrips } from "../lib/schedule";
+import { SCENARIO } from "../lib/mode";
 
 const { from, to } = SAVED_TRIP;
 /** Tracks come from the live feed and only for the next hour, as on the canvas. */
 const LIVE_WINDOW = 60;
-const rows = trips(from, to).map((d) => {
+const rides = rideTrains();
+const ride = (n: number) => (rides.includes(n) ? `/ride/${n}` : undefined);
+// The scenario: its window and illustrative layer. Otherwise a typical weekday's whole timetable (true all day).
+const rows = !SCENARIO ? pairDay(from, to, TYPICAL.weekday).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: ride(d.train) })) : trips(from, to).map((d) => {
   const live = minutesUntil(d.departs) >= 0 && minutesUntil(d.departs) <= LIVE_WINDOW;
   return {
     train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: `/ride/${d.train}`,
     ...(live ? { track: d.track, trackChangedFrom: d.trackChangedFrom, delayMinutes: d.delayMinutes } : {}),
   };
 });
-const rides = rideTrains();
-const weekend = weekendTrips(from, to).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, href: rides.includes(d.train) ? `/ride/${d.train}` : undefined }));
-const weekendLabel = new Date(`${WEEKEND_DATE}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+const weekendDate = SCENARIO ? WEEKEND_DATE : TYPICAL.weekend;
+const weekend = (SCENARIO ? weekendTrips(from, to) : pairDay(from, to, weekendDate)).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, href: ride(d.train) }));
+const weekendLabel = SCENARIO ? new Date(`${WEEKEND_DATE}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) : "Saturdays, Sundays and holidays";
 ---
 <Base title={`Caltrip · Timetable, ${stationName(from)} to ${stationName(to)}`} tab="timetable">
   <div class="frame stack timetable">
-    <TimetableIsland client:visible rows={rows} weekend={weekend} weekendDate={WEEKEND_DATE} weekendLabel={weekendLabel} rides={rides} pair={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
-      now={NOW} timeZone={TIME_ZONE} nowLabel={formatTime(nowHHMM(), { meridiem: true })} />
-    <Provenance source="schedule" detail={`Weekday schedule for Thursday, October 22, 2026; weekend schedule for ${weekendLabel}, which holidays such as Thanksgiving also run. Tracks appear for the next hour; on San Francisco to Palo Alto they and the delay are [ILLUSTRATIVE].`} />
+    <TimetableIsland client:visible rows={rows} weekend={weekend} weekendDate={weekendDate} weekendLabel={weekendLabel} rides={rides} pair={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
+      now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} />
+    {SCENARIO
+      ? <Provenance source="schedule" detail={`Weekday schedule for Thursday, October 22, 2026; weekend schedule for ${weekendLabel}, which holidays such as Thanksgiving also run. Tracks appear for the next hour; on San Francisco to Palo Alto they and the delay are [ILLUSTRATIVE].`} />
+      : <Provenance source="schedule" detail={`Valid through ${FEED_END}. Today is the service running today, holidays included; the weekend timetable also runs on holidays such as Thanksgiving.`} />}
     <p class="line"><a href="https://www.caltrain.com" rel="external">Whole line, all stations, on caltrain.com</a></p>
   </div>
 </Base>

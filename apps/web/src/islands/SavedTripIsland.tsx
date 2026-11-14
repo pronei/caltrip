@@ -1,92 +1,149 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Button, EmptyState, SavedTrip } from "@caltrip/ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button, EmptyState, LiveDot, SavedTrip, StatusStrip } from "@caltrip/ui";
+import type { StationView } from "@caltrip/data/live/browser";
 import { noDirect, type Pair } from "../components/StationBar";
 import type { Hero } from "../lib/hero";
+import { ageSeconds, useLive, useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
 type Props = {
-  /** The hero the page rendered for the default pair at the scenario's moment, with `now` as an ISO string. */
-  trip: Hero["trip"] & { now: string; ageSeconds?: number };
+  /** Scenario only: the hero the page rendered for the default pair at the fixture moment, `now` as an ISO string. */
+  trip?: Hero["trip"] & { now: string; ageSeconds?: number };
   saved: Pair;
   stations: { id: string; name: string }[];
   /** Trains with a /ride page. */
   rides: number[];
-  /** Static HTML from the page (the tip and the route status), shown under the hero only with the page's own trip. */
+  /** Scenario only: static HTML from the page (the tip and the route status), shown under the page's own hero. */
   tip?: ReactNode;
 };
-type View = { kind: "page" } | { kind: "loading" } | { kind: "hero"; hero: Hero; at: Date } | { kind: "empty"; reason: "none" | "no-trains" | "offline" };
+type HeroModule = typeof import("../lib/hero");
+type Loaded = { pair: Pair; src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>; m: HeroModule };
+type View = { kind: "page" } | { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "empty"; reason: "none" | "no-trains" | "offline" };
+
+const fmt12 = (t: string) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")}`; };
 
 /**
- * The Now hero: the rider's one saved trip, kept in localStorage. The server HTML shows the default pair at the
- * scenario's moment. Another pair, or a moment set with ?at=<ISO> (for late-night screenshots), is worked out here
- * from the origin's schedule file.
+ * The Now hero: the rider's one saved trip, kept in localStorage. With the scenario on, the server HTML shows the
+ * default pair at the fixture moment. Otherwise the HTML holds no moment (the page's <noscript> lists the day's
+ * trains) and after hydration the hero is worked out from the origin's schedule file at the rider's clock, with the
+ * live service's delays where it has them. `?at=<ISO>` sets the moment (schedule only) for late-night checks.
  */
 export default function SavedTripIsland({ trip, saved, stations, rides, tip }: Props) {
   const [pair, setPair] = useState<Pair | null>(saved);
-  const [view, setView] = useState<View>({ kind: "page" });
+  const [view, setView] = useState<View>(SCENARIO && trip ? { kind: "page" } : { kind: "loading" });
   const [moment, setMoment] = useState<Date | null>(null);
   const [reminded, setReminded] = useState(false);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
+  const asked = useRef(0);
 
-  const show = (p: Pair | null, at: Date | null) => {
+  // Live values for the saved origin's board, unless a moment was set (it isn't now) or the scenario is on.
+  const live = useLive<StationView>(view.kind === "ready" && !moment ? view.loaded.pair.from : null);
+  const clock = useNow(live);
+  const at = moment ?? clock;
+
+  const show = (p: Pair | null, when: Date | null) => {
     setPair(p);
     if (!p) return setView({ kind: "empty", reason: "none" });
-    if (!at && p.from === saved.from && p.to === saved.to) return setView({ kind: "page" });
+    if (SCENARIO && trip && !when && p.from === saved.from && p.to === saved.to) return setView({ kind: "page" });
     setView({ kind: "loading" });
-    const when = at ?? new Date(trip.now);
-    // Loaded only for another pair or moment: the default page needs none of it.
-    import("../lib/hero").then((m) => m.loadHero(p, when, name, rides)).then((hero) => {
-      setView(hero ? { kind: "hero", hero, at: when } : { kind: "empty", reason: "no-trains" });
-    }, () => setView({ kind: "empty", reason: "offline" }));
+    const n = ++asked.current;
+    // Loaded after hydration: the page's first script carries none of it.
+    Promise.all([import("../lib/hero"), import("../lib/trips")])
+      .then(([m, t]) => t.loadOrigin(p.from).then((src) => ({ m, src })))
+      .then(({ m, src }) => { if (n === asked.current) setView({ kind: "ready", loaded: { pair: p, src, m } }); }, () => n === asked.current && setView({ kind: "empty", reason: "offline" }));
   };
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     if (q.get("trip") === "none") localStorage.removeItem(KEY);
-    else if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(saved)); // the prototype rider
+    else if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(saved)); // the default rider
     let p: Pair | null = null;
     try { p = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* treat as no trip */ }
-    const at = q.get("at") ? new Date(q.get("at")!) : null;
-    const valid = at && !Number.isNaN(at.getTime()) ? at : null;
+    const a = q.get("at") ? new Date(q.get("at")!) : null;
+    const valid = a && !Number.isNaN(a.getTime()) ? a : SCENARIO && trip && p && (p.from !== saved.from || p.to !== saved.to) ? new Date(trip.now) : null;
     setMoment(valid);
-    show(p && stations.some((x) => x.id === p.from) && stations.some((x) => x.id === p.to) ? p : null, valid);
+    show(p && stations.some((x) => x.id === p.from) && stations.some((x) => x.id === p.to) ? p : null, a && valid ? valid : null);
   }, []);
-  useEffect(() => {
-    if (view.kind === "page" || view.kind === "hero") setReminded(localStorage.getItem(`caltrip.remind.${current().train}`) === "1");
-  }, [view]);
 
-  const current = () => (view.kind === "hero" ? view.hero.trip : trip);
-  if (view.kind === "loading") return <p className={`card ${s.loading}`} role="status">Loading the timetable for {name(pair!.from)} → {name(pair!.to)}…</p>;
-  if (view.kind === "page" || view.kind === "hero") {
-    const t = current();
+  // The hero at this minute, with live values laid over it.
+  const minute = at ? Math.floor(at.getTime() / 60_000) : null;
+  const hero: Hero | null | undefined = useMemo(() => {
+    if (view.kind !== "ready" || !at) return undefined;
+    const { m, src, pair: p } = view.loaded;
+    const h = m.heroAt(src.src, src.fares, p, at, name, rides);
+    return h && !moment && live?.view ? m.withLive(h, live.view, at) : h;
+  }, [view, minute, live?.view]);
+
+  useEffect(() => {
+    const t = view.kind === "page" ? trip : hero?.trip;
+    if (t) setReminded(localStorage.getItem(`caltrip.remind.${t.train}`) === "1");
+  }, [view, hero?.trip.train]);
+
+  if (view.kind === "loading" || (view.kind === "ready" && hero === undefined)) {
+    return <p className={`card ${s.loading} ct-js-only`} role="status">{pair ? `Finding the next train from ${name(pair.from)} to ${name(pair.to)}…` : "Finding your trip…"}</p>;
+  }
+  if (view.kind === "ready" && hero === null) {
+    return <Empty reason="no-trains" pair={view.loaded.pair} saved={saved} stations={stations} name={name} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+  }
+  if (view.kind === "page" || view.kind === "ready") {
+    const t = view.kind === "page" ? trip! : hero!.trip;
+    const now = view.kind === "page" ? new Date(trip!.now) : at!;
+    const age = ageSeconds(live, clock);
+    const showLive = view.kind === "ready" && live?.view && t.source === "live" && age !== null;
+    const tipped = view.kind === "ready" ? hero!.trip : null;
+    const tipInfo = tipped && view.kind === "ready" ? view.loaded.m.tipFor(hero!) : null;
+    const status = view.kind === "ready" && live?.view && !moment ? view.loaded.m.routeStatus(live.view, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))]) : null;
     return (
       <>
         <SavedTrip
           {...t}
-          now={view.kind === "hero" ? view.at : new Date(trip.now)}
+          // A replay is real 511 data, but not about now: illustrative.
+          source={t.source === "live" && live?.source === "replay" ? "illustrative" : t.source}
+          // The scenario's age drives the kit's LiveDot; a live hero gets its own, which knows the service's stale flag.
+          ageSeconds={view.kind === "page" ? trip!.ageSeconds : undefined}
+          now={now}
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
+        {showLive ? (
+          <p className={s.fresh}>
+            <LiveDot ageSeconds={age!} stale={live!.stale} />
+            <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : live!.source === "replay" ? "Delays from a replayed 511 recording (illustrative), on its clock." : "Delays from 511."}</span>
+          </p>
+        ) : null}
         {view.kind === "page" ? tip : null}
-        {moment ? <p className={s.moment}>Moment set with ?at: {moment.toLocaleString("en-US", { timeZone: trip.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p> : null}
+        {tipInfo ? (
+          <aside className={`card ${s.tip}`} aria-label="Tip">
+            <p>
+              Miss the {fmt12(tipInfo.missed)}? The {fmt12(tipInfo.backup.departs)} {tipInfo.backup.service[0]!.toUpperCase() + tipInfo.backup.service.slice(1)} still gets you to {name(view.kind === "ready" ? view.loaded.pair.to : saved.to)}{tipInfo.backup.first ? " first" : ""},
+              {" "}around <span className={s.mono}>{fmt12(tipInfo.backup.arrives)}</span>{tipInfo.backup.delayed ? " with today's delay" : ""}.
+            </p>
+          </aside>
+        ) : null}
+        {status ? <StatusStrip {...status} href="/alerts" /> : null}
+        {moment && !(SCENARIO && trip && moment.getTime() === new Date(trip.now).getTime()) ? (
+          <p className={s.moment}>Moment set with ?at: {moment.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+        ) : null}
       </>
     );
   }
+  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+}
 
+function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; onSave: (p: Pair) => void }) {
   const save = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const next = { from: String(f.get("from")), to: String(f.get("to")) };
-    if (next.from === next.to) return;
-    localStorage.setItem(KEY, JSON.stringify(next));
-    show(next, moment);
+    if (next.from !== next.to) onSave(next);
   };
-  const title = view.reason === "none" ? "Save the trip you ride most"
-    : view.reason === "offline" ? `Can't load the timetable for ${name(pair!.from)} → ${name(pair!.to)}`
+  const title = reason === "none" ? "Save the trip you ride most"
+    : reason === "offline" ? `Can't load the timetable for ${name(pair!.from)} → ${name(pair!.to)}`
     : `No trains from ${name(pair!.from)} to ${name(pair!.to)}`;
-  const body = view.reason === "none" ? "Pick two stations. Caltrip keeps them on this device, no account."
-    : view.reason === "offline" ? "You seem to be offline. Pick the trip again when you're back online."
+  const body = reason === "none" ? "Pick two stations. Caltrip keeps them on this device, no account."
+    : reason === "offline" ? "You seem to be offline. Pick the trip again when you're back online."
     : `${noDirect(pair!)} Pick another pair.`;
   return (
     <EmptyState

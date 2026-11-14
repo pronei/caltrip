@@ -1,62 +1,86 @@
 ---
 import Base from "../layouts/Base.astro";
 import SavedTripIsland from "../islands/SavedTripIsland";
+import NowDeskIsland from "../islands/NowDeskIsland";
+import DayTimes from "../components/DayTimes.astro";
+import NoScript from "../components/NoScript.astro";
 import { Button, Cadence, DepartureRow, Provenance, StatusStrip } from "@caltrip/ui";
 import {
-  LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, addMinutes, departures, fare, formatFare, formatTime,
-  board, minutesUntil, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
+  FEED_END, LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, addMinutes, departures, fare, formatFare, formatTime,
+  board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
+import { SCENARIO } from "../lib/mode";
 
 const { from, to } = SAVED_TRIP;
-const [next, ...rest] = departures(from, to);
-const f = fare(from, to);
+const rides = rideTrains();
+const stations = STATIONS.map(({ id, name }) => ({ id, name }));
 
-const trip = {
-  from: stationName(from), to: stationName(to), service: svc(next.service),
-  train: next.train, departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
-  stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
-  now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
-  alsoLeaving: rest.slice(0, 2).map((d) => ({
-    train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
-    minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
-  })),
-};
+// The scenario: its moment and illustrative layer, rendered into the HTML.
+const sc = SCENARIO ? (() => {
+  const [next, ...rest] = departures(from, to);
+  const f = fare(from, to);
+  const trip = {
+    from: stationName(from), to: stationName(to), service: svc(next.service),
+    train: next.train, departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
+    stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
+    now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
+    alsoLeaving: rest.slice(0, 2).map((d) => ({
+      train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
+      minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
+    })),
+  };
+  // The tip: the next train after the hero, with today's delay applied to its arrival.
+  const backup = rest[0];
+  const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
+  const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
+  // Desktop: the live board, and the line at a glance for the scenario's two boards.
+  const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
+  const glance = [
+    { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
+    { id: "san-jose-diridon", dir: "Northbound", list: board("san-jose-diridon", "nb") },
+  ].map((g) => ({ ...g, departures: g.list.filter((d) => d.status !== "departed").map((d) => ({ time: d.departs, service: svc(d.service) })) }));
+  const alerts = sortedAlerts();
+  const mine = alerts.filter((a) => a.affectsYou);
+  const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
+  return { next, trip, backup, backupArrives, firstToArrive, live, glance, mine, elsewhere };
+})() : null;
 
-// The tip: the next train after the hero, with today's delay applied to its arrival.
-const backup = rest[0];
-const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
-const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
-
-// Desktop: the live board, and the line at a glance for the scenario's two boards.
-const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
-const glance = [
-  { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
-  { id: "san-jose-diridon", dir: "Northbound", list: board("san-jose-diridon", "nb") },
-].map((g) => ({ ...g, departures: g.list.filter((d) => d.status !== "departed").map((d) => ({ time: d.departs, service: svc(d.service) })) }));
-
-const alerts = sortedAlerts();
-const mine = alerts.filter((a) => a.affectsYou);
-const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
+// Without the scenario: the whole day for the default pair, for readers without script.
+const day = (date: string) => pairDay(from, to, date);
 ---
 <Base title="Caltrip · Now" tab="now">
   <div class="frame stack now">
     <div class="stack trip">
-    <SavedTripIsland client:load trip={trip} saved={SAVED_TRIP} rides={rideTrains()} stations={STATIONS.map(({ id, name }) => ({ id, name }))}>
+    {sc ? (
+    <SavedTripIsland client:load trip={sc.trip} saved={SAVED_TRIP} rides={rides} stations={stations}>
     <Fragment slot="tip">
     <aside class="card tip" aria-label="Tip">
       <p class="ct-text-body">
-        Miss the {formatTime(next.departs, { meridiem: false })}? The {formatTime(backup.departs, { meridiem: false })} {backup.service[0].toUpperCase() + backup.service.slice(1)} still gets you to {stationName(to)}{firstToArrive ? " first" : ""},
-        around <span class="mono">{formatTime(backupArrives, { meridiem: false })}</span>{backup.delayMinutes ? " with today's delay" : ""}.
+        Miss the {formatTime(sc.next.departs, { meridiem: false })}? The {formatTime(sc.backup.departs, { meridiem: false })} {sc.backup.service[0].toUpperCase() + sc.backup.service.slice(1)} still gets you to {stationName(to)}{sc.firstToArrive ? " first" : ""},
+        around <span class="mono">{formatTime(sc.backupArrives, { meridiem: false })}</span>{sc.backup.delayMinutes ? " with today's delay" : ""}.
       </p>
     </aside>
       <StatusStrip
-        status={mine.length ? mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
-        headline={mine.length ? `Your route: ${mine.length} minor ${mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
-        elsewhere={elsewhere ? `Elsewhere: ${elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
+        status={sc.mine.length ? sc.mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
+        headline={sc.mine.length ? `Your route: ${sc.mine.length} minor ${sc.mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
+        elsewhere={sc.elsewhere ? `Elsewhere: ${sc.elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
         href="/alerts"
       />
     </Fragment>
     </SavedTripIsland>
+    ) : (
+      <>
+        <SavedTripIsland client:load saved={SAVED_TRIP} rides={rides} stations={stations} />
+        <NoScript>
+          <div class="card stack nojs">
+            <h1 class="ct-text-title">{stationName(from)} to {stationName(to)}</h1>
+            <p class="ct-text-small muted">Without script Caltrip can't tell which train is next or show your saved trip, so here is the whole day, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+            <DayTimes title="Weekdays" rows={day(TYPICAL.weekday)} />
+            <DayTimes title="Weekends and holidays" rows={day(TYPICAL.weekend)} />
+          </div>
+        </NoScript>
+      </>
+    )}
     </div>
 
     <div class="stack side">
@@ -75,10 +99,12 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
       </form>
     </section>
 
+    {sc ? (
+      <>
     <section class="card desk" aria-labelledby="desk-board">
       <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
       <ul class="rows">
-        {live.map((d) => (
+        {sc.live.map((d) => (
           <li><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={stationName(terminus(d.train)!)}
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
@@ -89,7 +115,7 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
     <section class="card desk" aria-labelledby="desk-line">
       <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
       <ul class="glance">
-        {glance.map((g) => (
+        {sc.glance.map((g) => (
           <li>
             <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
             <Cadence now={new Date(NOW)} timeZone={TIME_ZONE} departures={g.departures} />
@@ -100,7 +126,14 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
     </section>
 
     <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
-    <noscript><p class="ct-text-small muted">Without script this page shows the San Francisco to Palo Alto trip at the prototype's moment, 5:57 PM on Thursday, October 22; your saved trip and late-night times need script.</p></noscript>
+    <NoScript><p class="ct-text-small muted">Without script this page shows the San Francisco to Palo Alto trip at the prototype's moment, 5:57 PM on Thursday, October 22; your saved trip and late-night times need script.</p></NoScript>
+      </>
+    ) : (
+      <div class="desk ct-js-only">
+        <NowDeskIsland client:media="(min-width: 960px)" saved={SAVED_TRIP} stations={stations} rides={rides}
+          glance={[{ id: "san-francisco", direction: "sb" }, { id: "san-jose-diridon", direction: "nb" }]} />
+      </div>
+    )}
     </div>
 
     <section class="desk below" aria-labelledby="desk-more">
@@ -134,5 +167,6 @@ const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "plan
     .more-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ct-space-3); }
   }
   .tip p { color: var(--ct-ink-2); }
+  .nojs { gap: var(--ct-space-4); }
   .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 </style>

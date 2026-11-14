@@ -6,3 +6,5 @@
 .rows li + li { border-top: 1px solid var(--ct-hairline); }
 .nojsHeading { display: none; color: var(--ct-ink-3); }
 :global(.ct-nojs-show[hidden]) .nojsHeading { display: block; }
+.status { margin: 0; padding: var(--ct-space-3); color: var(--ct-ink-2); font-size: 14px; }
+.foot { display: flex; flex-direction: column; gap: var(--ct-space-1); }

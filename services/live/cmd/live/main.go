@@ -51,6 +51,10 @@ func run(log *slog.Logger) error {
 
 	key := os.Getenv("TRANSIT_511_API_KEY")
 	replay := key == "" || os.Getenv("LIVE_REPLAY") == "1"
+	// Production (fly.toml) sets this: recorded polls are illustrative, so a missing key is an error there, not a replay.
+	if replay && os.Getenv("REQUIRE_511_KEY") == "1" {
+		return errors.New("REQUIRE_511_KEY=1 but TRANSIT_511_API_KEY is not set (or LIVE_REPLAY=1): refusing to serve a replay; set the key with fly secrets set")
+	}
 
 	schedPath, err := schedulePath()
 	if err != nil {
@@ -64,7 +68,6 @@ func run(log *slog.Logger) error {
 
 	broker := sse.NewBroker(envInt("SSE_RING", sse.DefaultRing))
 	opts := server.Options{Schedule: sched, Broker: broker, Log: log, Replay: replay}
-	var interval time.Duration
 	var httpSource *feed.HTTP
 	if replay {
 		// The evening commute recording is busier; the late-night one is the fallback.
@@ -74,13 +77,16 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		opts.Source, opts.Now = rp, rp.Now
-		interval = envDuration("POLL_INTERVAL", 15*time.Second)
+		broker.Now = rp.Now // heartbeats carry the replay's clock
+		// A replay costs no quota: every feed every 15 s unless set.
+		opts.Every = intervals(server.Same(15 * time.Second))
 		log.Info("replaying recorded feeds; values are labelled illustrative", "dir", dir, "frames", rp.Frames(), "virtualNow", rp.Now())
 	} else {
 		httpSource = &feed.HTTP{APIKey: key, BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
 		opts.Source = httpSource
-		interval = quotaSafe(log, envDuration("POLL_INTERVAL", 60*time.Second), envInt("QUOTA_PER_HOUR", 60))
-		log.Info("polling 511", "interval", interval.String())
+		opts.Every = quotaSafe(log, intervals(server.DefaultIntervals()), envInt("QUOTA_PER_HOUR", 60))
+		log.Info("polling 511", "tripupdates", opts.Every[feed.TripUpdates].String(), "vehiclepositions", opts.Every[feed.VehiclePositions].String(),
+			"servicealerts", opts.Every[feed.ServiceAlerts].String(), "requestsPerHour", int(math.Round(opts.Every.RequestsPerHour())))
 	}
 	p := server.NewPoller(opts)
 	if httpSource != nil {
@@ -91,7 +97,7 @@ func run(log *slog.Logger) error {
 	first, cancel := context.WithTimeout(ctx, 30*time.Second)
 	p.Poll(first)
 	cancel()
-	go p.Run(ctx, interval, envDuration("REFRESH_INTERVAL", 15*time.Second))
+	go p.Run(ctx, envDuration("REFRESH_INTERVAL", 15*time.Second))
 
 	addr := os.Getenv("LIVE_ADDR")
 	if addr == "" {
@@ -127,20 +133,29 @@ func run(log *slog.Logger) error {
 	return nil
 }
 
-// quotaSafe widens the poll interval when three feeds per poll would exceed
-// the hourly request quota (511's default is 60 per key).
-func quotaSafe(log *slog.Logger, interval time.Duration, quota int) time.Duration {
-	if quota <= 0 {
-		return interval
+// intervals applies POLL_INTERVAL (every feed) and then POLL_TRIP_UPDATES,
+// POLL_VEHICLE_POSITIONS and POLL_SERVICE_ALERTS (one feed each) to def.
+func intervals(def server.Intervals) server.Intervals {
+	if every := envDuration("POLL_INTERVAL", 0); every > 0 {
+		def = server.Same(every)
 	}
-	perHour := float64(len(feed.Kinds)) * float64(time.Hour) / float64(interval)
-	if perHour <= float64(quota) {
-		return interval
+	out := server.Intervals{}
+	for k, v := range map[feed.Kind]string{feed.TripUpdates: "POLL_TRIP_UPDATES", feed.VehiclePositions: "POLL_VEHICLE_POSITIONS", feed.ServiceAlerts: "POLL_SERVICE_ALERTS"} {
+		out[k] = envDuration(v, def[k])
 	}
-	widened := time.Duration(math.Ceil(float64(len(feed.Kinds))*3600/float64(quota))) * time.Second
-	log.Warn("POLL_INTERVAL would exceed the 511 quota; widening it (raise QUOTA_PER_HOUR once 511 grants more)",
-		"requested", interval.String(), "requestsPerHour", int(perHour), "quotaPerHour", quota, "using", widened.String())
-	return widened
+	return out
+}
+
+// quotaSafe stretches the poll intervals when they would exceed the hourly
+// request quota (511's default is 60 per key).
+func quotaSafe(log *slog.Logger, every server.Intervals, quota int) server.Intervals {
+	fitted, widened := every.FitQuota(quota)
+	if widened {
+		log.Warn("poll intervals would exceed the 511 quota; widening them (raise QUOTA_PER_HOUR once 511 grants more)",
+			"requestsPerHour", int(math.Round(every.RequestsPerHour())), "quotaPerHour", quota,
+			"tripupdates", fitted[feed.TripUpdates].String(), "vehiclepositions", fitted[feed.VehiclePositions].String(), "servicealerts", fitted[feed.ServiceAlerts].String())
+	}
+	return fitted
 }
 
 // schedulePath prefers SCHEDULE_PATH, then packages/data's generated file

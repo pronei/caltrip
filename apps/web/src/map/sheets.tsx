@@ -12,6 +12,7 @@ import { chipService, type MapDeparture, type MapVehicle } from "./model";
 import { BY_DIRECTION, PLANS } from "./plans";
 import { formatWhen, minutesUntil } from "./timetable";
 import { tierPath, type Tier } from "./tiers";
+import { SCENARIO } from "../lib/mode";
 
 type Go = (tier: Tier, stationId?: string) => void;
 
@@ -50,19 +51,19 @@ function TrainList({ corridor, title, positions }: { corridor: Corridor; title: 
   );
 }
 
-/** Positions are timetable estimates; the fixture's delays and boarding on top of them are illustrative. */
-const POSITIONS_NOTE = "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture; live positions come with the 511 feed.";
-
 // ── Line ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function lineHeader(positions: MapVehicle[], clock: number) {
+export function lineHeader(positions: MapVehicle[], clock: number | null) {
   return {
-    title: `${positions.length} ${positions.length === 1 ? "train" : "trains"} on the line`,
-    meta: formatWhen(new Date(clock)),
+    title: clock === null ? "Trains on the line" : `${positions.length} ${positions.length === 1 ? "train" : "trains"} on the line`,
+    meta: clock === null ? "Loading the timetable…" : formatWhen(new Date(clock)),
   };
 }
 
-export function LineSheet({ corridor, positions, go }: { corridor: Corridor; positions: MapVehicle[]; go: Go }) {
+/** What the positions are: timetable estimates, 511's, a replay's, or the scenario's illustrative layer. */
+export type PositionsNote = { source: "schedule" | "live" | "illustrative"; detail: string };
+
+export function LineSheet({ corridor, positions, go, note }: { corridor: Corridor; positions: MapVehicle[]; go: Go; note: PositionsNote }) {
   return (
     <>
       <div className={s.section}>
@@ -70,7 +71,7 @@ export function LineSheet({ corridor, positions, go }: { corridor: Corridor; pos
           <Legend items={[{ swatch: "express", label: "Express" }, { swatch: "limited", label: "Limited" }, { swatch: "local", label: "Local" }]} />
           <span className={s.stopKey} aria-hidden="true"><i /> Express stop</span>
         </div>
-        <Provenance source={positions.some((p) => p.provenance === "illustrative") ? "illustrative" : "schedule"} detail={POSITIONS_NOTE} />
+        <Provenance source={note.source} detail={note.detail} />
         <TrainList corridor={corridor} title="Trains and where they are" positions={positions} />
       </div>
       <nav className={s.section} aria-labelledby="map-stations">
@@ -166,8 +167,8 @@ export function AreaSheet({ corridor, stationId, positions, connections, openCar
 
 // ── Station ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function stationHeader(corridor: Corridor, stationId: string, clock: number) {
-  return { title: `${corridor.station(stationId)?.name ?? stationId} platforms`, meta: formatWhen(new Date(clock)) };
+export function stationHeader(corridor: Corridor, stationId: string, clock: number | null) {
+  return { title: `${corridor.station(stationId)?.name ?? stationId} platforms`, meta: clock === null ? "Loading the timetable…" : formatWhen(new Date(clock)) };
 }
 
 export function StationSheet({ stationId, board, notices, clock, go }: { stationId: string; board: MapDeparture[] | null; notices: string[]; clock: number; go: Go }) {
@@ -203,7 +204,7 @@ export function StationSheet({ stationId, board, notices, clock, go }: { station
         {next.length ? <ul className={s.rows}>{next.map(row)}</ul> : board ? <p className={s.empty}>No more departures in the next hour.</p> : null}
         <Provenance
           source={illustrative || notices.length ? "illustrative" : "schedule"}
-          detail={illustrative || notices.length ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values." : "Tracks appear for the next hour, from live data."}
+          detail={illustrative || notices.length ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values." : "Times are the published timetable; the station page has live delays where 511 gives them."}
         />
       </section>
       <div className={s.section}>
@@ -221,7 +222,8 @@ export type StationPlan = PlatformPlanProps & { illustrative: boolean };
 /** The platform plan for a station at a moment: trains standing at it, arriving, or just gone, on their tracks. */
 export function stationPlan(corridor: Corridor, stationId: string, vehicles: MapVehicle[], board: MapDeparture[] | null): StationPlan {
   const name = corridor.station(stationId)?.name ?? stationId;
-  const plan = PLANS[stationId];
+  // Diridon's surveyed-looking plan is the scenario's (illustrative); without it every station is schematic.
+  const plan = SCENARIO ? PLANS[stationId] : undefined;
   const { arrivals, ...layout } = plan ?? BY_DIRECTION;
   const trains = vehicles.flatMap((p) => {
     const at = p.between[0] === p.between[1];

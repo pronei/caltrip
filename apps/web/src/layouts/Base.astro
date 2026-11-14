@@ -7,8 +7,9 @@ import "@caltrip/ui/base.css";
 import "../styles/app.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import type { TabId } from "@caltrip/ui";
+import { OfflineBanner, type TabId } from "@caltrip/ui";
 import { sortedAlerts } from "../lib/schedule";
+import { SCENARIO } from "../lib/mode";
 
 interface Props { title: string; description?: string; tab?: TabId }
 const { title, description = "Caltrip: an unofficial rethink of caltrain.com.", tab = Astro.url.pathname.startsWith("/map") ? "map" : undefined } = Astro.props;
@@ -21,6 +22,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
+    {SCENARIO ? <meta name="caltrip-scenario" content="Thursday, October 22, 2026, 5:57 PM: fixture scenario, illustrative values" /> : null}
     <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={overpassMonoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -30,9 +32,47 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <SiteHeader tab={tab} alertsCount={alertsCount} />
+    <div id="ct-offline" class="offline"><OfflineBanner offline={false} /></div>
+    <template id="ct-offline-strip"><OfflineBanner offline text="…" /></template>
     <main id="main" tabindex="-1">
       <slot />
     </main>
     <SiteFooter />
+    <script is:inline>
+      // Offline: the banner under the header (from navigator.onLine and the service worker), and the worker that keeps
+      // the timetable, the last station and their files (/sw.js, src/pages/sw.js.ts).
+      (() => {
+        const region = document.querySelector("#ct-offline [role=status]");
+        const strip = document.getElementById("ct-offline-strip");
+        const day = (d) => d.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Los_Angeles" }) + " " + d.toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Los_Angeles" });
+        const clock = (d) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
+        const show = (off) => {
+          if (!region || !strip) return;
+          if (!off) return void region.replaceChildren();
+          if (region.firstChild) return;
+          const p = strip.content.firstElementChild.querySelector("p").cloneNode(true);
+          const saved = Number(localStorage.getItem("caltrip.savedAt")) || 0, live = Date.parse(localStorage.getItem("caltrip.lastLive") || "");
+          const parts = [saved ? "timetable saved " + day(new Date(saved)) : "", live ? "live times as of " + clock(new Date(live)) : ""].filter(Boolean);
+          p.lastChild.textContent = parts.join(", ") || "showing what's saved on this device";
+          region.append(p);
+        };
+        show(!navigator.onLine);
+        addEventListener("online", () => show(false));
+        addEventListener("offline", () => show(true));
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.addEventListener("message", (e) => e.data && e.data.type === "caltrip-offline" && show(true));
+        addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then((reg) => {
+            // What this page loaded before the worker controlled it: keep that too, and again a little later for the
+            // chunks islands load after hydration.
+            const keep = () => reg.active && reg.active.postMessage({ type: "caltrip-keep", urls: [location.pathname, ...performance.getEntriesByType("resource").map((r) => r.name)].filter((u) => new URL(u, location.href).origin === location.origin) });
+            keep();
+            setTimeout(keep, 4000);
+            if (/^\/timetable\/?$/.test(location.pathname) && navigator.onLine) localStorage.setItem("caltrip.savedAt", String(Date.now()));
+            dispatchEvent(new Event("caltrip:saved"));
+          }).catch(() => {});
+        });
+      })();
+    </script>
   </body>
 </html>

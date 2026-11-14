@@ -12,6 +12,9 @@ import (
 
 // Handler serves:
 //
+// An unknown station or train is a 404 on /now and a one-event stream
+// (`not-found`) on /sse, which EventSource clients can read.
+//
 //	GET /sse/station/{id}   text/event-stream, resumable with Last-Event-ID
 //	GET /sse/trip/{train}   text/event-stream, resumable with Last-Event-ID
 //	GET /now/station/{id}   JSON snapshot for the first paint
@@ -21,34 +24,38 @@ import (
 //	GET /healthz            JSON feed freshness; 200 while the process is up
 func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []string) http.Handler {
 	mux := http.NewServeMux()
-	station := func(w http.ResponseWriter, r *http.Request) (string, bool) {
+	// Each resolver returns the broker topic, or the reason it doesn't exist.
+	type resolver func(*http.Request) (topic, missing string)
+	station := func(r *http.Request) (string, string) {
 		id := r.PathValue("id")
 		if _, ok := s.Station(id); !ok {
-			writeError(w, http.StatusNotFound, "unknown station "+id)
-			return "", false
+			return "", "unknown station " + id
 		}
-		return "station/" + id, true
+		return "station/" + id, ""
 	}
-	trip := func(w http.ResponseWriter, r *http.Request) (string, bool) {
+	trip := func(r *http.Request) (string, string) {
 		n := r.PathValue("train")
 		if _, ok := s.TrainByNumber(n); !ok {
-			writeError(w, http.StatusNotFound, "unknown train "+n)
-			return "", false
+			return "", "unknown train " + n
 		}
-		return "trip/" + n, true
+		return "trip/" + n, ""
 	}
-	vehicles := func(http.ResponseWriter, *http.Request) (string, bool) { return VehiclesTopic, true }
-	stream := func(resolve func(http.ResponseWriter, *http.Request) (string, bool)) http.HandlerFunc {
+	vehicles := func(*http.Request) (string, string) { return VehiclesTopic, "" }
+	stream := func(resolve resolver) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if t, ok := resolve(w, r); ok {
-				b.Serve(w, r, t)
+			t, missing := resolve(r)
+			if missing != "" {
+				sse.NotFound(w, missing)
+				return
 			}
+			b.Serve(w, r, t)
 		}
 	}
-	now := func(resolve func(http.ResponseWriter, *http.Request) (string, bool)) http.HandlerFunc {
+	now := func(resolve resolver) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			t, ok := resolve(w, r)
-			if !ok {
+			t, missing := resolve(r)
+			if missing != "" {
+				writeError(w, http.StatusNotFound, missing)
 				return
 			}
 			ev, ok := b.Snapshot(t)
@@ -84,7 +91,8 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 }
 
 // cors allows the web app (another origin in dev and production) to read the
-// API. The data is public; "*" is the default.
+// API. The data is public; "*" is the default. An entry "https://*.example.dev"
+// allows every subdomain of example.dev over https (Pages previews).
 func cors(next http.Handler, origins []string) http.Handler {
 	anyOrigin := len(origins) == 0 || slices.Contains(origins, "*")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +100,7 @@ func cors(next http.Handler, origins []string) http.Handler {
 			switch {
 			case anyOrigin:
 				w.Header().Set("Access-Control-Allow-Origin", "*")
-			case slices.Contains(origins, strings.TrimRight(o, "/")):
+			case originAllowed(origins, strings.TrimRight(o, "/")):
 				w.Header().Set("Access-Control-Allow-Origin", o)
 				w.Header().Add("Vary", "Origin")
 			}
@@ -107,4 +115,21 @@ func cors(next http.Handler, origins []string) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func originAllowed(allowed []string, origin string) bool {
+	for _, a := range allowed {
+		a = strings.TrimRight(strings.TrimSpace(a), "/")
+		if a == origin {
+			return true
+		}
+		// "https://*.caltrip.pages.dev": one or more labels in front of the suffix, same scheme.
+		if scheme, rest, ok := strings.Cut(a, "://*."); ok {
+			host, found := strings.CutPrefix(origin, scheme+"://")
+			if found && strings.HasSuffix(host, "."+rest) && len(host) > len(rest)+1 && !strings.ContainsAny(host, "/:@") {
+				return true
+			}
+		}
+	}
+	return false
 }

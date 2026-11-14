@@ -5,10 +5,13 @@ import * as fx from "@caltrip/data/fixtures";
 import type { Connection } from "@caltrip/data";
 import corridor from "./data/corridor.json";
 import type { LngLat, MapFirstPaint, MapStation } from "./model";
-import { boardAt, timetableSlice, vehiclesAt, type TimetablePayload } from "./timetable";
+import { boardAt, NO_REALTIME, timetableSlice, vehiclesAt, type TimetablePayload } from "./timetable";
+import { SCENARIO } from "../lib/mode";
+import { TYPICAL } from "../lib/schedule";
 
-/** The Saturday after the scenario's Thursday: which stations have weekend service. */
-const WEEKEND_DATE = "2026-10-24";
+/** The days that say which stations have weekday and weekend service: the scenario's, or a typical week's. */
+const WEEKDAY_DATE = SCENARIO ? fx.SERVICE_DATE : TYPICAL.weekday;
+const WEEKEND_DATE = SCENARIO ? "2026-10-24" : TYPICAL.weekend;
 
 function servedOn(date: string): Set<string> {
   return new Set(caltrain.trainsOn(date).flatMap((t) => t.stops.map((s) => s.stationId)));
@@ -20,7 +23,7 @@ function servedOn(date: string): Set<string> {
  * (Stanford, served only on event days, has no place on the line and is left out.)
  */
 export function mapStations(): MapStation[] {
-  const weekday = servedOn(fx.SERVICE_DATE), weekend = servedOn(WEEKEND_DATE);
+  const weekday = servedOn(WEEKDAY_DATE), weekend = servedOn(WEEKEND_DATE);
   return corridor.stations.map((g) => {
     const s = caltrain.station(g.id);
     if (!s) throw new Error(`corridor.json has ${g.id}, which @caltrip/data does not`);
@@ -29,9 +32,10 @@ export function mapStations(): MapStation[] {
   });
 }
 
-/** The scenario's notices per station: alerts that name it, except planned ones (fare changes, the holiday train). */
+/** The scenario's notices per station: alerts that name it, except planned ones (fare changes, the holiday train). None without it. */
 export function mapNotices(): Record<string, string[]> {
   const out: Record<string, string[]> = {};
+  if (!SCENARIO) return out;
   for (const a of fx.alerts) {
     if (a.severity === "planned") continue;
     for (const id of a.affects.stationIds) (out[id] ??= []).push(a.title);
@@ -39,8 +43,12 @@ export function mapNotices(): Record<string, string[]> {
   return out;
 }
 
-/** Trains and the board at the scenario's 5:57 PM, so the page is complete before the island fetches the timetable. */
+/**
+ * Scenario: trains and the board at its 5:57 PM, so the page is complete before the island fetches the timetable.
+ * Otherwise no moment: no trains and no board until the island has the clock.
+ */
 export function firstPaint(stationId?: string): MapFirstPaint {
+  if (!SCENARIO) return { now: null, vehicles: [] };
   return {
     now: fx.NOW,
     vehicles: vehiclesAt(caltrain, fx.realtime, fx.NOW),
@@ -49,7 +57,7 @@ export function firstPaint(stationId?: string): MapFirstPaint {
 }
 
 /** Connecting services with next departures, where the fixture scenario has them (San Jose Diridon; illustrative). */
-export const fixtureConnections: Record<string, Connection[]> = fx.connections;
+export const fixtureConnections: Record<string, Connection[]> = SCENARIO ? fx.connections : {};
 
 /** Seconds since the fixture's real-time layer last updated, at the scenario's moment (illustrative). */
 export const LIVE_AGE_SECONDS = fx.LIVE_AGE_SECONDS;
@@ -57,8 +65,13 @@ export const LIVE_AGE_SECONDS = fx.LIVE_AGE_SECONDS;
 /** The rider's saved trip starts here: the Area and Station tiers open on it when no station is named. */
 export const HOME_STATION = fx.SAVED_TRIP.from;
 
-/** /map/timetable.json: the trains still running at the scenario's moment and the real-time layer. */
+/**
+ * /map/timetable.json. Scenario: the trains still running at its moment and its real-time layer. Otherwise every
+ * train on every calendar (the island reads the clock), and no real-time layer: live positions come from the
+ * service's vehicles stream.
+ */
 export function timetablePayload(): TimetablePayload {
+  if (!SCENARIO) return { now: null, data: timetableSlice(caltrainData, null), realtime: NO_REALTIME };
   const from = fx.NOW.slice(11, 16); // "17:57", local time in the scenario's offset
   return { now: fx.NOW, data: timetableSlice(caltrainData, fx.SERVICE_DATE, from), realtime: fx.realtime };
 }
