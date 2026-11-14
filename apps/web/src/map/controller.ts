@@ -212,7 +212,7 @@ export class LiveMapController {
     return view.tier === "station" ? { ...area, zoom: area.zoom + 2 } : area;
   }
 
-  /** Snaps to a tier (with the Doors easing, or at once with reduced motion). */
+  /** Snaps to a tier (on the Arrive curve over snapMs, which follows the zoom distance; at once with reduced motion). */
   setView(view: MapView, animate = true): void {
     const changed = view.tier !== this.view.tier || view.stationId !== this.view.stationId;
     this.view = view;

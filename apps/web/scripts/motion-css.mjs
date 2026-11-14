@@ -2,7 +2,8 @@
 // The kit's motion stylesheet must reach the built app (WP7): a bare CSS import in the kit's index.ts is tree-shaken away
 // in the app's bundle, which once left every CSS-driven animation dead. Fails unless
 //   (a) some dist/_astro/*.css file holds every ct-* keyframe, and
-//   (b) every page that uses a motion class or loads an island links a stylesheet that holds @keyframes ct-arrive.
+//   (b) every page that uses a motion class or loads an island links a stylesheet that holds @keyframes ct-arrive, and
+//   (c) at least one such page was checked. A missing dist/ skips (exit 0), as honest.mjs does.
 // Usage: node scripts/motion-css.mjs [dist]
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -51,6 +52,8 @@ for (const page of pages) {
   if (!loaded && !inline) problems.push(`${page}: uses motion or an island but links no stylesheet with @keyframes ct-arrive`);
 }
 
+// A check that looked at nothing proves nothing: an empty or wrong dist must not pass.
+if (!checked) problems.push(`no page in ${dist}/ uses motion or loads an island, so nothing was checked`);
 if (problems.length) {
   console.error(`motion-css: FAILED\n  ${problems.join("\n  ")}`);
   process.exit(1);
