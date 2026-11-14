@@ -15,6 +15,7 @@
   },
   "scripts": {
     "tokens": "node scripts/build-tokens.mjs",
+    "logo": "node scripts/build-logo.mjs",
     "test": "vitest run",
     "check": "pnpm tokens && tsc --noEmit && vitest run"
   },
