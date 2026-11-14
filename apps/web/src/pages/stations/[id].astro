@@ -49,7 +49,7 @@ const f = station.facilities;
   <div class="frame station">
     <header class="head">
       <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
-      <h1 class="ct-text-display">{station.name}</h1>
+      <h1 class="ct-text-display" data-vt="station" style="view-transition-name: station">{station.name}</h1>
       <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDot ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
       {notices.map((a) => (
         <p class="notice"><Icon name="alert" size={20} /><span><strong>{a.title}.</strong> {a.body} <span class="tag">[ILLUSTRATIVE]</span></span></p>

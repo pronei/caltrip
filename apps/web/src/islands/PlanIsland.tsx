@@ -126,17 +126,17 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
             {options.map((o, i) => {
               const d = o.dep, a = ride(o);
               return (
-                <li key={`${o.train}-${o.dep}`} data-service={o.service} className={s.option}>
+                <li key={`${o.train}-${o.dep}`} data-service={o.service} data-vt-scope className={s.option}>
                   <details name="plan-option" open={i === 0}>
                     <summary className={s.summary}>
                       <span className={s.top}>
                         <ServiceBadge service={o.service} />
-                        <span className={s.mono}><span className="ct-sr">Train </span>{o.train}</span>
+                        <span className={s.mono} data-vt="chip"><span className="ct-sr">Train </span>{o.train}</span>
                         <span className={s.duration}>{a - d} min</span>
                       </span>
                       <span className={s.mid}>
                         <span className={s.times}>
-                          <span className={s.mono}>{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
+                          <span className={s.mono} data-vt="time">{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
                         </span>
                         <DelayTag minutes={o.delayMinutes} />
                         <span className={s.fare}><span className="ct-sr">, fare </span>{r!.fare}</span>

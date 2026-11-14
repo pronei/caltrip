@@ -84,7 +84,7 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
           <ul className={s.glance}>
             {lines.map((g) => (
               <li key={g.id}>
-                <a href={`/stations/${g.id}`} className={s.glanceName}>{name(g.id)} <span>{g.direction === "sb" ? "Southbound" : "Northbound"}</span></a>
+                <a href={`/stations/${g.id}`} className={s.glanceName}><span data-vt="station">{name(g.id)}</span> <span>{g.direction === "sb" ? "Southbound" : "Northbound"}</span></a>
                 <Cadence now={now} timeZone="America/Los_Angeles" departures={g.departures} />
               </li>
             ))}

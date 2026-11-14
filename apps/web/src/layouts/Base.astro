@@ -38,6 +38,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
       <slot />
     </main>
     <SiteFooter />
+    <script is:inline>/*vt*/addEventListener("click",e=>{var a=e.target.closest("a[href]"),n,x,i=0;if(a)for(n=(a.closest("[data-vt-scope]")||a).querySelectorAll("[data-vt]");x=n[i++];){document.querySelectorAll("[data-vt="+x.dataset.vt+"]").forEach(y=>y.style.viewTransitionName="");x.style.viewTransitionName=x.dataset.vt}},1)</script>
     <script is:inline>
       // Offline: the banner under the header (from navigator.onLine and the service worker), and the worker that keeps
       // the timetable, the last station and their files (/sw.js, src/pages/sw.js.ts).

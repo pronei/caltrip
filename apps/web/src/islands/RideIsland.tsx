@@ -116,7 +116,7 @@ export default function RideIsland(p: Props) {
   return (
     <div className={s.root}>
       <section className={`card ${s.panel}`} aria-labelledby="ride-title">
-        <p className={s.train}>
+        <p className={s.train} data-vt="chip" style={{ viewTransitionName: "chip" }}>
           <ServiceBadge service={p.service} />
           <span className={s.mono}>Train {p.train}</span>
           <DelayTag minutes={delay} />
@@ -193,7 +193,7 @@ export default function RideIsland(p: Props) {
                 <li key={x.id} className={`${s.stop} ${passed ? s.passed : ""} ${yours ? s.yours : ""}`} style={{ height: STOP_H }}>
                   <span className={s.dot} aria-hidden="true" />
                   <span className={s.name}>{x.name}{yours ? <span className={s.tag}>your stop</span> : null}</span>
-                  <TimeDisplay time={x.time} muted={passed} />
+                  {i === first.i ? <span data-vt="time" style={{ viewTransitionName: "time" }}><TimeDisplay time={x.time} muted={passed} /></span> : <TimeDisplay time={x.time} muted={passed} />}
                 </li>
               );
             })}
