@@ -33,9 +33,9 @@ The work has failed, even if it runs, if any of these is true:
 - A time, track or delay is harder or slower to read because it is moving. Figures (times, train numbers, tracks, delay minutes) are exempt from fading: they swap to the new value at once at full opacity, travel at most `travel-2` (8px) when they Arrive, and stay fully opaque while carried. Only decoration (strike line, background, connector, the surface round them) fades or travels further. **(call)**
 - A value appears mid-animation that is not a real value. A time rolling from 6:20 to 6:27 shows 6:20, then 6:27, never 6:23.
 - Motion is the only carrier of a meaning. Every state has its word or glyph, as now.
-- Anything overshoots, bounces or loops, other than the Signal pulse.
+- Anything overshoots, bounces or loops, other than the Signal pulse. **(as built)** The Skeleton's loading shimmer (`ct-shimmer`) also loops, as it did before this package; nothing else does.
 - The page cannot be tapped or scrolled while in-page motion runs.
-- Any island page grows by more than 3 KB gzip of script. **(as built)** It took a size pass on the runtime and its call sites (fewer chunks, shorter code, same behaviour) to stay under; the largest growth is +2793 B on `/` (table in the handoff).
+- Any island page grows by more than 3 KB gzip of script. **(as built)** It took a size pass on the runtime and its call sites (fewer chunks, shorter code, same behaviour) to stay under; the per-page growth from the final build is the table in `docs/handoff/motion.md`.
 
 ## Constraints
 
@@ -67,7 +67,7 @@ The work has failed, even if it runs, if any of these is true:
 | **Depart** | Anything leaving | `cubic-bezier(.4, 0, 1, .6)` *start* (slow off the mark, gathers speed) | 0.75 × the matching Arrive |
 | **Glide** | Moving between two visible positions (map markers, a list closing up, progress) | `cubic-bezier(.3, 0, .2, 1)` (unchanged) | by braking distance; 2s for map markers (unchanged) |
 | **Roll** | A small change in place: a digit, a toggle, a hover, a colour | `cubic-bezier(.4, 0, .2, 1)` (unchanged) | 180ms. **(as built)** A rolling figure (`useRoll`) travels its 8px on the Arrive curve over `brake(8)`, which is 180ms; colours, toggles and hovers use the Roll curve |
-| **Signal** | The live pulse; the only loop | Arrive curve | 1.6s, on the one clock |
+| **Signal** | The live pulse; the only loop **(as built: besides the Skeleton's loading shimmer)** | Arrive curve | 1.6s, on the one clock |
 | **Carry** | One or more elements travelling to their place in the next state | Glide | by braking distance. **(as built)** Between pages, 320ms (`--ct-dur-stop`) |
 
 **Doors** stays as a name **(call)**: it is the compound a surface uses (sheet, dialog, disclosure, toast), Arrive on the way in and Depart on the way out. Surfaces today have no exit motion; they gain Depart. `--ct-ease-doors` and `--ct-dur-doors` remain as aliases so nothing outside this package breaks. **(as built)** Existing motion changed feel: the Doors curve is now the Arrive curve (`--ct-ease-doors: var(--ct-ease-arrive)`), disclosure panels fade in over 180ms (were 220ms) and leave with `ct-depart` (165ms, 8px), the Timetable now line draws in 600ms on Glide (was 800ms), and map snaps use Arrive. Surfaces leaving are inert; a leaving modal dialog therefore leaves focus on `<body>` for about 165ms before it returns to the opener.

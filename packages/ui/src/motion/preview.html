@@ -23,8 +23,13 @@ not load, and the card says so. Every changing value is illustrative. No agency 
 
   /* Blocks. Decoration only: no colour here carries a meaning. */
   .mc-block { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 22px; border-radius: var(--ct-radius-badge); background: var(--ct-signal); color: var(--ct-on-signal); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
-  .mc-block.mc-alt { background: var(--ct-ink); color: var(--ct-surface); }
-  .mc-roll { transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll); }
+  /* Roll: a toggle changing in place, its knob and its colour on the Roll curve. */
+  .mc-toggle { position: relative; display: inline-block; width: 36px; height: 22px; border-radius: var(--ct-radius-pill); background: var(--ct-ink-3); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+  .mc-toggle i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--ct-radius-pill); background: var(--ct-surface); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
+  .mc-toggle[data-on] { background: var(--ct-signal); }
+  .mc-toggle[data-on] i { transform: translateX(14px); }
+  .mc-word { margin-left: 8px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .mc-toggle, .mc-toggle i { transition: none; } }
   .mc-fig { display: inline-block; }
 
   .mc-verbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
@@ -100,8 +105,8 @@ not load, and the card says so. Every changing value is illustrative. No agency 
             <p class="mc-cap"><b>Depart</b> <span class="mc-mono">${bezier("depart")} · ${DEPART_MS} ms</span></p></div>
           <div><div class="mc-stage"><span class="mc-stop" style="left:0"></span><span class="mc-stop" style="left:${GLIDE_PX}px"></span><span class="mc-block" data-v="glide" aria-hidden="true"></span></div>
             <p class="mc-cap"><b>Glide</b> <span class="mc-mono">${bezier("glide")} · ${GLIDE_PX} px in ${brake(GLIDE_PX)} ms</span></p></div>
-          <div><div class="mc-stage"><span class="mc-block mc-roll" data-v="roll"><span class="mc-fig">1</span></span></div>
-            <p class="mc-cap"><b>Roll</b> <span class="mc-mono">${bezier("roll")} · ${DUR.roll} ms</span>; the figure swaps at once and travels ${TRAVEL[1]} px</p></div>
+          <div><div class="mc-stage"><span class="mc-toggle" data-v="roll" aria-hidden="true"><i></i></span><span class="mc-word" data-roll-word>Off</span></div>
+            <p class="mc-cap"><b>Roll</b> <span class="mc-mono">${bezier("roll")} · ${DUR.roll} ms</span>: a toggle and its colour change in place</p></div>
         </div>
       </section>
 
@@ -119,7 +124,7 @@ not load, and the card says so. Every changing value is illustrative. No agency 
           <span class="mc-tag"><span class="mc-fig" data-delay>+4</span> min late <span class="mc-ill">illustrative</span></span>
           <span class="mc-dots" data-dots></span>
         </div>
-        <p class="mc-note">Replay changes the delay twice, 90 ms apart: the second roll continues from where the first is. Signal B mounts 700 ms after A and pulses with it.</p>
+        <p class="mc-note">Replay changes the delay twice, 90 ms apart. A figure swaps at once and rolls ${TRAVEL[1]} px on the Arrive curve in ${brake(TRAVEL[1])} ms; the second roll continues from where the first is. Signal B mounts 700 ms after A and pulses with it.</p>
       </section>
 
       <section class="mc-row" aria-labelledby="${theme}-carry">
@@ -132,6 +137,7 @@ not load, and the card says so. Every changing value is illustrative. No agency 
         <p class="mc-note"><span class="mc-ill">Illustrative legs</span> Agencies A and B are placeholders in dashed wells. Times, train and track glide to the detail at full opacity; the connector draws.</p>
       </section>
 
+      <p class="mc-note">Nothing overshoots or bounces, and nothing loops except the Signal pulse and the Skeleton's loading shimmer.</p>
       <p class="mc-note">Reduced motion: positions change at once, a carry is a fade of 180 ms or less, Signal stops, no haptics.</p>`;
 
     const $ = (s) => root.querySelector(s);
@@ -157,11 +163,8 @@ not load, and the card says so. Every changing value is illustrative. No agency 
       move($('[data-v="glide"]'), { transform: `translateX(${glideRight ? GLIDE_PX : 0}px)` }, { px: GLIDE_PX, curve: "glide" });
 
       rollOn = !rollOn;
-      const block = $('[data-v="roll"]');
-      const fig = block.firstElementChild;
-      block.classList.toggle("mc-alt", rollOn);
-      fig.textContent = rollOn ? "2" : "1";
-      move(fig, { transform: "none" }, { from: { transform: `translateY(${rollOn ? TRAVEL[1] : -TRAVEL[1]}px)` }, ms: DUR.roll, curve: "roll" });
+      $('[data-v="roll"]').toggleAttribute("data-on", rollOn);
+      $("[data-roll-word]").textContent = rollOn ? "On" : "Off";
     }
 
     // 2. Braking distance. Lanes are drawn to one scale so the longest fits; lengths come from brake(px).

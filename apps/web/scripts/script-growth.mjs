@@ -2,7 +2,8 @@
 // Script growth per page between two runs of `script-size.mjs --json`: gzip before, after and the difference.
 // Route families (/ride/<n>/, /stations/<id>/, /map/<id>/platforms/) print as one row: the page that grew most
 // and how many pages the family has. Exits 1 if any page grew by more than the cap (default 3072 bytes),
-// 2 if an input cannot be read.
+// 2 if an input cannot be trusted: unreadable, empty, or missing a page the baseline has (a truncated build).
+// A page new in the current file counts its whole size as growth.
 // Usage: node scripts/script-growth.mjs <baseline.json> <current.json> [--max 3072]
 import { readFileSync } from "node:fs";
 
@@ -30,11 +31,17 @@ function load(path) {
   if (!Array.isArray(rows) || !rows.every((r) => typeof r?.route === "string" && Number.isFinite(r?.gzip?.total))) {
     fail(`${path} is not script-size.mjs --json output (an array of { route, gzip: { total } })`);
   }
+  if (!rows.length) fail(`${path} lists no pages; is the build output empty?`);
   return new Map(rows.map((r) => [r.route, r.gzip.total]));
 }
 
 const before = load(files[0]);
 const after = load(files[1]);
+const missing = [...before.keys()].filter((route) => !after.has(route));
+if (missing.length) {
+  const shown = missing.slice(0, 10).join(", ") + (missing.length > 10 ? `, and ${missing.length - 10} more` : "");
+  fail(`${files[1]} is missing ${missing.length} page(s) the baseline has: ${shown}. Is the build complete?`);
+}
 
 // The family of a route: its second segment becomes a placeholder, so /ride/101/ and /ride/523/ share /ride/<n>/.
 function family(route) {

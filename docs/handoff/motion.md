@@ -14,7 +14,7 @@ Branch `thread/motion` from `main` at `aa92571`. Design: `docs/superpowers/specs
 **App**: `apps/web/src/lib/live.ts` (`useNow` subscribes to `onMinute` on the real clock only), `apps/web/src/islands/Row.tsx` and the board, desk and Plan lists (rows glide), `RideIsland` (a double tick on a live delay change), `apps/web/src/styles/app.css` (pages Depart and Arrive; chip, time and station carry across), `apps/web/src/layouts/Base.astro` (the `/*vt*/` click script), `apps/web/src/map/motion.ts` (`snapMs` by zoom distance, `panMs` by pan distance), `apps/web/scripts/motion-css.mjs` (in `pnpm check`: every page must load the keyframes).
 
 **Documentation and checks (this PR's last part)**
-- The Motion card: `packages/ui/src/motion/preview.html` (Foundations, height 560), plain DOM over `window.Caltrain`: the four verbs with their curves and lengths; braking distance (40, 200, 600 px at 209, 318, 463 ms, computed with `brake()`); retargeting (a delay that changes twice 90 ms apart) and one clock (two Signal dots mounted 700 ms apart that pulse together); a carry of two illustrative legs into a detail layout with a connector drawing. Every changing value is labelled illustrative; the wells are dashed with no agency marks.
+- The Motion card: `packages/ui/src/motion/preview.html` (Foundations, height 560), plain DOM over `window.Caltrain`: the four verbs with their curves and lengths (Roll shown as a toggle and its colour changing in place); braking distance (40, 200, 600 px at 209, 318, 463 ms, computed with `brake()`); retargeting (a delay that changes twice 90 ms apart) and one clock (two Signal dots mounted 700 ms apart that pulse together); a carry of two illustrative legs into a detail layout with a connector drawing. Every changing value is labelled illustrative; the wells are dashed with no agency marks.
 - `apps/web/scripts/script-growth.mjs <baseline.json> <current.json> [--max 3072]`: the budget gate (exit 1 over the cap, 2 on unreadable input).
 - Specs: `docs/kit.md` (the grammar, a runtime entry, a TrainChip entry, each changed component), `docs/map.md` (snaps and the leash recentre), `docs/screens.md` (a Motion section: where each moment appears), `CLAUDE.md` (the Motion line), JSDoc on `usePresence`, `useRoll`, `move` and `carry`.
 
@@ -33,7 +33,7 @@ Branch `thread/motion` from `main` at `aa92571`. Design: `docs/superpowers/specs
 | `/stations/` | 1 | | 74668 | 74819 | +151 |
 | `/alerts/` | 1 | | 1092 | 1237 | +145 |
 
-Gate exit 0. These are 33 to 34 bytes above the figures measured after the map task (`/` +2793), on every island page alike; the build included another session's uncommitted one-line change to `packages/ui/package.json`, and the difference was not traced further. Pages were already over WP5's 70 KB target before this package; WP5 measures after it.
+Gate exit 0. The figures are from the final build (Task 12a). Every island page moved by about 33 B between the measurement after the view-transition task (Task 10, `/` +2793) and this one, with no traced cause; the map task, which made the map import `brake` and measured only `/map/`, came between. Pages were already over WP5's 70 KB target before this package; WP5 measures after it.
 
 ### Verification (2026-11-13)
 
@@ -53,6 +53,7 @@ Everything that changes in the Motion card (delays, times, train and line number
 ## Stubbed or deferred
 
 - **Pending, Task 12b (waiting on the owner):** the producer step in `tools/design-system/build-ds.mjs` that copies `packages/ui/src/motion/` into the Design System, and the Motion section in `packages/ui/BRAND.md`. Another session has uncommitted logo work in both files. The PR is also pending.
+- **The Motion card without React:** the card itself is plain DOM, but the kit bundle (`components/bundle.js`) needs `window.React` from the page to load; without it `window.Caltrain` is missing and the card shows a one-line notice instead of its demos. The Design canvas loads React 18 UMD, so it runs there. Unblocked by a bundle that can load the runtime without React (a build-ds.mjs decision).
 - **Haptic on a track change:** not built; the live trip view carries no track (`TripStopView` has none; GTFS-Realtime has none). A delay change ticks. Unblocked by a live track source.
 - **The struck scheduled time beside a live one:** deferred; no screen shows a scheduled and a live time side by side. Unblocked by a screen that does.
 - **Map: the selected train or station holding its place through a snap:** not built. Chips are train chips only, nothing tracks a selected train, station names are map labels, and chips are not placed while the camera moves. Delivered instead: snap length by zoom distance and the leash recentre by pan distance, both on Arrive; chips return with Roll. Needs selection state on the map first.
