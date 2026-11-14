@@ -5,7 +5,7 @@
 @keyframes page-arrive { from { opacity: 0; transform: translateY(var(--ct-travel-2)); } }
 ::view-transition-old(root) { animation: page-depart calc(var(--ct-dur-doors) * .75) var(--ct-ease-depart) both; }
 ::view-transition-new(root) { animation: page-arrive var(--ct-dur-doors) var(--ct-ease-arrive) both; }
-::view-transition-group(chip), ::view-transition-group(time), ::view-transition-group(station) { animation-duration: var(--ct-dur-stop); animation-timing-function: var(--ct-ease-glide); }
+::view-transition-group(chip), ::view-transition-group(station) { animation-duration: var(--ct-dur-stop); animation-timing-function: var(--ct-ease-glide); }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
 }

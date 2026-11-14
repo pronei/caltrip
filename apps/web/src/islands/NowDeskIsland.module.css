@@ -4,7 +4,7 @@
 .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
 .glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-4); }
 .glanceName { display: inline-flex; gap: var(--ct-space-2); align-items: baseline; min-height: var(--ct-target); color: var(--ct-ink); font-weight: 800; text-decoration: none; }
-.glanceName span { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
+.glanceName span:not([data-vt]) { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
 .status { margin: 0; color: var(--ct-ink-2); font-size: 14px; }
 .fresh { margin: 0; }
 .muted { color: var(--ct-ink-3); }

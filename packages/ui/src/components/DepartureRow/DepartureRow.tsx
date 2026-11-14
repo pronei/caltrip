@@ -75,7 +75,7 @@ export function DepartureRow(props: DepartureRowProps) {
       </span>
       <span className={s.main}>
         <span className={s.line1}>
-          <span data-vt="time"><TimeDisplay time={departs} muted={departed} /></span>
+          <TimeDisplay time={departs} muted={departed} />
           {!departed ? <DelayTag minutes={delayMinutes} /> : null}
           {!departed ? <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} /> : null}
           {!departed && trackSoon && (track === undefined || track === "") ? <span className={s.trackSoon}>track soon</span> : null}

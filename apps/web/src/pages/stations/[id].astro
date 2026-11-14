@@ -140,6 +140,8 @@ const f = station.facilities;
 <style>
   .station { display: grid; gap: var(--ct-space-5); }
   .head { display: flex; flex-direction: column; gap: var(--ct-space-1); }
+  /* The heading hugs its text, so the carried station name lands on a box its own size; it wraps as before. */
+  .head h1 { align-self: flex-start; }
   .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); font-weight: 700; text-decoration: none; align-self: flex-start; }
   .meta { display: flex; align-items: center; gap: var(--ct-space-3); }
   .zone { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-badge); color: var(--ct-ink-2); }

@@ -83,10 +83,10 @@ describe("DepartureRow phases", () => {
     expect(host.textContent).toContain("Now");
   });
 
-  it("marks the lead and the departure time for view transitions", () => {
+  it("marks the lead for view transitions, and not the time", () => {
     render(DepartureRow, row());
     expect(host.querySelector('[data-vt="chip"]')).not.toBeNull();
-    expect(host.querySelector('[data-vt="time"] time')).not.toBeNull();
+    expect(host.querySelector('[data-vt="time"]')).toBeNull();
   });
 
   it("rolls only the minutes figure in soon", () => {

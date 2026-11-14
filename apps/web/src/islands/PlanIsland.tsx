@@ -136,7 +136,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                       </span>
                       <span className={s.mid}>
                         <span className={s.times}>
-                          <span className={s.mono} data-vt="time">{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
+                          <span className={s.mono}>{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
                         </span>
                         <DelayTag minutes={o.delayMinutes} />
                         <span className={s.fare}><span className="ct-sr">, fare </span>{r!.fare}</span>

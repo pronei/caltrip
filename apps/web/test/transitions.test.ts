@@ -1,4 +1,5 @@
-// WP7 Task 10: pages depart and arrive; the chip, the time and the station name carry across. Names are written only on
+// WP7 Task 10: pages depart and arrive; the chip and the station name carry across (the time does not: its value differs
+// between the tapped row and the Ride page). Names are written only on
 // destinations (static) and by the click script (sources); two elements with one name would cancel the whole transition.
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { getContainerRenderer } from "@astrojs/react/container-renderer";
@@ -34,13 +35,18 @@ const script = (html: string) => {
 };
 
 describe("static names, on destinations only", () => {
-  it("a Ride page has one chip and one time", async () => {
+  it("a Ride page has one chip and no time", async () => {
     const n = named(await ride());
     expect(n.chip).toBe(1);
-    expect(n.time).toBe(1);
+    expect(n.time).toBeUndefined();
   });
   it("a station page has one station", async () => {
     expect((named(await station())).station).toBe(1);
+  });
+  it("no source marks a time to carry", async () => {
+    for (const html of [await ride(), await station(), await container.renderToString(HomePage), await container.renderToString(PlanPage)]) {
+      expect(html).not.toContain('data-vt="time"');
+    }
   });
   it("no page names two elements alike", async () => {
     for (const html of [await ride(), await station(), await container.renderToString(StationsPage), await container.renderToString(HomePage), await container.renderToString(PlanPage)]) {
@@ -63,14 +69,14 @@ describe("the click script", () => {
     return (sel: string) => doc.querySelector<HTMLElement>(sel)!.style.viewTransitionName;
   };
 
-  it("names the row's chip and time and clears the static chip", async () => {
+  it("names every part in the tapped row and clears the static chip", async () => {
     const at = await run(
       `<div id="hero" data-vt="chip" style="view-transition-name: chip"></div>
-       <ul><li><a href="/ride/1" id="l1"><b id="c1" data-vt="chip"></b><i id="t1" data-vt="time"></i></a></li>
+       <ul><li><a href="/ride/1" id="l1"><b id="c1" data-vt="chip"></b><i id="t1" data-vt="station"></i></a></li>
        <li><a href="/ride/2"><b id="c2" data-vt="chip"></b></a></li></ul>`, "#t1");
     expect(at("#hero")).toBe("");
     expect(at("#c1")).toBe("chip");
-    expect(at("#t1")).toBe("time");
+    expect(at("#t1")).toBe("station");
     expect(at("#c2")).toBe("");
   });
 
