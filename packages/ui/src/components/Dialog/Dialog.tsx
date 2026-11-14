@@ -25,6 +25,11 @@ export function Dialog({ open, title, children, actions, onClose, modal = true, 
   closeCb.current = onClose;
   const { present, leaving, done } = usePresence(open);
 
+  // A leaving surface takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    ref.current?.toggleAttribute("inert", leaving);
+  }, [leaving]);
+
   useEffect(() => {
     const d = ref.current;
     if (!d) return;

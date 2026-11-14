@@ -133,6 +133,18 @@ describe("Toast", () => {
     expect(host.querySelector("[role=status]")).not.toBeNull();
   });
 
+  it("a leaving toast is inert (not the status region), and reopened it is not", () => {
+    const t = { message: "Undo me", action: { label: "Undo", onClick: () => {} } };
+    render(toast(t));
+    expect(host.querySelector(".ct-arrive")!.hasAttribute("inert")).toBe(false);
+    render(toast(null));
+    const el = host.querySelector(".ct-depart")!;
+    expect(el.hasAttribute("inert")).toBe(true);
+    expect(host.querySelector("[role=status]")!.hasAttribute("inert")).toBe(false);
+    render(toast(t));
+    expect(host.querySelector(".toast, [class*=toast]")!.hasAttribute("inert")).toBe(false);
+  });
+
   it("a new toast arriving while leaving replaces it at once", () => {
     render(toast({ message: "One" }));
     render(toast(null));
@@ -175,6 +187,17 @@ describe("Dialog", () => {
     expect(d.classList.contains("ct-depart")).toBe(false);
   });
 
+  it("is inert while leaving and not once reopened", () => {
+    render(dialog(true));
+    const d = host.querySelector("dialog")!;
+    expect(d.hasAttribute("inert")).toBe(false);
+    render(dialog(false));
+    expect(d.hasAttribute("inert")).toBe(true);
+    render(dialog(true));
+    expect(d.hasAttribute("inert")).toBe(false);
+    expect(d.classList.contains("ct-depart")).toBe(false);
+  });
+
   it("Escape (the native close) calls onClose once", () => {
     const onClose = vi.fn();
     render(dialog(true, onClose));
@@ -203,6 +226,26 @@ describe("disclosures", () => {
     end(panel);
     expect(panel.hidden).toBe(true);
     expect(panel.classList.contains("ct-depart")).toBe(false);
+  });
+
+  it("ConnectionCard's panel is inert while leaving and not once reopened", () => {
+    const card = (open: boolean) => createElement(ConnectionCard, { agency: "VTA", name: "Light Rail", summary: "Every 15 min", open, onToggle: () => {} });
+    render(card(true));
+    const panel = host.querySelector<HTMLElement>("[id]:not(button)")!;
+    render(card(false));
+    expect(panel.hasAttribute("inert")).toBe(true);
+    render(card(true));
+    expect(panel.hasAttribute("inert")).toBe(false);
+  });
+
+  it("StopsDisclosure's list is inert while leaving and not once reopened", () => {
+    render(createElement(StopsDisclosure, { durationMinutes: 39, stops: [{ name: "Palo Alto", time: "18:59", isYours: true }], defaultOpen: true }));
+    const list = host.querySelector("ol")!;
+    const toggle = host.querySelector<HTMLButtonElement>("button")!;
+    act(() => { toggle.click(); });
+    expect(list.hasAttribute("inert")).toBe(true);
+    act(() => { toggle.click(); });
+    expect(list.hasAttribute("inert")).toBe(false);
   });
 
   it("StopsDisclosure's list stays with ct-depart until animationend", () => {

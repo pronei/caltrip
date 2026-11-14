@@ -29,10 +29,17 @@ export function Toast({ toast, onDismiss, durationMs = 6000, position = "fixed",
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
   const presence = usePresence(toast !== null);
+  const leaving = toast === null && presence.leaving;
   // While leaving, keep drawing the last message there was.
   const last = useRef(toast);
   if (toast) last.current = toast;
   const shown = toast ?? (presence.leaving ? last.current : null);
+
+  const el = useRef<HTMLDivElement>(null);
+  // A leaving surface takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    el.current?.toggleAttribute("inert", leaving);
+  }, [leaving, shown?.message]);
 
   useEffect(() => {
     if (!toast || paused) return;
@@ -46,6 +53,7 @@ export function Toast({ toast, onDismiss, durationMs = 6000, position = "fixed",
       {shown ? (
         <div
           key={shown.message}
+          ref={el}
           className={cx(s.toast, "ct-motion", toast ? "ct-arrive" : "ct-depart")}
           onAnimationEnd={(e) => { if (!toast && e.target === e.currentTarget) presence.done(); }}
           onMouseEnter={() => setPaused(true)}

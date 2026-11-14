@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Icon } from "../Icon/Icon";
 import { LogoWell } from "../LogoWell/LogoWell";
 import { cx, formatClock } from "../../lib/format";
@@ -38,6 +38,11 @@ export function ConnectionCard(props: ConnectionCardProps) {
   const { agency, abbr, logoSrc, name, summary, directions = [], note, href, linkLabel, open, onToggle, headingLevel = 3, className } = props;
   const panelId = useId();
   const { present, leaving, done } = usePresence(open);
+  const panel = useRef<HTMLDivElement>(null);
+  // A leaving surface takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    panel.current?.toggleAttribute("inert", leaving);
+  }, [leaving]);
   const H = `h${headingLevel}` as "h3";
   return (
     <div className={cx(s.root, open && s.open, "ct-motion", className)}>
@@ -51,7 +56,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
           <span className={s.chevron}><Icon name="chevron-down" size={20} /></span>
         </button>
       </H>
-      <div id={panelId} className={cx(s.panel, leaving ? "ct-depart" : "ct-fade")} hidden={!present} onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) done(); }}>
+      <div id={panelId} ref={panel} className={cx(s.panel, leaving ? "ct-depart" : "ct-fade")} hidden={!present} onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) done(); }}>
         {directions.length ? (
           <ul className={s.directions}>
             {directions.map((d) => (
