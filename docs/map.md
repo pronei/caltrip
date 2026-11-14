@@ -42,7 +42,7 @@ Every time is from the published Caltrain GTFS (via `@caltrip/data`) or, later, 
 - Keyboard: the station list in the sheet is the accessible route through the map; every tier lists its trains in words ("Southbound Local 152, leaving San Francisco"). The canvas is `aria-hidden`.
 - HTML first: every page renders completely on the server, including the sheet and the line as SVG in the Line camera's projection, which is the first paint and what shows with JavaScript off.
 - Reduced motion: snaps are instant and markers jump between updates.
-- Snaps use the Doors curve over 640 ms (220 ms across five zoom levels is a jolt).
+- Snaps take `brakeZoom` of the zoom distance on the Arrive curve: 640 ms across five levels or more, down to 220 ms for a small step (`snapMs` in `apps/web/src/map/motion.ts`). The leash recentre (the Area tier settling back) takes `brake` of the on-screen pan distance, also on Arrive (`panMs`). Train markers glide between feed updates over 2 s, as before. Train chips are hidden while the camera moves and return with Roll. Nothing holds a selected train or station in place through a snap: chips are train chips only and nothing tracks a selection.
 
 ## Performance budget
 
