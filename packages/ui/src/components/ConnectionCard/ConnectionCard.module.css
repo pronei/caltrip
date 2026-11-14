@@ -20,6 +20,8 @@
 .direction { display: grid; gap: 2px; }
 .to { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
 .times { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 15px; line-height: 20px; font-weight: 700; }
+/* Each time arrives on its own, staggered: inline-block so it can travel. */
+.time { display: inline-block; }
 .note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .link { display: inline-flex; align-items: center; gap: var(--ct-space-1); justify-self: start; min-height: var(--ct-target); color: var(--ct-link); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: 4px; }

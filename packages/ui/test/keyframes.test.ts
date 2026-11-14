@@ -69,4 +69,12 @@ describe("one motion grammar", () => {
     }
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
   });
+
+  it("ct-stagger holds the start state only for arrivals, so ct-depart keeps its end state", () => {
+    const css = strip(readFileSync(join(root, MOTION), "utf8"));
+    const rule = (selector: string) => new RegExp(`(^|\\})\\s*${selector.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[2] ?? "";
+    expect(rule(".ct-stagger")).toContain("animation-delay");
+    expect(rule(".ct-stagger")).not.toContain("animation-fill-mode");
+    expect(rule(".ct-arrive.ct-stagger")).toMatch(/animation-fill-mode:\s*backwards/);
+  });
 });

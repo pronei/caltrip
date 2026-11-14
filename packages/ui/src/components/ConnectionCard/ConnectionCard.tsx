@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { Fragment, useEffect, useId, useRef, type CSSProperties } from "react";
 import { Icon } from "../Icon/Icon";
 import { LogoWell } from "../LogoWell/LogoWell";
 import { cx, formatClock } from "../../lib/format";
@@ -62,7 +62,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
             {directions.map((d) => (
               <li key={d.to} className={s.direction}>
                 <span className={s.to}>To {d.to}</span>
-                <span className={s.times}>{d.times.map((t) => formatClock(t).replace(/ (AM|PM)$/, "")).join(" · ")}</span>
+                <span className={s.times}>{d.times.map((t, i) => <Fragment key={t}>{i ? " · " : null}<span className={cx(s.time, "ct-arrive ct-stagger")} style={{ "--i": i } as CSSProperties}>{formatClock(t).replace(/ (AM|PM)$/, "")}</span></Fragment>)}</span>
               </li>
             ))}
           </ul>

@@ -37,8 +37,10 @@
 @keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 .ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
 
-/* Stagger: put it on an element that also has ct-arrive; --i is its index, capped at 5. */
-.ct-stagger { animation-delay: calc(min(var(--i, 0), 5) * 30ms); animation-fill-mode: backwards; }
+/* Stagger: put it on an element that also has ct-arrive or ct-depart; --i is its index, capped at 5. An arrival
+   holds its start state through the delay; a departure keeps ct-depart's own fill (both). */
+.ct-stagger { animation-delay: calc(min(var(--i, 0), 5) * 30ms); }
+.ct-arrive.ct-stagger { animation-fill-mode: backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .ct-arrive, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
