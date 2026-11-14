@@ -36,6 +36,7 @@ function translation(el: HTMLElement): { x: number; y: number } {
  * measured by document position, which assumes no nested-container scroll happened since.
  * A hidden element (zero size) is forgotten, so it does not glide from a stale place when it
  * comes back. `quiet` records the place and returns null without starting or cancelling anything.
+ * Under reduced motion it records the place and returns null: the element is simply in its new place.
  */
 export function carry(el: HTMLElement, key: string, quiet?: boolean): Animation | null {
   const r = el.getBoundingClientRect();
@@ -52,16 +53,13 @@ export function carry(el: HTMLElement, key: string, quiet?: boolean): Animation 
   };
   const was = seen.get(key);
   seen.set(key, now);
-  if (!was || quiet) return null;
+  // Under reduced motion a change of place is instant: the record is kept, nothing animates.
+  if (!was || quiet || reducedMotion()) return null;
 
   const same = was.el.deref() === el && was.parent === now.parent;
   const dx = same ? was.ox - now.ox : was.x - now.x;
   const dy = same ? was.oy - now.oy : was.y - now.y;
   if (Math.hypot(dx, dy) < 1) return null;
-
-  if (reducedMotion()) {
-    return typeof el.animate === "function" ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }) : null;
-  }
   // Continue from the visual position: layout delta plus whatever transform is still in flight.
   const sx = same ? dx + t.x : dx;
   const sy = same ? dy + t.y : dy;

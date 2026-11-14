@@ -21,7 +21,7 @@ beforeEach(() => {
   anims = [];
   proto.getAnimations = vi.fn(function (this: Element) {
     if (!this.querySelector(".ct-signal")) return [];
-    const a = { startTime: null as number | null };
+    const a = { startTime: null as number | null, effect: { getTiming: () => ({ iterations: Infinity }) } };
     anims.push(a);
     return [a];
   });

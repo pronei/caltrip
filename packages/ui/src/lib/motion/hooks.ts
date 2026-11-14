@@ -68,7 +68,7 @@ export function useRoll<T extends HTMLElement>(value: string | number | undefine
     const before = previous.current;
     previous.current = value;
     const el = ref.current;
-    if (!el || before === undefined || value === undefined || before === value) return;
+    if (!el || before === undefined || value === undefined || Object.is(before, value)) return;
     if (typeof before !== typeof value) return;
     const rose = value > before;
     const dy = rose ? TRAVEL[1] : -TRAVEL[1];

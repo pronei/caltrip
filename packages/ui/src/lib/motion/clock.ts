@@ -4,12 +4,15 @@ const MINUTE = 60_000;
 // motion values chunk. Read at call time; false where there is no matchMedia.
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Phase-locks every running CSS animation under root (pseudo-elements included) to the document timeline. */
+/**
+ * Phase-locks every looping animation under root (pseudo-elements included) to the document timeline.
+ * Only loops: a finite animation or a transition under the same root is left alone, never finished early.
+ */
 export function beat(root: Element): void {
   if (reduced() || typeof root.getAnimations !== "function") return;
   for (const animation of root.getAnimations({ subtree: true })) {
     try {
-      animation.startTime = 0;
+      if (animation.effect?.getTiming().iterations === Infinity) animation.startTime = 0;
     } catch {
       // One animation refusing the assignment must not stop the rest beating.
     }

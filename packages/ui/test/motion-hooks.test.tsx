@@ -182,6 +182,14 @@ describe("useRoll", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
+  it("does not roll for a NaN that stays NaN", () => {
+    const r = setupRoll();
+    r.render(Number.NaN);
+    r.render(Number.NaN);
+    r.render(Number.NaN);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
   it("does not animate between mixed types", () => {
     const r = setupRoll();
     r.render(4);

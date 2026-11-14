@@ -193,9 +193,11 @@ describe("onMinute", () => {
 
 describe("beat", () => {
   const rootWith = (getAnimations?: unknown) => ({ getAnimations }) as unknown as Element;
+  const timed = (iterations: number) => ({ getTiming: () => ({ iterations }) });
+  const loop = (startTime: number) => ({ startTime, effect: timed(Infinity) });
 
-  it("sets startTime to 0 on every animation under root, pseudo-elements included", () => {
-    const anims = [{ startTime: 5 }, { startTime: 9 }];
+  it("sets startTime to 0 on every looping animation under root, pseudo-elements included", () => {
+    const anims = [loop(5), loop(9)];
     const getAnimations = vi.fn(() => anims);
     beat(rootWith(getAnimations));
     expect(getAnimations).toHaveBeenCalledWith({ subtree: true });
@@ -204,13 +206,24 @@ describe("beat", () => {
 
   it("one animation that rejects the assignment does not stop the rest", () => {
     const stubborn = {
+      effect: timed(Infinity),
       set startTime(_: number) {
         throw new Error("no");
       },
     };
-    const ok = { startTime: 7 };
+    const ok = loop(7);
     expect(() => beat(rootWith(() => [stubborn, ok]))).not.toThrow();
     expect(ok.startTime).toBe(0);
+  });
+
+  it("leaves a finite animation or a transition alone", () => {
+    const finite = { startTime: 5, effect: timed(1) };
+    const noEffect = { startTime: 6, effect: null };
+    const ring = loop(9);
+    beat(rootWith(() => [finite, noEffect, ring]));
+    expect(finite.startTime).toBe(5);
+    expect(noEffect.startTime).toBe(6);
+    expect(ring.startTime).toBe(0);
   });
 
   it("does nothing without getAnimations", () => {
@@ -219,7 +232,7 @@ describe("beat", () => {
 
   it("does nothing under reduced motion", () => {
     reduced = true;
-    const anims = [{ startTime: 5 }];
+    const anims = [loop(5)];
     const getAnimations = vi.fn(() => anims);
     beat(rootWith(getAnimations));
     expect(getAnimations).not.toHaveBeenCalled();

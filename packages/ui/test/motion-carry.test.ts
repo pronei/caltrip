@@ -245,15 +245,20 @@ describe("carry", () => {
     expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -150px)" });
   });
 
-  it("under reduced motion becomes an opacity change of 180ms with no transform", () => {
+  it("under reduced motion records the new place and is instant: no animation, no transform", () => {
     reduced = true;
     const k = key("calm");
     const e = el();
     place(e, 0, 100);
     carry(e, k);
     place(e, 0, 300);
-    carry(e, k);
-    expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+    expect(carry(e, k)).toBeNull();
+    expect(animate).not.toHaveBeenCalled();
     expect(e.style.transform).toBe("");
+    // The place was recorded: with motion back on, the next move glides from 300, not 100.
+    reduced = false;
+    place(e, 0, 330);
+    carry(e, k);
+    expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -30px)" });
   });
 });

@@ -39,7 +39,7 @@
 @keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ct-draw { transform-origin: left center; animation: ct-draw var(--ct-dur-run) var(--ct-ease-glide) both; }
 
-/* Signal: the one animation that loops. */
+/* Signal: the live pulse, one of only two loops (the other is the Skeleton's loading shimmer, below). */
 @keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(var(--ct-signal-scale, 2.75)); opacity: 0; } }
 .ct-signal { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
 
