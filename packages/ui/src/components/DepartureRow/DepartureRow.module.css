@@ -10,7 +10,7 @@
 .line2 { display: flex; align-items: baseline; gap: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line2 time { font-size: 13px; line-height: 18px; }
 .trackSoon { display: inline-flex; align-items: center; padding: 0 5px; border: 1px dashed var(--ct-border); border-radius: var(--ct-radius-badge); font-family: var(--ct-font-mono); font-size: 11px; line-height: 16px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
-.figure { display: inline-block; }
+.figure { display: inline-block; font-variant-numeric: tabular-nums; }
 .time { display: inline-flex; }
 .trailing { display: inline-block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
 
@@ -19,7 +19,7 @@
 .boarding .trailing { color: var(--ct-signal-ink); }
 .departed, .departed .line2, .departed .trailing, .departed .trainNo { color: var(--ct-ink-3); }
 
-.link { cursor: pointer; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.link { cursor: pointer; }
 .link:hover { background: var(--ct-surface-2); }
 .link.boarding:hover { background: color-mix(in srgb, var(--ct-signal) 14%, var(--ct-surface)); }
 .link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
@@ -27,4 +27,6 @@
 
 /* Dimming into Departed is a Roll, not a snap. */
 .root, .line2, .trailing, .trainNo { transition: color var(--ct-dur-roll) var(--ct-ease-roll); }
-@media (prefers-reduced-motion: reduce) { .root, .line2, .trailing, .trainNo { transition: none; } }
+/* A linked row also rolls its hover tint; this follows the rule above so it wins. */
+.link { transition: color var(--ct-dur-roll) var(--ct-ease-roll), background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+@media (prefers-reduced-motion: reduce) { .root, .line2, .trailing, .trainNo, .link { transition: none; } }

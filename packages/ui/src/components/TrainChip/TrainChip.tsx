@@ -10,7 +10,7 @@ export type TrainChipProps = {
   departed?: boolean;
   /** 24px (default) for tables and sheets, 20px on the live map. */
   size?: "md" | "sm";
-  /** A Signal ring round the chip while the train is boarding; always beside the word. */
+  /** A Signal ring round the chip in the last two minutes and while boarding; always beside the row's words (the countdown, "Now" or "Boarding"), never on its own. */
   signal?: boolean;
   className?: string;
 };
