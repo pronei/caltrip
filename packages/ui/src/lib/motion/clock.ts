@@ -25,7 +25,8 @@ const minuteNow = () => Math.floor(Date.now() / MINUTE);
 function arm(): void {
   timer = setTimeout(() => {
     fire();
-    arm();
+    // A callback may have removed the last subscriber; do not leave a timer behind.
+    if (subscriptions.size > 0) arm();
   }, MINUTE - (Date.now() % MINUTE));
 }
 
@@ -49,7 +50,7 @@ function onVisibility(): void {
   // Timers are throttled while hidden; catch up once, then realign to the boundary.
   clearTimeout(timer);
   fire();
-  arm();
+  if (subscriptions.size > 0) arm();
 }
 
 /** Calls fn at each wall-clock minute boundary from one shared timer. Returns unsubscribe. */

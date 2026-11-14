@@ -125,6 +125,47 @@ describe("onMinute", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  describe("a sole subscriber that unsubscribes itself inside its callback", () => {
+    const listenerBalance = () => {
+      const add = vi.spyOn(document, "addEventListener");
+      const remove = vi.spyOn(document, "removeEventListener");
+      return () =>
+        add.mock.calls.filter(([t]) => t === "visibilitychange").length -
+        remove.mock.calls.filter(([t]) => t === "visibilitychange").length;
+    };
+
+    it("leaves no timer and no listener after a timer fire, and a fresh subscribe gets exactly one timer", () => {
+      const balance = listenerBalance();
+      let off = () => {};
+      const fn = vi.fn(() => off());
+      off = onMinute(fn);
+      vi.advanceTimersByTime(40_000);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(balance()).toBe(0);
+      const fresh = onMinute(vi.fn());
+      expect(vi.getTimerCount()).toBe(1);
+      fresh();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves no timer and no listener after a visibilitychange catch-up, and a fresh subscribe gets exactly one timer", () => {
+      const balance = listenerBalance();
+      let off = () => {};
+      const fn = vi.fn(() => off());
+      off = onMinute(fn);
+      vi.setSystemTime(at("12:07:05.000"));
+      hide("visible");
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(balance()).toBe(0);
+      const fresh = onMinute(vi.fn());
+      expect(vi.getTimerCount()).toBe(1);
+      fresh();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it("an unsubscribe called twice is harmless", () => {
     const keep = vi.fn();
     const offKeep = onMinute(keep);
