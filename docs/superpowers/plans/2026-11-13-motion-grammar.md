@@ -61,11 +61,11 @@
 - Create: `docs/roadmap/wp7-motion.md`, `docs/handoff/motion/script-baseline.json`
 - Modify: `docs/roadmap.md`
 
-- [ ] **Step 1: Confirm WP4 is merged.** Run `gh issue view 70 --json state -q .state`. Expected: `CLOSED`. If it is `OPEN`, stop and tell the owner.
-- [ ] **Step 2: Read WP4's handoff** (`docs/handoff/live-in-app.md`) and note, for Task 9: which islands now receive live values, what they are named, whether any timer or minute tick exists, and whether any screen shows a scheduled time beside a live one.
+- [x] **Step 1: Confirm WP4 is merged.** Done 2026-11-13: `main` holds the merge of PR 87 (`thread/live-in-app`, commit `5358867`).
+- [x] **Step 2: Read WP4's handoff** (`docs/handoff/live-in-app.md`). Done; Task 9 below is rewritten against it.
 - [ ] **Step 3: Write `docs/roadmap/wp7-motion.md`** in the shape of `docs/roadmap/wp5-budgets.md`: labels `pass-3`, `kit`, `screen`, `map`; branch `thread/motion`; "Depends on: WP4 merged"; "You own" copied from the spec's Shipping section; milestones = Tasks 1 to 12 of this plan, one line each; "Done when" = Task 12's checks; a link to the spec and this plan.
 - [ ] **Step 4: Update `docs/roadmap.md`.** Add a WP7 row to the package table and the dependency sketch (after WP4, before WP5). Append to decision D2: "2026-11-13: WP7 Motion may grow a page by up to 3 KB so that all four motion rules and haptics ship; WP5 measures after it."
-- [ ] **Step 5: Ask the owner before creating the issue.** Creating it is theirs to approve. On their yes: `gh issue create --title "WP7 Motion grammar" --body-file docs/roadmap/wp7-motion.md --label pass-3 --label kit --label screen --label map`, then put the issue number in the roadmap row.
+- [ ] **Step 5: Leave the issue to the owner.** Do not create it. Write "issue: to be opened by the owner" in the roadmap row; the PR in Task 12 fills in the number once it exists.
 - [ ] **Step 6: Record the baseline.** Run `pnpm install --frozen-lockfile && pnpm build && pnpm --filter @caltrip/web size --json > docs/handoff/motion/script-baseline.json`. Expected: a JSON file with one entry per page.
 - [ ] **Step 7: Commit** `docs: WP7 motion brief, roadmap row, script baseline`.
 
@@ -241,7 +241,7 @@ export function useRoll<T extends HTMLElement>(value: string | number | undefine
   - `usePresence`: `open` true gives `{ present: true, leaving: false }`; rerender false gives `{ present: true, leaving: true }`; after `done()` gives `present: false`.
   - **Review Focus 3:** false then true again before `done()` gives `{ present: true, leaving: false }`, and a late `done()` call leaves it present.
   - Reduced motion: `open` false gives `present: false` in the same commit, no `done()` needed. A safety timer makes `present` false after `DUR.stop` ms if `done()` never comes.
-  - `useRoll`: no `animate` call on mount; value `4 → 7` calls `animate` with first keyframe `{ transform: "translateY(8px)" }`; `7 → 5` with `translateY(-8px)`; `"18:20" → "18:27"` with `translateY(8px)`; the element's text is already the new value when `animate` is called; the keyframes contain no `opacity`.
+  - `useRoll`: no `animate` call on mount; value `4 → 7` calls `animate` with first keyframe `{ transform: "translateY(8px)" }`; `7 → 5` with `translateY(-8px)`; `"18:20" → "18:27"` with `translateY(8px)`; the element's text is already the new value when `animate` is called; the keyframes contain no `opacity`; `undefined → 4` and `4 → undefined` call nothing (a first value is not a change).
 - [ ] **Step 2: Run** the tests. Expected: FAIL.
 - [ ] **Step 3: Implement.** `carry` keeps a module `Map<string, { x: number; y: number }>` in document coordinates (rect plus scroll) and delegates to `move` with `curve: "glide"` and `px` = distance. `useCarry` calls `carry` in a `useLayoutEffect` with no dependency list, guarded for the server. `useRoll` uses `move(el, { transform: "none" }, { from, px: TRAVEL[1], curve: "arrive" })`; numbers compare numerically, strings lexically.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
@@ -333,27 +333,29 @@ Phase rule: `departed` → `"departed"`; else `boarding` or `minutesUntil < 2` �
 
 ### Task 9: Wire the moments into the app
 
-**Files (confirm each against WP4's merged code from Task 0 Step 2):**
-- Modify: `apps/web/src/islands/StationBoardIsland.tsx`, `RideIsland.tsx`, `PlanIsland.tsx`, `ConnectionListIsland.tsx`, and whichever island WP4 made the Now card's
+WP4 changed the ground this task stands on. Pages now run on the rider's real clock by default; the labelled fixture scenario runs only with `PUBLIC_SCENARIO=1` (`apps/web/src/lib/mode.ts` exports `SCENARIO`). Islands read the clock with `useNow(live?, everyMs = 15_000)` in `apps/web/src/lib/live.ts`, one `setInterval` per island, and live values with `useLive(topic)`. `StationBoardIsland` and `NowDeskIsland` already pass `minutesUntil`, `delayMinutes`, `boarding` and `departed` that change after hydration, so the kit behaviour from Task 8 runs as soon as it exists.
+
+**Files:**
+- Modify: `apps/web/src/lib/live.ts` (`useNow`), `apps/web/src/islands/StationBoardIsland.tsx`, `NowDeskIsland.tsx`, `RideIsland.tsx`, `PlanIsland.tsx`, `ConnectionListIsland.tsx`; `packages/ui/src/components/ConnectionCard/*`
 - Test: `apps/web/test/motion-wiring.test.ts`
 
 **Interfaces:**
-- Consumes: `onMinute`, `useCarry`, `carry`, `tick`, `LiveDot`, the kit behaviour from Task 8.
+- Consumes: `onMinute`, `useCarry`, `carry`, `tick` from `@caltrip/ui`; `SCENARIO` from `../lib/mode`.
 
 Decisions:
-- **Minute changes.** Any island that derives `minutesUntil` from the real present subscribes with `onMinute` and recomputes; any per-island `setInterval` or `setTimeout` WP4 added for minute ticking is replaced by it. Islands rendering the fixed fixture moment do **not** subscribe (they must stay still). `RideIsland`'s dev replay interval is a replay control, not a clock, and stays.
+- **One clock.** `useNow` keeps its `setInterval` (ages such as "updated 40 s ago" need the 15 s tick) and also subscribes with `onMinute(tick)` when `offset === 0` and `SCENARIO` is false, so every island's minutes change together on the wall-clock minute instead of up to 15 s late and one island at a time. With a replay offset or in the scenario it does not subscribe.
 - **Direction.** `StationBoardIsland` passes `direction={p.id}` to each `DepartureRow`.
-- **Rows glide.** In `StationBoardIsland`, each `<li>` gets `useCarry(\`row-${panel.id}-${train}\`)` through a small `Row` wrapper component, so rows glide when live data reorders or inserts them.
+- **Rows glide.** In `StationBoardIsland` and `NowDeskIsland`, each row `<li>` is rendered through a small `Row` wrapper component (one shared file, `apps/web/src/islands/Row.tsx`) that calls `useCarry(key)` and writes `data-carry={key}`. Keys: `row-${panel.id}-${train}-${departs}` on the board, `desk-${train}-${departsAt}` on Now.
 - **Plan filter.** The "Fastest only" checkbox hides rows in CSS without a React commit. In its change handler call `carry(li, \`opt-${train}-${dep}\`)` for every option `<li>` before the change takes effect and again in `requestAnimationFrame` after it, then `tick("land")` once.
-- **Connections.** In `ConnectionCard`'s panel (kit, same commit as its README), each departure time gets `ct-arrive ct-stagger` with inline `--i` set to its index.
-- **Delays where a pair exists.** If WP4 shows a scheduled time beside a live one anywhere, the scheduled one gets a struck line as a child `<span className="ct-draw">` and the live one is a `TimeDisplay` (which now rolls). If WP4 shows no such pair, do not add one: record it under "Stubbed or deferred" in the handoff.
-- **Haptics.** In `RideIsland`, when the ridden train's `delayMinutes` or `track` changes after first render, call `tick("change")`.
+- **Connections.** In `ConnectionCard`'s panel (kit, with its README line), each departure time gets `ct-arrive ct-stagger` with inline `--i` set to its index.
+- **Delays where a pair exists.** Look in `RideIsland`, `SavedTripIsland` and `NowDeskIsland` for a scheduled time rendered beside a live or expected one. Where one exists, the scheduled one gets a struck line as a child `<span className="ct-draw">` and the live one is a `TimeDisplay` (which now rolls). Where none exists, do not add one: list it in your report as deferred.
+- **Haptics.** In `RideIsland`, when the ridden train's live delay or track changes after the first live value, call `tick("change")`.
 
-- [ ] **Step 1: Write the failing tests** in `apps/web/test/motion-wiring.test.ts`, following the container pattern used by the other tests there: with a fixture-moment render, no island module calls `onMinute` (spy on the kit export); the station board renders each row inside an element carrying a `row-nb-<train>` or `row-sb-<train>` key attribute (`data-carry`, written by the `Row` wrapper for this test and for debugging).
+- [ ] **Step 1: Write the failing tests** in `apps/web/test/motion-wiring.test.ts`: (a) `Row` rendered to a string with key `row-nb-526-18:20` carries `data-carry="row-nb-526-18:20"`; (b) with `onMinute` mocked (`vi.mock("@caltrip/ui", ...)` keeping the real exports), mounting a component that calls `useNow()` subscribes once and unsubscribes on unmount; with an `offsetMs` of 5000 it does not subscribe; with `../lib/mode` mocked to `SCENARIO: true` it does not subscribe. Use `react-dom/client` with `// @vitest-environment jsdom` (add `jsdom` to `apps/web` devDependencies).
 - [ ] **Step 2: Run** `pnpm --filter @caltrip/web test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the decisions above.
-- [ ] **Step 4: Run** `pnpm check`. Expected: PASS. Then `pnpm live:dev` and `pnpm dev`, open a station board against the replaying live service and watch one delay change and one minute change.
-- [ ] **Step 5: Commit** `screens: live values drive nearing-departure, delays, gliding rows`.
+- [ ] **Step 4: Run** `pnpm check && pnpm build`. Expected: PASS, including `honest.mjs`.
+- [ ] **Step 5: Commit** `screens: one clock for minutes, gliding rows, direction, ticks`.
 
 ### Task 10: Between pages
 
@@ -365,12 +367,12 @@ Decisions:
 - Consumes: `data-vt="chip"` and `data-vt="time"` from `DepartureRow` (Task 8).
 - Produces: view-transition names `chip`, `time`, `station` (plus existing `header`, `tabbar`).
 
-- [ ] **Step 1: Write the failing tests:** rendering a Ride page gives exactly one element styled `view-transition-name: chip` and one `time`; a station page exactly one `station`; no page has two elements with the same static name; `Base.astro`'s output contains the inline script once and it is under 400 bytes.
+- [ ] **Step 1: Write the failing tests:** rendering a Ride page gives exactly one element styled `view-transition-name: chip` and one `time`; a station page exactly one `station`; no page has two elements with the same static name; `Base.astro`'s output contains one inline script starting `/*vt*/` and it is under 450 bytes; a jsdom test of that script's text: with a static `chip` on a hero and a click inside a row link holding another `data-vt="chip"`, afterwards only the row's element has the name.
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - `app.css`: two keyframes, `page-depart` (to `opacity 0; translateY(calc(var(--ct-travel-2) * -1))`) and `page-arrive` (from `opacity 0; translateY(var(--ct-travel-2))`). `::view-transition-old(root)` uses `page-depart`, `calc(var(--ct-dur-doors) * .75)`, `--ct-ease-depart`; `::view-transition-new(root)` uses `page-arrive`, `--ct-dur-doors`, `--ct-ease-arrive`. `::view-transition-group(chip)`, `(time)`, `(station)`: `--ct-dur-stop`, `--ct-ease-glide`. The reduced-motion rule (`navigation: none`) stays.
-  - Static names on the destination elements: the Ride page's hero chip and time, the station page's `<h1>`, the Now card's hero chip and time.
-  - Inline script in `Base.astro` (`is:inline`): on a capturing `click`, find the closest `a[href]`, take its closest `[data-vt-scope]` ancestor (or the link itself), and set `style.viewTransitionName = el.dataset.vt` on each `[data-vt]` inside that. Station links in lists carry `data-vt="station"` on the name. In `PlanIsland`, each option `<li>` gets `data-vt-scope`, its train number span `data-vt="chip"` and its departure time span `data-vt="time"`, so "Ride the N" carries both into the Ride page (this is the transfer moment's in-app half).
+  - Static names only on destination elements, written as an inline `style="view-transition-name: chip"` together with `data-vt="chip"`: the Ride page's hero chip and time, the station page's `<h1>` (`station`). Source elements (board rows, the Now hero, Plan options, station links) carry `data-vt` only. Two elements with the same name on one page cancel the whole transition, so the script clears before it names.
+  - Inline script in `Base.astro` (`is:inline`): on a capturing `click`, find the closest `a[href]`, take its closest `[data-vt-scope]` ancestor (or the link itself), and for each `[data-vt]` inside that: clear `style.viewTransitionName` on every other `[data-vt]` element with the same value in the document, then set it on this one. Start the script with the comment `/*vt*/` so the test can find it among `Base.astro`'s other inline scripts. Station links in lists carry `data-vt="station"` on the name. In `PlanIsland`, each option `<li>` gets `data-vt-scope`, its train number span `data-vt="chip"` and its departure time span `data-vt="time"`, so "Ride the N" carries both into the Ride page (this is the transfer moment's in-app half).
 - [ ] **Step 4: Run** `pnpm check`. Expected: PASS. In Chrome, tap a board row into its Ride page and confirm the chip and time travel.
 - [ ] **Step 5: Commit** `screens: pages depart and arrive; chip, time and station carry across`.
 
