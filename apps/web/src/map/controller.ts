@@ -7,7 +7,7 @@ import { chipService, type LngLat, type MapVehicle } from "./model";
 import { labelAnchor, MARKER_RADIUS, placeChips, screenDirection, sidesOf, type Box, type Pt } from "./collision";
 import { distance, headingAround } from "./geo";
 import { curveFn } from "@caltrip/ui";
-import { GLIDE_MS, snapMs } from "./motion";
+import { GLIDE_MS, panMs, snapMs } from "./motion";
 import { buildStyle, LABEL_OFFSET_EM, LAYER, markerColor, palette, type Theme } from "./style";
 import { areaCamera, isPortrait, lineCamera, PORTRAIT_BEARING, type Camera, type Padding, type Tier } from "./tiers";
 import { VehicleAnimator, type DrawnTrain } from "./vehicles";
@@ -274,7 +274,10 @@ export class LiveMapController {
     const home = this.o.corridor.station(this.view.stationId);
     const c = this.map.getCenter();
     if (home && distance([c.lng, c.lat], home.at) > AREA_LEASH_METRES) {
-      this.map.easeTo({ center: home.at, duration: this.reducedMotion ? 0 : snapMs(this.map.getZoom(), this.map.getZoom()), easing: curveFn("arrive") });
+      const from = this.map.project(c);
+      const to = this.map.project(home.at);
+      const duration = this.reducedMotion ? 0 : panMs(Math.hypot(to.x - from.x, to.y - from.y));
+      this.map.easeTo({ center: home.at, duration, easing: curveFn("arrive") });
     }
   }
 

@@ -9,7 +9,7 @@ import * as fx from "@caltrip/data/fixtures";
 import { cubicBezier } from "@caltrip/ui";
 import { areaCamera, isPortrait, lineCamera, parseTierPath, PORTRAIT_BEARING, scaleBar, tierPath } from "./tiers";
 import { VehicleAnimator } from "./vehicles";
-import { snapMs } from "./motion";
+import { panMs, snapMs } from "./motion";
 
 const corridor = createCorridor(mapStations());
 const coords = corridor.line.coords;
@@ -164,6 +164,12 @@ describe("chip placement", () => {
 });
 
 describe("motion", () => {
+  it("lengthens a pan with the pixels it covers", () => {
+    expect(panMs(0)).toBe(180);
+    expect(panMs(400)).toBe(400);
+    expect(panMs(5000)).toBe(640);
+  });
+
   it("lengthens a snap with the zoom distance it covers, in either direction", () => {
     expect(snapMs(9, 14)).toBe(640);
     expect(snapMs(14, 9)).toBe(640);
