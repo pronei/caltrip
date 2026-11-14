@@ -8,7 +8,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": [],
+    "resolveJsonModule": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "src/css-modules.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/css-modules.d.ts", "test/**/*"]
 }

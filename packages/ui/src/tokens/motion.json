@@ -1,0 +1,7 @@
+{
+  "ease": { "arrive": [0, 0, 0.2, 1], "depart": [0.4, 0, 1, 0.6], "glide": [0.3, 0, 0.2, 1], "roll": [0.4, 0, 0.2, 1] },
+  "dur": { "roll": 180, "doors": 220, "stop": 320, "run": 600, "signal": 1600 },
+  "travel": [2, 8, 16, 24],
+  "brake": { "min": 180, "base": 120, "k": 14, "max": 640 },
+  "departRatio": 0.75
+}
