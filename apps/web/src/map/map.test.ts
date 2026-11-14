@@ -9,6 +9,7 @@ import * as fx from "@caltrip/data/fixtures";
 import { cubicBezier } from "@caltrip/ui";
 import { areaCamera, isPortrait, lineCamera, parseTierPath, PORTRAIT_BEARING, scaleBar, tierPath } from "./tiers";
 import { VehicleAnimator } from "./vehicles";
+import { snapMs } from "./motion";
 
 const corridor = createCorridor(mapStations());
 const coords = corridor.line.coords;
@@ -163,6 +164,13 @@ describe("chip placement", () => {
 });
 
 describe("motion", () => {
+  it("lengthens a snap with the zoom distance it covers, in either direction", () => {
+    expect(snapMs(9, 14)).toBe(640);
+    expect(snapMs(14, 9)).toBe(640);
+    expect(snapMs(14, 15.25)).toBe(320);
+    expect(snapMs(14, 14)).toBe(220);
+  });
+
   it("solves cubic-bezier like the browser", () => {
     const ease = cubicBezier(0.25, 0.1, 0.25, 1);
     expect(ease(0)).toBe(0);
