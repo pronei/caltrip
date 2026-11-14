@@ -1,0 +1,49 @@
+// move(): a retargeting wrapper round the Web Animations API. An element that is already moving
+// continues from where it is instead of jumping. tick(): optional haptics. Safe to import on the
+// server: nothing here touches window, document or navigator until called.
+import motion from "../../tokens/motion.json";
+import { brake } from "./brake";
+import { easing, reducedMotion, type Curve } from "./values";
+
+export type MoveOptions = { from?: Keyframe; curve?: Curve; ms?: number; px?: number };
+
+const running = new WeakMap<HTMLElement, Animation>();
+
+const keysOf = (to: Keyframe) =>
+  Object.keys(to).filter((k) => k !== "offset" && k !== "easing" && k !== "composite");
+
+function duration({ curve = "arrive", ms, px }: MoveOptions): number {
+  if (ms !== undefined) return ms;
+  const d = brake(px ?? 0);
+  return curve === "depart" ? Math.round(d * motion.departRatio) : d;
+}
+
+/** Animates el to `to`. If el is already moving, continues from where it is. Returns null when nothing animates. */
+export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Animation | null {
+  const previous = running.get(el);
+  let start: Keyframe = opts.from ?? {};
+  if (previous || !opts.from) {
+    const cs = getComputedStyle(el) as unknown as Record<string, string>;
+    start = {};
+    for (const k of keysOf(to)) (start as Record<string, unknown>)[k] = cs[k];
+  }
+  if (previous) {
+    previous.cancel();
+    running.delete(el);
+  }
+  Object.assign(el.style, to);
+  if (reducedMotion() || typeof el.animate !== "function") return null;
+  const a = el.animate([start, to], { duration: duration(opts), easing: easing(opts.curve ?? "arrive") });
+  running.set(el, a);
+  a.onfinish = () => {
+    if (running.get(el) === a) running.delete(el);
+  };
+  return a;
+}
+
+/** A short vibration for a landing or a change. Off under reduced motion, before any user gesture, or where unsupported. */
+export function tick(kind: "land" | "change"): void {
+  if (reducedMotion() || typeof navigator === "undefined") return;
+  if (typeof navigator.vibrate !== "function" || !navigator.userActivation?.hasBeenActive) return;
+  navigator.vibrate(kind === "land" ? 10 : [10, 40, 10]);
+}
