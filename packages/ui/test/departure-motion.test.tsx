@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, createElement, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,23 +117,33 @@ describe("DepartureRow departing", () => {
     render(DepartureRow, row({ departed: true, direction }));
   };
 
+  // The slide's inputs (--ct-from-x/-y) come from DepartureRow.module.css by data-dir; jsdom applies no module CSS,
+  // so the row's attribute and the rules it selects are checked separately.
+  const moduleCss = readFileSync(resolve(process.cwd(), "src/components/DepartureRow/DepartureRow.module.css"), "utf8");
+  const from = (selector: string) => {
+    // Every rule whose selector is exactly this one, in source order.
+    const body = [...moduleCss.matchAll(/(?:^|\n)([^{}\n]+?)\s*\{([^}]*)\}/g)].filter((m) => m[1].trim() === selector).map((m) => m[2]).join(";");
+    return { x: /--ct-from-x:\s*([^;]+);/.exec(body)?.[1].trim(), y: /--ct-from-y:\s*([^;]+);/.exec(body)?.[1].trim() };
+  };
+
   it("slides the Departed word in along the direction", () => {
     depart("sb");
     expect(trailing().textContent).toBe("Departed");
     expect(trailing().classList.contains("ct-arrive")).toBe(true);
-    expect((trailing() as HTMLElement).style.getPropertyValue("--ct-from-x")).toBe("-8px");
-    expect((trailing() as HTMLElement).style.getPropertyValue("--ct-from-y")).toBe("0");
+    expect((trailing() as HTMLElement).dataset.dir).toBe("sb");
+    expect(from('.trailing[data-dir="sb"]')).toEqual({ x: "calc(-1 * var(--ct-travel-2))", y: "0px" });
   });
 
   it("goes the other way northbound", () => {
     depart("nb");
-    expect((trailing() as HTMLElement).style.getPropertyValue("--ct-from-x")).toBe("8px");
+    expect((trailing() as HTMLElement).dataset.dir).toBe("nb");
+    expect(from('.trailing[data-dir="nb"]')).toEqual({ x: "var(--ct-travel-2)", y: "0px" });
   });
 
   it("rises from below without a direction", () => {
     depart();
-    expect((trailing() as HTMLElement).style.getPropertyValue("--ct-from-x")).toBe("0");
-    expect((trailing() as HTMLElement).style.getPropertyValue("--ct-from-y")).toBe("8px");
+    expect((trailing() as HTMLElement).dataset.dir).toBeUndefined();
+    expect(from(".trailing")).toEqual({ x: "0px", y: "var(--ct-travel-2)" });
   });
 
   it("does not animate a row rendered already departed", () => {

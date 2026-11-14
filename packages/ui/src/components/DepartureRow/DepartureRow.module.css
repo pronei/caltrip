@@ -11,8 +11,12 @@
 .line2 time { font-size: 13px; line-height: 18px; }
 .trackSoon { display: inline-flex; align-items: center; padding: 0 5px; border: 1px dashed var(--ct-border); border-radius: var(--ct-radius-badge); font-family: var(--ct-font-mono); font-size: 11px; line-height: 16px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
 .figure { display: inline-block; font-variant-numeric: tabular-nums; }
-.time { display: inline-flex; }
+.line1 > [data-vt="time"] { display: inline-flex; }
 .trailing { display: inline-block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
+/* Where "Departed" slides in from (ct-arrive's inputs): along the line with a direction, from below without. */
+.trailing { --ct-from-x: 0px; --ct-from-y: var(--ct-travel-2); }
+.trailing[data-dir="sb"] { --ct-from-x: calc(-1 * var(--ct-travel-2)); --ct-from-y: 0px; }
+.trailing[data-dir="nb"] { --ct-from-x: var(--ct-travel-2); --ct-from-y: 0px; }
 
 .boarding { background: color-mix(in srgb, var(--ct-signal) 10%, var(--ct-surface)); }
 .boarding .main, .boarding .trailing { font-weight: 800; }

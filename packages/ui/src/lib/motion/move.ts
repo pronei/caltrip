@@ -9,9 +9,6 @@ export type MoveOptions = { from?: Keyframe; curve?: Curve; ms?: number; px?: nu
 
 const running = new WeakMap<HTMLElement, Animation>();
 
-const keysOf = (to: Keyframe) =>
-  Object.keys(to).filter((k) => k !== "offset" && k !== "easing" && k !== "composite");
-
 function duration({ curve = "arrive", ms, px }: MoveOptions): number {
   if (ms !== undefined) return ms;
   const d = brake(px ?? 0);
@@ -27,7 +24,8 @@ export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Ani
   if (previous || !opts.from) {
     const cs = getComputedStyle(el) as unknown as Record<string, string>;
     start = {};
-    for (const k of keysOf(to)) (start as Record<string, unknown>)[k] = cs[k];
+    // Callers pass style properties only (no offset, easing or composite).
+    for (const k in to) (start as Record<string, unknown>)[k] = cs[k];
   }
   if (previous) {
     previous.cancel();
@@ -40,10 +38,8 @@ export function move(el: HTMLElement, to: Keyframe, opts: MoveOptions = {}): Ani
   const forget = () => {
     if (running.get(el) === a) running.delete(el);
   };
-  if (typeof a.addEventListener === "function") {
-    a.addEventListener("finish", forget);
-    a.addEventListener("cancel", forget);
-  } else a.onfinish = forget;
+  a.addEventListener("finish", forget);
+  a.addEventListener("cancel", forget);
   return a;
 }
 

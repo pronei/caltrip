@@ -1,4 +1,3 @@
-import { cx } from "../../lib/format";
 import type { Service } from "../ServiceBadge/ServiceBadge";
 import s from "./TrainChip.module.css";
 
@@ -21,7 +20,7 @@ export function TrainChip({ number, service, departed = false, size = "md", sign
   const cls = [s.root, s[size], departed ? s.departed : s[service], className].filter(Boolean).join(" ");
   return (
     <span className={cls}>
-      {signal && !departed ? <span className={cx(s.ring, "ct-signal")} aria-hidden="true" /> : null}
+      {signal && !departed ? <span className={`${s.ring} ct-signal`} aria-hidden="true" /> : null}
       <span className="ct-sr">{NAME[service]}{departed ? ", departed," : ""} train </span>
       {number}
     </span>

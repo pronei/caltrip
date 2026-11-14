@@ -1,6 +1,6 @@
 // React hooks over the motion runtime. React 18 and 19 compatible: callers attach the returned
 // ref with ref={...}. Layout effects fall back to useEffect on the server to avoid its warning.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { carry } from "./carry";
 import { move } from "./move";
 import { DUR, TRAVEL, reducedMotion } from "./values";
@@ -14,6 +14,14 @@ export function useCarry<T extends HTMLElement>(key: string): RefObject<T | null
     if (ref.current) carry(ref.current, key);
   });
   return ref;
+}
+
+/**
+ * A list item that glides to its new place when the list around it changes: an `<li>` with useCarry and
+ * `data-carry={carryKey}`. It lives beside useCarry so a page's lists cost no module of their own.
+ */
+export function CarryItem({ carryKey, children }: { carryKey: string; children?: ReactNode }) {
+  return createElement("li", { ref: useCarry<HTMLLIElement>(carryKey), "data-carry": carryKey }, children);
 }
 
 /** Keeps a closing surface mounted while it Departs. Call done() from onAnimationEnd. */

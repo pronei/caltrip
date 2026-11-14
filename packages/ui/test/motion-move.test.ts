@@ -6,6 +6,9 @@ type FakeAnim = {
   finished: Promise<unknown>;
   onfinish: null | (() => void);
   playState?: string;
+  addEventListener: (type: string, f: () => void) => void;
+  /** Fires the listeners added for `type`, as the browser would. */
+  emit: (type: string) => void;
 };
 
 const proto = HTMLElement.prototype as unknown as { animate?: unknown };
@@ -28,7 +31,14 @@ beforeEach(() => {
   reduced = false;
   computed = { transform: "matrix(1, 0, 0, 1, 0, 3)" };
   animate = vi.fn(() => {
-    const a: FakeAnim = { cancel: vi.fn(), finished: Promise.resolve(), onfinish: null };
+    const listeners: Array<[string, () => void]> = [];
+    const a: FakeAnim = {
+      cancel: vi.fn(),
+      finished: Promise.resolve(),
+      onfinish: null,
+      addEventListener: (type, f) => void listeners.push([type, f]),
+      emit: (type) => listeners.forEach(([t, f]) => t === type && f()),
+    };
     anims.push(a);
     return a;
   });
@@ -92,7 +102,7 @@ describe("move", () => {
   it("forgets a finished animation, so the next move uses its own `from`", () => {
     const e = el();
     move(e, { transform: "none" }, { from: { transform: "translateY(8px)" } });
-    anims[0].onfinish?.();
+    anims[0].emit("finish");
     move(e, { transform: "none" }, { from: { transform: "translateY(2px)" } });
     expect(anims[0].cancel).not.toHaveBeenCalled();
     expect(animate.mock.calls[1][0][0]).toEqual({ transform: "translateY(2px)" });

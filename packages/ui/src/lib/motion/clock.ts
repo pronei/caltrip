@@ -1,10 +1,12 @@
-import { reducedMotion } from "./values";
-
 const MINUTE = 60_000;
+
+// values.ts's reducedMotion(), restated: importing it would tie every page that reads the clock to the
+// motion values chunk. Read at call time; false where there is no matchMedia.
+const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Phase-locks every running CSS animation under root (pseudo-elements included) to the document timeline. */
 export function beat(root: Element): void {
-  if (reducedMotion() || typeof root.getAnimations !== "function") return;
+  if (reduced() || typeof root.getAnimations !== "function") return;
   for (const animation of root.getAnimations({ subtree: true })) {
     try {
       animation.startTime = 0;
@@ -14,59 +16,53 @@ export function beat(root: Element): void {
   }
 }
 
-type Subscription = { fn: () => void };
-
-const subscriptions = new Set<Subscription>();
+// Each subscription is its own wrapper function, so subscribing the same fn twice gives two subscriptions.
+const subscriptions = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let lastMinute = 0;
 
 const minuteNow = () => Math.floor(Date.now() / MINUTE);
 
-function arm(): void {
-  timer = setTimeout(() => {
-    fire();
-    // A callback may have removed the last subscriber; do not leave a timer behind.
-    if (subscriptions.size > 0) arm();
-  }, MINUTE - (Date.now() % MINUTE));
+/** One pending timer for the next boundary while anyone listens; none otherwise. */
+function rearm(): void {
+  clearTimeout(timer);
+  // A callback may have removed the last subscriber; do not leave a timer behind.
+  if (subscriptions.size) timer = setTimeout(fireAndRearm, MINUTE - (Date.now() % MINUTE));
 }
 
-function fire(): void {
+function fireAndRearm(): void {
   const minute = minuteNow();
-  if (minute === lastMinute) return;
-  lastMinute = minute;
-  for (const subscription of [...subscriptions]) {
-    // Skip anyone who unsubscribed earlier in this same pass.
-    if (!subscriptions.has(subscription)) continue;
-    try {
-      subscription.fn();
-    } catch {
-      // A throwing subscriber must not starve the others or the re-arm.
+  if (minute !== lastMinute) {
+    lastMinute = minute;
+    for (const subscription of [...subscriptions]) {
+      // Skip anyone who unsubscribed earlier in this same pass.
+      if (!subscriptions.has(subscription)) continue;
+      try {
+        subscription();
+      } catch {
+        // A throwing subscriber must not starve the others or the re-arm.
+      }
     }
   }
+  rearm();
 }
 
-function onVisibility(): void {
-  if (document.visibilityState !== "visible") return;
-  // Timers are throttled while hidden; catch up once, then realign to the boundary.
-  clearTimeout(timer);
-  fire();
-  if (subscriptions.size > 0) arm();
-}
+// Timers are throttled while hidden; on return, catch up once, then realign to the boundary.
+const onVisibility = () => document.visibilityState === "visible" && fireAndRearm();
 
 /** Calls fn at each wall-clock minute boundary from one shared timer. Returns unsubscribe. */
 export function onMinute(fn: () => void): () => void {
   if (typeof document === "undefined") return () => {};
-  const subscription: Subscription = { fn };
-  if (subscriptions.size === 0) {
+  const subscription = () => fn();
+  if (!subscriptions.size) {
     lastMinute = minuteNow();
     document.addEventListener("visibilitychange", onVisibility);
-    arm();
   }
   subscriptions.add(subscription);
+  rearm();
   return () => {
-    if (!subscriptions.delete(subscription) || subscriptions.size > 0) return;
+    if (!subscriptions.delete(subscription) || subscriptions.size) return;
     clearTimeout(timer);
-    timer = undefined;
     document.removeEventListener("visibilitychange", onVisibility);
   };
 }

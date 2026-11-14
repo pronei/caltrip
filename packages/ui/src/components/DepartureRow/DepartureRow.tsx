@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { cx } from "../../lib/format";
 import { beat, useRoll } from "../../lib/motion";
 import { ServiceBadge, type Service } from "../ServiceBadge/ServiceBadge";
@@ -61,7 +61,6 @@ export function DepartureRow(props: DepartureRowProps) {
     setSeenDeparted(departed);
     setJustDeparted(departed);
   }
-  const departStyle = justDeparted ? ({ "--ct-from-x": direction === "sb" ? "-8px" : direction === "nb" ? "8px" : "0", "--ct-from-y": direction ? "0" : "8px" } as CSSProperties) : undefined;
   const content = (
     <>
       <span className={s.lead} data-vt="chip">
@@ -76,7 +75,7 @@ export function DepartureRow(props: DepartureRowProps) {
       </span>
       <span className={s.main}>
         <span className={s.line1}>
-          <span className={s.time} data-vt="time"><TimeDisplay time={departs} muted={departed} /></span>
+          <span data-vt="time"><TimeDisplay time={departs} muted={departed} /></span>
           {!departed ? <DelayTag minutes={delayMinutes} /> : null}
           {!departed ? <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} /> : null}
           {!departed && trackSoon && (track === undefined || track === "") ? <span className={s.trackSoon}>track soon</span> : null}
@@ -87,13 +86,11 @@ export function DepartureRow(props: DepartureRowProps) {
           <span className={s.line2}>to {destination}</span>
         ) : null}
       </span>
-      {trailing ? <span className={cx(s.trailing, justDeparted && "ct-arrive")} style={departStyle}>{trailing}</span> : null}
+      {trailing ? <span className={cx(s.trailing, justDeparted && "ct-arrive")} data-dir={direction}>{trailing}</span> : null}
     </>
   );
   const cls = cx(s.root, boarding && !departed && s.boarding, departed && s.departed, href && s.link, className);
-  return href ? (
-    <a ref={rootRef as Ref<HTMLAnchorElement>} href={href} className={cls} data-phase={phase}>{content}</a>
-  ) : (
-    <div ref={rootRef as Ref<HTMLDivElement>} className={cls} data-phase={phase}>{content}</div>
-  );
+  // One element either way: a link when there is somewhere to go (a div ignores the undefined href).
+  const Root = (href ? "a" : "div") as "a";
+  return <Root ref={rootRef as Ref<HTMLAnchorElement>} href={href} className={cls} data-phase={phase}>{content}</Root>;
 }
