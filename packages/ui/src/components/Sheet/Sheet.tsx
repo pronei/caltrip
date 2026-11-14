@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
+import { tick, usePresence } from "../../lib/motion";
 import s from "./Sheet.module.css";
 
 export type SheetHeight = "peek" | "half" | "full";
@@ -43,6 +44,10 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const modal = !persistent && height === "full" && side === "bottom";
   const body = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  const presence = usePresence(open);
+  // The live map's sheet is never closed, so it never departs.
+  const leaving = presence.leaving && !persistent;
+  const present = open || leaving;
 
   // When the content overflows, the body joins the tab order so keyboard users can scroll it.
   useEffect(() => {
@@ -60,6 +65,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   useEffect(() => {
     if (persistent) return;
     const opening = open && (!wasOpen.current || (modal && returnTo.current === null));
+    if (open && !wasOpen.current) tick("land");
     if (opening) {
       returnTo.current = document.activeElement as HTMLElement | null;
       const first = ref.current?.querySelector<HTMLElement>(FOCUSABLE);
@@ -71,6 +77,11 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
     }
     wasOpen.current = open;
   }, [open, modal, persistent]);
+
+  // A leaving sheet takes no taps or focus. Set imperatively: React 18 and 19 treat the `inert` prop differently.
+  useEffect(() => {
+    ref.current?.toggleAttribute("inert", leaving);
+  }, [leaving, present]);
 
   useEffect(() => {
     if (!open || persistent) return;
@@ -90,7 +101,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
     return () => document.removeEventListener("keydown", onKey);
   }, [open, modal, persistent, onClose]);
 
-  if (!open) return null;
+  if (!present) return null;
   const bottom = side !== "right";
   const expanded = height !== "peek";
   return (
@@ -101,7 +112,8 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : label}
       tabIndex={persistent ? undefined : -1}
-      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", "ct-arrive", className)}
+      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", leaving ? "ct-depart" : "ct-arrive", className)}
+      onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) presence.done(); }}
     >
       {bottom && onHeightChange ? (
         <button
@@ -109,7 +121,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
           className={s.handleButton}
           aria-expanded={expanded}
           aria-label={expanded ? "Show less of the sheet" : "Show more of the sheet"}
-          onClick={() => onHeightChange(expanded ? "peek" : "half")}
+          onClick={() => { tick("land"); onHeightChange(expanded ? "peek" : "half"); }}
         >
           <span className={s.handle} aria-hidden="true" />
         </button>

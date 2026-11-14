@@ -1,0 +1,217 @@
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// jsdom has no AnimationEvent, so React would listen for the prefixed webkitAnimationEnd; give it the real name.
+vi.hoisted(() => { (globalThis as unknown as Record<string, unknown>).AnimationEvent = class extends Event {}; });
+
+vi.mock("../src/lib/motion/move", async (orig) => ({ ...(await orig<object>()), tick: vi.fn() }));
+
+import { tick } from "../src/lib/motion/move";
+import { ConnectionCard, Dialog, Sheet, StopsDisclosure, Toast } from "../src";
+
+(globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+const g = globalThis as unknown as Record<string, unknown>;
+let reduced: boolean;
+let origMatchMedia: unknown;
+let host: HTMLElement;
+let root: Root;
+const render = (el: ReturnType<typeof createElement>) => act(() => root.render(el));
+const end = (el: Element) => act(() => { el.dispatchEvent(new Event("animationend", { bubbles: true })); });
+
+beforeEach(() => {
+  reduced = false;
+  origMatchMedia = g.matchMedia;
+  g.matchMedia = (q: string) => ({ matches: reduced && q.includes("reduce") });
+  vi.mocked(tick).mockClear();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  g.matchMedia = origMatchMedia;
+});
+
+describe("Sheet", () => {
+  const sheet = (open: boolean, extra: object = {}) => createElement(Sheet, { open, onClose: () => {}, title: "Palo Alto", ...extra }, createElement("button", null, "inside"));
+
+  it("stays with ct-depart and inert after closing, and goes on animationend", () => {
+    render(sheet(true));
+    expect(host.querySelector("section")!.classList.contains("ct-arrive")).toBe(true);
+    render(sheet(false));
+    const el = host.querySelector("section")!;
+    expect(el.classList.contains("ct-depart")).toBe(true);
+    expect(el.classList.contains("ct-arrive")).toBe(false);
+    expect(el.hasAttribute("inert")).toBe(true);
+    end(el);
+    expect(host.querySelector("section")).toBeNull();
+  });
+
+  it("ignores animationend that bubbles from a child", () => {
+    render(sheet(true));
+    render(sheet(false));
+    end(host.querySelector("button")!);
+    expect(host.querySelector("section")).not.toBeNull();
+  });
+
+  it("returns focus when open becomes false, not when the animation ends", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    render(sheet(false));
+    render(sheet(true));
+    expect(document.activeElement).not.toBe(opener);
+    render(sheet(false));
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("a leaving sheet does not react to Escape", () => {
+    const onClose = vi.fn();
+    render(sheet(true, { onClose }));
+    render(sheet(false, { onClose }));
+    host.querySelector("section")!.focus();
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("reopening while leaving drops ct-depart and inert", () => {
+    render(sheet(true));
+    render(sheet(false));
+    render(sheet(true));
+    const el = host.querySelector("section")!;
+    expect(el.classList.contains("ct-depart")).toBe(false);
+    expect(el.hasAttribute("inert")).toBe(false);
+  });
+
+  it("persistent never gets ct-depart", () => {
+    render(sheet(true, { persistent: true }));
+    render(sheet(false, { persistent: true }));
+    expect(host.querySelector(".ct-depart")).toBeNull();
+    expect(host.querySelector("section")).toBeNull();
+  });
+
+  it("under reduced motion it is removed in the same commit", () => {
+    reduced = true;
+    render(sheet(true));
+    render(sheet(false));
+    expect(host.querySelector("section")).toBeNull();
+  });
+
+  it("ticks when it opens and when the handle is pressed, not on first render", () => {
+    render(sheet(false, { onHeightChange: () => {} }));
+    render(sheet(true, { onHeightChange: () => {} }));
+    expect(tick).toHaveBeenCalledTimes(1);
+    expect(tick).toHaveBeenLastCalledWith("land");
+    act(() => { host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    expect(tick).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not tick on first render", () => {
+    render(sheet(true));
+    expect(tick).not.toHaveBeenCalled();
+  });
+});
+
+describe("Toast", () => {
+  const toast = (t: { message: string } | null) => createElement(Toast, { toast: t, onDismiss: () => {} });
+
+  it("keeps the last message with ct-depart until animationend", () => {
+    render(toast({ message: "Reminder set" }));
+    render(toast(null));
+    const el = host.querySelector(".ct-depart")!;
+    expect(el).not.toBeNull();
+    expect(el.textContent).toContain("Reminder set");
+    expect(host.querySelector("[role=status]")).not.toBeNull();
+    end(el);
+    expect(host.querySelector(".ct-depart")).toBeNull();
+    expect(host.textContent).not.toContain("Reminder set");
+    expect(host.querySelector("[role=status]")).not.toBeNull();
+  });
+
+  it("a new toast arriving while leaving replaces it at once", () => {
+    render(toast({ message: "One" }));
+    render(toast(null));
+    render(toast({ message: "Two" }));
+    expect(host.querySelector(".ct-depart")).toBeNull();
+    expect(host.textContent).toContain("Two");
+    expect(host.textContent).not.toContain("One");
+  });
+});
+
+describe("Dialog", () => {
+  let showModal: ReturnType<typeof vi.fn>;
+  let close: ReturnType<typeof vi.fn>;
+  let origShow: unknown, origClose: unknown;
+  const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+  beforeEach(() => {
+    origShow = proto.showModal;
+    origClose = proto.close;
+    // jsdom's <dialog> support is partial: stub both so open state and the close event are exercised.
+    showModal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute("open", ""); });
+    close = vi.fn(function (this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); });
+    proto.showModal = showModal;
+    proto.close = close;
+  });
+  afterEach(() => { proto.showModal = origShow; proto.close = origClose; });
+
+  const dialog = (open: boolean, onClose = () => {}) => createElement(Dialog, { open, title: "Cancel trip?", onClose });
+
+  it("adds ct-depart and closes only after animationend", () => {
+    const onClose = vi.fn();
+    render(dialog(true, onClose));
+    expect(showModal).toHaveBeenCalledTimes(1);
+    render(dialog(false, onClose));
+    const d = host.querySelector("dialog")!;
+    expect(d.classList.contains("ct-depart")).toBe(true);
+    expect(d.classList.contains("ct-arrive")).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    end(d);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(d.classList.contains("ct-depart")).toBe(false);
+  });
+
+  it("Escape (the native close) calls onClose once", () => {
+    const onClose = vi.fn();
+    render(dialog(true, onClose));
+    const d = host.querySelector("dialog")!;
+    act(() => { d.removeAttribute("open"); d.dispatchEvent(new Event("close")); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("under reduced motion it closes at once", () => {
+    reduced = true;
+    render(dialog(true));
+    render(dialog(false));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("disclosures", () => {
+  it("ConnectionCard's panel stays with ct-depart until animationend", () => {
+    const card = (open: boolean) => createElement(ConnectionCard, { agency: "VTA", name: "Light Rail", summary: "Every 15 min", open, onToggle: () => {} });
+    render(card(true));
+    const panel = host.querySelector<HTMLElement>("[id]:not(button)")!;
+    expect(panel.hidden).toBe(false);
+    render(card(false));
+    expect(panel.hidden).toBe(false);
+    expect(panel.classList.contains("ct-depart")).toBe(true);
+    end(panel);
+    expect(panel.hidden).toBe(true);
+    expect(panel.classList.contains("ct-depart")).toBe(false);
+  });
+
+  it("StopsDisclosure's list stays with ct-depart until animationend", () => {
+    render(createElement(StopsDisclosure, { durationMinutes: 39, stops: [{ name: "Palo Alto", time: "18:59", isYours: true }], defaultOpen: true }));
+    const list = host.querySelector("ol")!;
+    act(() => { host.querySelector<HTMLButtonElement>("button")!.click(); });
+    expect(list.hidden).toBe(false);
+    expect(list.classList.contains("ct-depart")).toBe(true);
+    end(list);
+    expect(list.hidden).toBe(true);
+  });
+});

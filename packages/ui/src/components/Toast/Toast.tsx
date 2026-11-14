@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon/Icon";
 import { cx } from "../../lib/format";
+import { usePresence } from "../../lib/motion";
 import s from "./Toast.module.css";
 
 export type ToastMessage = {
@@ -27,6 +28,11 @@ export function Toast({ toast, onDismiss, durationMs = 6000, position = "fixed",
   const [paused, setPaused] = useState(false);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  const presence = usePresence(toast !== null);
+  // While leaving, keep drawing the last message there was.
+  const last = useRef(toast);
+  if (toast) last.current = toast;
+  const shown = toast ?? (presence.leaving ? last.current : null);
 
   useEffect(() => {
     if (!toast || paused) return;
@@ -37,19 +43,20 @@ export function Toast({ toast, onDismiss, durationMs = 6000, position = "fixed",
   // The status region is always in the DOM so screen readers announce each new message.
   return (
     <div className={cx(s.region, s[position], className)} role="status">
-      {toast ? (
+      {shown ? (
         <div
-          key={toast.message}
-          className={cx(s.toast, "ct-motion", "ct-arrive")}
+          key={shown.message}
+          className={cx(s.toast, "ct-motion", toast ? "ct-arrive" : "ct-depart")}
+          onAnimationEnd={(e) => { if (!toast && e.target === e.currentTarget) presence.done(); }}
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
         >
-          {toast.icon ? <Icon name={toast.icon} size={20} className={s.icon} /> : null}
-          <span className={s.message}>{toast.message}</span>
-          {toast.action ? (
-            <button type="button" className={s.action} onClick={() => { toast.action!.onClick(); onDismiss(); }}>{toast.action.label}</button>
+          {shown.icon ? <Icon name={shown.icon} size={20} className={s.icon} /> : null}
+          <span className={s.message}>{shown.message}</span>
+          {shown.action ? (
+            <button type="button" className={s.action} onClick={() => { shown.action!.onClick(); onDismiss(); }}>{shown.action.label}</button>
           ) : null}
           <button type="button" className={s.dismiss} aria-label="Dismiss" onClick={onDismiss}>
             <Icon name="close" size={20} />

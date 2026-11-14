@@ -10,7 +10,7 @@
     return h(React.Fragment, null,
       h(Toast, { toast: a, onDismiss: () => setA(null), position: "static", durationMs: 600000 }),
       h(Toast, { toast: b, onDismiss: () => setB(null), position: "static", durationMs: 600000 }),
-      h("div", null, h(Button, { variant: "secondary", size: "sm", onClick: () => setB({ message: "Trip saved", icon: "check" }) }, "Show a toast"))
+      h("div", null, h(Button, { variant: "secondary", size: "sm", onClick: () => setB({ message: "Trip saved", icon: "check" }) }, "Show a toast"), h(Button, { variant: "secondary", size: "sm", onClick: () => setB(null) }, "Dismiss it"))
     );
   }
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));

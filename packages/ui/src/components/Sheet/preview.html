@@ -8,7 +8,7 @@
   function Frame({ height, side, title, children }) {
     const [open, setOpen] = useState(true);
     return h("div", { style: frame },
-      h("div", { style: { padding: 12 } }, h(Button, { variant: "secondary", size: "sm", onClick: () => setOpen(true) }, `Open ${side === "right" ? "side panel" : height + " sheet"}`)),
+      h("div", { style: { padding: 12 } }, h(Button, { variant: "secondary", size: "sm", onClick: () => setOpen((o) => !o) }, `${open ? "Close" : "Open"} ${side === "right" ? "side panel" : height + " sheet"}`)),
       h(Sheet, { open, onClose: () => setOpen(false), height, side, title, position: "absolute" }, children)
     );
   }
