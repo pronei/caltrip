@@ -19,6 +19,7 @@ export function useCarry<T extends HTMLElement>(key: string): RefObject<T | null
 /**
  * A list item that glides to its new place when the list around it changes: an `<li>` with useCarry and
  * `data-carry={carryKey}`. It lives beside useCarry so a page's lists cost no module of their own.
+ * Give the list `position: relative`, so offsets are measured inside it and a change above it is not a move.
  */
 export function CarryItem({ carryKey, children }: { carryKey: string; children?: ReactNode }) {
   return createElement("li", { ref: useCarry<HTMLLIElement>(carryKey), "data-carry": carryKey }, children);

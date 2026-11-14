@@ -76,13 +76,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const options = r?.options ?? [];
   const shown = fastest ? options.filter((o) => o.service !== "local") : options;
   // The filter hides rows in CSS (:has(input:checked)), so no commit moves them: the remaining rows glide by hand.
-  // The box has already changed when this runs, so it is set back for a moment to read where the rows were.
+  // The box has already changed when this runs, so it is set back for a moment to read (quietly) where the rows were.
   const filter = (on: boolean) => {
     const box = list.current?.parentElement?.querySelector<HTMLInputElement>('input[name="fastest"]');
-    const mark = () => list.current?.querySelectorAll<HTMLElement>(":scope > li").forEach((li, i) => carry(li, `opt-${options[i]!.train}-${options[i]!.dep}`));
-    if (box) { box.checked = !on; mark(); box.checked = on; }
+    const mark = (quiet?: boolean) => list.current?.querySelectorAll<HTMLElement>(":scope > li").forEach((li, i) => carry(li, `opt-${options[i]!.train}-${options[i]!.dep}`, quiet));
+    if (box) { box.checked = !on; mark(true); box.checked = on; }
     setFastest(on);
-    requestAnimationFrame(mark);
+    requestAnimationFrame(() => mark());
     tick("land");
   };
   const ride = (o: PlanOption) => o.dep - mins(o.departs) + mins(o.arrives);

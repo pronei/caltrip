@@ -31,13 +31,16 @@ function translation(el: HTMLElement): { x: number; y: number } {
  * Records where el is under `key`. If `key` was last seen somewhere else on the page, glides el
  * from there. The same element under its key is measured by layout offsets (offsetLeft/offsetTop
  * against the same offsetParent), so scroll and its own transform in flight never read as a move.
- * A different element under the key (or a new offsetParent) is measured by document position,
- * which assumes no nested-container scroll happened since the key was last seen.
+ * Give the list `position: relative` so the offsets are measured inside it: then a change above
+ * the list is not a move either. A different element under the key (or a new offsetParent) is
+ * measured by document position, which assumes no nested-container scroll happened since.
+ * A hidden element (zero size) is forgotten, so it does not glide from a stale place when it
+ * comes back. `quiet` records the place and returns null without starting or cancelling anything.
  */
-export function carry(el: HTMLElement, key: string): Animation | null {
+export function carry(el: HTMLElement, key: string, quiet?: boolean): Animation | null {
   const r = el.getBoundingClientRect();
-  // A hidden element has no place; recording it would poison the key.
-  if (r.width === 0 && r.height === 0) return null;
+  // A hidden element has no place: forget the key rather than keep a stale one.
+  if (r.width === 0 && r.height === 0) return void seen.delete(key), null;
   const t = translation(el);
   const now: Seen = {
     el: new WeakRef(el),
@@ -49,7 +52,7 @@ export function carry(el: HTMLElement, key: string): Animation | null {
   };
   const was = seen.get(key);
   seen.set(key, now);
-  if (!was) return null;
+  if (!was || quiet) return null;
 
   const same = was.el.deref() === el && was.parent === now.parent;
   const dx = same ? was.ox - now.ox : was.x - now.x;

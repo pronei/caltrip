@@ -135,17 +135,6 @@ describe("carry", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it("records nothing for a zero-size rect", () => {
-    const k = key("hidden");
-    const e = el();
-    place(e, 0, 100);
-    carry(e, k);
-    place(e, 0, 400, 0, 0);
-    expect(carry(e, k)).toBeNull();
-    place(e, 0, 130);
-    carry(e, k);
-    expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -30px)" });
-  });
 
 
   const flying = (k: string) => {
@@ -157,6 +146,47 @@ describe("carry", () => {
     return e;
   };
   const midFlight = { transform: "matrix(1, 0, 0, 1, 0, -120)" };
+
+  it("forgets an element that is hidden, so it does not glide from a stale place when it comes back", () => {
+    const k = key("hidden");
+    const e = el();
+    place(e, 0, 100);
+    carry(e, k);
+    place(e, 0, 400, 0, 0);
+    expect(carry(e, k)).toBeNull();
+    place(e, 0, 400);
+    expect(carry(e, k)).toBeNull();
+    expect(animate).not.toHaveBeenCalled();
+    place(e, 0, 430);
+    expect(carry(e, k)).not.toBeNull();
+    expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, -30px)" });
+  });
+
+  it("quiet records the new place without starting or cancelling anything", () => {
+    const k = key("quiet");
+    const e = flying(k);
+    expect(animate).toHaveBeenCalledTimes(1);
+    place(e, 0, 500);
+    expect(carry(e, k, true)).toBeNull();
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(anims[0].cancel).not.toHaveBeenCalled();
+    // The quiet call took the new place as the record: nothing has moved since.
+    expect(carry(e, k)).toBeNull();
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
+
+  it("a height change above a positioned list is not a move", () => {
+    const k = key("outside");
+    const list = document.createElement("ul");
+    const e = el();
+    offsets(e, 0, 40, list);
+    rectOnly(e, 0, 240);
+    carry(e, k);
+    // A banner above the list grew by 60px: the row's rect moved, its offsets inside the list did not.
+    rectOnly(e, 0, 300);
+    expect(carry(e, k)).toBeNull();
+    expect(animate).not.toHaveBeenCalled();
+  });
 
   it("ignores a re-render while its own glide is in flight, and the next one after it", () => {
     const k = key("fly");
