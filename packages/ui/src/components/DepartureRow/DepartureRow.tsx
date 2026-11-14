@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from "react";
 import { cx } from "../../lib/format";
 import { ServiceBadge, type Service } from "../ServiceBadge/ServiceBadge";
 import { TrainChip } from "../TrainChip/TrainChip";
@@ -32,6 +33,8 @@ export type DepartureRowProps = {
   departed?: boolean;
   /** Lead with a TrainChip (default, boards and lists) or a ServiceBadge (where the word fits). */
   label?: "chip" | "badge";
+  /** Which way the train runs; only steers the slide when the row becomes Departed. The route mark draws San Francisco on the left, so southbound moves right. */
+  direction?: "nb" | "sb";
   /** The whole row becomes one link. */
   href?: string;
   className?: string;
@@ -39,8 +42,16 @@ export type DepartureRowProps = {
 
 /** One train on a board or in the Now screen's "Also leaving": chip, time with delay and track, destination, minutes until. */
 export function DepartureRow(props: DepartureRowProps) {
-  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", href, className } = props;
+  const { train, service, departs, arrives, destination, minutesUntil, delayMinutes, track, trackChangedFrom, trackSoon = false, boarding = false, departed = false, label = "chip", direction, href, className } = props;
   const trailing = departed ? "Departed" : boarding ? "Boarding" : minutesUntil !== undefined ? (minutesUntil < 1 ? "Now" : minutesUntil < 60 ? `in ${Math.round(minutesUntil)} min` : `in ${Math.floor(minutesUntil / 60)} h ${Math.round(minutesUntil % 60)} min`) : null;
+  // Departed arrives only when the row becomes departed while mounted; a row rendered departed stays still.
+  const [seenDeparted, setSeenDeparted] = useState(departed);
+  const [justDeparted, setJustDeparted] = useState(false);
+  if (seenDeparted !== departed) {
+    setSeenDeparted(departed);
+    setJustDeparted(departed);
+  }
+  const departStyle = justDeparted ? ({ "--ct-from-x": direction === "sb" ? "-8px" : direction === "nb" ? "8px" : "0", "--ct-from-y": direction ? "0" : "8px" } as CSSProperties) : undefined;
   const content = (
     <>
       <span className={s.lead}>
@@ -66,7 +77,7 @@ export function DepartureRow(props: DepartureRowProps) {
           <span className={s.line2}>to {destination}</span>
         ) : null}
       </span>
-      {trailing ? <span className={s.trailing}>{trailing}</span> : null}
+      {trailing ? <span className={cx(s.trailing, justDeparted && "ct-arrive")} style={departStyle}>{trailing}</span> : null}
     </>
   );
   const cls = cx(s.root, boarding && !departed && s.boarding, departed && s.departed, href && s.link, className);

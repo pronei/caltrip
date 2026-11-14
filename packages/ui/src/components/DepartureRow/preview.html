@@ -1,9 +1,16 @@
-<!-- @dsCard group="Trains" height=860 -->
+<!-- @dsCard group="Trains" height=960 -->
 <div id="root" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:4px;padding:16px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { DepartureRow, Provenance } = window.Caltrain;
+  function Leaving() {
+    const [gone, setGone] = React.useState(false);
+    return h(React.Fragment, null,
+      h("button", { type: "button", onClick: () => setGone((g) => !g), style: { justifySelf: "start", minHeight: 44, padding: "0 12px" } }, gone ? "Run it again (illustrative)" : "Depart train 429 (illustrative)"),
+      h(DepartureRow, { train: 429, service: "limited", departs: "18:30", destination: "San Jose Diridon", direction: "sb", departed: gone, minutesUntil: gone ? undefined : 1 })
+    );
+  }
   const demo = () => h(React.Fragment, null,
     h(DepartureRow, { train: 526, service: "express", departs: "18:20", arrives: "18:59", minutesUntil: 23, delayMinutes: 0, track: 6, href: "#526" }),
     h(DepartureRow, { train: 154, service: "local", departs: "18:25", arrives: "19:14", minutesUntil: 28, delayMinutes: 4, track: 4, href: "#154" }),
@@ -12,6 +19,7 @@
     h(DepartureRow, { train: 527, service: "express", departs: "18:22", destination: "San Francisco", label: "badge", minutesUntil: 25, track: 3 }),
     h(DepartureRow, { train: 155, service: "local", departs: "18:28", destination: "San Francisco", minutesUntil: 31, trackSoon: true }),
     h(DepartureRow, { train: 522, service: "express", departs: "17:20", arrives: "17:59", departed: true }),
+    h(Leaving),
     h(Provenance, { source: "illustrative", detail: "Times from the published weekday timetable; delays and tracks are not real." })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
