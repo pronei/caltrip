@@ -47,9 +47,13 @@ Travel is 2px (hover), 8px (rows, figures, notices), 16px (toasts, dialogs) or 2
 
 Values: `packages/ui/src/tokens/motion.json`. Keyframes: `packages/ui/src/components/motion.css`. Runtime: `packages/ui/src/lib/motion/`. The Motion card in the Design System shows each verb, the braking-distance rule, retargeting and the one clock, a carry, and the reduced-motion twin.
 
+## The logo
+
+Two crossing rings drawn as transit lines, with the wordmark across the crossing so the l and the T stand together on its axis. The full logo is for anywhere with room; below about 160px wide use the CT icon, which is the same drawing closed up. Files, colours and rules are in `assets/Logos/`; the Logo card plays the move between the two. The mark's colours are its own and are not tokens: `signal` keeps its three jobs. In running text the name is "Caltrip"; the capital T belongs to the logo.
+
 ## The route mark
 
-The only ornament: a hairline with 31 ticks, one per station between San Francisco and Gilroy. It appears as a divider, a progress line and the empty state, drawn from `hairline` and `ink`.
+The only ornament inside the interface: a hairline with 31 ticks, one per station between San Francisco and Gilroy. It appears as a divider, a progress line and the empty state, drawn from `hairline` and `ink`.
 
 ## Data honesty
 
