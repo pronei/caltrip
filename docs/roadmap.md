@@ -72,6 +72,21 @@ WP1, WP2 and WP3 run at the same time; their paths don't overlap (each issue lis
 | D4 | Cloudflare: account, two repo secrets, an R2 bucket, a Web Analytics token | previews, production tiles, Lighthouse CI, WP6 | do it before WP2 finishes |
 | D5 | Adopt the sizing rules above (kit changes inside feature PRs, six packages instead of twenty tasks) | everything | **decided 2026-11-10:** adopted |
 
+## Owner feedback, 2026-11-13: four more packages
+
+From the owner's review of the running site. Each is one thread, one branch, one PR, under the sizing rules above.
+
+| id | package | closes | paths it shares with another package | est. size |
+| --- | --- | --- | --- | --- |
+| WP8 | [Place search](roadmap/wp8-search.md): any place typed maps to its nearest stations | #88 | none | ~1,500 |
+| WP9 | [Line at a glance and map chrome](roadmap/wp9-line.md): the glance redrawn with a key; the map's zoom switch at the bottom | #89 #83 | `PlanIsland.tsx` heading row (WP10); `LineStrip` alerts wiring (WP11) | ~1,500 |
+| WP10 | [Plan detail](roadmap/wp10-plan.md): each train opens to its own stops, live status and alerts | #90 | `PlanIsland.tsx` (WP9 touches one row) | ~1,200 |
+| WP11 | [Alerts, connected](roadmap/wp11-alerts.md): a line-wide alerts topic, the header count, notices on Station, Ride and Map | #91 | see WP9 | ~1,500 |
+
+The four can run at the same time: each issue lists its paths and names the one or two lines it shares. All four start after WP5's PR #97 is merged: it moves the islands to Preact compat and adds the 70 KB script gate and Lighthouse CI (LCP, CLS), and each brief says how to work under them. Sizes are estimates.
+
+Owner step for WP11: set the repository variable `PUBLIC_LIVE_URL` to `https://caltrip-live.fly.dev` and re-run `deploy` on `main`. Until then production has no live layer and `/alerts/` says so.
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.
