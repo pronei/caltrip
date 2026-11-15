@@ -1,0 +1,140 @@
+name: lighthouse
+# Lighthouse CI against each pull request's Cloudflare Pages preview, once `deploy` has published it. Mid-range Android
+# on slow 4G (Lighthouse's default mobile profile). Fails on LCP over 2.0 s, CLS over 0.05, or more than 70 KB of
+# script on the wire (every page except the map; `pnpm check` holds the gzip budget for all of them). Config:
+# lighthouserc.cjs. Reports are an artifact and a table in a pull-request comment; nothing is uploaded elsewhere.
+#
+# workflow_run runs this file and lighthouserc.cjs from the default branch, not from the pull request, so a PR that
+# changes either is measured with the version on main. It checks out no PR code; it only fetches the preview URL.
+on:
+  workflow_run:
+    workflows: [deploy]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+env:
+  LHCI_VERSION: 0.16.1
+
+jobs:
+  preview:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write # a workflow_run job is not a check on the PR, so it reports as a commit status there
+    steps:
+      - name: Find the preview of this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "::notice title=Lighthouse skipped::No pull request for this run (a fork, or the PR closed)."
+            exit 0
+          fi
+          # deploy.yml's sticky comment: "This commit: https://<hash>.caltrip.pages.dev (<sha7>)".
+          body=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- caltrip-pages-preview -->")))][0].body // empty')
+          url=$(grep -oE "This commit: https://[a-z0-9-]+\.caltrip\.pages\.dev \(${SHA:0:7}\)" <<<"$body" | grep -oE 'https://[^ ]+' || true)
+          if [ -z "$url" ]; then
+            echo "::notice title=Lighthouse skipped::No preview for ${SHA:0:7} on #$PR (deploy skipped, or the comment moved on to a newer commit)."
+            exit 0
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.find.outputs.url != ''
+        with:
+          sparse-checkout: |
+            lighthouserc.cjs
+            .nvmrc
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        if: steps.find.outputs.url != ''
+        with:
+          node-version-file: .nvmrc
+
+      - name: Collect (3 runs per page)
+        if: steps.find.outputs.url != ''
+        env:
+          PREVIEW_URL: ${{ steps.find.outputs.url }}
+        run: |
+          npx --yes "@lhci/cli@$LHCI_VERSION" collect
+          npx --yes "@lhci/cli@$LHCI_VERSION" upload
+
+      - name: Assert the Budgets board
+        id: assert
+        if: steps.find.outputs.url != ''
+        continue-on-error: true
+        env:
+          PREVIEW_URL: ${{ steps.find.outputs.url }}
+        run: npx --yes "@lhci/cli@$LHCI_VERSION" assert
+
+      - name: Report
+        if: steps.find.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.find.outputs.pr }}
+          URL: ${{ steps.find.outputs.url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          OUTCOME: ${{ steps.assert.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # The representative (median) run per page, from lhci's filesystem upload.
+          rows=$(jq -r '.[] | select(.isRepresentativeRun) | .jsonPath' .lighthouseci/reports/manifest.json | while read -r f; do
+            jq -r '[ (.finalDisplayedUrl | sub("^https://[^/]+"; "")),
+                     ((.audits["largest-contentful-paint"].numericValue / 1000 * 100 | round) / 100 | tostring) + " s",
+                     ((.audits["cumulative-layout-shift"].numericValue * 1000 | round) / 1000 | tostring),
+                     ((.audits["total-blocking-time"].numericValue | round | tostring) + " ms"),
+                     ((([.audits["resource-summary"].details.items[] | select(.resourceType == "script") | .transferSize][0] // 0) / 1024 * 10 | round) / 10 | tostring) + " KB",
+                     ((.categories.performance.score * 100) | round | tostring) ] | "| " + join(" | ") + " |"' "$f"
+          done | sort)
+          verdict=$([ "$OUTCOME" = "success" ] && echo "within the Budgets board" || echo "**over the Budgets board**: see the run's assertion log")
+          marker='<!-- caltrip-lighthouse -->'
+          body=$(printf '%s\n**Lighthouse** on %s (%s), mid-range Android on slow 4G, median of 3: %s.\n\n| page | LCP (≤ 2 s) | CLS (≤ 0.05) | TBT | script on the wire (≤ 70 KB) | score |\n| --- | --- | --- | --- | --- | --- |\n%s\n\nINP needs real input, so it comes from RUM, not Lighthouse. Reports: [run artifacts](%s).' \
+            "$marker" "$URL" "${SHA:0:7}" "$verdict" "$rows" "$RUN")
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
+          fi
+
+      - name: Status on the pull request's commit
+        if: steps.find.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          OUTCOME: ${{ steps.assert.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then state=success; text="Within the Budgets board"; else state=failure; text="Over the Budgets board"; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context="lighthouse / preview" \
+            -f description="$text (LCP ≤ 2 s, CLS ≤ 0.05, script ≤ 70 KB)" -f target_url="$RUN" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: steps.find.outputs.url != ''
+        with:
+          name: lighthouse-${{ github.event.workflow_run.head_sha }}
+          path: .lighthouseci/
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Fail if over budget
+        if: steps.assert.outcome == 'failure'
+        run: |
+          echo "::error title=Over the Budgets board::Lighthouse assertions failed; see 'Assert the Budgets board'."
+          exit 1
