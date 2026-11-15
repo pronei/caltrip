@@ -1,7 +1,7 @@
 // #33: every station page shows the fare zone the GTFS publishes. The reference is the feed itself
 // (generated/caltrain.json, from 511's stops.txt), read raw rather than through the schedule queries.
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { getContainerRenderer } from "@astrojs/react/container-renderer";
+import { getContainerRenderer } from "@astrojs/preact/container-renderer";
 import { loadRenderers } from "astro:container";
 import gtfs from "@caltrip/data/generated/caltrain.json" with { type: "json" };
 import { beforeAll, describe, expect, it } from "vitest";

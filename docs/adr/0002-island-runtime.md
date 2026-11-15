@@ -1,6 +1,6 @@
 # ADR 0002: Island runtime and the 70 KB script budget
 
-- **Status:** accepted. The owner decided on 2026-11-10 (D2 in `docs/roadmap.md`): **stay on React** for now, and no page grows by more than 2 KB gzip against `main`. WP5 revisits the budget.
+- **Status:** accepted, **superseded in part by WP5 (2026-11-15): islands render with Preact compat (option B)**, and the budget is 70 KB gzip per page, enforced by `pnpm check`. Until then the owner's decision of 2026-11-10 held (D2 in `docs/roadmap.md`): stay on React, and no page grows by more than 2 KB gzip against `main`. See "WP5: Preact compat" at the end.
 - **Date:** 2026-11-12 (WP1, #67)
 - **Measured with:** `apps/web/scripts/script-size.mjs`, on `main` @ `8441295` and again at the end of WP1.
 
@@ -63,3 +63,32 @@ Every page is within the 2 KB rule. What kept it there:
 - **A plain line for an empty Timetable panel** instead of EmptyState, which saves 0.7 KB on that page.
 
 Every island page is still 5–10 KB gzip over 70 because of React, as D2 accepted. Counted in brotli, all of them except `/map` are under.
+
+## WP5: Preact compat (option B)
+
+WP5 (#71) measured `main` @ `d2c7dad`, after WP4's live client and WP7's motion. React was still 67.1 KB gzip on every island page, and every island page was 11 to 33 KB gzip over the budget. Brotli alone would not have got there either: `/` was 76.4 and `/map` 88.9. B was the only option that reached the budget, so WP5 built it.
+
+**What changed.** `apps/web/astro.config.mjs` uses `@astrojs/preact` with `compat: true` in place of `@astrojs/react`. `react`, `react-dom`, `react-dom/client`, `react-dom/server` and both JSX runtimes are aliased to absolute paths inside the app's `preact` package. The absolute paths matter: `packages/ui` doesn't depend on Preact, and pnpm's strict layout would otherwise leave the kit's `react/jsx-runtime` unresolved. Preact, its hooks, compat and the JSX runtime build into one `preact` chunk, which every page shares. `@astrojs/react`, `react` and `react-dom` are gone from `apps/web`. `@types/react` stays, so the islands and the kit type-check against React's types.
+
+**What did not change.** The kit is untouched. It still imports from `react`, its own tests (133) still run on React 19, and the Design canvas still mounts its bundle on React 18. The app's tests (vitest with Astro's Vite config) now run the islands on Preact, as shipped: the container renderer comes from `@astrojs/preact/container-renderer`, and `act` from `preact/test-utils`.
+
+**The budget is counted in gzip,** the stricter of the two and the one `CLAUDE.md` names. `node scripts/script-size.mjs dist --max 70` runs in `pnpm check` and fails the build if any page's first script is over 70 KB gzip.
+
+**Measured** on the WP5 branch (KB, `pnpm --filter @caltrip/web size`):
+
+| page | `main` gzip | WP5 gzip | framework | app | inline | `main` brotli | WP5 brotli |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` (Now) | 87.5 | 27.7 | 8.5 | 16.1 | 3.1 | 76.4 | 24.9 |
+| `/plan` | 81.5 | 21.9 | 8.5 | 10.3 | 3.1 | 70.9 | 19.6 |
+| `/timetable` | 81.6 | 21.9 | 8.5 | 10.3 | 3.1 | 71.0 | 19.6 |
+| `/stations/<id>` | 81.5 | 21.8 | 8.5 | 10.2 | 3.1 | 71.0 | 19.6 |
+| `/stations` | 73.1 | 14.2 | 8.5 | 2.6 | 3.1 | 63.4 | 12.8 |
+| `/ride/<n>` | 81.1 | 21.4 | 8.5 | 9.8 | 3.1 | 70.6 | 19.3 |
+| `/alerts` | 1.2 | 1.2 | 0 | 0 | 1.2 | 1.0 | 1.0 |
+| `/map/…` (before the lazy MapLibre chunk) | 102.9 | 43.1 | 8.5 | 31.5 | 3.1 | 88.9 | 37.5 |
+
+"Framework" on `main` was React's renderer and the JSX runtime. On WP5 it is the `preact` chunk plus Astro's Preact client.
+
+**The risks B named, checked.** Before and after builds were compared at 390×844 and 1440×900 in light and dark, with a fixed clock, on 11 routes. All 44 screenshots are pixel-identical. Clicking every button, checkbox, radio, tab and summary inside an island, 41 controls on 9 routes at both widths, gives the same URL, focus, ARIA state and island text as `main`. Typing into station search gives the same results. Against `pnpm live:dev`, Now, Ride, Station, Map, Alerts and Plan show the same live text as `main` under `astro dev`. `useId` output matches between server and client, because the screenshots and axe after hydration are unchanged. No console errors on either build.
+
+**Rules for islands from here on.** Write them against React's API, as the kit is, and keep to what `preact/compat` supports. That already holds for the React 18 rule in `CLAUDE.md` (no `use()`, `useActionState`, `useOptimistic`, ref-as-prop or `<form action>`). Don't import from `preact` in `packages/ui`. An island may import from `preact` directly, but it then can't be moved into the kit.
