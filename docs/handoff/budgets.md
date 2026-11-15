@@ -49,12 +49,12 @@ All 282 pages are at or under 70 KB gzip.
   | `/stations/`, `/alerts/` | ≤ 0.92 s | 0 | ≤ 72.6 KB | 0 |
   | `/map/` | 1.50 s | 0 | 108.6 KB | 0 |
 
-  The cause is the hydration swap WP4 designed (`docs/handoff/live-in-app.md` › The rider's clock). Pages ship the whole day, and after hydration the island replaces it with what's next, or with a one-line "Loading…" first, on the Timetable (`TimetableIsland.tsx`, `setData("loading")`). The footer moves with it. Fixing it changes what those screens show before and after hydration, so it isn't in this package: #TBD.
+  The cause is the hydration swap WP4 designed (`docs/handoff/live-in-app.md` › The rider's clock). Pages ship the whole day, and after hydration the island replaces it with what's next, or with a one-line "Loading…" first, on the Timetable (`TimetableIsland.tsx`, `setData("loading")`). The footer moves with it. Fixing it changes what those screens show before and after hydration, so it isn't in this package: #95.
 - **`/map` TBT is about 19 s in headless Chrome.** That's MapLibre on software WebGL. It's not asserted, and real devices have a GPU.
 
 ## Noticed outside scope
 
-- The kit still carries the wrong and unattributed claims: the HeritageLine default text, Legend's `preview.html` ("Express, 59 min SF–SJ") and the `docs/kit.md` HeritageLine line: #TBD (`kit`).
+- The kit still carries the wrong and unattributed claims: the HeritageLine default text, Legend's `preview.html` ("Express, 59 min SF–SJ") and the `docs/kit.md` HeritageLine line: #96 (`kit`).
 - At 390 the footer's route mark paints through the full-screen map on `/map/*`, the same layering as #83 (already on `main`).
 
 ## Verification
