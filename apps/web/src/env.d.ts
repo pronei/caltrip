@@ -6,4 +6,6 @@ interface ImportMetaEnv {
   readonly PUBLIC_LIVE_URL?: string;
   /** "1" runs the labelled fixture scenario (Oct 22, 2026, 5:57 PM) instead of the real clock. Never in production. */
   readonly PUBLIC_SCENARIO?: string;
+  /** Cloudflare Web Analytics site token; set for production builds only. Empty means no RUM beacon (Rum.astro). */
+  readonly PUBLIC_CF_BEACON_TOKEN?: string;
 }

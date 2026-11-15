@@ -1,0 +1,12 @@
+---
+// Real-user monitoring: Cloudflare Web Analytics' beacon reports LCP, INP and CLS from riders' browsers. It sets no
+// cookies, keeps no IP addresses and doesn't fingerprint (https://developers.cloudflare.com/web-analytics/about/).
+// Off unless the build has a beacon token: dev builds, forks and previews get nothing. The deploy workflow passes the
+// token to production builds only. It is a site token, not a secret: it ends up in every page's HTML.
+// The beacon is loaded with `defer` from Cloudflare, outside /_astro/, so it is not part of the first script that the
+// budget counts. p75 values are read in the Web Analytics dashboard (Core Web Vitals).
+interface Props { token?: string }
+const { token = import.meta.env.PUBLIC_CF_BEACON_TOKEN } = Astro.props;
+const beacon = token?.trim() ? JSON.stringify({ token: token.trim(), spa: false }) : null;
+---
+{beacon ? <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={beacon}></script> : null}

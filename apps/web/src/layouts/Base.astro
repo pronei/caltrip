@@ -7,6 +7,7 @@ import "@caltrip/ui/base.css";
 import "../styles/app.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Rum from "../components/Rum.astro";
 import { OfflineBanner, type TabId } from "@caltrip/ui";
 import { sortedAlerts } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
@@ -27,6 +28,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     <link rel="preload" href={overpassMonoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
+    <Rum />
     <noscript><style>.ct-nojs-show[hidden] { display: flex !important; flex-direction: column; } .ct-js-only { display: none !important; } .ct-nojs-open [hidden], .ct-nojs-heading { display: block !important; }</style></noscript>
   </head>
   <body>
