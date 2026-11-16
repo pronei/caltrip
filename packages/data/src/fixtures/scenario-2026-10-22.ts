@@ -227,13 +227,14 @@ export const facilities: Record<string, Station["facilities"]> = {
   },
 };
 
-// ── Facts for copy (sourced in the brief) ────────────────────────────────────
+// ── Facts for copy (sources and dates in docs/facts.md) ──────────────────────
 
 export const facts = {
   electricServiceSince: "2024-09-21",
   fareZones: 6,
   clipper: "Tap on before you board and tap off when you arrive.",
-  heritage: "The oldest continually operating railroad west of the Mississippi, since 1863.",
+  /** Caltrain's claim, attributed: caltrain.com news, 2024-01-16 ("the oldest continually operating rail system west of the Mississippi"). */
+  heritage: "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863.",
   heritageSince: 1863,
 } as const;
 

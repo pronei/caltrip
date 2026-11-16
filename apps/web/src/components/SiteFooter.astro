@@ -1,9 +1,11 @@
 ---
 import { HeritageLine } from "@caltrip/ui";
+// Caltrain's own description of its line, attributed: caltrain.com news, 2024-01-16 (docs/facts.md).
+const heritage = "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863.";
 ---
 <footer class="site-footer">
   <div class="frame">
-    <HeritageLine />
+    <HeritageLine text={heritage} />
     <ul class="footer-links">
       <li><a href="https://www.caltrain.com" rel="external">News, board meetings and jobs on caltrain.com</a></li>
     </ul>

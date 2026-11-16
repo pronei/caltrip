@@ -37,7 +37,7 @@ Also illustrative: Diridon's facilities (platform elevators working, bike racks,
 
 Alerts: minor delay on 154 (+4 min, touches the saved trip); construction at Diridon (elsewhere); planned fare change Jan 1, 2027; Holiday Train Dec 5, 2026.
 
-Facts for copy (sourced in the brief): electric service since September 21, 2024; Express SF–SJ in 59 min; 6 fare zones; Clipper tap-on and tap-off; oldest continually operating railroad west of the Mississippi (1863). The Kerouac / Third and Townsend material stays out of code until its dates are sourced.
+Facts for copy (`facts` in the fixture; sources and dates in `docs/facts.md`): fully electrified service since September 21, 2024; 6 fare zones; Clipper tap-on and tap-off; Caltrain's description of its line as the oldest continually operating rail system west of the Mississippi, since 1863, attributed to Caltrain. The brief's "Express SF–SJ in 59 min" is wrong: the feed's fastest is 60 min, and durations are computed from the schedule. The Kerouac / Third and Townsend material is unsourced and stays out.
 
 ## Package shape
 

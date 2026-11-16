@@ -2,7 +2,7 @@
 // WP7 Task 9: the islands' motion wiring. Rows carry under a stable key, and every island's minutes change together on
 // the shared wall-clock minute (the rider's clock only: not a replay's offset, not the scenario's fixed moment).
 import { createElement as h } from "react";
-import { act } from "react";
+import { act } from "preact/test-utils";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,11 +1,34 @@
 // @ts-check
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
 import { defineConfig } from "astro/config";
-import react from "@astrojs/react";
+import preact from "@astrojs/preact";
+
+const require = createRequire(import.meta.url);
+const preactDir = dirname(require.resolve("preact/package.json"));
 
 export default defineConfig({
-  integrations: [react()],
+  integrations: [preact({ compat: true })],
   output: "static",
   // `.onboxes.dev` lets boxes.dev public links and Project URLs reach the dev and preview servers.
   server: { host: true, port: 4321, allowedHosts: [".onboxes.dev"] },
-  vite: { css: { modules: { localsConvention: "camelCase" } } },
+  vite: {
+    css: { modules: { localsConvention: "camelCase" } },
+    // Preact, its hooks, compat and the JSX runtime in one chunk, cached once across pages and counted as framework.
+    build: {
+      rolldownOptions: {
+        output: { codeSplitting: { groups: [{ name: "preact", test: /[\\/]node_modules[\\/](\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?preact[\\/]/ }] } },
+      },
+    },
+    resolve: {
+      dedupe: ["preact"],
+      alias: [
+        { find: /^react\/jsx(-dev)?-runtime$/, replacement: `${preactDir}/jsx-runtime/dist/jsxRuntime.mjs` },
+        { find: /^preact\/jsx(-dev)?-runtime$/, replacement: `${preactDir}/jsx-runtime/dist/jsxRuntime.mjs` },
+        { find: /^react-dom\/server$/, replacement: `${preactDir}/compat/server.mjs` },
+        { find: /^react-dom\/client$/, replacement: `${preactDir}/compat/client.mjs` },
+        { find: /^react(-dom)?$/, replacement: `${preactDir}/compat/dist/compat.mjs` },
+      ],
+    },
+  },
 });

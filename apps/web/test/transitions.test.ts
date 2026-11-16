@@ -2,7 +2,7 @@
 // between the tapped row and the Ride page). Names are written only on
 // destinations (static) and by the click script (sources); two elements with one name would cancel the whole transition.
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { getContainerRenderer } from "@astrojs/react/container-renderer";
+import { getContainerRenderer } from "@astrojs/preact/container-renderer";
 import { loadRenderers } from "astro:container";
 import { JSDOM } from "jsdom";
 import { beforeAll, describe, expect, it } from "vitest";

@@ -6,7 +6,7 @@ An unofficial, HTML-first rethink of caltrain.com, built with a design system th
 
 | path | what |
 | --- | --- |
-| `apps/web` | the web app: Astro 7, React 19 islands, static output, offline timetable later |
+| `apps/web` | the web app: Astro 7, React 19 islands (moving to Preact compat with PR #97, ADR 0002), static output, offline timetable later |
 | `packages/ui` | the design system: `tokens.json` → `tokens.css`, base styles, React components with guidelines and previews |
 | `tools/design-system` | builds the Design System artifact files from `packages/ui` (`pnpm ds:build`) |
 | `services/live` | reserved: the Go GTFS-Realtime ingest and SSE API |

@@ -19,7 +19,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Layout
 
-- `apps/web` — Astro 7 + React 19 islands, static output. HTML first: islands hydrate on view, no client router, under 70 KB of script per page.
+- `apps/web` — Astro 7 + React 19 islands (moving to Preact compat with PR #97: islands stay written for React and render through `preact/compat`; see `docs/adr/0002-island-runtime.md`), static output. HTML first: islands hydrate on view, no client router, under 70 KB of script per page.
 - `packages/ui` — the design system. `src/tokens/tokens.json` is the only source of truth for colour, type, spacing, radius, shadow; `pnpm tokens` regenerates `tokens.css` (never edit it by hand). Components live in `src/components/<Name>/` with `Name.tsx`, `Name.module.css`, `README.md` (first sentence = summary) and `preview.html` (line 1 is a `<!-- @dsCard group="…" height=N -->` marker; it mounts `window.Caltrain.<Name>`).
 - `tools/design-system` — `pnpm ds:build` produces `dist/ds/project/**` in the Design System artifact format. The published system is read-only (`"editing": "code"`): change things here, then sync again.
 - `packages/data` — `@caltrip/data`: types, the schedule generated from the 511 GTFS (`generated/caltrain.json`, refreshed weekly by a workflow), queries, the labelled fixture scenario, and the browser client for the live service (`src/live`). The schedule JSON never goes into an island bundle.
