@@ -39,6 +39,8 @@ export type SavedTripProps = {
   stale?: boolean;
   /** The next few trains on the same trip. */
   alsoLeaving?: DepartureRowProps[];
+  /** A class on the "Also leaving" block, so a page can hide it where another list beside the card already shows those trains (Now from 960px). */
+  alsoLeavingClassName?: string;
   /** Adds a Provenance line at the foot of the card. */
   source?: ProvenanceSource;
   /** Replace the DayPart eyebrow: "Last train tonight", "First train this morning". */
@@ -58,7 +60,7 @@ export type SavedTripProps = {
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], alsoLeavingClassName, source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
   const headingId = useId();
   const nowMin = minutesSinceMidnight(now, timeZone);
   // The clock wraps at midnight but GTFS times don't ("24:05"); a train more than 12 h "ago" is tomorrow's.
@@ -109,7 +111,7 @@ export function SavedTrip(props: SavedTripProps) {
       </div>
 
       {alsoLeaving.length ? (
-        <div className={s.also}>
+        <div className={cx(s.also, alsoLeavingClassName)}>
           <h2 className={s.alsoTitle}>Also leaving</h2>
           <ul className={s.alsoList}>
             {alsoLeaving.map((r) => <li key={`${r.train}-${r.departs}`}><DepartureRow {...r} /></li>)}
