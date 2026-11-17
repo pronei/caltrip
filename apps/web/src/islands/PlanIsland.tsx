@@ -58,6 +58,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
   const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);
+  const axis = useRef<HTMLDivElement>(null);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
   const show = (p: Pair, when: string, quiet = false) => {
@@ -133,6 +134,25 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const span = axisEnd - axisStart;
   const pct = (n: number) => `${((n - axisStart) / span) * 100}%`;
   const ticks = Array.from({ length: span / 30 + 1 }, (_, i) => axisStart + i * 30);
+  // A tick label that would touch the one before it is hidden (its place on the axis stays), so a long span on a
+  // narrow screen never prints "12:301:00" (#110). Labels are absolutely placed: hiding one moves nothing.
+  useEffect(() => {
+    const el = axis.current;
+    if (!el) return;
+    const fit = () => {
+      let right = -Infinity;
+      for (const label of Array.from(el.children) as HTMLElement[]) {
+        label.style.visibility = "";
+        const r = label.getBoundingClientRect();
+        if (r.left < right + 6) label.style.visibility = "hidden";
+        else right = r.right;
+      }
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, [axisStart, axisEnd, result]);
 
   return (
     <div className={s.root}>
@@ -174,7 +194,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
           <p className={s.count} aria-live="polite">
             {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
           </p>
-          <div className={s.axis} aria-hidden="true">
+          <div ref={axis} className={s.axis} aria-hidden="true">
             {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{fmt(t, false)}</span>)}
           </div>
           <ol ref={list} className={s.list}>
