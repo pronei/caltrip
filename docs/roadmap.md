@@ -72,6 +72,24 @@ WP1, WP2 and WP3 run at the same time; their paths don't overlap (each issue lis
 | D4 | Cloudflare: account, two repo secrets, an R2 bucket, a Web Analytics token | previews, production tiles, Lighthouse CI, WP6 | do it before WP2 finishes |
 | D5 | Adopt the sizing rules above (kit changes inside feature PRs, six packages instead of twenty tasks) | everything | **decided 2026-11-10:** adopted |
 
+## Owner feedback, 2026-11-13: four more packages
+
+From the owner's review of the running site. Each is one thread, one branch, one PR, under the sizing rules above.
+
+| id | package | closes | paths it shares with another package | est. size |
+| --- | --- | --- | --- | --- |
+| WP8 | [Place search](roadmap/wp8-search.md): any place typed maps to its nearest stations | #88 | none | ~1,500 |
+| WP9 | [Line at a glance and map chrome](roadmap/wp9-line.md): the glance redrawn with a key; the map's zoom switch at the bottom | #89 #83 | `PlanIsland.tsx` heading row (WP10); `LineStrip` alerts wiring (WP11) | ~1,500 |
+| WP10 | [Plan detail](roadmap/wp10-plan.md): each train opens to its own stops, live status and alerts | #90 | `PlanIsland.tsx` (WP9 touches one row) | ~1,200 |
+| WP11 | [Alerts, connected](roadmap/wp11-alerts.md): a line-wide alerts topic, the header count, notices on Station, Ride and Map | #91 | see WP9 | ~1,500 |
+| WP12 | [Kit and docs leftovers](roadmap/wp12-kit-leftovers.md): the stale flag through SavedTrip, sourced kit samples, `docs/data.md` | #99 #85 #86 #96 | `SavedTripIsland.tsx` (#95) | ~300 |
+| WP13 | [Place search, second pass](roadmap/wp13-search-2.md): PR #102's review fixes, offline places, BART and VTA stations | #106 #100 #101 | `PlanIsland.tsx` query effect (WP10) | ~1,500 |
+| WP14 | [One fact once, and the brand in the app](roadmap/wp14-once.md): Now's repeats, filler cards, the footer, the logo in the header, icons and social image | #108 | starts after WP9; leaves Plan to WP10 and search to WP13 | ~1,200 |
+
+The four can run at the same time: each issue lists its paths and names the one or two lines it shares. WP8 (#102) and WP12 (#104) are merged, as are WP5 (#97) and the layout-shift fix (#105). WP9, WP10, WP11 and WP13 can start now and run at the same time; each brief opens with where `main` is and names the lines it shares. WP11 also carries #94 and #103. Sizes are estimates.
+
+Owner step for WP11: set the repository variable `PUBLIC_LIVE_URL` to `https://caltrip-live.fly.dev` and re-run `deploy` on `main`. Until then production has no live layer and `/alerts/` says so.
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.
