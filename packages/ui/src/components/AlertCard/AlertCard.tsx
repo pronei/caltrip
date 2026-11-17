@@ -15,6 +15,11 @@ export type AlertCardProps = {
   affectsYou?: boolean;
   /** Opens the full alert; the whole card becomes one link with a chevron. */
   href?: string;
+  /**
+   * What the alert is about, in a word, when it isn't lateness: "Elevator", "Accessibility". Replaces the severity's
+   * word ("Minor delay"), so an elevator outage isn't called a delay; the mark keeps the severity's colour.
+   */
+  label?: string;
   /** Heading level for the title inside the page outline. Default 3. */
   headingLevel?: 2 | 3 | 4;
   className?: string;
@@ -23,13 +28,13 @@ export type AlertCardProps = {
 const WORD: Record<AlertSeverity, string> = { minor: "Minor delay", major: "Major disruption", planned: "Planned change", info: "Information" };
 
 /** One service alert: a status mark with its severity in words, a title, the body and what it means for the rider. */
-export function AlertCard({ severity, title, when, body, impact, affectsYou = false, href, headingLevel = 3, className }: AlertCardProps) {
+export function AlertCard({ severity, title, when, body, impact, affectsYou = false, href, label, headingLevel = 3, className }: AlertCardProps) {
   const H = `h${headingLevel}` as "h3";
   const content = (
     <>
       <span className={s.meta}>
         <span className={cx(s.mark, s[severity])} aria-hidden="true" />
-        <span>{affectsYou ? <>Your route · </> : null}{WORD[severity]}</span>
+        <span>{affectsYou ? <>Your route · </> : null}{label ?? WORD[severity]}</span>
       </span>
       <H className={s.title}>{title}</H>
       {when ? <span className={s.when}>{when}</span> : null}
