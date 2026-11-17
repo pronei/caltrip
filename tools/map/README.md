@@ -9,6 +9,7 @@ Builds the live map's static assets (docs/map.md). None of this runs in `pnpm bu
 | `pnpm --filter @caltrip/map-tools glyphs` | `apps/web/public/map/fonts/<stack>/<range>.pbf` and the font's `OFL.txt` | network |
 | `pnpm --filter @caltrip/map-tools corridor` | `apps/web/src/map/data/corridor.json`: the drawn line and each station's place on it | `TRANSIT_511_API_KEY` |
 | `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json` | `TRANSIT_511_API_KEY`; run `corridor` first |
+| `pnpm --filter @caltrip/map-tools stops` | `apps/web/public/places/stops.json`: BART and VTA light-rail stations from 511's BA and SC feeds, ≤ 15 KB gzip; committed by the `stops` workflow | `TRANSIT_511_API_KEY` or `--gtfs-ba=<zip> --gtfs-sc=<zip>` |
 | `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB) | network (or the cached z7–14 extract and Gazetteer) |
 | `pnpm --filter @caltrip/map-tools check` | nothing: checks the committed assets against the budgets | nothing |
 
@@ -58,9 +59,18 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 Each entry is `name`, `kind`, `lat`, `lon` (rounded to 5 decimals, about a metre), optional `alt` names and optional `city`: the nearest OSM town or city of 5,000 people or more, which tells duplicates apart and is shown as "near …". Entries sort by kind then name, one per line, so a rebuild diffs by place. `--build=YYYYMMDD` picks the Protomaps build (default: the newest cached extract), `--refresh` downloads the Gazetteer again. `check-assets.mjs` holds the budget, the box, the fields and the order.
 
+### Stops (BART and VTA light rail)
+
+`build-stops.mjs` writes `apps/web/public/places/stops.json`, the stations search lists next to Caltrain's. It reads the published GTFS of BART (511 operator `BA`) and VTA (`SC`) through `lib/gtfs.mjs`, like the corridor and connections tools: `--gtfs-ba=<zip>` and `--gtfs-sc=<zip>` use local feeds, otherwise it downloads them with `TRANSIT_511_API_KEY` (environment or `apps/web/.env`; two requests of the 60 an hour, never printed). A stop is kept when a rail route's trips stop at it (route types 0, 1, 2 and the extended rail, urban rail and tram ranges; buses are out), as its parent station or, with no parent (VTA light rail), itself; platforms with the same name within 250 m become one stop at their mean position; only stops inside the corridor box stay. Output: `id` (`bart:<stop_id>`), `name`, `agency`, `lat`, `lon`, sorted by agency, name and id, one per line, with each feed's version and dates in `about.sources`. The script fails if a feed has no rail route, no station in the box or no recorded version. Nothing is typed by hand.
+
+The key lives in GitHub, not on a devbox: the `stops` workflow (`.github/workflows/stops.yml`, run by hand from Actions) builds the file with the `TRANSIT_511_API_KEY` secret, runs `check`, and opens or updates a PR from `data/stops-refresh`. Run it once after the place-search-2 PR merges, and when a BART or VTA station opens. Until the file exists the site lists Caltrain alone, and `check-assets.mjs` says so instead of failing; once it exists the check holds its budget (15 KB gzip), box, sources, order and ids.
+
+Tests: `pnpm --filter @caltrip/map-tools test` builds small invented GTFS zips in a temp folder (`test/fixture-zip.mjs`) and runs the builder on them with `--gtfs-ba`/`--gtfs-sc`, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
+
 ## Sources and licences
 
 - Basemap: © OpenStreetMap contributors (ODbL), via the Protomaps basemap. The attribution shows on the map at all times.
 - Places: names © OpenStreetMap contributors (ODbL 1.0), via the Protomaps basemap; ZIP code points from the US Census Bureau Gazetteer Files (public domain). The Stations page credits both under place results.
+- Stops: BART's and VTA's published schedules (GTFS) via 511 (511 SF Bay open data); the Stations page says so under the cards once the file is loaded.
 - Glyphs: Archivo, SIL Open Font License 1.1; the licence is copied next to the glyphs.
 - Line, stations, timetables, connections: 511 SF Bay open data (GTFS), as published by each agency.

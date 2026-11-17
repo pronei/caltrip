@@ -4,7 +4,7 @@ The data layer the screens read: types, the Caltrain schedule from 511's GTFS, t
 
 | import | what | where it runs |
 | --- | --- | --- |
-| `@caltrip/data` | types, `createSchedule`, `mergeDepartures`, time helpers (`formatTime`, `toWallClock`, …), place search (`matchPlaces`, `nearestStops`) | anywhere, islands included |
+| `@caltrip/data` | types, `createSchedule`, `mergeDepartures`, time helpers (`formatTime`, `toWallClock`, …), place search (`matchPlaces`, `nearestStops`, `reachOf`, `groupByReach`) | anywhere, islands included |
 | `@caltrip/data/caltrain` | `caltrain`: the schedule from `generated/caltrain.json`, ready to query | build time and servers (pulls ~350 KB of JSON; give islands props) |
 | `@caltrip/data/fixtures` | the scenario as plain literals: boards, saved trip, real-time snapshot, vehicles, alerts, connections, facts | anywhere |
 | `@caltrip/data/live` | 511 GTFS-Realtime + SIRI client, `toSnapshot`, replay mode | servers only (protobuf, needs `TRANSIT_511_API_KEY`) |
@@ -36,7 +36,10 @@ matchPlaces("sfo", places);     // `alt` names count: San Francisco Internationa
 ```
 
 - `matchPlaces(query, places, limit = 5)`: best first, then by kind (cities and towns, airports, universities, neighbourhoods, … ZIP codes), shorter names, and the gazetteer's order, so ties are stable. Filler words the names don't carry ("Mission **District**", "San Mateo, **CA**") are dropped in a second pass that ranks half a tier lower.
-- `nearestStops(point, stops, n = 3)`: haversine distance in metres and the eight-wind compass point from the place to the stop. Distances are straight-line, never walking or driving. A `Stop` carries its `agency`, and nothing assumes Caltrain, so BART and VTA stops can join the same list. Pass stops with service only (Stanford, event-only, has none in the feed).
+- `nearestStops(point, stops, n = 3)`: haversine distance in metres and the eight-wind compass point from the place to the stop. Distances are straight-line, never walking or driving. A `Stop` carries its `agency` (`Agency`: `caltrain`, `bart`, `vta`; `AGENCY_LABEL` names them in words), so any agency's stops can join the same list. Pass stops with service only (Stanford, event-only, has none in the feed).
+- `matchPlaces(query, places, limit, far?)`: with a `far(place)` predicate, a place within reach of the line ranks above a far one among equal matches, whatever its kind ("mission district" lists Mission Bay before Mission Springs).
+- `reachOf(point, caltrain, others = [])`: what a card lists. The three nearest Caltrain stations, then BART's and VTA's nearest two (`others` is the BART and VTA stops from `stops.json`) when their nearest is closer than Caltrain's or Caltrain's is past `FAR_METRES` (5 miles); `far` says whether it is. A BART or VTA station within `SAME_SITE_METRES` (400 m) of a listed Caltrain station is that station: it shows as `also` on the Caltrain `NearStop` and is not listed again.
+- `groupByReach(places, reach)`: places that would list the same stations in the same order become one group, with each station's nearest and farthest distance over the group.
 
 ## Conventions
 
