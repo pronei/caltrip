@@ -57,11 +57,12 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
   const age = ageSeconds(live, now);
 
   return (
-    <div className={s.root}>
+    <div className={`${s.root} ct-first-screen`}>
       <SegmentedControl
         className={`${s.control} ct-js-only`}
         label="Direction"
-        items={shown.map((p) => ({ id: p.id, label: p.label, controls: `board-${p.id}` }))}
+        // The panels exist once the board has loaded; until then there is nothing for a tab to control.
+        items={shown.map((p) => ({ id: p.id, label: p.label, controls: SCENARIO || rows ? `board-${p.id}` : undefined }))}
         value={dir}
         onChange={(id) => setDir(id as "nb" | "sb")}
       />

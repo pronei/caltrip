@@ -5,8 +5,11 @@
 .next { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3); border-radius: 16px; background: var(--ct-surface-2); }
 .next :global(.ct-text-label) { color: var(--ct-ink-3); }
 .big { font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em; }
-.eta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ct-space-2); color: var(--ct-ink-2); font-size: 15px; }
+/* 22px, a TimeDisplay's line, also when it holds only "Finding train 526…" (#95). */
+.eta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ct-space-2); min-height: 22px; color: var(--ct-ink-2); font-size: 15px; }
 .arrive { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--ct-space-2); font-size: 15px; color: var(--ct-ink-2); }
+/* While the island finds the run: the stop name's line (.big), empty (#95). */
+.hold { height: 40px; }
 .note { font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
 .notice { display: flex; align-items: flex-start; gap: var(--ct-space-2); padding: var(--ct-space-3); border-radius: 12px; font-size: 15px; line-height: 21px; font-weight: 700; }
 .notice :global(svg) { flex: none; }

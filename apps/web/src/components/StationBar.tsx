@@ -9,7 +9,7 @@ type Props = {
   onChange: (pair: Pair) => void;
   /** The page the form GETs before hydration ("/plan", "/timetable"). */
   action: string;
-  /** Before hydration the form shows a submit button; after, changes apply at once. */
+  /** After hydration changes apply at once. The form's submit button is for readers without script (`ct-nojs-only`). */
   hydrated: boolean;
   /** A line under the selects ("Leaving now · 5:57 PM"). */
   children?: ReactNode;
@@ -33,7 +33,7 @@ export function StationBar({ stations, pair, onChange: emit, action, hydrated, c
         <select id={`${id}t`} name="to" className={s.select} value={pair.to} onChange={(e) => onChange({ ...pair, to: e.target.value })}>{options}</select>
       </div>
       {children ? <div className={s.extra}>{children}</div> : null}
-      {!hydrated ? <Button type="submit" variant="secondary" size="sm" className={s.submit}>Show trains</Button> : null}
+      {!hydrated ? <Button type="submit" variant="secondary" size="sm" className={`${s.submit} ct-nojs-only`}>Show trains</Button> : null}
     </form>
   );
 }

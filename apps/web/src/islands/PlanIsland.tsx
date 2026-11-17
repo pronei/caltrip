@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, carry, tick, type Service } from "@caltrip/ui";
+import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
 import type { Pair } from "../lib/trips";
 import s from "./PlanIsland.module.css";
@@ -96,14 +96,18 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     <div className={s.root}>
       <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
         <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
-        {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} /> : <p className={`${s.count} ct-js-only`} role="status">Loading…</p>}
+        {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} /> : <p className={`${s.count} ${s.cadenceHold} ct-js-only`} role="status">Loading…</p>}
       </section>
       <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>
         <p className={`${s.when} ${scenario ? "" : "ct-js-only"}`}><Icon name="clock" size={16} /> Leaving {!at || at === scenario ? "now" : "at"}{moment ? <> · <span className={s.mono}>{fmt(start)}</span></> : null}</p>
       </StationBar>
 
       {result === "loading" ? (
-        <p className={`${s.count} ct-js-only`} role="status">Loading trains from {name(pair.from)}…</p>
+        // About as tall as the five options that replace it, so what follows doesn't move when they arrive (#95).
+        <div className={`${s.pending} ct-js-only`}>
+          <p className={s.count} role="status">Loading trains from {name(pair.from)}…</p>
+          <Skeleton variant="card" count={5} />
+        </div>
       ) : result === "offline" || !options.length ? (
         <EmptyState
           title={result === "offline" ? `Can't load trains from ${name(pair.from)}` : `No trains from ${name(pair.from)} to ${name(pair.to)}`}

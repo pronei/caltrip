@@ -125,7 +125,12 @@ export default function RideIsland(p: Props) {
 
         <div className={s.next} aria-live="polite">
           {clock === null ? (
-            <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
+            <>
+              {/* As tall as the lines that replace it (label, stop, time), so the stops below don't move (#95). */}
+              <p className="ct-text-label ct-js-only" aria-hidden="true">{"\u00a0"}</p>
+              <span className={`${s.hold} ct-js-only`} aria-hidden="true" />
+              <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
+            </>
           ) : phase === "before" ? (
             <>
               <p className="ct-text-label">Boards at</p>
