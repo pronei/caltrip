@@ -26,14 +26,11 @@ h1, h2, h3, p { margin: 0; }
 .site-header { view-transition-name: header; position: relative; z-index: 10; }
 .site-header .frame { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: 60px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
-.brand-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ct-signal); display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; box-sizing: border-box; }
-.brand-mark i { display: block; height: 2.5px; border-radius: 2px; background: #fff; }
+/* The generated CT icon (an image with its own ground, light or dark by theme), at a fixed size so nothing moves as it loads. */
+.brand-mark, .brand-mark img { display: block; width: 28px; height: 28px; }
 .header-tools { display: flex; align-items: center; gap: var(--ct-space-1); }
-.round { display: inline-grid; place-items: center; min-width: var(--ct-target); height: var(--ct-target); padding: 0 var(--ct-space-2); box-sizing: border-box; border-radius: var(--ct-radius-pill); color: var(--ct-ink); text-decoration: none; font-weight: 800; font-size: 13px; letter-spacing: .04em; cursor: pointer; list-style: none; }
-.round::-webkit-details-marker { display: none; }
+.round { display: inline-grid; place-items: center; min-width: var(--ct-target); height: var(--ct-target); padding: 0 var(--ct-space-2); box-sizing: border-box; border-radius: var(--ct-radius-pill); color: var(--ct-ink); text-decoration: none; cursor: pointer; }
 .round:hover { background: var(--ct-surface); }
-.lang { position: relative; }
-.lang-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; width: 220px; padding: var(--ct-space-3); background: var(--ct-surface); border-radius: var(--ct-radius-control); box-shadow: var(--ct-shadow-card); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .site-nav { display: contents; }
 .tabbar { view-transition-name: tabbar; }
 
@@ -58,6 +55,8 @@ main { flex: 1; padding-bottom: var(--ct-space-6); }
 .footer-links { display: flex; flex-wrap: wrap; gap: var(--ct-space-1) var(--ct-space-4); list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .footer-links a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
 .unofficial { color: var(--ct-ink-3); }
+/* Now's footer: the full logo at its smallest size (160px wide, docs: packages/ui/src/brand/README.md), on its own ground. */
+.footer-logo, .footer-logo img { display: block; width: 160px; height: 90px; border-radius: var(--ct-radius-badge); }
 /* The one-line footer: the link keeps a 44px target inside the line. */
 .footer-line a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
 
