@@ -113,7 +113,7 @@ Centered `<dialog>` (native element, `showModal`), 18px radius, title + body + a
 Bottom toast above the TabBar: icon + one line + optional action, `ink` on `surface` (inverse in dark), slides up 16px with Doors (220ms) and leaves with Depart (165ms, inert while it goes), stays 6 s or until dismissed, `role="status"`. Queue of one.
 
 ### OfflineBanner
-Thin `sand` strip under the header: "Offline · timetable from Tue 22, last live times 5:57 PM". Arrives in Roll's length (180ms, dropping 8px); `role="status"`.
+Thin `sand` strip under the header: "Offline · timetable saved Tue 22, live times as of 5:57 PM", or "Offline · showing what's saved on this device". Arrives in Roll's length (180ms, dropping 8px); `role="status"`.
 
 ## Map
 
