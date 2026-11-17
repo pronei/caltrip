@@ -84,6 +84,7 @@ From the owner's review of the running site. Each is one thread, one branch, one
 | WP11 | [Alerts, connected](roadmap/wp11-alerts.md): a line-wide alerts topic, the header count, notices on Station, Ride and Map | #91 | see WP9 | ~1,500 |
 | WP12 | [Kit and docs leftovers](roadmap/wp12-kit-leftovers.md): the stale flag through SavedTrip, sourced kit samples, `docs/data.md` | #99 #85 #86 #96 | `SavedTripIsland.tsx` (#95) | ~300 |
 | WP13 | [Place search, second pass](roadmap/wp13-search-2.md): PR #102's review fixes, offline places, BART and VTA stations | #106 #100 #101 | `PlanIsland.tsx` query effect (WP10) | ~1,500 |
+| WP14 | [One fact once, and the brand in the app](roadmap/wp14-once.md): Now's repeats, filler cards, the footer, the logo in the header, icons and social image | #108 | starts after WP9; leaves Plan to WP10 and search to WP13 | ~1,200 |
 
 The four can run at the same time: each issue lists its paths and names the one or two lines it shares. WP8 (#102) and WP12 (#104) are merged, as are WP5 (#97) and the layout-shift fix (#105). WP9, WP10, WP11 and WP13 can start now and run at the same time; each brief opens with where `main` is and names the lines it shares. WP11 also carries #94 and #103. Sizes are estimates.
 

@@ -16,6 +16,8 @@ On Plan every option is a `<details>` that opens to the same sentence ("Tap on w
 - **Plan's placeholders changed in #105:** the options' placeholder is 600px with five Skeleton cards, the Cadence card's loading line is 28px, and the page preloads the default origin's schedule file. Rows that now open to more content must not move the page before a rider opens one; keep the first row's default-open height inside the placeholder or stop opening it by default, and say which.
 - **WP13 owns the effect that reads `?from=` and `?to=`** in `PlanIsland.tsx` (#100, a lone end). Leave it alone.
 
+- **Plan's repeats are yours** (audit, 2026-11-17; WP14 has the rule: a fact once per screen). The "next hour" strip's label lists the same three times as the first rows under it: give the strip a label that adds something ("3 trains in the next hour", or the gap) or drop the card. The source line says "From the published timetable. Times are from the published timetable…": say it once.
+
 ## What goes in a row (owner defaults; change them in a comment before you start)
 
 Closed row, as now, plus live status:
