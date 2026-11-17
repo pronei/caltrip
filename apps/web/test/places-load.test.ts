@@ -9,7 +9,7 @@ describe("loadQuery", () => {
     vi.doMock("@caltrip/data", () => { throw new Error("Failed to fetch dynamically imported module"); });
     const { loadQuery } = await import("../src/lib/places");
     await expect(loadQuery()).rejects.toThrow();
-    vi.doMock("@caltrip/data", () => ({ matchPlaces: () => [], nearestStops: () => [] }));
+    vi.doMock("@caltrip/data", () => ({ matchPlaces: () => [], reachOf: () => ({}), groupByReach: () => [] }));
     const q = await loadQuery();
     expect(typeof q.matchPlaces).toBe("function");
     expect(await loadQuery()).toBe(q);

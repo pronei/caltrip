@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { caltrainData } from "../src/caltrain.ts";
-import { compass, FAR_METRES, fold, groupByReach, haversine, matchPlaces, nearestStops, reachOf, type Place, type Stop } from "../src/places/index.ts";
+import { AGENCY_LABEL, compass, FAR_METRES, fold, groupByReach, haversine, matchPlaces, nearestStops, reachOf, type Place, type Stop } from "../src/places/index.ts";
 
 // The committed gazetteer (tools/map/build-places.mjs) and Caltrain's stations with service: Stanford is event-only
 // and has no trains in the feed, so it is no answer to "nearest station".
 const places: Place[] = JSON.parse(readFileSync(new URL("../../../apps/web/public/places/places.json", import.meta.url), "utf8")).places;
 const served = new Set(caltrainData.trains.flatMap((t) => t.stops.map((s) => s.stationId)));
-const stops: Stop[] = caltrainData.stations.filter((s) => served.has(s.id)).map(({ id, name, lat, lon }) => ({ id, name, lat, lon, agency: "caltrain" }));
+const stops: Stop[] = caltrainData.stations.filter((s) => served.has(s.id)).map(({ id, name, lat, lon }) => ({ id, name, lat, lon, agency: "caltrain" as const }));
 
 const far = (p: Place) => reachOf(p, stops).far;
 const first = (q: string) => matchPlaces(q, places, 1)[0];
@@ -149,7 +149,99 @@ describe("groupByReach", () => {
     const a = { lat: 37.4419, lon: -122.143 }, b = { lat: 37.7766, lon: -122.3949 };
     expect(groupByReach([a, b], (p) => reachOf(p, stops))).toHaveLength(2);
     expect(groupByReach([a, a], (p) => reachOf(p, stops))).toHaveLength(1);
-    const same = (far: boolean) => ({ near: reachOf(a, stops).near, far });
+    const same = (far: boolean) => ({ near: reachOf(a, stops).near, others: [], far });
     expect(groupByReach([a, b], (p) => same(p === a))).toHaveLength(2);
+  });
+});
+
+// BART and VTA stations. The real ones come from 511's feeds (tools/map/build-stops.mjs → stops.json); these approximate
+// stations exist only to test the rule, so no test depends on where a real station is. The twins sit 50 m from a Caltrain station.
+const at = (id: string) => caltrainData.stations.find((s) => s.id === id)!;
+const twin = (agency: "bart" | "vta", id: string): Stop => ({ id: `${agency}:${id}`, name: at(id).name, agency, lat: at(id).lat + 0.00045, lon: at(id).lon });
+const others: Stop[] = [
+  { id: "bart:fremont", name: "Fremont", agency: "bart", lat: 37.5574, lon: -121.9764 },
+  { id: "bart:union-city", name: "Union City", agency: "bart", lat: 37.5907, lon: -122.0173 },
+  { id: "bart:coliseum", name: "Coliseum", agency: "bart", lat: 37.7539, lon: -122.1966 },
+  { id: "vta:orchard", name: "Orchard", agency: "vta", lat: 37.3868, lon: -121.9403 },
+  { id: "vta:karina", name: "Karina", agency: "vta", lat: 37.3911, lon: -121.9461 },
+  twin("bart", "millbrae"),
+  twin("vta", "san-jose-diridon"),
+];
+const lines = (r: ReturnType<typeof reachOf<Stop, Stop>>) => Object.fromEntries(r.others.map((l) => [l.agency, l.near.map((n) => n.stop.id)]));
+
+describe("BART and VTA in reach", () => {
+  it("names the agencies in words", () => {
+    expect(AGENCY_LABEL).toEqual({ caltrain: "Caltrain", bart: "BART", vta: "VTA light rail" });
+  });
+
+  it("Fremont: a BART station nearer than any Caltrain station, labelled BART, and the far note", () => {
+    const r = reachOf(first("fremont")!, stops, others);
+    expect(r.far).toBe(true);
+    expect(r.near).toHaveLength(3);
+    expect(lines(r).bart![0]).toBe("bart:fremont");
+    expect(r.others.find((l) => l.agency === "bart")).toMatchObject({ label: "BART" });
+    expect(r.others.find((l) => l.agency === "bart")!.near[0]!.metres).toBeLessThan(r.near[0]!.metres);
+  });
+
+  it("a place by a VTA light-rail station lists it, with at most two per agency", () => {
+    const here = { lat: 37.3868 + 0.003, lon: -121.9403 };
+    const r = reachOf(here, stops, others);
+    expect(r.near[0]!.metres).toBeGreaterThan(nearestStops(here, others)[0]!.metres);
+    expect(lines(r).vta).toEqual(["vta:orchard", "vta:karina"]);
+    expect(r.others.find((l) => l.agency === "vta")).toMatchObject({ label: "VTA light rail" });
+    expect(r.others.every((l) => l.near.length <= 2)).toBe(true);
+  });
+
+  it("Palo Alto: Caltrain only, though BART and VTA exist", () => {
+    const r = reachOf(first("94301")!, stops, others);
+    expect(r.others).toEqual([]);
+    expect(r.far).toBe(false);
+    expect(r.near[0]!.stop.id).toBe("palo-alto");
+  });
+
+  it("lists BART or VTA when the nearest Caltrain station is far, even if they are farther", () => {
+    const santaCruz = reachOf(first("santa cruz")!, stops, others);
+    expect(santaCruz.far).toBe(true);
+    expect(santaCruz.others.map((l) => l.agency)).toEqual(["bart", "vta"]);
+  });
+
+  it("does not list a station twice: a BART or VTA station on a Caltrain site is `also` on the Caltrain line", () => {
+    const millbrae = reachOf(at("millbrae"), stops, others);
+    expect(millbrae.near[0]).toMatchObject({ stop: { id: "millbrae" }, also: [{ agency: "bart", label: "BART" }] });
+    expect(lines(millbrae).bart ?? []).not.toContain("bart:millbrae");
+    const diridon = reachOf(at("san-jose-diridon"), stops, others);
+    expect(diridon.near[0]).toMatchObject({ stop: { id: "san-jose-diridon" }, also: [{ agency: "vta", label: "VTA light rail" }] });
+    expect(Object.values(lines(diridon)).flat()).not.toContain("vta:san-jose-diridon");
+  });
+
+  it("with no other stops it is the Caltrain answer, as before", () => {
+    const r = reachOf(first("stanford university")!, stops);
+    expect(r.others).toEqual([]);
+    expect(r.near.map((n) => n.stop.id)).toEqual(nearestStops(first("stanford university")!, stops, 3).map((n) => n.stop.id));
+  });
+
+  it("groups places that list the same stations, others included", () => {
+    const here = { lat: 37.5485, lon: -121.9886 };
+    const g = groupByReach([here, { ...here, lat: here.lat + 0.0005 }], (p) => reachOf(p, stops, others));
+    expect(g).toHaveLength(1);
+    expect(g[0]!.metres["bart:fremont"]).toBeDefined();
+  });
+});
+
+// Once the workflow has built stops.json from 511's feeds, the same questions against the real stations.
+const stopsFile = new URL("../../../apps/web/public/places/stops.json", import.meta.url);
+describe.skipIf(!existsSync(stopsFile))("the committed stops.json (from 511's BART and VTA feeds)", () => {
+  const real: Stop[] = existsSync(stopsFile) ? JSON.parse(readFileSync(stopsFile, "utf8")).stops : [];
+  it("Fremont → a BART station nearer than any Caltrain station", () => {
+    const r = reachOf(first("fremont")!, stops, real);
+    const bart = r.others.find((l) => l.agency === "bart")!;
+    expect(bart.near[0]!.metres).toBeLessThan(r.near[0]!.metres);
+  });
+  it("a place in North San José → VTA light rail", () => {
+    const r = reachOf({ lat: 37.3868, lon: -121.9403 }, stops, real);
+    expect(r.others.map((l) => l.agency)).toContain("vta");
+  });
+  it("Palo Alto → Caltrain only", () => {
+    expect(reachOf(first("94301")!, stops, real).others).toEqual([]);
   });
 });

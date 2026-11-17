@@ -1,14 +1,16 @@
 /**
- * Place search on Stations, in the browser: the gazetteer (`/places/places.json`, tools/map/build-places.mjs) is
- * fetched on first use and kept in memory, never bundled; the device's position is asked for only on a click,
- * turned into the nearest stations at once, and never stored or sent anywhere.
+ * Place search on Stations, in the browser: the gazetteer (`/places/places.json`, tools/map/build-places.mjs) and the
+ * BART and VTA light-rail stations (`/places/stops.json`, tools/map/build-stops.mjs) are fetched on first use and kept in
+ * memory, never bundled; the device's position is asked for only on a click, turned into the nearest stations at once,
+ * and never stored or sent anywhere.
  */
 import type { LatLon, Place, PlaceKind, Stop } from "@caltrip/data";
 
 /** The matcher and the distance query, loaded with the gazetteer so the page's first script carries neither. */
 export type Query = Pick<typeof import("@caltrip/data"), "matchPlaces" | "reachOf" | "groupByReach">;
 let query: Promise<Query> | null = null;
-let loading: Promise<{ places: Place[] } & Query> | null = null;
+let loading: Promise<{ places: Place[]; others: Stop[] } & Query> | null = null;
+let stopsLoading: Promise<Stop[]> | null = null;
 
 /** The queries alone (for "Use my location"). */
 export function loadQuery(): Promise<Query> {
@@ -21,13 +23,28 @@ export function loadQuery(): Promise<Query> {
   return query;
 }
 
-/** The gazetteer and the queries, fetched once per page. A failure is forgotten, so the next keystroke tries again. */
-export function loadPlaces(): Promise<{ places: Place[] } & Query> {
+/**
+ * BART and VTA light-rail stations. The file is built by a workflow with the 511 key, so until it exists (or if it is
+ * unreadable) there are none and search answers with Caltrain alone; a network failure is a failure, as for the gazetteer.
+ */
+export function loadStops(): Promise<Stop[]> {
+  stopsLoading ??= fetch("/places/stops.json")
+    .then((r) => (r.ok ? r.json().then((d: { stops?: Stop[] }) => d.stops ?? [], () => []) : []))
+    .catch((e) => {
+      stopsLoading = null;
+      throw e;
+    });
+  return stopsLoading;
+}
+
+/** The gazetteer, the other agencies' stations and the queries, fetched once per page. A failure is forgotten, so the next keystroke tries again. */
+export function loadPlaces(): Promise<{ places: Place[]; others: Stop[] } & Query> {
   loading ??= Promise.all([
     fetch("/places/places.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`places.json: HTTP ${r.status}`)))),
+    loadStops(),
     loadQuery(),
   ])
-    .then(([d, q]: [{ places: Place[] }, Query]) => ({ places: d.places, ...q }))
+    .then(([d, others, q]: [{ places: Place[] }, Stop[], Query]) => ({ places: d.places, others, ...q }))
     .catch((e) => {
       loading = null;
       throw e;
@@ -56,7 +73,7 @@ export function milesRange([lo, hi]: [number, number]): string {
 /** Caltrain stations as stops: only those with trains (Stanford is event-only and has none in the feed). */
 export type StationItem = { id: string; name: string; zone: number; lat: number; lon: number; served: boolean };
 export const caltrainStops = (stations: StationItem[]): (Stop & StationItem)[] =>
-  stations.filter((s) => s.served).map((s) => ({ ...s, agency: "caltrain" }));
+  stations.filter((s) => s.served).map((s) => ({ ...s, agency: "caltrain" as const }));
 
 export type LocateError = "refused" | "unavailable" | "timeout" | "unsupported" | "offline";
 

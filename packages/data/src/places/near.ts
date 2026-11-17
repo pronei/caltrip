@@ -1,4 +1,4 @@
-import type { Compass, LatLon, NearStop, Stop } from "./types.ts";
+import { AGENCY_LABEL, type Agency, type Compass, type LatLon, type NearStop, type Stop } from "./types.ts";
 
 const R = 6371008.8; // mean Earth radius, metres
 const rad = Math.PI / 180;
@@ -33,23 +33,56 @@ export function nearestStops<S extends Stop>(point: LatLon, stops: readonly S[],
 
 /** Past this, the nearest Caltrain station is a long way off: 5 miles in a straight line. */
 export const FAR_METRES = 5 * 1609.344;
+/** A BART or VTA station this close to a Caltrain station is the same place (Millbrae, San José Diridon). */
+export const SAME_SITE_METRES = 400;
 
-/** What is within reach of a point: its nearest stations, and whether even the nearest is far. */
-export interface Reach<S extends Stop = Stop> {
+/** One agency's nearest stations to a point. */
+export interface Line<O extends Stop = Stop> {
+  agency: Agency;
+  label: string;
+  near: NearStop<O>[];
+}
+
+/**
+ * What is within reach of a point: its three nearest Caltrain stations first; then, only when it helps, the nearest
+ * one or two of BART and of VTA light rail; and whether even the nearest Caltrain station is far.
+ */
+export interface Reach<S extends Stop = Stop, O extends Stop = Stop> {
   near: NearStop<S>[];
+  others: Line<O>[];
   far: boolean;
 }
 
-/** The three nearest of `stops` to `point`, and whether the nearest is past FAR_METRES. */
-export function reachOf<S extends Stop>(point: LatLon, stops: readonly S[]): Reach<S> {
-  const near = nearestStops(point, stops, 3);
-  return { near, far: (near[0]?.metres ?? Infinity) > FAR_METRES };
+const OTHER_AGENCIES: Agency[] = ["bart", "vta"];
+
+/**
+ * Caltrain stays first: its three nearest stations. BART or VTA light rail get a line (their nearest two) when
+ * their nearest station is closer than the nearest Caltrain station, or when that one is past FAR_METRES.
+ * A BART or VTA station within SAME_SITE_METRES of a listed Caltrain station is that station: it shows as
+ * `also` on the Caltrain line and is not listed again.
+ */
+export function reachOf<S extends Stop, O extends Stop = Stop>(point: LatLon, caltrain: readonly S[], others: readonly O[] = []): Reach<S, O> {
+  const near = nearestStops(point, caltrain, 3);
+  const sameSite = (o: O) => near.find((n) => haversine(n.stop, o) < SAME_SITE_METRES);
+  for (const o of others) {
+    const twin = sameSite(o);
+    if (twin && !twin.also?.some((a) => a.agency === o.agency)) {
+      twin.also = [...(twin.also ?? []), { agency: o.agency, label: AGENCY_LABEL[o.agency] }].sort((a, b) => OTHER_AGENCIES.indexOf(a.agency) - OTHER_AGENCIES.indexOf(b.agency));
+    }
+  }
+  const far = (near[0]?.metres ?? Infinity) > FAR_METRES;
+  const lines: Line<O>[] = [];
+  for (const agency of OTHER_AGENCIES) {
+    const own = nearestStops(point, others.filter((o) => o.agency === agency && !sameSite(o)), 2);
+    if (own[0] && (far || own[0].metres < (near[0]?.metres ?? Infinity))) lines.push({ agency, label: AGENCY_LABEL[agency], near: own });
+  }
+  return { near, others: lines, far };
 }
 
 /** Places that would list the same stations in the same order, shown as one card. */
-export interface PlaceGroup<P extends LatLon, S extends Stop = Stop> {
+export interface PlaceGroup<P extends LatLon, S extends Stop = Stop, O extends Stop = Stop> {
   places: P[];
-  reach: Reach<S>;
+  reach: Reach<S, O>;
   /** Per station id, the nearest and the farthest distance in metres over the group's places. */
   metres: Record<string, [number, number]>;
 }
@@ -59,15 +92,16 @@ export interface PlaceGroup<P extends LatLon, S extends Stop = Stop> {
  * and its places keep their order. "Stanford" and "Stanford University" both reach Palo Alto, California Avenue
  * and Menlo Park, so they share one list.
  */
-export function groupByReach<P extends LatLon, S extends Stop>(places: readonly P[], reach: (place: P) => Reach<S>): PlaceGroup<P, S>[] {
-  const groups = new Map<string, PlaceGroup<P, S>>();
+export function groupByReach<P extends LatLon, S extends Stop, O extends Stop = Stop>(places: readonly P[], reach: (place: P) => Reach<S, O>): PlaceGroup<P, S, O>[] {
+  const groups = new Map<string, PlaceGroup<P, S, O>>();
   for (const place of places) {
     const r = reach(place);
-    const key = `${r.far}|${r.near.map((n) => n.stop.id).join(",")}`;
+    const listed = [...r.near, ...r.others.flatMap((l) => l.near)];
+    const key = `${r.far}|${r.near.map((n) => `${n.stop.id}+${n.also?.map((a) => a.agency).join("+") ?? ""}`).join(",")}|${r.others.map((l) => `${l.agency}:${l.near.map((n) => n.stop.id).join(",")}`).join(";")}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { places: [], reach: r, metres: Object.fromEntries(r.near.map((n) => [n.stop.id, [Infinity, 0] as [number, number]])) }));
+    if (!g) groups.set(key, (g = { places: [], reach: r, metres: Object.fromEntries(listed.map((n) => [n.stop.id, [Infinity, 0] as [number, number]])) }));
     g.places.push(place);
-    for (const n of r.near) {
+    for (const n of listed) {
       const m = g.metres[n.stop.id]!;
       m[0] = Math.min(m[0], n.metres);
       m[1] = Math.max(m[1], n.metres);

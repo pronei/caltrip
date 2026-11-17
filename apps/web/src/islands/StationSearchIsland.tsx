@@ -1,29 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
-import type { NearStop, Place, PlaceGroup, Reach, Stop } from "@caltrip/data";
+import type { LatLon, NearStop, Place, PlaceGroup, Reach, Stop } from "@caltrip/data";
 import { Icon, Search } from "@caltrip/ui";
-import { caltrainStops, KIND, LOCATE_COPY, loadPlaces, loadQuery, locate, miles, milesRange, type LocateError, type Query, type StationItem } from "../lib/places";
+import { caltrainStops, KIND, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, miles, milesRange, type LocateError, type Query, type StationItem } from "../lib/places";
 import s from "./StationSearchIsland.module.css";
 
 type Props = { stations: StationItem[] };
-type Near = NearStop<Stop & StationItem>;
-type Located = { state: "idle" | "asking" } | { state: "found"; reach: Reach<Stop & StationItem> } | { state: "error"; error: LocateError };
+type Caltrain = Stop & StationItem;
+type Where = Reach<Caltrain>;
+type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } | { state: "error"; error: LocateError };
+type Loaded = { places: Place[]; others: Stop[] } & Query;
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const FAR_NOTE = "long way from the Caltrain line.";
 
 /**
- * The nearest three stations as links, "Palo Alto · 0.9 mi" (a range when the places in a group differ), and Plan
- * links from and to the nearest. `label` is given once for a whole result list, not for each card.
+ * What is near, as the card shows it: the three nearest Caltrain stations as links ("Palo Alto · 0.9 mi", "also BART"
+ * where a BART or VTA station shares the site; a range when the places in a group differ) with Plan links from and to
+ * the nearest, then BART and VTA light rail where they are closer or Caltrain is far, as plain text: Caltrip has no pages for them.
+ * `label` is given once for a whole result list, not for each card.
  */
-function Nearby({ near, metres, label }: { near: Near[]; metres?: Record<string, [number, number]>; label?: string }) {
-  const first = near[0]?.stop;
+function Nearby({ reach, metres, label }: { reach: Where; metres?: Record<string, [number, number]>; label?: string }) {
+  const first = reach.near[0]?.stop;
+  const away = (n: NearStop<Stop>) => (metres?.[n.stop.id] ? milesRange(metres[n.stop.id]!) : miles(n.metres));
+  const several = reach.others.length > 0;
   return (
     <>
-      {label ? <p className={s.nearLabel}>{label}</p> : null}
+      {several ? <p className={s.nearLabel}>Caltrain, straight-line</p> : label ? <p className={s.nearLabel}>{label}</p> : null}
       <ul className={s.near}>
-        {near.map((n) => (
+        {reach.near.map((n) => (
           <li key={n.stop.id}>
             <a href={`/stations/${n.stop.id}`}>
-              <span>{n.stop.name}</span> <span aria-hidden="true">·</span> <span className={s.mi}>{metres?.[n.stop.id] ? milesRange(metres[n.stop.id]!) : miles(n.metres)}</span>
+              <span>{n.stop.name}</span>
+              {n.also ? <><span aria-hidden="true">·</span> <span className={s.also}>also {n.also.map((a) => a.label).join(" and ")}</span></> : null}
+              <span aria-hidden="true">·</span> <span className={s.mi}>{away(n)}</span>
             </a>
           </li>
         ))}
@@ -34,18 +43,41 @@ function Nearby({ near, metres, label }: { near: Near[]; metres?: Record<string,
           <a href={`/plan?to=${first.id}`}>Plan to here<span className="ct-sr"> (to {first.name})</span></a>
         </p>
       ) : null}
+      {reach.others.map((line) => (
+        <div key={line.agency}>
+          <p className={s.nearLabel}>{line.label}, straight-line</p>
+          <ul className={s.near}>
+            {line.near.map((n) => (
+              <li key={n.stop.id}>
+                <span className={s.stop}>
+                  <span>{n.stop.name}</span> <span aria-hidden="true">·</span> <span className={s.mi}>{away(n)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </>
   );
 }
 
+/** What the status line says once the position is known: the nearest station, then the other agencies' where they are listed. */
+function foundStatus(reach: Where): string {
+  const c = reach.near[0];
+  if (!c) return "No station found.";
+  if (!reach.others.length) return `Nearest station to you: ${c.stop.name}, ${miles(c.metres)}.`;
+  return [`Nearest Caltrain station to you: ${c.stop.name}, ${miles(c.metres)}.`, ...reach.others.map((l) => `Nearest ${l.label} station: ${l.near[0]!.stop.name}, ${miles(l.near[0]!.metres)}.`)].join(" ");
+}
+
 /**
  * Station and place finder. Station names filter as you type; under them, places from the gazetteer (fetched on the
- * first keystroke, never bundled) with their nearest stations in a straight line. "Use my location" asks for the
- * position only on a click and keeps it nowhere. The list is plain links and the form GETs ?q=, so it works without script.
+ * first keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light
+ * rail's where they are nearer. "Use my location" asks for the position only on a click and keeps it nowhere. The list
+ * is plain links and the form GETs ?q=, so it works without script.
  */
 export default function StationSearchIsland({ stations }: Props) {
   const [q, setQ] = useState("");
-  const [places, setPlaces] = useState<({ places: Place[] } & Query) | "loading" | "failed" | null>(null);
+  const [places, setPlaces] = useState<Loaded | "loading" | "failed" | null>(null);
   const [located, setLocated] = useState<Located>({ state: "idle" });
   const stops = useMemo(() => caltrainStops(stations), [stations]);
 
@@ -66,18 +98,17 @@ export default function StationSearchIsland({ stations }: Props) {
   const findMe = () => {
     if (located.state === "asking") return; // aria-disabled keeps focus on the button, so clicks are ignored by hand
     setLocated({ state: "asking" });
-    Promise.all([locate(), loadQuery()]).then(
-      ([at, { reachOf }]) => setLocated({ state: "found", reach: reachOf(at, stops) }), // the position itself goes no further
-      // `locate` rejects with a code; anything else is the matcher's chunk failing to load, which is the network's doing.
+    Promise.all([locate(), loadQuery(), loadStops()]).then(
+      ([at, { reachOf }, others]: [LatLon, Query, Stop[]]) => setLocated({ state: "found", reach: reachOf(at, stops, others) }), // the position itself goes no further
+      // `locate` rejects with a code; anything else is a chunk or file failing to load, which is the network's doing.
       (error: LocateError | Error) => setLocated({ state: "error", error: typeof error === "string" ? error : "offline" }),
     );
   };
   // One status element, always mounted (screen readers miss one that appears together with its text): it hears the
   // result as it arrives, the nearest station or why there isn't one.
-  const nearest = located.state === "found" ? located.reach.near[0] : undefined;
   const status = located.state === "error" ? LOCATE_COPY[located.error]
     : located.state === "asking" ? "Finding your location…"
-    : located.state === "found" ? (nearest ? `Nearest station to you: ${nearest.stop.name}, ${miles(nearest.metres)}.` : "No station found.")
+    : located.state === "found" ? foundStatus(located.reach)
     : "";
 
   const needle = q.trim().toLowerCase();
@@ -86,8 +117,8 @@ export default function StationSearchIsland({ stations }: Props) {
   const loaded = typeof places === "object" && places !== null ? places : null;
   // Matching and the distances behind it run when the query or the loaded data change, not on every render.
   const { found, groups } = useMemo(() => {
-    if (!needle || !loaded) return { found: [] as Place[], groups: [] as PlaceGroup<Place, Stop & StationItem>[] };
-    const reach = (p: Place) => loaded.reachOf(p, stops);
+    if (!needle || !loaded) return { found: [] as Place[], groups: [] as PlaceGroup<Place, Caltrain>[] };
+    const reach = (p: Place) => loaded.reachOf(p, stops, loaded.others);
     const found = loaded.matchPlaces(needle, loaded.places, 5, (p) => reach(p).far);
     return { found, groups: loaded.groupByReach(found, reach) };
   }, [needle, loaded, stops]);
@@ -111,9 +142,10 @@ export default function StationSearchIsland({ stations }: Props) {
       {located.state === "found" ? (
         <section aria-labelledby="near-you" className={s.card}>
           <h2 id="near-you" className={s.placeName}>Near you</h2>
-          {located.reach.far ? <p className={s.meta}>You’re a long way from the Caltrain line.</p> : null}
-          <Nearby near={located.reach.near} label="Nearest stations, straight-line" />
+          {located.reach.far ? <p className={s.meta}>You’re a {FAR_NOTE}</p> : null}
+          <Nearby reach={located.reach} label="Nearest stations, straight-line" />
           <p className={s.fine}>Your location stays on this device and isn’t saved.</p>
+          {located.reach.others.length ? <p className={s.fine}>Stations from BART’s and VTA’s published schedules via 511.</p> : null}
         </section>
       ) : null}
       <p className={s.count} aria-live="polite">{count}</p>
@@ -140,12 +172,15 @@ export default function StationSearchIsland({ stations }: Props) {
                     </li>
                   ))}
                 </ul>
-                {g.reach.far ? <p className={s.meta}>A long way from the Caltrain line.</p> : null}
-                <Nearby near={g.reach.near} metres={g.metres} />
+                {g.reach.far ? <p className={s.meta}>A {FAR_NOTE}</p> : null}
+                <Nearby reach={g.reach} metres={g.metres} />
               </li>
             ))}
           </ul>
-          <p className={s.fine}>Places from OpenStreetMap and US Census ZIP areas. Distances are straight-line.</p>
+          <p className={s.fine}>
+            Places from OpenStreetMap and US Census ZIP areas. Distances are straight-line.
+            {loaded && loaded.others.length ? " Stations from BART’s and VTA’s published schedules via 511." : ""}
+          </p>
         </section>
       ) : null}
       {needle && places === "failed" ? <p className={s.count}>{shown.length ? "" : `No station matches “${q}”. `}Places need a connection the first time.</p> : null}
