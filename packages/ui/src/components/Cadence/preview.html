@@ -1,4 +1,4 @@
-<!-- @dsCard group="Time" height=260 -->
+<!-- @dsCard group="Time" height=440 -->
 <div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
@@ -11,6 +11,7 @@
     h(Cadence, { now, departures: sf }),
     h(Cadence, { now, departures: even }),
     h(Cadence, { now, departures: [] }),
+    h(Cadence, { now, departures: sf, legend: true }),
     h(Provenance, { source: "schedule", detail: "The even strip is [ILLUSTRATIVE]." })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
