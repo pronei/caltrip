@@ -5,7 +5,13 @@
 .status { margin: 0; font-size: 14px; color: var(--ct-ink-2); }
 .saved { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ct-ink-2); }
 .saved :global(svg) { color: var(--ct-good); }
+/* As wide as its longest state ("Saving for offline…", 138px), from before hydration: the header then wraps, or not,
+   the same way throughout, and doesn't jump when "Saving…" turns into "Saved offline" on a 375px phone (#95). */
+@media (scripting: enabled) { .saved { min-width: 140px; justify-content: flex-end; } }
 /* Fastest only hides Local rows, with or without script. */
 .root:has(.fastest input:checked) tr[data-service="local"] { display: none; }
 .root :global([role="tabpanel"][hidden]) { display: none; }
+/* Today's three hours are shorter than the whole weekday the page is built with. The panel keeps the rest of the first
+   screen, so the Provenance line and the footer don't rise into view when today's rows replace the build's (#95). */
+@media screen and (scripting: enabled) { .panel { min-height: calc(100svh - 240px); } }
 @media print { .bar, .actions, .root > form { display: none; } }
