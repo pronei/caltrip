@@ -248,6 +248,28 @@ describe("disclosures", () => {
     expect(list.hasAttribute("inert")).toBe(false);
   });
 
+  it("StopsDisclosure says what the train skips, in the toggle and in the list-only form", () => {
+    const stops = [{ name: "Millbrae", time: "18:38" }, { name: "Palo Alto", time: "18:59", isYours: true }];
+    render(createElement(StopsDisclosure, { durationMinutes: 39, stops, skipped: 9 }));
+    expect(host.querySelector("button")!.textContent).toBe("39 min · 1 stop · skips 9");
+    render(createElement(StopsDisclosure, { stops, skipped: 9 }));
+    expect(host.querySelector("button")!.textContent).toBe("1 stop · skips 9");
+    render(createElement(StopsDisclosure, { durationMinutes: 39, stops }));
+    expect(host.querySelector("button")!.textContent).toBe("39 min · 1 stop");
+  });
+
+  it("StopsDisclosure's list-only form has no toggle, shows its list at once, and the count names the list", () => {
+    render(createElement(StopsDisclosure, { listOnly: true, skipped: 9, stops: [{ name: "Millbrae", time: "18:38" }, { name: "Palo Alto", time: "18:59", isYours: true }] }));
+    expect(host.querySelector("button")).toBeNull();
+    const list = host.querySelector("ol")!;
+    expect(list.hidden).toBe(false);
+    expect(list.classList.contains("ct-fade")).toBe(false);
+    expect(host.querySelector("p")!.textContent).toBe("1 stop · skips 9");
+    expect(list.getAttribute("aria-labelledby")).toBe(host.querySelector("p")!.id);
+    expect(list.querySelectorAll("li")).toHaveLength(2);
+    expect(host.textContent).toContain("your stop");
+  });
+
   it("StopsDisclosure's list stays with ct-depart until animationend", () => {
     render(createElement(StopsDisclosure, { durationMinutes: 39, stops: [{ name: "Palo Alto", time: "18:59", isYours: true }], defaultOpen: true }));
     const list = host.querySelector("ol")!;

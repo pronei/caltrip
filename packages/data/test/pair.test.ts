@@ -107,6 +107,73 @@ describe("origin files", () => {
   });
 });
 
+// WP10 (#90): what a trip says about its own train, so Plan can open a row to what is true of that train.
+describe("where a trip's train runs and what it skips", () => {
+  const THU = "2026-10-22T17:57:00-07:00", SAT = "2026-10-24T12:00:00-07:00";
+  const line = caltrainData.stations.map((s) => s.id);
+  const train = (n: number) => caltrainData.trains.find((t) => t.number === n)!;
+  /**
+   * An independent count: the stations strictly between the two on the line that some train runs through that day
+   * (Stanford has no trains, Broadway has none on weekdays), minus the ones this train calls at.
+   */
+  const skippedBy = (from: string, to: string, date: string, calls: string[]) => {
+    const served = new Set(caltrain.trainsOn(date).flatMap((t) => t.stops.map((s) => s.stationId)));
+    const [i, j] = [line.indexOf(from), line.indexOf(to)];
+    const between = (i < j ? line.slice(i + 1, j) : line.slice(j + 1, i)).filter((id) => served.has(id));
+    return between.filter((id) => !calls.includes(id)).length;
+  };
+
+  it("San Francisco → Palo Alto on a weekday evening: the Express skips seven stations, the Locals none", () => {
+    const trips = caltrain.nextTrips(SF, PA, THU, { limit: 6 });
+    expect(trips.map((t) => [t.train, t.service, t.skipped])).toEqual([[526, "express", 7], [154, "local", 0], [428, "limited", 6], [156, "local", 0], [158, "local", 0], [160, "local", 0]]);
+    for (const t of trips) {
+      expect(t.origin, `${t.train} starts at San Francisco`).toBe(SF);
+      expect(t.terminus).toBe(train(t.train).stops.at(-1)!.stationId);
+      expect(t.skipped).toBe(skippedBy(SF, PA, t.serviceDate, t.stops.slice(0, -1).map((s) => s.stationId)));
+    }
+    // Two Locals run on to Tamien, the rest end at San Jose Diridon.
+    expect(trips.map((t) => t.terminus)).toEqual(["san-jose-diridon", "san-jose-diridon", "san-jose-diridon", "tamien", "san-jose-diridon", "tamien"]);
+  });
+
+  it("counts Broadway on a Saturday, when it is served, and not on a weekday, when it is not", () => {
+    const sat = caltrain.nextTrips(SF, PA, SAT, { limit: 6 });
+    expect(sat.every((t) => t.service === "weekend" && t.skipped === 0)).toBe(true);
+    expect(sat[0]!.stops.map((s) => s.stationId)).toContain("broadway");
+    expect(caltrain.nextTrips(SF, PA, THU, { limit: 2 }).flatMap((t) => t.stops.map((s) => s.stationId))).not.toContain("broadway");
+  });
+
+  it("for a pair an Express skips most of: San Francisco → San Jose Diridon, and Hillsdale → Mountain View", () => {
+    // 21 stations between are served that day; the Express calls at 9 of them, the Limited at 14, the Locals at 20 (all but
+    // College Park, which four trains a day serve).
+    const trips = caltrain.nextTrips(SF, "san-jose-diridon", THU, { limit: 6 });
+    expect(trips.map((t) => [t.train, t.skipped])).toEqual([[526, 12], [154, 1], [428, 7], [156, 1], [158, 1], [160, 1]]);
+    for (const t of trips) expect(t.skipped).toBe(skippedBy(SF, "san-jose-diridon", t.serviceDate, t.stops.slice(0, -1).map((s) => s.stationId)));
+    const hm = caltrain.nextTrips("hillsdale", "mountain-view", THU, { limit: 6 });
+    expect(hm.map((t) => [t.train, t.skipped])).toEqual([[150, 0], [424, 2], [152, 0], [526, 5], [154, 0], [428, 2]]);
+    const ids = train(526).stops.map((s) => s.stationId);
+    expect(hm.find((t) => t.train === 526)!.stops.map((s) => s.stationId)).toEqual(ids.slice(ids.indexOf("hillsdale") + 1, ids.indexOf("mountain-view") + 1));
+  });
+
+  it("names the station a train started from, which is not the rider's when it began up the line", () => {
+    const north = caltrain.nextTrips(PA, SF, THU, { limit: 6 });
+    // The 425 and 527 began at San Jose Diridon, the 153 at Tamien: the rider boards partway along.
+    expect(north.map((t) => [t.train, t.origin, t.terminus])).toEqual([
+      [425, "san-jose-diridon", SF], [153, "tamien", SF], [527, "san-jose-diridon", SF], [155, "san-jose-diridon", SF], [429, "san-jose-diridon", SF], [157, "tamien", SF],
+    ]);
+    for (const t of north) expect(t.origin).toBe(train(t.train).stops[0]!.stationId);
+  });
+
+  it("is the same from an origin file, which holds only the stops from its own station on", () => {
+    for (const [from, to] of [[SF, PA], [PA, SF], ["hillsdale", "mountain-view"], ["san-jose-diridon", SF]] as const) {
+      const file = originFile(caltrainData, from);
+      for (const t of Object.values(file.services).flatMap((s) => s.trains)) expect(t.origin, `${t.number} at ${from}`).toBe(train(t.number).stops[0]!.stationId);
+      for (const at of [THU, SAT, "2026-10-22T07:40:00-07:00"]) {
+        expect(nextTrips(pairSource(file), from, to, at, { limit: 8 })).toEqual(caltrain.nextTrips(from, to, at, { limit: 8 }));
+      }
+    }
+  });
+});
+
 describe("shiftDate", () => {
   it("crosses month and year ends", () => {
     expect(shiftDate("2026-10-31", 1)).toBe("2026-11-01");

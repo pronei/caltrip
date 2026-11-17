@@ -4,14 +4,18 @@ import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
 import { Provenance } from "@caltrip/ui";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
-import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, minutesUntil, pairDay, rideTrains, stationName, svc, toMinutes } from "../lib/schedule";
+import { caltrainData } from "@caltrip/data/caltrain";
+import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, pairDay, rideTrains, stationName } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
+import { optionsFor } from "../lib/trips";
 
 const { from, to } = SAVED_TRIP;
-// The scenario's options at its moment; without it the island works them out after hydration.
-const next = SCENARIO ? departures(from, to) : [];
-const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, dep: toMinutes(d.departs), delayMinutes: d.delayMinutes }));
-const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ time: d.departs, service: svc(d.service) }));
+// The scenario's options at its moment, from the same query the island uses; without it the island works them out
+// after hydration. Only the delays are the fixture's (illustrative).
+const plan = SCENARIO ? optionsFor(caltrainData, SAVED_TRIP, NOW, TIME_ZONE) : { options: [] as PlanOption[], cadence: [] };
+const delays = new Map(SCENARIO ? departures(from, to).map((d) => [d.train, d.delayMinutes]) : []);
+const options: PlanOption[] = plan.options.map((o) => ({ ...o, delayMinutes: delays.get(o.train) }));
+const cadence = plan.cadence;
 ---
 <Base title="Caltrip · Plan a trip" tab="plan">
   {/* The island's first options come from this file; fetching it with the page, not after hydration, brings them (and
@@ -22,18 +26,16 @@ const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ 
     <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
       now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
     {SCENARIO ? (
-      <Provenance source="schedule" detail="Times are from the published timetable for Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
+      <Provenance source="schedule" detail="For Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
     ) : (
-      <>
-        <Provenance source="schedule" detail="Times are from the published timetable, for the service running today." />
-        <NoScript>
-          <div class="nojs">
-            <p class="muted">Without script Plan can't tell which trains are next, so here is the whole day from {stationName(from)} to {stationName(to)}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
-            <DayTimes title="Weekdays" rows={pairDay(from, to, TYPICAL.weekday)} headingLevel={2} />
-            <DayTimes title="Weekends and holidays" rows={pairDay(from, to, TYPICAL.weekend)} headingLevel={2} />
-          </div>
-        </NoScript>
-      </>
+      // The island says where the times come from, once under its list (the timetable, with 511's delays when it has them).
+      <NoScript>
+        <div class="nojs">
+          <p class="muted">Without script Plan can't tell which trains are next, so here is the whole day from {stationName(from)} to {stationName(to)}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+          <DayTimes title="Weekdays" rows={pairDay(from, to, TYPICAL.weekday)} headingLevel={2} />
+          <DayTimes title="Weekends and holidays" rows={pairDay(from, to, TYPICAL.weekend)} headingLevel={2} />
+        </div>
+      </NoScript>
     )}
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
   </div>
