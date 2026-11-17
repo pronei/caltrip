@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
+import { Button, Cadence, CadenceKey, Checkbox, InfoTip, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
 import type { Pair } from "../lib/trips";
 import s from "./PlanIsland.module.css";
@@ -95,7 +95,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   return (
     <div className={s.root}>
       <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
-        <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
+        <div className={s.cadenceHead}>
+          <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
+          <InfoTip label="What the ticks mean" align="end" className="ct-js-only">
+            <p>The strip runs from now, at the left, to an hour from now. The words beside it say the same thing: how often trains go, or the next three times.</p>
+            <CadenceKey announce />
+          </InfoTip>
+        </div>
         {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} /> : <p className={`${s.count} ${s.cadenceHold} ct-js-only`} role="status">Loading…</p>}
       </section>
       <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>
