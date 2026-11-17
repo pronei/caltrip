@@ -6,6 +6,7 @@
 import { localParts, nextTrips, pairSource, shiftDate, tripsOn, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
 import type { DepartureRowProps, Service, TimetableRow } from "@caltrip/ui";
 import { clockMinutes } from "./clock";
+import { LATE_SLACK } from "./plan";
 
 export type Pair = { from: string; to: string };
 export type Origin = { src: PairSource; fares: Record<string, number>; feed: OriginFile["feed"] };
@@ -68,19 +69,27 @@ export type PlanOption = {
   delayMinutes?: number;
 };
 
+/** One train in the next hour, for the Cadence strip; `train` and `departsAt` let a cancelled one be left out. */
+export type PlanCadence = { time: string; service: Service; train: number; departsAt: number };
+
 /**
  * Plan's options for a pair at `at`, from one origin's schedule: the next five (`dep` on the moment's clock), each with
- * its stops, what it skips and where it runs, and the next hour for the Cadence. Pure, so tests and the build share it.
+ * its stops, what it skips and where it runs, and the next hour for the Cadence. `back` adds the trains that were due
+ * up to that many minutes before `at`, first, for the ones 511 says are still to leave. Pure, so tests and the build share it.
  */
-export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: string, fares: Origin["fares"] = {}) {
+export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: string, fares: Origin["fares"] = {}, back = 0) {
   const t = new Date(at).getTime(), start = clockMinutes(at, timeZone);
-  const trips = nextTrips(src, p.from, p.to, at, { limit: 8 });
+  // `dep` counts from the start of the moment's minute, as `start` does: a train at 12:55 is 12:55 at 12:35:37 too.
+  const minuteStart = Math.floor(t / 60_000) * 60_000;
+  const trips = nextTrips(src, p.from, p.to, at, { departedWithin: back });
+  const late = trips.filter((d) => d.departsAt < t), upcoming = trips.filter((d) => d.departsAt >= t).slice(0, 8);
+  const option = (d: PairTrip): PlanOption => ({
+    train: d.train, service: svc(d.service) as Service, departs: d.departs, arrives: d.arrives, dep: start + Math.round((d.departsAt - minuteStart) / 60_000),
+    departsAt: d.departsAt, stops: d.stops.map((x) => ({ id: x.stationId, time: x.arrives ?? x.departs })), skipped: d.skipped, origin: d.origin, terminus: d.terminus,
+  });
   return {
-    options: trips.slice(0, 5).map((d): PlanOption => ({
-      train: d.train, service: svc(d.service) as Service, departs: d.departs, arrives: d.arrives, dep: start + Math.round((d.departsAt - t) / 60_000),
-      departsAt: d.departsAt, stops: d.stops.map((x) => ({ id: x.stationId, time: x.arrives ?? x.departs })), skipped: d.skipped, origin: d.origin, terminus: d.terminus,
-    })),
-    cadence: trips.filter((d) => d.departsAt - t <= 3_600_000).map((d) => ({ time: d.departs, service: svc(d.service) as Service })),
+    options: [...late, ...upcoming.slice(0, 5)].map(option),
+    cadence: upcoming.filter((d) => d.departsAt - t <= 3_600_000).map((d): PlanCadence => ({ time: d.departs, service: svc(d.service) as Service, train: d.train, departsAt: d.departsAt })),
     fare: fmtFare(fares[p.to]),
   };
 }
@@ -88,7 +97,7 @@ export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: strin
 /** Plan's options for a pair at `at`, from the origin's `/schedule/<id>.json`. */
 export async function planFor(p: Pair, at: string, timeZone: string) {
   const o = await loadOrigin(p.from);
-  return optionsFor(o.src, p, at, timeZone, o.fares);
+  return optionsFor(o.src, p, at, timeZone, o.fares, LATE_SLACK);
 }
 
 /** The weekend day the Timetable shows from `now`: today on a Saturday or Sunday, otherwise the coming Saturday. */

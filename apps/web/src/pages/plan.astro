@@ -26,18 +26,16 @@ const cadence = plan.cadence;
     <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
       now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
     {SCENARIO ? (
-      <Provenance source="schedule" detail="Times are from the published timetable for Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
+      <Provenance source="schedule" detail="For Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />
     ) : (
-      <>
-        <Provenance source="schedule" detail="Times are from the published timetable, for the service running today." />
-        <NoScript>
-          <div class="nojs">
-            <p class="muted">Without script Plan can't tell which trains are next, so here is the whole day from {stationName(from)} to {stationName(to)}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
-            <DayTimes title="Weekdays" rows={pairDay(from, to, TYPICAL.weekday)} headingLevel={2} />
-            <DayTimes title="Weekends and holidays" rows={pairDay(from, to, TYPICAL.weekend)} headingLevel={2} />
-          </div>
-        </NoScript>
-      </>
+      // The island says where the times come from, once under its list (the timetable, with 511's delays when it has them).
+      <NoScript>
+        <div class="nojs">
+          <p class="muted">Without script Plan can't tell which trains are next, so here is the whole day from {stationName(from)} to {stationName(to)}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+          <DayTimes title="Weekdays" rows={pairDay(from, to, TYPICAL.weekday)} headingLevel={2} />
+          <DayTimes title="Weekends and holidays" rows={pairDay(from, to, TYPICAL.weekend)} headingLevel={2} />
+        </div>
+      </NoScript>
     )}
     <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
   </div>

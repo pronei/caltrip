@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, StopsDisclosure, carry, tick, type Service } from "@caltrip/ui";
+import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
+import type { StationView } from "@caltrip/data/live/browser";
 import { StationBar, noDirect } from "../components/StationBar";
-import type { Pair, PlanOption } from "../lib/trips";
+import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
-import { compare, type Contender } from "../lib/plan";
-import { useNow } from "../lib/live";
+import { alertsFor, cadenceNote, departureFor, overlay } from "../lib/plan";
+import type { Contender } from "../lib/compare";
+import type PlanDetail from "./PlanDetail";
+import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 
 export type { PlanOption };
+// What a row opens to. With the scenario on it is in the page, so it reads without script; otherwise it is a chunk
+// loaded once the options are there. `SCENARIO` is a build-time constant: a real build drops this branch, and the page's
+// first script doesn't carry what only an open row needs.
+const scenarioDetail: typeof PlanDetail | null = SCENARIO ? (await import("./PlanDetail")).default : null;
 type Props = {
   /** Scenario: the default pair's options at its moment, with the illustrative live layer. Otherwise empty. */
   options: PlanOption[];
   /** Departures to the destination in the next hour, for the Cadence strip. */
-  cadence: { time: string; service: Service }[];
+  cadence: PlanCadence[];
   fixture: Pair;
   stations: { id: string; name: string }[];
   /** Scenario: its moment. Otherwise absent, and the island reads the clock after hydration. */
@@ -23,7 +30,8 @@ type Props = {
   /** Trains with a /ride page. */
   rides: number[];
 };
-type Result = { options: PlanOption[]; cadence: Props["cadence"]; fare: string; source: "illustrative" | "schedule" } | "loading" | "offline";
+/** `at` is the moment (epoch ms) the options were worked out for: rows go when it passes them, once a minute, as before. */
+type Result = { options: PlanOption[]; cadence: PlanCadence[]; fare: string; source: "illustrative" | "schedule"; at: number } | "loading" | "offline";
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const fmt = (n: number, meridiem = true) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(n % 60).padStart(2, "0")}${meridiem ? (h < 12 ? " AM" : " PM") : ""}`; };
@@ -37,20 +45,24 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const scenario = SCENARIO && scenarioNow ? scenarioNow : null;
   const [pair, setPair] = useState<Pair>(fixture);
   const [at, setAt] = useState<string | null>(scenario);
-  const clock = useNow();
+  // 511's view of the origin: one stream covers every row (the scenario's moment isn't now, so it never subscribes).
+  const live = useLive<StationView>(SCENARIO ? null : pair.from);
+  const clock = useNow(live);
   const moment = at ?? (scenario ? null : clock?.toISOString() ?? null);
-  const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative" } : "loading");
+  const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative", at: Date.parse(scenario) } : "loading");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
+  const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
   const show = (p: Pair, when: string, quiet = false) => {
     setPair(p);
-    if (scenario && when === scenario && p.from === fixture.from && p.to === fixture.to) return setResult({ options: initial, cadence, fare, source: "illustrative" });
+    if (scenario && when === scenario && p.from === fixture.from && p.to === fixture.to) return setResult({ options: initial, cadence, fare, source: "illustrative", at: Date.parse(scenario) });
     if (!quiet) setResult("loading");
     // Loaded after hydration (and only then): the page's first script carries none of it.
-    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule" }), () => setResult("offline"));
+    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule", at: new Date(when).getTime() }), () => setResult("offline"));
   };
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -73,7 +85,10 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
 
   const start = moment ? clockMinutes(moment, timeZone) : 0;
   const r = typeof result === "string" ? null : result;
-  const options = r?.options ?? [];
+  // The rows: the next five with 511's delay and status laid over them (nothing re-sorted).
+  const rows = r ? overlay(r.options, live?.view ?? null, r.at) : [];
+  const options = rows.map((x) => x.o);
+  const nowMs = moment ? new Date(moment).getTime() : 0;
   const shown = fastest ? options.filter((o) => o.service !== "local") : options;
   // The filter hides rows in CSS (:has(input:checked)), so no commit moves them: the remaining rows glide by hand.
   // The box has already changed when this runs, so it is set back for a moment to read (quietly) where the rows were.
@@ -86,12 +101,21 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     tick("land");
   };
   const ride = (o: PlanOption) => o.dep - mins(o.departs) + mins(o.arrives);
-  // How each row compares with the others, counting a delay where there is one.
-  const contenders: Contender[] = options.map((o) => ({
-    train: o.train, late: Boolean(o.delayMinutes),
-    leavesAt: o.departsAt + (o.delayMinutes ?? 0) * 60_000,
-    arrivesAt: o.departsAt + (mins(o.arrives) - mins(o.departs) + (o.delayMinutes ?? 0)) * 60_000,
+  // How each row compares with the others, counting a delay where there is one (the origin's: 511's station view
+  // carries no arrival time, so the delay is taken to the arrival as the bar does).
+  const contenders: Contender[] = rows.map(({ o, status, delay = 0 }) => ({
+    train: o.train, late: delay > 0, out: status === "cancelled" || status === "departed",
+    leavesAt: o.departsAt + Math.max(0, delay) * 60_000,
+    arrivesAt: o.departsAt + (mins(o.arrives) - mins(o.departs) + Math.max(0, delay)) * 60_000,
   }));
+  // The Cadence strip: a cancelled train is no longer one of the trains in the hour.
+  const inTheHour = (r?.cadence ?? []).filter((c) => departureFor(c, live?.view)?.status !== "cancelled");
+  const alertsOf = (o: PlanOption) => alertsFor(o, pair, live?.view);
+  const anyLive = rows.some((x) => x.live) || rows.some((x) => alertsOf(x.o).length);
+  const age = ageSeconds(live, clock);
+  // The open row's code comes once there are rows to open, a moment after the options.
+  const hasRows = rows.length > 0;
+  useEffect(() => { if (!SCENARIO && hasRows) import("./PlanDetail").then((m) => setLazy(() => m.default)); }, [hasRows]);
   const axisStart = Math.floor(start / 30) * 30;
   const axisEnd = Math.ceil(Math.max(start + 30, ...options.map((o) => ride(o) + (o.delayMinutes ?? 0))) / 30) * 30;
   const span = axisEnd - axisStart;
@@ -102,7 +126,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     <div className={s.root}>
       <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
         <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
-        {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={r?.cadence ?? []} /> : <p className={`${s.count} ${s.cadenceHold} ct-js-only`} role="status">Loading…</p>}
+        {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={inTheHour} label={cadenceNote(inTheHour, nowMs)} /> : <p className={`${s.count} ${s.cadenceHold} ct-js-only`} role="status">Loading…</p>}
       </section>
       <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>
         <p className={`${s.when} ${scenario ? "" : "ct-js-only"}`}><Icon name="clock" size={16} /> Leaving {!at || at === scenario ? "now" : "at"}{moment ? <> · <span className={s.mono}>{fmt(start)}</span></> : null}</p>
@@ -133,47 +157,59 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
             {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{fmt(t, false)}</span>)}
           </div>
           <ol ref={list} className={s.list}>
-            {options.map((o, i) => {
-              const d = o.dep, a = ride(o), note = compare(contenders, i);
+            {rows.map(({ o, status, delay }, i) => {
+              const d = o.dep, a = ride(o), alerts = alertsOf(o);
+              const from = Math.max(d, axisStart);
               return (
-                <li key={`${o.train}-${o.dep}`} data-service={o.service} data-vt-scope className={s.option}>
+                <li key={`${o.train}-${o.dep}`} data-service={o.service} data-status={status} data-vt-scope className={s.option}>
                   <details name="plan-option">
                     <summary className={s.summary}>
-                      <span className={s.top}>
+                      <span className={s.head}>
                         <ServiceBadge service={o.service} />
                         <span className={s.mono} data-vt="chip"><span className="ct-sr">Train </span>{o.train}</span>
-                        <span className={s.duration}>{a - d} min</span>
                       </span>
-                      <span className={s.mid}>
-                        <span className={s.times}>
-                          <span className={s.mono}>{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
-                        </span>
-                        <DelayTag minutes={o.delayMinutes} />
+                      <span className={s.times}>
+                        <span className="ct-sr">Departs </span><span className={s.mono}>{fmt(d)}</span> <span aria-hidden="true">→</span><span className="ct-sr">, arrives</span> <span className={s.mono}>{fmt(a)}</span>
+                      </span>
+                      <span className={s.duration}><span className="ct-sr">, </span>{a - d} min</span>
+                      {/* What 511 says of the train. The slot is there before it says anything, so nothing moves when it does. */}
+                      <span className={s.status}>
+                        {status === "cancelled" ? <span className={s.word}><span className="ct-sr">, </span>Cancelled</span>
+                          : status === "departed" ? <span className={s.word}><span className="ct-sr">, </span>Departed</span>
+                          : <DelayTag minutes={delay} />}
+                      </span>
+                      <span className={s.end}>
                         <span className={s.fare}><span className="ct-sr">, fare </span>{r!.fare}</span>
                         <Icon name="chevron-down" size={16} className={s.chev} />
                       </span>
                       <span className={s.track} aria-hidden="true">
-                        <span className={`${s.dur} ${s[o.service]}`} style={{ left: pct(d), width: `${((a - d) / span) * 100}%` }} />
-                        {o.delayMinutes ? <span className={s.delay} style={{ left: pct(a), width: `${(o.delayMinutes / span) * 100}%` }} /> : null}
+                        <span className={`${s.dur} ${s[o.service]}`} style={{ left: pct(from), width: `${((a - from) / span) * 100}%` }} />
+                        {delay && delay > 0 && status !== "cancelled" ? <span className={s.delay} style={{ left: pct(a), width: `${(Math.max(0, Math.min(delay, axisEnd - a)) / span) * 100}%` }} /> : null}
                       </span>
                     </summary>
-                    <div className={`${s.detail} ct-fade`}>
-                      {note ? <p className={s.compare}>{note}</p> : null}
-                      <p className={s.runs}>From {name(o.origin)} · to {name(o.terminus)}</p>
-                      <StopsDisclosure
-                        listOnly
-                        stops={o.stops.map((x) => ({ name: name(x.id), time: x.time, isYours: x.id === pair.to }))}
-                        skipped={o.service !== "local" && o.skipped > 0 ? o.skipped : undefined}
-                      />
-                      <p className={s.tap}><Icon name="check" size={16} /> Tap on with Clipper at {name(pair.from)} before you board, and tap off at {name(pair.to)}.</p>
-                      {rides.includes(o.train) ? <Button variant="secondary" size="sm" href={`/ride/${o.train}`}>Ride the {o.train}</Button> : null}
-                    </div>
+                    {Detail ? <Detail o={o} i={i} contenders={contenders} pair={pair} name={name} alerts={alerts} timeZone={timeZone} ride={rides.includes(o.train) && status !== "cancelled"} /> : <div className={s.detail} />}
                   </details>
                 </li>
               );
             })}
           </ol>
         </section>
+      )}
+      {/* Where the times come from, once for the whole list: the published timetable, with 511's delays and alerts when it has them. */}
+      {SCENARIO ? null : (
+        <div className={s.foot}>
+          {anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+          <Provenance
+            source={anyLive ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
+            asOf={anyLive && live!.asOf ? new Date(live!.asOf) : undefined}
+            now={clock ?? undefined}
+            detail={anyLive
+              ? live!.cached ? "Times are the published timetable; delays and alerts are this device's last copy from 511, not current."
+                : live!.source === "replay" ? "Times are the published timetable; delays and alerts are a replayed 511 recording, on its clock."
+                : "Times are the published timetable; delays and alerts are from 511."
+              : r ? "No live delays or alerts for these trains right now." : undefined}
+          />
+        </div>
       )}
     </div>
   );

@@ -1,40 +1,55 @@
 /**
- * What a Plan row says about itself next to the others. Pure and tiny: it is in the page's first script, so
- * everything that needs the schedule stays in `lib/trips.ts`, loaded after hydration.
+ * 511's values over Plan's options, and which of them show. Pure and tiny: it is in the page's first script, so
+ * everything that needs the schedule stays in `lib/trips.ts`, loaded after hydration, and what only an open row needs
+ * (`lib/compare.ts`) is loaded with it.
  */
 
-/** A row as the comparison sees it: expected instants (the schedule's, moved by 511's delay where there is one). */
-export type Contender = {
-  train: number;
-  /** Epoch ms the train leaves and gets in. */
-  leavesAt: number;
-  arrivesAt: number;
-  /** Cancelled or already gone: not a train you can catch, so it is neither compared nor compared with. */
-  out?: boolean;
-  /** A delay from 511 is counted in the two instants. */
-  late?: boolean;
-};
+import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
+import type { Pair, PlanOption } from "./trips";
 
-const minutes = (ms: number) => Math.round(ms / 60_000);
+/** How far back (minutes) a train that was due may still be at the platform, running late. */
+export const LATE_SLACK = 30;
+
+export type Status = "scheduled" | "boarding" | "departed" | "cancelled";
+/** An option with what 511 says of it: `live` is whether it said anything; `delay` is minutes late (scenario: the fixture's). */
+export type Row = { o: PlanOption; status: Status; delay?: number; live: boolean };
+
+/** 511's departure for this run, matched on train and scheduled instant (as `lib/board.ts` does). */
+export const departureFor = (o: Pick<PlanOption, "train" | "departsAt">, view: StationView | null | undefined): LiveDeparture | undefined =>
+  view?.departures.find((d) => d.train === o.train && Date.parse(d.scheduledAt) === o.departsAt && d.provenance !== "schedule");
 
 /**
- * One line, only where it is true: "First to arrive" for the train that gets in first, and for a train that leaves
- * later than the one before it and still gets in earlier, how much later and how much earlier. Otherwise nothing.
- * `rows` are in scheduled order; the one before is the nearest earlier row that can still be caught.
+ * The rows at `now`, in scheduled order (nothing is re-sorted): each option with 511's delay and status where it has
+ * them. A late train stays until it leaves, a cancelled one until its scheduled time (struck through, in words), and one
+ * 511 says departed goes at once. With no live view a train goes when its scheduled time passes. At most `limit` rows.
  */
-export function compare(rows: Contender[], i: number): string | null {
-  const r = rows[i]!;
-  if (r.out) return null;
-  const running = rows.filter((x) => !x.out);
-  const before = rows.slice(0, i).reverse().find((x) => !x.out);
-  const first = r.arrivesAt === Math.min(...running.map((x) => x.arrivesAt));
-  const over = before && r.leavesAt > before.leavesAt && r.arrivesAt < before.arrivesAt ? before : null;
-  const parts: string[] = [];
-  if (first) parts.push("First to arrive");
-  if (over) parts.push(`leaves ${minutes(r.leavesAt - over.leavesAt)} min later than the ${over.train}, arrives ${minutes(over.arrivesAt - r.arrivesAt)} min earlier`);
-  if (!parts.length) return null;
-  const line = parts.join(" · ");
-  const counted = r.late || (over && over.late);
-  const text = first ? line : line[0]!.toUpperCase() + line.slice(1);
-  return counted ? `${text} (with delays from 511)` : text;
+export function overlay(pool: PlanOption[], view: StationView | null, now: number, limit = 5): Row[] {
+  const rows: Row[] = [];
+  for (const o of pool) {
+    const d = departureFor(o, view);
+    const delay = d ? (d.delayMinutes ?? (d.expectedAt ? Math.round((Date.parse(d.expectedAt) - o.departsAt) / 60_000) : undefined)) : o.delayMinutes;
+    const status: Status = d?.status ?? "scheduled";
+    const leaves = d?.expectedAt ? Date.parse(d.expectedAt) : o.departsAt + (delay ?? 0) * 60_000;
+    // Still to go: on or after its scheduled time, or (running late) not yet at its expected one and not gone.
+    const kept = o.departsAt >= now || (status === "scheduled" || status === "boarding") && leaves >= now;
+    if (kept) rows.push({ o, status, delay, live: Boolean(d) });
+  }
+  return rows.slice(0, limit);
+}
+
+/** The view's alerts that name this train or either of the rider's stations. */
+export const alertsFor = (o: Pick<PlanOption, "train">, p: Pair, view: StationView | null | undefined): LiveAlert[] =>
+  view?.alerts.filter((a) => a.affects.trainNumbers.includes(o.train) || a.affects.stationIds.includes(p.from) || a.affects.stationIds.includes(p.to)) ?? [];
+
+/**
+ * The Cadence strip's label: how many trains in the hour and how far apart, which the rows under it don't say (they
+ * have the times). Undefined with none, so the strip says what it says.
+ */
+export function cadenceNote(trains: { departsAt: number }[], now: number): string | undefined {
+  const at = trains.map((x) => (x.departsAt - now) / 60_000).filter((m) => m >= 0 && m <= 60).sort((a, b) => a - b);
+  if (!at.length) return undefined;
+  if (at.length === 1) return "1 train";
+  const gaps = at.slice(1).map((m, i) => Math.round(m - at[i]!));
+  const lo = Math.min(...gaps), hi = Math.max(...gaps);
+  return `${at.length} trains, ${hi - lo <= 1 ? `every ${Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length)} min` : `${lo} to ${hi} min apart`}`;
 }

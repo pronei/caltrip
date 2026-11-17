@@ -32,13 +32,22 @@ describe("Plan's options for a pair", () => {
     expect(options.map((o) => [o.train, o.stops.length - 1, o.skipped])).toEqual([[526, 6, 7], [154, 13, 0], [428, 7, 6], [156, 13, 0], [158, 13, 0]]);
     // The fare is one number for the pair and the Cadence strip counts the trains within the hour.
     expect(fare).toBe(`$${caltrain.fare(SF, PA).amount.toFixed(2)}`);
-    expect(cadence).toEqual(want.filter((t) => t.departsAt - Date.parse(THURSDAY_EVENING) <= 3_600_000).map((t) => ({ time: t.departs, service: svc(t.service) })));
+    expect(cadence).toEqual(want.filter((t) => t.departsAt - Date.parse(THURSDAY_EVENING) <= 3_600_000).map((t) => ({ time: t.departs, service: svc(t.service), train: t.train, departsAt: t.departsAt })));
   });
 
   it("puts each option on the moment's clock: `dep` counts minutes from midnight at the moment", () => {
     const { options } = optionsFor(src(SF), { from: SF, to: PA }, THURSDAY_EVENING, TZ);
     // 5:57 PM is minute 1077; the 526 leaves at 6:20 PM, 23 minutes on.
     expect(options.map((o) => o.dep)).toEqual([1100, 1105, 1128, 1135, 1165]);
+  });
+
+  it("shows the schedule's own minute at any second of the moment: 12:55 stays 12:55 at 12:35:37", () => {
+    // `dep` counts from the start of the moment's minute, so seconds never pull a time back a minute.
+    for (const seconds of ["00", "10", "29", "30", "37", "59"]) {
+      const { options } = optionsFor(src(SF), { from: SF, to: PA }, `2026-11-12T17:57:${seconds}-08:00`, TZ);
+      expect(options.map((o) => o.dep), `at 17:57:${seconds}`).toEqual([1100, 1105, 1128, 1135, 1165]);
+      expect(options.map((o) => o.dep % 1440), `at 17:57:${seconds}`).toEqual(options.map((o) => Number(o.departs.slice(0, 2)) * 60 + Number(o.departs.slice(3))));
+    }
   });
 
   it("on a Saturday: the weekend timetable's trains, which stop at Broadway and skip nothing", () => {
@@ -83,7 +92,7 @@ describe("Plan's options for a pair", () => {
 
 // "How it compares": one line where it is true. First to arrive, or a train that leaves later than the one before it
 // and still gets there earlier. A cancelled or departed train is not one you can catch, so it is never compared.
-import { compare, type Contender } from "../src/lib/plan";
+import { compare, type Contender } from "../src/lib/compare";
 
 const at = (hhmm: string) => Date.parse(`2026-11-12T${hhmm}:00-08:00`);
 const c = (train: number, leaves: string, arrives: string, more: Partial<Contender> = {}): Contender => ({ train, leavesAt: at(leaves), arrivesAt: at(arrives), ...more });
@@ -132,5 +141,99 @@ describe("how a row compares with the others", () => {
     const rows = [c(150, "18:00", "19:30"), c(152, "18:00", "19:00")];
     expect(compare(rows, 1)).toBe("First to arrive");
     expect(compare([c(150, "18:00", "19:30")], 0)).toBe("First to arrive");
+  });
+});
+
+// WP10 milestone 3: 511's values over the schedule. Matched to the run by train and scheduled instant; a late train
+// stays until it leaves; a cancelled one stays in the list; nothing is re-sorted.
+import type { StationView } from "@caltrip/data/live/browser";
+import { alertsFor, cadenceNote, LATE_SLACK, overlay } from "../src/lib/plan";
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const pool = (at: string, from = SF, to = PA) => optionsFor(src(from), { from, to }, at, TZ, {}, LATE_SLACK);
+const viewOf = (o: ReturnType<typeof pool>["options"], live: Record<number, object>, alerts: object[] = []) => ({
+  asOf: iso(Date.parse(THURSDAY_EVENING)), stale: false, source: "511", station: SF, alerts,
+  departures: o.filter((x) => live[x.train]).map((x) => ({ train: x.train, service: x.service, direction: "sb", departs: x.departs, scheduledAt: iso(x.departsAt), status: "scheduled", provenance: "live", ...live[x.train] })),
+}) as unknown as StationView;
+
+describe("511's values over Plan's rows", () => {
+  const now = Date.parse(THURSDAY_EVENING);
+  // The pool reaches back for late trains, so it starts before the next one: find trains by number.
+  const of = (options: ReturnType<typeof pool>["options"], n: number) => options.find((o) => o.train === n)!;
+  const trains = (rows: ReturnType<typeof overlay>) => rows.map((r) => r.o.train);
+
+  it("with no live view the rows are the schedule's next five, untouched", () => {
+    const rows = overlay(pool(THURSDAY_EVENING).options, null, now);
+    expect(rows.map((r) => [r.o.train, r.status, r.delay, r.live])).toEqual([[526, "scheduled", undefined, false], [154, "scheduled", undefined, false], [428, "scheduled", undefined, false], [156, "scheduled", undefined, false], [158, "scheduled", undefined, false]]);
+  });
+
+  it("lays a delay and a cancellation on the run they belong to, and re-sorts nothing", () => {
+    const { options } = pool(THURSDAY_EVENING);
+    const view = viewOf(options, {
+      526: { delayMinutes: 4, expectedAt: iso(of(options, 526).departsAt + 4 * 60_000) },
+      154: { status: "cancelled" },
+      428: { delayMinutes: 0, expectedAt: iso(of(options, 428).departsAt) },
+    });
+    const rows = overlay(options, view, now);
+    expect(rows.map((r) => [r.o.train, r.status, r.delay, r.live])).toEqual([[526, "scheduled", 4, true], [154, "cancelled", undefined, true], [428, "scheduled", 0, true], [156, "scheduled", undefined, false], [158, "scheduled", undefined, false]]);
+  });
+
+  it("does not match a run of the same train on another day, or a departure the schedule is all there is to", () => {
+    const { options } = pool(THURSDAY_EVENING);
+    const view = viewOf(options, { 526: { delayMinutes: 9, scheduledAt: iso(of(options, 526).departsAt + 86_400_000) }, 154: { provenance: "schedule", delayMinutes: 7 } });
+    expect(overlay(options, view, now).every((r) => !r.live && r.delay === undefined)).toBe(true);
+  });
+
+  it("keeps a late train in the list after its scheduled time, until it leaves", () => {
+    // 6:22 PM: the 6:20 PM 526 is 4 minutes late, so it is still at the platform until 6:24.
+    const at = "2026-11-12T18:22:00-08:00";
+    const { options } = pool(at);
+    const four = { delayMinutes: 4, expectedAt: iso(of(options, 526).departsAt + 4 * 60_000) };
+    expect(trains(overlay(options, viewOf(options, { 526: four }), Date.parse(at)))).toEqual([526, 154, 428, 156, 158]);
+    expect(overlay(options, viewOf(options, { 526: four }), Date.parse(at))[0]).toMatchObject({ status: "scheduled", delay: 4 });
+    // At 6:25 it has gone (its expected time passed). One 511 says departed is not kept either.
+    const later = "2026-11-12T18:25:00-08:00", laterPool = pool(later).options;
+    expect(trains(overlay(laterPool, viewOf(laterPool, { 526: four }), Date.parse(later)))).toEqual([154, 428, 156, 158, 160]);
+    expect(trains(overlay(options, viewOf(options, { 526: { ...four, status: "departed" } }), Date.parse(at)))).toEqual([154, 428, 156, 158, 160]);
+  });
+
+  it("without a live view, the schedule alone drops a train once its time has passed", () => {
+    const at = "2026-11-12T18:22:00-08:00";
+    expect(trains(overlay(pool(at).options, null, Date.parse(at)))).toEqual([154, 428, 156, 158, 160]);
+  });
+
+  it("keeps a cancelled train in the list until its scheduled time, and says Departed only when 511 does", () => {
+    const { options } = pool(THURSDAY_EVENING);
+    const rows = overlay(options, viewOf(options, { 154: { status: "cancelled" }, 428: { status: "departed" } }), now);
+    expect(rows.map((r) => [r.o.train, r.status])).toEqual([[526, "scheduled"], [154, "cancelled"], [428, "departed"], [156, "scheduled"], [158, "scheduled"]]);
+    // Past its scheduled time a cancelled train is simply gone.
+    const at = "2026-11-12T18:26:00-08:00", later = pool(at).options;
+    expect(trains(overlay(later, viewOf(later, { 154: { status: "cancelled" } }), Date.parse(at)))).not.toContain(154);
+  });
+
+  it("brings the alerts that name the train or either station, and no others", () => {
+    const alert = (id: string, affects: object) => ({ id, severity: "minor", title: id, body: "", affects: { stationIds: [], trainNumbers: [], routeIds: [], ...affects }, startsAt: "2026-11-12T00:00:00-08:00", provenance: "live" });
+    const { options } = pool(THURSDAY_EVENING);
+    const view = viewOf(options, {}, [
+      alert("a-train", { trainNumbers: [526] }), alert("a-origin", { stationIds: [SF] }), alert("a-dest", { stationIds: [PA] }),
+      alert("a-other", { stationIds: ["millbrae"], trainNumbers: [999] }), alert("a-route", { routeIds: ["Express"] }),
+    ]);
+    expect(alertsFor(of(options, 526), { from: SF, to: PA }, view).map((a) => a.id)).toEqual(["a-train", "a-origin", "a-dest"]);
+    expect(alertsFor(of(options, 154), { from: SF, to: PA }, view).map((a) => a.id)).toEqual(["a-origin", "a-dest"]);
+    expect(alertsFor(of(options, 154), { from: SF, to: PA }, null)).toEqual([]);
+  });
+});
+
+describe("the Cadence strip's label", () => {
+  const train = (n: number, mins: number) => ({ train: n, time: "18:00", service: "local" as const, departsAt: Date.parse(THURSDAY_EVENING) + mins * 60_000 });
+  const now = Date.parse(THURSDAY_EVENING);
+  it("says how many trains and how far apart, not which times: the rows below have those", () => {
+    expect(cadenceNote([train(1, 23), train(2, 28), train(3, 51)], now)).toBe("3 trains, 5 to 23 min apart");
+    expect(cadenceNote([train(1, 10), train(2, 25), train(3, 40)], now)).toBe("3 trains, every 15 min");
+    expect(cadenceNote([train(1, 10)], now)).toBe("1 train");
+    expect(cadenceNote([], now)).toBeUndefined();
+  });
+  it("counts only trains inside the hour", () => {
+    expect(cadenceNote([train(1, 10), train(2, 70)], now)).toBe("1 train");
   });
 });

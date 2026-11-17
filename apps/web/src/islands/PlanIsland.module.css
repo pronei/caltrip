@@ -7,21 +7,28 @@
 .count { font-size: 13px; color: var(--ct-ink-3); }
 .axis { position: relative; height: 16px; margin: 0 var(--ct-space-4); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--ct-ink-3); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.axis span:first-child { transform: none; }
-.axis span:last-child { transform: translateX(-100%); }
 
 .list { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .option { background: var(--ct-surface); border-radius: var(--ct-radius-card); }
-.summary { display: flex; flex-direction: column; gap: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); min-height: var(--ct-target); cursor: pointer; list-style: none; border-radius: var(--ct-radius-card); }
+/* The summary reads, in the page's order: service, train, departs, arrives, duration, status. The duration sits top right
+   by its grid area, not by its place in the markup. */
+.summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "head head dur" "times status end" "track track track"; align-items: center; gap: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); min-height: var(--ct-target); cursor: pointer; list-style: none; border-radius: var(--ct-radius-card); }
 .summary::-webkit-details-marker { display: none; }
-.top, .mid { display: flex; align-items: center; gap: var(--ct-space-2); }
-.mid { flex-wrap: wrap; row-gap: 2px; }
-.times { font-size: 15px; }
-.duration { margin-left: auto; white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; }
-.fare { margin-left: auto; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ct-ink-2); }
+.head { grid-area: head; display: flex; align-items: center; gap: var(--ct-space-2); }
+.times { grid-area: times; font-size: 15px; }
+/* Room for "Cancelled" and "+12" before 511 says anything, so a row doesn't change when it does (#95). */
+.status { grid-area: status; display: inline-flex; align-items: center; min-width: 72px; min-height: 20px; }
+.word { font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink-2); }
+[data-status="cancelled"] .word { color: var(--ct-late-ink); }
+/* Cancelled: struck through, with the word beside it, and no bar to catch. */
+[data-status="cancelled"] .times, [data-status="cancelled"] .duration { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--ct-ink-3); }
+[data-status="cancelled"] .dur { opacity: .3; }
+.end { grid-area: end; display: flex; align-items: center; gap: var(--ct-space-2); }
+.duration { grid-area: dur; justify-self: end; white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; }
+.fare { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ct-ink-2); }
 .chev { color: var(--ct-ink-3); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 details[open] .chev { transform: rotate(180deg); }
-.track { position: relative; display: block; height: 10px; border-radius: var(--ct-radius-pill); background: var(--ct-hairline); }
+.track { grid-area: track; position: relative; display: block; height: 10px; border-radius: var(--ct-radius-pill); background: var(--ct-hairline); }
 .dur { position: absolute; top: 0; height: 100%; border-radius: var(--ct-radius-pill); }
 .express { background: var(--ct-signal); }
 .limited { background: var(--ct-limited-ink); }
@@ -32,6 +39,8 @@ details[open] .chev { transform: rotate(180deg); }
 .compare { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
 .runs { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
 .detail > div { align-self: stretch; }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); align-self: stretch; }
+.detail .alert { padding: var(--ct-space-3); }
 .tap { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .tap :global(svg) { flex: none; margin-top: 2px; color: var(--ct-good); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
@@ -44,3 +53,5 @@ details[open] .chev { transform: rotate(180deg); }
    with the first one open are 630 to 690px, and 600px keeps what follows below the first screen of a phone. */
 .cadenceHold { display: flex; align-items: center; min-height: 28px; margin: 0; }
 .pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 600px; }
+/* Under the list: LiveDot (when 511 answered) over the one Provenance line. */
+.foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-1); }
