@@ -8,3 +8,5 @@ dist/
 .DS_Store
 .devbox/
 .lighthouseci/
+test-results/
+playwright-report/

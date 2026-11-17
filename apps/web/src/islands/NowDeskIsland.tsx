@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Cadence, DepartureRow, LiveDot, Provenance } from "@caltrip/ui";
-import type { StationView } from "@caltrip/data/live/browser";
+import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, LiveDot, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
+import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import type { Pair } from "../lib/trips";
+import type { Schedule, RealtimeSnapshot } from "@caltrip/data";
+import type { TimetablePayload } from "../map/timetable";
 import { Row } from "./Row";
 import s from "./NowDeskIsland.module.css";
 
@@ -13,10 +15,15 @@ type Props = {
   /** North to south, as the line runs. */
   stations: { id: string; name: string }[];
   rides: number[];
-  /** The two boards in "the line at a glance". */
-  glance: { id: string; direction: "nb" | "sb" }[];
+  /** The line at a glance: the 30 stations with their offsets along the line (lib/line.ts, at build time). */
+  line: LineStripStation[];
+  /** /map/timetable.json: the timetable the map estimates positions from. */
+  timetableUrl: string;
 };
 type Loaded = { board: typeof import("../lib/board"); srcs: Record<string, Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"]> };
+/** The line at a glance, loaded after hydration: the strip and its positions code, and the timetable the map uses. */
+type LineModule = typeof import("../lib/line");
+type Glance = { schedule: Schedule; realtime: RealtimeSnapshot };
 
 const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
 
@@ -24,10 +31,14 @@ const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as
  * Now on wide screens, beside the hero: the saved origin's next trains in the trip's direction (live where 511 has
  * them) and the line at a glance. Hydrated only from 960px, after which it fetches the origin files it needs.
  */
-export default function NowDeskIsland({ saved, stations, rides, glance }: Props) {
+export default function NowDeskIsland({ saved, stations, rides, line, timetableUrl }: Props) {
   const [pair, setPair] = useState<Pair>(saved);
   const [loaded, setLoaded] = useState<Loaded | "offline" | null>(null);
+  const [lineModule, setLineModule] = useState<LineModule | null>(null);
+  const [glance, setGlance] = useState<Glance | "offline" | null>(null);
   const live = useLive<StationView>(loaded && loaded !== "offline" ? pair.from : null);
+  // 511's positions, over the timetable's estimates, once the timetable is here. A device's old copy isn't drawn.
+  const fleet = useLive<VehiclesView>(glance && glance !== "offline" ? "vehicles" : null);
   const now = useNow(live);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
   const index = (id: string) => stations.findIndex((x) => x.id === id);
@@ -37,10 +48,19 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
     let p = saved;
     try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && index(v.from) >= 0 && index(v.to) >= 0) p = v; } catch { /* the default */ }
     setPair(p);
-    const ids = [...new Set([p.from, ...glance.map((g) => g.id)])];
     Promise.all([import("../lib/board"), import("../lib/trips")])
-      .then(([board, t]) => Promise.all(ids.map((id) => t.loadOrigin(id))).then((os) => ({ board, srcs: Object.fromEntries(ids.map((id, i) => [id, os[i]!.src])) })))
+      .then(([board, t]) => t.loadOrigin(p.from).then((o) => ({ board, srcs: { [p.from]: o.src } })))
       .then(setLoaded, () => setLoaded("offline"));
+    // The line at a glance: the strip, and the timetable the map estimates positions from, after hydration (none of
+    // it is in the page's first script; its box is, at its final height).
+    const line = import("../lib/line");
+    line.then(setLineModule, () => setGlance("offline"));
+    Promise.all([line, fetch(timetableUrl).then((r) => (r.ok ? (r.json() as Promise<TimetablePayload>) : Promise.reject(new Error(`HTTP ${r.status}`))))])
+      .then(([ln, payload]) => {
+        const f = ln.timetableFeed(payload);
+        setGlance({ schedule: f.schedule, realtime: f.realtime });
+      })
+      .catch(() => setGlance("offline"));
   }, []);
 
   const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
@@ -49,14 +69,22 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
     return loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180).filter((r) => r.direction === direction && r.status !== "departed").slice(0, 4);
   }, [loaded, minute, live?.view, pair.from, direction]);
-  const lines = useMemo(() => {
-    if (!loaded || loaded === "offline" || !now) return null;
-    return glance.map((g) => ({
-      ...g,
-      departures: loaded.board.boardAt(loaded.srcs[g.id]!, g.id, now, 0, 60).filter((r) => r.direction === g.direction && r.departsAt >= now.getTime())
-        .map((r) => ({ time: wall(r.departs), service: svc(r.service) })),
-    }));
-  }, [loaded, minute]);
+  // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it (they move only
+  // when 511 reports again, about every 5 minutes), and 511's delays for the trains it has at the rider's station.
+  const fleetVehicles = fleet?.view && !fleet.cached ? fleet.view.vehicles : null;
+  const trains: LineStripTrain[] | undefined = useMemo(() => {
+    if (!glance || glance === "offline" || !lineModule || !now) return undefined;
+    const { schedule, realtime } = glance;
+    const tt = lineModule;
+    const at = new Date(minute * 60_000);
+    const drawn = tt.withLiveVehicles(tt.vehiclesAt(schedule, realtime, at), fleetVehicles, schedule);
+    const late = tt.delays(realtime);
+    if (live?.view && !live.cached) for (const d of live.view.departures) if (d.delayMinutes && d.delayMinutes > 0) late.set(d.train, d.delayMinutes);
+    return lineModule.stripTrains(line, drawn, late);
+  }, [glance, lineModule, minute, fleetVehicles, live?.view, live?.cached]);
+  const fleetAge = ageSeconds(fleet, now);
+  const placed = trains ? trains.filter((t) => t.provenance !== "schedule").length : 0;
+  const Strip = lineModule?.LineStrip ?? null;
   const age = ageSeconds(live, now);
   const anyLive = rows?.some((r) => r.provenance !== "schedule");
   const status = (text: string) => <p className={`${s.status} ct-js-only`} role="status">{text}</p>;
@@ -81,25 +109,48 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
         <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">
-        <h2 id="desk-line" className="ct-text-heading">The line at a glance</h2>
-        <div className={s.lines}>
-        {lines && now ? (
-          <ul className={s.glance}>
-            {lines.map((g) => (
-              <li key={g.id}>
-                <a href={`/stations/${g.id}`} className={s.glanceName}><span data-vt="station">{name(g.id)}</span> <span>{g.direction === "sb" ? "Southbound" : "Northbound"}</span></a>
-                <Cadence now={now} timeZone="America/Los_Angeles" departures={g.departures} />
-              </li>
-            ))}
-          </ul>
-        ) : status(loaded === "offline" ? "Can't load the timetable: you seem to be offline." : "Loading…")}
+        <div className={s.head}>
+          <h2 id="desk-line" className="ct-text-heading">The line at a glance</h2>
+          <GlanceTip />
         </div>
-        <p className={`ct-text-small ${s.muted}`}>Two stations for now; every station has its own board.</p>
+        <div className={s.lines} style={{ minHeight: LINE_STRIP_HEIGHT }}>
+          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={560} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording" } : undefined} /> : null}
+        </div>
+        <LineStripKey solidLabel={fleet?.source === "replay" ? "From a 511 recording" : "Live from 511"} hollowLabel="From the timetable" />
+        <div className={s.glanceFoot}>
+          {glance === "offline" ? status("Can't load where the trains are: you seem to be offline.")
+            : !trains ? status("Loading where the trains are…")
+            : (
+              <>
+                {placed && fleetAge !== null ? <LiveDot ageSeconds={fleetAge} stale={fleet!.stale} /> : null}
+                <Provenance
+                  source={placed ? (fleet?.source === "replay" ? "illustrative" : "live") : "schedule"}
+                  asOf={placed && fleet?.asOf && fleet.source !== "replay" ? new Date(fleet.asOf) : undefined}
+                  now={now ?? undefined}
+                  detail={placed
+                    ? `${placed} of ${trains.length} positions are from ${fleet?.source === "replay" ? "a replayed 511 recording, on its clock" : "511, which reports them about every 5 minutes"}; the rest are estimated from the published timetable.`
+                    : "Positions are estimated from the published timetable; 511 has none right now."}
+                />
+              </>
+            )}
+        </div>
+        <a className={s.more} href="/map">Open the live map</a>
       </section>
       <Provenance source={anyLive ? "live" : "schedule"} asOf={anyLive && live?.asOf ? new Date(live.asOf) : undefined} now={now ?? undefined} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
   );
 }
 
-/** Service-day "24:05" as the wall clock "00:05", for the Cadence. */
-const wall = (t: string) => `${String(Number(t.slice(0, 2)) % 24).padStart(2, "0")}${t.slice(2)}`;
+/** The InfoTip beside "The line at a glance": the key in sentences. The scenario's page hydrates it on its own. */
+export function GlanceTip({ illustrative = false }: { illustrative?: boolean }) {
+  return (
+    <InfoTip label="What the marks on the line mean" title="Reading the line" align="end">
+      <p>San Francisco is at the left and Gilroy at the right, with the stations spaced as they are along the tracks; the bigger rings are Express stops. Hover over the line, or tab to it, to name a station.</p>
+      <p>Each mark is a train where it is now: southbound trains above the line, northbound below, each with its number in its service's colour. A +N after the number is how many minutes late 511 says the train is.</p>
+      {illustrative
+        ? <p>Solid marks are the fixture scenario's trains, whose positions and delays are illustrative; hollow marks are estimated from the published timetable.</p>
+        : <p>Solid marks are where 511 last placed the train. 511 reports positions about every 5 minutes, so a train may be a little further on. Hollow marks are estimated from the published timetable.</p>}
+      <p>The thick stretch is your saved trip.</p>
+    </InfoTip>
+  );
+}

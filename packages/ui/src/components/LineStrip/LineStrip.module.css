@@ -1,0 +1,81 @@
+/* The strip is one fixed-height box (LINE_STRIP_HEIGHT, set inline) with everything placed absolutely in it: rows
+   by px from the top, positions along the line as a share of the width less a 10px inset at each end. */
+.root { position: relative; width: 100%; min-width: 0; font-family: var(--ct-font-sans); }
+.drawing { position: absolute; inset: 0; }
+
+/* The lanes' names, with an arrow the way they run. */
+.lane { position: absolute; display: inline-flex; align-items: center; gap: 4px; height: 16px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink-3); white-space: nowrap; }
+.sbLabel { left: 0; }
+.nbLabel { right: 24px; } /* clear of the leader to Gilroy */
+.arrow { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The line, the rider's trip on it (thicker, in ink, and named "Your trip" under it), and the stops as rings. */
+.line { position: absolute; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--ct-ink-2); }
+.tripLine { position: absolute; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--ct-ink); }
+.stop { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: inset 0 0 0 1.75px var(--ct-ink); }
+.stop.express { width: 10px; height: 10px; margin: -5px 0 0 -5px; box-shadow: inset 0 0 0 2.5px var(--ct-ink); }
+.stop.yours { width: 12px; height: 12px; margin: -6px 0 0 -6px; box-shadow: inset 0 0 0 3px var(--ct-ink); }
+.stop.alerted { box-shadow: inset 0 0 0 2.5px var(--ct-late-ink); }
+
+/* Trains: a 10px mark in the service's colour with a notch the way it runs. Solid: a position from 511 (or a
+   labelled fixture); hollow: estimated from the timetable. A new position glides there; the number jumps (figures
+   never travel more than 8px). */
+.train { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: var(--ct-radius-pill); transition: left var(--ct-dur-run) var(--ct-ease-glide); }
+.train.express, .keyDot.express { --ct-ls-fill: var(--ct-signal); }
+.train.limited, .keyDot.limited { --ct-ls-fill: var(--ct-limited-ink); }
+.train.local, .keyDot.local { --ct-ls-fill: var(--ct-ink-2); }
+.solid { background: var(--ct-ls-fill); box-shadow: 0 0 0 1.8px var(--ct-surface); }
+.hollow { background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--ct-ls-fill), 0 0 0 1.8px var(--ct-surface); }
+.train::after { content: ""; position: absolute; top: 50%; margin-top: -3.5px; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+.sb::after { left: 100%; margin-left: 1.5px; border-left: 4.5px solid var(--ct-ls-fill); }
+.nb::after { right: 100%; margin-right: 1.5px; border-right: 4.5px solid var(--ct-ls-fill); }
+.chip { position: absolute; display: inline-flex; align-items: center; gap: 3px; height: 20px; white-space: nowrap; }
+.late { font-size: 12px; }
+
+/* A hairline from a named stop down to its name, drawn under the trains. */
+.leader { position: absolute; width: 0; border-left: 1px dotted var(--ct-ink-3); }
+.leaderAlert { border-left-color: var(--ct-late-ink); }
+/* Names under the lanes: the rider's stations and the terminals in ink, "Your trip", and alerts with their glyph. */
+.label { position: absolute; display: inline-flex; align-items: center; gap: 4px; height: 16px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink); white-space: nowrap; }
+.labelTrip { font-weight: 800; }
+.labelAlert { color: var(--ct-late-ink); }
+.alertGlyph { flex: none; fill: currentColor; }
+.alertMark { fill: none; stroke: var(--ct-surface); stroke-width: 1.4; stroke-linecap: round; }
+
+/* Pointer targets along the line, each station's stretch, 44px tall; the name shows over the line on hover. */
+.cells { position: absolute; left: 0; right: 0; height: var(--ct-target); }
+.cell { position: absolute; top: 0; height: 100%; }
+.bubble, .stationLink:focus {
+  position: absolute; z-index: 3; translate: -50% 0; padding: 2px 8px; border-radius: var(--ct-radius-badge);
+  font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; pointer-events: none;
+}
+.bubble { bottom: calc(100% + 2px); visibility: hidden; background: var(--ct-ink); color: var(--ct-surface); }
+.cell:hover .bubble { visibility: visible; }
+.bubbleStart.bubble, .bubbleStart.stationLink:focus { translate: -10px 0; }
+.bubbleEnd.bubble, .bubbleEnd.stationLink:focus { translate: calc(-100% + 10px) 0; }
+
+/* The stations as links for the keyboard and screen readers: hidden until focused, then a 44px name over the line. */
+.stations { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.stationLink { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stationLink:focus {
+  width: auto; height: var(--ct-target); overflow: visible; clip-path: none; display: inline-flex; align-items: center; padding: 0 12px;
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); font-size: 13px; text-decoration: none;
+  box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); pointer-events: auto;
+}
+
+/* The key: 12px ink-3, like Legend, with the strip's own marks. */
+.key { display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-4); margin: 0; padding: 0; list-style: none; font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.key li { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { flex: none; width: 16px; height: 12px; border-radius: 3px; }
+.swatch.express { background: var(--ct-signal); }
+.swatch.limited { background: var(--ct-limited); box-shadow: inset 0 0 0 1.5px var(--ct-limited-ink); }
+.swatch.local { background: var(--ct-surface); box-shadow: inset 0 0 0 1.5px var(--ct-local-ring); }
+.keyDot { flex: none; width: 10px; height: 10px; border-radius: var(--ct-radius-pill); }
+.keyLate { font-weight: 800; color: var(--ct-late-ink); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+.keyTrip { flex: none; width: 16px; height: 6px; border-radius: 3px; background: var(--ct-ink); }
+.keyStop { flex: none; width: 7px; height: 7px; border-radius: var(--ct-radius-pill); box-shadow: inset 0 0 0 1.75px var(--ct-ink); }
+.keyStop.express { width: 10px; height: 10px; box-shadow: inset 0 0 0 2.5px var(--ct-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .train { transition: none; }
+}

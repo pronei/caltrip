@@ -1,19 +1,25 @@
 ---
 import Base from "../layouts/Base.astro";
 import SavedTripIsland from "../islands/SavedTripIsland";
-import NowDeskIsland from "../islands/NowDeskIsland";
+import NowDeskIsland, { GlanceTip } from "../islands/NowDeskIsland";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
-import { Button, Cadence, DepartureRow, Provenance, StatusStrip } from "@caltrip/ui";
+import { Button, DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
 import {
   FEED_END, LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, addMinutes, departures, fare, formatFare, formatTime,
   board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
+import { lineStations, stripTrains } from "../lib/line";
+import { firstPaint, mapStations } from "../map/server";
+import { delays } from "../map/timetable";
+import * as fx from "@caltrip/data/fixtures";
 
 const { from, to } = SAVED_TRIP;
 const rides = rideTrains();
 const stations = STATIONS.map(({ id, name }) => ({ id, name }));
+// The line at a glance: the 30 stations by distance along the line (desktop, from 960px).
+const line = lineStations(mapStations());
 
 // The scenario: its moment and illustrative layer, rendered into the HTML.
 const sc = SCENARIO ? (() => {
@@ -33,12 +39,10 @@ const sc = SCENARIO ? (() => {
   const backup = rest[0];
   const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
   const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
-  // Desktop: the live board, and the line at a glance for the scenario's two boards.
+  // Desktop: the live board, and the line at a glance with the scenario's trains at 5:57 PM (timetable positions,
+  // with the fixture's delays and boarding: illustrative).
   const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
-  const glance = [
-    { id: "san-francisco", dir: "Southbound", list: board("san-francisco", "sb") },
-    { id: "san-jose-diridon", dir: "Northbound", list: board("san-jose-diridon", "nb") },
-  ].map((g) => ({ ...g, departures: g.list.filter((d) => d.status !== "departed").map((d) => ({ time: d.departs, service: svc(d.service) })) }));
+  const glance = stripTrains(line, firstPaint().vehicles, delays(fx.realtime));
   const alerts = sortedAlerts();
   const mine = alerts.filter((a) => a.affectsYou);
   const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
@@ -113,16 +117,14 @@ const day = (date: string) => pairDay(from, to, date);
     </section>
 
     <section class="card desk" aria-labelledby="desk-line">
-      <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
-      <ul class="glance">
-        {sc.glance.map((g) => (
-          <li>
-            <a href={`/stations/${g.id}`} class="glance-name">{stationName(g.id)} <span>{g.dir}</span></a>
-            <Cadence now={new Date(NOW)} timeZone={TIME_ZONE} departures={g.departures} />
-          </li>
-        ))}
-      </ul>
-      <p class="ct-text-small muted">Two stations for now, from the published weekday timetable; every station has its own board.</p>
+      <div class="glance-head">
+        <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
+        <GlanceTip client:media="(min-width: 960px)" illustrative />
+      </div>
+      <LineStrip stations={line} trains={sc.glance} trip={SAVED_TRIP} width={560} sourceText={{ illustrative: "illustrative, from the fixture scenario" }} />
+      <LineStripKey solidLabel="Illustrative (fixture)" hollowLabel="From the timetable" />
+      <Provenance source="illustrative" detail="Positions are estimated from the published weekday timetable at 5:57 PM; the solid trains' delays and boarding are the fixture's." />
+      <a class="more" href="/map">Open the live map</a>
     </section>
 
     <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
@@ -130,9 +132,14 @@ const day = (date: string) => pairDay(from, to, date);
       </>
     ) : (
       <div class="desk ct-js-only">
-        <NowDeskIsland client:media="(min-width: 960px)" saved={SAVED_TRIP} stations={stations} rides={rides}
-          glance={[{ id: "san-francisco", direction: "sb" }, { id: "san-jose-diridon", direction: "nb" }]} />
+        <NowDeskIsland client:media="(min-width: 960px)" saved={SAVED_TRIP} stations={stations} rides={rides} line={line} timetableUrl="/map/timetable.json" />
       </div>
+      <NoScript>
+        <section class="card desk" aria-labelledby="desk-line-nojs">
+          <h2 id="desk-line-nojs" class="ct-text-heading">The line at a glance</h2>
+          <p class="ct-text-body">Where the trains are now needs script. The <a href="/map">live map</a> draws the line and its stations, and the <a href="/timetable">timetable</a> has every train.</p>
+        </section>
+      </NoScript>
     )}
     </div>
 
@@ -161,9 +168,7 @@ const day = (date: string) => pairDay(from, to, date);
     .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
     .rows li + li { border-top: 1px solid var(--ct-hairline); }
     .more, .more-grid a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
-    .glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-4); }
-    .glance-name { display: inline-flex; gap: var(--ct-space-2); align-items: baseline; min-height: var(--ct-target); color: var(--ct-ink); font-weight: 800; text-decoration: none; }
-    .glance-name span { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
+    .glance-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
     .more-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ct-space-3); }
   }
   .tip p { color: var(--ct-ink-2); }
