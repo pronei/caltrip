@@ -3,7 +3,7 @@
 // server from what MapPage.astro builds out of @caltrip/data (sheet, station list, the line as SVG); after hydration
 // it fetches the timetable slice and runs the scenario clock, and MapLibre loads, from here only.
 import type { Connection } from "@caltrip/data";
-import { Compass, LiveDot, PlatformPlan, Provenance, ScaleBar, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
+import { LiveDot, PlatformPlan, Provenance, SegmentedControl, Sheet, TrainChip } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { LiveMapController, MapView } from "../map/controller";
 import { createCorridor, type Corridor } from "../map/corridor";
@@ -22,6 +22,8 @@ import type { Theme } from "../map/style";
 import { parseTierPath, PORTRAIT_BEARING, scaleBar, TIER_LABEL, TIERS, tierPath, type Camera, type Padding, type Tier } from "../map/tiers";
 
 type SheetHeight = "peek" | "half";
+/** The Compass and ScaleBar: drawn only once MapLibre has a camera, so they load with it (map/chrome.ts). */
+type Chrome = typeof import("../map/chrome");
 
 export type LiveMapProps = {
   tier: Tier;
@@ -46,15 +48,15 @@ export type LiveMapProps = {
   liveAgeSeconds?: number;
 };
 
-export function mapTitle(tier: Tier, name?: string): string {
-  if (tier === "line" || !name) return "Live map · Caltrip";
-  return tier === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
-}
-
 function nearestStation(corridor: Corridor, at: LngLat): string {
   let best = corridor.stations[0];
   for (const st of corridor.stations) if (distance(st.at, at) < distance(best.at, at)) best = st;
   return best.id;
+}
+
+export function mapTitle(tier: Tier, name?: string): string {
+  if (tier === "line" || !name) return "Live map · Caltrip";
+  return tier === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
 }
 
 function currentTheme(): Theme {
@@ -79,6 +81,7 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
   const scheduledRef = useRef<MapVehicle[]>(first.vehicles);
   const liveNow = useNow(live);
   const [feed, setFeed] = useState<TimetableFeed | null>(null);
+  const [chrome, setChrome] = useState<Chrome | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>("peek");
   const [mapWanted, setMapWanted] = useState(tier !== "station");
   const [mapReady, setMapReady] = useState(false);
@@ -170,6 +173,7 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
     if (!mapWanted || controller.current || !mapEl.current || !chipsEl.current || !leadersEl.current) return;
     let cancelled = false;
     const [container, chips, leaders] = [mapEl.current, chipsEl.current, leadersEl.current];
+    import("../map/chrome").then(setChrome, () => {});
     import("../map/controller")
       .then(({ createMap }) =>
         createMap({
@@ -343,6 +347,7 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
         </div>
       </div>
 
+      {/* The map's own header: back to Caltrip and the page's title. The site header isn't drawn on map pages (#83). */}
       <header className={s.topbar}>
         <a className={s.back} href="/" aria-label="Caltrip home">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
@@ -355,31 +360,33 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
             : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
           <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
-        {/* The control is plain links (each tier is a page); a plain click snaps the map in place instead. */}
-        <div className={s.zoom} onClickCapture={onTierLink}>
-          <SegmentedControl
-            label="Map zoom"
-            active={TIERS.indexOf(view.tier)}
-            items={TIERS.map((t) => ({ label: TIER_LABEL[t], href: tierPath(t, sid) }))}
-          />
-        </div>
       </header>
 
-      {scale ? <ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
-      {camera && view.tier === "line" ? (
-        <Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
+      {/* Chrome in reading order: the Compass top right, then the bottom of the map from the top down. */}
+      {chrome && camera && view.tier === "line" ? (
+        <chrome.Compass className={cx(s.floating, s.compass)} bearing={camera.bearing} onReset={() => setView((v) => ({ ...v, northUp: true }))} />
       ) : null}
       {basemapFailed && view.tier !== "station" ? (
         <p className={cx(s.floating, s.basemapNote, "ct-text-small")} role="status">
           The background map couldn't load here. The line, stations and trains still show.
         </p>
       ) : null}
+      {chrome && scale ? <chrome.ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
       {/* The Station tier is a plan, not tiles: no map data to attribute. */}
       {view.tier !== "station" ? (
         <p className={cx(s.floating, s.attribution)}>
           <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
         </p>
       ) : null}
+      {/* The tier control, at the bottom of the map: just above the sheet on phones, bottom centre of the map beside
+          the side sheet from 900px. Plain links (each tier is a page); a plain click snaps the map in place instead. */}
+      <div className={cx(s.floating, s.zoom)} onClickCapture={onTierLink}>
+        <SegmentedControl
+          label="Map zoom"
+          active={TIERS.indexOf(view.tier)}
+          items={TIERS.map((t) => ({ label: TIER_LABEL[t], href: tierPath(t, sid) }))}
+        />
+      </div>
 
       {/* Over the map the sheet is part of the page and never closes (owner decision, 2026-10-29). */}
       <Sheet

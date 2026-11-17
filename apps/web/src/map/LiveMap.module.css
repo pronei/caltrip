@@ -4,15 +4,24 @@
   /* The kit Sheet's compact peek (issue #24): the title and its line, so the map gets the height. */
   --ct-sheet-peek: 92px;
   --sheet-h: var(--ct-sheet-peek);
-  /* Below the top bar (68px), with room for the name above San Francisco. */
-  --pad-top: 92px;
+  /* Below the top bar (12 + 44px), with room for the name above San Francisco. */
+  --pad-top: 76px;
   --pad-right: 16px;
-  --pad-bottom: calc(var(--sheet-h) + 60px);
+  /* Above the chrome over the sheet: the tier control (8 + 44px), then the scale bar and attribution (8 + 24px). */
+  --pad-bottom: calc(var(--sheet-h) + 96px);
   --pad-left: 16px;
-  position: fixed; inset: 0; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
+  /* Where the floating chrome sits, measured from the bottom: the tier control just above the sheet, the scale bar
+     and attribution above it, the basemap note above them. They all ride --sheet-h. */
+  --dock-bottom: calc(var(--sheet-h) + 8px);
+  --row-bottom: calc(var(--dock-bottom) + 52px);
+  --note-bottom: calc(var(--row-bottom) + 30px);
+  --zoom-left: 12px;
+  --zoom-right: 12px;
+  /* Above anything positioned later in the page, which would otherwise paint over the map and take its clicks (#83). */
+  position: fixed; inset: 0; z-index: 1; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
 }
 .shell[data-sheet="half"] { --sheet-h: 50dvh; } /* the kit's half sheet: 50% of the shell, which fills the viewport */
-.shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 60px); } /* the camera keeps the peek framing */
+.shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 96px); } /* the camera keeps the peek framing */
 .shell[data-sheet="half"] .compass { visibility: hidden; }
 .sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
 
@@ -50,13 +59,14 @@
 
 /* The Station tier: the platform plan where the map was. */
 /* The plan fits the space it has (an SVG scales without scrolling), so nothing here needs a keyboard scroll. */
-.plan { position: absolute; top: var(--pad-top); left: var(--pad-left); right: var(--pad-right); bottom: calc(var(--sheet-h) + 12px); display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; opacity: 0; visibility: hidden; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors); }
+.plan { position: absolute; top: var(--pad-top); left: var(--pad-left); right: var(--pad-right); bottom: calc(var(--dock-bottom) + 52px); display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; opacity: 0; visibility: hidden; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors); }
 .stationTier .plan { opacity: 1; visibility: visible; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s; }
 .plan .planSvg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; max-width: 720px; }
 .planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
 
-/* Chrome floating over the map. */
-.topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: var(--ct-space-2); }
+/* Chrome floating over the map. The top bar is the map's own header (the site header isn't drawn here, #83): back
+   and the title, leaving the top right to the Compass. */
+.topbar { position: absolute; top: 12px; left: 12px; right: calc(12px + var(--ct-target) + 8px); z-index: 2; display: flex; align-items: center; gap: var(--ct-space-2); }
 .back {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
   border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
@@ -70,16 +80,23 @@
 .titleText { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
 .age { font-size: 12px; line-height: 16px; white-space: nowrap; }
 .unofficial { display: none; color: var(--ct-ink-3); }
-.zoom { flex: 1; min-width: 0; max-width: 340px; margin-left: auto; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); }
-.floating { position: absolute; z-index: 2; bottom: calc(var(--sheet-h) + 8px); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
-.scale { left: 12px; margin-bottom: 4px; }
-/* Top right, under the header: a north arrow that says how far the map is turned. */
-.compass { right: 12px; top: 72px; bottom: auto; }
-.attribution { right: 8px; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
+.floating { position: absolute; z-index: 2; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The Compass and ScaleBar load after hydration (map/chrome.ts), so their own stylesheets arrive after this one and
+   the Compass's `position: relative` would win a tie; the extra class keeps them floating. */
+.shell .compass, .shell .scale { position: absolute; }
+/* The tier control: centred across the bottom of the map area (between the frame's side insets), at most 340px. */
+.zoom {
+  left: calc(var(--zoom-left) + (100% - var(--zoom-left) - var(--zoom-right)) / 2); width: min(340px, calc(100% - var(--zoom-left) - var(--zoom-right)));
+  translate: -50% 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+}
+.scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
+/* Top right, level with the top bar: a north arrow that says how far the map is turned. */
+.compass { right: 12px; top: 12px; bottom: auto; }
+.attribution { right: 8px; bottom: var(--row-bottom); padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
 .attribution a { color: inherit; }
 .stationTier .scale, .stationTier .compass { visibility: hidden; }
 .basemapNote {
-  left: 12px; right: 12px; margin: 0 0 28px; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control);
+  left: 12px; right: 12px; bottom: var(--note-bottom); margin: 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control);
   background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
 }
 
@@ -116,24 +133,27 @@
 .sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
 
 @media (min-width: 900px) {
-  .shell { --pad-top: 104px; --pad-right: calc(400px + 24px); --pad-bottom: 64px; --pad-left: 24px; --sheet-h: 0px; }
+  /* The tier control bottom centre of the map area, clear of the side sheet; the scale bar and attribution above it
+     until the map area is wide enough to have them beside it (1200px). */
+  .shell { --pad-top: 92px; --pad-right: calc(400px + 24px); --pad-bottom: 108px; --pad-left: 24px; --sheet-h: 0px; --dock-bottom: 16px; --row-bottom: 68px; --note-bottom: 100px; --zoom-left: var(--pad-left); --zoom-right: var(--pad-right); }
   .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
-  /* The header pill: back, the page's name, and the tier control in one floating surface. */
+  /* The header pill: back and the page's name in one floating surface. */
   .topbar {
-    right: auto; left: 24px; top: 16px; width: min(600px, calc(100vw - 400px - 60px)); padding: 6px;
+    right: auto; left: 24px; top: 16px; max-width: calc(100vw - 400px - 120px); padding: 6px;
     border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   }
   .back { background: var(--ct-surface-2); box-shadow: none; }
   .title { min-height: 0; padding: 0 var(--ct-space-2); background: none; box-shadow: none; border-radius: 0; }
   .titleText { font-size: inherit; line-height: inherit; }
   .unofficial { display: block; }
-  .zoom { flex: 1; margin: 0; box-shadow: none; }
-  .floating { bottom: 16px; }
   .scale { left: 24px; }
   .compass { right: calc(400px + 16px); top: 16px; bottom: auto; }
-  .attribution { right: calc(400px + 16px); bottom: 12px; }
-  .basemapNote { right: auto; left: 24px; max-width: 420px; margin-bottom: 28px; }
-  .plan { top: var(--pad-top); right: var(--pad-right); bottom: 24px; left: var(--pad-left); }
+  .attribution { right: calc(400px + 16px); }
+  .basemapNote { right: auto; left: 24px; max-width: 420px; }
+  .plan { top: var(--pad-top); right: var(--pad-right); bottom: 76px; left: var(--pad-left); }
+}
+@media (min-width: 1200px) {
+  .shell { --pad-bottom: 76px; --row-bottom: 12px; --note-bottom: 76px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
