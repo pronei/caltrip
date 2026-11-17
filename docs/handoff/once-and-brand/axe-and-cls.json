@@ -1,0 +1,210 @@
+[
+  {
+    "route": "/",
+    "vp": "390x844",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/plan/",
+    "vp": "390x844",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/",
+    "vp": "390x844",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/palo-alto/",
+    "vp": "390x844",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/ride/526/",
+    "vp": "390x844",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0.003,
+    "shifts": [
+      {
+        "v": 0.002965526495995263,
+        "nodes": [
+          "_big_1w9n5_7"
+        ]
+      }
+    ],
+    "violations": []
+  },
+  {
+    "route": "/",
+    "vp": "390x844",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/plan/",
+    "vp": "390x844",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/",
+    "vp": "390x844",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/palo-alto/",
+    "vp": "390x844",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/ride/526/",
+    "vp": "390x844",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0.003,
+    "shifts": [
+      {
+        "v": 0.002965526495995263,
+        "nodes": [
+          "_big_1w9n5_7"
+        ]
+      }
+    ],
+    "violations": []
+  },
+  {
+    "route": "/",
+    "vp": "1440x900",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/plan/",
+    "vp": "1440x900",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/",
+    "vp": "1440x900",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/palo-alto/",
+    "vp": "1440x900",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/ride/526/",
+    "vp": "1440x900",
+    "theme": "light",
+    "archivo": true,
+    "cls": 0.001,
+    "shifts": [
+      {
+        "v": 0.0006197873799725651,
+        "nodes": [
+          "_big_1w9n5_7"
+        ]
+      }
+    ],
+    "violations": []
+  },
+  {
+    "route": "/",
+    "vp": "1440x900",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/plan/",
+    "vp": "1440x900",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/",
+    "vp": "1440x900",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/stations/palo-alto/",
+    "vp": "1440x900",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0,
+    "shifts": [],
+    "violations": []
+  },
+  {
+    "route": "/ride/526/",
+    "vp": "1440x900",
+    "theme": "dark",
+    "archivo": true,
+    "cls": 0.001,
+    "shifts": [
+      {
+        "v": 0.0006197873799725651,
+        "nodes": [
+          "_big_1w9n5_7"
+        ]
+      }
+    ],
+    "violations": []
+  }
+]
