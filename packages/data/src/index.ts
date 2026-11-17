@@ -9,3 +9,4 @@ export { createSchedule, type Schedule, type DeparturesOptions } from "./gtfs/qu
 export { firstDeparture, lastDeparture, nextTrips, runsOn, shiftDate, tripsOn, type PairSource, type PairTrip } from "./gtfs/pair.ts";
 export { originFile, pairSource, type OriginFile } from "./gtfs/origin.ts";
 export { mergeDepartures, stopState, type ScheduledDeparture, type StopState } from "./live/merge.ts";
+export * from "./places/index.ts";
