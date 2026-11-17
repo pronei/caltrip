@@ -14,8 +14,29 @@ export type CadenceProps = {
   windowMinutes?: number;
   /** Override the generated label. */
   label?: string;
+  /** Draw the key under the strip: what a tick is, the three service marks and the now mark. */
+  legend?: boolean;
   className?: string;
 };
+
+export type CadenceKeyProps = {
+  /** Expose the key to assistive tech (inside an InfoTip, say). Off by default: the strip's label carries the meaning. */
+  announce?: boolean;
+  className?: string;
+};
+
+/** The Cadence's key: a tick is a train leaving, coloured by service, and the bar at the left is now. */
+export function CadenceKey({ announce = false, className }: CadenceKeyProps) {
+  return (
+    <ul className={cx(s.key, className)} aria-hidden={announce ? undefined : true}>
+      <li className={s.keyLead}>Each tick is a train leaving in the next hour:</li>
+      <li><span className={cx(s.keyTick, s.express)} />Express</li>
+      <li><span className={cx(s.keyTick, s.limited)} />Limited</li>
+      <li><span className={cx(s.keyTick, s.local)} />Local</li>
+      <li><span className={s.keyNow} />Now, at the left</li>
+    </ul>
+  );
+}
 
 /** "every 15 min" when the gaps are even (within a minute), otherwise "next 6:20, 6:25, 6:48". */
 export function cadenceLabel(times: string[]): string {
@@ -27,15 +48,15 @@ export function cadenceLabel(times: string[]): string {
 }
 
 /** Departures over the next hour as ticks on a time strip, now at the left, with a label that carries the meaning. */
-export function Cadence({ now, timeZone, departures, windowMinutes = 60, label, className }: CadenceProps) {
+export function Cadence({ now, timeZone, departures, windowMinutes = 60, label, legend = false, className }: CadenceProps) {
   const { hours, minutes, seconds } = clockParts(now, timeZone);
   const nowMin = hours * 60 + minutes + seconds / 60;
   const upcoming = departures
     .map((d) => ({ ...d, at: minutesOf(d.time) - nowMin }))
     .filter((d) => d.at >= 0 && d.at <= windowMinutes)
     .sort((a, b) => a.at - b.at);
-  return (
-    <div className={cx(s.root, className)}>
+  const strip = (
+    <div className={cx(s.root, legend ? undefined : className)}>
       <span className={s.strip} aria-hidden="true">
         <span className={s.now} />
         {upcoming.map((d) => (
@@ -43,6 +64,13 @@ export function Cadence({ now, timeZone, departures, windowMinutes = 60, label, 
         ))}
       </span>
       <span className={s.label}>{label ?? cadenceLabel(upcoming.map((d) => d.time))}</span>
+    </div>
+  );
+  if (!legend) return strip;
+  return (
+    <div className={cx(s.withKey, className)}>
+      {strip}
+      <CadenceKey />
     </div>
   );
 }

@@ -91,10 +91,11 @@ func Merge(s *schedule.Schedule, in Input) *State {
 
 	// Staleness is judged per feed: station and trip times come from trip
 	// updates, so their header follows that feed; the map's follows vehicle
-	// positions. Alerts (polled least often) don't hold either back; /healthz
-	// reports every feed.
+	// positions, and the line's alerts follow service alerts. Alerts (polled
+	// least often) don't hold a board back; /healthz reports every feed.
 	st := &State{Header: m.header(in.Trips), Stations: map[string]*StationView{}, Trips: map[string]*TripView{}}
 	st.Alerts = m.alerts()
+	st.Line = &AlertsView{Header: m.header(in.Alerts), Alerts: append([]Alert{}, st.Alerts...)}
 
 	// Runs on yesterday, today and tomorrow cover every departure in the
 	// window, including trains that run past midnight.
@@ -624,6 +625,9 @@ func (m *merger) alerts() []Alert {
 			named := false
 			if id, ok := m.s.StationForStop(ie.GetStopId()); ok {
 				stations[id], named = true, true
+				if e, ok := m.s.Elevator(ie.GetStopId()); ok && !hasElevator(al.Affects.Elevators, e.ID) {
+					al.Affects.Elevators = append(al.Affects.Elevators, AffectedElevator{ID: e.ID, StationID: id, Name: e.Name})
+				}
 			}
 			if tid := ie.GetTrip().GetTripId(); tid != "" {
 				if t, ok := m.s.TrainByTrip(tid); ok {
@@ -688,6 +692,15 @@ func translate(ts *gtfs.TranslatedString) string {
 		}
 	}
 	return ts.GetTranslation()[0].GetText()
+}
+
+func hasElevator(es []AffectedElevator, id string) bool {
+	for _, e := range es {
+		if e.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func filterAlerts(all []Alert, keep func(Alert) bool) []Alert {

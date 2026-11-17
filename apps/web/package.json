@@ -10,7 +10,8 @@
     "check": "astro check && vitest run && node scripts/honest.mjs dist && node scripts/motion-css.mjs dist && node scripts/script-size.mjs dist --max 70 > /dev/null",
     "test": "vitest run",
     "size": "node scripts/script-size.mjs dist",
-    "honest": "node scripts/honest.mjs dist && node scripts/motion-css.mjs dist"
+    "honest": "node scripts/honest.mjs dist && node scripts/motion-css.mjs dist",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.6",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@maplibre/maplibre-gl-style-spec": "^26.4.4",
+    "@playwright/test": "1.65.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "jsdom": "^31.0.1",

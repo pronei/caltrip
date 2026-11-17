@@ -52,7 +52,7 @@ export function timetableSlice(data: ScheduleData, date: string | null, from = "
 export const NO_REALTIME: RealtimeSnapshot = { asOf: "", provenance: "live", serviceDate: "", trips: [], vehicles: [], alerts: [] };
 
 /** Minutes late per train, from the real-time layer (a stop's delay holds for the rest of the run). */
-function delays(realtime: RealtimeSnapshot): Map<number, number> {
+export function delays(realtime: RealtimeSnapshot): Map<number, number> {
   const out = new Map<number, number>();
   for (const trip of realtime.trips) {
     const d = trip.stops.find((s) => s.delayMinutes)?.delayMinutes;

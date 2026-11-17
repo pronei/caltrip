@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
+import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import { StationBar, noDirect } from "../components/StationBar";
+import { planPair } from "../lib/places";
 import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
@@ -67,10 +68,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule", at: new Date(when).getTime() }), () => setResult("offline"));
   };
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const from = q.get("from"), to = q.get("to"), a = q.get("at");
-    const valid = (id: string | null) => !!id && stations.some((x) => x.id === id);
-    if (valid(from) && valid(to) && from !== to) setPair({ from: from!, to: to! });
+    const q = new URLSearchParams(location.search), a = q.get("at");
+    const ids = stations.map((x) => x.id);
+    // A lone ?from= or ?to= (Stations' "Plan from here") keeps the other end from the saved trip, else the default (#100).
+    let base = fixture;
+    try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && ids.includes(v.from) && ids.includes(v.to) && v.from !== v.to) base = { from: v.from, to: v.to }; } catch { /* the default */ }
+    const next = planPair(q, ids, base);
+    if (next !== base) setPair(next); // no usable end: the page keeps the pair it rendered
     if (a && !Number.isNaN(new Date(a).getTime())) setAt(a);
     setHydrated(true);
   }, []);
@@ -133,7 +137,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   return (
     <div className={s.root}>
       <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
-        <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
+        <div className={s.cadenceHead}>
+          <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
+          <InfoTip label="What the ticks mean" align="end" className="ct-js-only">
+            <p>The strip runs from now, at the left, to an hour from now. The words beside it say how many trains go in that hour and how far apart they are; the rows below have the times.</p>
+            <CadenceKey announce />
+          </InfoTip>
+        </div>
         {moment ? <Cadence now={new Date(moment)} timeZone={timeZone} departures={inTheHour} label={cadenceNote(inTheHour, nowMs)} /> : <p className={`${s.count} ${s.cadenceHold} ct-js-only`} role="status">Loading…</p>}
       </section>
       <StationBar stations={stations} pair={pair} onChange={update} action="/plan" hydrated={hydrated}>

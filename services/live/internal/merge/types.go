@@ -62,6 +62,17 @@ type Affects struct {
 	// AgencyWide is set when the alert names the agency rather than a stop,
 	// train or route, so a client shows it whatever trips are saved.
 	AgencyWide bool `json:"agencyWide,omitempty"`
+	// Elevators the alert names as its stop (511's accessibility alerts name
+	// "SMT-01-NB"); the station is also in StationIDs.
+	Elevators []AffectedElevator `json:"elevators,omitempty"`
+}
+
+// AffectedElevator is an elevator an alert names, with its station and the
+// GTFS name ("San Mateo Northbound").
+type AffectedElevator struct {
+	ID        string `json:"id"`
+	StationID string `json:"stationId"`
+	Name      string `json:"name"`
 }
 
 type Alert struct {
@@ -118,6 +129,14 @@ type VehiclesView struct {
 	Vehicles []VehiclePosition `json:"vehicles"`
 }
 
+// AlertsView is the payload of /now/alerts and the snapshot event of
+// /sse/alerts: every current and planned alert on the line, unfiltered. Its
+// header follows the service-alerts feed.
+type AlertsView struct {
+	Header
+	Alerts []Alert `json:"alerts"`
+}
+
 // State is everything one poll produces.
 type State struct {
 	Header
@@ -126,4 +145,6 @@ type State struct {
 	Positions []VehiclePosition
 	Vehicles  *VehiclesView
 	Alerts    []Alert
+	// Line is Alerts with the service-alerts feed's header, for /sse/alerts.
+	Line *AlertsView
 }

@@ -44,8 +44,11 @@ function score(q: string, idx: Indexed[], penalty: number, into: Map<Indexed, nu
  * Places whose name or `alt` name matches what was typed, best first: case and accents folded; whole names,
  * then prefixes, then word starts, then substrings; a five-digit query matches ZIP codes only. Equal matches
  * keep the gazetteer's order, so results are stable.
+ *
+ * `far` says which places are out of reach of the line: among equally good matches (same tier) a place within reach
+ * ranks above a far one, whatever its kind, so "mission district" lists Mission Bay before Mission Springs, 18 miles off.
  */
-export function matchPlaces(query: string, places: readonly Place[], limit = 5): Place[] {
+export function matchPlaces(query: string, places: readonly Place[], limit = 5, far?: (place: Place) => boolean): Place[] {
   const q = fold(query);
   if (!q || limit <= 0) return [];
   if (/^\d{5}$/.test(q)) return places.filter((p) => p.kind === "zip" && p.name === q).slice(0, limit);
@@ -56,8 +59,10 @@ export function matchPlaces(query: string, places: readonly Place[], limit = 5):
   // "Mission San Jose District", which only has both words apart.
   const trimmed = q.split(" ").filter((w) => !FILLER.has(w)).join(" ");
   if (trimmed && trimmed !== q) score(trimmed, idx, 0.5, hits);
+  const remote = new Map<Indexed, number>();
+  const away = (e: Indexed) => { let v = remote.get(e); if (v === undefined) remote.set(e, (v = far?.(e.place) ? 1 : 0)); return v; };
   return [...hits]
-    .sort(([a, ta], [b, tb]) => ta - tb || kindRank(a.place.kind) - kindRank(b.place.kind) || a.labels[0]!.length - b.labels[0]!.length || a.order - b.order)
+    .sort(([a, ta], [b, tb]) => ta - tb || (far ? away(a) - away(b) : 0) || kindRank(a.place.kind) - kindRank(b.place.kind) || a.labels[0]!.length - b.labels[0]!.length || a.order - b.order)
     .slice(0, limit)
     .map(([e]) => e.place);
 }

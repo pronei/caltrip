@@ -8,6 +8,7 @@ import {
   normalizeView,
   resolveTopic,
   subscribe,
+  type AlertsView,
   type EventSourceCtor,
   type EventSourceLike,
   type StationView,
@@ -165,13 +166,16 @@ describe("browser client", () => {
     expect(resolveTopic("526")).toEqual({ kind: "trip", train: 526 });
     expect(resolveTopic("M143")).toEqual({ kind: "trip", train: 143 });
     expect(resolveTopic("vehicles")).toEqual({ kind: "vehicles" });
+    expect(resolveTopic("alerts")).toEqual({ kind: "alerts" });
     subscribe("palo-alto", opts);
     subscribe(526, opts);
     subscribe("vehicles", opts);
+    subscribe("alerts", opts);
     expect(FakeEventSource.all.map((e) => e.url)).toEqual([
       "http://live.test/sse/station/palo-alto",
       "http://live.test/sse/trip/526",
       "http://live.test/sse/vehicles",
+      "http://live.test/sse/alerts",
     ]);
   });
 
@@ -230,6 +234,29 @@ describe("browser client", () => {
     FakeEventSource.last.emit("snapshot", "1", { ...H, vehicles: [veh("169", 0.2), veh("168", 0)] });
     FakeEventSource.last.emit("patch", "2", { ...H, vehicles: { upsert: [veh("169", 0.6), veh("171", 0)], remove: ["168"] } });
     expect(live.getSnapshot().view!.vehicles.map((v) => [v.train, v.fraction])).toEqual([[169, 0.6], [171, 0]]);
+  });
+
+  it("follows the line's alerts: every alert, patched by id, with the elevator an alert names", () => {
+    const live = subscribe("alerts", opts);
+    // As the service sends them (README › Payloads); text from the evening recording's one alert.
+    const elevator = {
+      id: "CT_smt", severity: "minor", title: "Accessibility: Northbound elevator out of service at San Mateo Station.", body: "b",
+      affects: { stationIds: ["san-mateo"], trainNumbers: [], routeIds: [], elevators: [{ id: "SMT-01-NB", stationId: "san-mateo", name: "San Mateo Northbound" }] },
+      startsAt: H.asOf, provenance: "illustrative",
+    };
+    FakeEventSource.last.emit("snapshot", "1", { ...H, alerts: [] });
+    expect(live.getSnapshot()).toMatchObject({ status: "live", view: { alerts: [] }, stale: false });
+    const a154 = { id: "A154", severity: "major", title: "t", body: "b", affects: { stationIds: [], trainNumbers: ["154"], routeIds: [] }, startsAt: H.asOf, provenance: "illustrative" };
+    FakeEventSource.last.emit("patch", "2", { ...H, alerts: { upsert: [elevator, a154] } });
+    let v = live.getSnapshot().view as AlertsView;
+    expect(v.alerts.map((a) => a.id)).toEqual(["A154", "CT_smt"]);
+    expect(v.alerts[0]!.affects.trainNumbers).toEqual([154]);
+    expect(v.alerts[1]!.affects.elevators).toEqual([{ id: "SMT-01-NB", stationId: "san-mateo", name: "San Mateo Northbound" }]);
+    FakeEventSource.last.emit("patch", "3", { ...H, alerts: { remove: ["A154"] } });
+    FakeEventSource.last.emit("freshness", "4", { ...H, stale: true });
+    v = live.getSnapshot().view as AlertsView;
+    expect(v.alerts.map((a) => a.id)).toEqual(["CT_smt"]);
+    expect(live.getSnapshot()).toMatchObject({ stale: true, lastEventId: "4" });
   });
 
   it("resumes from the last event id when the stream drops, keeping the view, stale meanwhile", async () => {
@@ -375,6 +402,12 @@ describe("browser client", () => {
     // And once it has answered, losing it keeps its view rather than the fixture.
     FakeEventSource.last.fail();
     expect(live.getSnapshot()).toMatchObject({ status: "reconnecting", source: "replay" });
+  });
+
+  it("falls back to the scenario's alerts, every one, for the line's alerts topic", () => {
+    const v = fixtureView(resolveTopic("alerts")) as AlertsView;
+    expect(v).toMatchObject({ source: "fixture", stale: true, asOf: realtimeNow });
+    expect(v.alerts.map((a) => a.id)).toEqual([...realtime.alerts.map((a) => a.id)].sort());
   });
 
   it("falls back after a timeout when the service never answers, and without EventSource at all", () => {

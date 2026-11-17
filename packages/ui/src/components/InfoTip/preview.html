@@ -1,0 +1,14 @@
+<!-- @dsCard group="Feedback" height=300 -->
+<div id="root" style="display:flex;gap:24px;align-items:center;padding:20px 20px 200px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;gap:24px;align-items:center;padding:20px 20px 200px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { InfoTip, CadenceKey } = window.Caltrain;
+  const heading = (text, tip) => h("div", { style: { display: "flex", alignItems: "center", gap: 4, font: "800 17px/24px var(--ct-font-sans)", color: "var(--ct-ink)" } }, text, tip);
+  const demo = () => h(React.Fragment, null,
+    heading("The line at a glance", h(InfoTip, { label: "What the marks on the line mean", title: "Reading the line" },
+      h("p", null, "Each mark is a train where it is now. Solid marks are positions reported by 511, which updates them every 5 minutes; hollow marks are estimated from the published timetable."))),
+    heading("Trains to Palo Alto, next hour", h(InfoTip, { label: "What the ticks mean", align: "end" }, h("p", null, "The strip runs from now, at the left, to an hour from now."), h(CadenceKey, { announce: true })))
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

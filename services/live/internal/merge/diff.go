@@ -47,6 +47,12 @@ type VehiclesPatch struct {
 	Vehicles *Changes[VehiclePosition] `json:"vehicles,omitempty"`
 }
 
+// AlertsPatch: the line's alerts, keyed by id.
+type AlertsPatch struct {
+	Header
+	Alerts *Changes[Alert] `json:"alerts,omitempty"`
+}
+
 // Event is one message for one topic, before it gets an id.
 type Event struct {
 	Type string
@@ -91,6 +97,16 @@ func DiffVehicles(old, new *VehiclesView) (Event, bool) {
 	p := VehiclesPatch{Header: new.Header}
 	p.Vehicles = diffKeyed(old.Vehicles, new.Vehicles, func(v VehiclePosition) string { return v.Train })
 	return finish(old.Header, new.Header, p, p.Vehicles.empty())
+}
+
+// DiffAlerts is DiffStation for the line-wide alerts stream.
+func DiffAlerts(old, new *AlertsView) (Event, bool) {
+	if old == nil {
+		return Event{EventSnapshot, new}, true
+	}
+	p := AlertsPatch{Header: new.Header}
+	p.Alerts = diffKeyed(old.Alerts, new.Alerts, func(a Alert) string { return a.ID })
+	return finish(old.Header, new.Header, p, p.Alerts.empty())
 }
 
 func finish(oldH, newH Header, patch any, unchanged bool) (Event, bool) {

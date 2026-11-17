@@ -6,6 +6,8 @@
 //     visited, and of the station pages only the last one visited. Offline, a page it doesn't have falls back to
 //     /timetable/.
 //   - /schedule/<station>.json (the islands' timetables): network first, the four most recent kept.
+//   - /places/places.json and /places/stops.json (place search on Stations): network first, the last copy kept. They
+//     change only when tools/map is rerun, so after one search, place search works offline.
 //   - /_astro/* (hashed build output) and fonts: cache first.
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
@@ -82,7 +84,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (url.pathname.startsWith("/schedule/") || url.pathname === "/map/timetable.json") {
+  if (url.pathname.startsWith("/schedule/") || url.pathname.startsWith("/places/") || url.pathname === "/map/timetable.json") {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) e.waitUntil(keep(req, res.clone(), url.pathname));
       return res;

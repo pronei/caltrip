@@ -2,12 +2,15 @@
 .rows { position: relative; list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
 .rows li + li { border-top: 1px solid var(--ct-hairline); }
 .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
-.glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-4); }
-.glanceName { display: inline-flex; gap: var(--ct-space-2); align-items: baseline; min-height: var(--ct-target); color: var(--ct-ink); font-weight: 800; text-decoration: none; }
-.glanceName span:not([data-vt]) { font-weight: 400; color: var(--ct-ink-3); font-size: 13px; }
+/* The line at a glance: the heading with its InfoTip (44px, so the row is as tall before and after hydration). */
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
+.head h2 { margin: 0; }
+/* Where the positions came from: one or two lines once they load, held at that height from the start (#95). */
+.glanceFoot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1) var(--ct-space-3); min-height: 40px; }
 .status { margin: 0; color: var(--ct-ink-2); font-size: 14px; }
 .fresh { margin: 0; }
 .muted { color: var(--ct-ink-3); }
-/* Hold the space of what loads after hydration (#95): four DepartureRows, and the two glance lines. */
+/* Hold the space of what loads after hydration (#95): four DepartureRows, and the glance's strip, whose box is in the
+   HTML at its final height (LINE_STRIP_HEIGHT, 214px, set inline) and whose drawing and trains load after hydration. */
 .board { min-height: 232px; }
-.lines { min-height: 160px; }
+.lines { position: relative; }

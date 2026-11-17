@@ -25,12 +25,17 @@ export interface LatLon {
   lon: number;
 }
 
-/** A stop any agency serves. Caltrain's stations today; BART and VTA stops next, so nothing here assumes one agency. */
+/** Who runs a stop. Caltrain's stations are the answer to "where do I catch the train"; BART and VTA light rail are the nearer answer for much of the East Bay and the Santa Clara Valley. */
+export type Agency = "caltrain" | "bart" | "vta";
+
+/** How an agency is named in words, wherever its stops are listed. */
+export const AGENCY_LABEL: Record<Agency, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA light rail" };
+
+/** A stop any agency serves: a Caltrain station, or a BART or VTA light-rail station from apps/web/public/places/stops.json. */
 export interface Stop extends LatLon {
   id: string;
   name: string;
-  /** Agency slug, e.g. "caltrain". */
-  agency: string;
+  agency: Agency;
 }
 
 /** Eight-wind compass point, from the place towards the stop. */
@@ -42,4 +47,6 @@ export interface NearStop<S extends Stop = Stop> {
   metres: number;
   /** Which way the stop lies from the place. */
   direction: Compass;
+  /** Set by `reachOf` on a Caltrain station that is also a BART or VTA station (Millbrae, San José Diridon), labelled in words. */
+  also?: { agency: Agency; label: string }[];
 }
