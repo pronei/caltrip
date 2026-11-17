@@ -273,8 +273,12 @@ func (p *Poller) accept(ctx context.Context, k feed.Kind, b []byte, fetchErr err
 	p.polls.Add(ctx, 1, metric.WithAttributes(attribute.String("feed", string(k)), attribute.String("result", "ok")))
 }
 
-// VehiclesTopic is the broker topic of /sse/vehicles.
-const VehiclesTopic = "vehicles"
+// VehiclesTopic is the broker topic of /sse/vehicles; AlertsTopic of
+// /sse/alerts.
+const (
+	VehiclesTopic = "vehicles"
+	AlertsTopic   = "alerts"
+)
 
 type tripLookup struct{ s *schedule.Schedule }
 
@@ -327,6 +331,14 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 	}
 	if ev, ok := merge.DiffVehicles(oldVehicles, next.Vehicles); ok {
 		p.broker.Publish(VehiclesTopic, ev.Type, mustJSON(ev.Data), mustJSON(next.Vehicles), sc)
+		published++
+	}
+	var oldLine *merge.AlertsView
+	if prev != nil {
+		oldLine = prev.Line
+	}
+	if ev, ok := merge.DiffAlerts(oldLine, next.Line); ok {
+		p.broker.Publish(AlertsTopic, ev.Type, mustJSON(ev.Data), mustJSON(next.Line), sc)
 		published++
 	}
 	pspan.SetAttributes(attribute.Int("events", published))

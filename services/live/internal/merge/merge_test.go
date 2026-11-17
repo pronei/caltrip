@@ -615,6 +615,17 @@ func patchesReproduceSnapshots(t *testing.T, frames []Input) {
 		} else if !jsonEqual(t, oldVehicles, next.Vehicles) {
 			t.Fatal("vehicles changed but no event")
 		}
+		var oldLine *AlertsView
+		if prev != nil {
+			oldLine = prev.Line
+		}
+		if ev, ok := DiffAlerts(oldLine, next.Line); ok {
+			if got := applyAlerts(t, oldLine, ev); !jsonEqual(t, got, next.Line) {
+				t.Fatalf("alerts: patch did not reproduce snapshot\n got %s\nwant %s", mustJSON(got), mustJSON(next.Line))
+			}
+		} else if !jsonEqual(t, oldLine, next.Line) {
+			t.Fatal("line alerts changed but no event")
+		}
 		prev = next
 	}
 	if patches == 0 || freshness == 0 || vehiclePatches == 0 {
