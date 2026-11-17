@@ -65,6 +65,7 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
     <>
       <section className={`card ${s.desk}`} aria-labelledby="desk-board">
         <h2 id="desk-board" className="ct-text-heading">Next trains · {name(pair.from)} {direction === "sb" ? "southbound" : "northbound"}</h2>
+        <div className={s.board}>
         {loaded === "offline" ? status("Can't load the timetable: you seem to be offline.")
           : !rows ? status("Loading the next trains…")
           : rows.length ? (
@@ -75,11 +76,13 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
               ))}
             </ul>
           ) : status("No more trains this way in the next three hours.")}
+        </div>
         {rows && anyLive && age !== null ? <p className={s.fresh}><LiveDot ageSeconds={age} stale={live!.stale} /></p> : null}
         <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">
         <h2 id="desk-line" className="ct-text-heading">The line at a glance</h2>
+        <div className={s.lines}>
         {lines && now ? (
           <ul className={s.glance}>
             {lines.map((g) => (
@@ -90,6 +93,7 @@ export default function NowDeskIsland({ saved, stations, rides, glance }: Props)
             ))}
           </ul>
         ) : status(loaded === "offline" ? "Can't load the timetable: you seem to be offline." : "Loading…")}
+        </div>
         <p className={`ct-text-small ${s.muted}`}>Two stations for now; every station has its own board.</p>
       </section>
       <Provenance source={anyLive ? "live" : "schedule"} asOf={anyLive && live?.asOf ? new Date(live.asOf) : undefined} now={now ?? undefined} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />

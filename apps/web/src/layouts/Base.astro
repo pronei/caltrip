@@ -28,6 +28,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     <link rel="preload" href={overpassMonoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
+    <slot name="head" />
     <Rum />
     <noscript><style>.ct-nojs-show[hidden] { display: flex !important; flex-direction: column; } .ct-js-only { display: none !important; } .ct-nojs-open [hidden], .ct-nojs-heading { display: block !important; }</style></noscript>
   </head>

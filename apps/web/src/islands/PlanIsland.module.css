@@ -36,3 +36,7 @@ details[open] .chev { transform: rotate(180deg); }
 .root:has(.fastest input:checked) .option[data-service="local"] { display: none; }
 .cadence { display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .cadence h2 { color: var(--ct-ink-3); }
+/* Placeholders while the options load, sized like what replaces them (#95): the Cadence strip is 28px; five options
+   with the first one open are 630 to 690px, and 600px keeps what follows below the first screen of a phone. */
+.cadenceHold { display: flex; align-items: center; min-height: 28px; margin: 0; }
+.pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 600px; }

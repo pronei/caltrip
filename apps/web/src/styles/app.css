@@ -46,6 +46,11 @@ main { flex: 1; padding-bottom: var(--ct-space-6); }
   main.screen-tall { min-height: 100svh; }
   .ct-nojs-only { display: none !important; }
 }
+/* A station's board on a phone fills the rest of the first screen, before and after hydration, so "At the station"
+   starts below it and doesn't move when the departures replace "Loading departures…" (#95). From 960px the facts sit
+   beside the board. Here rather than in the island's CSS, which would push the station page's own CSS past Astro's
+   4 KB inline limit (scripts/motion-css.mjs). */
+@media (max-width: 959px) and (scripting: enabled) { .ct-first-screen { min-height: calc(100svh - 240px); } }
 .stack { display: flex; flex-direction: column; gap: var(--ct-space-3); }
 
 .site-footer { padding: var(--ct-space-6) 0; }

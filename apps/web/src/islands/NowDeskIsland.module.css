@@ -8,3 +8,6 @@
 .status { margin: 0; color: var(--ct-ink-2); font-size: 14px; }
 .fresh { margin: 0; }
 .muted { color: var(--ct-ink-3); }
+/* Hold the space of what loads after hydration (#95): four DepartureRows, and the two glance lines. */
+.board { min-height: 232px; }
+.lines { min-height: 160px; }
