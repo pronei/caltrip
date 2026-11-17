@@ -358,7 +358,6 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
           {SCENARIO && first.now && clock !== null
             ? <LiveDot className={s.age} ageSeconds={Math.round((liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
             : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
-          <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
       </header>
 
