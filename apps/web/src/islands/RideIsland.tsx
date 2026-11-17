@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
-import { Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
+import { AlertCard, Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
+import { isCurrent, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -32,6 +33,10 @@ const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h 
 const hhmm = (n: number) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(Math.floor(n) % 60).padStart(2, "0")}`;
 const clock12 = (n: number) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(Math.floor(n) % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const STOP_H = 52, PASS_H = 26;
+/** The first sentence: Ride shows alerts compact, and the Alerts page has the rest. */
+const firstSentence = (t: string) => /^[^.!?]*[.!?]/.exec(t)?.[0] ?? t;
+/** A station's name from its id where the ride doesn't pass it ("san-mateo" → "San Mateo"). */
+const titled = (id: string) => id.replace(/(^|-)(\w)/g, (_, d: string, c: string) => `${d ? " " : ""}${c.toUpperCase()}`);
 
 /** On board: the trip as a vertical route mark with the train gliding between schedule positions. */
 export default function RideIsland(p: Props) {
@@ -112,6 +117,10 @@ export default function RideIsland(p: Props) {
     return run && today && run.date !== today && n > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(n / 60)} h ${Math.round(n % 60)} min`;
   };
   const age = ageSeconds(live, now);
+  // 511's current alerts for this train, its route, its stations or the whole line (the trip stream's own targeting).
+  const alerts = !SCENARIO && live?.view ? live.view.alerts.filter(isCurrent) : [];
+  const stationName = (id: string) => p.stations.find((x) => x.id === id)?.name ?? titled(id);
+  const alertsFrom = live?.cached ? "This device's last copy from 511, not current" : live?.source === "replay" ? "From a replayed 511 recording" : "From 511";
 
   return (
     <div className={s.root}>
@@ -120,8 +129,11 @@ export default function RideIsland(p: Props) {
           <ServiceBadge service={p.service} />
           <span className={s.mono} data-vt="chip" style={{ viewTransitionName: "chip" }}>Train {p.train}</span>
           <DelayTag minutes={delay} />
+          {/* In the line it already has: arriving moves nothing. The cards are under the stops (phones) or the panel. */}
+          {alerts.length ? <a className={`${s.alertLink} ct-arrive`} href="#ride-alerts"><Icon name="alert" size={16} />{alerts.length} {alerts.length === 1 ? "alert" : "alerts"}</a> : null}
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>
+
 
         <div className={s.next} aria-live="polite">
           {clock === null ? (
@@ -205,6 +217,19 @@ export default function RideIsland(p: Props) {
           </ol>
         </div>
       </section>
+      {alerts.length ? (
+        <section id="ride-alerts" className={s.alerts} aria-labelledby="ride-alerts-title">
+          <h2 id="ride-alerts-title" className="ct-text-heading">Alerts for train {p.train}</h2>
+          <ul className={s.alertList}>
+            {alerts.map((a) => (
+              <li key={a.id} className="ct-arrive">
+                <AlertCard severity={a.severity} title={a.title} body={firstSentence(a.body)} href="/alerts"
+                  when={`${whereLabel(a, stationName)} · ${alertsFrom}`} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {!SCENARIO && clock !== null ? (
         <div className={s.source}>
           {trip && age !== null && (placed || liveDelay !== undefined) ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}

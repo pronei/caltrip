@@ -30,6 +30,7 @@ type Poller struct {
 	replay bool
 	every  Intervals
 	now    func() time.Time
+	tick   func(time.Duration) (<-chan time.Time, func())
 	broker *sse.Broker
 	log    *slog.Logger
 
@@ -58,10 +59,19 @@ type Options struct {
 	Replay   bool // values are labelled illustrative and source "replay"
 	// How often Run polls each feed; staleness is judged against it. Nil:
 	// DefaultIntervals.
-	Every  Intervals
-	Now    func() time.Time
-	Broker *sse.Broker
-	Log    *slog.Logger
+	Every Intervals
+	Now   func() time.Time
+	// NewTicker starts a ticker for Run and returns its channel and stop
+	// function. Nil: time.NewTicker. Tests pass their own to drive Run's
+	// schedule by hand.
+	NewTicker func(time.Duration) (<-chan time.Time, func())
+	Broker    *sse.Broker
+	Log       *slog.Logger
+}
+
+func wallTicker(d time.Duration) (<-chan time.Time, func()) {
+	t := time.NewTicker(d)
+	return t.C, t.Stop
 }
 
 func NewPoller(o Options) *Poller {
@@ -74,8 +84,11 @@ func NewPoller(o Options) *Poller {
 	if o.Every == nil {
 		o.Every = DefaultIntervals()
 	}
+	if o.NewTicker == nil {
+		o.NewTicker = wallTicker
+	}
 	p := &Poller{
-		sched: o.Schedule, source: o.Source, replay: o.Replay, every: o.Every, now: o.Now, broker: o.Broker, log: o.Log,
+		sched: o.Schedule, source: o.Source, replay: o.Replay, every: o.Every, now: o.Now, tick: o.NewTicker, broker: o.Broker, log: o.Log,
 		feeds: map[feed.Kind]*feedState{},
 	}
 	p.rateLimit.Store(-1)
@@ -122,13 +135,13 @@ func (p *Poller) Run(ctx context.Context, refresh time.Duration) {
 	due := make(chan feed.Kind)
 	for _, k := range feed.Kinds {
 		go func(k feed.Kind, every time.Duration) {
-			t := time.NewTicker(every)
-			defer t.Stop()
+			c, stop := p.tick(every)
+			defer stop()
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case <-t.C:
+				case <-c:
 					select {
 					case due <- k:
 					case <-ctx.Done():
@@ -138,8 +151,8 @@ func (p *Poller) Run(ctx context.Context, refresh time.Duration) {
 			}
 		}(k, p.every[k])
 	}
-	re := time.NewTicker(refresh)
-	defer re.Stop()
+	re, stopRe := p.tick(refresh)
+	defer stopRe()
 	for {
 		select {
 		case <-ctx.Done():
@@ -159,7 +172,7 @@ func (p *Poller) Run(ctx context.Context, refresh time.Duration) {
 			pctx, cancel := context.WithTimeout(ctx, min(p.every[k], time.Minute))
 			p.Poll(pctx, kinds...)
 			cancel()
-		case <-re.C:
+		case <-re:
 			p.Refresh(ctx)
 		}
 	}
@@ -273,8 +286,12 @@ func (p *Poller) accept(ctx context.Context, k feed.Kind, b []byte, fetchErr err
 	p.polls.Add(ctx, 1, metric.WithAttributes(attribute.String("feed", string(k)), attribute.String("result", "ok")))
 }
 
-// VehiclesTopic is the broker topic of /sse/vehicles.
-const VehiclesTopic = "vehicles"
+// VehiclesTopic is the broker topic of /sse/vehicles; AlertsTopic of
+// /sse/alerts.
+const (
+	VehiclesTopic = "vehicles"
+	AlertsTopic   = "alerts"
+)
 
 type tripLookup struct{ s *schedule.Schedule }
 
@@ -327,6 +344,14 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 	}
 	if ev, ok := merge.DiffVehicles(oldVehicles, next.Vehicles); ok {
 		p.broker.Publish(VehiclesTopic, ev.Type, mustJSON(ev.Data), mustJSON(next.Vehicles), sc)
+		published++
+	}
+	var oldLine *merge.AlertsView
+	if prev != nil {
+		oldLine = prev.Line
+	}
+	if ev, ok := merge.DiffAlerts(oldLine, next.Line); ok {
+		p.broker.Publish(AlertsTopic, ev.Type, mustJSON(ev.Data), mustJSON(next.Line), sc)
 		published++
 	}
 	pspan.SetAttributes(attribute.Int("events", published))

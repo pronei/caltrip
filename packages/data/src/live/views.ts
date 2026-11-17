@@ -27,8 +27,16 @@ export interface LiveDeparture extends Departure {
   expectedAt?: string;
 }
 
+/** An elevator an alert names as its stop (511's accessibility alerts): "SMT-01-NB", San Mateo, "San Mateo Northbound". */
+export interface AlertElevator {
+  id: string;
+  stationId: string;
+  /** The GTFS name: the station and which elevator. */
+  name: string;
+}
+
 export interface LiveAlert extends Omit<Alert, "affects"> {
-  affects: Alert["affects"] & { agencyWide?: boolean };
+  affects: Alert["affects"] & { agencyWide?: boolean; elevators?: AlertElevator[] };
   effect?: string;
   href?: string;
 }
@@ -74,19 +82,25 @@ export interface VehiclesView extends LiveHeader {
   vehicles: LiveVehicle[];
 }
 
-export type LiveView = StationView | TripView | VehiclesView;
+/** Every current and planned alert on the line, unfiltered, by id. The header follows 511's service-alerts feed (polled every 10 min). */
+export interface AlertsView extends LiveHeader {
+  alerts: LiveAlert[];
+}
 
-/** What to follow: a station id ("san-jose-diridon"), a train number (526 or "526"), or every vehicle. */
+export type LiveView = StationView | TripView | VehiclesView | AlertsView;
+
+/** What to follow: a station id ("san-jose-diridon"), a train number (526 or "526"), every vehicle, or every alert on the line. */
 export type Topic = string | number;
 
-export type ResolvedTopic = { kind: "station"; id: string } | { kind: "trip"; train: number } | { kind: "vehicles" };
+export type ResolvedTopic = { kind: "station"; id: string } | { kind: "trip"; train: number } | { kind: "vehicles" } | { kind: "alerts" };
 
-export type ViewFor<T extends ResolvedTopic> = T extends { kind: "station" } ? StationView : T extends { kind: "trip" } ? TripView : VehiclesView;
+export type ViewFor<T extends ResolvedTopic> = T extends { kind: "station" } ? StationView : T extends { kind: "trip" } ? TripView : T extends { kind: "alerts" } ? AlertsView : VehiclesView;
 
-/** Train numbers are digits (holiday trips "M143" print as 143); "vehicles" is the map stream; anything else is a station id. */
+/** Train numbers are digits (holiday trips "M143" print as 143); "vehicles" is the map stream, "alerts" the line's alerts; anything else is a station id. */
 export function resolveTopic(topic: Topic): ResolvedTopic {
   if (typeof topic === "number") return { kind: "trip", train: topic };
   if (topic === "vehicles") return { kind: "vehicles" };
+  if (topic === "alerts") return { kind: "alerts" };
   const m = /^M?(\d+)$/.exec(topic);
   if (m) return { kind: "trip", train: Number(m[1]) };
   return { kind: "station", id: topic };
@@ -100,6 +114,8 @@ export function topicPath(t: ResolvedTopic): string {
       return `trip/${t.train}`;
     case "vehicles":
       return "vehicles";
+    case "alerts":
+      return "alerts";
   }
 }
 
@@ -139,6 +155,8 @@ export function normalizeView(t: ResolvedTopic, w: Wire): LiveView {
       };
     case "vehicles":
       return { ...header(w), vehicles: ((w.vehicles as Wire[]) ?? []).map(normalizeVehicle) };
+    case "alerts":
+      return { ...header(w), alerts: alerts.sort(byId) };
   }
 }
 
@@ -191,6 +209,10 @@ export function applyPatch<V extends LiveView>(t: ResolvedTopic, view: V, patch:
       const v = view as VehiclesView;
       const vehicles = applyChanges(v.vehicles, patch.vehicles as Changes | undefined, (x) => String(x.train), normalizeVehicle).sort(byTrain);
       return { ...v, ...h, vehicles } as V;
+    }
+    case "alerts": {
+      const v = view as AlertsView;
+      return { ...v, ...h, alerts: patch.alerts ? alerts(v) : v.alerts } as V;
     }
   }
 }

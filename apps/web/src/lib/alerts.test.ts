@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import type { LiveAlert, StationView } from "@caltrip/data/live/browser";
+import { groupAlerts, onTrip, stationNotices, trainsAhead, whereLabel } from "./alerts";
+import { routeStatus } from "./hero";
+
+// Alert shapes as the live service sends them; the text is made up for the tests. The elevator is the evening
+// recording's real one (services/live/testdata/evening).
+const alert = (id: string, affects: Partial<LiveAlert["affects"]>, severity: LiveAlert["severity"] = "minor"): LiveAlert => ({
+  id, severity, title: id, body: "b", startsAt: "2026-10-29T11:18:04Z", provenance: "live",
+  affects: { stationIds: [], trainNumbers: [], routeIds: [], ...affects },
+});
+const elevator = alert("smt", { stationIds: ["san-mateo"], elevators: [{ id: "SMT-01-NB", stationId: "san-mateo", name: "San Mateo Northbound" }] });
+const atPA = alert("pa", { stationIds: ["palo-alto"] }, "major");
+const t154 = alert("t154", { trainNumbers: [154] });
+const t999 = alert("t999", { trainNumbers: [999] });
+const line = alert("line", { agencyWide: true }, "info");
+const express = alert("express", { routeIds: ["Express"] });
+const planned = alert("fares", { agencyWide: true }, "planned");
+const all = [elevator, atPA, t154, t999, line, express, planned];
+const pair = { from: "san-francisco", to: "palo-alto" };
+const NAMES: Record<string, string> = { "san-mateo": "San Mateo", "palo-alto": "Palo Alto", hillsdale: "Hillsdale", belmont: "Belmont" };
+const name = (id: string) => NAMES[id] ?? id;
+
+describe("on your trips", () => {
+  it("is either station, a train serving the pair, or the whole line; never planned work", () => {
+    expect(all.filter((a) => onTrip(a, pair, [154, 156])).map((a) => a.id)).toEqual(["pa", "t154", "line"]);
+    expect(onTrip(elevator, { from: "san-mateo", to: "palo-alto" }, [])).toBe(true);
+  });
+
+  it("groups the rest as across the line and planned, most severe first", () => {
+    const g = groupAlerts(all, pair, [154]);
+    expect(g.mine.map((a) => a.id)).toEqual(["pa", "t154", "line"]);
+    expect(g.line.map((a) => a.id)).toEqual(["express", "smt", "t999"]);
+    expect(g.planned.map((a) => a.id)).toEqual(["fares"]);
+  });
+
+  it("counts trains within three hours", () => {
+    const at = new Date("2026-10-22T17:57:00-07:00");
+    const trip = (train: number, mins: number) => ({ train, departsAt: at.getTime() + mins * 60_000 });
+    expect(trainsAhead([trip(154, 5), trip(156, 35), trip(154, 1440), trip(158, 181)], at)).toEqual([154, 156]);
+  });
+
+  it("agrees with Now's status strip for the alerts the origin's stream carries", () => {
+    // The origin's station view: alerts touching SF, its trains, their routes or the whole line.
+    const view = { asOf: null, stale: false, source: "511", station: "san-francisco", departures: [], alerts: [t154, t999, line, express, planned] } as StationView;
+    const strip = routeStatus(view, pair, [154]);
+    const mine = groupAlerts(view.alerts, pair, [154]).mine;
+    expect(strip.headline).toBe(`Your route: ${mine.length} alerts from 511`);
+    expect(strip.status).toBe("minor");
+  });
+});
+
+describe("where an alert applies", () => {
+  it("names the elevator, stations, trains, routes or the whole line", () => {
+    expect(whereLabel(elevator, name)).toBe("Elevator at San Mateo, northbound");
+    expect(whereLabel(alert("x", { stationIds: ["hillsdale", "belmont", "san-mateo"] }), name)).toBe("Hillsdale, Belmont and San Mateo");
+    expect(whereLabel(t154, name)).toBe("Train 154");
+    expect(whereLabel(alert("x", { trainNumbers: [154, 156] }), name)).toBe("Trains 154 and 156");
+    expect(whereLabel(express, name)).toBe("Express trains");
+    expect(whereLabel(line, name)).toBe("Whole line");
+    expect(whereLabel(alert("x", {}), name)).toBe("Whole line");
+  });
+
+  it("gives a station its own notices: about it, not a train, not planned", () => {
+    const atSM = [elevator, alert("t-at-sm", { stationIds: ["san-mateo"], trainNumbers: [154] }), alert("later", { stationIds: ["san-mateo"] }, "planned")];
+    expect(stationNotices(atSM, "san-mateo").map((a) => a.id)).toEqual(["smt"]);
+    expect(stationNotices(atSM, "hillsdale")).toEqual([]);
+  });
+});
