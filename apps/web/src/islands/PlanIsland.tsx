@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
-import type { Pair } from "../lib/trips";
+import type { Pair, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
 import { useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 
-/** One option; `dep` is minutes on the moment's clock (past 1440 after midnight), so the bars share one axis. */
-export type PlanOption = { train: number; service: Service; departs: string; arrives: string; dep: number; delayMinutes?: number };
+export type { PlanOption };
 type Props = {
   /** Scenario: the default pair's options at its moment, with the illustrative live layer. Otherwise empty. */
   options: PlanOption[];

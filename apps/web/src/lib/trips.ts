@@ -47,16 +47,48 @@ export async function timetableFor(p: Pair, now: string, weekendDate: string, ri
   };
 }
 
-/** Plan's options for a pair at `at`: the next five, `dep` on the moment's clock, and the next hour for the Cadence. */
+/** One option on Plan: a trip from the published schedule, and what is true of its train. */
+export type PlanOption = {
+  train: number;
+  service: Service;
+  departs: string;
+  arrives: string;
+  /** Minutes on the moment's clock (past 1440 after midnight), so the bars share one axis. */
+  dep: number;
+  /** Epoch ms of the scheduled departure: with `train`, what 511's departures are matched on. */
+  departsAt: number;
+  /** Stops after the origin, up to and including the rider's: the station and the scheduled time the train is there. */
+  stops: { id: string; time: string }[];
+  /** Stations between the two that run that day but this train doesn't call at (an Express skips them). */
+  skipped: number;
+  /** Where the train's whole run starts and ends: station ids, either of which may lie beyond the rider's two. */
+  origin: string;
+  terminus: string;
+  /** Scenario only: the fixture's illustrative delay. A real build takes delays from 511, never from here. */
+  delayMinutes?: number;
+};
+
+/**
+ * Plan's options for a pair at `at`, from one origin's schedule: the next five (`dep` on the moment's clock), each with
+ * its stops, what it skips and where it runs, and the next hour for the Cadence. Pure, so tests and the build share it.
+ */
+export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: string, fares: Origin["fares"] = {}) {
+  const t = new Date(at).getTime(), start = clockMinutes(at, timeZone);
+  const trips = nextTrips(src, p.from, p.to, at, { limit: 8 });
+  return {
+    options: trips.slice(0, 5).map((d): PlanOption => ({
+      train: d.train, service: svc(d.service) as Service, departs: d.departs, arrives: d.arrives, dep: start + Math.round((d.departsAt - t) / 60_000),
+      departsAt: d.departsAt, stops: d.stops.map((x) => ({ id: x.stationId, time: x.arrives ?? x.departs })), skipped: d.skipped, origin: d.origin, terminus: d.terminus,
+    })),
+    cadence: trips.filter((d) => d.departsAt - t <= 3_600_000).map((d) => ({ time: d.departs, service: svc(d.service) as Service })),
+    fare: fmtFare(fares[p.to]),
+  };
+}
+
+/** Plan's options for a pair at `at`, from the origin's `/schedule/<id>.json`. */
 export async function planFor(p: Pair, at: string, timeZone: string) {
   const o = await loadOrigin(p.from);
-  const t = new Date(at).getTime(), start = clockMinutes(at, timeZone);
-  const trips = nextTrips(o.src, p.from, p.to, at, { limit: 8 });
-  return {
-    options: trips.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service) as Service, departs: d.departs, arrives: d.arrives, dep: start + Math.round((d.departsAt - t) / 60_000) })),
-    cadence: trips.filter((d) => d.departsAt - t <= 3_600_000).map((d) => ({ time: d.departs, service: svc(d.service) as Service })),
-    fare: fmtFare(o.fares[p.to]),
-  };
+  return optionsFor(o.src, p, at, timeZone, o.fares);
 }
 
 /** The weekend day the Timetable shows from `now`: today on a Saturday or Sunday, otherwise the coming Saturday. */

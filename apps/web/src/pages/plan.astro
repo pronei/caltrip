@@ -4,14 +4,18 @@ import PlanIsland, { type PlanOption } from "../islands/PlanIsland";
 import { Provenance } from "@caltrip/ui";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
-import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, minutesUntil, pairDay, rideTrains, stationName, svc, toMinutes } from "../lib/schedule";
+import { caltrainData } from "@caltrip/data/caltrain";
+import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, pairDay, rideTrains, stationName } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
+import { optionsFor } from "../lib/trips";
 
 const { from, to } = SAVED_TRIP;
-// The scenario's options at its moment; without it the island works them out after hydration.
-const next = SCENARIO ? departures(from, to) : [];
-const options: PlanOption[] = next.slice(0, 5).map((d) => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives!, dep: toMinutes(d.departs), delayMinutes: d.delayMinutes }));
-const cadence = next.filter((d) => minutesUntil(d.departs) <= 60).map((d) => ({ time: d.departs, service: svc(d.service) }));
+// The scenario's options at its moment, from the same query the island uses; without it the island works them out
+// after hydration. Only the delays are the fixture's (illustrative).
+const plan = SCENARIO ? optionsFor(caltrainData, SAVED_TRIP, NOW, TIME_ZONE) : { options: [] as PlanOption[], cadence: [] };
+const delays = new Map(SCENARIO ? departures(from, to).map((d) => [d.train, d.delayMinutes]) : []);
+const options: PlanOption[] = plan.options.map((o) => ({ ...o, delayMinutes: delays.get(o.train) }));
+const cadence = plan.cadence;
 ---
 <Base title="Caltrip · Plan a trip" tab="plan">
   {/* The island's first options come from this file; fetching it with the page, not after hydration, brings them (and

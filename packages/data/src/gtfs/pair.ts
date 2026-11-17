@@ -13,7 +13,8 @@ import type { Direction, HHMM, ScheduleCalendar, Service, TrainStop } from "../t
 export interface PairSource {
   timezone: string;
   calendars: Record<string, ScheduleCalendar>;
-  trains: { number: number; service: Service; direction: Direction; calendarId: string; stops: TrainStop[] }[];
+  /** `origin` is the station the train starts from when `stops` begins later (an origin file's trains do); absent, `stops[0]` is it. */
+  trains: { number: number; service: Service; direction: Direction; calendarId: string; origin?: string; stops: TrainStop[] }[];
 }
 
 /** One train from `from` to `to` on one service day. */
@@ -28,6 +29,15 @@ export interface PairTrip {
   arrives: HHMM;
   /** Stops after `from`, up to and including `to`. */
   stops: TrainStop[];
+  /** Station ids of the train's whole run: where it starts (maybe before `from`) and where it ends (maybe after `to`). */
+  origin: string;
+  terminus: string;
+  /**
+   * Stations between `from` and `to` that this train runs through without calling at, though another train on the
+   * same service day does: an Express skips them, a Local doesn't. Stations nobody calls at that day (Stanford, Broadway
+   * on a weekday) are not counted, so the number matches what a rider sees on the platforms.
+   */
+  skipped: number;
   /** Epoch milliseconds of the departure. */
   departsAt: number;
   provenance: "schedule";
@@ -62,9 +72,13 @@ export function tripsOn(src: PairSource, from: string, to: string, date: string)
     const departs = t.stops[i]!.departs, last = t.stops[j]!;
     out.push({
       train: t.number, service: t.service, direction: t.direction, serviceDate: date, departs, arrives: last.arrives ?? last.departs,
-      stops: t.stops.slice(i + 1, j + 1), departsAt: serviceTimeToEpoch(date, departs, src.timezone), provenance: "schedule",
+      stops: t.stops.slice(i + 1, j + 1), origin: t.origin ?? t.stops[0]!.stationId, terminus: t.stops.at(-1)!.stationId, skipped: 0,
+      departsAt: serviceTimeToEpoch(date, departs, src.timezone), provenance: "schedule",
     });
   }
+  // The stations the day's trains call at between the two: what a train that calls at fewer of them skips.
+  const called = new Set(out.flatMap((t) => t.stops.slice(0, -1).map((s) => s.stationId)));
+  for (const t of out) t.skipped = called.size - (t.stops.length - 1);
   return out.sort((a, b) => toMinutes(a.departs) - toMinutes(b.departs) || a.train - b.train);
 }
 

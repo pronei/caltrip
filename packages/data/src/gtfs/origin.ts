@@ -14,7 +14,8 @@ export interface OriginFile {
   feed: { version: string; start: string; end: string };
   /** Service days by GTFS calendar id: when they run, and the trains leaving this station on them. */
   services: Record<string, ScheduleCalendar & {
-    trains: { number: number; service: Service; direction: Direction; stops: TrainStop[] }[];
+    /** `stops` begin at this file's station; `origin` is where the train started, which is this station or one up the line. */
+    trains: { number: number; service: Service; direction: Direction; origin: string; stops: TrainStop[] }[];
   }>;
   /** Adult Clipper fare from this station to each other station, dollars. */
   fares: Record<string, number>;
@@ -31,7 +32,7 @@ export function originFile(data: ScheduleData, station: string): OriginFile {
     if (i < 0 || i === t.stops.length - 1) continue;
     const cal = data.calendars[t.calendarId];
     if (!cal) continue;
-    (services[t.calendarId] ??= { ...cal, trains: [] }).trains.push({ number: t.number, service: t.service, direction: t.direction, stops: t.stops.slice(i) });
+    (services[t.calendarId] ??= { ...cal, trains: [] }).trains.push({ number: t.number, service: t.service, direction: t.direction, origin: t.stops[0]!.stationId, stops: t.stops.slice(i) });
   }
   for (const s of Object.values(services)) s.trains.sort((a, b) => a.stops[0]!.departs.localeCompare(b.stops[0]!.departs) || a.number - b.number);
   const fares: Record<string, number> = {};
