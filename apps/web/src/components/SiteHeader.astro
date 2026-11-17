@@ -27,7 +27,7 @@ const { tab, alertsCount } = Astro.props;
     <template id="ct-alerts-badge"><TabBar alertsCount={1} hide={["now", "plan", "timetable", "stations", "map"]} /></template>
     {/* The Alerts tab's count: current alerts on the rider's saved trip, from the live service's /now/alerts, fetched
         once after load. The same rule as lib/alerts.ts `onTrip`: either station, a train serving the pair (the trains
-        the device last worked out, lib/alerts.ts `pairTrains`), or the whole line. Pages that work it out themselves
+        the device last worked out, lib/alerts.ts `loadPairTrains` in hero.ts), or the whole line. Pages that work it out themselves
         (Alerts) send `caltrip:alerts`. No service, offline or nothing on the trip: no badge. */}
     <script is:inline define:vars={{ u: LIVE_URL, r: ACCEPT_REPLAY, d: SAVED_TRIP }}>
       (() => {

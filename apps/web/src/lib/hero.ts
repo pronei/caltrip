@@ -69,6 +69,14 @@ export async function loadHero(pair: Pair, at: Date, name: (id: string) => strin
   return heroAt(o.src, o.fares, pair, at, name, rides);
 }
 
+/** The trains serving `pair` from `at` to three hours on, from the origin's schedule file; remembered on the device (Alerts). */
+export async function loadPairTrains(pair: Pair, at: Date): Promise<number[]> {
+  const o = await loadOrigin(pair.from);
+  const trains = trainsAhead(nextTrips(o.src, pair.from, pair.to, at), at);
+  rememberPairTrains(pair, trains);
+  return trains;
+}
+
 const runOf = (view: StationView | null, train: number, departsAt: number): LiveDeparture | undefined =>
   view?.departures.find((d) => d.train === train && Date.parse(d.scheduledAt) === departsAt && d.provenance !== "schedule");
 

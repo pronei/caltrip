@@ -88,14 +88,5 @@ export function rememberedPairTrains(pair: Pair): number[] {
   }
 }
 
-/** The trains serving `pair` from `at` to three hours on, from the origin's schedule file; remembered on the device. */
-export async function pairTrains(pair: Pair, at: Date): Promise<number[]> {
-  const [{ loadOrigin }, { nextTrips }] = await Promise.all([import("./trips"), import("@caltrip/data")]);
-  const o = await loadOrigin(pair.from);
-  const trains = trainsAhead(nextTrips(o.src, pair.from, pair.to, at), at);
-  rememberPairTrains(pair, trains);
-  return trains;
-}
-
 /** Tell the header's count what this page worked out (the Alerts page knows the trains; the header may not). */
 export const announceCount = (n: number) => dispatchEvent(new CustomEvent("caltrip:alerts", { detail: n }));

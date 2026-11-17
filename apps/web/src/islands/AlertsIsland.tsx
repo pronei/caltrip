@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCard, LiveDot, Provenance } from "@caltrip/ui";
 import type { AlertsView, LiveAlert } from "@caltrip/data/live/browser";
-import { announceCount, groupAlerts, pairTrains, whereLabel } from "../lib/alerts";
+import { announceCount, groupAlerts, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import type { Pair } from "../lib/trips";
 import s from "./AlertsIsland.module.css";
@@ -35,7 +35,8 @@ export default function AlertsIsland({ saved, names }: Props) {
   const hour = now ? Math.floor(now.getTime() / HOUR) : null;
   useEffect(() => {
     if (!pair || hour === null) return;
-    pairTrains(pair, now!).then(setTrains, () => {});
+    // A lazy chunk: the pair queries and the schedule fetch stay out of the page's first script.
+    import("../lib/hero").then((h) => h.loadPairTrains(pair, now!)).then(setTrains, () => {});
   }, [pair?.from, pair?.to, hour]);
 
   const view = live?.view ?? null;
