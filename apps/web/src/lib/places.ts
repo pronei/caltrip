@@ -1,0 +1,69 @@
+/**
+ * Place search on Stations, in the browser: the gazetteer (`/places/places.json`, tools/map/build-places.mjs) is
+ * fetched on first use and kept in memory, never bundled; the device's position is asked for only on a click,
+ * turned into the nearest stations at once, and never stored or sent anywhere.
+ */
+import type { LatLon, Place, PlaceKind, Stop } from "@caltrip/data";
+
+/** The matcher and the distance query, loaded with the gazetteer so the page's first script carries neither. */
+export type Query = Pick<typeof import("@caltrip/data"), "matchPlaces" | "nearestStops">;
+let query: Promise<Query> | null = null;
+let loading: Promise<{ places: Place[] } & Query> | null = null;
+
+/** The queries alone (for "Use my location"). */
+export function loadQuery(): Promise<Query> {
+  query ??= import("@caltrip/data").then(({ matchPlaces, nearestStops }) => ({ matchPlaces, nearestStops }));
+  return query;
+}
+
+/** The gazetteer and the queries, fetched once per page. A failure is forgotten, so the next keystroke tries again. */
+export function loadPlaces(): Promise<{ places: Place[] } & Query> {
+  loading ??= Promise.all([
+    fetch("/places/places.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`places.json: HTTP ${r.status}`)))),
+    loadQuery(),
+  ])
+    .then(([d, q]: [{ places: Place[] }, Query]) => ({ places: d.places, ...q }))
+    .catch((e) => {
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
+
+export const KIND: Record<PlaceKind, string> = {
+  city: "City", town: "Town", neighbourhood: "Neighbourhood", zip: "ZIP code", airport: "Airport", university: "University",
+  college: "College", hospital: "Hospital", stadium: "Stadium", venue: "Venue", museum: "Museum", attraction: "Attraction",
+  park: "Park", shopping: "Shopping centre", station: "Station",
+};
+
+/** Miles to one decimal under 10, whole miles above: "0.9 mi", "23 mi". */
+export function miles(metres: number): string {
+  const mi = metres / 1609.344;
+  return mi < 0.1 ? "< 0.1 mi" : `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
+}
+
+/** Caltrain stations as stops: only those with trains (Stanford is event-only and has none in the feed). */
+export type StationItem = { id: string; name: string; zone: number; lat: number; lon: number; served: boolean };
+export const caltrainStops = (stations: StationItem[]): (Stop & StationItem)[] =>
+  stations.filter((s) => s.served).map((s) => ({ ...s, agency: "caltrain" }));
+
+export type LocateError = "refused" | "unavailable" | "timeout" | "unsupported";
+
+/** The device's position, once. Only call it from a click. */
+export function locate(): Promise<LatLon> {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) return reject("unsupported" satisfies LocateError);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      (e) => reject((e.code === 1 ? "refused" : e.code === 3 ? "timeout" : "unavailable") satisfies LocateError),
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
+    );
+  });
+}
+
+export const LOCATE_COPY: Record<LocateError, string> = {
+  refused: "Location is turned off for this site. Allow it in your browser’s settings, or type a place instead.",
+  unavailable: "Your device couldn’t tell where you are. Try again in a moment, or type a place instead.",
+  timeout: "Finding your location took too long. Try again, or type a place instead.",
+  unsupported: "This browser can’t share your location. Type a place instead.",
+};
