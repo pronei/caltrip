@@ -82,6 +82,7 @@ From the owner's review of the running site. Each is one thread, one branch, one
 | WP9 | [Line at a glance and map chrome](roadmap/wp9-line.md): the glance redrawn with a key; the map's zoom switch at the bottom | #89 #83 | `PlanIsland.tsx` heading row (WP10); `LineStrip` alerts wiring (WP11) | ~1,500 |
 | WP10 | [Plan detail](roadmap/wp10-plan.md): each train opens to its own stops, live status and alerts | #90 | `PlanIsland.tsx` (WP9 touches one row) | ~1,200 |
 | WP11 | [Alerts, connected](roadmap/wp11-alerts.md): a line-wide alerts topic, the header count, notices on Station, Ride and Map | #91 | see WP9 | ~1,500 |
+| WP12 | [Kit and docs leftovers](roadmap/wp12-kit-leftovers.md): the stale flag through SavedTrip, sourced kit samples, `docs/data.md` | #99 #85 #86 #96 | `SavedTripIsland.tsx` (#95) | ~300 |
 
 The four can run at the same time: each issue lists its paths and names the one or two lines it shares. All four start after WP5's PR #97 is merged: it moves the islands to Preact compat and adds the 70 KB script gate and Lighthouse CI (LCP, CLS), and each brief says how to work under them. Sizes are estimates.
 
