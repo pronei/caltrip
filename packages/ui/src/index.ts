@@ -62,6 +62,8 @@ export { Sheet } from "./components/Sheet/Sheet";
 export type { SheetProps } from "./components/Sheet/Sheet";
 export { Dialog } from "./components/Dialog/Dialog";
 export type { DialogProps } from "./components/Dialog/Dialog";
+export { InfoTip } from "./components/InfoTip/InfoTip";
+export type { InfoTipProps } from "./components/InfoTip/InfoTip";
 export { Toast } from "./components/Toast/Toast";
 export type { ToastProps, ToastMessage } from "./components/Toast/Toast";
 export { OfflineBanner } from "./components/OfflineBanner/OfflineBanner";
