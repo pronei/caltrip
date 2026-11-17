@@ -3,6 +3,7 @@ import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, LiveDot, Proven
 import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { ageSeconds, useLive, useNow } from "../lib/live";
+import { positionsNote } from "../lib/positions";
 import type { Pair } from "../lib/trips";
 import type { Schedule, RealtimeSnapshot } from "@caltrip/data";
 import type { TimetablePayload } from "../map/timetable";
@@ -127,13 +128,11 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             : (
               <>
                 {placed && fleetAge !== null ? <LiveDot ageSeconds={fleetAge} stale={fleet!.stale} /> : null}
+                {/* The same words as the live map's Line sheet (lib/positions.ts). */}
                 <Provenance
-                  source={placed ? (fleet?.source === "replay" ? "illustrative" : "live") : "schedule"}
+                  {...positionsNote(placed, trains.length, fleet?.source)}
                   asOf={placed && fleet?.asOf && fleet.source !== "replay" ? new Date(fleet.asOf) : undefined}
                   now={now ?? undefined}
-                  detail={placed
-                    ? `${placed} of ${trains.length} positions are from ${fleet?.source === "replay" ? "a replayed 511 recording, on its clock" : "511, which reports them about every 5 minutes"}; the rest are estimated from the published timetable.`
-                    : "Positions are estimated from the published timetable; 511 has none right now."}
                 />
               </>
             )}
