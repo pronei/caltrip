@@ -38,6 +38,14 @@ h1, h2, h3, p { margin: 0; }
 .tabbar { view-transition-name: tabbar; }
 
 main { flex: 1; padding-bottom: var(--ct-space-6); }
+/* At least a screen tall, so the footer starts below the first screen: an island that grows or shrinks as it hydrates
+   never pulls the footer into view or pushes it out of it (layout shift, #95). Not on the map, which fills the screen.
+   Controls only a reader without script needs (a GET form's submit button) are hidden wherever script runs, so
+   hydration doesn't take them away from under the reader. Without script nothing hydrates, and neither rule applies. */
+@media (scripting: enabled) {
+  main.screen-tall { min-height: 100svh; }
+  .ct-nojs-only { display: none !important; }
+}
 .stack { display: flex; flex-direction: column; gap: var(--ct-space-3); }
 
 .site-footer { padding: var(--ct-space-6) 0; }

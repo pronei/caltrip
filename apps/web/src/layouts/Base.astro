@@ -36,7 +36,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     <SiteHeader tab={tab} alertsCount={alertsCount} />
     <div id="ct-offline" class="offline"><OfflineBanner offline={false} /></div>
     <template id="ct-offline-strip"><OfflineBanner offline text="…" /></template>
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class:list={[{ "screen-tall": tab !== "map" }]}>
       <slot />
     </main>
     <SiteFooter />
