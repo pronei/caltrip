@@ -1,0 +1,18 @@
+{
+  "note": "Written by scripts/build-icons.mjs; checked by `pnpm check`. Don't edit.",
+  "sources": {
+    "packages/ui/src/brand/caltrip-icon-light.svg": "ccb7abd7b09dd218a9c39b55bc0b74ce482449a4b0c38843bd50df94059ec814",
+    "packages/ui/src/brand/caltrip-logo-light.svg": "be3fdc1cb695b9ee6ed809de8632f598a21957e9d76b163666af1d0800f3f153",
+    "packages/ui/src/tokens/tokens.json": "43f4b731d7237693ac5c868ec4d8dfe1e2339c46069c7ecb502a22d4f62216c3",
+    "apps/web/node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2": "8f704806dbedeaaeca334b11ec348bc3ac3a439d6431544b3afb54f534ee4967",
+    "apps/web/scripts/build-icons.mjs": "ffe1bfb24593c61d0dfc7b9c1cda1b415b0bcb9336a8f373491a5247ee20ba5c"
+  },
+  "outputs": {
+    "apps/web/public/favicon.svg": "ccb7abd7b09dd218a9c39b55bc0b74ce482449a4b0c38843bd50df94059ec814",
+    "apps/web/public/apple-touch-icon.png": "8a8292238c11f0565f03daea8dd753bbbef604b23bd5d060cc6dbf5b4485cc59",
+    "apps/web/public/icon-192.png": "775ad9df244ac074f40135f82a41adfd8d097d8df5ebed8940319e7d7b776336",
+    "apps/web/public/icon-512.png": "8df5519d4a2fd82b03bce64a5387df1944827d686f9d8d9e8ed137cc898eeb70",
+    "apps/web/public/site.webmanifest": "072f84dca653417e02e7af4aedcc76a81dcff998c9dbf2eef56b79c0fa0f7961",
+    "apps/web/public/og.png": "d5d166c12e1a8f6017d436ac8350b657f402d24bf9a89f84dd6f9db47863f0ba"
+  }
+}
