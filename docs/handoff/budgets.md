@@ -49,7 +49,7 @@ All 282 pages are at or under 70 KB gzip.
   | `/stations/`, `/alerts/` | ≤ 0.92 s | 0 | ≤ 72.6 KB | 0 |
   | `/map/` | 1.50 s | 0 | 108.6 KB | 0 |
 
-  The cause is the hydration swap WP4 designed (`docs/handoff/live-in-app.md` › The rider's clock). Pages ship the whole day, and after hydration the island replaces it with what's next, or with a one-line "Loading…" first, on the Timetable (`TimetableIsland.tsx`, `setData("loading")`). The footer moves with it. Fixing it changes what those screens show before and after hydration, so it isn't in this package: #95.
+  The cause is the hydration swap WP4 designed (`docs/handoff/live-in-app.md` › The rider's clock). Pages ship the whole day, and after hydration the island replaces it with what's next, or with a one-line "Loading…" first, on the Timetable (`TimetableIsland.tsx`, `setData("loading")`). The footer moves with it. Fixing it changes what those screens show before and after hydration, so it isn't in this package: #95, since fixed (`docs/handoff/hydration-cls.md`).
 - **`/map` TBT is about 19 s in headless Chrome.** That's MapLibre on software WebGL. It's not asserted, and real devices have a GPU.
 
 ## Noticed outside scope
