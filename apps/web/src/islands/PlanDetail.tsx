@@ -1,6 +1,8 @@
 import { AlertCard, Button, Icon, StopsDisclosure } from "@caltrip/ui";
-import type { LiveAlert } from "@caltrip/data/live/browser";
+import type { LiveAlert, TripView } from "@caltrip/data/live/browser";
 import { compare, type Contender } from "../lib/compare";
+import { useLive } from "../lib/live";
+import { whereNow } from "../lib/where";
 import type { Pair, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 
@@ -16,6 +18,8 @@ export type PlanDetailProps = {
   timeZone: string;
   /** A ride page exists for the train and it is running. */
   ride: boolean;
+  /** This row is the open one: only then does it follow the train's own trip (one stream, `<details name>` keeps one open). */
+  open: boolean;
 };
 
 const alertWhen = (a: LiveAlert, timeZone: string) => {
@@ -28,10 +32,14 @@ const alertWhen = (a: LiveAlert, timeZone: string) => {
  * times, alerts from 511 that name it. Loaded after the options appear (with the scenario on, it is in the page), so
  * the page's first script doesn't carry what only an open row needs.
  */
-export default function PlanDetail({ o, i, contenders, pair, name, alerts, timeZone, ride }: PlanDetailProps) {
+export default function PlanDetail({ o, i, contenders, pair, name, alerts, timeZone, ride, open }: PlanDetailProps) {
   const note = compare(contenders, i);
+  // Where the train is now, while the row is open: a stream for this one train, closed with the row. A stale view says nothing.
+  const trip = useLive<TripView>(open ? o.train : null);
+  const where = trip && !trip.stale ? whereNow(trip.view, o, pair, name, timeZone) : null;
   return (
     <div className={`${s.detail} ct-fade`}>
+      {where ? <p className={s.where}>{where}</p> : null}
       {note ? <p className={s.compare}>{note}</p> : null}
       <p className={s.runs}>From {name(o.origin)} · to {name(o.terminus)}</p>
       <StopsDisclosure

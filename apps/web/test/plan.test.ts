@@ -237,3 +237,65 @@ describe("the Cadence strip's label", () => {
     expect(cadenceNote([train(1, 10), train(2, 70)], now)).toBe("1 train");
   });
 });
+
+// Milestone 4: where the train is now, from its own trip view while its row is open. Only what 511 says: a stop's time
+// appears only when 511 gave one, and nothing at all for another run, a train not under way, or one that has gone.
+import type { TripView, TripStopView } from "@caltrip/data/live/browser";
+import { whereNow } from "../src/lib/where";
+
+describe("where a train is now", () => {
+  const names: Record<string, string> = Object.fromEntries(caltrainData.stations.map((x) => [x.id, x.name]));
+  const name = (id: string) => names[id] ?? id;
+  const BASE = Date.parse("2026-11-12T17:30:00-08:00");
+  // The 425 Limited from San Jose Diridon to San Francisco, the way 511's trip view lists it, with the first `gone` stops departed.
+  const trip = (gone: number, extra: Partial<TripView> = {}, live: Record<string, Partial<TripStopView>> = {}): TripView => {
+    const t = train(425);
+    return {
+      asOf: iso(BASE), stale: false, source: "511", train: 425, service: "limited", direction: "nb", serviceDate: "2026-11-12", runsToday: true, status: gone ? "running" : "scheduled", position: null, alerts: [],
+      stops: t.stops.map((s, i) => ({ stationId: s.stationId, departs: s.departs, scheduledAt: iso(Date.parse(`2026-11-12T${s.departs}:00-08:00`)), status: i < gone ? "departed" : "upcoming", provenance: i < gone ? "schedule" : "live", ...live[s.stationId] })),
+      ...extra,
+    } as TripView;
+  };
+  const stopIds = train(425).stops.map((s) => s.stationId);
+  const palo = stopIds.indexOf(PA);
+  const PAIR = { from: PA, to: SF };
+  // The rider boards at Palo Alto at its scheduled instant on 12 November.
+  const o = { train: 425, departsAt: Date.parse(`2026-11-12T${train(425).stops[palo]!.departs}:00-08:00`) };
+
+  it("counts the stops still to make before the rider's own: 2 stops away, 1 stop away", () => {
+    // Departed Diridon; stops between there and Palo Alto are the train's next ones.
+    const between = stopIds.slice(1, palo);
+    expect(between.length).toBeGreaterThan(2);
+    expect(whereNow(trip(1), o, PAIR, name, TZ)).toBe(`${between.length + 1} stops away`);
+    expect(whereNow(trip(palo - 1), o, PAIR, name, TZ)).toBe("2 stops away");
+    expect(whereNow(trip(palo), o, PAIR, name, TZ)).toBe("1 stop away");
+  });
+
+  it("does not count a stop the train skips", () => {
+    const skipped = { [stopIds[palo - 1]!]: { status: "skipped" as const } };
+    expect(whereNow(trip(palo - 1, {}, skipped), o, PAIR, name, TZ)).toBe("1 stop away");
+  });
+
+  it("past the rider's stop: where it left last, with the time only when 511 gave one", () => {
+    const k = palo + 2;
+    expect(whereNow(trip(k + 1), o, PAIR, name, TZ)).toBe(`Left ${name(stopIds[k]!)}`);
+    const withTime = { [stopIds[k]!]: { expectedAt: "2026-11-12T17:48:00-08:00", delayMinutes: 2, provenance: "live" as const } };
+    expect(whereNow(trip(k + 1, {}, withTime), o, PAIR, name, TZ)).toBe(`Left ${name(stopIds[k]!)} at 5:48 PM`);
+  });
+
+  it("says nothing when it can't say: not under way, another run, cancelled, finished, past the rider's stop, no such stop", () => {
+    expect(whereNow(trip(0), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(2), { ...o, departsAt: o.departsAt + 86_400_000 }, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(2, { status: "cancelled" }), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(stopIds.length, { status: "finished" }), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(2), o, { from: "gilroy", to: SF }, name, TZ)).toBeNull();
+    expect(whereNow(null, o, PAIR, name, TZ)).toBeNull();
+  });
+
+  it("says nothing once the train has passed the rider's destination", () => {
+    // Riding Palo Alto to the stop two after it: the train has left that one too.
+    const to = stopIds[palo + 2]!;
+    expect(whereNow(trip(palo + 2), o, { from: PA, to }, name, TZ)).toBe(`Left ${name(stopIds[palo + 1]!)}`);
+    expect(whereNow(trip(palo + 3), o, { from: PA, to }, name, TZ)).toBeNull();
+  });
+});

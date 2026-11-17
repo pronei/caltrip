@@ -52,6 +52,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative", at: Date.parse(scenario) } : "loading");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  // The row that is open (a <details name> keeps one): its train's own trip is followed while it is.
+  const [openTrain, setOpenTrain] = useState<number | null>(null);
   const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
   const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);
@@ -162,7 +164,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
               const from = Math.max(d, axisStart);
               return (
                 <li key={`${o.train}-${o.dep}`} data-service={o.service} data-status={status} data-vt-scope className={s.option}>
-                  <details name="plan-option">
+                  <details name="plan-option" onToggle={(e) => { const on = e.currentTarget.open; setOpenTrain((t) => (on ? o.train : t === o.train ? null : t)); }}>
                     <summary className={s.summary}>
                       <span className={s.head}>
                         <ServiceBadge service={o.service} />
@@ -187,7 +189,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                         {delay && delay > 0 && status !== "cancelled" ? <span className={s.delay} style={{ left: pct(a), width: `${(Math.max(0, Math.min(delay, axisEnd - a)) / span) * 100}%` }} /> : null}
                       </span>
                     </summary>
-                    {Detail ? <Detail o={o} i={i} contenders={contenders} pair={pair} name={name} alerts={alerts} timeZone={timeZone} ride={rides.includes(o.train) && status !== "cancelled"} /> : <div className={s.detail} />}
+                    {Detail ? <Detail o={o} i={i} contenders={contenders} pair={pair} name={name} alerts={alerts} timeZone={timeZone} ride={rides.includes(o.train) && status !== "cancelled"} open={openTrain === o.train} /> : <div className={s.detail} />}
                   </details>
                 </li>
               );

@@ -36,6 +36,8 @@ details[open] .chev { transform: rotate(180deg); }
 .delay { position: absolute; top: 2px; height: 6px; border-radius: 0 var(--ct-radius-pill) var(--ct-radius-pill) 0; background: var(--ct-late); }
 .detail { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-2); padding: 0 var(--ct-space-4) var(--ct-space-3); }
 /* What is true of this train, in the order a rider asks: does it beat the others, where does it run, where does it stop. */
+/* Where the train is now, when 511 says. */
+.where { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
 .compare { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
 .runs { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
 .detail > div { align-self: stretch; }
