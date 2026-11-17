@@ -12,6 +12,9 @@ import { chipService, type MapDeparture, type MapVehicle } from "./model";
 import { BY_DIRECTION, PLANS } from "./plans";
 import { formatWhen, minutesUntil } from "./timetable";
 import { tierPath, type Tier } from "./tiers";
+import type { StationView } from "@caltrip/data/live/browser";
+import { stationNotices } from "../lib/alerts";
+import { useLive } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 
 type Go = (tier: Tier, stationId?: string) => void;
@@ -171,7 +174,11 @@ export function stationHeader(corridor: Corridor, stationId: string, clock: numb
   return { title: `${corridor.station(stationId)?.name ?? stationId} platforms`, meta: clock === null ? "Loading the timetable…" : formatWhen(new Date(clock)) };
 }
 
-export function StationSheet({ stationId, board, notices, clock, go }: { stationId: string; board: MapDeparture[] | null; notices: string[]; clock: number; go: Go }) {
+export function StationSheet({ stationId, board, notices: scenarioNotices, clock, go }: { stationId: string; board: MapDeparture[] | null; notices: string[]; clock: number; go: Go }) {
+  // Outside the scenario, 511's notices for the station, from its live stream (the station page shows the same).
+  const live = useLive<StationView>(SCENARIO ? null : stationId);
+  const notices = SCENARIO ? scenarioNotices : live?.view ? stationNotices(live.view.alerts, stationId).map((a) => a.title) : [];
+  const from = live?.cached ? "this device's last copy from 511, not current" : live?.source === "replay" ? "a replayed 511 recording" : "511";
   const rows = board ?? [];
   const boarding = rows.filter((r) => r.status === "boarding");
   const next = rows.filter((r) => r.status !== "boarding").slice(0, 6);
@@ -194,7 +201,6 @@ export function StationSheet({ stationId, board, notices, clock, go }: { station
   );
   return (
     <>
-      {notices.map((n) => <p key={n} className={s.notice}>{n}</p>)}
       <section className={s.section} aria-labelledby="map-boarding">
         <h3 id="map-boarding" className={cx(s.sectionTitle, "ct-text-label")}>Boarding now</h3>
         {boarding.length ? <ul className={s.rows}>{boarding.map(row)}</ul> : <p className={s.empty}>{board ? "No train at the platforms right now." : "Loading the timetable…"}</p>}
@@ -203,10 +209,13 @@ export function StationSheet({ stationId, board, notices, clock, go }: { station
         <h3 id="map-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
         {next.length ? <ul className={s.rows}>{next.map(row)}</ul> : board ? <p className={s.empty}>No more departures in the next hour.</p> : null}
         <Provenance
-          source={illustrative || notices.length ? "illustrative" : "schedule"}
-          detail={illustrative || notices.length ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values." : "Times are the published timetable; the station page has live delays where 511 gives them."}
+          source={illustrative || (SCENARIO && notices.length) ? "illustrative" : "schedule"}
+          detail={SCENARIO && (illustrative || notices.length) ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values."
+            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are from ${from}` : "", illustrative ? "" : "the station page has live delays where 511 gives them"].filter(Boolean).join("; ")}.`}
         />
       </section>
+      {/* Under the board, not over it: 511's notices arrive after the timetable, and here they move only the links below. */}
+      {notices.map((n) => <p key={n} className={s.notice}>{n}{SCENARIO ? null : <> <a href="/alerts">From {from}</a></>}</p>)}
       <div className={s.section}>
         <div className={s.actions}>
           <MapLink tier="area" stationId={stationId} go={go} className={s.actionLink}>Map of the area</MapLink>

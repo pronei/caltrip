@@ -65,20 +65,35 @@ export function whereLabel(a: LiveAlert, name: (id: string) => string): string {
 export const stationNotices = (alerts: readonly LiveAlert[], stationId: string): LiveAlert[] =>
   alerts.filter((a) => isCurrent(a) && !a.affects.trainNumbers.length && a.affects.stationIds.includes(stationId)).sort(byWeight);
 
-/**
- * The trains serving `pair` from `at` to three hours on, from the origin's schedule file, and kept on the device
- * for the header's count (which can't load a schedule in its few lines).
- */
-export async function pairTrains(pair: Pair, at: Date): Promise<number[]> {
-  const [{ loadOrigin }, { nextTrips }] = await Promise.all([import("./trips"), import("@caltrip/data")]);
-  const o = await loadOrigin(pair.from);
-  const t = at.getTime();
-  const trains = [...new Set(nextTrips(o.src, pair.from, pair.to, at).filter((d) => d.departsAt <= t + TRAINS_AHEAD_MS).map((d) => d.train))];
+/** The trains serving the pair within TRAINS_AHEAD_MS of `at`, from trips sorted by departure (`nextTrips`). */
+export const trainsAhead = (trips: readonly { train: number; departsAt: number }[], at: Date): number[] =>
+  [...new Set(trips.filter((d) => d.departsAt <= at.getTime() + TRAINS_AHEAD_MS).map((d) => d.train))];
+
+/** Keep the pair's trains on the device, for the header's count (which can't load a schedule in its few lines) and Now's strip. */
+export function rememberPairTrains(pair: Pair, trains: number[]) {
   try {
     localStorage.setItem(PAIR_TRAINS_KEY, JSON.stringify({ from: pair.from, to: pair.to, trains, at: Date.now() }));
   } catch {
     /* not kept: the header counts stations and the whole line only */
   }
+}
+
+/** The pair's trains this device worked out in the last three hours, or none. */
+export function rememberedPairTrains(pair: Pair): number[] {
+  try {
+    const c = JSON.parse(localStorage.getItem(PAIR_TRAINS_KEY) ?? "null") as { from: string; to: string; trains: number[]; at: number } | null;
+    return c && c.from === pair.from && c.to === pair.to && Date.now() - c.at < TRAINS_AHEAD_MS ? c.trains : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The trains serving `pair` from `at` to three hours on, from the origin's schedule file; remembered on the device. */
+export async function pairTrains(pair: Pair, at: Date): Promise<number[]> {
+  const [{ loadOrigin }, { nextTrips }] = await Promise.all([import("./trips"), import("@caltrip/data")]);
+  const o = await loadOrigin(pair.from);
+  const trains = trainsAhead(nextTrips(o.src, pair.from, pair.to, at), at);
+  rememberPairTrains(pair, trains);
   return trains;
 }
 
