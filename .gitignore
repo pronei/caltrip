@@ -10,3 +10,6 @@ dist/
 .lighthouseci/
 test-results/
 playwright-report/
+
+# Scratch output from the Playwright MCP browser tool
+.playwright-mcp/
