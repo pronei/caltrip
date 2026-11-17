@@ -1,0 +1,27 @@
+<!-- @dsCard group="Map" height=720 -->
+<div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { LineStrip, LineStripKey, Provenance } = window.Caltrain;
+  // The 30 stations and where they sit along the line (tools/map's corridor.json, from the GTFS shapes).
+  const raw = [["san-francisco","San Francisco",0,1],["22nd-street","22nd Street",0.021,1],["bayshore","Bayshore",0.066,0],["south-san-francisco","South San Francisco",0.1184,1],["san-bruno","San Bruno",0.1431,0],["millbrae","Millbrae",0.176,1],["broadway","Broadway",0.1973,0],["burlingame","Burlingame",0.2117,0],["san-mateo","San Mateo",0.2298,1],["hayward-park","Hayward Park",0.247,0],["hillsdale","Hillsdale",0.2583,1],["belmont","Belmont",0.2846,0],["san-carlos","San Carlos",0.3012,0],["redwood-city","Redwood City",0.33,1],["menlo-park","Menlo Park",0.3748,0],["palo-alto","Palo Alto",0.3914,1],["california-avenue","California Avenue",0.4125,0],["san-antonio","San Antonio",0.4436,0],["mountain-view","Mountain View",0.4676,1],["sunnyvale","Sunnyvale",0.5034,1],["lawrence","Lawrence",0.5295,0],["santa-clara","Santa Clara",0.5766,0],["college-park","College Park",0.5943,0],["san-jose-diridon","San Jose Diridon",0.6101,1],["tamien","Tamien",0.633,0],["capitol","Capitol",0.6745,0],["blossom-hill","Blossom Hill",0.7171,0],["morgan-hill","Morgan Hill",0.8711,0],["san-martin","San Martin",0.9201,0],["gilroy","Gilroy",1,0]];
+  const stations = raw.map(([id, name, offset, express]) => ({ id, name, offset, express: Boolean(express), href: "#" + id }));
+  // Illustrative trains: positions, delays and sources are made up for the card.
+  const trains = [
+    { train: 513, offset: 0.19, direction: "sb", service: "express", provenance: "live", delayMinutes: 4 },
+    { train: 415, offset: 0.08, direction: "sb", service: "limited", provenance: "schedule" },
+    { train: 137, offset: 0.36, direction: "sb", service: "local", provenance: "schedule" },
+    { train: 141, offset: 0.55, direction: "sb", service: "local", provenance: "live" },
+    { train: 520, offset: 0.43, direction: "nb", service: "express", provenance: "schedule" },
+    { train: 138, offset: 0.27, direction: "nb", service: "local", provenance: "live", delayMinutes: 2 },
+    { train: 422, offset: 0.61, direction: "nb", service: "limited", provenance: "schedule" },
+    { train: 140, offset: 0.05, direction: "nb", service: "local", provenance: "schedule" },
+  ];
+  const demo = () => h(React.Fragment, null,
+    h(LineStrip, { stations, trains, trip: { from: "san-francisco", to: "palo-alto" }, alerts: [{ stationId: "sunnyvale", label: "Delays" }] }),
+    h(LineStripKey, null),
+    h(Provenance, { source: "illustrative", detail: "The trains, their positions and delays are [ILLUSTRATIVE]; the stations and their spacing are from the GTFS shapes." })
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
