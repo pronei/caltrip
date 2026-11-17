@@ -112,6 +112,12 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   }));
   // The Cadence strip: a cancelled train is no longer one of the trains in the hour.
   const inTheHour = (r?.cadence ?? []).filter((c) => departureFor(c, live?.view)?.status !== "cancelled");
+  // The fare is the same on every train, so it is said once, with where to tap.
+  const rate = (amount: string) => (
+    <p className={s.rate}>
+      {amount === "–" ? "Clipper" : <><span className={s.mono}>{amount}</span> with Clipper</>} · tap on at {name(pair.from)}, tap off at {name(pair.to)}
+    </p>
+  );
   const alertsOf = (o: PlanOption) => alertsFor(o, pair, live?.view);
   const anyLive = rows.some((x) => x.live) || rows.some((x) => alertsOf(x.o).length);
   const age = ageSeconds(live, clock);
@@ -137,6 +143,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       {result === "loading" ? (
         // About as tall as the five options that replace it, so what follows doesn't move when they arrive (#95).
         <div className={`${s.pending} ct-js-only`}>
+          {/* The default pair's fare is in the page already: the largest text is painted with the page, not after the options. */}
+          {pair.from === fixture.from && pair.to === fixture.to ? rate(fare) : null}
           <p className={s.count} role="status">Loading trains from {name(pair.from)}…</p>
           <Skeleton variant="card" count={5} />
         </div>
@@ -152,10 +160,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
             <h2 id="plan-options" className="ct-text-heading">Trains to {name(pair.to)}</h2>
             <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={filter} />
           </div>
-          {/* The fare is the same on every train, so it is said once, with where to tap. */}
-          <p className={s.rate}>
-            {r!.fare === "–" ? "Clipper" : <><span className={s.mono}>{r!.fare}</span> with Clipper</>} · tap on at {name(pair.from)}, tap off at {name(pair.to)}
-          </p>
+          {rate(r!.fare)}
           <p className={s.count} aria-live="polite">
             {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
           </p>
@@ -210,7 +215,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
               ? live!.cached ? "Times are the published timetable; delays and alerts are this device's last copy from 511, not current."
                 : live!.source === "replay" ? "Times are the published timetable; delays and alerts are a replayed 511 recording, on its clock."
                 : "Times are the published timetable; delays and alerts are from 511."
-              : r ? "No live delays or alerts for these trains right now." : undefined}
+              : r ? "Live delays and alerts aren't available for these trains right now." : undefined}
           />
         </div>
       )}
