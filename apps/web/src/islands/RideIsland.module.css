@@ -40,5 +40,14 @@
 @media (prefers-reduced-motion: reduce) { .marker, .done { transition: none; } }
 @media (min-width: 960px) {
   .root { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
+  /* The stops span the rows on the right; alerts and the source line stack under the panel, extra height to the last row. */
+  .root:has(.alerts) { grid-template-rows: auto auto 1fr; }
+  .root:has(.alerts) .route { grid-column: 2; grid-row: 1 / span 3; }
+  .alerts, .source { grid-column: 1; }
 }
 .source { display: flex; flex-direction: column; gap: var(--ct-space-1); }
+/* Ride's alerts: a link in the train's line (44px to tap, 20px on the page: no taller than the line) and compact cards after the stops. */
+.alertLink { display: inline-flex; align-items: center; gap: 4px; margin: -12px 0 -12px auto; min-height: var(--ct-target); font-size: 13px; font-weight: 700; color: var(--ct-ink); }
+.alertLink svg { color: var(--ct-late); }
+.alerts { display: flex; flex-direction: column; gap: var(--ct-space-2); scroll-margin-top: var(--ct-space-4); }
+.alertList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }

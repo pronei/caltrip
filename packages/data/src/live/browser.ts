@@ -27,6 +27,7 @@ import {
   resolveTopic,
   topicPath,
   type LiveView,
+  type AlertsView,
   type ResolvedTopic,
   type StationView,
   type Topic,
@@ -112,6 +113,7 @@ export interface SubscribeOptions<V extends LiveView = LiveView> {
 const CLOSED = 2;
 
 export function subscribe(topic: "vehicles", options?: SubscribeOptions<VehiclesView>): LiveSubscription<VehiclesView>;
+export function subscribe(topic: "alerts", options?: SubscribeOptions<AlertsView>): LiveSubscription<AlertsView>;
 export function subscribe(topic: number, options?: SubscribeOptions<TripView>): LiveSubscription<TripView>;
 export function subscribe(topic: Topic, options?: SubscribeOptions): LiveSubscription;
 export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSubscription {
@@ -309,4 +311,4 @@ export async function fetchNow(
   }
 }
 
-export type { StationView, TripView, VehiclesView };
+export type { AlertsView, StationView, TripView, VehiclesView };

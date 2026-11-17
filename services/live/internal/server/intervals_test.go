@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"sync"
@@ -100,7 +101,36 @@ func (c *counting) Fetch(ctx context.Context, k feed.Kind) ([]byte, error) {
 	return c.Replay.Fetch(ctx, k)
 }
 
-// Run polls each feed on its own interval.
+// manualTickers stands in for time.NewTicker: the test fires each ticker by
+// hand, so Run's schedule is checked without the wall clock (#94).
+type manualTickers struct {
+	mu sync.Mutex
+	ts []manualTicker
+}
+
+type manualTicker struct {
+	every time.Duration
+	c     chan time.Time
+}
+
+func (m *manualTickers) new(every time.Duration) (<-chan time.Time, func()) {
+	c := make(chan time.Time) // unbuffered: a fire returns once Run's goroutine has the tick
+	m.mu.Lock()
+	m.ts = append(m.ts, manualTicker{every, c})
+	m.mu.Unlock()
+	return c, func() {}
+}
+
+func (m *manualTickers) all() []manualTicker {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]manualTicker{}, m.ts...)
+}
+
+// Run polls each feed on its own interval: over one virtual second at 20,
+// 100 and 200 ms, exactly 50, 10 and 5 fetches. Every tick is delivered
+// (unlike time.Ticker, which drops ticks while a slow poll runs), so the count
+// depends only on the intervals, not on how fast the machine merges.
 func TestRunPollsEachFeedOnItsInterval(t *testing.T) {
 	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
 	if err != nil {
@@ -112,16 +142,50 @@ func TestRunPollsEachFeedOnItsInterval(t *testing.T) {
 	}
 	src := &counting{n: map[feed.Kind]int{}, Replay: rp}
 	every := Intervals{feed.TripUpdates: 20 * time.Millisecond, feed.VehiclePositions: 100 * time.Millisecond, feed.ServiceAlerts: 200 * time.Millisecond}
-	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: sse.NewBroker(4), Every: every,
+	tickers := &manualTickers{}
+	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: sse.NewBroker(4), Every: every, NewTicker: tickers.new,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	ctx, cancel := context.WithTimeout(context.Background(), 1050*time.Millisecond)
-	defer cancel()
-	p.Run(ctx, time.Hour)
-	src.mu.Lock()
-	defer src.mu.Unlock()
-	tu, vp, sa := src.n[feed.TripUpdates], src.n[feed.VehiclePositions], src.n[feed.ServiceAlerts]
-	// Generous bounds: under -race a poll takes a while, so fast tickers drop ticks.
-	if sa < 3 || sa > 6 || vp < 6 || vp > 11 || tu <= vp {
-		t.Errorf("fetches in ~1 s: tripupdates %d (every 20 ms), vehiclepositions %d (100 ms), servicealerts %d (200 ms)", tu, vp, sa)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.Run(ctx, time.Hour); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	deadline := time.Now().Add(30 * time.Second)
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %s", what)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	// Three feeds and the refresh.
+	waitFor("Run's tickers", func() bool { return len(tickers.all()) == 4 })
+	counts := func() (int, int, int) {
+		src.mu.Lock()
+		defer src.mu.Unlock()
+		return src.n[feed.TripUpdates], src.n[feed.VehiclePositions], src.n[feed.ServiceAlerts]
+	}
+	for at := 10 * time.Millisecond; at <= time.Second; at += 10 * time.Millisecond {
+		for _, tk := range tickers.all() {
+			if at%tk.every == 0 {
+				select {
+				case tk.c <- time.Time{}:
+				case <-time.After(time.Until(deadline)):
+					t.Fatalf("at %s: the %s ticker's tick was not taken", at, tk.every)
+				}
+			}
+		}
+		wantTU, wantVP, wantSA := int(at/every[feed.TripUpdates]), int(at/every[feed.VehiclePositions]), int(at/every[feed.ServiceAlerts])
+		waitFor(fmt.Sprintf("the polls due by %s", at), func() bool {
+			tu, vp, sa := counts()
+			return tu == wantTU && vp == wantVP && sa == wantSA
+		})
+	}
+	// Nothing more arrives without a tick.
+	time.Sleep(20 * time.Millisecond)
+	if tu, vp, sa := counts(); tu != 50 || vp != 10 || sa != 5 {
+		t.Errorf("fetches in one virtual second: tripupdates %d (every 20 ms, want 50), vehiclepositions %d (100 ms, want 10), servicealerts %d (200 ms, want 5)", tu, vp, sa)
 	}
 }

@@ -110,6 +110,7 @@ type Schedule struct {
 
 	stationByID   map[string]*Station
 	stationByStop map[string]string
+	elevatorByID  map[string]Elevator
 	trainByTrip   map[string]*Train
 	trainByNumber map[string][]*Train
 	numbers       []string
@@ -164,6 +165,7 @@ func FromFile(f *File) (*Schedule, error) {
 		Stations:      f.Stations,
 		stationByID:   map[string]*Station{},
 		stationByStop: map[string]string{},
+		elevatorByID:  map[string]Elevator{},
 		trainByTrip:   map[string]*Train{},
 		trainByNumber: map[string][]*Train{},
 		services:      map[string]*serviceDays{},
@@ -181,6 +183,7 @@ func FromFile(f *File) (*Schedule, error) {
 		}
 		for _, e := range st.Elevators {
 			s.stationByStop[e.ID] = st.ID
+			s.elevatorByID[e.ID] = e
 		}
 	}
 	for id, sv := range f.Calendars {
@@ -243,6 +246,12 @@ func (s *Schedule) Station(id string) (*Station, bool) {
 func (s *Schedule) StationForStop(stopID string) (string, bool) {
 	id, ok := s.stationByStop[stopID]
 	return id, ok
+}
+
+// Elevator is the elevator a GTFS stop id names ("SMT-01-NB"), if it is one.
+func (s *Schedule) Elevator(stopID string) (Elevator, bool) {
+	e, ok := s.elevatorByID[stopID]
+	return e, ok
 }
 
 func (s *Schedule) TrainByTrip(tripID string) (*Train, bool) {

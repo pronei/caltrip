@@ -1,0 +1,98 @@
+name: stops
+# BART and VTA light-rail stations for place search on Stations: fetches their GTFS from 511 (operators BA and SC: two
+# requests of the 60/hour quota), rebuilds apps/web/public/places/stops.json with tools/map, checks it, and opens or
+# updates one PR from data/stops-refresh when the file changed. Run it by hand (Actions → stops → Run workflow): once
+# after the place-search-2 PR merges, then whenever a station opens. Until the file exists, search lists Caltrain alone.
+# Same shape as gtfs-refresh: events made with GITHUB_TOKEN start no pull_request runs, but workflow_dispatch is exempt,
+# so it dispatches ci.yml on the branch and the run's checks attach to the PR's head commit.
+#
+# Names, no values: the secret TRANSIT_511_API_KEY.
+on:
+  workflow_dispatch:
+permissions:
+  actions: write # gh workflow run ci.yml
+  contents: write
+  pull-requests: write
+concurrency:
+  group: stops
+  cancel-in-progress: false
+env:
+  BRANCH: data/stops-refresh
+  GENERATED: apps/web/public/places/stops.json
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build stops.json from 511
+        env:
+          TRANSIT_511_API_KEY: ${{ secrets.TRANSIT_511_API_KEY }}
+        run: |
+          if [ -z "$TRANSIT_511_API_KEY" ]; then
+            echo "::error::The TRANSIT_511_API_KEY repository secret is not set."
+            exit 1
+          fi
+          echo "::add-mask::$TRANSIT_511_API_KEY"
+          touch "$RUNNER_TEMP/before.json"
+          if [ -f "$GENERATED" ]; then cp "$GENERATED" "$RUNNER_TEMP/before.json"; fi
+          pnpm --filter @caltrip/map-tools stops
+
+      - name: Check the file
+        run: pnpm --filter @caltrip/map-tools check
+
+      - name: Summarise the change
+        id: summary
+        run: |
+          if cmp -s "$RUNNER_TEMP/before.json" "$GENERATED"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "stops.json matches main: nothing to refresh." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            node -e '
+              const doc = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+              const lines = doc.about.sources.map((s) => `- ${s.name}: ${s.stations} stations, 511 operator ${s.operator}, feed \`${s.version}\` (${s.start}–${s.end})`);
+              console.log(lines.join("\n"));
+            ' "$GENERATED" | tee "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update the refresh PR
+        if: steps.summary.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Refresh of \`$GENERATED\`: BART and VTA light-rail stations from 511's GTFS, built by \`tools/map/build-stops.mjs\`."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            echo "\`pnpm --filter @caltrip/map-tools check\` (budget, corridor, sources, order): passed in the [workflow run]($RUN_URL)."
+            echo "Every stop is a station a rail route's trips stop at in those feeds; nothing is typed by hand."
+            echo "The workflow rewrites \`$BRANCH\` from main on every run, so don't push to it."
+          } > "$body"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add "$GENERATED"
+          git commit -m "data: BART and VTA stations from 511"
+          git push --force origin "$BRANCH"
+
+          title="data: BART and VTA stations from 511"
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"

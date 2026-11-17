@@ -4,19 +4,22 @@
 #   - an SSE stream sends its first event at once and a heartbeat every ~15 s, as they happen (a proxy that
 #     buffers or batches would deliver them late and together);
 #   - the stream stays open past 60 s, Fly's proxy idle timeout.
-# Usage: scripts/sse-smoke.sh https://caltrip-live.fly.dev [seconds, default 75]
+# Usage: scripts/sse-smoke.sh https://caltrip-live.fly.dev [seconds, default 75] [stream, default /sse/station/san-francisco]
+#   e.g. scripts/sse-smoke.sh http://localhost:8787 75 /sse/alerts
 set -euo pipefail
-base=${1:?usage: sse-smoke.sh BASE_URL [seconds]}
+base=${1:?usage: sse-smoke.sh BASE_URL [seconds] [stream path]}
 base=${base%/}
 secs=${2:-75}
+path=${3:-/sse/station/san-francisco}
 
 health=$(curl -fsS --max-time 10 "$base/healthz")
+echo "stream: $path"
 echo "healthz: $(jq -c '{status, source, requestsPerHour, feeds: (.feeds | map_values({everySeconds, ageSeconds, stale}))}' <<<"$health")"
 
 log=$(mktemp)
 start=$(date +%s.%N)
 # Each event line, stamped with when it arrived. curl exits 28 at --max-time: that is the plan.
-curl -sSN --max-time "$secs" -H 'Accept: text/event-stream' "$base/sse/station/san-francisco" |
+curl -sSN --max-time "$secs" -H 'Accept: text/event-stream' "$base$path" |
   while IFS= read -r line; do
     case $line in event:*) printf '%s %s\n' "$(date +%s.%N)" "${line#event: }" ;; esac
   done >"$log" || true

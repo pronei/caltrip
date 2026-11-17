@@ -4,7 +4,9 @@
 //   - the scenario's alerts (titles, bodies, impacts, ids), notices and facilities ("All working");
 //   - its tracks ("Trk 4", "track soon") and delays ("4 min late", "+4");
 //   - its connecting-agency times (VTA, ACE, Capitol Corridor, Highway 17 next departures);
-//   - its moment (Thursday, October 22, 5:57 PM) and any "illustrative" provenance in the data files.
+//   - its moment (Thursday, October 22, 5:57 PM) and any "illustrative" provenance in the data files;
+//   - a count on the Alerts tab in the HTML: the build's only count is the scenario's (the live one is written after
+//     load from the service, by components/SiteHeader.astro, into a copy of the <template> badge).
 // A dist/ built with the scenario on (<meta name="caltrip-scenario">) is skipped unless --all is given (which shows the
 // check finding the scenario). Usage: node scripts/honest.mjs [dist] [--all]
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -51,6 +53,7 @@ const htmlPatterns = [
   ["track", /track soon/i],
   ["delay", /\b\d+ min late\b/],
   ["illustrative label", /\[ILLUSTRATIVE\]/],
+  ["alerts count", /<a href="\/alerts"[^>]*>(?:(?!<\/a>)[\s\S])*?class="[^"]*_badge_/],
 ];
 /** In the data files: no value labelled illustrative. */
 const dataPatterns = [["illustrative provenance", /"provenance":\s*"illustrative"/]];
@@ -62,7 +65,7 @@ for (const f of files) {
   for (const [what, s] of needles) if (text.includes(s)) found.push(`${rel}: ${what}: ${JSON.stringify(s.slice(0, 60))}`);
   if (f.endsWith(".html")) {
     // Script bodies are code, not page text; the page text is what a rider reads.
-    const page = text.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<astro-island[^>]*props="[^"]*"/g, "<astro-island");
+    const page = text.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<template[\s\S]*?<\/template>/g, "").replace(/<astro-island[^>]*props="[^"]*"/g, "<astro-island");
     for (const [what, re] of htmlPatterns) { const m = page.match(re); if (m) found.push(`${rel}: ${what}: ${JSON.stringify(m[0])}`); }
   }
   if (f.endsWith(".json")) for (const [what, re] of dataPatterns) if (re.test(text)) found.push(`${rel}: ${what}`);
@@ -74,4 +77,4 @@ if (found.length) {
   if (found.length > 40) console.error(`  … and ${found.length - 40} more`);
   process.exit(1);
 }
-console.log(`honest: ${files.length} files in ${dist}/ (${html.length} pages), no fixture alerts, tracks, delays, connection times or moment.`);
+console.log(`honest: ${files.length} files in ${dist}/ (${html.length} pages), no fixture alerts, alert counts, tracks, delays, connection times or moment.`);

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Builds the live map's static assets: corridor tiles (PMTiles), Archivo glyphs (PBF), line, station, timetable and connection data from GTFS, and the place gazetteer for search.",
+  "description": "Builds the live map's static assets: corridor tiles (PMTiles), Archivo glyphs (PBF), line, station, timetable and connection data from GTFS, the place gazetteer and the BART and VTA light-rail stations for search.",
   "scripts": {
     "tiles": "node build-tiles.mjs",
     "tiles:dev": "node build-tiles.mjs --dev",
@@ -11,7 +11,9 @@
     "corridor": "node build-corridor.mjs",
     "connections": "node build-connections.mjs",
     "places": "node build-places.mjs",
-    "check": "node check-assets.mjs"
+    "stops": "node build-stops.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check": "node check-assets.mjs && node --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "fontnik": "^0.7.7",

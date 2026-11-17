@@ -1,7 +1,8 @@
 /** The Now hero for any pair and moment, with the late-night rules from docs/screens.md › Late night. Schedule only. */
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
-import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
+import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
+import { isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -63,7 +64,17 @@ export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pai
 /** Fetches the origin's schedule and works out the hero (null when no train runs between the two). */
 export async function loadHero(pair: Pair, at: Date, name: (id: string) => string, rides: number[]) {
   const o = await loadOrigin(pair.from);
+  // The pair's trains for the next few hours, for the strip below and the header's alerts count (lib/alerts.ts).
+  rememberPairTrains(pair, trainsAhead(nextTrips(o.src, pair.from, pair.to, at), at));
   return heroAt(o.src, o.fares, pair, at, name, rides);
+}
+
+/** The trains serving `pair` from `at` to three hours on, from the origin's schedule file; remembered on the device (Alerts). */
+export async function loadPairTrains(pair: Pair, at: Date): Promise<number[]> {
+  const o = await loadOrigin(pair.from);
+  const trains = trainsAhead(nextTrips(o.src, pair.from, pair.to, at), at);
+  rememberPairTrains(pair, trains);
+  return trains;
 }
 
 const runOf = (view: StationView | null, train: number, departsAt: number): LiveDeparture | undefined =>
@@ -103,11 +114,17 @@ export function tipFor(hero: Hero): { missed: string; backup: { departs: string;
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 
-/** The route status strip from 511's alerts for the rider's trains and the whole line; planned work isn't news. */
+/**
+ * The route status strip from 511's alerts, matched as the Alerts page's "On your trips" is (`lib/alerts.ts`
+ * `onTrip`): either station, the rider's trains, or the whole line. Planned work isn't news. It reads the origin's
+ * station stream, which carries alerts touching the origin, its trains, their routes and the whole line, so an alert
+ * naming only the destination station shows on the Alerts page and not here.
+ */
 export function routeStatus(view: StationView, pair: Pair, trains: number[]): Omit<StatusStripProps, "href"> {
-  const now = (a: LiveAlert) => a.severity !== "planned";
-  const mine = view.alerts.filter((a) => now(a) && (a.affects.trainNumbers.some((n) => trains.includes(n)) || a.affects.stationIds.some((id) => id === pair.from || id === pair.to)));
-  const elsewhere = view.alerts.find((a) => now(a) && !mine.includes(a));
+  // The card's trains and the rest of the next three hours' (remembered by loadHero), as the Alerts page counts them.
+  const all = [...trains, ...rememberedPairTrains(pair)];
+  const mine = view.alerts.filter((a) => onTrip(a, pair, all));
+  const elsewhere = view.alerts.find((a) => isCurrent(a) && !mine.includes(a));
   return {
     status: mine.some((a) => a.severity === "major") ? "major" : mine.length ? "minor" : "ok",
     headline: mine.length ? `Your route: ${mine.length} ${mine.length === 1 ? "alert" : "alerts"} from 511` : "Your route: no alerts from 511",

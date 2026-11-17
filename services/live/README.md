@@ -11,6 +11,7 @@ pnpm live:dev                         # :8787, CORS for localhost:4321; no key: 
 curl localhost:8787/healthz
 curl -N localhost:8787/sse/station/palo-alto
 curl -N localhost:8787/sse/vehicles
+curl -N localhost:8787/sse/alerts
 pnpm live:test                        # go test -race ./... and gofmt
 ```
 
@@ -64,6 +65,8 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `GET /now/trip/{train}` | same for a train |
 | `GET /sse/vehicles` | `text/event-stream` of every train 511 places, for the map |
 | `GET /now/vehicles` | same as JSON |
+| `GET /sse/alerts` | `text/event-stream` of every current and planned alert on the line, unfiltered (the Alerts page, the header count) |
+| `GET /now/alerts` | same as JSON |
 | `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; `status: ok | degraded`. Always 200 while the process runs |
 
 Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
@@ -75,7 +78,7 @@ Every event except `heartbeat` and `not-found` has an `id:`. Ids are `<process e
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
-| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
+| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` (the alerts topic: `alerts` only) as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
 | `freshness` | header only | update `asOf` / `stale` |
 | `heartbeat` | `{"now": "…Z"}`, the service's clock (a replay's virtual one); no `id` | note the stream is alive; line countdowns up with `now` |
 | `not-found` | `{"status": 404, "error": "unknown station atlantis"}`; no `id`, then the stream ends | stop; don't retry |
@@ -86,8 +89,8 @@ A `heartbeat` goes out as soon as the backlog is sent and every 15 s after (`sse
 
 Every payload carries the header `{ asOf, stale, source }`:
 
-- `asOf` is the publish time of the feed the view's values come from: trip updates for station and trip views, vehicle positions for the vehicles view. `null` before that feed has arrived.
-- `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. Alerts, polled every 10 min, don't hold a board back; `/healthz` reports every feed.
+- `asOf` is the publish time of the feed the view's values come from: trip updates for station and trip views, vehicle positions for the vehicles view, service alerts for the alerts view. `null` before that feed has arrived.
+- `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. So the alerts view, polled every 10 min, is current until 11.5 min after its last poll; alerts never hold a board back. `/healthz` reports every feed.
 - `source` is `"511"` or `"replay"`.
 
 Station view:
@@ -109,8 +112,11 @@ Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled
 
 Vehicles view: the header plus `vehicles`, one `VehiclePosition` per train 511 currently places, in train order. A train that stops reporting is removed. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point.
 
+Alerts view: the header plus `alerts`, every current and planned alert on the line by id, whatever it names (station views and trip views carry only the alerts that touch them). An empty feed is `"alerts": []`; 511 often has none. It is built from the service-alerts copy the poller already holds: the topic costs no 511 requests.
+
 Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabulary), title, body, effect?, href?, affects {stationIds, trainNumbers, routeIds, agencyWide?}, startsAt, endsAt?, provenance`.
 
+- `elevators` is `[{id, stationId, name}]` when the alert names an elevator as its stop (511's accessibility alerts: `SMT-01-NB`, "San Mateo Northbound"); the station is in `stationIds` too.
 - An alert that hasn't started yet is `planned`.
 - Ended alerts are dropped.
 - Alerts are targeted, so a client intersects `affects` with its saved trips. A station stream carries alerts that touch the station, any train in its departures, those trains' routes, or the whole agency. A trip stream carries alerts that touch the train, its route, any of its stations, or the whole agency.

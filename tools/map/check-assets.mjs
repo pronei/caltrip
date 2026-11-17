@@ -82,10 +82,49 @@ if (existsSync(placesFile)) {
     if (prev && (key(prev)[0] > key(p)[0] || (key(prev)[0] === key(p)[0] && prev.name > p.name))) sorted = false;
   }
   expect(sorted, "places.json is not sorted by kind, then name: rebuild it so diffs stay stable");
+
+  // What the review of the first gazetteer found wrong (PR #102): arenas missing, depots and Caltrain's own stations listed as places.
+  for (const arena of ["Chase Center", "SAP Center", "Oakland Arena"]) expect(places.some((p) => p.kind === "stadium" && p.name === arena), `places.json has no ${arena}: arenas at Protomaps min_zoom 15 belong in (build-places.mjs POI_KINDS)`);
+  const depot = /parking|garage|yard|maintenance|employee|platform|\blot\b|\b(facility|division|terminal|gateway|railroad|company|depot)\b|metro east/i;
+  const flat = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), b.lat - a.lat) * 111195;
+  for (const p of places.filter((p) => p.kind === "station")) {
+    expect(!depot.test(p.name), `places.json: "${p.name}" is kind station but reads as a depot, yard or facility`);
+    expect(!/caltrain/i.test(p.name) && !data.stations.some((st) => flat(st, p) < 400), `places.json: "${p.name}" is one of Caltrain's own stations; the station results already list it`);
+  }
+}
+
+// BART and VTA light-rail stations (build-stops.mjs): ≤ 15 KB gzip, from a feed each (its version in `about`), inside the corridor.
+// The file arrives when the `stops` workflow has run with the 511 key (Actions → stops → Run workflow); search works without it, on Caltrain alone.
+const stopsFile = join(WEB, "public/places/stops.json");
+let stopsNote = "stops.json not built yet (run the stops workflow)";
+if (existsSync(stopsFile)) {
+  const text = readFileSync(stopsFile);
+  const gz = gzipSync(text, { level: 9 }).length;
+  expect(gz <= 15 * 1024, `stops.json is ${(gz / 1024).toFixed(1)} KB gzip, over the 15 KB budget`);
+  const doc = JSON.parse(text);
+  const stops = doc.stops ?? [];
+  const sources = doc.about?.sources ?? [];
+  expect(JSON.stringify(sources.map((x) => x.agency)) === JSON.stringify(["bart", "vta"]), "stops.json does not name its two sources, BART then VTA");
+  expect(sources.every((x) => x.version && x.operator), "stops.json: a source has no feed version or operator");
+  const ids = new Set();
+  let sortedStops = true;
+  for (const [i, p] of stops.entries()) {
+    const ok = typeof p.id === "string" && p.id.startsWith(`${p.agency}:`) && typeof p.name === "string" && p.name && ["bart", "vta"].includes(p.agency) && Number.isFinite(p.lat) && Number.isFinite(p.lon);
+    if (!ok) { expect(false, `stops.json entry ${i} is malformed: ${JSON.stringify(p)}`); break; }
+    if (Object.keys(p).sort().join() !== "agency,id,lat,lon,name") { expect(false, `stops.json: ${p.name} carries fields search doesn't read`); break; }
+    if (!(p.lon >= BBOX[0] && p.lon <= BBOX[2] && p.lat >= BBOX[1] && p.lat <= BBOX[3])) { expect(false, `stops.json: ${p.name} is outside the corridor`); break; }
+    if (ids.has(p.id)) { expect(false, `stops.json: ${p.id} is listed twice`); break; }
+    ids.add(p.id);
+    const prev = stops[i - 1];
+    if (prev && (prev.agency > p.agency || (prev.agency === p.agency && (prev.name > p.name || (prev.name === p.name && prev.id > p.id))))) sortedStops = false;
+  }
+  expect(sortedStops, "stops.json is not sorted by agency, name, id: rebuild it so diffs stay stable");
+  for (const x of sources) expect(stops.filter((p) => p.agency === x.agency).length === x.stations && x.stations > 0, `stops.json: ${x.name} lists ${stops.filter((p) => p.agency === x.agency).length} stops but its source says ${x.stations}`);
+  stopsNote = `${stops.length} BART and VTA stops ${(gz / 1024).toFixed(1)} KB gzip`;
 }
 
 if (problems.length) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip`);
+console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip, ${stopsNote}`);

@@ -22,7 +22,7 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
         <AlertsIsland client:load saved={SAVED_TRIP} names={Object.fromEntries(STATIONS.map((x) => [x.id, x.name]))} />
       ) : (
         <>
-          <p class="none-live">Caltrip shows alerts from 511's service-alerts feed through its live service, which this site isn't connected to yet. Current alerts are on <a href="https://www.caltrain.com" rel="external">caltrain.com</a>.</p>
+          <p class="none-live">This site runs on the published timetable alone, without 511's live feeds, so it has no alerts to show. Caltrain posts current alerts on <a href="https://www.caltrain.com" rel="external">caltrain.com</a>.</p>
           <Provenance source="schedule" detail="No alerts are shown rather than old or made-up ones." />
         </>
       )

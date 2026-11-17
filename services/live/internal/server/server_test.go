@@ -147,6 +147,7 @@ func TestRoutes(t *testing.T) {
 		"/now/station/palo-alto": 200,
 		"/now/trip/170":          200,
 		"/now/vehicles":          200,
+		"/now/alerts":            200,
 		"/now/station/atlantis":  404,
 		"/now/trip/9999":         404,
 		"/sse/station/atlantis":  200, // a not-found event EventSource can read
@@ -375,5 +376,80 @@ func TestVehiclesStream(t *testing.T) {
 	p.Poll(ctx)
 	if typ, _ := next(); typ != merge.EventPatch && typ != merge.EventFreshness {
 		t.Errorf("after the next poll = %s", typ)
+	}
+}
+
+// The line's alerts: every alert, from what the poller already holds. The
+// late-night recording has none, so the view is an empty list with the
+// service-alerts feed's header; the stream starts with that snapshot.
+func TestAlertsTopic(t *testing.T) {
+	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wall := &clock{t: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)}
+	rp, err := feed.LoadReplay("../../testdata/recorded", wall.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &counting{n: map[feed.Kind]int{}, Replay: rp}
+	b := sse.NewBroker(16)
+	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: b, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv := httptest.NewServer(Handler(p, b, s, nil))
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+
+	if resp := getJSON(t, srv.URL+"/now/alerts", nil); resp.StatusCode != 503 {
+		t.Errorf("/now/alerts before the first poll = %d, want 503", resp.StatusCode)
+	}
+	p.Poll(ctx)
+	// One request per feed, as before the topic existed.
+	for _, k := range feed.Kinds {
+		if src.n[k] != 1 {
+			t.Errorf("%s fetched %d times in one poll", k, src.n[k])
+		}
+	}
+	var v merge.AlertsView
+	resp := getJSON(t, srv.URL+"/now/alerts", &v)
+	if resp.StatusCode != 200 || resp.Header.Get("X-Last-Event-ID") == "" {
+		t.Fatalf("/now/alerts = %d, id %q", resp.StatusCode, resp.Header.Get("X-Last-Event-ID"))
+	}
+	if v.Alerts == nil || len(v.Alerts) != 0 || v.AsOf == nil || v.Stale || v.Source != "511" {
+		t.Errorf("/now/alerts = %+v", v)
+	}
+	h := p.Health()
+	if fa := h.Feeds[string(feed.ServiceAlerts)]; fa.AsOf == nil || !fa.AsOf.Equal(v.AsOf.UTC()) {
+		t.Errorf("alerts asOf %v, health says %v", v.AsOf, fa.AsOf)
+	}
+
+	sresp, err := http.Get(srv.URL + "/sse/alerts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sresp.Body.Close()
+	if ct := sresp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("content type %q", ct)
+	}
+	r := bufio.NewReader(sresp.Body)
+	var typ, data, id string
+	for typ == "" || data == "" || typ == sse.EventHeartbeat {
+		if typ == sse.EventHeartbeat && data != "" {
+			typ, data = "", ""
+		}
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case strings.HasPrefix(line, "event: "):
+			typ = strings.TrimSpace(line[7:])
+		case strings.HasPrefix(line, "data: "):
+			data = line[6:]
+		case strings.HasPrefix(line, "id: "):
+			id = strings.TrimSpace(line[4:])
+		}
+	}
+	if typ != merge.EventSnapshot || id == "" || !strings.Contains(data, `"alerts":[]`) {
+		t.Errorf("first event = %s (id %q) %s", typ, id, data)
 	}
 }

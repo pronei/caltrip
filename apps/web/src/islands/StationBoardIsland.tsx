@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { DepartureRow, EmptyState, LiveDot, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
+import { DepartureRow, EmptyState, Icon, LiveDot, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
+import { stationNotices, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
-import { SCENARIO } from "../lib/mode";
+import { LIVE_URL, SCENARIO } from "../lib/mode";
 import { Row } from "./Row";
 import s from "./StationBoardIsland.module.css";
 
@@ -18,6 +19,15 @@ type Props = {
 };
 type Loaded = { board: typeof import("../lib/board"); src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"] };
 
+/** How long the board waits for the live service before showing without it: its notices then arrive with the rows. */
+const LIVE_WAIT_MS = 1500;
+
+const NOTICES = { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "var(--ct-space-2)" } as const;
+const NOTICE = {
+  display: "flex", gap: "var(--ct-space-2)", alignItems: "flex-start", minHeight: "var(--ct-target)", boxSizing: "border-box", padding: "var(--ct-space-3)",
+  borderRadius: "var(--ct-radius-card)", background: "var(--ct-surface)", fontSize: 14, lineHeight: "20px", color: "var(--ct-ink)", textDecoration: "none",
+} as const;
+
 const svc = (x: string) => (x === "express" || x === "limited" ? x : "local") as "express" | "limited" | "local";
 
 /**
@@ -31,6 +41,15 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
   const [loaded, setLoaded] = useState<Loaded | "offline" | null>(null);
   const live = useLive<StationView>(SCENARIO ? null : stationId);
   const now = useNow(live);
+  // The board holds its first-screen placeholder until the live service has answered (or not, within LIVE_WAIT_MS),
+  // so a notice above the rows lands with them instead of pushing them down (#95).
+  const [waited, setWaited] = useState(SCENARIO || !LIVE_URL);
+  useEffect(() => {
+    if (waited) return;
+    const id = setTimeout(() => setWaited(true), LIVE_WAIT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const settled = waited || (live !== null && live.status !== "connecting");
 
   useEffect(() => {
     if (SCENARIO) return;
@@ -41,9 +60,9 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
 
   const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
   const rows: BoardRow[] | null = useMemo(() => {
-    if (SCENARIO || !loaded || loaded === "offline" || !now) return null;
+    if (SCENARIO || !loaded || loaded === "offline" || !now || !settled) return null;
     return loaded.board.liveBoard(loaded.board.boardAt(loaded.src, stationId, now, 10, 90, loaded.board.LATE_SLACK), live?.view ?? null, now);
-  }, [loaded, minute, live?.view]);
+  }, [loaded, minute, live?.view, settled]);
 
   const shown: Panel[] = SCENARIO || !rows ? panels : panels.map((p) => ({
     ...p,
@@ -55,6 +74,9 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
   }));
   const anyLive = rows?.some((r) => r.provenance !== "schedule") ?? false;
   const age = ageSeconds(live, now);
+  // 511's notices about the station itself (not a train, not planned), from the stream the board already follows.
+  const notices = rows && live?.view ? stationNotices(live.view.alerts, stationId) : [];
+  const from = live?.cached ? "This device's last copy from 511, not current" : live?.source === "replay" ? "From a replayed 511 recording" : live?.stale ? "From 511, not updated lately" : "From 511";
 
   return (
     <div className={`${s.root} ct-first-screen`}>
@@ -66,6 +88,20 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
         value={dir}
         onChange={(id) => setDir(id as "nb" | "sb")}
       />
+      {notices.length ? (
+        // Inline styles, not the module: one more rule there takes the station page's CSS past Astro's 4 KB inline
+        // limit (scripts/motion-css.mjs), and taps into the page would lose their transition.
+        <ul aria-label="Notices" style={NOTICES}>
+          {notices.map((a) => (
+            <li key={a.id} className="ct-arrive">
+              <a href="/alerts" style={NOTICE}>
+                <span style={{ flex: "none", display: "inline-flex", color: "var(--ct-late)" }}><Icon name="alert" size={20} /></span>
+                <span><strong>{a.title}</strong> <span style={{ display: "block", color: "var(--ct-ink-2)", textDecoration: "underline" }}>{whereLabel(a, (id) => names[id] ?? id)} · {from} · All alerts</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {!SCENARIO && !rows ? (
         <p className={`${s.status} ct-js-only`} role="status">{loaded === "offline" ? "Can't load this station's timetable: you seem to be offline." : "Loading departures…"}</p>
       ) : (
