@@ -7,3 +7,31 @@
 .list a { display: flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
 .list a:hover { background: var(--ct-surface-2); }
 @media (min-width: 960px) { .list { columns: 2; column-gap: 0; } .list li { break-inside: avoid; } }
+/* Place search: "Use my location", place cards and the near-you card. */
+.locate { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-2); }
+.note { margin: 0; font-size: 15px; color: var(--ct-ink-2); }
+.places { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); }
+.card { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3) var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); }
+.placeName { margin: 0; font-size: 17px; font-weight: 800; color: var(--ct-ink); }
+.meta { margin: 0; font-size: 14px; color: var(--ct-ink-2); }
+.nearLabel { margin: var(--ct-space-2) 0 0; font-size: 13px; color: var(--ct-ink-3); }
+.near { list-style: none; margin: 0; padding: 0; }
+.near li + li { border-top: 1px solid var(--ct-hairline); }
+.near a { display: flex; align-items: center; gap: var(--ct-space-1); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
+.near a:hover { color: var(--ct-link); }
+.mi { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ct-ink-2); }
+.plan { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-4); margin: 0; }
+.plan a { display: inline-flex; align-items: center; min-height: var(--ct-target); color: var(--ct-link); font-weight: 700; }
+.fine { margin: 0; font-size: 12px; color: var(--ct-ink-3); }
+@media (min-width: 960px) { .places { grid-template-columns: 1fr 1fr; } }
+.locateButton {
+  display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  font: inherit; font-size: 16px; font-weight: 800; color: var(--ct-ink); background: var(--ct-surface);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.locateButton:hover { background: var(--ct-surface-2); }
+.locateButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.locateButton:disabled { cursor: progress; color: var(--ct-ink-2); }
+.locateButton :global(svg) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .locateButton { transition: none; } }

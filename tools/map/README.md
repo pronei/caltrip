@@ -9,6 +9,7 @@ Builds the live map's static assets (docs/map.md). None of this runs in `pnpm bu
 | `pnpm --filter @caltrip/map-tools glyphs` | `apps/web/public/map/fonts/<stack>/<range>.pbf` and the font's `OFL.txt` | network |
 | `pnpm --filter @caltrip/map-tools corridor` | `apps/web/src/map/data/corridor.json`: the drawn line and each station's place on it | `TRANSIT_511_API_KEY` |
 | `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json` | `TRANSIT_511_API_KEY`; run `corridor` first |
+| `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB) | network (or the cached z7–14 extract and Gazetteer) |
 | `pnpm --filter @caltrip/map-tools check` | nothing: checks the committed assets against the budgets | nothing |
 
 Downloads are cached in `tools/map/.cache/` (ignored). The 511 key is read from the environment or `apps/web/.env` and never printed; `--gtfs-ct=<zip>` / `--gtfs-rg=<zip>` use local feeds instead, and `--refresh` downloads again.
@@ -47,8 +48,18 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 `connections.json` stays here until `@caltrip/data` covers the regional operators.
 
+## Places
+
+`build-places.mjs` writes the gazetteer that turns "Stanford", "94301" or "SFO" into the nearest stations (docs/data.md › Places). There is no geocoder: everything is in one static file, so nothing a rider types leaves the site, and street addresses are not searchable.
+
+- **OpenStreetMap names** come from the `places` and `pois` layers of the raw z7–14 Protomaps extract (the one `tiles` caches as `.cache/protomaps-<build>-z7-14.pmtiles`, before it is cut down; the script extracts it if it isn't there), read at z14. It keeps cities, towns and neighbourhoods, and the points of interest riders ask for: universities and colleges, hospitals, airports (their IATA code becomes an `alt` name), stadiums and arenas, event venues, museums, attractions, parks the basemap labels by z13, shopping centres and other rail stations. Prominence is Protomaps' `min_zoom` (per-kind limits in `POI_KINDS`). The same name and kind within 2 km is one place.
+- **ZIP codes** are the internal points of the US Census ZCTA Gazetteer (`--zcta=YYYY`, default 2025; the file is `|`-separated from 2025, tab-separated before).
+
+Each entry is `name`, `kind`, `lat`, `lon` (rounded to 5 decimals, about a metre), optional `alt` names and optional `city`: the nearest OSM town or city of 5,000 people or more, which tells duplicates apart and is shown as "near …". Entries sort by kind then name, one per line, so a rebuild diffs by place. `--build=YYYYMMDD` picks the Protomaps build (default: the newest cached extract), `--refresh` downloads the Gazetteer again. `check-assets.mjs` holds the budget, the box, the fields and the order.
+
 ## Sources and licences
 
 - Basemap: © OpenStreetMap contributors (ODbL), via the Protomaps basemap. The attribution shows on the map at all times.
+- Places: names © OpenStreetMap contributors (ODbL 1.0), via the Protomaps basemap; ZIP code points from the US Census Bureau Gazetteer Files (public domain). The Stations page credits both under place results.
 - Glyphs: Archivo, SIL Open Font License 1.1; the licence is copied next to the glyphs.
 - Line, stations, timetables, connections: 511 SF Bay open data (GTFS), as published by each agency.

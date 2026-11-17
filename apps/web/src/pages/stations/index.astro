@@ -2,11 +2,15 @@
 import Base from "../../layouts/Base.astro";
 import StationSearchIsland from "../../islands/StationSearchIsland";
 import { STATIONS } from "../../lib/schedule";
+import { caltrainData } from "@caltrip/data/caltrain";
+
+// Stations with trains in the feed: the only honest answers to "nearest station" (Stanford is event-only).
+const served = new Set(caltrainData.trains.flatMap((t) => t.stops.map((x) => x.stationId)));
 ---
 <Base title="Caltrip · Stations" tab="stations">
   <div class="frame stack stations">
     <h1 class="ct-text-display page-title">Stations</h1>
-    <StationSearchIsland client:visible stations={STATIONS.map(({ id, name, zone }) => ({ id, name, zone }))} />
+    <StationSearchIsland client:visible stations={STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) }))} />
   </div>
 </Base>
 <style>@media (min-width: 960px) { .stations { max-width: 880px; } }</style>

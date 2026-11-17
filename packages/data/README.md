@@ -4,7 +4,7 @@ The data layer the screens read: types, the Caltrain schedule from 511's GTFS, t
 
 | import | what | where it runs |
 | --- | --- | --- |
-| `@caltrip/data` | types, `createSchedule`, `mergeDepartures`, time helpers (`formatTime`, `toWallClock`, …) | anywhere, islands included |
+| `@caltrip/data` | types, `createSchedule`, `mergeDepartures`, time helpers (`formatTime`, `toWallClock`, …), place search (`matchPlaces`, `nearestStops`) | anywhere, islands included |
 | `@caltrip/data/caltrain` | `caltrain`: the schedule from `generated/caltrain.json`, ready to query | build time and servers (pulls ~350 KB of JSON; give islands props) |
 | `@caltrip/data/fixtures` | the scenario as plain literals: boards, saved trip, real-time snapshot, vehicles, alerts, connections, facts | anywhere |
 | `@caltrip/data/live` | 511 GTFS-Realtime + SIRI client, `toSnapshot`, replay mode | servers only (protobuf, needs `TRANSIT_511_API_KEY`) |
@@ -20,6 +20,23 @@ caltrain.stopsBetween(526, "san-francisco", "palo-alto"); // 22nd Street 18:24 �
 caltrain.fare("san-francisco", "palo-alto");              // $8.50, 3 zones, from the GTFS fare tables
 caltrain.positionsAt(scenario.now);                       // where the timetable puts every running train
 ```
+
+## Places
+
+`src/places` answers "which stations are near Stanford / 94301 / SFO" without a geocoder. The places themselves are a static gazetteer, `apps/web/public/places/places.json` (built by `tools/map/build-places.mjs` from OpenStreetMap and the Census ZCTA Gazetteer); islands fetch it, it is never imported here.
+
+```ts
+import { matchPlaces, nearestStops } from "@caltrip/data";
+
+const [stanford] = matchPlaces("stanford university", places);   // folded case and accents; exact, prefix, word start, substring
+nearestStops(stanford, stops, 3);
+// → [{ stop: Palo Alto, metres: 1398, direction: "N" }, { stop: California Avenue, … }, { stop: Menlo Park, … }]
+matchPlaces("94301", places);   // a five-digit query matches ZIP codes only
+matchPlaces("sfo", places);     // `alt` names count: San Francisco International Airport
+```
+
+- `matchPlaces(query, places, limit = 5)`: best first, then by kind (cities and towns, airports, universities, neighbourhoods, … ZIP codes), shorter names, and the gazetteer's order, so ties are stable. Filler words the names don't carry ("Mission **District**", "San Mateo, **CA**") are dropped in a second pass that ranks half a tier lower.
+- `nearestStops(point, stops, n = 3)`: haversine distance in metres and the eight-wind compass point from the place to the stop. Distances are straight-line, never walking or driving. A `Stop` carries its `agency`, and nothing assumes Caltrain, so BART and VTA stops can join the same list. Pass stops with service only (Stanford, event-only, has none in the feed).
 
 ## Conventions
 

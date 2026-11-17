@@ -2,7 +2,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { openArchive } from "./lib/archive.mjs";
-import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP, REPO } from "./lib/paths.mjs";
+import { gzipSync } from "node:zlib";
+import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
@@ -54,8 +55,37 @@ for (const s of corridor.stations) {
   expect(features.filter((f) => f.properties.kind === "bus" && f.properties.stop).length === buses.length, `${s.id}: a bus corridor has no stop marker`);
 }
 
+// Places (build-places.mjs): ≤ 150 KB gzip, every place inside the corridor, sorted, with the fields search reads.
+const PLACE_KINDS = ["airport", "attraction", "city", "college", "hospital", "museum", "neighbourhood", "park", "shopping", "stadium", "station", "town", "university", "venue", "zip"];
+const placesFile = join(WEB, "public/places/places.json");
+let places = [];
+let placesGzip = 0;
+expect(existsSync(placesFile), "apps/web/public/places/places.json is missing (pnpm --filter @caltrip/map-tools places)");
+if (existsSync(placesFile)) {
+  const text = readFileSync(placesFile);
+  placesGzip = gzipSync(text, { level: 9 }).length;
+  expect(placesGzip <= 150 * 1024, `places.json is ${(placesGzip / 1024).toFixed(1)} KB gzip, over the 150 KB budget`);
+  const doc = JSON.parse(text);
+  places = doc.places ?? [];
+  expect(places.length > 500, `places.json has only ${places.length} places`);
+  expect(doc.about?.sources?.length === 2, "places.json does not name its two sources");
+  const key = (p) => [p.kind, p.name];
+  let sorted = true;
+  for (const [i, p] of places.entries()) {
+    const ok = typeof p.name === "string" && p.name && PLACE_KINDS.includes(p.kind) && Number.isFinite(p.lat) && Number.isFinite(p.lon);
+    if (!ok) { expect(false, `places.json entry ${i} is malformed: ${JSON.stringify(p)}`); break; }
+    const inside = p.lon >= BBOX[0] && p.lon <= BBOX[2] && p.lat >= BBOX[1] && p.lat <= BBOX[3];
+    if (!inside) { expect(false, `places.json: ${p.name} is outside the corridor`); break; }
+    if (p.kind === "zip" && !/^\d{5}$/.test(p.name)) { expect(false, `places.json: ZIP ${p.name} is not five digits`); break; }
+    if (Object.keys(p).some((k) => !["name", "kind", "lat", "lon", "alt", "city"].includes(k))) { expect(false, `places.json: ${p.name} carries fields search doesn't read`); break; }
+    const prev = places[i - 1];
+    if (prev && (key(prev)[0] > key(p)[0] || (key(prev)[0] === key(p)[0] && prev.name > p.name))) sorted = false;
+  }
+  expect(sorted, "places.json is not sorted by kind, then name: rebuild it so diffs stay stable");
+}
+
 if (problems.length) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations`);
+console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip`);
