@@ -85,7 +85,7 @@ Accordion card for one connecting service at a station: LogoWell, name ("VTA Lig
 RouteMark at 40% opacity, a title ("No trains for the next hour"), one line of body, optional `action` (a Button or a small form). Centered, 32px padding. `headingLevel` 1–4; 1 only when the empty state is the whole screen (Now with no saved trip).
 
 ### HeritageLine
-A single quiet line of lineage for footers: "The oldest continually operating railroad west of the Mississippi, since 1863." with `.ct-text-small` `ink-3` and a 31-tick RouteMark above. Props: `text?` (default above), `showMark?`. No Kerouac quote in code until the source is confirmed (`docs/data.md`).
+A single quiet line of lineage for footers: "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863." (Caltrain's own claim, attributed; `docs/facts.md`) with `.ct-text-small` `ink-3` and a 31-tick RouteMark above. Props: `text?` (default above), `showMark?`. No Kerouac quote in code until the source is confirmed (`docs/data.md`).
 
 ## Navigation and controls
 
