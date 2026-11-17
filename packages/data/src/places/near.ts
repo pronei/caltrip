@@ -30,3 +30,48 @@ export function nearestStops<S extends Stop>(point: LatLon, stops: readonly S[],
     .slice(0, n)
     .map(({ stop, metres, direction }) => ({ stop, metres, direction }));
 }
+
+/** Past this, the nearest Caltrain station is a long way off: 5 miles in a straight line. */
+export const FAR_METRES = 5 * 1609.344;
+
+/** What is within reach of a point: its nearest stations, and whether even the nearest is far. */
+export interface Reach<S extends Stop = Stop> {
+  near: NearStop<S>[];
+  far: boolean;
+}
+
+/** The three nearest of `stops` to `point`, and whether the nearest is past FAR_METRES. */
+export function reachOf<S extends Stop>(point: LatLon, stops: readonly S[]): Reach<S> {
+  const near = nearestStops(point, stops, 3);
+  return { near, far: (near[0]?.metres ?? Infinity) > FAR_METRES };
+}
+
+/** Places that would list the same stations in the same order, shown as one card. */
+export interface PlaceGroup<P extends LatLon, S extends Stop = Stop> {
+  places: P[];
+  reach: Reach<S>;
+  /** Per station id, the nearest and the farthest distance in metres over the group's places. */
+  metres: Record<string, [number, number]>;
+}
+
+/**
+ * Groups `places` (best match first) by the stations they would list: a group's position is its best place's,
+ * and its places keep their order. "Stanford" and "Stanford University" both reach Palo Alto, California Avenue
+ * and Menlo Park, so they share one list.
+ */
+export function groupByReach<P extends LatLon, S extends Stop>(places: readonly P[], reach: (place: P) => Reach<S>): PlaceGroup<P, S>[] {
+  const groups = new Map<string, PlaceGroup<P, S>>();
+  for (const place of places) {
+    const r = reach(place);
+    const key = `${r.far}|${r.near.map((n) => n.stop.id).join(",")}`;
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { places: [], reach: r, metres: Object.fromEntries(r.near.map((n) => [n.stop.id, [Infinity, 0] as [number, number]])) }));
+    g.places.push(place);
+    for (const n of r.near) {
+      const m = g.metres[n.stop.id]!;
+      m[0] = Math.min(m[0], n.metres);
+      m[1] = Math.max(m[1], n.metres);
+    }
+  }
+  return [...groups.values()];
+}

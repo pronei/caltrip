@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { caltrainData } from "../src/caltrain.ts";
-import { compass, fold, haversine, matchPlaces, nearestStops, type Place, type Stop } from "../src/places/index.ts";
+import { compass, FAR_METRES, fold, groupByReach, haversine, matchPlaces, nearestStops, reachOf, type Place, type Stop } from "../src/places/index.ts";
 
 // The committed gazetteer (tools/map/build-places.mjs) and Caltrain's stations with service: Stanford is event-only
 // and has no trains in the feed, so it is no answer to "nearest station".
@@ -9,6 +9,7 @@ const places: Place[] = JSON.parse(readFileSync(new URL("../../../apps/web/publi
 const served = new Set(caltrainData.trains.flatMap((t) => t.stops.map((s) => s.stationId)));
 const stops: Stop[] = caltrainData.stations.filter((s) => served.has(s.id)).map(({ id, name, lat, lon }) => ({ id, name, lat, lon, agency: "caltrain" }));
 
+const far = (p: Place) => reachOf(p, stops).far;
 const first = (q: string) => matchPlaces(q, places, 1)[0];
 const nearest = (q: string) => nearestStops(first(q)!, stops).map((n) => n.stop.id);
 
@@ -104,5 +105,51 @@ describe("nearestStops", () => {
     expect(nearestStops(here, [a, b]).map((n) => n.stop.id)).toEqual(["a", "b"]);
     expect(nearestStops(here, [b, a]).map((n) => n.stop.id)).toEqual(["b", "a"]);
     expect(nearestStops(here, [a, b], 1)).toHaveLength(1);
+  });
+});
+
+describe("far places", () => {
+  it("rank below places within reach among equal matches, whatever their kind", () => {
+    // Mission Springs is a town 18 miles off; Mission Bay a neighbourhood next to San Francisco. Towns usually come first.
+    const names = (f?: (p: Place) => boolean) => matchPlaces("mission", places, 8, f).map((p) => p.name);
+    expect(names().indexOf("Mission Springs")).toBeLessThan(names().indexOf("Mission Bay"));
+    expect(names(far).indexOf("Mission Bay")).toBeLessThan(names(far).indexOf("Mission Springs"));
+  });
+
+  it("never outranks a better tier: an exact name beats a near prefix", () => {
+    expect(matchPlaces("mountain view", places, 1, far)[0]).toMatchObject({ name: "Mountain View", kind: "city" });
+  });
+
+  it("flags the nearest station past 5 miles as far", () => {
+    expect(FAR_METRES).toBeCloseTo(8046.72, 1);
+    expect(reachOf(first("stanford")!, stops).far).toBe(false);
+    expect(reachOf(first("mountain view")!, stops).far).toBe(false);
+    expect(reachOf(first("fremont")!, stops).far).toBe(true);
+    expect(reachOf(first("oakland")!, stops).far).toBe(true);
+    expect(reachOf(first("santa cruz")!, stops).near).toHaveLength(3);
+  });
+});
+
+describe("groupByReach", () => {
+  it("shares one list among places that reach the same stations, in rank order", () => {
+    const found = matchPlaces("stanford", places, 5, far);
+    const groups = groupByReach(found, (p) => reachOf(p, stops));
+    expect(groups.length).toBeLessThan(found.length);
+    const palo = groups.find((g) => g.reach.near[0]!.stop.id === "palo-alto")!;
+    expect(palo.places.length).toBeGreaterThan(1);
+    expect(palo.places.map((p) => p.name)).toEqual(found.filter((p) => palo.places.includes(p)).map((p) => p.name));
+    for (const n of palo.reach.near) {
+      const [lo, hi] = palo.metres[n.stop.id]!;
+      expect(lo).toBeLessThanOrEqual(hi);
+      expect(lo).toBeLessThanOrEqual(n.metres);
+    }
+  });
+
+  it("keeps places that reach different stations apart, and far apart from near", () => {
+    const a = { lat: 37.4419, lon: -122.143 }, b = { lat: 37.7766, lon: -122.3949 };
+    expect(groupByReach([a, b], (p) => reachOf(p, stops))).toHaveLength(2);
+    expect(groupByReach([a, a], (p) => reachOf(p, stops))).toHaveLength(1);
+    const same = (far: boolean) => ({ near: reachOf(a, stops).near, far });
+    expect(groupByReach([a, b], (p) => same(p === a))).toHaveLength(2);
   });
 });

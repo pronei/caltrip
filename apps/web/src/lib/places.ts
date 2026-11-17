@@ -6,14 +6,14 @@
 import type { LatLon, Place, PlaceKind, Stop } from "@caltrip/data";
 
 /** The matcher and the distance query, loaded with the gazetteer so the page's first script carries neither. */
-export type Query = Pick<typeof import("@caltrip/data"), "matchPlaces" | "nearestStops">;
+export type Query = Pick<typeof import("@caltrip/data"), "matchPlaces" | "reachOf" | "groupByReach">;
 let query: Promise<Query> | null = null;
 let loading: Promise<{ places: Place[] } & Query> | null = null;
 
 /** The queries alone (for "Use my location"). */
 export function loadQuery(): Promise<Query> {
   query ??= import("@caltrip/data")
-    .then(({ matchPlaces, nearestStops }) => ({ matchPlaces, nearestStops }))
+    .then(({ matchPlaces, reachOf, groupByReach }) => ({ matchPlaces, reachOf, groupByReach }))
     .catch((e) => {
       query = null; // forgotten, so the next keystroke or click tries again once the connection is back
       throw e;
@@ -45,6 +45,12 @@ export const KIND: Record<PlaceKind, string> = {
 export function miles(metres: number): string {
   const mi = metres / 1609.344;
   return mi < 0.1 ? "< 0.1 mi" : `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
+}
+
+/** "0.9–1.1 mi" for a group of places that share a station at different distances; one distance when they agree. */
+export function milesRange([lo, hi]: [number, number]): string {
+  const a = miles(lo), b = miles(hi);
+  return a === b ? a : a.endsWith(" mi") && !a.startsWith("<") ? `${a.slice(0, -3)}–${b}` : `${a} to ${b}`;
 }
 
 /** Caltrain stations as stops: only those with trains (Stanford is event-only and has none in the feed). */

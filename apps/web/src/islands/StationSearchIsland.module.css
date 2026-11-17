@@ -14,6 +14,7 @@
 .places { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); }
 .card { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3) var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); }
 .placeName { margin: 0; font-size: 17px; font-weight: 800; color: var(--ct-ink); }
+.names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .meta { margin: 0; font-size: 14px; color: var(--ct-ink-2); }
 .nearLabel { margin: var(--ct-space-2) 0 0; font-size: 13px; color: var(--ct-ink-3); }
 .near { list-style: none; margin: 0; padding: 0; }
