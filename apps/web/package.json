@@ -7,7 +7,7 @@
     "dev": "astro dev --host --port 4321",
     "build": "astro build",
     "preview": "astro preview --host --port 4321",
-    "check": "astro check && vitest run && node scripts/build-icons.mjs --check && node scripts/honest.mjs dist && node scripts/motion-css.mjs dist && node scripts/script-size.mjs dist --max 70 > /dev/null",
+    "check": "astro check && vitest run && node scripts/build-icons.mjs --check && node scripts/honest.mjs dist && node scripts/once.mjs dist && node scripts/motion-css.mjs dist && node scripts/script-size.mjs dist --max 70 > /dev/null",
     "test": "vitest run",
     "size": "node scripts/script-size.mjs dist",
     "icons": "node scripts/build-icons.mjs",
