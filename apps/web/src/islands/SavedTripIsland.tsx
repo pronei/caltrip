@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, EmptyState, LiveDot, SavedTrip, StatusStrip } from "@caltrip/ui";
+import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import { noDirect, type Pair } from "../components/StationBar";
 import type { Hero } from "../lib/hero";
@@ -101,15 +101,15 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
           {...t}
           // A replay is real 511 data, but not about now: illustrative.
           source={t.source === "live" && live?.source === "replay" ? "illustrative" : t.source}
-          // The scenario's age drives the kit's LiveDot; a live hero gets its own, which knows the service's stale flag.
-          ageSeconds={view.kind === "page" ? trip!.ageSeconds : undefined}
+          // The scenario's age, or a live hero's age with the service's own stale flag, for the dot in the eyebrow.
+          ageSeconds={view.kind === "page" ? trip!.ageSeconds : showLive ? age! : undefined}
+          stale={view.kind === "ready" && showLive ? live!.stale : undefined}
           now={now}
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
         {showLive ? (
           <p className={s.fresh}>
-            <LiveDot ageSeconds={age!} stale={live!.stale} />
             <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : live!.source === "replay" ? "Delays from a replayed 511 recording (illustrative), on its clock." : "Delays from 511."}</span>
           </p>
         ) : null}
