@@ -1,4 +1,4 @@
-<!-- @dsCard group="Trains" height=2900 -->
+<!-- @dsCard group="Trains" height=3700 -->
 <div id="root" style="padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:16px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -11,7 +11,7 @@
   ];
   const evening = () => h(SavedTrip, {
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
-    stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, source: "illustrative",
+    stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, stale: false, source: "illustrative",
     alsoLeaving: [
       { train: 154, service: "local", departs: "18:25", arrives: "19:14", delayMinutes: 4, minutesUntil: 28, href: "#154" },
       { train: 428, service: "limited", departs: "18:48", arrives: "19:29", delayMinutes: 0, minutesUntil: 51, href: "#428" }
@@ -23,6 +23,11 @@
     eyebrow: "Last train tonight", notice: "The last train to Palo Alto tonight. After it, trains run again at 4:55 AM.",
     startHref: "#ride", reverseHref: "#reverse", reminded: true
   });
-  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), lastTrain());
+  // Two minutes old: the service says trip updates are current up to 180 s, so `stale={false}` keeps it fresh; `stale` reads "Stale".
+  const twoMinutes = (stale) => h(SavedTrip, {
+    from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
+    stops, track: 6, fare: "$8.50", delayMinutes: 2, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 120, stale, source: "illustrative"
+  });
+  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), twoMinutes(false), twoMinutes(true), lastTrain());
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

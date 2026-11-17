@@ -35,6 +35,8 @@ export type SavedTripProps = {
   timeZone?: string;
   /** Age of live data for the LiveDot; omit for schedule only. */
   ageSeconds?: number;
+  /** The service's own verdict on whether the live data is stale; omit to judge by `ageSeconds` (90 s). */
+  stale?: boolean;
   /** The next few trains on the same trip. */
   alsoLeaving?: DepartureRowProps[];
   /** Adds a Provenance line at the foot of the card. */
@@ -56,7 +58,7 @@ export type SavedTripProps = {
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, alsoLeaving = [], source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
   const headingId = useId();
   const nowMin = minutesSinceMidnight(now, timeZone);
   // The clock wraps at midnight but GTFS times don't ("24:05"); a train more than 12 h "ago" is tomorrow's.
@@ -66,7 +68,7 @@ export function SavedTrip(props: SavedTripProps) {
   const reverseLabel = `Reverse trip: ${to} to ${from}`;
   return (
     <section className={cx(s.root, className)} aria-labelledby={headingId}>
-      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} label={eyebrow} />
+      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} stale={stale} label={eyebrow} />
       <div className={s.head}>
         <h1 id={headingId} className={s.title}>
           <span className={s.place}>{from}</span><span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span><wbr /><span className={s.place}>{to}</span>
