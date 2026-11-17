@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
 import { AlertCard, Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
-import { isCurrent, whereLabel } from "../lib/alerts";
+import { alertTopic, isCurrent, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -223,7 +223,7 @@ export default function RideIsland(p: Props) {
           <ul className={s.alertList}>
             {alerts.map((a) => (
               <li key={a.id} className="ct-arrive">
-                <AlertCard severity={a.severity} title={a.title} body={firstSentence(a.body)} href="/alerts"
+                <AlertCard severity={a.severity} label={alertTopic(a)} title={a.title} body={firstSentence(a.body)} href="/alerts"
                   when={`${whereLabel(a, stationName)} · ${alertsFrom}`} />
               </li>
             ))}

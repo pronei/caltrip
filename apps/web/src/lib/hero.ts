@@ -2,7 +2,7 @@
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
 import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
-import { isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
+import { alertTopic, isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -157,9 +157,16 @@ export function routeStatus(view: StationView, pair: Pair, trains: number[]): Om
   const all = [...trains, ...rememberedPairTrains(pair)];
   const mine = view.alerts.filter((a) => onTrip(a, pair, all));
   const elsewhere = view.alerts.find((a) => isCurrent(a) && !mine.includes(a));
+  // An elevator out of service is no delay (#119): it doesn't colour the strip, and when it is all there is, the
+  // headline names it.
+  const service = mine.filter((a) => !alertTopic(a));
+  const topics = [...new Set(mine.map(alertTopic).filter(Boolean))];
+  const n = mine.length, alerts = n === 1 ? "alert" : "alerts";
   return {
-    status: mine.some((a) => a.severity === "major") ? "major" : mine.length ? "minor" : "ok",
-    headline: mine.length ? `Your route: ${mine.length} ${mine.length === 1 ? "alert" : "alerts"} from 511` : "Your route: no alerts from 511",
+    status: service.some((a) => a.severity === "major") ? "major" : service.length ? "minor" : "ok",
+    headline: !n ? "Your route: no alerts from 511"
+      : service.length || topics.length !== 1 ? `Your route: ${n} ${alerts} from 511`
+      : `Your route: ${n} ${topics[0]!.toLowerCase()} ${alerts} from 511`,
     elsewhere: elsewhere ? `Across the line: ${elsewhere.title}` : undefined,
   };
 }
