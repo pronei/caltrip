@@ -42,6 +42,21 @@ describe("matchPlaces", () => {
     expect(first("San Mateo, CA")?.name).toBe("San Mateo");
   });
 
+  it("finds the arenas (Protomaps min_zoom 15), and not school tracks or numbered diamonds", () => {
+    expect(first("chase center")).toMatchObject({ name: "Chase Center", kind: "stadium" });
+    expect(first("sap center")).toMatchObject({ name: "SAP Center", kind: "stadium" });
+    expect(first("oakland arena")).toMatchObject({ name: "Oakland Arena", kind: "stadium" });
+    expect(matchPlaces("running track", places)).toEqual([]);
+    expect(matchPlaces("diamond 2", places)).toEqual([]);
+  });
+
+  it("lists no depot or yard as a station, and none of Caltrain's own stations as a place", () => {
+    for (const q of ["san francisco bay railroad", "automotive facility", "metro east", "gateway"]) expect(matchPlaces(q, places).filter((p) => p.kind === "station")).toEqual([]);
+    expect(matchPlaces("diridon", places)).toEqual([]);
+    expect(matchPlaces("lawrence", places).filter((p) => p.kind === "station")).toEqual([]);
+    expect(matchPlaces("4th & king", places)).toEqual([]);
+  });
+
   it("has nothing outside the corridor, and no street addresses", () => {
     expect(matchPlaces("sacramento", places)).toEqual([]);
     expect(matchPlaces("napa", places)).toEqual([]);

@@ -82,6 +82,15 @@ if (existsSync(placesFile)) {
     if (prev && (key(prev)[0] > key(p)[0] || (key(prev)[0] === key(p)[0] && prev.name > p.name))) sorted = false;
   }
   expect(sorted, "places.json is not sorted by kind, then name: rebuild it so diffs stay stable");
+
+  // What the review of the first gazetteer found wrong (PR #102): arenas missing, depots and Caltrain's own stations listed as places.
+  for (const arena of ["Chase Center", "SAP Center", "Oakland Arena"]) expect(places.some((p) => p.kind === "stadium" && p.name === arena), `places.json has no ${arena}: arenas at Protomaps min_zoom 15 belong in (build-places.mjs POI_KINDS)`);
+  const depot = /parking|garage|yard|maintenance|employee|platform|\blot\b|\b(facility|division|terminal|gateway|railroad|company|depot)\b|metro east/i;
+  const flat = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), b.lat - a.lat) * 111195;
+  for (const p of places.filter((p) => p.kind === "station")) {
+    expect(!depot.test(p.name), `places.json: "${p.name}" is kind station but reads as a depot, yard or facility`);
+    expect(!/caltrain/i.test(p.name) && !data.stations.some((st) => flat(st, p) < 400), `places.json: "${p.name}" is one of Caltrain's own stations; the station results already list it`);
+  }
 }
 
 if (problems.length) {

@@ -11,7 +11,7 @@
 // Every place is inside the corridor box the tiles use. No street addresses: there is no geocoder behind this.
 // Budget: at most 150 KB gzip (check-assets.mjs holds it in `pnpm check`).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -57,15 +57,24 @@ const POI_KINDS = {
   university: ["university", 15], college: ["college", 14],
   hospital: ["hospital", 15],
   aerodrome: ["airport", 15],
-  stadium: ["stadium", 14], arena: ["stadium", 15],
+  stadium: ["stadium", 15], arena: ["stadium", 15], // Chase Center, SAP Center and Oakland Arena sit at min_zoom 15
   events_venue: ["venue", 14], conference_centre: ["venue", 15], exhibition_centre: ["venue", 15], concert_hall: ["venue", 15],
   museum: ["museum", 15], aquarium: ["attraction", 15], zoo: ["attraction", 15], theme_park: ["attraction", 15], attraction: ["attraction", 14],
   park: ["park", 13], nature_reserve: ["park", 12], national_park: ["park", 15], garden: ["park", 13],
   mall: ["shopping", 14],
+  // `railway` is mostly landuse (yards, depots), so it only counts when the name says it is a station: RAILWAY_NAME.
   station: ["station", 15], railway: ["station", 15], halt: ["station", 15], light_rail: ["station", 15],
 };
-/** Rail stations only: Protomaps files platforms, yards and car parks under the same kinds. */
-const NOT_A_STATION = /parking|garage|yard|maintenance|employee|platform|lot\b/i;
+/** Rail stations only: Protomaps files platforms, yards, depots and car parks under the same kinds. */
+const NOT_A_STATION = /parking|garage|yard|maintenance|employee|platform|lot\b|\b(facility|division|terminal|gateway|railroad|company|depot)\b|metro east/i;
+const RAILWAY_NAME = /\b(station|transit center)\b/i;
+/**
+ * Stadium and arena kinds also hold school and college grounds: running tracks, numbered diamonds, fields, courts, gyms
+ * and auditoriums are no one's destination. School stadiums with stands (Levi's-style names ending in Stadium or Arena) stay.
+ */
+const NOT_AN_ARENA = /\b(tracks?|diamonds?|fields?|courts?|gym|gymnasium|natatorium|auditorium|practice|grandstands?|complex|tennis|volleyball|high|college of)\b/i;
+/** A rail station this close to a Caltrain station is one of Caltrain's own (or shares its site): the station results already list it. */
+const CALTRAIN_SITE_METRES = 400;
 
 function readTile(buf) {
   const layers = [];
@@ -121,7 +130,8 @@ for (const [, x, y] of tilesCovering(BBOX, Z)) {
       else {
         const rule = POI_KINDS[p.kind];
         if (rule && (p.min_zoom ?? 99) <= rule[1]) kind = rule[0];
-        if (kind === "station" && NOT_A_STATION.test(p.name)) kind = undefined;
+        if (kind === "station" && (NOT_A_STATION.test(p.name) || (p.kind === "railway" && !RAILWAY_NAME.test(p.name)))) kind = undefined;
+        if (kind === "stadium" && NOT_AN_ARENA.test(p.name)) kind = undefined;
       }
       if (!kind) continue;
       const alt = new Set();
@@ -165,8 +175,15 @@ const metres = (a, b) => {
   return Math.hypot(x, y) * R;
 };
 
+// Caltrain's own stations are already the station results: no place card for them (nor "Lawrence Caltrain Station").
+const caltrain = JSON.parse(readFileSync(join(REPO, "packages/data/generated/caltrain.json"), "utf8")).stations;
+const caltrainSite = (p) => p.kind === "station" && (/caltrain/i.test(p.name) || caltrain.some((st) => metres(st, p) < CALTRAIN_SITE_METRES));
+const dropped = osm.filter(caltrainSite).map((p) => p.name);
+osm.splice(0, osm.length, ...osm.filter((p) => !caltrainSite(p)));
+
 // The same name and kind within 2 km is one place (tile buffers repeat points; OSM often has a park as both a node and an area).
-osm.sort((a, b) => a.minZoom - b.minZoom || b.population - a.population || a.name.localeCompare(b.name));
+// Ties in code-unit order, not localeCompare: the machine's ICU locale must not change which twin is kept.
+osm.sort((a, b) => a.minZoom - b.minZoom || b.population - a.population || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 const kept = [];
 for (const p of osm) {
   const twin = kept.find((k) => k.kind === p.kind && fold(k.name) === fold(p.name) && metres(k, p) < 2000);
@@ -205,6 +222,7 @@ writeFileSync(PLACES_FILE, text);
 
 const gz = gzipSync(text, { level: 9 }).length;
 const counts = Object.entries(all.reduce((c, p) => ((c[p.kind] = (c[p.kind] ?? 0) + 1), c), {})).map(([k, n]) => `${k} ${n}`).join(", ");
+console.log(`Left out as Caltrain\u2019s own: ${[...new Set(dropped)].sort().join(", ") || "none"}`);
 console.log(`${relative(REPO, PLACES_FILE)}: ${all.length} places (${counts}), ${(text.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(1)} KB gzip (budget ${PLACES_MAX_GZIP_BYTES / 1024} KB); Protomaps ${build}, ZCTA ${year}`);
 if (gz > PLACES_MAX_GZIP_BYTES) {
   console.error("Over budget.");
