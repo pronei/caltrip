@@ -49,7 +49,7 @@ packages/data/
   src/gtfs/pair.ts         # nextTrips, lastDeparture, firstDeparture, tripsOn over any schedule-shaped source; no JSON import
   src/gtfs/origin.ts       # originFile(data, station) → /schedule/<origin>.json; pairSource(file) for the pair queries
   src/live/client.ts       # 511 GTFS-RT + SIRI fetchers (server only; needs TRANSIT_511_API_KEY)
-  src/live/browser.ts      # services/live SSE client for islands: subscribe(station | train | "vehicles"), fixture fallback
+  src/live/browser.ts      # services/live SSE client for islands: subscribe(station | train | "vehicles"), fixture fallback only when asked for (opt-in, lazy `loadFixtureView()`)
   src/live/merge.ts        # schedule + trip updates → Departure[] with delays/tracks/status
   src/fixtures/scenario-2026-10-22.ts   # the scenario above, typed
   generated/caltrain.json  # from GTFS; committed
@@ -81,6 +81,6 @@ Search on Stations maps a place to its nearest stations without a geocoder: noth
 
 ## How the web app reads it
 
-`apps/web/src/lib/schedule.ts` is the only door, used in Astro frontmatter at build time: stations, zones, fares, departures and stops from `@caltrip/data/caltrain` (the GTFS), the real-time layer, alerts, connections and facilities from `@caltrip/data/fixtures`, all at the scenario's `NOW`. Islands get plain props and never import the schedule JSON. For any other pair or moment they lazy-load `apps/web/src/lib/trips.ts` (Plan, Timetable) or `lib/hero.ts` (Now), which fetch `/schedule/<origin>.json` and run the pair queries; `apps/web/test/late-night.test.ts` covers the hero's states. Components that take `now` also take `timeZone` (`America/Los_Angeles`). `apps/web/test/zones.test.ts` renders every station page and checks its zone against the feed (#33).
+`apps/web/src/lib/schedule.ts` is the only door, used in Astro frontmatter at build time: stations, zones, fares, departures and stops from `@caltrip/data/caltrain` (the GTFS), and, only with `PUBLIC_SCENARIO=1`, the real-time layer, alerts, connections and facilities from `@caltrip/data/fixtures`, all at the scenario's `NOW`. Otherwise pages render no moment (whole-day timetables for no-script readers), islands read the rider's clock after hydration (`lib/live.ts`, `lib/board.ts`), real-time values come from `services/live` through `PUBLIC_LIVE_URL`, and connections are the GTFS routes without times (`src/map/connections.ts`); the fixtures load only as an opt-in, lazy fallback. `docs/screens.md` › "Live, the clock and offline" has the details. Islands get plain props and never import the schedule JSON. For any other pair or moment they lazy-load `apps/web/src/lib/trips.ts` (Plan, Timetable) or `lib/hero.ts` (Now), which fetch `/schedule/<origin>.json` and run the pair queries; `apps/web/test/late-night.test.ts` covers the hero's states. Components that take `now` also take `timeZone` (`America/Los_Angeles`). `apps/web/test/zones.test.ts` renders every station page and checks its zone against the feed (#33).
 
 Tests: vitest; `departures()` against the fixture must return the Now screen's three rows in order with the right provenance.

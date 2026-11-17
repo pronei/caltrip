@@ -6,7 +6,7 @@
   const { Legend } = window.Caltrain;
   const demo = () => h(React.Fragment, null,
     h(Legend, null),
-    h(Legend, { announce: true, items: [{ swatch: "express", label: "Express, 59 min SF–SJ" }, { swatch: "local", label: "Local, every stop" }] })
+    h(Legend, { announce: true, items: [{ swatch: "express", label: "Express, fewest stops" }, { swatch: "local", label: "Local, every stop" }] })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

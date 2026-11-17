@@ -1,3 +1,3 @@
-A single quiet line of lineage for the footer, under a 31-tick route mark: "The oldest continually operating railroad west of the Mississippi, since 1863."
+A single quiet line of lineage for the footer, under a 31-tick route mark: "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863." The claim is Caltrain's own, so the default attributes it (source: caltrain.com news, 2024-01-16; `docs/facts.md`).
 
 Use it once, in the site footer or at the end of the About page. The text is the `small` style in `ink-3`; `showMark` (default on) draws the RouteMark above it. Override `text` only with facts that have a source in `docs/data.md`. Tokens: `ink-3`, plus RouteMark's `border`. No Kerouac quotation or Third and Townsend story in code until those dates are sourced, no railroad imagery beyond the route mark, and never Caltrain's logo. Do not use it as marketing copy or anywhere above the fold.

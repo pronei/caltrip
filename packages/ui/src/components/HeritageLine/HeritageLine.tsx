@@ -10,7 +10,8 @@ export type HeritageLineProps = {
   className?: string;
 };
 
-const DEFAULT = "The oldest continually operating railroad west of the Mississippi, since 1863.";
+// Caltrain's own claim, attributed (caltrain.com news, 2024-01-16; docs/facts.md).
+const DEFAULT = "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863.";
 
 /** One quiet line of lineage for footers, under the route mark. */
 export function HeritageLine({ text = DEFAULT, showMark = true, className }: HeritageLineProps) {

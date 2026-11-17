@@ -85,7 +85,7 @@ Accordion card for one connecting service at a station: LogoWell, name ("VTA Lig
 RouteMark at 40% opacity, a title ("No trains for the next hour"), one line of body, optional `action` (a Button or a small form). Centered, 32px padding. `headingLevel` 1–4; 1 only when the empty state is the whole screen (Now with no saved trip).
 
 ### HeritageLine
-A single quiet line of lineage for footers: "The oldest continually operating railroad west of the Mississippi, since 1863." with `.ct-text-small` `ink-3` and a 31-tick RouteMark above. Props: `text?` (default above), `showMark?`. No Kerouac quote in code until the source is confirmed (`docs/data.md`).
+A single quiet line of lineage for footers: "Caltrain describes its line as the oldest continually operating rail system west of the Mississippi, serving the region since 1863." (Caltrain's own claim, attributed; `docs/facts.md`) with `.ct-text-small` `ink-3` and a 31-tick RouteMark above. Props: `text?` (default above), `showMark?`. No Kerouac quote in code until the source is confirmed (`docs/data.md`).
 
 ## Navigation and controls
 
@@ -113,7 +113,7 @@ Centered `<dialog>` (native element, `showModal`), 18px radius, title + body + a
 Bottom toast above the TabBar: icon + one line + optional action, `ink` on `surface` (inverse in dark), slides up 16px with Doors (220ms) and leaves with Depart (165ms, inert while it goes), stays 6 s or until dismissed, `role="status"`. Queue of one.
 
 ### OfflineBanner
-Thin `sand` strip under the header: "Offline · timetable from Tue 22, last live times 5:57 PM". Arrives in Roll's length (180ms, dropping 8px); `role="status"`.
+Thin `sand` strip under the header: "Offline · timetable saved Tue 22, live times as of 5:57 PM", or "Offline · showing what's saved on this device". Arrives in Roll's length (180ms, dropping 8px); `role="status"`.
 
 ## Map
 

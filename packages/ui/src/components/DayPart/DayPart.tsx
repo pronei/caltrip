@@ -9,6 +9,8 @@ export type DayPartProps = {
   timeZone?: string;
   /** Age of live data; omit to hide the LiveDot (schedule only). */
   ageSeconds?: number;
+  /** The service's own verdict on staleness, passed to the LiveDot; omit to let the LiveDot judge by age (90 s). */
+  stale?: boolean;
   /** Replace the generated eyebrow, e.g. "Last train tonight". */
   label?: string;
   className?: string;
@@ -24,11 +26,11 @@ export function partOfDay(now: Date, timeZone?: string): "morning" | "midday" | 
 }
 
 /** The eyebrow over the Now hero: "Your evening trip" from the time of day, with the LiveDot beside it. */
-export function DayPart({ now, timeZone, ageSeconds, label, className }: DayPartProps) {
+export function DayPart({ now, timeZone, ageSeconds, stale, label, className }: DayPartProps) {
   return (
     <p className={cx(s.root, className)}>
       <span className={s.eyebrow}>{label ?? `Your ${partOfDay(now, timeZone)} trip`}</span>
-      {ageSeconds !== undefined ? <LiveDot ageSeconds={ageSeconds} /> : null}
+      {ageSeconds !== undefined ? <LiveDot ageSeconds={ageSeconds} stale={stale} /> : null}
     </p>
   );
 }
