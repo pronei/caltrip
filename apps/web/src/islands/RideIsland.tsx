@@ -129,7 +129,7 @@ export default function RideIsland(p: Props) {
           <ServiceBadge service={p.service} />
           <span className={s.mono} data-vt="chip" style={{ viewTransitionName: "chip" }}>Train {p.train}</span>
           <DelayTag minutes={delay} />
-          {/* In the line it already has: arriving moves nothing. The cards are under the stops (phones) or the panel. */}
+          {/* In the line it already has: arriving moves nothing. The cards are under the stops. */}
           {alerts.length ? <a className={`${s.alertLink} ct-arrive`} href="#ride-alerts"><Icon name="alert" size={16} />{alerts.length} {alerts.length === 1 ? "alert" : "alerts"}</a> : null}
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>

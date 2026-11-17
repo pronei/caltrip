@@ -39,11 +39,11 @@
 .tag { margin-left: var(--ct-space-2); font-size: 12px; font-weight: 700; color: var(--ct-signal-ink); }
 @media (prefers-reduced-motion: reduce) { .marker, .done { transition: none; } }
 @media (min-width: 960px) {
-  .root { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
-  /* The stops span the rows on the right; alerts and the source line stack under the panel, extra height to the last row. */
-  .root:has(.alerts) { grid-template-rows: auto auto 1fr; }
-  .root:has(.alerts) .route { grid-column: 2; grid-row: 1 / span 3; }
-  .alerts, .source { grid-column: 1; }
+  .root { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; gap: var(--ct-space-5); }
+  /* The summary card spans every row on the left and stays in view while the stops scroll past (sticky; nothing
+     moves on its own). The stops, then the train's alerts and the source line, stack on the right, in the phone's order. */
+  .panel { grid-column: 1; grid-row: 1 / -1; position: sticky; top: var(--ct-space-4); }
+  .route, .alerts, .source { grid-column: 2; }
 }
 .source { display: flex; flex-direction: column; gap: var(--ct-space-1); }
 /* Ride's alerts: a link in the train's line (44px to tap, 20px on the page: no taller than the line) and compact cards after the stops. */
