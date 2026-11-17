@@ -105,8 +105,12 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             </ul>
           ) : status("No more trains this way in the next three hours.")}
         </div>
-        {rows && anyLive && age !== null ? <p className={s.fresh}><LiveDot ageSeconds={age} stale={live!.stale} /></p> : null}
-        <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
+        {/* The LiveDot shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
+            under the rows it pushed the line at a glance down 31px). */}
+        <div className={s.boardFoot}>
+          <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
+          {rows && anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+        </div>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">
         <div className={s.head}>

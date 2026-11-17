@@ -109,15 +109,18 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
-        {showLive ? (
-          <p className={s.fresh}>
-            <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : live!.source === "replay" ? "Delays from a replayed 511 recording (illustrative), on its clock." : "Delays from 511."}</span>
-          </p>
-        ) : null}
+        {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
+            the route status (with the first live view), the tip (from the schedule, or when 511 makes the hero late),
+            then the line about where the delays came from. */}
         {view.kind === "page" ? below : null}
         {status ? <StatusStrip {...status} href="/alerts" /> : null}
-        {/* Last in the column: when live values bring it (or take it away) nothing under it moves (#114). */}
         {tip ? <TipCard tip={tip} to={name(view.kind === "ready" ? view.loaded.pair.to : saved.to)} /> : null}
+        {/* Only what the card's own source line ("Live from 511") doesn't say: a replay, or this device's last copy. */}
+        {showLive && (live!.cached || live!.source === "replay") ? (
+          <p className={s.fresh}>
+            <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : "Delays from a replayed 511 recording (illustrative), on its clock."}</span>
+          </p>
+        ) : null}
         {moment && !(SCENARIO && trip && moment.getTime() === new Date(trip.now).getTime()) ? (
           <p className={s.moment}>Moment set with ?at: {moment.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
         ) : null}
