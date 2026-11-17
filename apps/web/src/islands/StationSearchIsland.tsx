@@ -62,12 +62,21 @@ export default function StationSearchIsland({ stations }: Props) {
     if (location.hash === "#station-search") document.querySelector<HTMLInputElement>("#station-search input")?.focus();
   }, []);
   const findMe = () => {
+    if (located.state === "asking") return; // aria-disabled keeps focus on the button, so clicks are ignored by hand
     setLocated({ state: "asking" });
     Promise.all([locate(), loadQuery()]).then(
       ([at, { nearestStops }]) => setLocated({ state: "found", near: nearestStops(at, stops, 3) }), // the position itself goes no further
-      (error: LocateError | Error) => setLocated({ state: "error", error: typeof error === "string" ? error : "unavailable" }),
+      // `locate` rejects with a code; anything else is the matcher's chunk failing to load, which is the network's doing.
+      (error: LocateError | Error) => setLocated({ state: "error", error: typeof error === "string" ? error : "offline" }),
     );
   };
+  // One status element, always mounted (screen readers miss one that appears together with its text): it hears the
+  // result as it arrives, the nearest station or why there isn't one.
+  const nearest = located.state === "found" ? located.near[0] : undefined;
+  const status = located.state === "error" ? LOCATE_COPY[located.error]
+    : located.state === "asking" ? "Finding your location…"
+    : located.state === "found" ? (nearest ? `Nearest station to you: ${nearest.stop.name}, ${miles(nearest.metres)}.` : "No station found.")
+    : "";
 
   const needle = q.trim().toLowerCase();
   const shown = needle ? stations.filter((x) => x.name.toLowerCase().includes(needle)) : stations;
@@ -86,10 +95,10 @@ export default function StationSearchIsland({ stations }: Props) {
         }} />
       </div>
       <div className={`${s.locate} ct-js-only`}>
-        <button type="button" className={s.locateButton} onClick={findMe} disabled={located.state === "asking"}>
+        <button type="button" className={s.locateButton} onClick={findMe} aria-disabled={located.state === "asking"}>
           <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Use my location"}
         </button>
-        {located.state === "error" ? <p className={s.note} role="status">{LOCATE_COPY[located.error]}</p> : null}
+        <p className={s.note} role="status">{status}</p>
       </div>
       {located.state === "found" ? (
         <section aria-labelledby="near-you" className={s.card}>

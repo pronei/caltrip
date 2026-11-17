@@ -12,7 +12,12 @@ let loading: Promise<{ places: Place[] } & Query> | null = null;
 
 /** The queries alone (for "Use my location"). */
 export function loadQuery(): Promise<Query> {
-  query ??= import("@caltrip/data").then(({ matchPlaces, nearestStops }) => ({ matchPlaces, nearestStops }));
+  query ??= import("@caltrip/data")
+    .then(({ matchPlaces, nearestStops }) => ({ matchPlaces, nearestStops }))
+    .catch((e) => {
+      query = null; // forgotten, so the next keystroke or click tries again once the connection is back
+      throw e;
+    });
   return query;
 }
 
@@ -47,7 +52,7 @@ export type StationItem = { id: string; name: string; zone: number; lat: number;
 export const caltrainStops = (stations: StationItem[]): (Stop & StationItem)[] =>
   stations.filter((s) => s.served).map((s) => ({ ...s, agency: "caltrain" }));
 
-export type LocateError = "refused" | "unavailable" | "timeout" | "unsupported";
+export type LocateError = "refused" | "unavailable" | "timeout" | "unsupported" | "offline";
 
 /** The device's position, once. Only call it from a click. */
 export function locate(): Promise<LatLon> {
@@ -66,4 +71,19 @@ export const LOCATE_COPY: Record<LocateError, string> = {
   unavailable: "Your device couldn’t tell where you are. Try again in a moment, or type a place instead.",
   timeout: "Finding your location took too long. Try again, or type a place instead.",
   unsupported: "This browser can’t share your location. Type a place instead.",
+  offline: "Places need a connection the first time. Try again when you’re back online, or type a station instead.",
 };
+
+/**
+ * The pair Plan opens on for `?from=` and `?to=` (the Plan links on Stations send one end): both ends when both are
+ * stations and differ; a lone end replaces that end of `base` (the rider's saved trip, else the default), and the
+ * other end moves over when they would be equal. An unknown id counts as absent. With no usable end it returns `base` itself.
+ */
+export function planPair(query: URLSearchParams, ids: readonly string[], base: { from: string; to: string }): { from: string; to: string } {
+  const pick = (k: string) => { const v = query.get(k); return v && ids.includes(v) ? v : null; };
+  const from = pick("from"), to = pick("to");
+  if (from && to) return from === to ? base : { from, to };
+  if (from) return { from, to: base.to === from ? base.from : base.to };
+  if (to) return { from: base.from === to ? base.to : base.from, to };
+  return base;
+}

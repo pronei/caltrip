@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
+import { planPair } from "../lib/places";
 import type { Pair } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
@@ -53,10 +54,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule" }), () => setResult("offline"));
   };
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const from = q.get("from"), to = q.get("to"), a = q.get("at");
-    const valid = (id: string | null) => !!id && stations.some((x) => x.id === id);
-    if (valid(from) && valid(to) && from !== to) setPair({ from: from!, to: to! });
+    const q = new URLSearchParams(location.search), a = q.get("at");
+    const ids = stations.map((x) => x.id);
+    // A lone ?from= or ?to= (Stations' "Plan from here") keeps the other end from the saved trip, else the default (#100).
+    let base = fixture;
+    try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && ids.includes(v.from) && ids.includes(v.to) && v.from !== v.to) base = { from: v.from, to: v.to }; } catch { /* the default */ }
+    const next = planPair(q, ids, base);
+    if (next !== base) setPair(next); // no usable end: the page keeps the pair it rendered
     if (a && !Number.isNaN(new Date(a).getTime())) setAt(a);
     setHydrated(true);
   }, []);
