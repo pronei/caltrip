@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Builds the live map's static assets: corridor tiles (PMTiles), Archivo glyphs (PBF), and line, station, timetable and connection data from GTFS.",
+  "description": "Builds the live map's static assets: corridor tiles (PMTiles), Archivo glyphs (PBF), line, station, timetable and connection data from GTFS, and the place gazetteer for search.",
   "scripts": {
     "tiles": "node build-tiles.mjs",
     "tiles:dev": "node build-tiles.mjs --dev",
     "glyphs": "node build-glyphs.mjs",
     "corridor": "node build-corridor.mjs",
     "connections": "node build-connections.mjs",
+    "places": "node build-places.mjs",
     "check": "node check-assets.mjs"
   },
   "dependencies": {
