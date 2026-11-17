@@ -27,8 +27,12 @@ details[open] .chev { transform: rotate(180deg); }
 .limited { background: var(--ct-limited-ink); }
 .local { background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--ct-local-ring); }
 .delay { position: absolute; top: 2px; height: 6px; border-radius: 0 var(--ct-radius-pill) var(--ct-radius-pill) 0; background: var(--ct-late); }
-.detail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-2); padding: 0 var(--ct-space-4) var(--ct-space-3); }
-.tap { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); flex: 1 1 220px; }
+.detail { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-2); padding: 0 var(--ct-space-4) var(--ct-space-3); }
+/* What is true of this train, in the order a rider asks: does it beat the others, where does it run, where does it stop. */
+.compare { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
+.runs { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
+.detail > div { align-self: stretch; }
+.tap { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .tap :global(svg) { flex: none; margin-top: 2px; color: var(--ct-good); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 

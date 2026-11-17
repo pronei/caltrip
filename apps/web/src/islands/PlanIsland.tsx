@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, carry, tick, type Service } from "@caltrip/ui";
+import { Button, Cadence, Checkbox, DelayTag, EmptyState, Icon, ServiceBadge, Skeleton, StopsDisclosure, carry, tick, type Service } from "@caltrip/ui";
 import { StationBar, noDirect } from "../components/StationBar";
 import type { Pair, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
+import { compare, type Contender } from "../lib/plan";
 import { useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 
@@ -85,6 +86,12 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     tick("land");
   };
   const ride = (o: PlanOption) => o.dep - mins(o.departs) + mins(o.arrives);
+  // How each row compares with the others, counting a delay where there is one.
+  const contenders: Contender[] = options.map((o) => ({
+    train: o.train, late: Boolean(o.delayMinutes),
+    leavesAt: o.departsAt + (o.delayMinutes ?? 0) * 60_000,
+    arrivesAt: o.departsAt + (mins(o.arrives) - mins(o.departs) + (o.delayMinutes ?? 0)) * 60_000,
+  }));
   const axisStart = Math.floor(start / 30) * 30;
   const axisEnd = Math.ceil(Math.max(start + 30, ...options.map((o) => ride(o) + (o.delayMinutes ?? 0))) / 30) * 30;
   const span = axisEnd - axisStart;
@@ -127,10 +134,10 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
           </div>
           <ol ref={list} className={s.list}>
             {options.map((o, i) => {
-              const d = o.dep, a = ride(o);
+              const d = o.dep, a = ride(o), note = compare(contenders, i);
               return (
                 <li key={`${o.train}-${o.dep}`} data-service={o.service} data-vt-scope className={s.option}>
-                  <details name="plan-option" open={i === 0}>
+                  <details name="plan-option">
                     <summary className={s.summary}>
                       <span className={s.top}>
                         <ServiceBadge service={o.service} />
@@ -151,6 +158,13 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                       </span>
                     </summary>
                     <div className={`${s.detail} ct-fade`}>
+                      {note ? <p className={s.compare}>{note}</p> : null}
+                      <p className={s.runs}>From {name(o.origin)} · to {name(o.terminus)}</p>
+                      <StopsDisclosure
+                        listOnly
+                        stops={o.stops.map((x) => ({ name: name(x.id), time: x.time, isYours: x.id === pair.to }))}
+                        skipped={o.service !== "local" && o.skipped > 0 ? o.skipped : undefined}
+                      />
                       <p className={s.tap}><Icon name="check" size={16} /> Tap on with Clipper at {name(pair.from)} before you board, and tap off at {name(pair.to)}.</p>
                       {rides.includes(o.train) ? <Button variant="secondary" size="sm" href={`/ride/${o.train}`}>Ride the {o.train}</Button> : null}
                     </div>
