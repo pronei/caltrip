@@ -152,6 +152,10 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
             <h2 id="plan-options" className="ct-text-heading">Trains to {name(pair.to)}</h2>
             <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={filter} />
           </div>
+          {/* The fare is the same on every train, so it is said once, with where to tap. */}
+          <p className={s.rate}>
+            {r!.fare === "–" ? "Clipper" : <><span className={s.mono}>{r!.fare}</span> with Clipper</>} · tap on at {name(pair.from)}, tap off at {name(pair.to)}
+          </p>
           <p className={s.count} aria-live="polite">
             {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
           </p>
@@ -180,10 +184,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                           : status === "departed" ? <span className={s.word}><span className="ct-sr">, </span>Departed</span>
                           : <DelayTag minutes={delay} />}
                       </span>
-                      <span className={s.end}>
-                        <span className={s.fare}><span className="ct-sr">, fare </span>{r!.fare}</span>
-                        <Icon name="chevron-down" size={16} className={s.chev} />
-                      </span>
+                      <Icon name="chevron-down" size={16} className={`${s.chev} ${s.end}`} />
                       <span className={s.track} aria-hidden="true">
                         <span className={`${s.dur} ${s[o.service]}`} style={{ left: pct(from), width: `${((a - from) / span) * 100}%` }} />
                         {delay && delay > 0 && status !== "cancelled" ? <span className={s.delay} style={{ left: pct(a), width: `${(Math.max(0, Math.min(delay, axisEnd - a)) / span) * 100}%` }} /> : null}

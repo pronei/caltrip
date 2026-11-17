@@ -5,6 +5,8 @@
 .results { display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); flex-wrap: wrap; }
 .count { font-size: 13px; color: var(--ct-ink-3); }
+/* The fare and where to tap, once for every train: one 13px line, or two on a narrow phone. */
+.rate { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .axis { position: relative; height: 16px; margin: 0 var(--ct-space-4); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--ct-ink-3); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 
@@ -23,9 +25,8 @@
 /* Cancelled: struck through, with the word beside it, and no bar to catch. */
 [data-status="cancelled"] .times, [data-status="cancelled"] .duration { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--ct-ink-3); }
 [data-status="cancelled"] .dur { opacity: .3; }
-.end { grid-area: end; display: flex; align-items: center; gap: var(--ct-space-2); }
+.end { grid-area: end; }
 .duration { grid-area: dur; justify-self: end; white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; }
-.fare { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ct-ink-2); }
 .chev { color: var(--ct-ink-3); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 details[open] .chev { transform: rotate(180deg); }
 .track { grid-area: track; position: relative; display: block; height: 10px; border-radius: var(--ct-radius-pill); background: var(--ct-hairline); }
@@ -43,17 +44,17 @@ details[open] .chev { transform: rotate(180deg); }
 .detail > div { align-self: stretch; }
 .alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); align-self: stretch; }
 .detail .alert { padding: var(--ct-space-3); }
-.tap { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
-.tap :global(svg) { flex: none; margin-top: 2px; color: var(--ct-good); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 
 /* Without script the Checkbox still filters: Fastest only hides Local options. */
 .root:has(.fastest input:checked) .option[data-service="local"] { display: none; }
 .cadence { display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .cadence h2 { color: var(--ct-ink-3); }
-/* Placeholders while the options load, sized like what replaces them (#95): the Cadence strip is 28px; five options
-   with the first one open are 630 to 690px, and 600px keeps what follows below the first screen of a phone. */
+/* Placeholders while the options load, sized like what replaces them (#95): the Cadence strip is 28px; five closed
+   options with the fare line above them are 607px, or 625 where that line wraps (a phone), and 620px keeps what follows
+   below the first screen of a phone. The first option no longer opens by default (#90): 5 rows with the first open
+   were 630 to 690px, and what 511 adds to an open row would have pushed the rows under it. */
 .cadenceHold { display: flex; align-items: center; min-height: 28px; margin: 0; }
-.pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 600px; }
+.pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 620px; }
 /* Under the list: LiveDot (when 511 answered) over the one Provenance line. */
 .foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-1); }
