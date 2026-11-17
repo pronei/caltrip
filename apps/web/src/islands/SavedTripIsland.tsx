@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import { noDirect, type Pair } from "../components/StationBar";
-import type { Hero } from "../lib/hero";
+import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./SavedTripIsland.module.css";
@@ -15,8 +15,8 @@ type Props = {
   stations: { id: string; name: string }[];
   /** Trains with a /ride page. */
   rides: number[];
-  /** Scenario only: static HTML from the page (the tip and the route status), shown under the page's own hero. */
-  tip?: ReactNode;
+  /** Scenario only: static HTML from the page (the route status and any tip), shown under the page's own hero. */
+  below?: ReactNode;
 };
 type HeroModule = typeof import("../lib/hero");
 type Loaded = { pair: Pair; src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>; m: HeroModule };
@@ -30,7 +30,7 @@ const fmt12 = (t: string) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.s
  * trains) and after hydration the hero is worked out from the origin's schedule file at the rider's clock, with the
  * live service's delays where it has them. `?at=<ISO>` sets the moment (schedule only) for late-night checks.
  */
-export default function SavedTripIsland({ trip, saved, stations, rides, tip }: Props) {
+export default function SavedTripIsland({ trip, saved, stations, rides, below }: Props) {
   const [pair, setPair] = useState<Pair | null>(saved);
   const [view, setView] = useState<View>(SCENARIO && trip ? { kind: "page" } : { kind: "loading" });
   const [moment, setMoment] = useState<Date | null>(null);
@@ -92,8 +92,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
     const now = view.kind === "page" ? new Date(trip!.now) : at!;
     const age = ageSeconds(live, clock);
     const showLive = view.kind === "ready" && live?.view && t.source === "live" && age !== null;
-    const tipped = view.kind === "ready" ? hero!.trip : null;
-    const tipInfo = tipped && view.kind === "ready" ? view.loaded.m.tipFor(hero!) : null;
+    const tip = view.kind === "ready" ? view.loaded.m.tipFor(hero!.trip, hero!.cancelled, hero!.alsoCancelled) : null;
     const status = view.kind === "ready" && live?.view && !moment ? view.loaded.m.routeStatus(live.view, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))]) : null;
     return (
       <>
@@ -105,6 +104,8 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
           ageSeconds={view.kind === "page" ? trip!.ageSeconds : showLive ? age! : undefined}
           stale={view.kind === "ready" && showLive ? live!.stale : undefined}
           now={now}
+          // From 960px the board beside the hero lists these trains with their destinations (docs/screens.md › Now).
+          alsoLeavingClassName={s.alsoNarrow}
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
@@ -113,16 +114,10 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
             <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : live!.source === "replay" ? "Delays from a replayed 511 recording (illustrative), on its clock." : "Delays from 511."}</span>
           </p>
         ) : null}
-        {view.kind === "page" ? tip : null}
-        {tipInfo ? (
-          <aside className={`card ${s.tip}`} aria-label="Tip">
-            <p>
-              Miss the {fmt12(tipInfo.missed)}? The {fmt12(tipInfo.backup.departs)} {tipInfo.backup.service[0]!.toUpperCase() + tipInfo.backup.service.slice(1)} still gets you to {name(view.kind === "ready" ? view.loaded.pair.to : saved.to)}{tipInfo.backup.first ? " first" : ""},
-              {" "}around <span className={s.mono}>{fmt12(tipInfo.backup.arrives)}</span>{tipInfo.backup.delayed ? " with today's delay" : ""}.
-            </p>
-          </aside>
-        ) : null}
+        {view.kind === "page" ? below : null}
         {status ? <StatusStrip {...status} href="/alerts" /> : null}
+        {/* Last in the column: when live values bring it (or take it away) nothing under it moves (#114). */}
+        {tip ? <TipCard tip={tip} to={name(view.kind === "ready" ? view.loaded.pair.to : saved.to)} /> : null}
         {moment && !(SCENARIO && trip && moment.getTime() === new Date(trip.now).getTime()) ? (
           <p className={s.moment}>Moment set with ?at: {moment.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
         ) : null}
@@ -130,6 +125,28 @@ export default function SavedTripIsland({ trip, saved, stations, rides, tip }: P
     );
   }
   return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+}
+
+const Service = ({ s: x }: { s: string }) => <>{x[0]!.toUpperCase() + x.slice(1)}</>;
+const At = ({ t }: { t: string }) => <span className={s.mono}>{fmt12(t)}</span>;
+
+/** The tip under the hero (`lib/hero.ts` `tipFor`); the page renders it too, for the scenario. */
+export function TipCard({ tip, to }: { tip: Tip; to: string }) {
+  const b = tip.kind === "later" ? null : tip.backup;
+  const backup = b ? <>The {fmt12(b.departs)} <Service s={b.service} /> gets you to {to}{b.first ? " first" : ""}, around <At t={b.arrives} />{b.delayed ? " with today's delay" : ""}.</> : null;
+  return (
+    <aside className={`card ${s.tip}`} aria-label="Tip">
+      <p>
+        {tip.kind === "later"
+          ? <>The {fmt12(tip.backup.departs)} <Service s={tip.backup.service} /> leaves after the {fmt12(tip.hero)} and gets you to {to} first, around <At t={tip.backup.arrives} />{tip.backup.delayed ? " with today's delay" : ""}.</>
+          : tip.kind === "cancelled"
+            ? <>The {fmt12(tip.hero)} is cancelled. {backup}</>
+            : tip.backup
+              ? <>The {fmt12(tip.hero)} is {tip.lateBy} min late. {backup}</>
+              : <>The {fmt12(tip.hero)} is {tip.lateBy} min late and still gets you to {to} first, around <At t={tip.heroArrives} />.</>}
+      </p>
+    </aside>
+  );
 }
 
 function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; onSave: (p: Pair) => void }) {

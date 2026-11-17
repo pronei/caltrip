@@ -1,14 +1,15 @@
 ---
 import Base from "../layouts/Base.astro";
-import SavedTripIsland from "../islands/SavedTripIsland";
+import SavedTripIsland, { TipCard } from "../islands/SavedTripIsland";
 import NowDeskIsland, { GlanceTip } from "../islands/NowDeskIsland";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
 import { Button, DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
 import {
-  FEED_END, LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, addMinutes, departures, fare, formatFare, formatTime,
+  FEED_END, LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
   board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
+import { tipFor } from "../lib/hero";
 import { SCENARIO } from "../lib/mode";
 import { lineStations, stripTrains } from "../lib/line";
 import { firstPaint, mapStations } from "../map/server";
@@ -35,10 +36,8 @@ const sc = SCENARIO ? (() => {
       minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
     })),
   };
-  // The tip: the next train after the hero, with today's delay applied to its arrival.
-  const backup = rest[0];
-  const backupArrives = backup.delayMinutes ? addMinutes(backup.arrives!, backup.delayMinutes) : backup.arrives!;
-  const firstToArrive = rest.every((d) => !d.arrives || d === backup || addMinutes(d.arrives, d.delayMinutes ?? 0) >= backupArrives);
+  // The tip, only when it says something the list doesn't (lib/hero.ts `tipFor`): at the scenario's moment it doesn't.
+  const tip = tipFor({ ...trip, alsoLeaving: trip.alsoLeaving.map((r) => ({ ...r, service: r.service as string })) }, next.status === "cancelled");
   // Desktop: the live board, and the line at a glance with the scenario's trains at 5:57 PM (timetable positions,
   // with the fixture's delays and boarding: illustrative).
   const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
@@ -46,7 +45,7 @@ const sc = SCENARIO ? (() => {
   const alerts = sortedAlerts();
   const mine = alerts.filter((a) => a.affectsYou);
   const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
-  return { next, trip, backup, backupArrives, firstToArrive, live, glance, mine, elsewhere };
+  return { trip, tip, live, glance, mine, elsewhere };
 })() : null;
 
 // Without the scenario: the whole day for the default pair, for readers without script.
@@ -57,19 +56,14 @@ const day = (date: string) => pairDay(from, to, date);
     <div class="stack trip">
     {sc ? (
     <SavedTripIsland client:load trip={sc.trip} saved={SAVED_TRIP} rides={rides} stations={stations}>
-    <Fragment slot="tip">
-    <aside class="card tip" aria-label="Tip">
-      <p class="ct-text-body">
-        Miss the {formatTime(sc.next.departs, { meridiem: false })}? The {formatTime(sc.backup.departs, { meridiem: false })} {sc.backup.service[0].toUpperCase() + sc.backup.service.slice(1)} still gets you to {stationName(to)}{sc.firstToArrive ? " first" : ""},
-        around <span class="mono">{formatTime(sc.backupArrives, { meridiem: false })}</span>{sc.backup.delayMinutes ? " with today's delay" : ""}.
-      </p>
-    </aside>
+    <Fragment slot="below">
       <StatusStrip
         status={sc.mine.length ? sc.mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
         headline={sc.mine.length ? `Your route: ${sc.mine.length} minor ${sc.mine.length === 1 ? "delay" : "delays"}` : "Your route: running normally"}
         elsewhere={sc.elsewhere ? `Elsewhere: ${sc.elsewhere.alert.title.replace(/^C/, "c")}. Not on this trip.` : undefined}
         href="/alerts"
       />
+      {sc.tip ? <TipCard tip={sc.tip} to={stationName(to)} /> : null}
     </Fragment>
     </SavedTripIsland>
     ) : (
@@ -142,15 +136,6 @@ const day = (date: string) => pairDay(from, to, date);
       </NoScript>
     )}
     </div>
-
-    <section class="desk below" aria-labelledby="desk-more">
-      <h2 id="desk-more" class="ct-text-heading">From Caltrain</h2>
-      <ul class="more-grid">
-        <li class="card"><a href="https://www.caltrain.com" rel="external">News</a><p class="ct-text-small muted">Service news and announcements, on caltrain.com.</p></li>
-        <li class="card"><a href="https://www.caltrain.com" rel="external">Board meetings</a><p class="ct-text-small muted">Agendas and minutes, on caltrain.com.</p></li>
-        <li class="card"><a href="https://www.caltrain.com" rel="external">Jobs</a><p class="ct-text-small muted">Openings, on caltrain.com.</p></li>
-      </ul>
-    </section>
   </div>
 </Base>
 
@@ -161,17 +146,13 @@ const day = (date: string) => pairDay(from, to, date);
   @media (min-width: 960px) {
     .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
     .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
-    .below { grid-column: 1 / -1; margin-top: var(--ct-space-8); }
     .plan-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: var(--ct-space-2); }
     .plan-form label { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink-3); }
     .plan-form select { height: var(--ct-target); padding: 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-weight: 700; }
     .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
     .rows li + li { border-top: 1px solid var(--ct-hairline); }
-    .more, .more-grid a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
+    .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
     .glance-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
-    .more-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ct-space-3); }
   }
-  .tip p { color: var(--ct-ink-2); }
   .nojs { gap: var(--ct-space-4); }
-  .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 </style>
