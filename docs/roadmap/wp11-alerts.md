@@ -12,14 +12,16 @@ Alerts are not connected, in two ways (checked 2026-11-13):
 
 Read `CLAUDE.md`, `docs/roadmap.md` › Sizing rules, `docs/live-service.md`, `services/live/README.md`, `docs/handoff/live-in-app.md`, `docs/screens.md` › Alerts, and `AlertCard`'s README.
 
-**Depends on:** PR #97 (WP5) merged; build and verify against `pnpm live:dev` (replay). Rebase on `main` before the PR. WP10 owns alerts inside Plan's rows; WP9 owns `LiveMap.tsx` and adds a `LineStrip` with an `alerts` prop on Now: whichever of WP9 and this package merges second passes the line-wide alerts to it.
+**Depends on:** nothing; start now. Build and verify against `pnpm live:dev` (replay). Rebase on `main` before the PR. WP10 owns alerts inside Plan's rows; WP9 owns `LiveMap.tsx` and adds a `LineStrip` with an `alerts` prop on Now: whichever of WP9 and this package merges second passes the line-wide alerts to it.
 
-## Since WP5 (PR #97)
+## Where `main` is (2026-11-17)
 
-- **Start after PR #97 is merged.** It moves the app's islands to Preact compat (the kit still builds and tests on React 18 and 19), so check island behaviour in the built app, not only in kit tests.
-- **Script:** `pnpm check` now fails any page over 70 KB gzip (`script-size --max 70`). Pages sit at 14–28 KB (`/map` 43); keep each page you touch within 3 KB of its size on `main` and put the before/after table in the PR.
-- **Layout shift:** Lighthouse CI fails a preview on CLS over 0.05, and #95 records pages already over it. Anything that appears or changes size after hydration reserves its space first; your pages' CLS must not rise, and say the numbers in the PR.
-- **Motion:** use the grammar that landed with #92 (Arrive, Depart, Glide, Roll, Signal, Carry; `packages/ui/src/components/motion.css`, `docs/handoff/motion.md`). Figures never fade.
+- **Islands run on Preact compat** (#97); the kit still builds and tests on React 18 and 19. Check island behaviour in the built app, not only in kit tests.
+- **Script:** `pnpm check` fails any page over 70 KB gzip (`script-size --max 70`). Pages sit at 14–28 KB (`/map` 43); keep each page you touch within 3 KB of its size on `main` and put the before/after table in the PR.
+- **Layout shift is fixed and gated** (#105): every page is under 0.05 and Lighthouse CI fails a preview that goes over. Read `docs/handoff/hydration-cls.md` first: what the HTML shows before hydration takes the space of what replaces it (sized placeholders, `main.screen-tall`, `.ct-first-screen`). Anything you add follows that pattern; say your pages' CLS in the PR.
+- **Motion:** use the grammar from #92 (Arrive, Depart, Glide, Roll, Signal, Carry; `packages/ui/src/components/motion.css`, `docs/handoff/motion.md`). Figures never fade.
+- **Place search shipped** (#102) and SavedTrip carries the service's `stale` flag (#104).
+- **`apps/web/src/pages/sw.js.ts` belongs to WP13** (#101). If the alerts page's offline copy needs the worker, say so on WP13's issue instead of editing it.
 - **#94** (`TestRunPollsEachFeedOnItsInterval` flaky under `-race`) is in your paths: fix it if it is under an hour, and don't weaken the test to pass.
 
 ## Owner steps (not for the thread; say in the PR whether they were done)
@@ -37,8 +39,7 @@ Read `CLAUDE.md`, `docs/roadmap.md` › Sizing rules, `docs/live-service.md`, `s
 - `apps/web/src/islands/RideIsland.tsx`: the alerts block only
 - `apps/web/src/map/sheets.tsx` (`StationSheet` notices); not `LiveMap.tsx`
 - `apps/web/src/lib/alerts.ts` (new: ranking and matching shared by the screens), `apps/web/src/lib/live.ts` if the hook needs the new topic
-- `apps/web/src/pages/sw.js.ts` only if the alerts page's offline copy needs it
-- `docs/live-service.md`, `docs/screens.md` › Alerts, `docs/handoff/alerts-wired.md`
+- `docs/live-service.md`, `docs/screens.md` › Alerts and › Live, the clock and offline, `docs/facts.md` (#103 only), `docs/handoff/alerts-wired.md`
 
 ## Milestones (one commit each, one PR at the end)
 
@@ -57,7 +58,7 @@ Read `CLAUDE.md`, `docs/roadmap.md` › Sizing rules, `docs/live-service.md`, `s
    - Ride: `TripView.alerts` under the header as compact `AlertCard`s.
    - Now's status strip (`lib/hero.ts` `routeStatus`) keeps reading the station view; check it agrees with the Alerts page's "On your trips" for the same pair, and share the matching in `lib/alerts.ts`.
 6. **Guards.** `apps/web/scripts/honest.mjs` still fails a production `dist/` holding any fixture alert. A build without `PUBLIC_LIVE_URL` keeps the honest "not connected" copy, but reword it so it reads as a site state, not a to-do.
-7. **Specs and handoff.**
+7. **Specs and handoff.** Include #103: `docs/screens.md` › Live, the clock and offline still says SavedTrip can't pass LiveDot's `stale`, and `docs/facts.md` still lists the kit's old HeritageLine and Legend wording; correct both rows and their date.
 
 ## Done when
 
@@ -70,4 +71,4 @@ Read `CLAUDE.md`, `docs/roadmap.md` › Sizing rules, `docs/live-service.md`, `s
 - [ ] On the PR's preview URL, built with `PUBLIC_LIVE_URL` if the owner has set it: `/alerts/` shows 511's alerts or the empty state, not "not connected". If the variable is still unset, say so in the PR instead of claiming it.
 - [ ] `docs/handoff/alerts-wired.md` from the template.
 
-PR titled "alerts: a line-wide feed, the header count, and notices on Station, Ride and Map", closing this issue.
+PR titled "alerts: a line-wide feed, the header count, and notices on Station, Ride and Map", closing this issue and #94 (if fixed) and #103.
