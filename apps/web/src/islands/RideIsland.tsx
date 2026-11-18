@@ -237,7 +237,8 @@ export default function RideIsland(p: Props) {
             source={trip && (placed || liveDelay !== undefined) ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
             asOf={trip && live!.asOf ? new Date(live!.asOf) : undefined}
             now={now ?? undefined}
-            detail={trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; stop times from the published timetable.`
+            detail={trip && placed && trip.position?.estimated ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; the position is estimated from ${live!.source === "replay" ? "the recording's" : "511's"} expected stop times, which its reported position contradicted; the times shown are the published timetable.`
+              : trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; stop times from the published timetable.`
               : trip && liveDelay !== undefined ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}; the position is estimated from the timetable.`
               : "Positions are estimated from scheduled times; no live data for this train right now."}
           />

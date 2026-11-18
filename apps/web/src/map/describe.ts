@@ -12,7 +12,9 @@ export function whereIs(corridor: Corridor, p: MapVehicle): string {
 }
 
 export function describeTrain(corridor: Corridor, p: MapVehicle): string {
-  return `${p.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[p.service]} ${p.train}, ${whereIs(corridor, p)}`;
+  // A position the live service placed from 511's stop times (its reported one contradicted them, #122) says so.
+  const estimated = p.estimated && p.provenance !== "schedule" ? ", estimated from 511's stop times" : "";
+  return `${p.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[p.service]} ${p.train}, ${whereIs(corridor, p)}${estimated}`;
 }
 
 /** Trains between a station's two neighbours: the ones the Area tier shows around it. */

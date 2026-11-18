@@ -309,7 +309,7 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
   // What the positions are, in words: the Line sheet's provenance (lib/positions.ts, shared with Now's line strip).
   const positionsNote = SCENARIO
     ? { source: positions.some((p) => p.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
-    : positionsSaid(placedLive, positions.length, live?.source);
+    : positionsSaid(positions, live?.source);
   const scale = camera && view.tier !== "station" ? scaleBar(view.tier, camera) : null;
   const { illustrative: planIllustrative, ...plan } = stationPlan(corridor, sid, positions, board);
 

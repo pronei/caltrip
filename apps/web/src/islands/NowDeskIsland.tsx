@@ -119,9 +119,9 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
           <GlanceTip />
         </div>
         <div className={s.lines} style={{ minHeight: LINE_STRIP_HEIGHT }}>
-          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={560} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording" } : undefined} /> : null}
+          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={560} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording", estimated: "estimated from the recording's stop times" } : undefined} /> : null}
         </div>
-        <LineStripKey solidLabel={fleet?.source === "replay" ? "From a 511 recording" : "Live from 511"} hollowLabel="From the timetable" />
+        <LineStripKey solidLabel={fleet?.source === "replay" ? "From a 511 recording" : "Live from 511"} hollowLabel="Estimated" />
         <div className={s.glanceFoot}>
           {glance === "offline" ? status("Can't load where the trains are: you seem to be offline.")
             : !trains ? status("Loading where the trains are…")
@@ -130,7 +130,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
                 {placed && fleetAge !== null ? <LiveDot ageSeconds={fleetAge} stale={fleet!.stale} /> : null}
                 {/* The same words as the live map's Line sheet (lib/positions.ts). */}
                 <Provenance
-                  {...positionsNote(placed, trains.length, fleet?.source)}
+                  {...positionsNote(trains, fleet?.source)}
                   asOf={placed && fleet?.asOf && fleet.source !== "replay" ? new Date(fleet.asOf) : undefined}
                   now={now ?? undefined}
                 />
@@ -152,7 +152,7 @@ export function GlanceTip({ illustrative = false }: { illustrative?: boolean }) 
       <p>Each mark is a train where it is now: southbound trains above the line, northbound below, each with its number in its service's colour. A +N after the number is how many minutes late 511 says the train is.</p>
       {illustrative
         ? <p>Solid marks are the fixture scenario's trains, whose positions and delays are illustrative; hollow marks are estimated from the published timetable.</p>
-        : <p>Solid marks are where 511 last placed the train. 511 reports positions about every 5 minutes, so a train may be a little further on. Hollow marks are estimated from the published timetable.</p>}
+        : <p>Solid marks are where 511 last placed the train. 511 reports positions about every 5 minutes, so a train may be a little further on. Hollow marks are estimated: from the published timetable, or from 511's expected stop times when the position 511 reported contradicts them.</p>}
       <p>The thick stretch is your saved trip.</p>
     </InfoTip>
   );

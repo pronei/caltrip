@@ -159,8 +159,10 @@ export function timetableFeed(payload: TimetablePayload, openedAt = performance.
 }
 
 /**
- * The trains to draw: 511's positions where the live service places a train (provenance "live", or "illustrative"
- * from a replay), the timetable's estimate for every other train still running.
+ * The trains to draw: the live service's positions where it places a train (provenance "live", or "illustrative"
+ * from a replay), the timetable's estimate for every other train still running. A live position is 511's reported
+ * fix, or, when that fix contradicted 511's own stop updates, the service's estimate from those stop times
+ * (`estimated: "stop-times"`, #122), which is kept on the vehicle so every screen can say so.
  */
 export function withLiveVehicles(scheduled: MapVehicle[], live: VehiclePosition[] | null, schedule: Schedule): MapVehicle[] {
   if (!live?.length) return scheduled;
