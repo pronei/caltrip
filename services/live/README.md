@@ -108,9 +108,26 @@ Station view:
 
 Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
 
-`position` is `VehiclePosition` from `docs/data.md`: `train, service, direction, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance` (`service` and `direction` added so the map can draw a train without the schedule).
+`position` is `VehiclePosition` from `docs/data.md`: `train, service, direction, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance, estimated?` (`service` and `direction` added so the map can draw a train without the schedule).
 
-Vehicles view: the header plus `vehicles`, one `VehiclePosition` per train 511 currently places, in train order. A train that stops reporting is removed. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point.
+Vehicles view: the header plus `vehicles`, one `VehiclePosition` per train 511 currently places, in train order. A train that stops reporting is removed. `between` is the segment 511 implies (the stop before the first stop it still predicts), else the segment nearest the reported point. `asOf` is the vehicle's own timestamp for its fix.
+
+**When 511's position contradicts its stop updates** (#122): the reported point lies on a segment before a stop the trip updates say the train had left at the fix's time (expected time more than 2 min before it), or on or past a stop it hadn't reached (more than 2 min after), and more than 500 m from that stop. Then the point isn't served. The train is placed from 511's stop times instead, and says so:
+
+```jsonc
+{ "train": "162", "service": "local", "direction": "sb", "lat": 37.61518, "lon": -122.39923,
+  "between": ["san-bruno", "millbrae"], "fraction": 0.5, "asOf": "2026-11-18T04:43:30Z",
+  "provenance": "live", "estimated": "stop-times" }
+```
+
+- `between` is the last stop the train had reached and the next (skipped stops left out) at `asOf`, and `fraction` the share of the time between their expected times gone. Before its first stop it is at that stop (`fraction` 0); after its last, at the terminus (1).
+- `asOf` is the trip-updates copy's time, not now, so the estimate moves only when trip updates arrive (every 90 s), as a fix moves only when vehicle positions do.
+- `lat`/`lon` are on the straight line between the two stations; there is no `bearing`.
+- A stop 511 no longer lists counts at its timetable time moved by 511's delay at the first stop it still predicts.
+- If 511's stop times can't place the train (fewer than two stops with a time), it has no position: absent from the vehicles view, `position: null` on its trip.
+- The same contradicted point is not used to call a train `boarding`.
+
+A position that agrees is served exactly as before, with no `estimated` key. Old clients that don't know the key read an estimate as one of 511's positions: placed where 511's stop times put it, not where the contradicted point was.
 
 Alerts view: the header plus `alerts`, every current and planned alert on the line by id, whatever it names (station views and trip views carry only the alerts that touch them). An empty feed is `"alerts": []`; 511 often has none. It is built from the service-alerts copy the poller already holds: the topic costs no 511 requests.
 
@@ -126,6 +143,7 @@ Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabula
 - `provenance: "schedule"`: from the published GTFS, no realtime said otherwise.
 - `"live"`: from 511, joined to the schedule.
 - `"illustrative"`: from a replayed recording. The data is real, but it isn't about now.
+- A position with `estimated: "stop-times"` is placed from 511's expected stop times, not a GPS fix (above). Its `provenance` says where the times came from (`"live"`, or `"illustrative"` in a replay).
 - Delays compare like with like. Caltrain's timetable publishes arrival = departure at most stops, while 511 predicts a departure one minute after the arrival. So without a published dwell, the delay is the predicted arrival against the timetable. Otherwise every on-time train would show +1.
 - Stops 511 doesn't mention take the delay of the last stop it did. Stops before the first one it predicts have been passed.
 
