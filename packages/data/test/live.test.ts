@@ -236,6 +236,17 @@ describe("browser client", () => {
     expect(live.getSnapshot().view!.vehicles.map((v) => [v.train, v.fraction])).toEqual([[169, 0.6], [171, 0]]);
   });
 
+  it("keeps a position the service estimated from 511's stop times marked as such (#122)", () => {
+    const live = subscribe("vehicles", opts);
+    // The service's estimate for 162 on 2026-11-17 (services/live README): its fix contradicted the stop updates.
+    const est = { train: "162", service: "local", direction: "sb", lat: 37.61518, lon: -122.39923, between: ["san-bruno", "millbrae"], fraction: 0.5, asOf: "2026-11-18T04:43:30Z", provenance: "live", estimated: "stop-times" };
+    const fix = { ...est, train: "164", estimated: undefined, bearing: 160 };
+    FakeEventSource.last.emit("snapshot", "1", { ...H, vehicles: [fix] });
+    FakeEventSource.last.emit("patch", "2", { ...H, vehicles: { upsert: [est] } });
+    const vs = live.getSnapshot().view!.vehicles;
+    expect(vs.map((v) => [v.train, v.estimated])).toEqual([[162, "stop-times"], [164, undefined]]);
+  });
+
   it("follows the line's alerts: every alert, patched by id, with the elevator an alert names", () => {
     const live = subscribe("alerts", opts);
     // As the service sends them (README › Payloads); text from the evening recording's one alert.

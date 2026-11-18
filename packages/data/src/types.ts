@@ -120,9 +120,15 @@ export interface VehiclePosition {
   between: [string, string];
   /** 0 at `between[0]`, 1 at `between[1]`. */
   fraction: number;
-  /** ISO 8601 with offset. */
+  /** ISO 8601 with offset: when the train was there (a fix's own timestamp; for an estimate, the stop times' copy). */
   asOf: string;
   provenance: Provenance;
+  /**
+   * Set when the position is not a reported fix. `"stop-times"`: `services/live` placed the train from 511's expected
+   * stop times because 511's reported position contradicted them (#122); `provenance` still says where the times came
+   * from. Absent for 511's own position and for the timetable's estimates (`provenance: "schedule"`).
+   */
+  estimated?: "stop-times";
 }
 
 export interface Fare {
