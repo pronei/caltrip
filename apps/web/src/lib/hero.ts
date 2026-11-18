@@ -1,8 +1,8 @@
 /** The Now hero for any pair and moment, with the late-night rules from docs/screens.md › Late night. Schedule only. */
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
-import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
+import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
-import { alertTopic, isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
+import { alertTopic, groupAlerts, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -147,26 +147,26 @@ const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 
 /**
- * The route status strip from 511's alerts, matched as the Alerts page's "On your trips" is (`lib/alerts.ts`
- * `onTrip`): either station, the rider's trains, or the whole line. Planned work isn't news. It reads the origin's
- * station stream, which carries alerts touching the origin, its trains, their routes and the whole line, so an alert
- * naming only the destination station shows on the Alerts page and not here.
+ * The route status strip from 511's alerts, grouped as the Alerts page groups them (`lib/alerts.ts` `groupAlerts`,
+ * matching with `onTrip`): either station, the rider's trains, or the whole line. Planned work isn't news. Pass the
+ * line-wide alerts (the live service's alerts topic, an `AlertsView`), not a station view's: the origin's stream
+ * carries only alerts touching the origin, its trains, their routes and the whole line, so one naming only the
+ * destination station would be missed (#113). "Across the line" is the most severe current alert not on the trip.
  */
-export function routeStatus(view: StationView, pair: Pair, trains: number[]): Omit<StatusStripProps, "href"> {
+export function routeStatus(alerts: readonly LiveAlert[], pair: Pair, trains: number[]): Omit<StatusStripProps, "href"> {
   // The card's trains and the rest of the next three hours' (remembered by loadHero), as the Alerts page counts them.
-  const all = [...trains, ...rememberedPairTrains(pair)];
-  const mine = view.alerts.filter((a) => onTrip(a, pair, all));
-  const elsewhere = view.alerts.find((a) => isCurrent(a) && !mine.includes(a));
+  const { mine, line } = groupAlerts(alerts, pair, [...trains, ...rememberedPairTrains(pair)]);
+  const elsewhere = line[0];
   // An elevator out of service is no delay (#119): it doesn't colour the strip, and when it is all there is, the
   // headline names it.
   const service = mine.filter((a) => !alertTopic(a));
   const topics = [...new Set(mine.map(alertTopic).filter(Boolean))];
-  const n = mine.length, alerts = n === 1 ? "alert" : "alerts";
+  const n = mine.length, word = n === 1 ? "alert" : "alerts";
   return {
     status: service.some((a) => a.severity === "major") ? "major" : service.length ? "minor" : "ok",
     headline: !n ? "Your route: no alerts from 511"
-      : service.length || topics.length !== 1 ? `Your route: ${n} ${alerts} from 511`
-      : `Your route: ${n} ${topics[0]!.toLowerCase()} ${alerts} from 511`,
+      : service.length || topics.length !== 1 ? `Your route: ${n} ${word} from 511`
+      : `Your route: ${n} ${topics[0]!.toLowerCase()} ${word} from 511`,
     elsewhere: elsewhere ? `Across the line: ${elsewhere.title}` : undefined,
   };
 }

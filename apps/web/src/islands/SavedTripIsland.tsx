@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
-import type { StationView } from "@caltrip/data/live/browser";
+import type { AlertsView, StationView } from "@caltrip/data/live/browser";
 import { noDirect, type Pair } from "../components/StationBar";
 import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
-import { SCENARIO } from "../lib/mode";
+import { LIVE_URL, SCENARIO } from "../lib/mode";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -40,6 +40,9 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
 
   // Live values for the saved origin's board, unless a moment was set (it isn't now) or the scenario is on.
   const live = useLive<StationView>(view.kind === "ready" && !moment ? view.loaded.pair.from : null);
+  // The status strip's alerts: the line-wide topic, as the Alerts page and the header count read them. The origin's
+  // stream carries only alerts touching the origin, its trains and their routes, never one about the destination (#113).
+  const lineAlerts = useLive<AlertsView>(view.kind === "ready" && !moment ? "alerts" : null);
   const clock = useNow(live);
   const at = moment ?? clock;
 
@@ -93,7 +96,13 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     const age = ageSeconds(live, clock);
     const showLive = view.kind === "ready" && live?.view && t.source === "live" && age !== null;
     const tip = view.kind === "ready" ? view.loaded.m.tipFor(hero!.trip, hero!.cancelled, hero!.alsoCancelled) : null;
-    const status = view.kind === "ready" && live?.view && !moment ? view.loaded.m.routeStatus(live.view, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))]) : null;
+    const followsAlerts = view.kind === "ready" && !moment && Boolean(LIVE_URL);
+    const status = followsAlerts && lineAlerts?.view ? view.loaded.m.routeStatus(lineAlerts.view.alerts, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))]) : null;
+    // The strip's line is held from the hero's first paint, so the tip under it never moves: "Checking…" until the
+    // alerts arrive, and if the service can't be reached and the device has no copy, a line saying so (the strip
+    // replaces it if the service answers later). A div, not a p: Preact would reuse the "Finding the next train…"
+    // paragraph for it and move that from the top of the page, a layout shift.
+    const held = followsAlerts && !status ? (!lineAlerts || lineAlerts.status === "connecting" ? "Checking 511 for alerts…" : "Can't reach 511's alerts right now.") : null;
     return (
       <>
         <SavedTrip
@@ -110,10 +119,10 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
         {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
-            the route status (with the first live view), the tip (from the schedule, or when 511 makes the hero late),
+            the route status (its line held from the start, the line-wide alerts filling it), the tip (from the schedule, or when 511 makes the hero late),
             then the line about where the delays came from. */}
         {view.kind === "page" ? below : null}
-        {status ? <StatusStrip {...status} href="/alerts" /> : null}
+        {status ? <StatusStrip {...status} href="/alerts" /> : held ? <div className={s.stripWait} role="status">{held}</div> : null}
         {tip ? <TipCard tip={tip} to={name(view.kind === "ready" ? view.loaded.pair.to : saved.to)} /> : null}
         {/* Only what the card's own source line ("Live from 511") doesn't say: a replay, or this device's last copy. */}
         {showLive && (live!.cached || live!.source === "replay") ? (
