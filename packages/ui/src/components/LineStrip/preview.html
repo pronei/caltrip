@@ -17,10 +17,11 @@
     { train: 138, offset: 0.27, direction: "nb", service: "local", provenance: "live", delayMinutes: 2 },
     { train: 422, offset: 0.61, direction: "nb", service: "limited", provenance: "schedule" },
     { train: 140, offset: 0.05, direction: "nb", service: "local", provenance: "schedule" },
+    { train: 162, offset: 0.155, direction: "sb", service: "local", provenance: "live", estimated: true },
   ];
   const demo = () => h(React.Fragment, null,
     h(LineStrip, { stations, trains, trip: { from: "san-francisco", to: "palo-alto" }, alerts: [{ stationId: "sunnyvale", label: "Delays" }] }),
-    h(LineStripKey, null),
+    h(LineStripKey, { hollowLabel: "Estimated" }),
     h(Provenance, { source: "illustrative", detail: "The trains, their positions and delays are [ILLUSTRATIVE]; the stations and their spacing are from the GTFS shapes." })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
