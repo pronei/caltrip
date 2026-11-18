@@ -15,7 +15,7 @@ A new workspace package `@caltrip/data` with no React: types, a GTFS loader, a 5
 `Departure { train, service, departs, arrives?, delayMinutes?, track?, trackChangedFrom?, status: "scheduled" | "boarding" | "departed" | "cancelled", provenance: "schedule" | "live" | "illustrative" }`
 `Alert { id, severity, title, body, affects: { stationIds[], trainNumbers[], routeIds[] }, impact?, startsAt, endsAt?, provenance }`
 `Connection { agency, abbr?, name, kind: "rail" | "lightrail" | "bus", summary, directions: { to, times: HHMM[] }[], fareNote?, href?, minor?, provenance }` (`minor`: named on the station's one "Also" line instead of a card)
-`VehiclePosition { train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf }`
+`VehiclePosition { train, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, estimated? }` (`estimated: "stop-times"` when `services/live` placed the train from 511's stop times because 511's reported position contradicted them, #122)
 
 Every object that reaches a screen carries `provenance`. Components print it through `Provenance`.
 
