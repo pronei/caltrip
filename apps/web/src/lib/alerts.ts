@@ -16,6 +16,14 @@ export const PAIR_TRAINS_KEY = "caltrip.pairTrains";
 export const isCurrent = (a: LiveAlert): boolean => a.severity !== "planned";
 
 /**
+ * What an alert is about, in a word, when it isn't lateness (#119): 511 names an elevator as the stop of its
+ * accessibility alerts and gives them severity `minor`, which AlertCard would otherwise call "Minor delay". For
+ * AlertCard's `label`; undefined for everything else.
+ */
+export const alertTopic = (a: Pick<LiveAlert, "affects" | "effect">): "Elevator" | "Accessibility" | undefined =>
+  a.affects.elevators?.length ? "Elevator" : a.effect === "accessibility-issue" ? "Accessibility" : undefined;
+
+/**
  * On the rider's trip: it names either station of the pair, a train that serves the pair in the next few hours
  * (`trains`), or the whole agency. Planned work is never "on your trip" yet; it has its own group.
  */

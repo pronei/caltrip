@@ -1,5 +1,6 @@
 import { AlertCard, Button, StopsDisclosure } from "@caltrip/ui";
 import type { LiveAlert, TripView } from "@caltrip/data/live/browser";
+import { alertTopic } from "../lib/alerts";
 import { compare, type Contender } from "../lib/compare";
 import { useLive } from "../lib/live";
 import { whereNow } from "../lib/where";
@@ -49,7 +50,7 @@ export default function PlanDetail({ o, i, contenders, pair, name, alerts, timeZ
       />
       {alerts.length ? (
         <ul className={s.alerts}>
-          {alerts.map((al) => <li key={al.id}><AlertCard className={s.alert} severity={al.severity} title={al.title} body={al.body} when={alertWhen(al, timeZone)} impact={al.impact} href={al.href} /></li>)}
+          {alerts.map((al) => <li key={al.id}><AlertCard className={s.alert} severity={al.severity} label={alertTopic(al)} title={al.title} body={al.body} when={alertWhen(al, timeZone)} impact={al.impact} href={al.href} /></li>)}
         </ul>
       ) : null}
       {ride ? <Button variant="secondary" size="sm" href={`/ride/${o.train}`}>Ride the {o.train}</Button> : null}

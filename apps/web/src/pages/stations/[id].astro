@@ -80,33 +80,30 @@ const f = station.facilities;
       )}
     </section>
 
-    <section class="facts" aria-labelledby="facts">
-      <h2 id="facts" class="ct-text-heading">At the station</h2>
-      <ul class="grid">
-        <li class="card fact">
-          <Icon name="elevator" />
-          <span class="fact-title">Elevators</span>
-          {f.elevators?.length
-            ? <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><Icon name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
-            : <span class="fact-body muted">Status arrives with live data</span>}
-        </li>
-        <li class="card fact">
-          <Icon name="parking" />
-          <span class="fact-title">Parking</span>
-          <a class="fact-link" href="https://parkmobile.io" rel="external">Pay with ParkMobile</a>
-        </li>
-        <li class="card fact">
-          <Icon name="route" />
-          <span class="fact-title">Clipper</span>
-          <a class="fact-link" href="https://www.clippercard.com" rel="external">Add value or a pass</a>
-        </li>
-        <li class="card fact">
-          <Icon name="bike" />
-          <span class="fact-title">Bikes</span>
-          {f.bikeRacks ? <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span> : <span class="fact-body muted">Not in the published schedule</span>}
-        </li>
-      </ul>
-    </section>
+    {/* A card only where there is data for this station, and no section without one (docs/screens.md › Station).
+        Today only the scenario has any, labelled illustrative. Parking isn't sourced per station (docs/facts.md) and
+        Clipper is Plan's fare line, so neither is a station fact. */}
+    {f.elevators?.length || f.bikeRacks ? (
+      <section class="facts" aria-labelledby="facts">
+        <h2 id="facts" class="ct-text-heading">At the station</h2>
+        <ul class="grid">
+          {f.elevators?.length ? (
+            <li class="card fact">
+              <Icon name="elevator" />
+              <span class="fact-title">Elevators</span>
+              <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><Icon name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
+            </li>
+          ) : null}
+          {f.bikeRacks ? (
+            <li class="card fact">
+              <Icon name="bike" />
+              <span class="fact-title">Bikes</span>
+              <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span>
+            </li>
+          ) : null}
+        </ul>
+      </section>
+    ) : null}
 
     {connections.length ? (
       <section class="connections" aria-labelledby="connections">
@@ -154,7 +151,6 @@ const f = station.facilities;
   .fact-title { font-weight: 800; color: var(--ct-ink); font-size: 15px; }
   .fact-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--ct-ink); }
   .fact-body :global(svg) { color: var(--ct-good); }
-  .fact-link { display: inline-flex; align-items: center; min-height: var(--ct-target); font-size: 14px; font-weight: 700; }
   .muted { color: var(--ct-ink-3); font-size: 13px; }
   .tag { font-size: 11px; color: var(--ct-ink-3); }
   .notice { display: flex; gap: var(--ct-space-2); align-items: flex-start; margin-top: var(--ct-space-2); padding: var(--ct-space-3); border-radius: var(--ct-radius-card); background: var(--ct-surface); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }

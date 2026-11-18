@@ -68,3 +68,26 @@ Not yours: `PlanIsland.tsx` (WP10 takes Plan's repeats), `StationSearchIsland.ts
 - [ ] `docs/handoff/once-and-brand.md` from the template.
 
 PR titled "screens: one fact once; the Caltrip mark in the header, icons and social image", closing this issue.
+
+---
+
+## Update, 2026-11-17 (after #109, #112, #116, #117 and #118 merged; `main` @ `fc568ca`)
+
+Reviewed against `main`. The brief above stands, with these changes. Where they disagree with the text above, this section wins.
+
+- **WP9 is merged**, so the dependency is met. No other thread is working in `apps/web`: the "not yours" list is lifted for the small fixes below.
+- **Production is live on 511** (`PUBLIC_LIVE_URL` is set). Check your work against `pnpm live:dev` as well as the schedule-only build.
+- **Now, as it is on `main`:** `index.astro` still has the "From Caltrain" block (around line 146) and the tip slot; the glance is now the kit `LineStrip`. `SiteHeader.astro` also holds the alerts-count `<template>` and inline script from #116: leave them as they are.
+- **The map still renders the site header and footer** (`Base.astro` renders both on every page; only `main.screen-tall` is map-aware). Milestone 2's "none on the map" is yours to do properly: don't render them on map pages, and check the map's e2e test (`apps/web/e2e/map-chrome.spec.ts`, `pnpm --filter @caltrip/web e2e`) still passes. The desktop top bar's "Unofficial · not affiliated with Caltrain" and the sheet's foot line say the same thing: keep one.
+- **Icons:** `apps/web` has no image library of its own. Use what Astro already installs (`sharp`) from `build-icons.mjs`; add no new dependency without saying why in the PR.
+
+**Small fixes that now belong to this package (one commit each, each closing its issue):**
+
+- **#114** Now desk shifts the page 0.082 at 1440×900 when the hero loads: the tip card changes height and pushes the desk. Your tip rule (absent unless it says something) must not make this worse: reserve nothing when the tip is absent at build time, and don't let it appear later above content that is already placed.
+- **#119** An elevator outage is labelled "Minor delay". Fix in the kit or the service as the issue describes; Now's status strip must not count it as a delay.
+- **#120** "13 of 13 positions are from 511 … the rest are estimated": one shared helper for the map and the Now strip, three cases, one wording for the interval.
+- **#110** Plan's time-axis labels overlap at 390px ("12:301:00"): drop a label that would collide with its neighbour.
+
+PR closes this issue and #110 #114 #119 #120.
+
+**Found while doing it** (the PR and `docs/handoff/once-and-brand.md` have the details): on `main` the site header, with the tab bar, and the footer were hidden on every page, not only the map, because `map/MapPage.astro`'s global `.site-header, .site-footer { display: none }` was bundled into a stylesheet every page loads. Base now renders neither on map pages, and `scripts/once.mjs` fails a stylesheet that hides them.

@@ -153,7 +153,8 @@ export default function StationSearchIsland({ stations }: Props) {
         <section key={z} aria-labelledby={`zone-${z}`} className={s.zone}>
           <h2 id={`zone-${z}`} className="ct-text-label">Zone {z}</h2>
           <ul className={s.list}>
-            {shown.filter((x) => x.zone === z).map((x) => <li key={x.id}><a href={`/stations/${x.id}`}><span data-vt="station">{x.name}</span></a></li>)}
+            {/* A station with no trains in the published schedule (Stanford: event days only) says so. */}
+            {shown.filter((x) => x.zone === z).map((x) => <li key={x.id}><a href={`/stations/${x.id}`}><span data-vt="station">{x.name}</span>{x.served ? null : <span className={s.unserved}>No regular service</span>}</a></li>)}
           </ul>
         </section>
       ))}

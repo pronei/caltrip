@@ -17,6 +17,7 @@ import { AreaSheet, areaHeader, LineSheet, lineHeader, StationSheet, stationHead
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed, type TimetablePayload } from "../map/timetable";
 import type { VehiclesView } from "@caltrip/data/live/browser";
 import { ageSeconds, useLive, useNow } from "../lib/live";
+import { positionsNote as positionsSaid } from "../lib/positions";
 import { SCENARIO } from "../lib/mode";
 import type { Theme } from "../map/style";
 import { parseTierPath, PORTRAIT_BEARING, scaleBar, TIER_LABEL, TIERS, tierPath, type Camera, type Padding, type Tier } from "../map/tiers";
@@ -305,14 +306,10 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
   const header = view.tier === "line" ? lineHeader(positions, clock) : view.tier === "area" ? areaHeader(corridor, sid) : stationHeader(corridor, sid, clock);
   const placedLive = positions.filter((p) => p.provenance !== "schedule").length;
   const age = ageSeconds(live, liveNow);
-  // What the positions are, in words: the Line sheet's provenance.
+  // What the positions are, in words: the Line sheet's provenance (lib/positions.ts, shared with Now's line strip).
   const positionsNote = SCENARIO
     ? { source: positions.some((p) => p.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
-    : placedLive && live?.source === "replay"
-      ? { source: "illustrative" as const, detail: `${placedLive} of ${positions.length} positions are from a replayed 511 recording, on its clock; the rest are estimated from the published timetable.` }
-      : placedLive
-        ? { source: "live" as const, detail: `${placedLive} of ${positions.length} positions are from 511, which reports them every few minutes; the rest are estimated from the published timetable.` }
-        : { source: "schedule" as const, detail: "Train positions are estimated from the published timetable; no live positions right now." };
+    : positionsSaid(placedLive, positions.length, live?.source);
   const scale = camera && view.tier !== "station" ? scaleBar(view.tier, camera) : null;
   const { illustrative: planIllustrative, ...plan } = stationPlan(corridor, sid, positions, board);
 
@@ -358,7 +355,6 @@ export default function LiveMap({ tier, stationId, tiles, tilesWhole, stations, 
           {SCENARIO && first.now && clock !== null
             ? <LiveDot className={s.age} ageSeconds={Math.round((liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
             : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
-          <span className={cx(s.unofficial, "ct-text-small")}>Unofficial · not affiliated with Caltrain</span>
         </div>
       </header>
 

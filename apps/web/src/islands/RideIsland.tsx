@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
 import { AlertCard, Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
-import { isCurrent, whereLabel } from "../lib/alerts";
+import { alertTopic, isCurrent, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -129,7 +129,7 @@ export default function RideIsland(p: Props) {
           <ServiceBadge service={p.service} />
           <span className={s.mono} data-vt="chip" style={{ viewTransitionName: "chip" }}>Train {p.train}</span>
           <DelayTag minutes={delay} />
-          {/* In the line it already has: arriving moves nothing. The cards are under the stops (phones) or the panel. */}
+          {/* In the line it already has: arriving moves nothing. The cards are under the stops. */}
           {alerts.length ? <a className={`${s.alertLink} ct-arrive`} href="#ride-alerts"><Icon name="alert" size={16} />{alerts.length} {alerts.length === 1 ? "alert" : "alerts"}</a> : null}
         </p>
         <h1 id="ride-title" className="ct-text-title">{p.from} <span aria-hidden="true">→</span><span className="ct-sr"> to </span> {p.to}</h1>
@@ -223,7 +223,7 @@ export default function RideIsland(p: Props) {
           <ul className={s.alertList}>
             {alerts.map((a) => (
               <li key={a.id} className="ct-arrive">
-                <AlertCard severity={a.severity} title={a.title} body={firstSentence(a.body)} href="/alerts"
+                <AlertCard severity={a.severity} label={alertTopic(a)} title={a.title} body={firstSentence(a.body)} href="/alerts"
                   when={`${whereLabel(a, stationName)} · ${alertsFrom}`} />
               </li>
             ))}

@@ -41,11 +41,6 @@ const description =
     liveAgeSeconds={SCENARIO ? LIVE_AGE_SECONDS : undefined}
   />
 </Base>
-
-<style is:global>
-  /* The map fills the screen and brings its own header (back to Caltrip, the title) and the unofficial line: the site
-     header with its tab bar, and the footer, aren't drawn on map pages at any width (#83). Behind the map they were
-     invisible but still in the tab order, and the footer's HeritageLine painted over the map and took its clicks.
-     This style is only on the pages that render the map. */
-  .site-header, .site-footer { display: none; }
-</style>
+<!-- The map fills the screen and brings its own header (back to Caltrip, the title) and its one unofficial line, at the
+     foot of the sheet: Base renders no site header, tab bar or footer on map pages (#83). They used to be hidden here
+     with a global style, which the build bundled into a stylesheet every page loads, hiding them everywhere. -->

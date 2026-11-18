@@ -2,7 +2,7 @@
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
 import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
-import { isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
+import { alertTopic, isCurrent, onTrip, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -14,6 +14,9 @@ export type Hero = {
   /** Epoch ms of the hero's departure and of each "also leaving" train's, to match live values to the run. */
   departsAt: number;
   alsoAt: number[];
+  /** 511 says the hero's train is cancelled, or (by index) an "also leaving" train is. */
+  cancelled?: boolean;
+  alsoCancelled?: boolean[];
 };
 
 /**
@@ -88,28 +91,57 @@ export function withLive(hero: Hero, view: StationView | null, at: Date): Hero {
   const t = at.getTime();
   const own = runOf(view, Number(hero.trip.train), hero.departsAt);
   let live = Boolean(own);
+  const alsoCancelled: boolean[] = [];
   const alsoLeaving = (hero.trip.alsoLeaving ?? []).map((row, i) => {
     const d = runOf(view, Number(row.train), hero.alsoAt[i]!);
+    alsoCancelled[i] = d?.status === "cancelled";
     if (!d) return row;
     live = true;
     const when = d.expectedAt ? Date.parse(d.expectedAt) : hero.alsoAt[i]! + (d.delayMinutes ?? 0) * 60_000;
     return { ...row, delayMinutes: d.delayMinutes, minutesUntil: Math.round((when - t) / 60_000) };
   });
-  return { ...hero, trip: { ...hero.trip, delayMinutes: own?.delayMinutes, alsoLeaving, source: live ? "live" : "schedule" } };
+  return {
+    ...hero, cancelled: own?.status === "cancelled", alsoCancelled,
+    trip: { ...hero.trip, delayMinutes: own?.delayMinutes, alsoLeaving, source: live ? "live" : "schedule" },
+  };
 }
 
-/** The tip under the hero: the next train, and whether it still gets the rider there first (live delays applied). */
-export function tipFor(hero: Hero): { missed: string; backup: { departs: string; service: string; arrives: string; first: boolean; delayed: boolean } } | null {
-  const [backup, ...later] = hero.trip.alsoLeaving ?? [];
-  if (!backup?.arrives) return null;
-  const arr = (r: { arrives?: string; delayMinutes?: number }) => toMin(r.arrives!) + (r.delayMinutes ?? 0);
-  return {
-    missed: hero.trip.departs,
-    backup: {
-      departs: backup.departs, service: backup.service, arrives: fromMin(arr(backup)), delayed: Boolean(backup.delayMinutes),
-      first: later.every((r) => !r.arrives || arr(r) >= arr(backup)),
-    },
-  };
+/** The trip as the tip reads it: the hero's times and delay, and the "also leaving" rows with theirs. */
+export type TipTrip = {
+  departs: string;
+  arrives: string;
+  delayMinutes?: number;
+  alsoLeaving?: { departs: string; arrives?: string; delayMinutes?: number; service: string }[];
+};
+export type TipTrain = { departs: string; service: string; arrives: string; delayed: boolean; first: boolean };
+/**
+ * What the tip under the hero says. It shows only when it tells the rider something the list doesn't
+ * (docs/screens.md › Now): `later`, a train leaving after the hero's that arrives first; `late`, the hero's train is
+ * late (with the later train that now gets there first, if one does); `cancelled`, the hero's train is cancelled
+ * (with the next one). Arrivals count the live delay, and a cancelled "also leaving" train is never suggested.
+ */
+export type Tip =
+  | { kind: "later"; hero: string; backup: TipTrain }
+  | { kind: "late"; hero: string; lateBy: number; heroArrives: string; backup: TipTrain | null }
+  | { kind: "cancelled"; hero: string; backup: TipTrain };
+
+export function tipFor(trip: TipTrip, cancelled = false, alsoCancelled: readonly boolean[] = []): Tip | null {
+  type Row = { departs: string; arrives: string; delayMinutes?: number; service: string };
+  const arr = (r: { arrives: string; delayMinutes?: number }) => toMin(r.arrives) + Math.max(0, r.delayMinutes ?? 0);
+  const rows = (trip.alsoLeaving ?? []).filter((r, i): r is Row => Boolean(r.arrives) && !alsoCancelled[i]);
+  const heroAt = arr(trip);
+  // `first`: it arrives no later than every other train in `others` (arrival minutes).
+  const train = (r: Row, others: number[]): TipTrain => ({
+    departs: r.departs, service: r.service, arrives: fromMin(arr(r)), delayed: (r.delayMinutes ?? 0) > 0, first: others.every((o) => o >= arr(r)),
+  });
+  const rest = (r: Row) => rows.filter((o) => o !== r).map(arr);
+  // The later train that gets there soonest; it counts only if it beats the hero.
+  const soonest = rows.reduce<Row | null>((b, r) => (!b || arr(r) < arr(b) ? r : b), null);
+  const beats = soonest && arr(soonest) < heroAt ? soonest : null;
+  if (cancelled) return rows[0] ? { kind: "cancelled", hero: trip.departs, backup: train(rows[0], rest(rows[0])) } : null;
+  const late = Math.max(0, trip.delayMinutes ?? 0);
+  if (late) return { kind: "late", hero: trip.departs, lateBy: late, heroArrives: fromMin(heroAt), backup: beats ? train(beats, [...rest(beats), heroAt]) : null };
+  return beats ? { kind: "later", hero: trip.departs, backup: train(beats, [...rest(beats), heroAt]) } : null;
 }
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
@@ -125,9 +157,16 @@ export function routeStatus(view: StationView, pair: Pair, trains: number[]): Om
   const all = [...trains, ...rememberedPairTrains(pair)];
   const mine = view.alerts.filter((a) => onTrip(a, pair, all));
   const elsewhere = view.alerts.find((a) => isCurrent(a) && !mine.includes(a));
+  // An elevator out of service is no delay (#119): it doesn't colour the strip, and when it is all there is, the
+  // headline names it.
+  const service = mine.filter((a) => !alertTopic(a));
+  const topics = [...new Set(mine.map(alertTopic).filter(Boolean))];
+  const n = mine.length, alerts = n === 1 ? "alert" : "alerts";
   return {
-    status: mine.some((a) => a.severity === "major") ? "major" : mine.length ? "minor" : "ok",
-    headline: mine.length ? `Your route: ${mine.length} ${mine.length === 1 ? "alert" : "alerts"} from 511` : "Your route: no alerts from 511",
+    status: service.some((a) => a.severity === "major") ? "major" : service.length ? "minor" : "ok",
+    headline: !n ? "Your route: no alerts from 511"
+      : service.length || topics.length !== 1 ? `Your route: ${n} ${alerts} from 511`
+      : `Your route: ${n} ${topics[0]!.toLowerCase()} ${alerts} from 511`,
     elsewhere: elsewhere ? `Across the line: ${elsewhere.title}` : undefined,
   };
 }

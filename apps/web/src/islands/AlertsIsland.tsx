@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCard, LiveDot, Provenance } from "@caltrip/ui";
 import type { AlertsView, LiveAlert } from "@caltrip/data/live/browser";
-import { announceCount, groupAlerts, whereLabel } from "../lib/alerts";
+import { alertTopic, announceCount, groupAlerts, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import type { Pair } from "../lib/trips";
 import s from "./AlertsIsland.module.css";
@@ -77,7 +77,7 @@ export default function AlertsIsland({ saved, names }: Props) {
               <ul className={s.list}>
                 {g.list.map((a) => (
                   <li key={a.id} className="ct-arrive">
-                    <AlertCard severity={a.severity} title={a.title} body={a.body} impact={a.impact} affectsYou={g.key === "mine"}
+                    <AlertCard severity={a.severity} label={alertTopic(a)} title={a.title} body={a.body} impact={a.impact} affectsYou={g.key === "mine"}
                       when={[whereLabel(a, name), dated(a)].filter(Boolean).join(" · ")} href={a.href} />
                   </li>
                 ))}

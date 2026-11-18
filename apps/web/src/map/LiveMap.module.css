@@ -79,7 +79,6 @@
 }
 .titleText { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
 .age { font-size: 12px; line-height: 16px; white-space: nowrap; }
-.unofficial { display: none; color: var(--ct-ink-3); }
 .floating { position: absolute; z-index: 2; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
 /* The Compass and ScaleBar load after hydration (map/chrome.ts), so their own stylesheets arrive after this one and
    the Compass's `position: relative` would win a tie; the extra class keeps them floating. */
@@ -145,7 +144,6 @@
   .back { background: var(--ct-surface-2); box-shadow: none; }
   .title { min-height: 0; padding: 0 var(--ct-space-2); background: none; box-shadow: none; border-radius: 0; }
   .titleText { font-size: inherit; line-height: inherit; }
-  .unofficial { display: block; }
   .scale { left: 24px; }
   .compass { right: calc(400px + 16px); top: 16px; bottom: auto; }
   .attribution { right: calc(400px + 16px); }

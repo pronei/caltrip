@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveAlert, StationView } from "@caltrip/data/live/browser";
-import { groupAlerts, onTrip, stationNotices, trainsAhead, whereLabel } from "./alerts";
+import { alertTopic, groupAlerts, onTrip, stationNotices, trainsAhead, whereLabel } from "./alerts";
 import { routeStatus } from "./hero";
 
 // Alert shapes as the live service sends them; the text is made up for the tests. The elevator is the evening
@@ -47,6 +47,17 @@ describe("on your trips", () => {
     const mine = groupAlerts(view.alerts, pair, [154]).mine;
     expect(strip.headline).toBe(`Your route: ${mine.length} alerts from 511`);
     expect(strip.status).toBe("minor");
+  });
+
+  it("never calls an elevator outage a delay (#119)", () => {
+    expect(alertTopic(elevator)).toBe("Elevator");
+    expect(alertTopic({ ...t154, effect: "accessibility-issue" })).toBe("Accessibility");
+    expect(alertTopic(t154)).toBeUndefined();
+    const sm = { from: "san-mateo", to: "palo-alto" };
+    const only = routeStatus({ asOf: null, stale: false, source: "511", station: "san-mateo", departures: [], alerts: [elevator] } as StationView, sm, []);
+    expect(only).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511" });
+    const both = routeStatus({ asOf: null, stale: false, source: "511", station: "san-mateo", departures: [], alerts: [elevator, t154] } as StationView, sm, [154]);
+    expect(both).toMatchObject({ status: "minor", headline: "Your route: 2 alerts from 511" });
   });
 });
 

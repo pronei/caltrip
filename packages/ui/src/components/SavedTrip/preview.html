@@ -1,6 +1,7 @@
-<!-- @dsCard group="Trains" height=3700 -->
+<!-- @dsCard group="Trains" height=4300 -->
 <div id="root" style="padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:16px;background:var(--ct-canvas)"></div></div>
+<style>.preview-also-hidden { display: none; }</style>
 <script>
   const { createElement: h } = window.React;
   const { SavedTrip } = window.Caltrain;
@@ -9,9 +10,10 @@
     { name: "San Mateo", time: "18:43" }, { name: "Hillsdale", time: "18:46" }, { name: "Redwood City", time: "18:53" },
     { name: "Palo Alto", time: "18:59", isYours: true }
   ];
-  const evening = () => h(SavedTrip, {
+  const evening = (alsoLeavingClassName) => h(SavedTrip, {
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
     stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, stale: false, source: "illustrative",
+    alsoLeavingClassName,
     alsoLeaving: [
       { train: 154, service: "local", departs: "18:25", arrives: "19:14", delayMinutes: 4, minutesUntil: 28, href: "#154" },
       { train: 428, service: "limited", departs: "18:48", arrives: "19:29", delayMinutes: 0, minutesUntil: 51, href: "#428" }
@@ -28,6 +30,7 @@
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
     stops, track: 6, fare: "$8.50", delayMinutes: 2, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 120, stale, source: "illustrative"
   });
-  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), twoMinutes(false), twoMinutes(true), lastTrain());
+  // Beside a board that already lists those trains: the page hides "Also leaving" with `alsoLeavingClassName`.
+  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), evening("preview-also-hidden"), twoMinutes(false), twoMinutes(true), lastTrain());
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

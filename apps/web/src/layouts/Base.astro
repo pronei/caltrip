@@ -11,9 +11,23 @@ import Rum from "../components/Rum.astro";
 import { OfflineBanner, type TabId } from "@caltrip/ui";
 import { sortedAlerts } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
+import tokens from "@caltrip/ui/tokens.json";
 
-interface Props { title: string; description?: string; tab?: TabId }
-const { title, description = "Caltrip: an unofficial rethink of caltrain.com.", tab = Astro.url.pathname.startsWith("/map") ? "map" : undefined } = Astro.props;
+interface Props {
+  title: string;
+  description?: string;
+  tab?: TabId;
+  /** The full footer (heritage line, route mark, caltrain.com link, disclaimer): Now only. Other pages get one line. */
+  fullFooter?: boolean;
+}
+const { title, description = "Caltrip: an unofficial rethink of caltrain.com.", tab = Astro.url.pathname.startsWith("/map") ? "map" : undefined, fullFooter = false } = Astro.props;
+// The page colour per theme, for the browser's own chrome (theme-color), from the tokens.
+const canvas = tokens.color.tokens.find((t) => t.name === "canvas")!.value as { light: string; dark: string };
+// Link previews need the social image's absolute URL: production's, which previews share.
+const SITE = "https://caltrip.pages.dev";
+// The map fills the screen and brings its own header and its one unofficial line (the sheet's foot): no site header
+// or footer there at all, so nothing behind the map sits in the tab order or paints over it (#83).
+const map = tab === "map";
 const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
 ---
 <!doctype html>
@@ -26,7 +40,21 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     {SCENARIO ? <meta name="caltrip-scenario" content="Thursday, October 22, 2026, 5:57 PM: fixture scenario, illustrative values" /> : null}
     <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={overpassMonoLatin} as="font" type="font/woff2" crossorigin />
+    {/* Icons, manifest and social image: written by scripts/build-icons.mjs from the kit's generated logo files. */}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content={canvas.light} media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content={canvas.dark} media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Caltrip" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${SITE}/og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Caltrip logo: two crossing rings. Unofficial, not affiliated with Caltrain." />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{title}</title>
     <slot name="head" />
     <Rum />
@@ -34,13 +62,13 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <SiteHeader tab={tab} alertsCount={alertsCount} />
+    {map ? null : <SiteHeader tab={tab} alertsCount={alertsCount} />}
     <div id="ct-offline" class="offline"><OfflineBanner offline={false} /></div>
     <template id="ct-offline-strip"><OfflineBanner offline text="…" /></template>
-    <main id="main" tabindex="-1" class:list={[{ "screen-tall": tab !== "map" }]}>
+    <main id="main" tabindex="-1" class:list={[{ "screen-tall": !map }]}>
       <slot />
     </main>
-    <SiteFooter />
+    {map ? null : <SiteFooter full={fullFooter} />}
     <script is:inline>/*vt*/addEventListener("click",e=>{var a=e.target.closest("a[href]"),n,x,i=0;if(a)for(n=(a.closest("[data-vt-scope]")||a).querySelectorAll("[data-vt]");x=n[i++];){document.querySelectorAll("[data-vt="+x.dataset.vt+"]").forEach(y=>y.style.viewTransitionName="");x.style.viewTransitionName=x.dataset.vt}},1)</script>
     <script is:inline>
       // Offline: the banner under the header (from navigator.onLine and the service worker), and the worker that keeps

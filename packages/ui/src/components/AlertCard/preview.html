@@ -1,4 +1,4 @@
-<!-- @dsCard group="Content" height=1200 -->
+<!-- @dsCard group="Content" height=1440 -->
 <div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -8,6 +8,8 @@
     h(AlertCard, { severity: "minor", affectsYou: true, title: "Train 154 running 4 minutes late", body: "Southbound 154 left San Francisco 4 minutes behind schedule.", impact: "The 6:25 still reaches Palo Alto before 7:20.", href: "#154" }),
     h(AlertCard, { severity: "planned", affectsYou: true, title: "Fares change January 1, 2027", when: "Starts Jan 1, 2027", body: "Fares rise 25¢ per zone after the first.", impact: "Your fare goes from $8.50 to $9.00 on Jan 1", href: "#fares" }),
     h(AlertCard, { severity: "major", title: "Construction at San Jose Diridon", when: "Through Dec 31, 2026", body: "Through December, some trains use different tracks. Check the track on the board before boarding." }),
+    // Not about lateness: `label` names what it is about, and the mark keeps the severity's colour.
+    h(AlertCard, { severity: "minor", label: "Elevator", title: "Elevator out of service at San Mateo Station", when: "Elevator at San Mateo, northbound", body: "Illustrative sample of one of 511's accessibility alerts." }),
     h(AlertCard, { severity: "info", title: "Holiday Train (sample date)", body: "Illustrative sample: the Holiday Train runs on a Saturday in December." }),
     h(Provenance, { source: "illustrative", detail: "Alert wording is for the prototype." })
   );
