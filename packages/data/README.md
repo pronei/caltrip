@@ -85,21 +85,21 @@ node scripts/gtfs-summary.mjs /tmp/before.json generated/caltrain.json
 
 ## Live in the browser
 
-`services/live` polls 511 and serves one resumable SSE stream per station, per train, and one for every vehicle (`services/live/README.md`). `@caltrip/data/live/browser` follows one:
+`services/live` polls 511 and serves one resumable SSE stream per station, per train, one for every vehicle and one for every alert on the line (`services/live/README.md`). `@caltrip/data/live/browser` follows one:
 
 ```ts
 import { subscribe } from "@caltrip/data/live/browser";
 
-const live = subscribe("san-jose-diridon", { baseUrl: import.meta.env.PUBLIC_LIVE_URL }); // or 526, or "vehicles"
+const live = subscribe("san-jose-diridon", { baseUrl: import.meta.env.PUBLIC_LIVE_URL }); // or 526, "vehicles" or "alerts"
 const state = useSyncExternalStore(live.listen, live.getSnapshot);                      // React 18 and 19
-// state.view: StationView | TripView | VehiclesView; state.asOf, state.stale, state.source, state.status
+// state.view: StationView | TripView | VehiclesView | AlertsView; state.asOf, state.stale, state.source, state.status
 live.close();
 ```
 
-- **Topics.** A station id is a station stream, digits are a train (`526`, `"526"`; `"M143"` is 143), and `"vehicles"` is the map's stream.
-- **Payloads.** The views are the service's payloads with train numbers as numbers, so departures, alerts and vehicles have this package's types plus `direction`, `scheduledAt`, `expectedAt` and `destination`.
+- **Topics.** A station id is a station stream, digits are a train (`526`, `"526"`; `"M143"` is 143), `"vehicles"` is the map's stream, and `"alerts"` is the line-wide alerts stream (`/sse/alerts`, an `AlertsView`: every current and planned alert, unfiltered, for the Alerts page and anything that matches alerts to a saved trip). A station or trip view carries only the alerts that touch it.
+- **Payloads.** The views are the service's payloads with train numbers as numbers, so departures, alerts and vehicles have this package's types plus `direction`, `scheduledAt`, `expectedAt` and `destination`. A `LiveAlert`'s `affects` adds `agencyWide` and `elevators`: `[{id, stationId, name}]` when 511 names an elevator as the alert's stop (`SMT-01-NB`, "San Mateo Northbound"), with the station in `stationIds` too.
 - **Resume.** The browser's own reconnects send `Last-Event-ID`. When it gives up (404, network) the client reopens with `?lastEventId=`, backing off from 3 s to 60 s. A patch that arrives with nothing to apply it to restarts the stream from a snapshot. `fetchNow(topic)` gives a first paint and its id. Pass it as `initial` to go live without a gap.
-- **Fallback.** If no snapshot arrives within 3 s, or there is no `EventSource` (SSR), `view` is the fixture scenario: `source: "fixture"`, `stale: true`, rows keeping their own provenance. It covers the San Francisco and San Jose Diridon boards and the vehicles; trips and other stations get `view: null`. With no `EventSource` a first-paint `initial` view stays, `status: "reconnecting"` and stale. Once the service has answered, a lost connection keeps its last view with `status: "reconnecting"` and `stale: true`, and never switches to the fixture.
+- **Fallback.** If no snapshot arrives within 3 s, or there is no `EventSource` (SSR), `view` is the fixture scenario: `source: "fixture"`, `stale: true`, rows keeping their own provenance. It covers the San Francisco and San Jose Diridon boards, the vehicles and the line's alerts; trips and other stations get `view: null`. With no `EventSource` a first-paint `initial` view stays, `status: "reconnecting"` and stale. Once the service has answered, a lost connection keeps its last view with `status: "reconnecting"` and `stale: true`, and never switches to the fixture.
 - **`stale`** is the service's flag (a feed older than 90 s, rejected, or missing), or no connection, or the fixture.
 
 The default `baseUrl` is `http://localhost:8787`, where `pnpm live:dev` runs the service.

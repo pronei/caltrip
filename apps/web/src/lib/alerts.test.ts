@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LiveAlert, StationView } from "@caltrip/data/live/browser";
+import type { LiveAlert } from "@caltrip/data/live/browser";
 import { alertTopic, groupAlerts, onTrip, stationNotices, trainsAhead, whereLabel } from "./alerts";
 import { routeStatus } from "./hero";
 
@@ -40,13 +40,23 @@ describe("on your trips", () => {
     expect(trainsAhead([trip(154, 5), trip(156, 35), trip(154, 1440), trip(158, 181)], at)).toEqual([154, 156]);
   });
 
-  it("agrees with Now's status strip for the alerts the origin's stream carries", () => {
-    // The origin's station view: alerts touching SF, its trains, their routes or the whole line.
-    const view = { asOf: null, stale: false, source: "511", station: "san-francisco", departures: [], alerts: [t154, t999, line, express, planned] } as StationView;
-    const strip = routeStatus(view, pair, [154]);
-    const mine = groupAlerts(view.alerts, pair, [154]).mine;
+  it("agrees with the Alerts page: Now's status strip counts what \"On your trips\" lists", () => {
+    const strip = routeStatus(all, pair, [154]);
+    const { mine, line: rest } = groupAlerts(all, pair, [154]);
     expect(strip.headline).toBe(`Your route: ${mine.length} alerts from 511`);
-    expect(strip.status).toBe("minor");
+    expect(strip.status).toBe("major");
+    // "Across the line" is the most severe current alert not on the trip, as the Alerts page lists them first.
+    expect(strip.elsewhere).toBe(`Across the line: ${rest[0]!.title}`);
+  });
+
+  it("sees an alert that names only the destination station (#113)", () => {
+    // The evening recording's one alert, San Mateo's northbound elevator, with San Francisco → San Mateo saved: the
+    // origin's station stream never carries it; the line-wide alerts do.
+    const sfToSM = { from: "san-francisco", to: "san-mateo" };
+    expect(routeStatus([elevator], sfToSM, [])).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511", elsewhere: undefined });
+    // The destination's own alert counts as a delay when it is one, and colours the strip by its severity.
+    expect(routeStatus([atPA, t999], pair, [154])).toMatchObject({ status: "major", headline: "Your route: 1 alert from 511", elsewhere: "Across the line: t999" });
+    expect(routeStatus([t999, planned], pair, [154])).toMatchObject({ status: "ok", headline: "Your route: no alerts from 511" });
   });
 
   it("never calls an elevator outage a delay (#119)", () => {
@@ -54,10 +64,8 @@ describe("on your trips", () => {
     expect(alertTopic({ ...t154, effect: "accessibility-issue" })).toBe("Accessibility");
     expect(alertTopic(t154)).toBeUndefined();
     const sm = { from: "san-mateo", to: "palo-alto" };
-    const only = routeStatus({ asOf: null, stale: false, source: "511", station: "san-mateo", departures: [], alerts: [elevator] } as StationView, sm, []);
-    expect(only).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511" });
-    const both = routeStatus({ asOf: null, stale: false, source: "511", station: "san-mateo", departures: [], alerts: [elevator, t154] } as StationView, sm, [154]);
-    expect(both).toMatchObject({ status: "minor", headline: "Your route: 2 alerts from 511" });
+    expect(routeStatus([elevator], sm, [])).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511" });
+    expect(routeStatus([elevator, t154], sm, [154])).toMatchObject({ status: "minor", headline: "Your route: 2 alerts from 511" });
   });
 });
 
