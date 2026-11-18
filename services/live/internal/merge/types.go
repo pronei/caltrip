@@ -53,6 +53,11 @@ type VehiclePosition struct {
 	Fraction   float64    `json:"fraction"`
 	AsOf       time.Time  `json:"asOf"`
 	Provenance Provenance `json:"provenance"`
+	// Estimated is "stop-times" when the service placed the train from 511's
+	// expected stop times because 511's reported point contradicted them;
+	// lat/lon are then on the straight line between the two stations, AsOf is
+	// the trip-updates copy's, and there is no bearing. Absent for 511's fix.
+	Estimated string `json:"estimated,omitempty"`
 }
 
 type Affects struct {

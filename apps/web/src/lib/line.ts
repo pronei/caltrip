@@ -23,7 +23,8 @@ const chip = (s: MapVehicle["service"]): LineStripTrain["service"] => (s === "ex
 const DRAWN_AS_LOCAL: Partial<Record<MapVehicle["service"], string>> = { weekend: "Weekend Local", "south-county": "South County" };
 
 /**
- * The strip's trains from the map's vehicles (the timetable's estimates with 511's positions over them):
+ * The strip's trains from the map's vehicles (the timetable's estimates with 511's positions over them, some of
+ * those estimated from 511's stop times):
  * where each is along the line, in words too, and its delay where one is known (`delays`, minutes by train).
  * A train between stations the strip doesn't draw (Stanford, on event days) is left off.
  */
@@ -43,6 +44,8 @@ export function stripTrains(line: LineStripStation[], vehicles: MapVehicle[], de
       service: chip(v.service),
       ...(DRAWN_AS_LOCAL[v.service] ? { serviceName: DRAWN_AS_LOCAL[v.service] } : {}),
       provenance: v.provenance,
+      // Placed from 511's stop times because 511's position contradicted them (#122): hollow, and said so.
+      ...(v.estimated ? { estimated: true } : {}),
       where: v.boarding ? `${where}, doors open` : where,
       ...(delay && delay > 0 ? { delayMinutes: delay } : {}),
     });

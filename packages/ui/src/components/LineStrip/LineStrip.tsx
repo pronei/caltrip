@@ -18,6 +18,8 @@ export type LineStripStation = {
 };
 
 export type LineStripProvenance = "live" | "schedule" | "illustrative";
+/** What the hidden list names: a provenance, or a position estimated from 511's stop times. */
+export type LineStripSource = LineStripProvenance | "estimated";
 
 export type LineStripTrain = {
   train: number | string;
@@ -31,6 +33,11 @@ export type LineStripTrain = {
   delayMinutes?: number;
   /** Where the position came from: 511 (`live`, drawn solid), the timetable (`schedule`, hollow), or a fixture (`illustrative`, solid). */
   provenance: LineStripProvenance;
+  /**
+   * The position is estimated from 511's stop times rather than reported (the live service does this when 511's
+   * position contradicts its own stop updates): drawn hollow, like the timetable's estimates, and said so in words.
+   */
+  estimated?: boolean;
   /** Where it is, in words: "between Millbrae and San Mateo", "at Palo Alto". Worked out from `offset` when left out. */
   where?: string;
 };
@@ -50,8 +57,8 @@ export type LineStripProps = {
   trip?: { from: string; to: string };
   /** A glyph and a word at affected stations. */
   alerts?: LineStripAlert[];
-  /** How the hidden list says where each position came from. Defaults: "live from 511", "estimated from the timetable", "illustrative". */
-  sourceText?: Partial<Record<LineStripProvenance, string>>;
+  /** How the hidden list says where each position came from. Defaults: "live from 511", "estimated from the timetable", "illustrative", and for an `estimated` train "estimated from 511's stop times". */
+  sourceText?: Partial<Record<LineStripSource, string>>;
   /** The width (px) train numbers are laid out for until the strip has measured itself, as on the server. Default 560. */
   width?: number;
   className?: string;
@@ -63,7 +70,7 @@ const PAD = 10;
 const ROW = { sbLabel: 0, sbFar: 20, sbNear: 42, line: 86, nbNear: 110, nbFar: 132, nbLabel: 158, name1: 178, name2: 196 } as const;
 /** How close (as a share of the line) a train must be to a station to be "at" it in words. */
 const AT = 0.0025;
-const SOURCE: Record<LineStripProvenance, string> = { live: "live from 511", schedule: "estimated from the timetable", illustrative: "illustrative" };
+const SOURCE: Record<LineStripSource, string> = { live: "live from 511", schedule: "estimated from the timetable", illustrative: "illustrative", estimated: "estimated from 511's stop times" };
 const SERVICE: Record<Service, string> = { express: "Express", limited: "Limited", local: "Local" };
 
 const x = (offset: number) => `calc(${PAD}px + ${offset} * (100% - ${2 * PAD}px))`;
@@ -86,10 +93,11 @@ export function lineWhere(stations: LineStripStation[], offset: number, directio
 }
 
 /** The sentence the hidden list says for a train: "Express 513 southbound, between Millbrae and San Mateo, 4 min late, live from 511." */
-export function trainSentence(t: LineStripTrain, stations: LineStripStation[], sourceText: Partial<Record<LineStripProvenance, string>> = {}): string {
+export function trainSentence(t: LineStripTrain, stations: LineStripStation[], sourceText: Partial<Record<LineStripSource, string>> = {}): string {
   const late = t.delayMinutes && t.delayMinutes > 0 ? `, ${Math.round(t.delayMinutes)} min late` : "";
   const where = t.where ?? lineWhere(stations, t.offset, t.direction);
-  return `${t.serviceName ?? SERVICE[t.service]} ${t.train} ${t.direction === "sb" ? "southbound" : "northbound"}, ${where}${late}, ${sourceText[t.provenance] ?? SOURCE[t.provenance]}.`;
+  const source: LineStripSource = t.estimated && t.provenance !== "schedule" ? "estimated" : t.provenance;
+  return `${t.serviceName ?? SERVICE[t.service]} ${t.train} ${t.direction === "sb" ? "southbound" : "northbound"}, ${where}${late}, ${sourceText[source] ?? SOURCE[source]}.`;
 }
 
 type Placed = { t: LineStripTrain; row: "near" | "far" | null; left: number };
@@ -183,7 +191,7 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
           <span key={`k-${l.key}`} className={cx(s.leader, l.kind === "alert" && s.leaderAlert)} style={{ top: ROW.line + 7, height: (l.row === 1 ? ROW.name1 : ROW.name2) - ROW.line - 9, left: x(l.at) }} />
         ))}
         {chips.map(({ t }) => (
-          <span key={`d-${t.direction}-${t.train}`} className={cx(s.train, s[t.direction], s[t.service], t.provenance === "schedule" ? s.hollow : s.solid)}
+          <span key={`d-${t.direction}-${t.train}`} className={cx(s.train, s[t.direction], s[t.service], t.provenance === "schedule" || t.estimated ? s.hollow : s.solid)}
             style={{ top: t.direction === "sb" ? ROW.line - 16 : ROW.line + 16, left: x(t.offset) }} />
         ))}
         {chips.filter((c) => c.row).map(({ t, row, left }) => (

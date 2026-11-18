@@ -32,7 +32,15 @@ const (
 	// A live expected departure this far in the past means the train has left
 	// even if 511 still lists the stop.
 	departedGrace = 2 * time.Minute
+	// 511's reported point contradicts its stop updates only when it is this
+	// far from the stop it is on the wrong side of: a train standing at a
+	// platform is often reported a little short of or past the station's point.
+	contradictRadiusM = 500
 )
+
+// EstimatedFromStopTimes marks a position the service placed from 511's
+// expected stop times because 511's reported point contradicted them.
+const EstimatedFromStopTimes = "stop-times"
 
 // Feed is the last good copy of one decoded feed.
 type Feed struct {
@@ -148,7 +156,10 @@ type run struct {
 	cancelled bool
 	stops     []stopInfo
 	vp        *gtfs.VehiclePosition
-	next      int // index of the first stop 511 still predicts, -1 if unknown
+	// vpContradicted: 511's reported point disagrees with its own stop
+	// updates (contradicts), so it is neither served nor used for boarding.
+	vpContradicted bool
+	next           int // index of the first stop 511 still predicts, -1 if unknown
 }
 
 type stopInfo struct {
@@ -300,6 +311,9 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 			s.expected, s.delay, s.live = &at, minutes(*carry), true
 		}
 	}
+	if r.vp != nil {
+		r.vpContradicted = m.contradicts(r)
+	}
 	return r
 }
 
@@ -378,7 +392,7 @@ func (m *merger) departureStatus(r *run, i int) string {
 		if s.expected.Before(m.in.Now.Add(-departedGrace)) {
 			return "departed"
 		}
-		if r.vp != nil && r.next == i && !s.expected.After(m.in.Now.Add(boardingAhead)) {
+		if r.vp != nil && !r.vpContradicted && r.next == i && !s.expected.After(m.in.Now.Add(boardingAhead)) {
 			st, _ := m.s.Station(r.train.Stops[i].StationID)
 			p := r.vp.GetPosition()
 			if distanceM(float64(p.GetLatitude()), float64(p.GetLongitude()), st.Lat, st.Lon) <= boardingRadiusM {
@@ -499,35 +513,23 @@ func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Head
 
 // position places a vehicle between two of its stops: the segment 511 says
 // it is on (the stop before the first one still predicted), or else the
-// segment nearest the reported point.
+// segment nearest the reported point. When the reported point contradicts
+// 511's own stop updates, the train is placed from those stop times instead
+// (estimate), or not at all if they can't place it.
 func (m *merger) position(r *run) *VehiclePosition {
+	if r.vpContradicted {
+		return m.estimate(r)
+	}
 	p := r.vp.GetPosition()
 	lat, lon := float64(p.GetLatitude()), float64(p.GetLongitude())
 	stops := r.train.Stops
-	coord := func(i int) (float64, float64) {
-		st, _ := m.s.Station(stops[i].StationID)
-		return st.Lat, st.Lon
-	}
 	seg, frac := -1, 0.0
 	if r.next > 0 {
-		alat, alon := coord(r.next - 1)
-		blat, blon := coord(r.next)
+		alat, alon := m.coord(r, r.next-1)
+		blat, blon := m.coord(r, r.next)
 		seg, frac = r.next-1, project(lat, lon, alat, alon, blat, blon)
 	} else {
-		best := math.Inf(1)
-		for i := 0; i+1 < len(stops); i++ {
-			alat, alon := coord(i)
-			blat, blon := coord(i + 1)
-			f := project(lat, lon, alat, alon, blat, blon)
-			plat, plon := alat+(blat-alat)*f, alon+(blon-alon)*f
-			if d := distanceM(lat, lon, plat, plon); d < best {
-				best, seg, frac = d, i, f
-			}
-		}
-	}
-	asOf := time.Unix(int64(r.vp.GetTimestamp()), 0)
-	if r.vp.GetTimestamp() == 0 && m.in.Vehicles != nil {
-		asOf = m.in.Vehicles.AsOf
+		seg, frac = m.nearestSegment(r, lat, lon)
 	}
 	vp := &VehiclePosition{
 		Train:      string(r.train.Number),
@@ -537,7 +539,7 @@ func (m *merger) position(r *run) *VehiclePosition {
 		Lon:        lon,
 		Between:    [2]string{stops[seg].StationID, stops[seg+1].StationID},
 		Fraction:   math.Round(frac*1000) / 1000,
-		AsOf:       asOf.UTC(),
+		AsOf:       m.fixTime(r).UTC(),
 		Provenance: m.live,
 	}
 	if p.Bearing != nil {
@@ -545,6 +547,147 @@ func (m *merger) position(r *run) *VehiclePosition {
 		vp.Bearing = &b
 	}
 	return vp
+}
+
+func (m *merger) coord(r *run, i int) (float64, float64) {
+	st, _ := m.s.Station(r.train.Stops[i].StationID)
+	return st.Lat, st.Lon
+}
+
+// nearestSegment is the segment of the run nearest (lat, lon), and where the
+// point falls along it.
+func (m *merger) nearestSegment(r *run, lat, lon float64) (seg int, frac float64) {
+	seg, best := -1, math.Inf(1)
+	for i := 0; i+1 < len(r.train.Stops); i++ {
+		alat, alon := m.coord(r, i)
+		blat, blon := m.coord(r, i+1)
+		f := project(lat, lon, alat, alon, blat, blon)
+		plat, plon := alat+(blat-alat)*f, alon+(blon-alon)*f
+		if d := distanceM(lat, lon, plat, plon); d < best {
+			best, seg, frac = d, i, f
+		}
+	}
+	return seg, frac
+}
+
+// fixTime is when the vehicle reported its position: its own timestamp, else
+// the vehicle-positions copy's.
+func (m *merger) fixTime(r *run) time.Time {
+	if r.vp.GetTimestamp() == 0 && m.in.Vehicles != nil {
+		return m.in.Vehicles.AsOf
+	}
+	return time.Unix(int64(r.vp.GetTimestamp()), 0)
+}
+
+// stopTime is 511's time at stop i: its expected time, or for a stop 511 no
+// longer lists (passed), the timetable's departure moved by 511's delay at the
+// first stop it still predicts (the timetable's own when 511 gives no delay).
+// ok is false when 511 says nothing about the stop, or it is skipped.
+func (r *run) stopTime(i int) (time.Time, bool) {
+	s := r.stops[i]
+	switch {
+	case s.skipped:
+		return time.Time{}, false
+	case s.expected != nil:
+		return *s.expected, true
+	case s.passed:
+		if r.next >= 0 && r.stops[r.next].delay != nil {
+			return s.depart.Add(time.Duration(*r.stops[r.next].delay) * time.Minute), true
+		}
+		return s.depart, true
+	}
+	return time.Time{}, false
+}
+
+// contradicts reports whether 511's reported point disagrees with 511's own
+// stop updates at the moment of the fix: it lies on a segment before a stop
+// the train had left by then, or on or past a stop it had not yet reached,
+// and more than contradictRadiusM from that stop. Stop times count only past
+// departedGrace either side of the fix, so a train leaving or reaching a
+// station as it reports is never a contradiction. With no stop updates there
+// is nothing to contradict.
+func (m *merger) contradicts(r *run) bool {
+	if r.next < 0 || r.cancelled {
+		return false
+	}
+	p := r.vp.GetPosition()
+	lat, lon := float64(p.GetLatitude()), float64(p.GetLongitude())
+	seg, _ := m.nearestSegment(r, lat, lon)
+	fix := m.fixTime(r)
+	left, notYet := -1, -1
+	for i := range r.stops {
+		at, ok := r.stopTime(i)
+		if !ok {
+			continue
+		}
+		if at.Before(fix.Add(-departedGrace)) {
+			left = i
+		}
+		if notYet < 0 && at.After(fix.Add(departedGrace)) {
+			notYet = i
+		}
+	}
+	far := func(i int) bool {
+		slat, slon := m.coord(r, i)
+		return distanceM(lat, lon, slat, slon) > contradictRadiusM
+	}
+	return (left >= 0 && seg < left && far(left)) || (notYet >= 0 && seg >= notYet && far(notYet))
+}
+
+// estimate places a train from 511's stop times, as of the trip-updates copy
+// they came in (so it moves only when 511 reports again, like a fix): between
+// the last stop it had reached and the next, by the share of the time between
+// them gone. Before its first stop it is at that stop; after its last, at the
+// terminus. Nil when 511's stop times can't place it.
+func (m *merger) estimate(r *run) *VehiclePosition {
+	if m.in.Trips == nil {
+		return nil
+	}
+	at := m.in.Trips.AsOf
+	var timed []int
+	var times []time.Time
+	for i := range r.stops {
+		if t, ok := r.stopTime(i); ok {
+			timed, times = append(timed, i), append(times, t)
+		}
+	}
+	if len(timed) < 2 {
+		return nil
+	}
+	k := -1 // the last timed stop reached by `at`
+	for j, t := range times {
+		if !t.After(at) {
+			k = j
+		}
+	}
+	var a, b int
+	frac := 0.0
+	switch {
+	case k < 0:
+		a, b = 0, 1
+	case k == len(timed)-1:
+		a, b, frac = k-1, k, 1
+	default:
+		a, b = k, k+1
+		if span := times[b].Sub(times[a]); span > 0 {
+			frac = math.Min(1, float64(at.Sub(times[a]))/float64(span))
+		}
+	}
+	frac = math.Round(frac*1000) / 1000
+	alat, alon := m.coord(r, timed[a])
+	blat, blon := m.coord(r, timed[b])
+	return &VehiclePosition{
+		Train:      string(r.train.Number),
+		Service:    r.train.Service,
+		Direction:  r.train.Direction,
+		Lat:        math.Round((alat+(blat-alat)*frac)*1e6) / 1e6,
+		Lon:        math.Round((alon+(blon-alon)*frac)*1e6) / 1e6,
+		Between:    [2]string{r.train.Stops[timed[a]].StationID, r.train.Stops[timed[b]].StationID},
+		Fraction:   frac,
+		AsOf:       at.UTC(),
+		Provenance: m.live,
+		Estimated:  EstimatedFromStopTimes,
+	}
 }
 
 // project returns where (lat, lon) falls along a→b, clamped to [0, 1].

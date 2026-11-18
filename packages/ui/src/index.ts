@@ -75,7 +75,7 @@ export type { CompassProps } from "./components/Compass/Compass";
 export { ScaleBar, formatDistance } from "./components/ScaleBar/ScaleBar";
 export type { ScaleBarProps } from "./components/ScaleBar/ScaleBar";
 export { LineStrip, lineWhere, trainSentence } from "./components/LineStrip/LineStrip";
-export type { LineStripProps, LineStripStation, LineStripTrain, LineStripAlert, LineStripProvenance } from "./components/LineStrip/LineStrip";
+export type { LineStripProps, LineStripStation, LineStripTrain, LineStripAlert, LineStripProvenance, LineStripSource } from "./components/LineStrip/LineStrip";
 export { LineStripKey } from "./components/LineStrip/LineStripKey";
 export type { LineStripKeyProps } from "./components/LineStrip/LineStripKey";
 export { LINE_STRIP_HEIGHT } from "./components/LineStrip/height";

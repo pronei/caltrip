@@ -2,7 +2,11 @@ import { createSchedule } from "@caltrip/data";
 import { caltrainData } from "@caltrip/data/caltrain";
 import * as fx from "@caltrip/data/fixtures";
 import { describe, expect, it } from "vitest";
-import { boardAt, formatWhen, minutesUntil, timetableSlice, vehiclesAt } from "./timetable";
+import { lineStations, stripTrains } from "../lib/line";
+import { createCorridor } from "./corridor";
+import { describeTrain } from "./describe";
+import { mapStations } from "./server";
+import { boardAt, formatWhen, minutesUntil, timetableSlice, vehiclesAt, withLiveVehicles } from "./timetable";
 
 const slice = timetableSlice(caltrainData, fx.SERVICE_DATE, "17:57");
 const schedule = createSchedule(slice);
@@ -66,4 +70,27 @@ describe("the Station tier's board", () => {
 
 it("says when, in the line's time zone", () => {
   expect(formatWhen(fx.NOW)).toBe("Thursday, Oct 22, 5:57 PM");
+});
+
+// #122: the live service places a train from 511's stop times when 511's position contradicts them. The position
+// below is the service's estimate for 162 from its README; laid over the timetable at the scenario's 5:57 PM it is
+// only a shape to carry through, not a claim about that moment.
+describe("a position the live service estimated from 511's stop times", () => {
+  const est = { train: 162, service: "local" as const, direction: "sb" as const, lat: 37.61518, lon: -122.39923, between: ["san-bruno", "millbrae"] as [string, string], fraction: 0.5, asOf: "2026-11-18T04:43:30Z", provenance: "live" as const, estimated: "stop-times" as const };
+  const v162 = withLiveVehicles(now, [est], schedule).find((v) => v.train === 162)!;
+  const corridor = createCorridor(mapStations());
+
+  it("is drawn where the service put it, still marked estimated", () => {
+    expect(v162).toMatchObject({ between: ["san-bruno", "millbrae"], fraction: 0.5, provenance: "live", estimated: "stop-times", boarding: false });
+  });
+
+  it("is hollow on Now's line strip, which says so in words", () => {
+    expect(stripTrains(lineStations(corridor.stations), [v162])[0]).toMatchObject({ train: 162, provenance: "live", estimated: true });
+    expect(stripTrains(lineStations(corridor.stations), [{ ...v162, estimated: undefined }])[0].estimated).toBeUndefined();
+  });
+
+  it("says so in the map's list of trains", () => {
+    expect(describeTrain(corridor, v162)).toBe("Southbound Local 162, between San Bruno and Millbrae, estimated from 511's stop times");
+    expect(describeTrain(corridor, { ...v162, estimated: undefined })).toBe("Southbound Local 162, between San Bruno and Millbrae");
+  });
 });

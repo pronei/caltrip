@@ -47,6 +47,15 @@ describe("LineStrip", () => {
     expect(trainSentence({ ...trains[1], train: 822, serviceName: "South County" }, stations)).toMatch(/^South County 822 northbound/);
   });
 
+  it("says a position estimated from 511's stop times is one, and draws it hollow (#122)", () => {
+    const est: LineStripTrain = { ...trains[0], train: 162, service: "local", delayMinutes: undefined, estimated: true };
+    expect(trainSentence(est, stations)).toBe("Local 162 southbound, between Millbrae and San Mateo, estimated from 511's stop times.");
+    expect(trainSentence(est, stations, { estimated: "estimated from the recording's stop times" })).toMatch(/estimated from the recording's stop times\.$/);
+    render({ trains: [est] });
+    const mark = [...host.querySelectorAll("[class*='train']")].find((el) => /\b_?train/.test(el.className) && !el.className.includes("Chip"))!;
+    expect(mark.className).toMatch(/hollow/);
+  });
+
   it("hides the drawing and lists the trains and the stations as links", () => {
     render();
     const drawing = host.querySelector("[aria-hidden='true']")!;
