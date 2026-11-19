@@ -140,7 +140,7 @@ func TestHTTPFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 	remaining := -1
-	h := &HTTP{BaseURL: srv.URL, APIKey: "k3y", RateLimitRemaining: func(n int) { remaining = n }}
+	h := &HTTP{BaseURL: srv.URL, Keys: NewKeyPool([]string{"k3y"}, 60), RateLimitRemaining: func(n int) { remaining = n }}
 	b, err := h.Fetch(context.Background(), VehiclePositions)
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestHTTPErrorsDoNotLeakKey(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
-	h := &HTTP{BaseURL: srv.URL, APIKey: "s3cret-key"}
+	h := &HTTP{BaseURL: srv.URL, Keys: NewKeyPool([]string{"s3cret-key"}, 60)}
 	_, err := h.Fetch(context.Background(), TripUpdates)
 	if err == nil || !strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "s3cret") {
 		t.Errorf("429: %v", err)
