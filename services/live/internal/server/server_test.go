@@ -274,7 +274,7 @@ func TestPollWithHTTPSource(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	src := &feed.HTTP{BaseURL: upstream.URL, APIKey: "test"}
+	src := &feed.HTTP{BaseURL: upstream.URL, Keys: feed.NewKeyPool([]string{"test"}, 60)}
 	b := sse.NewBroker(16)
 	recordedAt := time.Unix(1792820784, 0)
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
@@ -291,6 +291,66 @@ func TestPollWithHTTPSource(t *testing.T) {
 	h := p.Health()
 	if h.Status != "ok" || h.RateLimitRemaining == nil || *h.RateLimitRemaining != 57 || h.Source != "511" {
 		t.Errorf("health = %+v", h)
+	}
+	if h.Keys != 1 || len(h.KeyBudget) != 1 || h.KeyBudget[0].Index != 0 || h.KeyBudget[0].UsedThisHour != 3 || h.KeyBudget[0].RemainingThisHour != 57 {
+		t.Errorf("key budget = %+v (keys %d)", h.KeyBudget, h.Keys)
+	}
+}
+
+// /healthz reports the key count and each key's masked hourly budget, and no
+// key value appears anywhere in the response.
+func TestHealthzReportsKeysWithoutLeakingThem(t *testing.T) {
+	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := "../../testdata/recorded/20261024T054624Z/"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := os.ReadFile(dir + strings.TrimPrefix(r.URL.Path, "/") + ".pb")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(b)
+	}))
+	defer upstream.Close()
+
+	keys := []string{"super-secret-alpha", "super-secret-bravo", "super-secret-charlie"}
+	src := &feed.HTTP{BaseURL: upstream.URL, Keys: feed.NewKeyPool(keys, 60)}
+	b := sse.NewBroker(16)
+	recordedAt := time.Unix(1792820784, 0)
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv := httptest.NewServer(Handler(p, b, s, nil))
+	t.Cleanup(srv.Close)
+	p.Poll(context.Background()) // one poll = one request per feed, spread over the keys
+
+	var raw json.RawMessage
+	getJSON(t, srv.URL+"/healthz", &raw)
+	for _, k := range keys {
+		if strings.Contains(string(raw), k) {
+			t.Fatalf("/healthz leaked a key value (%q):\n%s", k, raw)
+		}
+	}
+	var h Health
+	if err := json.Unmarshal(raw, &h); err != nil {
+		t.Fatal(err)
+	}
+	if h.Keys != len(keys) || len(h.KeyBudget) != len(keys) {
+		t.Fatalf("health keys = %d, budget lines %d, want %d", h.Keys, len(h.KeyBudget), len(keys))
+	}
+	total := 0
+	for i, kb := range h.KeyBudget {
+		if kb.Index != i {
+			t.Errorf("budget line %d has index %d", i, kb.Index)
+		}
+		if kb.UsedThisHour+kb.RemainingThisHour != 60 {
+			t.Errorf("key %d used %d + remaining %d != 60", i, kb.UsedThisHour, kb.RemainingThisHour)
+		}
+		total += kb.UsedThisHour
+	}
+	if total != len(feed.Kinds) { // one poll fetched each of the three feeds once
+		t.Errorf("used across keys = %d, want %d", total, len(feed.Kinds))
 	}
 }
 

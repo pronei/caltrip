@@ -379,6 +379,14 @@ type FeedHealth struct {
 	Rejected     int        `json:"rejected"`
 }
 
+// KeyHealth is one authorized 511 key's masked budget line. A key is named
+// only by its index in TRANSIT_511_API_KEYS; its value is never reported.
+type KeyHealth struct {
+	Index             int `json:"index"`
+	UsedThisHour      int `json:"usedThisHour"`
+	RemainingThisHour int `json:"remainingThisHour"`
+}
+
 type Health struct {
 	Status             string                `json:"status"` // ok | degraded
 	RequestsPerHour    float64               `json:"requestsPerHour"`
@@ -388,6 +396,10 @@ type Health struct {
 	Feeds              map[string]FeedHealth `json:"feeds"`
 	Clients            int                   `json:"clients"`
 	RateLimitRemaining *int                  `json:"rateLimitRemaining,omitempty"`
+	// Keys is the number of authorized keys; KeyBudget is each one's masked
+	// hourly usage. Absent in replay mode (no keys).
+	Keys      int         `json:"keys,omitempty"`
+	KeyBudget []KeyHealth `json:"keyBudget,omitempty"`
 }
 
 func (p *Poller) Health() Health {
@@ -401,6 +413,15 @@ func (p *Poller) Health() Health {
 	}
 	if n := int(p.rateLimit.Load()); n >= 0 {
 		h.RateLimitRemaining = &n
+	}
+	// The source reports per-key budget only when it polls through a key pool
+	// (the live HTTP source); a replay has no keys.
+	if ks, ok := p.source.(interface{ KeyStats() []feed.KeyStat }); ok {
+		stats := ks.KeyStats()
+		h.Keys = len(stats)
+		for _, s := range stats {
+			h.KeyBudget = append(h.KeyBudget, KeyHealth{Index: s.Index, UsedThisHour: s.Used, RemainingThisHour: s.Remaining})
+		}
 	}
 	for k, f := range p.feeds {
 		fh := FeedHealth{EverySeconds: p.every[k].Seconds(), Stale: true, LastError: f.lastErr, Polls: f.polls, Rejected: f.rejected}
