@@ -7,7 +7,7 @@
 import type { ProvenanceSource } from "@caltrip/ui";
 
 /** How often 511 reports a train's position, said one way everywhere. */
-export const REPORT_INTERVAL = "about every 5 minutes";
+export const REPORT_INTERVAL = "about every minute";
 
 /** What `positionsNote` needs of a position: the map's vehicles and the strip's trains both have it. */
 export type PositionSource = { provenance: string; estimated?: string | boolean };
