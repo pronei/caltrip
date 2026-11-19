@@ -35,13 +35,17 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 
 | variable | default | |
 | --- | --- | --- |
-| `TRANSIT_511_API_KEY` | — | absent → replay mode |
+| `TRANSIT_511_API_KEYS` | — | one or more **authorized** keys, comma/space/newline separated; polled in round-robin, each within its own 60/hr. Absent (and no single key) → replay mode |
+| `TRANSIT_511_API_KEY` | — | a single key; used only when `TRANSIT_511_API_KEYS` is unset |
+| `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped |
+| `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401, 403 or 429) on one key before it leaves the rotation until restart; `0` never retires a key |
+| `SENTRY_DSN` | — | when set, a retired key raises one Sentry event (the key's place in the list, never its value); without it the alert is an error log line only |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
-| `POLL_TRIP_UPDATES` | `90s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
-| `POLL_VEHICLE_POSITIONS` | `5m` (replay `15s`) | |
-| `POLL_SERVICE_ALERTS` | `10m` (replay `15s`) | |
+| `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
+| `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
+| `POLL_SERVICE_ALERTS` | `5m` (replay `15s`) | |
 | `POLL_INTERVAL` | — | sets all three at once; the per-feed variables still win |
-| `QUOTA_PER_HOUR` | `60` | if the three feeds' polls would cost more than this an hour, every interval is stretched by the same factor (and a warning logged); raise it when 511 grants more |
+| `QUOTA_PER_HOUR` | `N × PER_KEY_PER_HOUR` | caps the *total* across all keys; if the three feeds' polls would cost more an hour, every interval is stretched by the same factor (and a warning logged). With one key this is 60, as before |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
 | `REPLAY_DIR` | `testdata/evening` (Thursday commute), else `testdata/recorded` | |
@@ -51,7 +55,13 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | enables OTLP/HTTP traces and metrics; standard `OTEL_*` variables apply |
 | `LOG_FORMAT` | text | `json` in the container |
 
-**Quota.** 511 sends `RateLimit-Limit: 60` per key per hour. Each feed is polled on its own interval, by how fast it changes and how much riders lean on it: trip updates (the delays and expected times on every board) every 90 s, vehicle positions (the map) every 5 min, alerts every 10 min. That is 40 + 12 + 6 = 58 requests an hour, leaving two for a restart's first poll (`server.DefaultIntervals`, checked by `TestDefaultIntervalsFitTheQuota`). Exactly one instance runs, and keys are never rotated to get round the quota; the fix for fresher data is a higher quota from 511, then `QUOTA_PER_HOUR` and shorter intervals. `/healthz` shows each feed's interval and the hourly cost.
+**Quota and keys.** 511 sends `RateLimit-Limit: 60` per key per hour. The owner has additional **authorized** keys — 511 was told by email that the service uses them and agreed, and will flag if limits are breached — so the service polls through several keys at once (`TRANSIT_511_API_KEYS`) in plain **round-robin**: an incrementing index mod N, picking the next key that still has budget this hour. Each feed's polls therefore spread evenly across the keys, so each key's rate is total/N, and a per-key limiter (`PER_KEY_PER_HOUR`, default 60) is the hard backstop that never lets one key exceed its own limit (a key at its limit is skipped, and a feed with no key available keeps its last good copy, as under a 429).
+
+**Duplicate and failing keys.** A key listed more than once in `TRANSIT_511_API_KEYS` is used once (two entries would give it two hourly budgets); the start-up log says how many repeats were dropped, never which. When 511 refuses one key `KEY_RETIRE_AFTER` times in a row with 401, 403 or 429, that key is retired: it is skipped until the process restarts, an error is logged with its index, a Sentry event is raised if `SENTRY_DSN` is set, and `/healthz` shows it as `"retired": true` in `keyBudget`. A 200 clears the count; network errors and 5xx never count, since they say nothing about the key. The poll intervals are worked out once at start-up from the number of keys, so with a key retired the remaining keys reach their own hourly limit sooner and some polls are skipped (the feed keeps its last good copy and goes stale between them) until a restart with working keys. With every key retired nothing is sent.
+
+This is authorized multi-key use kept within each key's own limit, not rate-limit evasion: every request is identical across keys (same URL shape, same `Accept` header, **no per-key `User-Agent`** or other header change), so 511 can plainly correlate the keys; there is no randomization, jitter or bursting. The way to poll faster is more authorized keys, or a higher per-key limit from 511 — never disguised traffic.
+
+Each feed is polled on its own interval, by how fast it changes and how much riders lean on it: trip updates (the delays and expected times on every board) every 45 s, vehicle positions (the map) every 60 s, alerts every 5 min. That is 80 + 60 + 12 = 152 requests an hour (`server.DefaultIntervals`, checked by `TestDefaultIntervalsFitThePerKeyBudget`), which fits inside ~0.9 of the budget from three keys up (3 keys → 180/hr budget, ~51/hr per key). `QUOTA_PER_HOUR` (default N×`PER_KEY_PER_HOUR`) caps the total and stretches every interval by the same factor if the settings would cost more; with a single key that cap is 60, so the defaults widen back to a one-key rate. Exactly one instance runs. `/healthz` shows each feed's interval and hourly cost, the number of keys, and each key's used/remaining this hour (by index — never the key value).
 
 **Staleness is judged per feed.** A feed's copy is expected to be up to one interval old just before its next poll, so it is stale only once that poll is 90 s overdue (`merge.StaleAfter` past the interval), or its last poll was rejected, or it hasn't arrived. Trip updates polled every 90 s are therefore current up to 180 s old and never flagged between polls.
 
@@ -67,7 +77,7 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `GET /now/vehicles` | same as JSON |
 | `GET /sse/alerts` | `text/event-stream` of every current and planned alert on the line, unfiltered (the Alerts page, the header count) |
 | `GET /now/alerts` | same as JSON |
-| `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; `status: ok | degraded`. Always 200 while the process runs |
+| `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; the key count and each key's used/remaining this hour (by index, never the value); `status: ok | degraded`. Always 200 while the process runs |
 
 Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 

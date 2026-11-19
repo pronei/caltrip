@@ -31,10 +31,12 @@ type Source interface {
 	Fetch(ctx context.Context, k Kind) ([]byte, error)
 }
 
-// HTTP fetches from the 511 Open Data API.
+// HTTP fetches from the 511 Open Data API. It polls through a KeyPool of one or
+// more authorized keys in plain round-robin, each kept within its own hourly
+// limit; with a single key it behaves exactly as before.
 type HTTP struct {
 	BaseURL string // default https://api.511.org/transit
-	APIKey  string
+	Keys    *KeyPool
 	Agency  string // default CT
 	Client  *http.Client
 
@@ -43,6 +45,13 @@ type HTTP struct {
 }
 
 func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
+	// Round-robin to the next key with budget this hour. Everything else about
+	// the request is identical across keys: nothing here varies per key but the
+	// api_key value, so 511 can plainly correlate the keys.
+	key, err := h.Keys.Next()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", k, err)
+	}
 	base := h.BaseURL
 	if base == "" {
 		base = "https://api.511.org/transit"
@@ -51,7 +60,7 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 	if agency == "" {
 		agency = "CT"
 	}
-	q := url.Values{"api_key": {h.APIKey}, "agency": {agency}}
+	q := url.Values{"api_key": {key}, "agency": {agency}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+string(k)+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: build request", k)
@@ -71,6 +80,7 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", k, err)
 	}
 	defer resp.Body.Close()
+	h.Keys.Report(key, resp.StatusCode)
 	if n, err := strconv.Atoi(resp.Header.Get("RateLimit-Remaining")); err == nil && h.RateLimitRemaining != nil {
 		h.RateLimitRemaining(n)
 	}
@@ -84,6 +94,10 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 	}
 	return b, nil
 }
+
+// KeyStats exposes the pool's masked per-key hourly usage for /healthz. It
+// never returns key values.
+func (h *HTTP) KeyStats() []KeyStat { return h.Keys.Stats() }
 
 // Decode parses a GTFS-RT FeedMessage. Anything that is not one (an HTML or
 // JSON error body, a truncated read) fails here and the feed is rejected.
