@@ -1,6 +1,8 @@
 // Command live polls 511 GTFS-Realtime for Caltrain, joins it to the
 // published schedule and serves one resumable SSE stream per station or
-// trip. Without TRANSIT_511_API_KEY (or with LIVE_REPLAY=1) it replays the
+// trip. It polls through the authorized keys in TRANSIT_511_API_KEYS (or the
+// single TRANSIT_511_API_KEY) in round-robin, each within its own 60/hr limit.
+// Without any key (or with LIVE_REPLAY=1) it replays the
 // recordings in testdata/evening on a looping virtual clock.
 package main
 
@@ -49,11 +51,19 @@ func run(log *slog.Logger) error {
 		shutdownOtel(c)
 	}()
 
-	key := os.Getenv("TRANSIT_511_API_KEY")
-	replay := key == "" || os.Getenv("LIVE_REPLAY") == "1"
+	// Several authorized keys (TRANSIT_511_API_KEYS, round-robined, each within
+	// its own 60/hr) or the single TRANSIT_511_API_KEY. Values stay in env; only
+	// the count is ever logged.
+	keys := feed.ParseKeys(os.Getenv("TRANSIT_511_API_KEYS"))
+	if len(keys) == 0 {
+		if k := os.Getenv("TRANSIT_511_API_KEY"); k != "" {
+			keys = []string{k}
+		}
+	}
+	replay := len(keys) == 0 || os.Getenv("LIVE_REPLAY") == "1"
 	// Production (fly.toml) sets this: recorded polls are illustrative, so a missing key is an error there, not a replay.
 	if replay && os.Getenv("REQUIRE_511_KEY") == "1" {
-		return errors.New("REQUIRE_511_KEY=1 but TRANSIT_511_API_KEY is not set (or LIVE_REPLAY=1): refusing to serve a replay; set the key with fly secrets set")
+		return errors.New("REQUIRE_511_KEY=1 but no 511 key is set (TRANSIT_511_API_KEYS or TRANSIT_511_API_KEY), or LIVE_REPLAY=1: refusing to serve a replay; set the keys with fly secrets set")
 	}
 
 	schedPath, err := schedulePath()
@@ -82,10 +92,18 @@ func run(log *slog.Logger) error {
 		opts.Every = intervals(server.Same(15 * time.Second))
 		log.Info("replaying recorded feeds; values are labelled illustrative", "dir", dir, "frames", rp.Frames(), "virtualNow", rp.Now())
 	} else {
-		httpSource = &feed.HTTP{APIKey: key, BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
+		// Round-robin across the authorized keys, each capped at PER_KEY_PER_HOUR
+		// (default 60, 511's per-key limit). The effective budget is N×perKey, and
+		// QUOTA_PER_HOUR still caps the total (defaulting to that product), so the
+		// intervals never ask for more than the keys together may serve; the
+		// per-key limiter is the hard backstop under that.
+		perKey := envInt("PER_KEY_PER_HOUR", 60)
+		httpSource = &feed.HTTP{Keys: feed.NewKeyPool(keys, perKey), BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
 		opts.Source = httpSource
-		opts.Every = quotaSafe(log, intervals(server.DefaultIntervals()), envInt("QUOTA_PER_HOUR", 60))
-		log.Info("polling 511", "tripupdates", opts.Every[feed.TripUpdates].String(), "vehiclepositions", opts.Every[feed.VehiclePositions].String(),
+		quota := envInt("QUOTA_PER_HOUR", len(keys)*perKey)
+		opts.Every = quotaSafe(log, intervals(server.DefaultIntervals()), quota)
+		log.Info("polling 511", "keys", len(keys), "perKeyPerHour", perKey, "quotaPerHour", quota,
+			"tripupdates", opts.Every[feed.TripUpdates].String(), "vehiclepositions", opts.Every[feed.VehiclePositions].String(),
 			"servicealerts", opts.Every[feed.ServiceAlerts].String(), "requestsPerHour", int(math.Round(opts.Every.RequestsPerHour())))
 	}
 	p := server.NewPoller(opts)
