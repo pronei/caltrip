@@ -13,6 +13,15 @@ import (
 // as a 511 429 is handled today, until a key frees up at the top of its hour.
 var ErrAllKeysAtLimit = errors.New("all 511 keys at their hourly limit")
 
+// ErrNoUsableKeys is returned by KeyPool.Next when every key has been retired
+// for failing (see Report). Nothing is sent until the service is restarted
+// with working keys.
+var ErrNoUsableKeys = errors.New("every 511 key has been retired after repeated failures")
+
+// DefaultRetireAfter is how many requests in a row 511 must refuse on one key
+// (401, 403 or 429) before the pool stops using it.
+const DefaultRetireAfter = 10
+
 // ParseKeys splits a TRANSIT_511_API_KEYS value into keys. Keys may be
 // separated by commas, spaces, tabs or newlines; blank fields are ignored.
 func ParseKeys(s string) []string {
@@ -35,6 +44,15 @@ func ParseKeys(s string) []string {
 type KeyPool struct {
 	perHour int
 
+	// RetireAfter is how many refusals in a row (see Report) take a key out of
+	// rotation until the process restarts; 0 or less never retires a key.
+	RetireAfter int
+	// OnRetire, if set, is told once when a key is retired: its index in the
+	// configured list (never its value), the last HTTP status and the count.
+	OnRetire func(index, status, failures int)
+
+	duplicates int
+
 	mu   sync.Mutex
 	next int // round-robin cursor; the next key is next % len(keys)
 	keys []poolKey
@@ -42,27 +60,77 @@ type KeyPool struct {
 }
 
 type poolKey struct {
-	value string
-	used  []time.Time // request times within the last hour, oldest first
+	value    string
+	used     []time.Time // request times within the last hour, oldest first
+	failures int         // refusals in a row (401, 403, 429); a 200 clears it
+	retired  bool        // out of rotation until restart
 }
 
 // NewKeyPool builds a pool over keys. perHour is each key's hourly request
-// limit; 0 or less turns the per-key limiter off.
+// limit; 0 or less turns the per-key limiter off. A key listed more than once
+// is kept once (its first place in the list): two entries for one key would
+// each get a full hourly budget and send that key past its limit.
 func NewKeyPool(keys []string, perHour int) *KeyPool {
-	p := &KeyPool{perHour: perHour, now: time.Now}
+	p := &KeyPool{perHour: perHour, RetireAfter: DefaultRetireAfter, now: time.Now}
+	seen := make(map[string]bool, len(keys))
 	for _, k := range keys {
+		if seen[k] {
+			p.duplicates++
+			continue
+		}
+		seen[k] = true
 		p.keys = append(p.keys, poolKey{value: k})
 	}
 	return p
 }
 
-// Len is the number of keys in the pool.
+// Len is the number of distinct keys in the pool.
 func (p *KeyPool) Len() int { return len(p.keys) }
+
+// Duplicates is how many repeated entries NewKeyPool dropped.
+func (p *KeyPool) Duplicates() int { return p.duplicates }
+
+// Report records how 511 answered a request made with key. A 200 clears the
+// key's run of refusals. A 401, 403 or 429 is the key's own fault (not valid,
+// not allowed, or over its limit) and counts against it; after RetireAfter of
+// those in a row the key leaves the rotation until the process restarts, and
+// OnRetire is called once. Anything else (a network error, a 5xx) says nothing
+// about the key and is ignored.
+func (p *KeyPool) Report(key string, status int) {
+	p.mu.Lock()
+	var retire func()
+	for i := range p.keys {
+		k := &p.keys[i]
+		if k.value != key {
+			continue
+		}
+		switch status {
+		case 200:
+			k.failures = 0
+		case 401, 403, 429:
+			k.failures++
+			if p.RetireAfter > 0 && k.failures >= p.RetireAfter && !k.retired {
+				k.retired = true
+				if p.OnRetire != nil {
+					index, failures, f := i, k.failures, p.OnRetire
+					retire = func() { f(index, status, failures) }
+				}
+			}
+		}
+		break
+	}
+	p.mu.Unlock()
+	if retire != nil {
+		retire() // outside the lock: the callback may log or send an alert
+	}
+}
 
 // Next returns the next key with budget this hour in plain round-robin order
 // (an incrementing index mod N, no randomization or jitter) and records one
 // request against it. A key already at its hourly limit is skipped; when every
-// key is at its limit it returns ErrAllKeysAtLimit and records nothing.
+// key is at its limit it returns ErrAllKeysAtLimit and records nothing. A
+// retired key (see Report) is never returned; with every key retired it
+// returns ErrNoUsableKeys.
 func (p *KeyPool) Next() (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -70,14 +138,22 @@ func (p *KeyPool) Next() (string, error) {
 		return "", errors.New("no 511 keys configured")
 	}
 	now := p.now()
+	usable := 0
 	for i := 0; i < len(p.keys); i++ {
 		k := &p.keys[p.next%len(p.keys)]
 		p.next++
+		if k.retired {
+			continue
+		}
+		usable++
 		k.prune(now)
 		if p.perHour <= 0 || len(k.used) < p.perHour {
 			k.used = append(k.used, now)
 			return k.value, nil
 		}
+	}
+	if usable == 0 {
+		return "", ErrNoUsableKeys
 	}
 	return "", ErrAllKeysAtLimit
 }
@@ -101,6 +177,8 @@ type KeyStat struct {
 	Index     int
 	Used      int // requests made in the last hour
 	Remaining int // requests left this hour (0 when the per-key limiter is off)
+	Failures  int // refusals in a row (401, 403, 429)
+	Retired   bool
 }
 
 // Stats reports each key's masked hourly usage. It never exposes key values.
@@ -118,7 +196,10 @@ func (p *KeyPool) Stats() []KeyStat {
 				rem = 0
 			}
 		}
-		out[i] = KeyStat{Index: i, Used: used, Remaining: rem}
+		if p.keys[i].retired {
+			rem = 0
+		}
+		out[i] = KeyStat{Index: i, Used: used, Remaining: rem, Failures: p.keys[i].failures, Retired: p.keys[i].retired}
 	}
 	return out
 }

@@ -385,6 +385,10 @@ type KeyHealth struct {
 	Index             int `json:"index"`
 	UsedThisHour      int `json:"usedThisHour"`
 	RemainingThisHour int `json:"remainingThisHour"`
+	// FailuresInARow counts 511's refusals of this key (401, 403, 429); Retired
+	// is set once that passes the threshold and the key is out of rotation.
+	FailuresInARow int  `json:"failuresInARow,omitempty"`
+	Retired        bool `json:"retired,omitempty"`
 }
 
 type Health struct {
@@ -420,7 +424,7 @@ func (p *Poller) Health() Health {
 		stats := ks.KeyStats()
 		h.Keys = len(stats)
 		for _, s := range stats {
-			h.KeyBudget = append(h.KeyBudget, KeyHealth{Index: s.Index, UsedThisHour: s.Used, RemainingThisHour: s.Remaining})
+			h.KeyBudget = append(h.KeyBudget, KeyHealth{Index: s.Index, UsedThisHour: s.Used, RemainingThisHour: s.Remaining, FailuresInARow: s.Failures, Retired: s.Retired})
 		}
 	}
 	for k, f := range p.feeds {

@@ -8,6 +8,7 @@
 # The 511 keys are a Fly secret, set by the owner and never in this file. Several authorized keys, polled in
 # round-robin (each kept within its own 60/hr):  fly secrets set TRANSIT_511_API_KEYS="key1,key2,key3"
 # (a single TRANSIT_511_API_KEY still works). Keys are never printed, logged or put in /healthz.
+# Optional: fly secrets set SENTRY_DSN=…  raises an alert when 511 keeps refusing a key and it is retired.
 app = "caltrip-live"
 primary_region = "sjc"
 

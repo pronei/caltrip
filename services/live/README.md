@@ -38,6 +38,8 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `TRANSIT_511_API_KEYS` | — | one or more **authorized** keys, comma/space/newline separated; polled in round-robin, each within its own 60/hr. Absent (and no single key) → replay mode |
 | `TRANSIT_511_API_KEY` | — | a single key; used only when `TRANSIT_511_API_KEYS` is unset |
 | `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped |
+| `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401, 403 or 429) on one key before it leaves the rotation until restart; `0` never retires a key |
+| `SENTRY_DSN` | — | when set, a retired key raises one Sentry event (the key's place in the list, never its value); without it the alert is an error log line only |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
 | `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
@@ -54,6 +56,8 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `LOG_FORMAT` | text | `json` in the container |
 
 **Quota and keys.** 511 sends `RateLimit-Limit: 60` per key per hour. The owner has additional **authorized** keys — 511 was told by email that the service uses them and agreed, and will flag if limits are breached — so the service polls through several keys at once (`TRANSIT_511_API_KEYS`) in plain **round-robin**: an incrementing index mod N, picking the next key that still has budget this hour. Each feed's polls therefore spread evenly across the keys, so each key's rate is total/N, and a per-key limiter (`PER_KEY_PER_HOUR`, default 60) is the hard backstop that never lets one key exceed its own limit (a key at its limit is skipped, and a feed with no key available keeps its last good copy, as under a 429).
+
+**Duplicate and failing keys.** A key listed more than once in `TRANSIT_511_API_KEYS` is used once (two entries would give it two hourly budgets); the start-up log says how many repeats were dropped, never which. When 511 refuses one key `KEY_RETIRE_AFTER` times in a row with 401, 403 or 429, that key is retired: it is skipped until the process restarts, an error is logged with its index, a Sentry event is raised if `SENTRY_DSN` is set, and `/healthz` shows it as `"retired": true` in `keyBudget`. A 200 clears the count; network errors and 5xx never count, since they say nothing about the key. The poll intervals are worked out once at start-up from the number of keys, so with a key retired the remaining keys reach their own hourly limit sooner and some polls are skipped (the feed keeps its last good copy and goes stale between them) until a restart with working keys. With every key retired nothing is sent.
 
 This is authorized multi-key use kept within each key's own limit, not rate-limit evasion: every request is identical across keys (same URL shape, same `Accept` header, **no per-key `User-Agent`** or other header change), so 511 can plainly correlate the keys; there is no randomization, jitter or bursting. The way to poll faster is more authorized keys, or a higher per-key limit from 511 — never disguised traffic.
 

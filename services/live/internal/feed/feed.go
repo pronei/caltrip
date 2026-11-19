@@ -80,6 +80,7 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", k, err)
 	}
 	defer resp.Body.Close()
+	h.Keys.Report(key, resp.StatusCode)
 	if n, err := strconv.Atoi(resp.Header.Get("RateLimit-Remaining")); err == nil && h.RateLimitRemaining != nil {
 		h.RateLimitRemaining(n)
 	}

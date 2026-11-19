@@ -45,6 +45,8 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	flushAlerts := setupAlerts(log, version())
+	defer flushAlerts()
 	defer func() {
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -98,11 +100,25 @@ func run(log *slog.Logger) error {
 		// intervals never ask for more than the keys together may serve; the
 		// per-key limiter is the hard backstop under that.
 		perKey := envInt("PER_KEY_PER_HOUR", 60)
-		httpSource = &feed.HTTP{Keys: feed.NewKeyPool(keys, perKey), BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
+		pool := feed.NewKeyPool(keys, perKey)
+		if d := pool.Duplicates(); d > 0 {
+			// A repeated key would get two hourly budgets; the pool keeps it once.
+			log.Warn("TRANSIT_511_API_KEYS lists a key more than once; duplicates ignored", "duplicates", d, "keys", pool.Len())
+		}
+		// A key 511 refuses KEY_RETIRE_AFTER times in a row (401, 403 or 429) leaves
+		// the rotation until the next restart. It is named by its place in the
+		// list, never by its value.
+		pool.RetireAfter = envInt("KEY_RETIRE_AFTER", feed.DefaultRetireAfter)
+		pool.OnRetire = func(index, status, failures int) {
+			log.Error("511 key retired after repeated refusals; it stays out of rotation until restart",
+				"keyIndex", index, "httpStatus", status, "failuresInARow", failures, "keysConfigured", pool.Len())
+			alertKeyRetired(index, status, failures, pool.Len())
+		}
+		httpSource = &feed.HTTP{Keys: pool, BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
 		opts.Source = httpSource
-		quota := envInt("QUOTA_PER_HOUR", len(keys)*perKey)
+		quota := envInt("QUOTA_PER_HOUR", pool.Len()*perKey)
 		opts.Every = quotaSafe(log, intervals(server.DefaultIntervals()), quota)
-		log.Info("polling 511", "keys", len(keys), "perKeyPerHour", perKey, "quotaPerHour", quota,
+		log.Info("polling 511", "keys", pool.Len(), "perKeyPerHour", perKey, "quotaPerHour", quota,
 			"tripupdates", opts.Every[feed.TripUpdates].String(), "vehiclepositions", opts.Every[feed.VehiclePositions].String(),
 			"servicealerts", opts.Every[feed.ServiceAlerts].String(), "requestsPerHour", int(math.Round(opts.Every.RequestsPerHour())))
 	}

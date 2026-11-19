@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -186,5 +187,118 @@ func TestStatsNeverExposesKeyValues(t *testing.T) {
 		if st.Field(i).Type.Kind() == reflect.String {
 			t.Errorf("KeyStat.%s is a string; a masked stat must not carry key text", st.Field(i).Name)
 		}
+	}
+}
+
+// A key listed twice is one key: it must not get two hourly budgets.
+func TestKeyPoolDropsDuplicateKeys(t *testing.T) {
+	p := NewKeyPool([]string{"k1", "k2", "k1", "k3", "k2"}, 2)
+	if p.Len() != 3 || p.Duplicates() != 2 {
+		t.Fatalf("Len=%d Duplicates=%d, want 3 and 2", p.Len(), p.Duplicates())
+	}
+	var got []string
+	for i := 0; i < 6; i++ {
+		k, err := p.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, k)
+	}
+	if want := []string{"k1", "k2", "k3", "k1", "k2", "k3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+	if _, err := p.Next(); !errors.Is(err, ErrAllKeysAtLimit) {
+		t.Errorf("a 7th request got through: three keys at 2 an hour allow 6 (err %v)", err)
+	}
+}
+
+// Ten refusals in a row retire a key: it leaves the rotation, the callback
+// hears once with the key's index (not its value), and the others carry on.
+func TestKeyPoolRetiresAKeyAfterRepeatedRefusals(t *testing.T) {
+	p := NewKeyPool([]string{"k1", "k2", "k3"}, 0)
+	type call struct{ index, status, failures int }
+	var calls []call
+	p.OnRetire = func(i, s, f int) { calls = append(calls, call{i, s, f}) }
+
+	for i := 0; i < DefaultRetireAfter-1; i++ {
+		p.Report("k2", 401)
+	}
+	if len(calls) != 0 || p.Stats()[1].Retired {
+		t.Fatalf("retired after %d refusals, before the threshold", DefaultRetireAfter-1)
+	}
+	p.Report("k2", 401)
+	p.Report("k2", 401) // already retired: no second alert
+	if len(calls) != 1 || calls[0] != (call{1, 401, DefaultRetireAfter}) {
+		t.Fatalf("OnRetire calls = %+v, want one for index 1, status 401, %d failures", calls, DefaultRetireAfter)
+	}
+	for i := 0; i < 6; i++ {
+		if k, err := p.Next(); err != nil || k == "k2" {
+			t.Fatalf("Next = %q, %v: a retired key was handed out", k, err)
+		}
+	}
+	st := p.Stats()[1]
+	if !st.Retired || st.Remaining != 0 {
+		t.Errorf("stats for the retired key = %+v", st)
+	}
+}
+
+// A success between refusals starts the count again, and errors that are not
+// the key's fault (a 5xx, a network error reported as 0) never count.
+func TestKeyPoolOnlyCountsRefusalsInARow(t *testing.T) {
+	p := NewKeyPool([]string{"k1"}, 0)
+	for i := 0; i < DefaultRetireAfter*3; i++ {
+		p.Report("k1", 429)
+		if i%5 == 4 {
+			p.Report("k1", 200)
+		}
+		p.Report("k1", 503)
+		p.Report("k1", 0)
+	}
+	if st := p.Stats()[0]; st.Retired {
+		t.Errorf("retired without %d refusals in a row: %+v", DefaultRetireAfter, st)
+	}
+}
+
+// With every key retired nothing is sent, and the error says why.
+func TestKeyPoolAllRetired(t *testing.T) {
+	p := NewKeyPool([]string{"k1", "k2"}, 60)
+	p.RetireAfter = 2
+	for _, k := range []string{"k1", "k1", "k2", "k2"} {
+		p.Report(k, 403)
+	}
+	if _, err := p.Next(); !errors.Is(err, ErrNoUsableKeys) {
+		t.Errorf("err = %v, want ErrNoUsableKeys", err)
+	}
+}
+
+// Fetch tells the pool how 511 answered, so a key 511 keeps refusing is retired
+// and the feed carries on with the others.
+func TestFetchRetiresARefusedKey(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.URL.Query().Get("api_key") == "bad" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	pool := NewKeyPool([]string{"good", "bad"}, 0)
+	pool.RetireAfter = 3
+	retired := -1
+	pool.OnRetire = func(i, _, _ int) { retired = i }
+	h := &HTTP{BaseURL: srv.URL, Keys: pool}
+	fails := 0
+	for i := 0; i < 20; i++ {
+		if _, err := h.Fetch(context.Background(), TripUpdates); err != nil {
+			fails++
+			if strings.Contains(err.Error(), "bad") {
+				t.Fatalf("the error names the key: %v", err)
+			}
+		}
+	}
+	if retired != 1 || fails != 3 {
+		t.Errorf("retired index %d after %d failed fetches, want index 1 after 3", retired, fails)
 	}
 }
