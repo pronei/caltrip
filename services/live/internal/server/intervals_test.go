@@ -16,14 +16,34 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/sse"
 )
 
-// The defaults fit 511's 60 requests an hour per key, with room for a restart.
-func TestDefaultIntervalsFitTheQuota(t *testing.T) {
+// The defaults spend the budget of several authorized keys: each feed's polls
+// spread evenly across the N keys, so each key's rate is total/N. With the
+// default PER_KEY_PER_HOUR=60, N keys give N×60; the defaults fit ~0.9 of that
+// from N=3 up and keep every key comfortably under its own 60/hr.
+func TestDefaultIntervalsFitThePerKeyBudget(t *testing.T) {
 	iv := DefaultIntervals()
-	if got := iv.RequestsPerHour(); got > 60 || got != 58 {
-		t.Errorf("default intervals cost %v requests an hour, want 58 (at most 60)", got)
+	// 80 (45 s) + 60 (60 s) + 12 (5 min) = 152 an hour.
+	if got := iv.RequestsPerHour(); got != 152 {
+		t.Errorf("default intervals cost %v requests an hour, want 152", got)
 	}
-	if fitted, widened := iv.FitQuota(60); widened || fitted[feed.TripUpdates] != 90*time.Second {
-		t.Errorf("defaults widened under a 60 quota: %v", fitted)
+	const perKey = 60
+	for _, n := range []int{3, 4, 5} {
+		budget := float64(n * perKey)
+		if total := iv.RequestsPerHour(); total > 0.9*budget {
+			t.Errorf("with %d keys, %v requests an hour exceeds 0.9×budget (%v)", n, total, 0.9*budget)
+		}
+		if perKeyRate := iv.RequestsPerHour() / float64(n); perKeyRate >= perKey {
+			t.Errorf("with %d keys, each key does %.1f an hour, not under %d", n, perKeyRate, perKey)
+		}
+	}
+	// A single key: QUOTA_PER_HOUR defaults to 60, and FitQuota stretches the
+	// aggressive defaults back down to fit one key's limit, as before.
+	if fitted, widened := iv.FitQuota(perKey); !widened || fitted.RequestsPerHour() > perKey {
+		t.Errorf("one key: fitted %v costs %v an hour, want ≤ %d", fitted, fitted.RequestsPerHour(), perKey)
+	}
+	// Positions ~60 s, trip updates ~45 s, and trip updates most often, alerts least.
+	if iv[feed.VehiclePositions] != 60*time.Second || iv[feed.TripUpdates] != 45*time.Second {
+		t.Errorf("want positions 60s and trip updates 45s: %v", iv)
 	}
 	if iv[feed.TripUpdates] >= iv[feed.VehiclePositions] || iv[feed.VehiclePositions] >= iv[feed.ServiceAlerts] {
 		t.Errorf("trip updates should be polled most often, alerts least: %v", iv)

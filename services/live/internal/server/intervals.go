@@ -13,13 +13,22 @@ import (
 // read) most often, alerts least.
 type Intervals map[feed.Kind]time.Duration
 
-// DefaultIntervals: trip updates every 90 s, vehicle positions every 5 min,
-// alerts every 10 min. 40 + 12 + 6 = 58 requests an hour.
+// DefaultIntervals: trip updates every 45 s, vehicle positions every 60 s,
+// alerts every 5 min. That is 80 + 60 + 12 = 152 requests an hour.
+//
+// These spend the budget of several authorized keys. The poller spreads each
+// feed's polls evenly across the N keys in round-robin, so each key's rate is
+// total/N. With the default PER_KEY_PER_HOUR=60, N keys give a budget of N×60;
+// 152/hr fits inside ~0.9 of that from N=3 up (3 keys: 180 budget, 162 is 0.9
+// of it, each key does ~51/hr — comfortably under 60). With a single key
+// QUOTA_PER_HOUR defaults to 60, so FitQuota stretches these back down to fit
+// one key's limit, as before. The per-key limiter is the hard backstop either
+// way.
 func DefaultIntervals() Intervals {
 	return Intervals{
-		feed.TripUpdates:      90 * time.Second,
-		feed.VehiclePositions: 5 * time.Minute,
-		feed.ServiceAlerts:    10 * time.Minute,
+		feed.TripUpdates:      45 * time.Second,
+		feed.VehiclePositions: 60 * time.Second,
+		feed.ServiceAlerts:    5 * time.Minute,
 	}
 }
 
