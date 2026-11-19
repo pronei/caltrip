@@ -2,10 +2,12 @@
 #
 # Deployed by .github/workflows/deploy-live.yml from the repo root, so the build context has the schedule:
 #   flyctl deploy --config services/live/fly.toml --remote-only --ha=false
-# --ha=false matters: by default a first deploy makes two Machines, and two pollers would break 511's
-# 60 requests an hour. Never scale this app past one Machine (`fly scale count 1`).
+# --ha=false matters: by default a first deploy makes two Machines, and two pollers would each poll the
+# full key rotation, doubling every key's hourly use. Never scale this app past one Machine (`fly scale count 1`).
 #
-# The 511 key is a Fly secret, set by the owner and never in this file:  fly secrets set TRANSIT_511_API_KEY=…
+# The 511 keys are a Fly secret, set by the owner and never in this file. Several authorized keys, polled in
+# round-robin (each kept within its own 60/hr):  fly secrets set TRANSIT_511_API_KEYS="key1,key2,key3"
+# (a single TRANSIT_511_API_KEY still works). Keys are never printed, logged or put in /healthz.
 app = "caltrip-live"
 primary_region = "sjc"
 
@@ -18,7 +20,8 @@ primary_region = "sjc"
   ALLOWED_ORIGINS = "https://caltrip.pages.dev,https://*.caltrip.pages.dev"
   # Exit rather than replay when the key is missing: production never serves recorded (illustrative) data.
   REQUIRE_511_KEY = "1"
-  QUOTA_PER_HOUR = "60"
+  # QUOTA_PER_HOUR is intentionally unset so it defaults to N × PER_KEY_PER_HOUR (the authorized keys' combined
+  # budget); pinning it would cap the total and negate the extra keys. PER_KEY_PER_HOUR defaults to 511's 60/key.
   LOG_FORMAT = "json"
 
 [http_service]
