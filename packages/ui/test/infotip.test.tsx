@@ -34,6 +34,8 @@ afterEach(() => {
 
 const button = () => host.querySelector<HTMLButtonElement>("button[aria-controls]")!;
 const panel = () => document.getElementById(button().getAttribute("aria-controls")!)!;
+/** A real mouse click: `detail` is the click count (Enter and Space click with 0). */
+const mouseClick = () => act(() => { button().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
 const key = (k: string) => act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); });
 
 describe("InfoTip", () => {
@@ -89,11 +91,34 @@ describe("InfoTip", () => {
     const wrap = button().parentElement!;
     act(() => { wrap.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); wrap.dispatchEvent(new PointerEvent("pointerenter")); });
     act(() => { vi.advanceTimersByTime(400); });
-    act(() => button().click());
+    mouseClick();
     expect(button().getAttribute("aria-expanded")).toBe("true");
     act(() => { wrap.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); wrap.dispatchEvent(new PointerEvent("pointerleave")); });
     act(() => { vi.advanceTimersByTime(500); });
     expect(panel().hidden).toBe(false);
+  });
+
+  it("closes a hover-opened panel on Escape while focus is elsewhere (WCAG 1.4.13)", () => {
+    vi.useFakeTimers();
+    const wrap = button().parentElement!;
+    act(() => { wrap.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); wrap.dispatchEvent(new PointerEvent("pointerenter")); });
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(document.body);
+    key("Escape");
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    expect(panel().hidden).toBe(true);
+  });
+
+  it("after keyboard focus opens it, the first Enter closes it and the next opens it again", () => {
+    vi.useFakeTimers();
+    act(() => button().focus());
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    act(() => button().click()); // Enter on a button: a click with detail 0
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    act(() => button().click());
+    expect(button().getAttribute("aria-expanded")).toBe("true");
   });
 
   it("never opens on hover or focus without a fine pointer (phones)", () => {
