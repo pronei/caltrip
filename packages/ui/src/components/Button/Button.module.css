@@ -8,7 +8,9 @@
 .root:active { transform: translateY(1px); }
 .root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .md { height: 48px; }
-.sm { height: 40px; font-size: 15px; font-weight: 700; }
+.sm { position: relative; height: 40px; font-size: 15px; font-weight: 700; }
+/* 40px to see, 44px to hit: the target token reaches 2px past each edge. */
+.sm::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ct-target); transform: translateY(-50%); }
 .primary { background: var(--ct-signal); color: var(--ct-on-signal); }
 .primary:hover { filter: brightness(.94); }
 .secondary { background: var(--ct-surface); color: var(--ct-ink); border-color: var(--ct-border); }

@@ -4,7 +4,7 @@ import s from "./Button.module.css";
 type Common = {
   /** primary = Caltrain red, the one action that matters on a screen; secondary = outlined; ghost = text on canvas. */
   variant?: "primary" | "secondary" | "ghost";
-  /** Height 48 (default) or 40. Never below the 44px target when it stands alone. */
+  /** Height 48 (default) or 40. A 40px button still takes a 44px hit area (the `target` token). */
   size?: "md" | "sm";
   /** Leading or trailing icon, 20px stroke SVG. */
   icon?: ReactNode;
