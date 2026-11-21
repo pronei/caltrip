@@ -77,7 +77,7 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           flyctl deploy . --config services/live/fly.toml --dockerfile services/live/Dockerfile --app "$FLY_APP" \
-            --remote-only --ha=false --wait-timeout 5m0s
+            --remote-only --ha=false --wait-timeout 5m0s --env "SENTRY_RELEASE=$GITHUB_SHA"
 
       - name: Exactly one Machine
         if: steps.gate.outputs.fly == 'true' && steps.gate.outputs.deploy == 'true'

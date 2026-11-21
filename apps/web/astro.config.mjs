@@ -16,6 +16,9 @@ export default defineConfig({
     css: { modules: { localsConvention: "camelCase" } },
     // Preact, its hooks, compat and the JSX runtime in one chunk, cached once across pages and counted as framework.
     build: {
+      // Hidden source maps (no sourceMappingURL comment) only when the deploy uploads them to Sentry; the workflow
+      // deletes the .map files before Pages sees them, so riders never download them.
+      sourcemap: process.env.SENTRY_SOURCEMAPS === "1" ? "hidden" : false,
       rolldownOptions: {
         output: { codeSplitting: { groups: [{ name: "preact", test: /[\\/]node_modules[\\/](\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?preact[\\/]/ }] } },
       },

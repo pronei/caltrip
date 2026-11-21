@@ -46,7 +46,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	flushAlerts := setupAlerts(log, version())
+	log, flushAlerts := setupAlerts(log, env("SENTRY_RELEASE", version()))
 	defer flushAlerts()
 	defer func() {
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -147,7 +147,7 @@ func run(log *slog.Logger) error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           server.Handler(p, broker, sched, origins),
+		Handler:           withSentry(server.Handler(p, broker, sched, origins)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		// No WriteTimeout: SSE responses stay open. Streams end when ctx does.

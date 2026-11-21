@@ -8,7 +8,8 @@
 # The 511 keys are a Fly secret, set by the owner and never in this file. Several authorized keys, polled in
 # round-robin (each kept within its own 60/hr):  fly secrets set TRANSIT_511_API_KEYS="key1,key2,key3"
 # (a single TRANSIT_511_API_KEY still works). Keys are never printed, logged or put in /healthz.
-# Optional: fly secrets set SENTRY_DSN=…  raises an alert when 511 keeps refusing a key and it is retired.
+# Optional: fly secrets set SENTRY_DSN=…  (project caltrip-live) sends errors, panics, traces and Warn/Error logs to
+# Sentry, including an alert when 511 keeps refusing a key and it is retired.
 app = "caltrip-live"
 primary_region = "sjc"
 
@@ -24,6 +25,8 @@ primary_region = "sjc"
   # QUOTA_PER_HOUR is intentionally unset so it defaults to N × PER_KEY_PER_HOUR (the authorized keys' combined
   # budget); pinning it would cap the total and negate the extra keys. PER_KEY_PER_HOUR defaults to 511's 60/key.
   LOG_FORMAT = "json"
+  # Sentry (only with the SENTRY_DSN secret): one trace in ten; SSE streams and /healthz are never traced.
+  SENTRY_ENVIRONMENT = "production"
 
 [http_service]
   internal_port = 8080

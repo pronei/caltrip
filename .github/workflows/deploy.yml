@@ -36,6 +36,7 @@ jobs:
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          HAS_SENTRY: ${{ secrets.SENTRY_AUTH_TOKEN != '' && vars.PUBLIC_SENTRY_DSN != '' }}
         run: |
           if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
             echo "::notice title=Deploy skipped::Pull request from a fork ($HEAD_REPO); building only."
@@ -45,6 +46,10 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Source maps go to Sentry only for a build that deploys and reports there.
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$HAS_SENTRY" = "true" ]; then
+            echo "sentry=true" >> "$GITHUB_OUTPUT"
           fi
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             echo "environment=preview" >> "$GITHUB_OUTPUT"
@@ -103,9 +108,31 @@ jobs:
           PMTILES_URL: ${{ steps.pages-env.outputs.pmtiles_url }}
           # services/live on Fly.io (repository variable, not a secret). Unset: no live layer, schedule only.
           PUBLIC_LIVE_URL: ${{ vars.PUBLIC_LIVE_URL }}
+          # Sentry project caltrip-frontend (repository variable, not a secret: the DSN is in every page). Unset: no
+          # error monitoring. Previews report as "preview", main as "production"; the release is the commit.
+          PUBLIC_SENTRY_DSN: ${{ vars.PUBLIC_SENTRY_DSN }}
+          PUBLIC_SENTRY_ENVIRONMENT: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+          PUBLIC_SENTRY_RELEASE: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Hidden source maps (astro.config.mjs), only when the next step uploads them.
+          SENTRY_SOURCEMAPS: ${{ steps.gate.outputs.sentry == 'true' && '1' || '' }}
         run: |
           pnpm --filter @caltrip/ui tokens
           pnpm --filter @caltrip/web build
+
+      # Readable production stack traces: injects a debug ID into each script and uploads it with its map to the
+      # caltrip-frontend project. Needs the repository secret SENTRY_AUTH_TOKEN (an organization token); skipped without it.
+      - name: Upload source maps to Sentry
+        if: steps.gate.outputs.sentry == 'true'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_PROJECT: ucsc-7id/caltrip-frontend
+          SENTRY_CLI_VERSION: 0.50.0
+          RELEASE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: npx --yes "sentry@$SENTRY_CLI_VERSION" sourcemap upload apps/web/dist/_astro --url-prefix '~/_astro/' --release "$RELEASE"
+
+      # Maps are for Sentry only; Pages never serves them.
+      - name: Remove source maps
+        run: find apps/web/dist -name '*.map' -delete
 
       - name: List what wrangler uploads
         run: |

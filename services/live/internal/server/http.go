@@ -113,7 +113,7 @@ func cors(next http.Handler, origins []string) http.Handler {
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Last-Event-ID, Cache-Control")
+			w.Header().Set("Access-Control-Allow-Headers", "Last-Event-ID, Cache-Control, sentry-trace, baggage")
 			w.Header().Set("Access-Control-Max-Age", "86400")
 			w.WriteHeader(http.StatusNoContent)
 			return

@@ -53,6 +53,14 @@ What the owner sets up, once:
 4. **Merge to `main`.** The first deploy creates the Machine (`--ha=false`, so one). Check `https://caltrip-live.fly.dev/healthz`: `"source": "511"` and each feed's `ageSeconds`.
 5. **Point the web app at it:** add the repository **variable** (not a secret) **`PUBLIC_LIVE_URL`** = `https://caltrip-live.fly.dev`, then re-run the latest `deploy` workflow on `main`. The web build bakes the URL into the pages. Until it is set, every page shows the published schedule only, labelled as such.
 
+### Error monitoring (Sentry)
+
+Sentry org `ucsc-7id` has two projects: `caltrip-frontend` (the browser) and `caltrip-live` (the Go service). Both are off until their DSN is set, so dev builds and forks send nothing.
+
+- **Web:** the repository **variable** (not a secret) **`PUBLIC_SENTRY_DSN`** = the DSN of `caltrip-frontend` (sentry.io › Settings › Projects › caltrip-frontend › Client Keys). The DSN ends up in every page anyway. `components/Sentry.astro` queues errors from first paint and loads the SDK (`lib/sentry.ts`) with `import()` once the page is idle, so it stays outside the 70 KB budget. Traces: every one on previews, one in ten in production. No Session Replay.
+- **Readable production stack traces:** the repository **secret** **`SENTRY_AUTH_TOKEN`**, an organization token (sentry.io › Settings › Developer Settings › Organization Tokens, which carry the `org:ci` scope). With it and the DSN variable set, `deploy.yml` builds hidden source maps (`SENTRY_SOURCEMAPS=1`, `astro.config.mjs`), uploads them to `caltrip-frontend` with the Sentry CLI, and deletes them before the Pages upload. Without it the build has no maps and production frames stay minified.
+- **Live service:** `fly secrets set SENTRY_DSN=… --app caltrip-live --stage` with the DSN of `caltrip-live`. It applies on the next deploy.
+
 `ALLOWED_ORIGINS` in `fly.toml` lets `https://caltrip.pages.dev` and every preview (`https://*.caltrip.pages.dev`) read the streams; add a custom domain there if the site gets one. Steps 1 to 3 were done on 2026-11-12/13.
 
 ## Design system

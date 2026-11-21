@@ -8,4 +8,10 @@ interface ImportMetaEnv {
   readonly PUBLIC_SCENARIO?: string;
   /** Cloudflare Web Analytics site token; set for production builds only. Empty means no RUM beacon (Rum.astro). */
   readonly PUBLIC_CF_BEACON_TOKEN?: string;
+  /** Sentry DSN of the caltrip-frontend project. Empty means no error monitoring (components/Sentry.astro). */
+  readonly PUBLIC_SENTRY_DSN?: string;
+  /** "production" or "preview" from the deploy workflow; unset is "development" in dev, "production" in a build. */
+  readonly PUBLIC_SENTRY_ENVIRONMENT?: string;
+  /** The commit, so issues name the deploy that introduced them. */
+  readonly PUBLIC_SENTRY_RELEASE?: string;
 }
