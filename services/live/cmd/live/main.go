@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net"
@@ -99,7 +100,10 @@ func run(log *slog.Logger) error {
 		// QUOTA_PER_HOUR still caps the total (defaulting to that product), so the
 		// intervals never ask for more than the keys together may serve; the
 		// per-key limiter is the hard backstop under that.
-		perKey := envInt("PER_KEY_PER_HOUR", 60)
+		perKey, err := perKeyPerHour()
+		if err != nil {
+			return err
+		}
 		pool := feed.NewKeyPool(keys, perKey)
 		if d := pool.Duplicates(); d > 0 {
 			// A repeated key would get two hourly budgets; the pool keeps it once.
@@ -221,6 +225,18 @@ func env(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// perKeyPerHour reads PER_KEY_PER_HOUR (default 60, 511's per-key limit). Zero or
+// less would turn off both the per-key limiter and, through the default quota of
+// N×perKey, the quota as well, so one key could be polled past 511's limit: it
+// is refused at start-up.
+func perKeyPerHour() (int, error) {
+	n := envInt("PER_KEY_PER_HOUR", 60)
+	if n <= 0 {
+		return 0, fmt.Errorf("PER_KEY_PER_HOUR=%d: it must be at least 1 (511 allows 60 requests an hour per key); unset it for the default", n)
+	}
+	return n, nil
 }
 
 func envInt(k string, def int) int {

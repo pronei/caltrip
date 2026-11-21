@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { cx } from "../../lib/format";
 import s from "./InfoTip.module.css";
 
@@ -26,7 +26,7 @@ type Open = false | "hover" | "pinned";
 
 /**
  * An info button that opens a small panel explaining what is on screen. A click, a tap or Enter toggles it; Escape
- * and a click outside close it. Where the pointer is a mouse it also opens on hover, and on keyboard focus, after a
+ * (wherever focus is) and a click outside close it. Where the pointer is a mouse it also opens on hover, and on keyboard focus, after a
  * short delay. It never traps focus and never opens on its own.
  */
 export function InfoTip({ label, children, title, align = "start", delay = 350, className }: InfoTipProps) {
@@ -64,8 +64,8 @@ export function InfoTip({ label, children, title, align = "start", delay = 350, 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !openRef.current) return;
-      // Escape belongs to the tip only while focus is in it, or while it is pinned open.
-      if (!focusInside() && openRef.current !== "pinned") return;
+      // Escape closes the panel wherever focus is, a hover-opened one too: content shown on hover must be dismissible
+      // without moving the pointer (WCAG 1.4.13).
       e.stopPropagation();
       clear();
       setOpen(false);
@@ -122,10 +122,12 @@ export function InfoTip({ label, children, title, align = "start", delay = 350, 
       if (!focusInside() && openRef.current === false) clear();
     }, 0);
   };
-  const onClick = () => {
+  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     clear();
-    // Opened by hover or focus: the click keeps it open. Pinned: the click closes it.
-    setOpen((o) => (o === "pinned" ? false : "pinned"));
+    // Enter or Space (a click with no pointer, detail 0) toggles what the reader hears: an open panel closes, however it
+    // opened. A pointer click on a panel that hover or focus opened pins it; on a pinned one, closes it.
+    const keyboard = e.detail === 0;
+    setOpen((o) => (keyboard ? (o ? false : "pinned") : o === "pinned" ? false : "pinned"));
   };
 
   return (

@@ -9,6 +9,7 @@
     "./caltrain": "./src/caltrain.ts",
     "./live": "./src/live/index.ts",
     "./live/browser": "./src/live/browser.ts",
+    "./places/match": "./src/places/match.ts",
     "./fixtures": "./src/fixtures/scenario-2026-10-22.ts",
     "./generated/caltrain.json": "./generated/caltrain.json"
   },
