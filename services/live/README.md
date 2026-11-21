@@ -37,7 +37,7 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | --- | --- | --- |
 | `TRANSIT_511_API_KEYS` | — | one or more **authorized** keys, comma/space/newline separated; polled in round-robin, each within its own 60/hr. Absent (and no single key) → replay mode |
 | `TRANSIT_511_API_KEY` | — | a single key; used only when `TRANSIT_511_API_KEYS` is unset |
-| `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped |
+| `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped. Must be at least 1: the service refuses to start on 0 or less, which would turn off the limiter and the default quota with it |
 | `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401, 403 or 429) on one key before it leaves the rotation until restart; `0` never retires a key |
 | `SENTRY_DSN` | — | when set, a retired key raises one Sentry event (the key's place in the list, never its value); without it the alert is an error log line only |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
