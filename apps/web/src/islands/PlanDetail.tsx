@@ -38,8 +38,9 @@ export default function PlanDetail({ o, i, contenders, pair, name, alerts, timeZ
   // Where the train is now, while the row is open: a stream for this one train, closed with the row. A stale view says nothing.
   const trip = useLive<TripView>(open ? o.train : null);
   const where = trip && !trip.stale ? whereNow(trip.view, o, pair, name, timeZone) : null;
+  // No entrance fade: the detail is mostly figures (stop times, minutes, the train number), and figures swap at once.
   return (
-    <div className={`${s.detail} ct-fade`}>
+    <div className={s.detail}>
       {where ? <p className={s.where}>{where}</p> : null}
       {note ? <p className={s.compare}>{note}</p> : null}
       <p className={s.runs}>From {name(o.origin)} · to {name(o.terminus)}</p>
