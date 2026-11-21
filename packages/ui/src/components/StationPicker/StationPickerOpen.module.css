@@ -1,0 +1,115 @@
+/* StationPicker, open: the line itself, in the kit's Sheet below 960px and a popover from 960px. Tokens only. */
+
+/* From 960px: a popover 8px under the field. A start field hangs from its left edge, an end field from its right. */
+.popover {
+  position: absolute; z-index: 30; top: calc(100% + var(--ct-space-2)); width: 400px; max-width: calc(100vw - 2 * var(--ct-space-4));
+  max-height: min(520px, 70vh); box-sizing: border-box; overflow: auto; overscroll-behavior: contain;
+  padding: 0 var(--ct-space-2) var(--ct-space-2);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-card); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-sheet);
+  --ct-from-y: calc(-1 * var(--ct-travel-2));
+}
+.start { left: 0; }
+.end { right: 0; }
+
+.panel { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink); font-family: var(--ct-font-sans); }
+.filter { position: sticky; top: 0; z-index: 2; padding: var(--ct-space-2) 0; background: var(--ct-surface); }
+/* The sheet's body has 8px of padding above: the filter sticks flush to its top edge. */
+.inSheet .filter { top: calc(-1 * var(--ct-space-2)); }
+.search { position: relative; display: flex; align-items: center; }
+.searchIcon { position: absolute; left: var(--ct-space-3); display: inline-flex; color: var(--ct-ink-2); pointer-events: none; }
+.input {
+  flex: 1; min-width: 0; height: var(--ct-target); box-sizing: border-box; margin: 0; padding: 0 var(--ct-target) 0 40px;
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink);
+  font: inherit; font-size: 16px; line-height: 22px;
+}
+.input::placeholder { color: var(--ct-ink-3); opacity: 1; }
+.input:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+.clear {
+  position: absolute; right: 0; display: inline-grid; place-items: center; width: var(--ct-target); height: var(--ct-target);
+  margin: 0; padding: 0; border: 0; border-radius: var(--ct-radius-pill); background: transparent; color: var(--ct-ink-2); cursor: pointer;
+}
+.clear:hover { color: var(--ct-ink); }
+.clear:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+/* Headings for the shortcut groups, set in from the rail. */
+.ghead { display: flex; align-items: flex-end; min-height: 28px; margin: 0; padding: 0 0 var(--ct-space-1) 36px; color: var(--ct-ink-3); }
+
+/* Near you: asked for only after a tap. */
+.locate {
+  display: flex; align-items: center; width: 100%; min-height: var(--ct-target); margin: 0; padding: 0 var(--ct-space-3) 0 0;
+  border: 0; border-radius: var(--ct-radius-control); background: transparent; color: var(--ct-link);
+  font: inherit; font-size: 15px; line-height: 21px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.locate:hover { background: var(--ct-surface-2); }
+.locate:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.locate[aria-disabled="true"] { color: var(--ct-ink-2); background: transparent; cursor: default; }
+.ico { flex: none; display: inline-grid; place-items: center; width: 36px; }
+.failed { margin: 0; padding: 0 var(--ct-space-3) var(--ct-space-2) 36px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+
+.list, .group { list-style: none; margin: 0; padding: 0; }
+.list { display: flex; flex-direction: column; gap: var(--ct-space-1); outline: none; }
+.list:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-control); }
+
+/* A row: rail, name (with its note), meta. Not a card: no border, no shadow. */
+.row {
+  position: relative; display: flex; align-items: stretch; min-height: 48px; padding-right: var(--ct-space-3);
+  border-radius: var(--ct-radius-control); cursor: pointer; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.row:hover, .selected { background: var(--ct-surface-2); }
+.active { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.off { cursor: default; }
+.off:hover { background: transparent; }
+
+/* The rail: the line drawn down the left edge with LineStrip's rings. */
+.rail { position: relative; flex: none; width: 36px; align-self: stretch; }
+.top, .bottom, .seg { position: absolute; left: 17px; width: 2px; background: var(--ct-ink-2); }
+.top { top: 0; height: 50%; }
+.bottom { top: 50%; bottom: 0; }
+.seg { top: 0; bottom: 0; }
+/* A stretch the filter skipped. */
+.dot { width: 0; background: none; border-left: 2px dotted var(--ct-ink-3); }
+/* The rider's trip, between the two ends. */
+.trip { left: 15px; width: 6px; background: var(--ct-ink); border-left: 0; }
+.mark {
+  position: absolute; left: 18px; top: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%);
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--ct-ink);
+}
+.markExpress { width: 12px; height: 12px; box-shadow: inset 0 0 0 3px var(--ct-ink); }
+.markOther { width: 16px; height: 16px; box-shadow: inset 0 0 0 4px var(--ct-ink), 0 0 0 2px var(--ct-surface); }
+.markThis { width: 16px; height: 16px; background: var(--ct-ink); box-shadow: 0 0 0 2px var(--ct-surface); }
+.markOff { box-shadow: inset 0 0 0 2px var(--ct-ink-3); }
+
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: var(--ct-space-2) 0; }
+.name { font-size: 15px; line-height: 21px; font-weight: 400; }
+.selected .name, .other .name { font-weight: 700; }
+.off .name { color: var(--ct-ink-2); }
+/* The typed part: weight and an underline, not colour. */
+.hit { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.sub { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.meta { flex: none; display: flex; align-items: center; gap: var(--ct-space-2); padding-left: var(--ct-space-2); color: var(--ct-ink-2); }
+.word { font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
+.dist { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
+.check { color: var(--ct-ink); }
+
+/* Fare zones: quiet marks on the line, never on a row. */
+.zone { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ct-ink-3); }
+.zoneN { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink-2); }
+
+/* One note where a run of stations needs a change: said once, on the heads-up ground. */
+.note { display: flex; align-items: stretch; }
+.noteText {
+  margin: var(--ct-space-1) var(--ct-space-3) var(--ct-space-1) 0; padding: 6px 10px; border-radius: var(--ct-radius-badge);
+  background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 13px; line-height: 18px;
+}
+
+/* No match: say so, and send place names to Stations. */
+.empty { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-4) 36px; }
+.emptyTitle { margin: 0; font-size: 15px; line-height: 21px; font-weight: 700; }
+.emptyBody { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.emptyLink { display: inline-flex; align-items: center; gap: var(--ct-space-1); min-height: var(--ct-target); color: var(--ct-link); font-size: 15px; line-height: 21px; font-weight: 700; text-decoration: none; }
+.emptyLink:hover { text-decoration: underline; }
+.emptyLink:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-badge); }
+
+@media (prefers-reduced-motion: reduce) {
+  .row { transition: none; }
+}

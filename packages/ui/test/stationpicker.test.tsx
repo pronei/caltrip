@@ -51,10 +51,18 @@ const typeInto = (el: HTMLInputElement, v: string) => act(() => {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 });
 const filter = () => $<HTMLInputElement>("input[role=combobox]")!;
+// The open list is a chunk of its own: an open waits for it the first time, so tests wait until the field says it is open.
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const openWith = async (fn: () => void) => {
+  await act(async () => { fn(); });
+  for (let i = 0; i < 50 && field().getAttribute("aria-expanded") !== "true"; i++) await flush();
+};
+const openField = () => openWith(() => field().click());
 
 beforeEach(() => {
   wide = false;
   origMatchMedia = g.matchMedia;
+  g.requestIdleCallback = () => 0; // no prefetch in the background: each test opens the list itself
   g.matchMedia = (q: string) => ({ matches: q.includes("min-width") ? wide : false });
   onChange = vi.fn<(id: string) => void>();
   host = document.createElement("div");
@@ -66,10 +74,11 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   g.matchMedia = origMatchMedia;
+  delete g.requestIdleCallback;
 });
 
 describe("StationPicker", () => {
-  it("is the native select in the form before the island hydrates", () => {
+  it("is the native select in the form before the island hydrates", async () => {
     render({ native: true });
     const select = host.querySelector("select")!;
     expect(select.name).toBe("to");
@@ -81,13 +90,13 @@ describe("StationPicker", () => {
     expect(field()).toBeNull();
   });
 
-  it("is a field named by its label and its station, opening a sheet with the list focused on a phone", () => {
+  it("is a field named by its label and its station, opening a sheet with the list focused on a phone", async () => {
     render();
     const button = field();
     expect(button.getAttribute("aria-expanded")).toBe("false");
     const named = button.getAttribute("aria-labelledby")!.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");
     expect(named).toBe("To Palo Alto");
-    click(button);
+    await openField();
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const sheet = $("section[role=dialog]")!;
     expect(sheet.querySelector("h2")?.textContent).toBe("To");
@@ -98,27 +107,27 @@ describe("StationPicker", () => {
     expect(option("Palo Alto").getAttribute("aria-selected")).toBe("true");
   });
 
-  it("opens a popover with the filter focused from 960px", () => {
+  it("opens a popover with the filter focused from 960px", async () => {
     wide = true;
     render();
-    click(field());
+    await openField();
     expect($("section[role=dialog]")).toBeNull();
     expect(host.querySelector("[role=dialog]")).not.toBeNull();
     expect(document.activeElement).toBe(filter());
   });
 
-  it("lists the whole line in order, zone by zone", () => {
+  it("lists the whole line in order, zone by zone", async () => {
     render();
-    click(field());
+    await openField();
     expect(options().length).toBe(STATIONS.length);
     expect($$("[role=group]").map((x) => x.getAttribute("aria-labelledby")).map((id) => document.getElementById(id!)?.textContent))
       .toEqual(["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5", "Zone 6"]);
   });
 
-  it("filters on the starts of words in names and short names, keeping line order", () => {
+  it("filters on the starts of words in names and short names, keeping line order", async () => {
     wide = true;
     render();
-    click(field());
+    await openField();
     typeInto(filter(), "pa");
     expect(options().map((t) => t!.split("Express")[0])).toEqual(["Hayward Park", "Menlo Park", "Palo Alto"]);
     expect($("[role=status]")?.textContent).toBe("3 stations");
@@ -128,27 +137,30 @@ describe("StationPicker", () => {
     expect(options()[0]).toMatch(/^San Jose Diridon/);
   });
 
-  it("sends a name it doesn't have to place search", () => {
+  it("sends a name it doesn't have to place search", async () => {
     wide = true;
     render({ placeHref: (q) => `/stations?q=${encodeURIComponent(q)}` });
-    click(field());
+    await openField();
     typeInto(filter(), "berkeley");
     expect(options()).toEqual([]);
+    // No list on screen, so the filter doesn't point at one.
+    expect(filter().getAttribute("aria-expanded")).toBe("false");
+    expect(filter().hasAttribute("aria-controls")).toBe(false);
     expect(host.textContent).toContain("No station called “berkeley”");
     expect(host.querySelector<HTMLAnchorElement>("a[href]")?.getAttribute("href")).toBe("/stations?q=berkeley");
   });
 
-  it("says what choosing the other end does, and chooses it", () => {
+  it("says what choosing the other end does, and chooses it", async () => {
     render();
-    click(field());
+    await openField();
     expect(option("San Francisco").textContent).toContain("Your From station. Choosing it swaps the two.");
     click(option("San Francisco"));
     expect(onChange).toHaveBeenCalledWith("san-francisco");
   });
 
-  it("keeps a station with no trains in its place but never chooses it", () => {
+  it("keeps a station with no trains in its place but never chooses it", async () => {
     render();
-    click(field());
+    await openField();
     const stanford = option("Stanford");
     expect(stanford.getAttribute("aria-disabled")).toBe("true");
     expect(stanford.textContent).toContain("No regular service. Palo Alto is 0.5 mi away.");
@@ -156,10 +168,10 @@ describe("StationPicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("moves with the arrows, chooses with Enter and closes with Escape", () => {
+  it("moves with the arrows, chooses with Enter and closes with Escape", async () => {
     wide = true;
     render();
-    click(field());
+    await openField();
     key(filter(), "ArrowDown");
     expect(document.getElementById(filter().getAttribute("aria-activedescendant")!)?.textContent).toMatch(/^Stanford/);
     key(filter(), "ArrowDown");
@@ -169,7 +181,7 @@ describe("StationPicker", () => {
     expect(document.activeElement).toBe(field());
 
     onChange.mockClear();
-    click(field());
+    await openField();
     key(filter(), "End");
     expect(document.getElementById(filter().getAttribute("aria-activedescendant")!)?.textContent).toMatch(/^Gilroy/);
     key(filter(), "PageUp");
@@ -180,17 +192,17 @@ describe("StationPicker", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("opens with a letter typed on the closed field already in the filter", () => {
+  it("opens with a letter typed on the closed field already in the filter", async () => {
     wide = true;
     render();
-    key(field(), "m");
+    await openWith(() => field().dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true, cancelable: true })));
     expect(filter().value).toBe("m");
     expect(options()[0]).toMatch(/^Millbrae/);
   });
 
-  it("says once where a run of stations needs a change", () => {
+  it("says once where a run of stations needs a change", async () => {
     render({ changeAt });
-    click(field());
+    await openField();
     const notes = [...host.ownerDocument.body.textContent!.matchAll(/these need a change at San Jose Diridon/g)];
     expect(notes).toHaveLength(1);
     expect(host.ownerDocument.body.textContent).toContain("From San Francisco, these need a change at San Jose Diridon.");
@@ -199,22 +211,22 @@ describe("StationPicker", () => {
     expect(option("Tamien").textContent).not.toContain("change");
   });
 
-  it("puts the saved trip above the line only when the pair on screen isn't it", () => {
+  it("puts the saved trip above the line only when the pair on screen isn't it", async () => {
     render({ value: "mountain-view", other: { id: "millbrae", label: "From" }, saved: { from: "san-francisco", to: "palo-alto" } });
-    click(field());
+    await openField();
     const groups = () => $$("[role=group]").map((x) => document.getElementById(x.getAttribute("aria-labelledby")!)?.textContent);
     expect(groups()[0]).toBe("Saved trip");
     expect(options().slice(0, 2).map((t) => t!.split("Express")[0])).toEqual(["San Francisco", "Palo Alto"]);
     click(field());
     render({ saved: { from: "san-francisco", to: "palo-alto" } });
-    click(field());
+    await openField();
     expect(groups()).not.toContain("Saved trip");
   });
 
   it("asks for the rider's location only after a tap, then lists the nearest stations", async () => {
     const findNear = vi.fn(() => Promise.resolve([{ id: "mountain-view", distance: "0.1 mi" }]));
     render({ findNear });
-    click(field());
+    await openField();
     expect(findNear).not.toHaveBeenCalled();
     const ask = $$("button").find((b) => b.textContent === "Use my location")!;
     click(ask);
@@ -227,7 +239,7 @@ describe("StationPicker", () => {
 
   it("says why when the location can't be had", async () => {
     render({ findNear: () => Promise.reject("Location is turned off for this site. Type a station instead.") });
-    click(field());
+    await openField();
     click($$("button").find((b) => b.textContent === "Use my location")!);
     await act(async () => {});
     expect(host.ownerDocument.body.textContent).toContain("Location is turned off for this site. Type a station instead.");
