@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LatLon, NearStop, Place, PlaceGroup, Reach, Stop } from "@caltrip/data";
+import { fold } from "@caltrip/data/places/match";
 import { Icon, Search } from "@caltrip/ui";
 import { caltrainStops, KIND, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, miles, milesRange, type LocateError, type Query, type StationItem } from "../lib/places";
 import s from "./StationSearchIsland.module.css";
@@ -112,7 +113,9 @@ export default function StationSearchIsland({ stations }: Props) {
     : "";
 
   const needle = q.trim().toLowerCase();
-  const shown = useMemo(() => (needle ? stations.filter((x) => x.name.toLowerCase().includes(needle)) : stations), [needle, stations]);
+  // Stations fold accents the way places do, so "san josé" finds San Jose Diridon as well as the places.
+  const folded = fold(q);
+  const shown = useMemo(() => (folded ? stations.filter((x) => fold(x.name).includes(folded)) : stations), [folded, stations]);
   const zones = useMemo(() => [...new Set(shown.map((x) => x.zone))], [shown]);
   const loaded = typeof places === "object" && places !== null ? places : null;
   // Matching and the distances behind it run when the query or the loaded data change, not on every render.
