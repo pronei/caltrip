@@ -54,12 +54,25 @@ function TrainList({ corridor, title, positions }: { corridor: Corridor; title: 
   );
 }
 
+/**
+ * Before the timetable arrives: "Loading the timetable…" where script runs. Without script it never arrives, so the
+ * line says what needs script instead and points at the timetable, as Now's line card does (#132).
+ */
+function untilTimetable(what: string): ReactNode {
+  return (
+    <>
+      <span className="ct-js-only">Loading the timetable…</span>
+      <span className="ct-nojs-only">{what} need script. The <a href="/timetable">timetable</a> has every train.</span>
+    </>
+  );
+}
+
 // ── Line ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function lineHeader(positions: MapVehicle[], clock: number | null) {
   return {
     title: clock === null ? "Trains on the line" : `${positions.length} ${positions.length === 1 ? "train" : "trains"} on the line`,
-    meta: clock === null ? "Loading the timetable…" : formatWhen(new Date(clock)),
+    meta: clock === null ? untilTimetable("Train positions") : formatWhen(new Date(clock)),
   };
 }
 
@@ -171,7 +184,7 @@ export function AreaSheet({ corridor, stationId, positions, connections, openCar
 // ── Station ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function stationHeader(corridor: Corridor, stationId: string, clock: number | null) {
-  return { title: `${corridor.station(stationId)?.name ?? stationId} platforms`, meta: clock === null ? "Loading the timetable…" : formatWhen(new Date(clock)) };
+  return { title: `${corridor.station(stationId)?.name ?? stationId} platforms`, meta: clock === null ? untilTimetable("Departures here") : formatWhen(new Date(clock)) };
 }
 
 export function StationSheet({ stationId, board, notices: scenarioNotices, clock, go }: { stationId: string; board: MapDeparture[] | null; notices: string[]; clock: number; go: Go }) {
@@ -203,7 +216,7 @@ export function StationSheet({ stationId, board, notices: scenarioNotices, clock
     <>
       <section className={s.section} aria-labelledby="map-boarding">
         <h3 id="map-boarding" className={cx(s.sectionTitle, "ct-text-label")}>Boarding now</h3>
-        {boarding.length ? <ul className={s.rows}>{boarding.map(row)}</ul> : <p className={s.empty}>{board ? "No train at the platforms right now." : "Loading the timetable…"}</p>}
+        {boarding.length ? <ul className={s.rows}>{boarding.map(row)}</ul> : <p className={s.empty}>{board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
       </section>
       <section className={s.section} aria-labelledby="map-next">
         <h3 id="map-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
