@@ -23,13 +23,13 @@ export function StationBar({ stations, pair, onChange: emit, action, hydrated, c
   const onChange = (next: Pair) => emit(next.from === next.to ? { from: pair.to, to: pair.from } : next);
   return (
     <form className={`card ${s.od}`} action={action} method="get" onSubmit={(e) => e.preventDefault()}>
-      <div className={s.field}><label htmlFor={`${id}f`} className="ct-text-label">From</label>
+      <div className={`${s.field} ${s.from}`}><label htmlFor={`${id}f`} className="ct-text-label">From</label>
         <select id={`${id}f`} name="from" className={s.select} value={pair.from} onChange={(e) => onChange({ ...pair, from: e.target.value })}>{options}</select>
       </div>
       <button type="button" className={`${s.swap} ct-js-only`} aria-label="Swap origin and destination" onClick={() => onChange({ from: pair.to, to: pair.from })}>
         <Icon name="arrow-swap" size={20} />
       </button>
-      <div className={s.field}><label htmlFor={`${id}t`} className="ct-text-label">To</label>
+      <div className={`${s.field} ${s.to}`}><label htmlFor={`${id}t`} className="ct-text-label">To</label>
         <select id={`${id}t`} name="to" className={s.select} value={pair.to} onChange={(e) => onChange({ ...pair, to: e.target.value })}>{options}</select>
       </div>
       {children ? <div className={s.extra}>{children}</div> : null}

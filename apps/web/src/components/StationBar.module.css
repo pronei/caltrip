@@ -1,5 +1,8 @@
 /* The compact origin/destination bar shared by Plan and Timetable: From, swap, To on one row at every width. */
 .od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--ct-space-1) var(--ct-space-2); padding: var(--ct-space-3); }
+/* Fixed columns, so From and To stay equal when the swap button is hidden (no script). */
+.from { grid-column: 1; }
+.to { grid-column: 3; }
 .field { display: flex; flex-direction: column; gap: 2px; color: var(--ct-ink-3); min-width: 0; }
 .select { height: var(--ct-target); width: 100%; padding: 0 var(--ct-space-1) 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
 .swap { display: inline-grid; place-items: center; width: var(--ct-target); height: var(--ct-target); border-radius: var(--ct-radius-pill); border: 1px solid var(--ct-border); background: var(--ct-surface); color: var(--ct-ink); cursor: pointer; transform: rotate(90deg); }

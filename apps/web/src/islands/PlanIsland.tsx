@@ -35,7 +35,8 @@ type Props = {
 type Result = { options: PlanOption[]; cadence: PlanCadence[]; fare: string; source: "illustrative" | "schedule"; at: number } | "loading" | "offline";
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const fmt = (n: number, meridiem = true) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(n % 60).padStart(2, "0")}${meridiem ? (h < 12 ? " AM" : " PM") : ""}`; };
+// Minutes past midnight to a clock time. A late train from before midnight can be negative after it, so wrap into one day.
+const fmt = (m: number, meridiem = true) => { const n = ((m % 1440) + 1440) % 1440; const h = Math.floor(n / 60); return `${h % 12 || 12}:${String(n % 60).padStart(2, "0")}${meridiem ? (h < 12 ? " AM" : " PM") : ""}`; };
 
 /**
  * Trip options for any pair of stations as duration bars on one shared time axis, from the origin's schedule file.
@@ -156,7 +157,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
 
   return (
     <div className={s.root}>
-      <section className={`card ${s.cadence}`} aria-labelledby="cadence-title">
+      {/* The next hour needs the rider's clock: without script (and no scenario moment) the card would be an empty box. */}
+      <section className={`card ${s.cadence} ${scenario ? "" : "ct-js-only"}`} aria-labelledby="cadence-title">
         <div className={s.cadenceHead}>
           <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
           <InfoTip label="What the ticks mean" align="end" className="ct-js-only">
