@@ -39,7 +39,10 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `TRANSIT_511_API_KEY` | — | a single key; used only when `TRANSIT_511_API_KEYS` is unset |
 | `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped |
 | `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401, 403 or 429) on one key before it leaves the rotation until restart; `0` never retires a key |
-| `SENTRY_DSN` | — | when set, a retired key raises one Sentry event (the key's place in the list, never its value); without it the alert is an error log line only |
+| `SENTRY_DSN` | — | Sentry project `caltrip-live`. When set: panics and errors as issues, traces of the `/now` requests (never `/sse/*` or `/healthz`), Warn and Error log lines as Sentry logs, and one event when a key is retired (its place in the list, never its value). Without it alerts are log lines only |
+| `SENTRY_ENVIRONMENT` | `development` | `production` in `fly.toml`; production samples one trace in ten, elsewhere every trace |
+| `SENTRY_TRACES_SAMPLE_RATE` | by environment | overrides the trace sample rate (0 to 1) |
+| `SENTRY_RELEASE` | the build's commit, else `dev` | the deploy workflow passes the commit |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
 | `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |

@@ -20,6 +20,7 @@
     "@caltrip/ui": "workspace:*",
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/overpass-mono": "^5.3.0",
+    "@sentry/browser": "11.16.0",
     "astro": "^7.4.0",
     "maplibre-gl": "^6.15.0",
     "pmtiles": "^4.5.0",
