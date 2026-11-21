@@ -1,11 +1,10 @@
-/* The compact origin/destination bar shared by Plan and Timetable: From, swap, To on one row at every width. */
-.od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--ct-space-1) var(--ct-space-2); padding: var(--ct-space-3); }
-/* Fixed columns, so From and To stay equal when the swap button is hidden (no script). */
+/* The compact origin/destination bar shared by Plan and Timetable: From, swap, To on one row at every width. Each
+   StationPicker spans two subgrid rows (label, field), so when a long name wraps both fields grow together. */
+.od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--ct-space-2); row-gap: 2px; align-items: stretch; padding: var(--ct-space-3); }
 .from { grid-column: 1; }
 .to { grid-column: 3; }
-.field { display: flex; flex-direction: column; gap: 2px; color: var(--ct-ink-3); min-width: 0; }
-.select { height: var(--ct-target); width: 100%; padding: 0 var(--ct-space-1) 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
-.swap { display: inline-grid; place-items: center; width: var(--ct-target); height: var(--ct-target); border-radius: var(--ct-radius-pill); border: 1px solid var(--ct-border); background: var(--ct-surface); color: var(--ct-ink); cursor: pointer; transform: rotate(90deg); }
+.swap { grid-row: 2; grid-column: 2; align-self: center; display: inline-grid; place-items: center; width: var(--ct-target); height: var(--ct-target); padding: 0; border-radius: var(--ct-radius-pill); border: 1px solid var(--ct-border); background: var(--ct-surface); color: var(--ct-ink); cursor: pointer; transform: rotate(90deg); }
 .swap:hover { background: var(--ct-surface-2); }
+.swap:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .extra { grid-column: 1 / -1; padding-top: var(--ct-space-1); }
-.submit { grid-column: 1 / -1; justify-self: start; }
+.submit { grid-column: 1 / -1; justify-self: start; margin-top: var(--ct-space-2); }

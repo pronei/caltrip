@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Icon, SegmentedControl, Timetable, type TimetableRow } from "@caltrip/ui";
-import { StationBar, noDirect, type Pair } from "../components/StationBar";
+import { StationBar, type BarStation } from "../components/StationBar";
+import { noDirect, type Pair } from "../lib/no-direct";
 import { useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./TimetableIsland.module.css";
@@ -19,7 +20,7 @@ type Props = {
   /** Trains with a /ride page. */
   rides: number[];
   pair: Pair;
-  stations: { id: string; name: string }[];
+  stations: BarStation[];
   /** Scenario: its moment. Otherwise absent: the island reads the clock after hydration. */
   now?: string;
   timeZone: string;

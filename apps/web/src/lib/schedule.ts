@@ -7,10 +7,12 @@
  *
  * Imports ~350 KB of schedule JSON: use it in Astro frontmatter only and hand islands plain props.
  */
-import { addMinutes, formatTime, fromMinutes, localParts, shiftDate, TIMEZONE, toMinutes, tripsOn, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
+import { addMinutes, formatTime, fromMinutes, localParts, nearestStops, shiftDate, TIMEZONE, toMinutes, tripsOn, type Departure, type Direction, type HHMM, type Station } from "@caltrip/data";
 import { caltrain, caltrainData } from "@caltrip/data/caltrain";
 import * as fx from "@caltrip/data/fixtures";
+import type { BarStation } from "../components/StationBar";
 import { SCENARIO } from "./mode";
+import { miles } from "./places";
 
 export { addMinutes, formatTime, toMinutes };
 export type { Departure, Direction, Station };
@@ -23,6 +25,31 @@ const nowMinutes = Math.floor(localParts(fx.NOW, TIMEZONE).minutes);
 const inWindow = (d: Departure) => toMinutes(d.departs) <= nowMinutes + AHEAD;
 
 export const STATIONS: Station[] = caltrain.stations.map((s) => ({ ...s, facilities: SCENARIO ? (fx.facilities[s.id] ?? {}) : {} }));
+
+/**
+ * The stations as the station bar's pickers need them, in line order. `reach` has a bit for each station a train runs to
+ * from here without a change, on any service day of the feed (one bit per station: the line's 31 fit). A station no train
+ * calls at (Stanford is event-only) gets `unserved`: why, and the nearest station with trains in a straight line.
+ */
+export const PICKER_STATIONS: BarStation[] = (() => {
+  const ids = caltrain.stations.map((s) => s.id);
+  const reach = ids.map(() => 0);
+  for (const t of caltrainData.trains) {
+    const on = t.stops.map((x) => ids.indexOf(x.stationId)).filter((i) => i >= 0);
+    const bits = on.reduce((m, i) => m | (1 << i), 0);
+    for (const i of on) reach[i]! |= bits;
+  }
+  const served = caltrain.stations.filter((_, i) => reach[i]).map((s) => ({ ...s, agency: "caltrain" as const }));
+  return caltrain.stations.map((s, i) => {
+    const near = reach[i] ? undefined : nearestStops(s, served, 1)[0];
+    return {
+      id: s.id, name: s.name, zone: s.zone, lat: s.lat, lon: s.lon, reach: reach[i]!,
+      ...(s.short !== s.name ? { short: s.short } : {}),
+      ...(s.express ? { express: true } : {}),
+      ...(near ? { unserved: `No regular service. ${near.stop.name} is ${miles(near.metres)} away.` } : {}),
+    };
+  });
+})();
 export const stationName = (id: string): string => caltrain.station(id)?.name ?? id;
 export const nowHHMM = (): HHMM => fromMinutes(nowMinutes);
 export const minutesUntil = (t: HHMM): number => toMinutes(t) - nowMinutes;
