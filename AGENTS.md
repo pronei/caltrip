@@ -19,11 +19,11 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Layout
 
-- `apps/web` — Astro 7 + React 19 islands (moving to Preact compat with PR #97: islands stay written for React and render through `preact/compat`; see `docs/adr/0002-island-runtime.md`), static output. HTML first: islands hydrate on view, no client router, under 70 KB of script per page.
+- `apps/web` — Astro 7, static output. Islands are written for React and render through `preact/compat` (`docs/adr/0002-island-runtime.md`). HTML first: islands hydrate on view, no client router, under 70 KB of script per page.
 - `packages/ui` — the design system. `src/tokens/tokens.json` is the only source of truth for colour, type, spacing, radius, shadow; `pnpm tokens` regenerates `tokens.css` (never edit it by hand). Components live in `src/components/<Name>/` with `Name.tsx`, `Name.module.css`, `README.md` (first sentence = summary) and `preview.html` (line 1 is a `<!-- @dsCard group="…" height=N -->` marker; it mounts `window.Caltrain.<Name>`).
 - `tools/design-system` — `pnpm ds:build` produces `dist/ds/project/**` in the Design System artifact format. The published system is read-only (`"editing": "code"`): change things here, then sync again.
 - `packages/data` — `@caltrip/data`: types, the schedule generated from the 511 GTFS (`generated/caltrain.json`, refreshed weekly by a workflow), queries, the labelled fixture scenario, and the browser client for the live service (`src/live`). The schedule JSON never goes into an island bundle.
-- `services/live` — the Go GTFS-Realtime ingest and SSE API. Exactly one instance may run in production (511 quota: 60 requests an hour per key; never rotate keys round it).
+- `services/live` — the Go GTFS-Realtime ingest and SSE API. Exactly one instance may run in production. 511 allows 60 requests an hour per key; the service may use several **authorized** keys (`TRANSIT_511_API_KEYS`) in plain round-robin, each kept within its own 60/hr limit. Never disguise traffic between keys (no randomized bursts or per-key header changes) or exceed a key's limit to get around the quota; if more throughput is needed, ask 511 for it.
 - `docs/roadmap.md` — the current plan. Each work package has a brief in `docs/roadmap/` and a GitHub issue created from it.
 
 ## Publishing the design system
@@ -35,7 +35,7 @@ Publishing uses `/design-sync`, which is a Claude Code command. Gemini 4 Argon c
 - React 18 **and** 19 compatible: the Design canvas mounts the bundle on React 18. No `use()`, `useActionState`, `useOptimistic`, ref-as-prop, `<form action>`.
 - Real elements: `<button>`, `<a href>`, `<input>` + `<label>`; `aria-label` on icon-only controls; hidden text via `.ct-sr` (bundled with the components). Touch targets ≥ 44px (`--ct-target`).
 - Colour never carries meaning alone: a word or glyph travels with it. Text contrast ≥ 4.5:1 on its ground in both themes.
-- Motion: Doors (220ms, settles), Glide (map positions), Roll (180ms, small UI), Signal (1.6s pulse). Nothing bounces; every animation has a reduced-motion twin.
+- Motion: the verbs are Arrive (entering, brakes to a stop), Depart (leaving, slow off the mark), Glide (between two places), Roll (180ms, small changes and colour), Signal (1.6s pulse) and Carry (parts travelling to their place); Doors is Arrive in and Depart out for surfaces, and length follows distance (`brake`). Figures (times, train numbers, tracks, delay minutes) never fade: they swap at once and travel at most 8px. Nothing bounces, and nothing loops except the Signal pulse and the Skeleton's loading shimmer; every animation has a reduced-motion twin. Values live in `packages/ui/src/tokens/motion.json`, keyframes in `packages/ui/src/components/motion.css`.
 - Numbers people scan (times, train numbers, tracks, fares) use `--ct-font-mono` with tabular figures; everything read uses `--ct-font-sans`.
 
 ## Data honesty
