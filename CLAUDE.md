@@ -12,7 +12,9 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Credentials live in GitHub (Actions secrets and variables), Cloudflare and Fly.io, never on the box or in the repo. Anything that needs one (Pages deploy, R2 tile upload, Fly.io deploy, GTFS refresh) runs as a GitHub Actions workflow. Use the secret and variable names given in your issue; don't invent new ones, and never print a value.
 - Live service: `pnpm live:dev` (Go, :8787, replay mode) and `pnpm live:test`. Both need Go on the PATH; if it is missing, see `services/live/README.md`.
 - Never commit `dist/`, `.astro/` or `node_modules/`.
-- Accessibility checks use `@axe-core/playwright` (free); no Deque account is needed.
+- Browser checks: `pnpm build && pnpm qa:browser`. It serves `dist/` on a free port of its own and runs each main route at 390×844 and 1440×900, light and dark, with `@axe-core/playwright` (WCAG 2.2 A/AA; free, no Deque account), a check that Archivo loaded, and full-page screenshots. Options: `--routes /plan/,/map/`, `--out docs/handoff/<package>` to keep the screenshots, `--at <ISO time>` to fix the clock, `--no-js` to add the no-script pass. CI runs it in the `e2e` job. If Playwright's Chromium is missing: `pnpm --filter @caltrip/web exec playwright install chromium`.
+- Don't trust a port. `astro dev` and `astro preview` move to the next free port when theirs is taken, and on a shared machine another checkout's server may be the one answering on 4321. Read the URL the server prints. `pnpm qa:browser` serves its own build; `pnpm e2e` fails on a taken port rather than test someone else's (set `E2E_PORT`).
+- Check offline behaviour against a build (`pnpm --filter @caltrip/web preview`, at the URL it prints), not `pnpm dev`: the service worker can't keep the dev server's modules.
 - PRs target `main`. Don't stack PRs on another thread's branch.
 
 ## Layout
@@ -41,10 +43,12 @@ Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `do
 - Stay inside the paths your issue lists under "You own". For anything else, open an issue with the owning area's label.
 - Commit per milestone, in the issue's order, so the PR reads in steps.
 - Finish your own leftovers: anything inside your paths that takes under about an hour is done in this PR. Open an issue only for work in someone else's paths or work that needs the owner.
-- Verify once, at the end: `pnpm build && pnpm check` green (and `pnpm ds:build` if you touched the kit); for UI, Playwright screenshots and `@axe-core/playwright` (WCAG 2.2 A/AA) at 390×844 and 1440×900 in light and dark, with `document.fonts` reporting Archivo loaded.
+- Verify once, at the end: `pnpm build && pnpm check` green (and `pnpm ds:build` if you touched the kit); for UI, `pnpm qa:browser` green (screenshots and `@axe-core/playwright`, WCAG 2.2 A/AA, at 390×844 and 1440×900 in light and dark, with Archivo loaded; `--routes` for the pages you changed if they aren't in its list).
 - The PR description says what changed, how you verified it, what is illustrative, and which issues it closes. Fill in `.github/pull_request_template.md`. Add `docs/handoff/<package>.md` from `docs/handoff/TEMPLATE.md`, and edit the specs in `docs/` to match what you built.
-- Every PR gets a Cloudflare Pages preview URL in a comment; check your change there before you say it is done.
+- Every PR gets a Cloudflare Pages preview URL in a comment, a couple of minutes after the push. boxes.dev follow-ups don't fire when it is ready (only on failed checks, reviews and conflicts), so wait for it in the same turn: `gh pr checks <number> --watch` until `pages` passes, then open the URL from the comment, check your change there and tick the box in the PR. Lighthouse reports later in its own comment; a PR that changes nothing the site ships is marked skipped.
 - Don't republish the Design System. The release check (WP6) does it once.
+- A `workflow_dispatch` workflow (`stops`, `gtfs-refresh`, `tiles`) can run only once it is on `main`, and Lighthouse always runs `main`'s copy of its workflow and `lighthouserc.cjs`. If your PR adds or changes one, say in the PR what the owner should run after merging.
+- The claude.ai design canvas can't be opened from a devbox (Cloudflare's bot check answers its data-centre IP). Work from the images in `docs/design/` and the issue text; if a board you need isn't there, ask on the issue.
 - boxes.dev PR follow-ups send the thread a message when checks fail, reviews arrive or the branch conflicts with `main`. Fix on the same branch and push; don't open a new PR.
 - Don't merge. The owner merges; `main` deploys to production on its own.
 - If you are blocked on a decision that is the owner's, ask in a comment on your issue and carry on with the milestones that don't depend on it.
