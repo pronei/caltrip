@@ -41,6 +41,17 @@ jobs:
             echo "::notice title=Lighthouse skipped::No pull request for this run (a fork, or the PR closed)."
             exit 0
           fi
+          # Only what the site ships moves these numbers. A pull request that changes none of it (the Go service,
+          # docs, other workflows) gets a passing status that says it was skipped, so the noise in /'s LCP (#136)
+          # can't fail it. If the file list can't be read, Lighthouse runs as before.
+          if files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename'); then
+            if ! grep -qE '^(apps/web/|packages/|tools/map/|pnpm-lock\.yaml$|package\.json$|\.nvmrc$|\.github/workflows/deploy\.yml$)' <<<"$files"; then
+              echo "::notice title=Lighthouse skipped::#$PR changes nothing the site ships."
+              gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context="lighthouse / preview" \
+                -f description="Skipped: nothing the site ships changed" > /dev/null
+              exit 0
+            fi
+          fi
           # deploy.yml's sticky comment: "This commit: https://<hash>.caltrip.pages.dev (<sha7>)".
           body=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- caltrip-pages-preview -->")))][0].body // empty')
