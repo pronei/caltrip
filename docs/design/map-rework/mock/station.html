@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station view storyboard (throwaway)</title>
+<!-- A storyboard, not a screen: the Station view's three passing states side by side. Illustrative values. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Overpass+Mono:wght@600;700&display=swap">
+<style>
+  :root { --land:#f3f2ee; --surface:#fff; --surface2:#f7f6f3; --ink:#15171c; --ink2:#474c57; --ink3:#5f6672; --border:#d5d2ca; --signal:#dd1f29; --signal-ink:#b3121b; --limited:#cdebec; --limited-ink:#0b4f53; --ring:#9ca1ab; --good:#1b7f3b; --shadow:0 2px 10px rgba(21,23,28,.14); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e7e1; color: var(--ink); font: 14px/20px Archivo, system-ui, sans-serif; display: flex; gap: 28px; justify-content: center; align-items: flex-start; padding: 26px 20px; min-height: 100vh; }
+  .mono { font-family: "Overpass Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .col { width: 390px; }
+  .cap { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 800; color: var(--ink3); margin: 0 0 8px 4px; }
+  .cap b { color: var(--ink); }
+  .phone { position: relative; width: 390px; height: 780px; background: var(--land); border-radius: 28px; overflow: hidden; box-shadow: 0 6px 30px rgba(21,23,28,.18); }
+  .pill { background: var(--surface); border-radius: 999px; box-shadow: var(--shadow), inset 0 0 0 1px var(--border); }
+  .top { position: absolute; top: 14px; left: 14px; display: flex; gap: 8px; }
+  .back { width: 44px; height: 44px; display: grid; place-items: center; font-size: 20px; }
+  .title { padding: 4px 16px; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  .title b { font-size: 15px; font-weight: 800; }
+  .live { font-size: 12px; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+  svg.plan { position: absolute; top: 84px; left: 0; width: 390px; height: 300px; }
+  .lab { font: 700 11px Archivo, sans-serif; fill: var(--ink3); letter-spacing: .06em; }
+  .plat { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+  .platname { font: 700 13px Archivo, sans-serif; fill: var(--ink2); }
+  .rail { stroke: var(--ink3); stroke-width: 3; stroke-linecap: round; }
+  .tie { stroke: var(--border); stroke-width: 2; }
+  .car { fill: var(--signal); }
+  .carnum { font: 700 14px "Overpass Mono", monospace; fill: #fff; }
+  .ghost { fill: none; stroke: var(--ring); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .state { position: absolute; left: 16px; right: 16px; top: 396px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--border); }
+  .pulse { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 22%, transparent), 0 0 0 10px color-mix(in srgb, var(--signal) 9%, transparent); margin: 0 8px 0 6px; }
+  .pulse.calm { background: var(--ink3); box-shadow: none; }
+  .state b { display: block; font-size: 17px; line-height: 22px; font-weight: 800; }
+  .state small { color: var(--ink2); font-size: 13px; }
+  .tiers { position: absolute; left: 50%; transform: translateX(-50%); top: 482px; display: flex; padding: 3px; gap: 2px; background: var(--surface2); border-radius: 14px; box-shadow: var(--shadow), inset 0 0 0 1px var(--border); white-space: nowrap; }
+  .tiers span { padding: 8px 14px; border-radius: 11px; font-weight: 700; color: var(--ink2); }
+  .tiers .on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 544px; background: var(--surface); border-radius: 22px 22px 0 0; padding: 10px 16px; box-shadow: var(--shadow); }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 10px; }
+  .sheet h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; }
+  .sheet h3 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); font-weight: 800; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--border); }
+  .row:first-of-type { border-top: 0; }
+  .row .grow { flex: 1; } .row small { display: block; color: var(--ink2); font-size: 12px; line-height: 16px; }
+  .tc { display: inline-block; min-width: 40px; padding: 1px 7px; border-radius: 6px; font: 700 12px/18px "Overpass Mono", monospace; text-align: center; }
+  .tc.express { background: var(--signal); color: #fff; } .tc.limited { background: var(--limited); color: var(--limited-ink); } .tc.local { box-shadow: inset 0 0 0 1.5px var(--ring); }
+  .foot { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; letter-spacing: .06em; font-weight: 800; color: var(--ink3); }
+</style>
+</head>
+<body>
+<script>
+  // One panel per passing state. x is the train's nose (its left end: southbound runs right to left) on the 390px plan.
+  const STATES = [
+    { cap: "1 · about 40 s before", x: 300, head: "Now arriving", sub: "Express 522 · southbound platform", pulse: true, row: "Now arriving", when: "6:38" },
+    { cap: "2 · while it stands", x: 85, head: "At the platform", sub: "Express 522 · boards now, leaves 6:39", pulse: true, row: "Boards now", when: "6:39" },
+    { cap: "3 · as it pulls out", x: -90, head: "Now departing", sub: "Express 522 · next stop Mountain View", pulse: false, row: "Departed", when: "6:39" },
+  ];
+  const ties = Array.from({ length: 26 }, (_, i) => `<line class="tie" x1="${8 + i * 15}" x2="${8 + i * 15}" y1="-7" y2="7"/>`).join("");
+  document.body.innerHTML = STATES.map((s) => `
+  <div class="col"><p class="cap"><b>${s.head}</b> · ${s.cap.split("· ")[1]}</p>
+  <div class="phone">
+    <div class="top"><div class="pill back">←</div><div class="pill title"><b>Palo Alto platforms</b><span class="live"><i></i>Live · 20 s ago</span></div></div>
+    <svg class="plan" viewBox="0 0 390 300">
+      <text class="lab" x="374" y="26" text-anchor="end">NORTH →</text>
+      <rect class="plat" x="70" y="44" width="250" height="40" rx="10"/><text class="platname" x="86" y="69">Northbound platform</text>
+      <g transform="translate(0,112)">${ties}<line class="rail" x1="0" x2="390" y1="0" y2="0"/></g>
+      <rect x="96" y="98" width="200" height="28" rx="12" fill="var(--land)"/><rect class="ghost" x="96" y="98" width="200" height="28" rx="12"/><text class="lab" x="196" y="117" text-anchor="middle">425 · IN 13 MIN</text>
+      <g transform="translate(0,176)">${ties}<line class="rail" x1="0" x2="390" y1="0" y2="0"/></g>
+      <g transform="translate(${s.x},160)"><rect class="car" width="220" height="32" rx="13"/><rect x="8" y="9" width="14" height="14" rx="4" fill="#fff" opacity=".9"/></g><text class="carnum" x="${Math.min(340, Math.max(30, s.x + 34))}" y="181">522</text>
+      <rect class="plat" x="70" y="204" width="250" height="40" rx="10"/><text class="platname" x="86" y="229">Southbound platform</text>
+      <text class="lab" x="16" y="282">← SAN JOSE</text><text class="lab" x="374" y="282" text-anchor="end">SAN FRANCISCO →</text>
+    </svg>
+    <div class="state"><i class="pulse ${s.pulse ? "" : "calm"}"></i><div><b>${s.head}</b><small>${s.sub}</small></div></div>
+    <div class="tiers"><span>Bay</span><span>Line</span><span>Area</span><span class="on">Station</span></div>
+    <div class="sheet"><div class="grab"></div><h2>Palo Alto</h2>
+      <h3>Next departures</h3>
+      <div class="row"><span class="tc express">522</span><div class="grow"><b>to San Jose Diridon</b><small>${s.row} · live from 511</small></div><b class="mono">${s.when}</b></div>
+      <div class="row"><span class="tc limited">425</span><div class="grow"><b>to San Francisco</b><small>On time · live from 511</small></div><b class="mono">6:51</b></div>
+      <div class="row"><span class="tc local">150</span><div class="grow"><b>to San Jose Diridon</b><small>From the timetable</small></div><b class="mono">6:55</b></div>
+    </div>
+  </div></div>`).join("") + `<p class="foot">STORYBOARD · ILLUSTRATIVE · THE BANNER SHOWS ONLY WHILE A TRAIN IS ARRIVING, STANDING OR LEAVING</p>`;
+  document.fonts.ready.then(() => (window.__ready = true));
+</script>
+</body>
+</html>

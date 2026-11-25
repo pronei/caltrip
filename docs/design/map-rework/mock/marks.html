@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the marks say (throwaway board)</title>
+<!-- A board, not a screen: the proposed meaning of each train and station mark. Open it in a browser to see the motion. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Overpass+Mono:wght@600;700&display=swap">
+<style>
+  :root { --land:#f3f2ee; --surface:#fff; --ink:#15171c; --ink2:#474c57; --ink3:#5f6672; --border:#d5d2ca; --signal:#dd1f29; --bart:#1e6fd9; --vta:#6d4bc3; --muni:#a8650a; --ferry:#124e78; --rail:#3d8a5f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--land); color: var(--ink); font: 14px/20px Archivo, system-ui, sans-serif; padding: 28px 44px; }
+  h1 { font-size: 24px; line-height: 30px; margin: 0 0 2px; font-weight: 800; }
+  .sub { color: var(--ink2); margin: 0 0 18px; }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); font-weight: 800; margin: 20px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--border); padding: 14px 16px 16px; }
+  .stage { height: 84px; display: grid; place-items: center; position: relative; overflow: hidden; }
+  .card b { display: block; font-weight: 800; font-size: 15px; }
+  .card p { margin: 3px 0 0; color: var(--ink2); font-size: 13px; line-height: 18px; }
+  .track { position: absolute; left: 8px; right: 8px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--bart); opacity: .9; }
+  .m { position: relative; width: 14px; height: 14px; border-radius: 50%; background: var(--bart); box-shadow: 0 0 0 2.5px var(--surface); z-index: 2; }
+  .m::after { content: ""; position: absolute; border-radius: 50%; }
+  /* 1. just reported: one ring goes out and is gone */
+  .fresh::after { inset: -8px; border: 2px solid var(--bart); animation: ripple 2.4s ease-out infinite; }
+  @keyframes ripple { 0% { transform: scale(.4); opacity: .9; } 55%, 100% { transform: scale(1.9); opacity: 0; } }
+  /* 2, 3. ageing: a still halo that widens with the age of the report */
+  .age1::after { inset: -6px; background: var(--bart); opacity: .2; }
+  .age2::after { inset: -13px; background: var(--bart); opacity: .16; }
+  /* 4. estimated: no hard edge at all */
+  .est { box-shadow: none; width: 10px; height: 10px; } .est::after { inset: -11px; background: var(--bart); opacity: .22; }
+  /* 5. the rider's own train: the one slow pulse on the map */
+  .mine { background: var(--signal); } .mine::after { inset: -9px; border: 2.5px solid var(--signal); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { transform: scale(.8); opacity: .75; } 50% { transform: scale(1.25); opacity: .2; } }
+  /* speed: the stretch just covered */
+  .tail { position: absolute; top: 50%; height: 12px; margin-top: -6px; right: 50%; border-radius: 6px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bart) 55%, transparent)); z-index: 1; }
+  .stand { border-radius: 4px; width: 16px; height: 12px; }
+  @media (prefers-reduced-motion: reduce) { .m::after { animation: none !important; } }
+  .lab { font: 800 15px Archivo, sans-serif; } .lab small { display: block; font: 600 12px Archivo, sans-serif; color: var(--ink3); }
+  .st { display: flex; align-items: center; gap: 10px; }
+  .foot { margin-top: 18px; font-size: 11px; letter-spacing: .06em; font-weight: 800; color: var(--ink3); }
+</style>
+</head>
+<body>
+<h1>What the marks say</h1>
+<p class="sub">A proposal. A mark never loops except for the rider's own train; the rest move once, when something changes.</p>
+
+<h2>How fresh a train's position is</h2>
+<div class="grid">
+  <div class="card"><div class="stage"><i class="track"></i><i class="m fresh"></i></div><b>Just reported</b><p>One ring goes out when 511 reports a new position, then it is gone.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="m age1"></i></div><b>30 seconds old</b><p>A still halo. The train has been moved along by its expected times since.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="m age2"></i></div><b>A few minutes old</b><p>The halo widens with age: the wider it is, the less sure the place.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="m est"></i></div><b>Estimated only</b><p>No hard edge. BART publishes stop times, not positions.</p></div>
+  <div class="card"><div class="stage"><i class="track" style="background:var(--ink)"></i><i class="m mine"></i></div><b>Your train</b><p>The one slow pulse on the map: the train you follow, or the one boarding.</p></div>
+</div>
+
+<h2>How fast it is moving</h2>
+<div class="grid four">
+  <div class="card"><div class="stage"><i class="track"></i><i class="m stand"></i></div><b>Standing at a stop</b><p>No tail, and a squarer mark.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="tail" style="width:26px"></i><i class="m"></i></div><b>Slow</b><p>A short tail: the stretch of line it has just covered.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="tail" style="width:64px"></i><i class="m"></i></div><b>At line speed</b><p>A long tail. It also shows which way the train is heading.</p></div>
+  <div class="card"><div class="stage"><i class="track"></i><i class="tail" style="width:64px"></i><i class="m age2"></i></div><b>Fast, and a while since a report</b><p>Tail and halo together: speed and freshness are separate signals.</p></div>
+</div>
+
+<h2>How well connected a station is</h2>
+<div class="grid four" id="stations"></div>
+<p class="foot">BOARD · ILLUSTRATIVE · DIRIDON'S ACE AND CAPITOL CORRIDOR ARCS ASSUME THOSE SYSTEMS ARE ADDED</p>
+
+<script>
+  function wheel(keys, size = 44) {
+    const r = 10.6, n = keys.length, gap = n > 1 ? 16 : 0, pt = (a) => [14 + r * Math.cos((a * Math.PI) / 180), 14 + r * Math.sin((a * Math.PI) / 180)];
+    const arcs = keys.map((k, i) => {
+      if (n === 1) return `<circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--${k})" stroke-width="3.4"/>`;
+      const a0 = (360 / n) * i + gap / 2 - 90, a1 = (360 / n) * (i + 1) - gap / 2 - 90, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+      return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="var(--${k})" stroke-width="3.4"/>`;
+    }).join("");
+    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13.4" fill="var(--surface)"/>${arcs}<circle cx="14" cy="14" r="4.7" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.4"/></svg>`;
+  }
+  const S = [
+    [[], "Palo Alto", "", "No rail or ferry here", "The plain station mark. Buses are listed in the sheet, not on the mark."],
+    [["bart"], "Millbrae", "BART", "One system", "A full ring in that system's colour, and its name under the station's."],
+    [["muni", "ferry"], "San Francisco", "Muni · Ferry", "Two systems", "The ring splits: one arc each."],
+    [["vta", "rail", "rail"], "San Jose Diridon", "VTA · ACE · Capitol Corridor", "Three or more", "More arcs, more ways onward. The names always say which."],
+  ];
+  document.getElementById("stations").innerHTML = S.map(([k, name, sub, head, text]) => `<div class="card"><div class="stage"><div class="st">${wheel(k)}<div class="lab">${name}<small>${sub}</small></div></div></div><b>${head}</b><p>${text}</p></div>`).join("");
+  document.fonts.ready.then(() => (window.__ready = true));
+</script>
+</body>
+</html>
