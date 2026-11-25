@@ -12,7 +12,8 @@
     "size": "node scripts/script-size.mjs dist",
     "icons": "node scripts/build-icons.mjs",
     "honest": "node scripts/honest.mjs dist && node scripts/motion-css.mjs dist",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "qa:browser": "node scripts/qa-browser.mjs"
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.6",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "4.14.0",
     "@maplibre/maplibre-gl-style-spec": "^26.4.4",
     "@playwright/test": "1.65.1",
     "@types/react": "^19.1.0",

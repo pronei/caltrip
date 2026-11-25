@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// The browser pass CLAUDE.md asks of a UI change, in one command, against the built site (`pnpm build` first): each
+// route at 390×844 and 1440×900, light and dark, with axe (WCAG 2.2 A/AA), Archivo checked as loaded in
+// document.fonts, console errors counted, and a full-page screenshot of each. It serves dist/ itself on a free port,
+// so a dev server or another checkout's preview on 4321 can never answer in place of this build.
+// Exits 1 on an axe violation, a page without Archivo, or a route that isn't in dist/; 2 when dist/ or Playwright's
+// Chromium is missing. Screenshots and report.json go to --out (default apps/web/qa-output/, git-ignored).
+// Usage: pnpm qa:browser [--routes /,/plan/] [--out docs/handoff/<package>] [--at 2026-11-19T17:57:00-08:00]
+//                        [--sizes 390x844,1440x900] [--themes light,dark] [--no-js]
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "@playwright/test";
+
+const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/map/"];
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".pbf": "application/x-protobuf", ".pmtiles": "application/octet-stream", ".txt": "text/plain", ".xml": "application/xml" };
+
+const args = process.argv.slice(2);
+const opt = (name) => { const i = args.indexOf(name); return i === -1 ? undefined : args[i + 1]; };
+const list = (name, fallback) => (opt(name) ?? fallback).split(",").map((s) => s.trim()).filter(Boolean);
+// pnpm runs this in apps/web; paths the caller gives are read from where they ran pnpm.
+const callerDir = process.env.INIT_CWD ?? process.cwd();
+const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const dist = join(web, "dist");
+const out = resolve(callerDir, opt("--out") ?? join(web, "qa-output"));
+const routes = list("--routes", ROUTES.join(","));
+const sizes = list("--sizes", "390x844,1440x900").map((s) => { const [width, height] = s.split("x").map(Number); return { width, height }; });
+const themes = list("--themes", "light,dark");
+const at = opt("--at");
+const noJs = args.includes("--no-js");
+
+if (!existsSync(join(dist, "index.html"))) {
+  console.error(`qa-browser: no build in ${dist}. Run \`pnpm build\` first.`);
+  process.exit(2);
+}
+
+// dist/ as Pages serves it: /x/ is /x/index.html, ranges for the map's tiles, 404.html for anything else.
+const server = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url, "http://qa").pathname);
+  let file = resolve(dist, "." + path);
+  if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end();
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
+  else if (!existsSync(file) && existsSync(file + ".html")) file += ".html";
+  const missing = !existsSync(file);
+  if (missing) file = join(dist, "404.html");
+  if (!existsSync(file)) return res.writeHead(404).end();
+  const size = statSync(file).size;
+  const type = TYPES[extname(file)] ?? "application/octet-stream";
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  if (range && !missing) {
+    const start = range[1] ? Number(range[1]) : size - Number(range[2]);
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (!(start >= 0 && start <= end)) return res.writeHead(416, { "content-range": `bytes */${size}` }).end();
+    res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1, "accept-ranges": "bytes" });
+    return createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(missing ? 404 : 200, { "content-type": type, "content-length": size, "accept-ranges": "bytes" });
+  createReadStream(file).pipe(res);
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+let browser;
+try {
+  browser = await chromium.launch();
+} catch (e) {
+  console.error(`qa-browser: Playwright's Chromium won't start (${String(e.message).split("\n")[0]}).\nInstall the build the locked @playwright/test expects: pnpm --filter @caltrip/web exec playwright install chromium`);
+  server.close();
+  process.exit(2);
+}
+
+mkdirSync(out, { recursive: true });
+const slug = (route) => route.replace(/^\/|\/$/g, "").replace(/[^a-z0-9]+/gi, "-") || "home";
+const rows = [];
+
+async function pass({ width, height }, theme, js) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce", javaScriptEnabled: js });
+  if (at && js) await context.clock.setFixedTime(new Date(at));
+  for (const route of routes) {
+    const row = { route, width, theme, js, axe: [], archivo: null, consoleErrors: [], error: null, shot: null };
+    rows.push(row);
+    if (!existsSync(join(dist, route.split("?")[0], "index.html"))) { row.error = "not in dist/"; continue; }
+    const page = await context.newPage();
+    page.on("console", (m) => { if (m.type() === "error") row.consoleErrors.push(m.text()); });
+    page.on("pageerror", (e) => row.consoleErrors.push(String(e.message ?? e)));
+    try {
+      await page.goto(base + route, { waitUntil: "load", timeout: 45_000 });
+      if (js) {
+        await page.evaluate(() => document.fonts.ready);
+        // Islands hydrate on view: wait for the ones on screen, not the ones further down.
+        await page.waitForFunction(() => [...document.querySelectorAll("astro-island[ssr]")].every((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width === 0 || r.bottom < 0 || r.top > innerHeight;
+        }), null, { timeout: 10_000 }).catch(() => row.consoleErrors.push("qa-browser: islands on screen still unhydrated after 10 s"));
+        await page.waitForTimeout(400);
+        // check() is true when no face of a family exists at all, so look for a loaded "Archivo" face itself.
+        row.archivo = await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded"));
+        const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+        row.axe = result.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: v.nodes[0]?.target?.join(" ") }));
+      }
+      row.shot = join(out, `${slug(route)}-${width}-${theme}${js ? "" : "-nojs"}.png`);
+      await page.screenshot({ path: row.shot, fullPage: true });
+    } catch (e) {
+      row.error = String(e.message ?? e).split("\n")[0];
+    }
+    await page.close();
+  }
+  await context.close();
+}
+
+const started = Date.now();
+await Promise.all(sizes.flatMap((size) => themes.map((theme) => pass(size, theme, true))));
+if (noJs) await Promise.all(sizes.flatMap((size) => themes.map((theme) => pass(size, theme, false))));
+await browser.close();
+server.close();
+
+const order = (r) => [!r.js, routes.indexOf(r.route), r.width, themes.indexOf(r.theme)];
+rows.sort((a, b) => { const x = order(a), y = order(b); return x.reduce((d, v, i) => d || (v > y[i]) - (v < y[i]), 0); });
+const failed = rows.filter((r) => r.error || r.axe.length || (r.js && r.archivo === false));
+for (const r of rows) {
+  const verdict = r.error ? `ERROR ${r.error}` : !r.js ? "no script: screenshot only" : `${r.axe.length ? r.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : "axe clean"}${r.archivo ? "" : ", ARCHIVO NOT LOADED"}`;
+  console.log(`${r.route.padEnd(24)} ${String(r.width).padStart(4)} ${r.theme.padEnd(5)} ${verdict}${r.consoleErrors.length ? ` · ${r.consoleErrors.length} console error(s)` : ""}`);
+}
+writeFileSync(join(out, "report.json"), JSON.stringify({ base: "dist/", at: at ?? null, tags: TAGS, rows }, null, 2));
+const errors = [...new Set(rows.flatMap((r) => r.consoleErrors))];
+if (errors.length) console.log(`\nConsole errors (${errors.length} distinct):\n${errors.slice(0, 10).map((e) => `  ${e.slice(0, 200)}`).join("\n")}`);
+console.log(`\n${rows.length} runs in ${Math.round((Date.now() - started) / 1000)} s: ${failed.length ? `${failed.length} failed` : "all clean"}. Screenshots and report.json in ${out}`);
+process.exit(failed.length ? 1 : 0);
