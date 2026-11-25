@@ -90,6 +90,35 @@ The four can run at the same time: each issue lists its paths and names the one 
 
 Owner step for WP11: set the repository variable `PUBLIC_LIVE_URL` to `https://caltrip-live.fly.dev` and re-run `deploy` on `main`. Until then production has no live layer and `/alerts/` says so.
 
+## Map rework, 2026-11-24: six packages
+
+The owner asked for the map to be rethought: a free map (pan, zoom, turn; no tilt) of San Francisco and the South Bay, with BART, VTA light rail, Muni Metro and ferries drawn as lines beside Caltrain, trains that say how fresh their place is and move between reports, a Station view that shows a train only when one is there, and a traffic layer for slow roads. The design is [`docs/superpowers/specs/2026-11-24-map-rework-design.md`](superpowers/specs/2026-11-24-map-rework-design.md), approved 2026-11-24, with mockups in [`docs/design/map-rework/shots/`](design/map-rework/shots/). Each package has a plan in `docs/superpowers/plans/` and a brief here; the brief is the issue.
+
+| id | package | plan | closes on the way | starts after | est. size |
+| --- | --- | --- | --- | --- | --- |
+| WP15 | [M1 Network data and Bay tiles](roadmap/wp15-network-data.md): every system's lines, stops and connections from 511's regional GTFS, weekly; tiles for the Bay | [m1](superpowers/plans/2026-11-24-map-m1-network-data.md) | #128 #137 #164 | now | ~1,500 |
+| WP16 | [M2 Live for every system](roadmap/wp16-live-systems.md): the regional and BART feeds, a `network` view and a `connections` view, the budget and placing fixes | [m2](superpowers/plans/2026-11-24-map-m2-live-systems.md) | #153 #154 #155 #156 #159 #161 | WP15 | ~2,500 |
+| WP17 | [M3 The new map](roadmap/wp17-new-map.md): free camera, shortcuts and snap, systems and switches, connection marks, the sheet and its keys, picking a train | [m3](superpowers/plans/2026-11-24-map-m3-new-map.md) | #162 #165 where they touch | WP15 | ~3,500 |
+| WP18 | [M4 Trains that move](roadmap/wp18-trains-that-move.md): ring, halo and tail; moving between reports; other systems' trains; live connections in the Area sheet | [m4](superpowers/plans/2026-11-24-map-m4-trains-that-move.md) | | WP16, WP17 | ~1,500 |
+| WP19 | [M5 Station states](roadmap/wp19-station-states.md): PlatformPlan redrawn; now arriving, at the platform, now departing | [m5](superpowers/plans/2026-11-24-map-m5-station-states.md) | | WP16, WP17 | ~1,000 |
+| WP20 | [M6 Traffic](roadmap/wp20-traffic.md): TomTom flow tiles reduced by the live service; the layer, its switch and key | [m6](superpowers/plans/2026-11-24-map-m6-traffic.md) | | WP17, and the owner's two confirmations | ~1,200 |
+
+```
+WP15 ──┬── WP16 ──┬── WP18
+       │          ├── WP19
+       └── WP17 ──┼──────────
+                  └── WP20
+```
+
+WP16 and WP17 run side by side (one owns the service, the other the map's web code). WP18, WP19 and WP20 run side by side once their parents are in: they own different files and share a few lines of `apps/web/src/islands/BayMap.tsx`. The release check (WP6, #72) follows the last of them and publishes the Design System once.
+
+Owner steps:
+
+- **Before WP16's recording:** say on its issue whether the Actions secret `TRANSIT_511_API_KEY` is also one of the service's keys (the recording spends 33 requests in ten minutes on it).
+- **Before WP20 starts:** a TomTom key, and the two confirmations its brief lists (the real free allowance; that the terms allow traffic over a non-TomTom map and a reduced server copy). Then `fly secrets set TOMTOM_API_KEY=… --app caltrip-live`.
+- **Any time before WP17 reaches its sheet:** send [`docs/design/map-pane-brief.md`](design/map-pane-brief.md) to Claude Design and put the answer on WP17's issue. Without it the mockup's pane is built and the answer becomes a follow-up.
+- **After WP16 merges:** if its PR says the Fly machine needs 512 MB, that is a small monthly cost you accept by merging.
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.

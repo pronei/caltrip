@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map rework prototype (throwaway)</title>
+<!-- A throwaway prototype for docs/design/map-rework: real line shapes, illustrative trains and traffic.
+     ?view=bay|line|peninsula|millbrae  &palette=system|agency  &traffic=1  &theme=dark -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Overpass+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+  :root { --land:#f3f2ee; --water:#d9e3e9; --road:#dcd9d0; --surface:#fff; --surface2:#f7f6f3; --ink:#15171c; --ink2:#474c57; --ink3:#5f6672; --border:#d5d2ca;
+    --signal:#dd1f29; --limited:#cdebec; --limited-ink:#0b4f53; --ring:#9ca1ab; --good:#1b7f3b;
+    --bart:#1e6fd9; --vta:#6d4bc3; --muni:#a8650a; --ferry:#124e78; --t1:#f2c14e; --t2:#e07b00; --t3:#9a3b0b; --t4:#5a1a0e; --shadow:0 2px 10px rgba(21,23,28,.14); }
+  [data-theme=dark] { --land:#0e1014; --water:#1b2430; --road:#2a2f38; --surface:#171a20; --surface2:#1e222a; --ink:#f1f2f4; --ink2:#c9cdd5; --ink3:#9097a3; --border:#2c313b;
+    --signal:#ff5a5f; --limited:#123e41; --limited-ink:#9fdfe2; --ring:#6b7280; --good:#4ccb74;
+    --bart:#6fa8ff; --vta:#a68bf0; --muni:#e0a040; --ferry:#8fc1e3; --t1:#f2c14e; --t2:#ff9a2e; --t3:#ff6a3d; --t4:#ffd0c2; --shadow:0 2px 12px rgba(0,0,0,.5); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--land); color: var(--ink); font: 14px/20px Archivo, system-ui, sans-serif; }
+  .mono { font-family: "Overpass Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  #map { position: fixed; inset: 0; }
+  .pill { background: var(--surface); border-radius: 999px; box-shadow: var(--shadow), inset 0 0 0 1px var(--border); }
+  .top { position: fixed; top: 14px; left: 14px; display: flex; gap: 8px; align-items: center; z-index: 3; }
+  .back { width: 44px; height: 44px; display: grid; place-items: center; font-size: 20px; }
+  .title { padding: 4px 16px; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  .title b { font-size: 15px; font-weight: 800; }
+  .live { font-size: 12px; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; }
+  .chips { position: fixed; top: 68px; left: 14px; right: 14px; display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; z-index: 3; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; background: var(--surface); border-radius: 999px; box-shadow: var(--shadow), inset 0 0 0 1px var(--border); font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .chip.off { color: var(--ink3); box-shadow: inset 0 0 0 1px var(--border); background: var(--surface2); }
+  .sw { width: 18px; height: 0; border-top: 3.5px solid var(--c); border-radius: 2px; }
+  .sw.dash { border-top-style: dashed; border-top-width: 2.5px; }
+  .sw.heat { height: 8px; border: 0; border-radius: 4px; background: linear-gradient(90deg, var(--t1), var(--t2), var(--t3), var(--t4)); }
+  .round { position: fixed; right: 14px; width: 44px; height: 44px; display: grid; place-items: center; z-index: 3; font-size: 18px; }
+  .compass { top: 14px; }
+  .compass svg { transition: transform .2s; }
+  .locate { top: 66px; }
+  .tiers { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; display: flex; padding: 3px; gap: 2px; background: var(--surface2); border-radius: 14px; box-shadow: var(--shadow), inset 0 0 0 1px var(--border); z-index: 3; }
+  .tiers span { padding: 8px 16px; border-radius: 11px; font-weight: 700; color: var(--ink2); }
+  .tiers .on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  .badge { position: fixed; left: 14px; top: 70px; font-size: 11px; letter-spacing: .06em; font-weight: 800; color: var(--ink3); background: color-mix(in srgb, var(--surface) 88%, transparent); padding: 3px 8px; border-radius: 6px; z-index: 3; }
+  .sheet { position: fixed; z-index: 4; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .sheet h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; }
+  .sheet h3 { margin: 18px 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); font-weight: 800; }
+  .sheet .meta { margin: 2px 0 0; color: var(--ink2); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--border); }
+  .row:first-of-type { border-top: 0; }
+  .row b { font-weight: 700; }
+  .row small { color: var(--ink2); font-size: 12px; display: block; line-height: 16px; }
+  .row .grow { flex: 1; min-width: 0; }
+  .toggle { width: 40px; height: 24px; border-radius: 12px; background: var(--ink); position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 19px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); }
+  .toggle.off { background: var(--ring); } .toggle.off::after { left: 3px; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--ink2); }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .tc { display: inline-block; min-width: 40px; padding: 1px 7px; border-radius: 6px; font: 700 12px/18px "Overpass Mono", monospace; text-align: center; }
+  .tc.express { background: var(--signal); color: #fff; } .tc.limited { background: var(--limited); color: var(--limited-ink); } .tc.local { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ring); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); display: inline-block; } .dot.soft { width: 7px; height: 7px; margin: 0 4px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 26%, transparent); }
+  .stop { width: 11px; height: 11px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ink); display: inline-block; } .stop.small { width: 8px; height: 8px; box-shadow: inset 0 0 0 1.75px var(--ink); } .stop.change { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); margin: 0 3px; }
+  .heatbar { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--t1), var(--t2), var(--t3), var(--t4)); }
+  .heatwords { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 4px; }
+  .note { font-size: 12px; line-height: 17px; color: var(--ink2); margin: 10px 0 0; }
+  .note b { color: var(--ink); }
+  .fact { background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 13px; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 10px; }
+  /* Desktop: a side sheet. Phone: a bottom sheet at its peek. */
+  body.desk .sheet { top: 0; right: 0; bottom: 0; width: 384px; padding: 22px 20px; border-left: 1px solid var(--border); }
+  body.desk .chips, body.desk .phoneonly { display: none; }
+  body.desk .round { right: 398px; }
+  body.desk .tiers { left: calc((100vw - 384px) / 2); }
+  body.phone .sheet { left: 0; right: 0; bottom: 0; border-radius: 22px 22px 0 0; padding: 10px 16px 18px; }
+  body.phone .tiers { bottom: calc(var(--peek) + 12px); }
+  body.phone .badge { top: auto; bottom: calc(var(--peek) + 62px); }
+  body.phone .deskonly { display: none; }
+  body.phone .chip { height: 32px; padding: 0 10px; gap: 6px; font-size: 12.5px; } body.phone .sw { width: 14px; }
+  body.phone .round.compass { top: 116px; } body.phone .round.locate { top: 168px; }
+  /* Train marks drawn by the page (the real map already draws Caltrain's chips as DOM). */
+  .tr { position: relative; width: 0; height: 0; }
+  .tr i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+  .tr span { position: absolute; top: -11px; white-space: nowrap; box-shadow: 0 1px 2px rgba(21,23,28,.18); }
+  .tr.l span { right: 12px; } .tr.r span { left: 12px; }
+  .tr.express i { background: var(--signal); } .tr.limited i { background: var(--limited-ink); } .tr.local i { background: var(--ink3); }
+  .tr.express { color: var(--signal); } .tr.limited { color: var(--limited-ink); } .tr.local { color: var(--ink3); }
+  .tr i::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; }
+  .tr.fresh i::after { opacity: .5; }
+  .tr.ping i::after { animation: ripple 1.6s ease-out 1; }
+  .tr.mine i::after { inset: -8px; border-width: 2px; opacity: .45; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes ripple { from { transform: scale(.4); opacity: .8; } to { transform: scale(1.7); opacity: 0; } }
+  @keyframes pulse { 0%, 100% { transform: scale(.8); opacity: .7; } 50% { transform: scale(1.2); opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .tr i::after { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top"><div class="pill back">←</div><div class="pill title"><b>Live map</b><span class="live"><i></i>Live · 20 s ago</span></div></div>
+<div class="chips" id="chips"></div>
+<div class="pill round compass" id="compass" title="North"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2l4 8H6z" fill="var(--signal)"/><path d="M10 18l-4-8h8z" fill="none" stroke="var(--ink3)" stroke-width="1.5"/></svg></div>
+<div class="pill round locate" title="My location">◎</div>
+<div class="tiers" id="tiers"></div>
+<div class="badge" id="badge"></div>
+<aside class="sheet" id="sheet"></aside>
+
+<script src="vendor/pmtiles.js"></script>
+<script type="module">
+import { Map as GLMap, Marker, addProtocol } from "./vendor/maplibre-gl.mjs";
+
+const q = new URLSearchParams(location.search);
+const view = q.get("view") ?? "bay", traffic = q.get("traffic") === "1", dark = q.get("theme") === "dark";
+// Ferries start switched off. With one system switched on, its lines take their own colours.
+const on = new Set((q.get("systems") ?? "caltrain,bart,vta,muni").split(","));
+const solo = on.size === 1 ? [...on][0] : null;
+const palette = q.get("palette") ?? (solo && solo !== "caltrain" ? "agency" : "system");
+const phone = innerWidth < 700;
+document.documentElement.dataset.theme = dark ? "dark" : "light";
+document.body.className = phone ? "phone" : "desk";
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = Object.fromEntries(["land", "water", "road", "surface", "ink", "ink2", "ink3", "signal", "bart", "vta", "muni", "ferry", "t1", "t2", "t3", "t4"].map((k) => [k, css("--" + k)]));
+const SYSTEMS = { caltrain: "Caltrain", bart: "BART", vta: "VTA light rail", muni: "Muni Metro", ferry: "Ferries" };
+
+// ---- data
+const [network, stops, tileBuf] = await Promise.all([
+  fetch("data/network.geojson").then((r) => r.json()),
+  fetch("data/stops.geojson").then((r) => r.json()),
+  fetch("data/corridor.pmtiles").then((r) => (r.ok ? r : fetch("../../../../apps/web/public/map/dev.pmtiles"))).then((r) => r.arrayBuffer()),
+]);
+const km = (a, b) => { const x = (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180) * 111.32, y = (b[1] - a[1]) * 110.57; return Math.hypot(x, y); };
+const parts = (f) => (f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates]);
+const longest = (f) => parts(f).reduce((a, b) => (b.length > a.length ? b : a));
+function along(c, frac) {
+  const d = [0]; for (let i = 1; i < c.length; i++) d.push(d[i - 1] + km(c[i - 1], c[i]));
+  const want = frac * d.at(-1); let i = 1; while (i < c.length - 1 && d[i] < want) i++;
+  const t = (want - d[i - 1]) / (d[i] - d[i - 1] || 1);
+  return [c[i - 1][0] + (c[i][0] - c[i - 1][0]) * t, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * t];
+}
+// A Caltrain station within 450 m of another system's stop is a place to change.
+for (const s of stops.features.filter((f) => f.properties.system === "caltrain")) {
+  const keys = [...new Set(stops.features.filter((o) => o.properties.system !== "caltrain" && km(s.geometry.coordinates, o.geometry.coordinates) < 0.45).map((o) => o.properties.system))];
+  s.properties.connectKeys = keys;
+  const near = new Set(keys.map((k) => SYSTEMS[k].split(" ")[0]));
+  s.properties.connects = [...near].join(" · ");
+  s.properties.label = s.properties.name + (near.size ? "\n" + [...near].join(" · ") : "");
+}
+// Only the systems switched on are drawn. Where a station connects is a fact about the station, so that stays.
+network.features = network.features.filter((f) => on.has(f.properties.system));
+stops.features = stops.features.filter((f) => on.has(f.properties.system));
+// Agency palette: lines of one system side by side, as each agency's own map draws them.
+const bySystem = {};
+for (const f of network.features) (bySystem[f.properties.system] ??= []).push(f);
+for (const list of Object.values(bySystem)) list.forEach((f, i) => (f.properties.offset = (i - (list.length - 1) / 2) * (solo ? 3.4 : 2.4)));
+
+// Illustrative vehicles: other systems' trains as dots along their lines; Caltrain's as chips.
+const dots = { type: "FeatureCollection", features: [] }, tails = { type: "FeatureCollection", features: [] };
+const every = { bart: 9, vta: 7, muni: 6, ferry: 2 }, reach = { bart: 2.4, vta: 1.3, muni: 0.7, ferry: 1.6, caltrain: 2.8 }; // km of tail at full speed
+const lengthKm = (c) => c.slice(1).reduce((d, p, i) => d + km(c[i], p), 0);
+// A tail is the stretch of line a train has just covered: longer when it is moving faster, none when it stands.
+const tail = (c, at, len, sys) => tails.features.push({ type: "Feature", properties: { system: sys }, geometry: { type: "LineString", coordinates: Array.from({ length: 8 }, (_, i) => along(c, Math.min(1, Math.max(0, at - len + (len * i) / 7)))) } });
+for (const f of network.features) {
+  const sys = f.properties.system; if (!every[sys]) continue;
+  const c = longest(f), total = lengthKm(c);
+  for (let i = 0; i < every[sys]; i++) {
+    const at = (i + 0.37 + 0.11 * (f.properties.line.length % 5)) / every[sys], seed = Math.abs(Math.sin(i * 12.9898 + f.properties.line.length * 78.233));
+    const speed = seed < 0.3 ? 0 : seed; // some are standing at a stop
+    dots.features.push({ type: "Feature", properties: { system: sys, est: sys === "bart" || sys === "ferry", age: (seed * 7) % 1 }, geometry: { type: "Point", coordinates: along(c, at) } });
+    if (speed) tail(c, at, (speed * reach[sys]) / total, sys);
+  }
+}
+const TRAINS = [[152, "local", 0.03, "l"], [424, "limited", 0.1, "l"], [149, "local", 0.175, "l"], [150, "local", 0.3, "l"], [523, "express", 0.335, "l"], [522, "express", 0.43, "l"], [151, "local", 0.455, "r"], [425, "limited", 0.585, "l"], [148, "local", 0.6, "r"], [153, "local", 0.7, "l"], [420, "limited", 0.725, "r"]];
+
+if (view === "millbrae") {
+  const len = 123659, m = stops.features.find((f) => f.properties.id === "millbrae").properties.measure;
+  TRAINS.length = 0; TRAINS.push([522, "express", (m - 330) / len], [149, "local", (m + 2100) / len]);
+}
+// A stop of another system at a Caltrain station is named once, on the Caltrain station.
+for (const o of stops.features) if (o.properties.system !== "caltrain" && stops.features.some((s) => s.properties.system === "caltrain" && km(s.geometry.coordinates, o.geometry.coordinates) < 0.45)) o.properties.name = "";
+
+// ---- map
+const protocol = new pmtiles.Protocol();
+protocol.add(new pmtiles.PMTiles({ getKey: () => "corridor", getBytes: async (o, l) => ({ data: tileBuf.slice(o, o + l) }) }));
+addProtocol("pmtiles", protocol.tile);
+const sysColor = ["match", ["get", "system"], "bart", C.bart, "vta", C.vta, "muni", C.muni, "ferry", C.ferry, C.ink];
+const lineColor = palette === "agency" ? ["case", ["==", ["get", "system"], "caltrain"], C.ink, ["==", ["get", "system"], "ferry"], C.ferry, ["get", "color"]] : sysColor;
+const is = (s) => ["==", ["get", "system"], s], not = (s) => ["!=", ["get", "system"], s];
+const fonts = new URL("../../../../apps/web/public/map/fonts/", location.href).href + "{fontstack}/{range}.pbf";
+const dim = 1; // other systems are never dimmed for traffic: where they overlap, the line wins
+const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
+const BART_SIDE = Number(q.get("side") ?? 7);
+const map = new GLMap({
+  container: "map", attributionControl: false, maxPitch: 0, pitchWithRotate: false, fadeDuration: 0,
+  style: {
+    version: 8, glyphs: fonts,
+    sources: {
+      basemap: { type: "vector", url: "pmtiles://corridor" },
+      network: { type: "geojson", data: network }, stops: { type: "geojson", data: stops }, dots: { type: "geojson", data: dots }, tails: { type: "geojson", data: tails, lineMetrics: true },
+      traffic: { type: "geojson", data: { type: "FeatureCollection", features: [] } }, heat: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+    },
+    layers: [
+      { id: "land", type: "background", paint: { "background-color": C.land } },
+      { id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": C.water } },
+      { id: "roads", type: "line", source: "basemap", "source-layer": "roads", paint: { "line-color": C.road, "line-width": ["interpolate", ["linear"], ["zoom"], 9, ["match", ["get", "kind"], "highway", 1.1, 0], 12, ["match", ["get", "kind"], "highway", 2.6, 0.8], 14, ["match", ["get", "kind"], "highway", 5, 2]] } },
+      { id: "traffic-heat", type: "heatmap", source: "heat", maxzoom: 12.5, paint: {
+          "heatmap-weight": ["get", "c"], "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.9, 12, 1.5],
+          "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 9, 10, 10.2, 17, 12.5, 48],
+          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.2, C.t1 + "55", 0.45, C.t2 + "aa", 0.75, C.t3 + "cc", 1, C.t4],
+          "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10.6, 0.85, 12.3, 0] } },
+      { id: "traffic-line", type: "line", source: "traffic", minzoom: 9, layout: { "line-cap": "round" }, paint: {
+          "line-color": ["interpolate", ["linear"], ["get", "c"], 0.3, C.t1, 0.55, C.t2, 0.8, C.t3, 1, C.t4],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, ["*", ["get", "c"], 1.6], 13, ["+", 2.5, ["*", ["get", "c"], 5]]],
+          "line-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 11.4, 0.95] } },
+      { id: "ferry", type: "line", source: "network", filter: is("ferry"), paint: { "line-color": C.ferry, "line-width": 1.6, "line-dasharray": [2.2, 2.2], "line-opacity": dim } },
+      { id: "caltrain-casing", type: "line", source: "network", filter: is("caltrain"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": C.land, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 7, 13, 11] } },
+      ...(palette === "agency" ? [{ id: "agency-casing", type: "line", source: "network", filter: ["all", not("caltrain"), not("ferry")], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": C.ink3, "line-opacity": 0.35, "line-width": 4.2, "line-offset": ["get", "offset"] } }] : []),
+      ...(palette === "system" ? [{ id: "others-casing", type: "line", source: "network", filter: ["all", not("caltrain"), not("ferry")], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": C.land, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5, 13, 8.5], "line-offset": ["interpolate", ["linear"], ["zoom"], 12, 0, 14, ["match", ["get", "system"], "bart", BART_SIDE, 0]] } }] : []),
+      { id: "others", type: "line", source: "network", filter: ["all", not("caltrain"), not("ferry")], layout: { "line-cap": "round", "line-join": "round" }, paint: {
+          "line-color": lineColor, "line-opacity": dim, "line-offset": palette === "agency" ? ["get", "offset"] : ["interpolate", ["linear"], ["zoom"], 12, 0, 14, ["match", ["get", "system"], "bart", BART_SIDE, 0]],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, ["match", ["get", "system"], "bart", 2.4, "muni", 1.4, 1.8], 13, ["match", ["get", "system"], "bart", 4.5, 3.2]] } },
+      { id: "caltrain", type: "line", source: "network", filter: is("caltrain"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": C.ink, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.6, 13, 6] } },
+      ...["bart", "vta", "muni", "ferry", "caltrain"].map((s) => ({ id: "tail-" + s, type: "line", source: "tails", filter: is(s), layout: { "line-cap": "round" }, paint: {
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, s === "caltrain" ? 2 : 6, 13, s === "caltrain" ? 3.2 : 10],
+          "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, rgba(s === "caltrain" ? C.land : C[s], 0), 1, rgba(s === "caltrain" ? C.land : C[s], s === "caltrain" ? 0.9 : 0.42)] } })),
+      { id: "other-stops", type: "circle", source: "stops", minzoom: 10.7, filter: not("caltrain"), paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10.7, 1.6, 13.5, 4], "circle-color": C.surface, "circle-stroke-color": sysColor, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10.7, 1, 13.5, 1.8], "circle-opacity": dim, "circle-stroke-opacity": dim } },
+      { id: "caltrain-stops", type: "circle", source: "stops", filter: is("caltrain"), paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, ["case", ["get", "express"], 4.2, 2.6], 13, ["case", ["get", "express"], 6.5, 4.5]], "circle-color": C.surface, "circle-stroke-color": C.ink, "circle-stroke-width": ["case", ["get", "express"], 2.4, 1.6] } },
+      { id: "dots-halo", type: "circle", source: "dots", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, ["+", 3.2, ["*", 4.5, ["case", ["get", "est"], 1, ["get", "age"]]]], 13, ["+", 7, ["*", 9, ["case", ["get", "est"], 1, ["get", "age"]]]]], "circle-color": sysColor, "circle-opacity": ["case", ["get", "est"], 0.24, ["*", 0.3, ["get", "age"]]] } },
+      { id: "dots", type: "circle", source: "dots", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, ["case", ["get", "est"], 2.2, 3], 13, ["case", ["get", "est"], 4.5, 6]], "circle-color": sysColor, "circle-stroke-color": C.surface, "circle-stroke-width": ["case", ["get", "est"], 0, 1.4] } },
+      { id: "system-names", type: "symbol", source: "network", filter: ["all", not("caltrain"), not("ferry")], layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": solo ? ["upcase", ["get", "line"]] : ["match", ["get", "system"], "bart", "BART", "vta", "VTA LIGHT RAIL", "MUNI METRO"], "text-font": ["Archivo-Bold"], "text-size": 10.5, "text-letter-spacing": 0.1, "text-offset": [0, -0.95], "text-max-angle": 50 }, paint: { "text-color": solo ? C.ink2 : sysColor, "text-halo-color": C.land, "text-halo-width": 1.6 } },
+      { id: "ferry-names", type: "symbol", source: "network", filter: is("ferry"), layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": "FERRY", "text-font": ["Archivo-Bold"], "text-size": 10, "text-letter-spacing": 0.12, "text-offset": [0, -0.9] }, paint: { "text-color": C.ferry, "text-halo-color": C.water, "text-halo-width": 1.6 } },
+      { id: "other-stop-names", type: "symbol", source: "stops", minzoom: 12.6, filter: ["all", not("caltrain"), ["!=", ["get", "name"], ""]], layout: { "text-field": ["get", "name"], "text-font": ["Archivo-SemiBold"], "text-size": 11, "text-variable-anchor": ["left", "right", "top"], "text-radial-offset": 0.7 }, paint: { "text-color": sysColor, "text-halo-color": C.land, "text-halo-width": 1.4 } },
+      { id: "caltrain-names", type: "symbol", source: "stops", filter: ["all", is("caltrain"), ["any", ["get", "express"], [">=", ["zoom"], 11.6]]], layout: { "text-field": ["format", ["get", "name"], {}, ["case", ["!=", ["get", "connects"], ""], ["concat", "\n", ["get", "connects"]], ""], { "font-scale": 0.8, "text-color": C.ink3 }], "text-font": ["Archivo-Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11.5, 13, 14], "text-variable-anchor": phone ? ["left", "right"] : ["right", "left"], "text-radial-offset": 1.05, "text-justify": "auto", "text-line-height": 1.1 }, paint: { "text-color": C.ink, "text-halo-color": C.land, "text-halo-width": 1.8 } },
+    ],
+  },
+});
+window.map = map;
+
+const VIEWS = {
+  bay: () => map.fitBounds([[-122.53, 37.3], [-121.86, 37.84]], { bearing: phone ? -40 : 0, padding: phone ? { top: 120, bottom: 215, left: 14, right: 14 } : { top: 30, bottom: 60, left: 30, right: 414 }, duration: 0 }),
+  line: () => map.fitBounds([[-122.5, 36.99], [-121.55, 37.8]], { bearing: phone ? -40 : 0, padding: phone ? { top: 120, bottom: 215, left: 14, right: 14 } : { top: 30, bottom: 60, left: 30, right: 414 }, duration: 0 }),
+  peninsula: () => map.jumpTo({ center: [-122.215, 37.515], zoom: 11.75, bearing: 0, padding: { right: phone ? 0 : 384 } }),
+  millbrae: () => map.jumpTo({ center: [-122.3868, 37.5975], zoom: 13.6, bearing: -28 }),
+};
+VIEWS[view]();
+document.querySelector("#compass svg").style.transform = `rotate(${-map.getBearing()}deg)`;
+
+// Where you can change: one arc per connecting system, in that system's colour, round the station's own mark.
+function wheel(keys, size = 28) {
+  const r = 10.6, n = keys.length, gap = n > 1 ? 16 : 0, pt = (a) => [14 + r * Math.cos((a * Math.PI) / 180), 14 + r * Math.sin((a * Math.PI) / 180)];
+  const arcs = keys.map((k, i) => {
+    if (n === 1) return `<circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--${k})" stroke-width="3.4"/>`;
+    const a0 = (360 / n) * i + gap / 2 - 90, a1 = (360 / n) * (i + 1) - gap / 2 - 90, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+    return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="var(--${k})" stroke-width="3.4"/>`;
+  }).join("");
+  return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" style="display:block"><circle cx="14" cy="14" r="13.4" fill="var(--surface)"/>${arcs}<circle cx="14" cy="14" r="4.7" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.4"/></svg>`;
+}
+window.wheel = wheel;
+if (on.has("caltrain")) {
+  for (const s of stops.features) {
+    if (s.properties.system !== "caltrain" || !s.properties.connectKeys.length) continue;
+    const el = document.createElement("div"); el.innerHTML = wheel(s.properties.connectKeys);
+    new Marker({ element: el }).setLngLat(s.geometry.coordinates).addTo(map);
+  }
+  const line = network.features[0].geometry.coordinates, total = lengthKm(line);
+  for (const [n, svc, frac] of TRAINS) {
+    const el = document.createElement("div");
+    // 522 is the rider's own train (the one slow pulse); a few others have just been reported (one ring going out).
+    el.className = `tr ${svc} ${phone ? "l" : "r"} ${n === 522 ? "mine" : n % 4 === 0 ? "fresh" : ""}`;
+    el.innerHTML = phone && view !== "millbrae" && n !== 522 ? "<i></i>" : `<i></i><span class="tc ${svc}">${n}</span>`;
+    new Marker({ element: el }).setLngLat(along(line, frac)).addTo(map);
+    const speed = [1, 0.55, 0, 0.8][n % 4], len = (speed * reach.caltrain) / total;
+    if (speed) tail(line, n % 2 ? frac + len : frac, len, "caltrain"); // odd numbers run north, so their tail lies to the south-east
+  }
+  map.once("load", () => map.getSource("tails").setData(tails));
+  // In the browser, a report now and then: one ring goes out from that train and is gone.
+  setInterval(() => { const els = [...document.querySelectorAll(".tr:not(.mine)")], e = els[Math.floor(Math.random() * els.length)]; if (!e) return; e.classList.remove("ping"); void e.offsetWidth; e.classList.add("ping"); }, 2200);
+}
+
+// Illustrative traffic: an evening peak made from the highways already in the tiles, slow near a few named places.
+const HOT = [[-122.325, 37.817, 5, 1], [-122.375, 37.62, 6, 0.85], [-122.12, 37.44, 7, 0.95], [-122.1, 37.64, 7, 0.8], [-122.0, 37.405, 5, 0.75], [-122.465, 37.69, 3.5, 0.6], [-122.19, 37.6, 4, 0.5], [-121.905, 37.345, 4.5, 0.8], [-122.26, 37.52, 4, 0.65], [-122.405, 37.74, 3, 0.9]];
+function buildTraffic() {
+  const lines = [], pts = [];
+  const seen = new Set();
+  for (const f of map.querySourceFeatures("basemap", { sourceLayer: "roads" })) {
+    if (f.properties.kind !== "highway") continue;
+    const g = f.toJSON().geometry;
+    for (const c of g.type === "MultiLineString" ? g.coordinates : [g.coordinates]) {
+      const mid = c[c.length >> 1], key = mid.map((v) => v.toFixed(4)).join();
+      if (seen.has(key)) continue; seen.add(key);
+      const wobble = 0.82 + 0.18 * Math.abs(Math.sin(mid[0] * 913 + mid[1] * 577));
+      const cgn = Math.max(...HOT.map(([x, y, s, w]) => w * Math.exp(-((km(mid, [x, y]) / s) ** 2)))) * wobble;
+      if (cgn < 0.22) continue;
+      lines.push({ type: "Feature", properties: { c: cgn }, geometry: { type: "LineString", coordinates: c } });
+      for (let i = 0; i < c.length; i += 2) pts.push({ type: "Feature", properties: { c: cgn }, geometry: { type: "Point", coordinates: c[i] } });
+    }
+  }
+  map.getSource("traffic").setData({ type: "FeatureCollection", features: lines });
+  map.getSource("heat").setData({ type: "FeatureCollection", features: pts });
+}
+
+// ---- chrome
+const layers = [["caltrain", "--ink", ""], ["bart", "--bart", ""], ["vta", "--vta", ""], ["muni", "--muni", ""], ["ferry", "--ferry", "dash"]];
+document.getElementById("chips").innerHTML = layers.map(([s, c, k]) => `<span class="chip ${on.has(s) ? "" : "off"}"><i class="sw ${k}" style="--c:var(${c})"></i>${SYSTEMS[s].replace(" light rail", "").replace(" Metro", "")}</span>`).join("") + `<span class="chip ${traffic ? "" : "off"}"><i class="sw heat"></i>Traffic</span>`;
+const active = view === "millbrae" ? "Area" : view === "line" ? "Line" : view === "peninsula" ? "" : "Bay";
+document.getElementById("tiers").innerHTML = ["Bay", "Line", "Area", "Station"].map((t) => `<span class="${t === active ? "on" : ""}">${t}</span>`).join("");
+const counts = { caltrain: ["11 trains", "Positions from 511, about every minute"], bart: ["34 trains", "Estimated from BART's stop times"], vta: ["16 trains", "Positions from 511"], muni: ["41 trains", "Positions from 511"], ferry: ["5 boats", "From the timetable"] };
+const systemRows = layers.map(([s, c, k]) => `<div class="row"><i class="sw ${k}" style="--c:var(${c})"></i><div class="grow"><b>${SYSTEMS[s]}</b>${on.has(s) ? ` · <span class="mono">${counts[s][0]}</span><small>${counts[s][1]}</small>` : "<small>Off</small>"}</div><i class="toggle ${on.has(s) ? "" : "off"}"></i></div>`).join("");
+const WHEEL = `<span style="display:inline-flex;align-items:center;gap:6px">${wheel(["bart", "vta"], 22)}Change here: one arc per system</span>`;
+const linesBlock = solo ? `<h3>${SYSTEMS[solo]} lines</h3><div class="key">${network.features.map((f) => `<span><i class="sw" style="--c:${f.properties.color};box-shadow:0 0 0 1px color-mix(in srgb, var(--ink3) 40%, transparent)"></i>${f.properties.line}</span>`).join("")}</div><p class="note">With one system switched on, each of its lines takes its own colour and name. Switch a second system on and each system goes back to one colour.</p>` : "";
+const trafficBlock = `<h3>Traffic, cars only</h3><div class="heatbar"></div><div class="heatwords"><span>Slowing</span><span>Slow</span><span>Stopped</span></div>
+  <p class="note">Only roads slower than usual are drawn. <b>Illustrative</b> in this mockup.</p>
+  <div class="fact"><b>US-101 south, SFO to Palo Alto</b><br><span class="mono">47 min</span> by car now, <span class="mono">21 min</span> slower than usual<br>Caltrain <span class="tc express">522</span> does it in <span class="mono">23 min</span></div>`;
+document.getElementById("badge").textContent = phone ? "MOCKUP · ILLUSTRATIVE" : "MOCKUP · TRAIN POSITIONS AND TRAFFIC ARE ILLUSTRATIVE";
+const sheet = document.getElementById("sheet");
+if (view === "millbrae") {
+  sheet.innerHTML = `<div class="grab"></div><h2>Millbrae</h2><p class="meta">Zone 2 · Express stop · change for BART</p>
+    <div class="row"><span class="tc express">522</span><div class="grow"><b>Caltrain to San Jose Diridon</b><small>Now arriving · live from 511</small></div><b class="mono">6:38</b></div>
+    <div class="row"><i class="sw" style="--c:var(--bart)"></i><div class="grow"><b>BART to Antioch</b><small>Estimated from BART's stop times</small></div><b class="mono">3 min</b></div>
+    <div class="row"><i class="sw" style="--c:var(--bart)"></i><div class="grow"><b>BART to Richmond</b><small>Estimated from BART's stop times</small></div><b class="mono">11 min</b></div>`;
+} else if (phone) {
+  sheet.innerHTML = `<div class="grab"></div><h2>${traffic ? "Trains and traffic now" : "Trains on the Bay now"}</h2><p class="meta">Tuesday, Nov 24, <span class="mono">5:57 PM</span> · <span class="mono">102</span> trains</p>
+    <div class="key" style="margin-top:12px"><span><i class="tc express">522</i>Express</span><span><i class="tc limited">424</i>Limited</span><span><i class="tc local">152</i>Local</span></div>
+    <div class="key" style="margin-top:10px"><span><i class="dot"></i>Reported</span><span><i class="dot soft"></i>Estimated</span>${WHEEL.replace(": one arc per system", "")}</div>`;
+} else {
+  sheet.innerHTML = `<h2>${solo ? SYSTEMS[solo] + " only" : traffic ? "Trains and traffic now" : "Trains on the Bay now"}</h2><p class="meta">Tuesday, Nov 24, <span class="mono">5:57 PM</span></p>
+    <h3>Systems</h3>${systemRows}<div class="row"><i class="sw heat"></i><div class="grow"><b>Traffic</b> · cars only<small>Roads slower than usual</small></div><i class="toggle ${traffic ? "" : "off"}"></i></div>
+    ${solo ? linesBlock : traffic ? trafficBlock : `<h3>Caltrain trains</h3><div class="key"><span><i class="tc express">522</i>Express</span><span><i class="tc limited">424</i>Limited</span><span><i class="tc local">152</i>Local</span></div>
+    <h3>Where a train is</h3><div class="key"><span><i class="dot"></i>Reported position</span><span><i class="dot soft"></i>Estimated</span><span><i class="dot" style="box-shadow:-9px 0 0 -3px color-mix(in srgb, var(--ink) 35%, transparent), -15px 0 0 -4px color-mix(in srgb, var(--ink) 18%, transparent);margin-left:14px"></i>Moving (tail)</span></div>
+    <h3>Stops</h3><div class="key"><span><i class="stop"></i>Express stop</span><span><i class="stop small"></i>Other stop</span>${WHEEL}</div>`}`;
+}
+if (phone) document.documentElement.style.setProperty("--peek", sheet.offsetHeight + "px");
+
+map.once("idle", () => {
+  if (traffic) { buildTraffic(); map.once("idle", () => (window.__ready = true)); } else window.__ready = true;
+});
+</script>
+</body>
+</html>
