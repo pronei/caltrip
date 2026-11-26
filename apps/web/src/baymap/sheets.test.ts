@@ -79,6 +79,11 @@ describe("the picked train's card", () => {
     expect(d.body.textContent).toContain("Next stop Belmont");
     expect(d.body.textContent).toContain("3 min late");
   });
+  it("says a train running early is early, not minus late", () => {
+    const d = doc(createElement(PickedCard, { picked: { kind: "train", train: base }, corridor, now: NOW, onClose: () => {}, next: { station: "Belmont", at: "6:02 PM", delayMinutes: -1, source: "live from 511" } }));
+    expect(d.body.textContent).toContain("1 min early");
+    expect(d.body.textContent).not.toContain("late");
+  });
   it("is nothing when nothing is picked", () => {
     expect(renderToString(createElement(PickedCard, { picked: { kind: "none" }, corridor, now: NOW, onClose: () => {} }))).toBe("");
   });

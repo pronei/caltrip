@@ -82,7 +82,9 @@ export function PickedCard({ picked, corridor, now, onClose, next }: { picked: P
       {next ? (
         <p className={s.pickedNext}>
           Next stop {next.station} at <span className={s.mono}>{next.at}</span>
-          {next.delayMinutes ? <> · <span className={s.late}>{next.delayMinutes} min late</span></> : next.delayMinutes === 0 ? " · on time" : null}
+          {next.delayMinutes && next.delayMinutes > 0 ? <> · <span className={s.late}>{next.delayMinutes} min late</span></>
+            : next.delayMinutes && next.delayMinutes < 0 ? ` · ${-next.delayMinutes} min early`
+            : next.delayMinutes === 0 ? " · on time" : null}
           <span className={s.pickedKnown}> · {next.source}</span>
         </p>
       ) : null}
