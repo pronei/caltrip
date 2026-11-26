@@ -79,8 +79,10 @@ type Service struct {
 	tilesToday   int
 	backoffUntil time.Time
 	lastErr      string
-	caption      string    // TomTom's, once asked for
-	captionAt    time.Time // when it was last asked for
+	caption      string        // TomTom's, once asked for
+	captionAt    time.Time     // when it was last asked for
+	pending      bool          // a request kicked a refresh that hasn't settled yet
+	settled      chan struct{} // closed, and replaced, each time a kick or tick settles
 }
 
 func New(o Options) *Service {
@@ -99,7 +101,7 @@ func New(o Options) *Service {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
-	s := &Service{o: o, tiles: Tiles(BBox, Zoom), kick: make(chan struct{}, 1)}
+	s := &Service{o: o, tiles: Tiles(BBox, Zoom), kick: make(chan struct{}, 1), settled: make(chan struct{})}
 	if o.Sample != nil {
 		s.body, s.etag = o.Sample, etagOf(o.Sample)
 	}
@@ -139,6 +141,7 @@ func (s *Service) File() (body []byte, etag string, ok bool) {
 	quiet := s.asked.IsZero() || now.Sub(s.asked) >= s.o.IdleAfter
 	s.asked = now
 	if quiet {
+		s.pending = true
 		select {
 		case s.kick <- struct{}{}:
 		default:
@@ -148,6 +151,33 @@ func (s *Service) File() (body []byte, etag string, ok bool) {
 		return nil, "", false
 	}
 	return s.body, s.etag, true
+}
+
+// WaitRefresh waits, up to max, for a refresh a request has just started (after a quiet spell) to settle, so
+// the first rider after a quiet spell gets the file rather than a 503. It returns at once when none is pending.
+func (s *Service) WaitRefresh(ctx context.Context, max time.Duration) {
+	s.mu.Lock()
+	pending, ch := s.pending, s.settled
+	s.mu.Unlock()
+	if !pending {
+		return
+	}
+	t := time.NewTimer(max)
+	defer t.Stop()
+	select {
+	case <-ch:
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}
+
+// settle wakes whoever waits in WaitRefresh.
+func (s *Service) settle() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pending = false
+	close(s.settled)
+	s.settled = make(chan struct{})
 }
 
 // Health is the traffic line of /healthz. It never carries the key or a URL.
@@ -198,6 +228,7 @@ func (s *Service) tick(ctx context.Context) { s.maybeRefresh(ctx, false) }
 // attempt is at least half an interval old, so a kick and the next tick don't
 // both fetch.
 func (s *Service) maybeRefresh(ctx context.Context, kicked bool) {
+	defer s.settle()
 	s.mu.Lock()
 	now := s.o.Now()
 	s.rollDay(now)

@@ -223,6 +223,12 @@ func newTraffic(log *slog.Logger, replay bool) *traffic.Service {
 		o.Fetch = f.Fetch
 		o.Caption = f.Caption
 		log.Info("traffic on", "every", o.Every.String(), "tilesPerDay", o.PerDay)
+		// The spend assumed at start is a full day at this rate: if that is over the cap, a restart late in the
+		// (UTC) day starts capped, and the cap stops fetching for the rest of it anyway.
+		if day := len(traffic.Tiles(traffic.BBox, traffic.Zoom)) * int(24*time.Hour/o.Every); day > o.PerDay {
+			log.Warn("traffic: TRAFFIC_EVERY spends more tiles a day than TRAFFIC_TILES_PER_DAY; traffic will stop for part of each day",
+				"tilesADayAtThisRate", day, "tilesPerDay", o.PerDay)
+		}
 		return traffic.New(o)
 	}
 	if replay {

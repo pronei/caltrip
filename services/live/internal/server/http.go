@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/sse"
@@ -131,6 +132,9 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 	return cors(mux, allowedOrigins)
 }
 
+// refreshWait is the longest /traffic waits for a refresh it has just started.
+const refreshWait = 8 * time.Second
+
 // trafficHandler serves the traffic file: one small GeoJSON everybody shares,
 // cached a minute, revalidated by ETag, gzipped once per version.
 func trafficHandler(tr *traffic.Service) http.HandlerFunc {
@@ -145,6 +149,12 @@ func trafficHandler(tr *traffic.Service) http.HandlerFunc {
 			return
 		}
 		body, etag, ok := tr.File()
+		if !ok {
+			// The first request after a quiet spell has just started a refresh: a few seconds' wait beats a 503
+			// that leaves the rider on "isn't available" until the page asks again a minute later.
+			tr.WaitRefresh(r.Context(), refreshWait)
+			body, etag, ok = tr.File()
+		}
 		if !ok {
 			w.Header().Set("Cache-Control", "no-store")
 			writeError(w, http.StatusServiceUnavailable, "traffic unavailable")

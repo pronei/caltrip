@@ -121,3 +121,16 @@ func TestTrafficOnWithAKey(t *testing.T) {
 		t.Errorf("the key was logged:\n%s", buf.String())
 	}
 }
+
+func TestTrafficWarnsWhenTheIntervalOutspendsTheCap(t *testing.T) {
+	t.Setenv("TOMTOM_API_KEY", "k")
+	t.Setenv("TRAFFIC_TILES_PER_DAY", "")
+	for every, warn := range map[string]bool{"2m": true, "3m": false} {
+		t.Setenv("TRAFFIC_EVERY", every)
+		var buf bytes.Buffer
+		newTraffic(slog.New(slog.NewTextHandler(&buf, nil)), false)
+		if got := strings.Contains(buf.String(), "level=WARN"); got != warn {
+			t.Errorf("TRAFFIC_EVERY=%s: warned %v, want %v:\n%s", every, got, warn, buf.String())
+		}
+	}
+}

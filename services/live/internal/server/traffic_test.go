@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -59,10 +60,15 @@ func get(t *testing.T, url string, h map[string]string) (*http.Response, []byte)
 
 func TestTrafficUnavailable(t *testing.T) {
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	fetch := func(context.Context, traffic.Tile) ([]byte, error) { return nil, nil }
+	// TomTom down: the refresh the request starts fails, and the answer is 503 once it has.
+	fetch := func(context.Context, traffic.Tile) ([]byte, error) { return nil, errors.New("down") }
+	noFile := traffic.New(traffic.Options{Fetch: fetch, Log: quiet})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go noFile.Run(ctx)
 	for name, tr := range map[string]*traffic.Service{
 		"no service": nil,
-		"no file":    traffic.New(traffic.Options{Fetch: fetch, Log: quiet}),
+		"no file":    noFile,
 		"no key":     traffic.New(traffic.Options{Log: quiet}),
 	} {
 		resp, body := get(t, trafficServer(t, tr).URL+"/traffic", nil)
@@ -147,5 +153,33 @@ func TestHealthzCarriesTrafficWithoutTheKey(t *testing.T) {
 	}
 	if strings.Contains(string(body), key) || strings.Contains(string(body), "key=") {
 		t.Errorf("/healthz carries the key: %s", body)
+	}
+}
+
+func TestTrafficAfterAQuietSpellWaitsForTheRefresh(t *testing.T) {
+	// The first request after nobody asked for a while starts the refresh; it waits for it (a few seconds at most)
+	// rather than answer 503 and leave the rider on "isn't available" for a minute.
+	fetch := func(ctx context.Context, _ traffic.Tile) ([]byte, error) {
+		time.Sleep(20 * time.Millisecond)
+		return nil, nil
+	}
+	tr := traffic.New(traffic.Options{Fetch: fetch, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go tr.Run(ctx)
+	srv := trafficServer(t, tr)
+	resp, body := get(t, srv.URL+"/traffic", nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(body), `"source":"tomtom"`) {
+		t.Fatalf("first request after a quiet spell: %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestTrafficDoesntWaitWhenNothingIsComing(t *testing.T) {
+	tr := traffic.New(traffic.Options{Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv := trafficServer(t, tr)
+	start := time.Now()
+	resp, _ := get(t, srv.URL+"/traffic", nil)
+	if resp.StatusCode != 503 || time.Since(start) > time.Second {
+		t.Errorf("no key: %d after %s", resp.StatusCode, time.Since(start))
 	}
 }

@@ -47,7 +47,7 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `SENTRY_RELEASE` | the build's commit, else `dev` | the deploy workflow passes the commit |
 | `TOMTOM_API_KEY` | — | the traffic layer's TomTom key (a Fly secret). Absent: `/traffic` answers 503, or in a replay serves the illustrative sample. Never logged, sent to Sentry or put in `/healthz` |
 | `TRAFFIC_EVERY` | `3m` | how often the 25 flow tiles are fetched, only while someone has asked for `/traffic` in the last 15 minutes |
-| `TRAFFIC_TILES_PER_DAY` | `13000` | the daily tile cap (UTC day). On start the day's spend so far is assumed, not zero, so restarts can't exceed it |
+| `TRAFFIC_TILES_PER_DAY` | `13000` | the daily tile cap (UTC day). On start the day's spend so far is assumed, not zero, so restarts can't exceed it. Keep 25 × (24 h ÷ `TRAFFIC_EVERY`) under it, or traffic stops for part of each day (the service warns at start) |
 | `TRAFFIC_SAMPLE` | `testdata/traffic/illustrative.json` | the hand-drawn sample a replay serves without a key |
 | `TRAFFIC_BASE_URL` | `https://api.tomtom.com` | tests only |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
@@ -229,7 +229,7 @@ Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabula
 The map's traffic layer comes from TomTom's vector flow tiles (Traffic API, `relative` style), fetched here so that the key stays on the server and no rider's browser talks to TomTom. `internal/traffic`:
 
 - **Which tiles:** the 25 z10 tiles over the Bay's freeways (lon −122.75 to −121.5, lat 37.0 to 38.2), `roadTypes=[0,1,2]` (motorways, international and major roads), `margin=0`.
-- **When:** every `TRAFFIC_EVERY` (3 min), only while someone has asked for `/traffic` in the last 15 minutes; a request after a quiet spell starts a refresh at once. Four tiles at a time inside 20 s. **Every tile must succeed** for the file to be replaced; otherwise the last complete copy is served with its true age until it is 15 minutes old.
+- **When:** every `TRAFFIC_EVERY` (3 min), only while someone has asked for `/traffic` in the last 15 minutes; a request after a quiet spell starts a refresh at once and waits for it (up to 8 s) rather than answer 503. Four tiles at a time inside 20 s. **Every tile must succeed** for the file to be replaced; otherwise the last complete copy is served with its true age until it is 15 minutes old.
 - **Budget:** at most `TRAFFIC_TILES_PER_DAY` (13,000) tiles a UTC day; every request counts. On start the spend is assumed: the elapsed share of the day × 25 tiles × refreshes a day. A 403 or 429 stops the refresh at once and nothing is fetched for 15 minutes.
 - **The file:** only stretches under 75% of free-flow speed, in four steps (1: under 75%, 2: under 50%, 3: under 25%, 4: closed), one `MultiLineString` per step, clipped to each tile (so a road across a tile edge is drawn once), simplified to 15 m and rounded to 5 decimals, at most 150 KB gzipped (the tolerance doubles until it fits). `{"type":"FeatureCollection","asOf":…,"source":"tomtom","attribution":…,"features":[…]}`. The attribution is TomTom's own copyright caption (`/map/2/copyrights/caption.json`, asked for at most once a day, as TomTom's terms ask in 17.3), or "© TomTom" until that is had.
 - **Errors:** every error is stripped of its URL and query before it reaches a log line, Sentry or `/healthz`.

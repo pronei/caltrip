@@ -87,6 +87,15 @@ Clauses 11.6.1 (no derived database) and 11.6.7 (no copying, modifying or sublic
 
 ## Known bugs and rough edges
 
+- **The first request after a quiet spell** (nobody asked for 15 minutes, so the copy is too old) waits for the refresh it starts, up to 8 s, so the rider gets the file rather than "isn't available" for a minute (`WaitRefresh`).
+- **When the budget forces a coarser tolerance**, stretches shorter than it (30 to 60 m at tile seams) are dropped and show as small gaps. At the first tolerance (15 m) nothing visible is lost.
+- **Follow-ups the final review raised, not done here:**
+  - A 204 from TomTom for an empty tile would fail the refresh. Unconfirmed that TomTom sends one.
+  - `lastError` "daily cap reached" stays in `/healthz` after midnight UTC until the next refresh.
+  - `If-None-Match` with a list of ETags gets no 304.
+  - One failed poll clears the drawn roads for a minute.
+  - `line-cap: butt` can notch a bend at a tile seam.
+
 - **The glow is a heatmap**, so overlapping slow stretches look slower than either one alone at Bay zoom. Close in, the lines are exact.
 - **On a 390-wide phone** the attribution line, with "Traffic ©TomTom" added, fits one line in the screenshots. A longer caption from TomTom could wrap.
 
