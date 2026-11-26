@@ -222,6 +222,22 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("[data-trains] button").first()).toBeVisible();
   });
 
+  test("switching the theme recolours the map and keeps its lines and stations", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await open(page);
+    const drawn = () => page.evaluate(() => {
+      const m = (window as unknown as { __caltripMap: MapApi & { queryRenderedFeatures(): { layer: { id: string } }[]; getPaintProperty(l: string, p: string): unknown } }).__caltripMap;
+      const ids = m.queryRenderedFeatures().map((f) => f.layer.id);
+      return { land: m.getPaintProperty("land", "background-color"), stations: ids.filter((i) => i === "stations").length, lines: ids.filter((i) => i === "system-lines").length };
+    });
+    const light = await drawn();
+    expect(light.stations).toBeGreaterThan(10);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(async () => (await drawn()).land).not.toBe(light.land);
+    await expect.poll(async () => (await drawn()).stations).toBe(light.stations);
+    expect((await drawn()).lines).toBeGreaterThan(0);
+  });
+
   test("locate asks only on a tap", async ({ page }) => {
     await page.addInitScript(() => {
       const w = window as unknown as { __located: number };

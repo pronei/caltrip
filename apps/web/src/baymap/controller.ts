@@ -372,19 +372,23 @@ class Controller implements BayMapController {
     );
   }
 
+  /**
+   * A new theme recolours the layers in place. Not setStyle: its diff resets every GeoJSON source to the new style's
+   * empty data, and the lines, stations and trains would vanish until something pushed them again.
+   */
   setTheme(t: Theme): void {
     if (t === this.theme) return;
     this.theme = t;
     this.addIcons(t)
       .then(() => {
         if (this.removed || this.theme !== t) return;
-        this.map.setStyle(buildStyle({ theme: t, tiles: `pmtiles://${this.o.tiles}`, glyphs: this.o.glyphs }), { diff: true });
-        const again = () => {
-          if (!this.map.isStyleLoaded()) return void this.map.once("styledata", again);
-          // A style that couldn't be diffed starts over without the images or data: put them back.
-          this.addIcons(t).then(() => this.pushAll(), () => {});
-        };
-        this.map.once("styledata", again);
+        const next = buildStyle({ theme: t, tiles: `pmtiles://${this.o.tiles}`, glyphs: this.o.glyphs });
+        for (const layer of next.layers) {
+          if (!this.map.getLayer(layer.id)) continue;
+          const paint = (layer.paint ?? {}) as Record<string, unknown>, layout = (layer.layout ?? {}) as Record<string, unknown>;
+          for (const k of Object.keys(paint)) this.map.setPaintProperty(layer.id, k as never, paint[k] as never);
+          for (const k of Object.keys(layout)) if (k !== "visibility") this.map.setLayoutProperty(layer.id, k as never, layout[k] as never);
+        }
       })
       .catch(() => {});
   }
