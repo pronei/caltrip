@@ -1,0 +1,100 @@
+{
+ "about": {
+  "feed": "test",
+  "version": "test",
+  "built": "2026-11-25"
+ },
+ "trips": [
+  {
+   "id": "SB:wk1",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "days": [
+    "weekday"
+   ],
+   "stops": [
+    [
+     "ferry:sf",
+     "08:00"
+    ],
+    [
+     "ferry:oakland",
+     "08:30"
+    ]
+   ]
+  },
+  {
+   "id": "SB:wk0",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "days": [
+    "weekday"
+   ],
+   "stops": [
+    [
+     "ferry:sf",
+     "07:00"
+    ],
+    [
+     "ferry:oakland",
+     "07:30"
+    ]
+   ]
+  },
+  {
+   "id": "SB:wk2",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "days": [
+    "weekday"
+   ],
+   "stops": [
+    [
+     "ferry:oakland",
+     "09:00"
+    ],
+    [
+     "ferry:sf",
+     "09:30"
+    ]
+   ]
+  },
+  {
+   "id": "SB:late",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "days": [
+    "weekday"
+   ],
+   "stops": [
+    [
+     "ferry:sf",
+     "24:30"
+    ],
+    [
+     "ferry:oakland",
+     "25:00"
+    ]
+   ]
+  },
+  {
+   "id": "SB:sat",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "days": [
+    "saturday",
+    "sunday"
+   ],
+   "stops": [
+    [
+     "ferry:sf",
+     "10:00"
+    ],
+    [
+     "ferry:oakland",
+     "10:30"
+    ]
+   ]
+  }
+ ]
+}

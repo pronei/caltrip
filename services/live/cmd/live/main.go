@@ -2,8 +2,10 @@
 // published schedule and serves one resumable SSE stream per station or
 // trip. It polls through the authorized keys in TRANSIT_511_API_KEYS (or the
 // single TRANSIT_511_API_KEY) in round-robin, each within its own 60/hr limit.
-// Without any key (or with LIVE_REPLAY=1) it replays the
-// recordings in testdata/evening on a looping virtual clock.
+// It also reads 511's regional feed and BART's own keyless feed for every
+// other system the map draws (the network and connections views). Without
+// any key (or with LIVE_REPLAY=1) it replays the recordings in testdata/bay
+// on a looping virtual clock.
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -23,6 +26,8 @@ import (
 	"time"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/netdata"
+	"github.com/pronei/caltrip/services/live/internal/netview"
 	"github.com/pronei/caltrip/services/live/internal/otel"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/server"
@@ -78,13 +83,22 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	log.Info("schedule loaded", "path", schedPath, "feedVersion", sched.FeedVersion, "trains", len(sched.Trains), "stations", len(sched.Stations))
+	// The network (every system the map draws). Without it the service runs as before, without the network and
+	// connections views.
+	network, timetables := loadNetwork(log, schedPath)
 
 	broker := sse.NewBroker(envInt("SSE_RING", sse.DefaultRing))
 	opts := server.Options{Schedule: sched, Broker: broker, Log: log, Replay: replay}
-	var httpSource *feed.HTTP
+	if network != nil {
+		opts.Network = netview.NewBuilder(network, timetables)
+		opts.Positions = systemPositions(log)
+		opts.Notes = systemNotes
+	}
+	var pool *feed.KeyPool
+	var perKey int
 	if replay {
-		// The evening commute recording is busier; the late-night one is the fallback.
-		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/evening", "services/live/testdata/evening", "testdata/recorded", "services/live/testdata/recorded")
+		// The Bay recording (every system) first; the evening commute, then the late-night one, are the fallbacks.
+		dir := firstExisting(env("REPLAY_DIR", ""), "testdata/bay", "services/live/testdata/bay", "testdata/evening", "services/live/testdata/evening", "testdata/recorded", "services/live/testdata/recorded")
 		rp, err := feed.LoadReplay(dir, time.Now)
 		if err != nil {
 			return err
@@ -96,39 +110,56 @@ func run(log *slog.Logger) error {
 		log.Info("replaying recorded feeds; values are labelled illustrative", "dir", dir, "frames", rp.Frames(), "virtualNow", rp.Now())
 	} else {
 		// Round-robin across the authorized keys, each capped at PER_KEY_PER_HOUR
-		// (default 60, 511's per-key limit). The effective budget is N×perKey, and
-		// QUOTA_PER_HOUR still caps the total (defaulting to that product), so the
-		// intervals never ask for more than the keys together may serve; the
+		// (default 60, 511's per-key limit). The budget is 0.9 of what the usable
+		// keys allow (server.Quota), re-fitted whenever a key retires, rests after
+		// a 429 or comes back; QUOTA_PER_HOUR, when set, caps it further. The
 		// per-key limiter is the hard backstop under that.
-		perKey, err := perKeyPerHour()
+		perKey, err = perKeyPerHour()
 		if err != nil {
 			return err
 		}
-		pool := feed.NewKeyPool(keys, perKey)
+		pool = feed.NewKeyPool(keys, perKey)
 		if d := pool.Duplicates(); d > 0 {
 			// A repeated key would get two hourly budgets; the pool keeps it once.
 			log.Warn("TRANSIT_511_API_KEYS lists a key more than once; duplicates ignored", "duplicates", d, "keys", pool.Len())
 		}
-		// A key 511 refuses KEY_RETIRE_AFTER times in a row (401, 403 or 429) leaves
-		// the rotation until the next restart. It is named by its place in the
-		// list, never by its value.
+		// A key 511 refuses KEY_RETIRE_AFTER times in a row (401 or 403) leaves
+		// the rotation until the next restart; a 429 rests it for ten minutes. It
+		// is named by its place in the list, never by its value.
 		pool.RetireAfter = envInt("KEY_RETIRE_AFTER", feed.DefaultRetireAfter)
 		pool.OnRetire = func(index, status, failures int) {
 			log.Error("511 key retired after repeated refusals; it stays out of rotation until restart",
 				"keyIndex", index, "httpStatus", status, "failuresInARow", failures, "keysConfigured", pool.Len())
 			alertKeyRetired(index, status, failures, pool.Len())
 		}
-		httpSource = &feed.HTTP{Keys: pool, BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
-		opts.Source = httpSource
-		quota := envInt("QUOTA_PER_HOUR", pool.Len()*perKey)
-		opts.Every = quotaSafe(log, intervals(server.DefaultIntervals()), quota)
-		log.Info("polling 511", "keys", pool.Len(), "perKeyPerHour", perKey, "quotaPerHour", quota,
-			"tripupdates", opts.Every[feed.TripUpdates].String(), "vehiclepositions", opts.Every[feed.VehiclePositions].String(),
-			"servicealerts", opts.Every[feed.ServiceAlerts].String(), "requestsPerHour", int(math.Round(opts.Every.RequestsPerHour())))
+		http511 := &feed.HTTP{Keys: pool, BaseURL: os.Getenv("TRANSIT_511_BASE_URL")}
+		mux := feed.Mux{}
+		for _, k := range server.AllKinds {
+			if k.Costs511() {
+				mux[k] = http511
+			}
+		}
+		// BART's own feed needs no key. BART_FEED_URL set empty switches it off.
+		bart, bartOn := bartSource()
+		if bartOn {
+			mux[feed.BARTTripUpdates] = bart
+		}
+		opts.Source = mux
+		opts.Every = liveIntervals(bartOn)
+		opts.Quota = quotaFor(pool.Len(), perKey)
+		fitted, _ := opts.Every.FitQuota(opts.Quota)
+		log.Info("polling 511", "keys", pool.Len(), "perKeyPerHour", perKey, "quotaPerHour", opts.Quota,
+			"requestsPerHour", int(math.Round(fitted.RequestsPerHour())), "intervals", describe(fitted))
 	}
 	p := server.NewPoller(opts)
-	if httpSource != nil {
-		httpSource.RateLimitRemaining = p.SetRateLimitRemaining
+	if pool != nil {
+		// #154: fit the intervals to the keys that can be used now.
+		pool.OnChange = func(usable int) {
+			if usable == 0 {
+				return // nothing can be sent; the pool refuses every request until a key comes back
+			}
+			p.Refit(quotaFor(usable, perKey))
+		}
 	}
 
 	// First poll before listening, so /now has something to say.
@@ -171,29 +202,115 @@ func run(log *slog.Logger) error {
 	return nil
 }
 
-// intervals applies POLL_INTERVAL (every feed) and then POLL_TRIP_UPDATES,
-// POLL_VEHICLE_POSITIONS and POLL_SERVICE_ALERTS (one feed each) to def.
+const defaultBARTFeed = "https://api.bart.gov/gtfsrt/tripupdate.aspx"
+
+// pollEnv names the variable that sets each feed's interval.
+var pollEnv = map[feed.Kind]string{
+	feed.TripUpdates: "POLL_TRIP_UPDATES", feed.VehiclePositions: "POLL_VEHICLE_POSITIONS", feed.ServiceAlerts: "POLL_SERVICE_ALERTS",
+	feed.RegionalTripUpdates: "POLL_REGIONAL_TRIPUPDATES", feed.RegionalVehiclePositions: "POLL_REGIONAL_VEHICLEPOSITIONS", feed.BARTTripUpdates: "POLL_BART",
+}
+
+// intervals applies POLL_INTERVAL (every feed) and then each feed's own
+// variable (pollEnv) to def.
 func intervals(def server.Intervals) server.Intervals {
 	if every := envDuration("POLL_INTERVAL", 0); every > 0 {
 		def = server.Same(every)
 	}
 	out := server.Intervals{}
-	for k, v := range map[feed.Kind]string{feed.TripUpdates: "POLL_TRIP_UPDATES", feed.VehiclePositions: "POLL_VEHICLE_POSITIONS", feed.ServiceAlerts: "POLL_SERVICE_ALERTS"} {
-		out[k] = envDuration(v, def[k])
+	for _, k := range server.AllKinds {
+		out[k] = envDuration(pollEnv[k], def[k])
 	}
 	return out
 }
 
-// quotaSafe stretches the poll intervals when they would exceed the hourly
-// request quota (511's default is 60 per key).
-func quotaSafe(log *slog.Logger, every server.Intervals, quota int) server.Intervals {
-	fitted, widened := every.FitQuota(quota)
-	if widened {
-		log.Warn("poll intervals would exceed the 511 quota; widening them (raise QUOTA_PER_HOUR once 511 grants more)",
-			"requestsPerHour", int(math.Round(every.RequestsPerHour())), "quotaPerHour", quota,
-			"tripupdates", fitted[feed.TripUpdates].String(), "vehiclepositions", fitted[feed.VehiclePositions].String(), "servicealerts", fitted[feed.ServiceAlerts].String())
+// bartSource is BART's own feed at BART_FEED_URL (default BART's), or false
+// when the variable is set empty.
+func bartSource() (*feed.Open, bool) {
+	u, set := os.LookupEnv("BART_FEED_URL")
+	if !set {
+		u = defaultBARTFeed
 	}
-	return fitted
+	if u == "" {
+		return nil, false
+	}
+	return &feed.Open{URL: u}, true
+}
+
+// liveIntervals is DefaultIntervals with the POLL_* variables applied, and
+// BART's feed off (0, so it is never polled and /healthz shows it off) when it
+// has no source.
+func liveIntervals(bartOn bool) server.Intervals {
+	iv := intervals(server.DefaultIntervals())
+	if !bartOn {
+		iv[feed.BARTTripUpdates] = 0
+	}
+	return iv
+}
+
+// quotaFor is the hourly budget for usable keys: 0.9 of what they allow
+// (#153), or QUOTA_PER_HOUR when that is set and lower.
+func quotaFor(usable, perKey int) int {
+	q := server.Quota(usable, perKey)
+	if set := envInt("QUOTA_PER_HOUR", 0); set > 0 && set < q {
+		q = set
+	}
+	return q
+}
+
+func describe(iv server.Intervals) string {
+	var parts []string
+	for _, k := range server.AllKinds {
+		parts = append(parts, string(k)+"="+iv[k].String())
+	}
+	return strings.Join(parts, " ")
+}
+
+// systemPositions is what each system's feed gives for placing its trains,
+// from the measurement (docs/handoff/live-systems-measurement.md), or
+// SYSTEM_POSITIONS ("vta=reported,muni=reported,bart=estimated,ferry=none").
+func systemPositions(log *slog.Logger) map[string]string {
+	out := map[string]string{}
+	for k, v := range netview.DefaultPositions {
+		out[k] = v
+	}
+	for _, kv := range strings.Split(os.Getenv("SYSTEM_POSITIONS"), ",") {
+		sys, pos, ok := strings.Cut(strings.TrimSpace(kv), "=")
+		if !ok {
+			continue
+		}
+		switch pos {
+		case netview.PositionsReported, netview.PositionsEstimated, netview.PositionsNone:
+			out[sys] = pos
+		default:
+			log.Warn("ignoring SYSTEM_POSITIONS entry", "entry", kv)
+		}
+	}
+	return out
+}
+
+// systemNotes are shown on a system's row whatever its feed says.
+var systemNotes = map[string]string{}
+
+// loadNetwork reads NETWORK_PATH and TIMETABLES_PATH, by default network.json
+// and network-timetables.json beside the schedule. A missing or bad network
+// file is logged and gives nil: the service runs without the two views that
+// need it.
+func loadNetwork(log *slog.Logger, schedPath string) (*netdata.Network, *netdata.Timetables) {
+	dir := filepath.Dir(schedPath)
+	path := env("NETWORK_PATH", filepath.Join(dir, "network.json"))
+	n, err := netdata.Load(path)
+	if err != nil {
+		log.Error("no network file; serving without the network and connections views", "path", path, "err", err)
+		return nil, nil
+	}
+	ttPath := env("TIMETABLES_PATH", filepath.Join(dir, "network-timetables.json"))
+	tt, err := netdata.LoadTimetables(ttPath)
+	if err != nil {
+		log.Error("bad timetables file; connections list no timetabled departures", "path", ttPath, "err", err)
+		tt, _ = netdata.LoadTimetables("")
+	}
+	log.Info("network loaded", "path", path, "systems", n.Systems(), "timetables", ttPath)
+	return n, tt
 }
 
 // schedulePath prefers SCHEDULE_PATH, then packages/data's generated file

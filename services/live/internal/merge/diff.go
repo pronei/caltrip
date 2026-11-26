@@ -159,3 +159,13 @@ func mustJSON(v any) []byte {
 	}
 	return b
 }
+
+// DiffKeyed is the keyed diff of the views here, for views built elsewhere
+// (internal/netview): nil when nothing changed.
+func DiffKeyed[T any](old, new []T, key func(T) string) *Changes[T] { return diffKeyed(old, new, key) }
+
+// Finish is the event for a patch: the patch when anything changed, else a
+// freshness event when only the header did, else none.
+func Finish(oldH, newH Header, patch any, unchanged bool) (Event, bool) {
+	return finish(oldH, newH, patch, unchanged)
+}

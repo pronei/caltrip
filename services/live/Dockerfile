@@ -5,6 +5,10 @@
 # SCHEDULE is the compact schedule baked into the image: the one packages/data
 # generates from the published GTFS, so the service and the web app agree.
 ARG SCHEDULE=packages/data/generated/caltrain.json
+# The network the map draws (every system's lines and stations) and the ferry and regional-rail timetables, from
+# 511's regional GTFS: the service places other systems' trains on these lines.
+ARG NETWORK=packages/data/generated/network.json
+ARG TIMETABLES=packages/data/generated/network-timetables.json
 
 FROM golang:1.25 AS build
 WORKDIR /src
@@ -16,11 +20,17 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM gcr.io/distroless/static-debian12:nonroot
 ARG SCHEDULE
+ARG NETWORK
+ARG TIMETABLES
 COPY --from=build /out/live /live
 COPY ${SCHEDULE} /data/caltrain.json
-# Recorded feeds: without TRANSIT_511_API_KEY the container replays these.
-COPY services/live/testdata/evening /data/recorded
+COPY ${NETWORK} /data/network.json
+COPY ${TIMETABLES} /data/network-timetables.json
+# Recorded feeds: without TRANSIT_511_API_KEY the container replays these (every feed, every system drawn).
+COPY services/live/testdata/bay /data/recorded
 ENV SCHEDULE_PATH=/data/caltrain.json \
+    NETWORK_PATH=/data/network.json \
+    TIMETABLES_PATH=/data/network-timetables.json \
     REPLAY_DIR=/data/recorded \
     LIVE_ADDR=:8080 \
     LOG_FORMAT=json

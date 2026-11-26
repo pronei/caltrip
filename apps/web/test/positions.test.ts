@@ -44,3 +44,18 @@ describe("positionsNote", () => {
     );
   });
 });
+
+// #161: how often positions are fetched depends on how many keys the service has; it says, and the note follows.
+describe("positionsNote with the service's interval", () => {
+  const said = (s: number) => positionsNote(n(3, live), "511", s).detail;
+  it("words the interval it is given", () => {
+    expect(said(30)).toBe("All 3 positions are from 511, which reports them about every 30 seconds.");
+    expect(said(60)).toBe("All 3 positions are from 511, which reports them about every minute.");
+    expect(said(79)).toBe("All 3 positions are from 511, which reports them about every minute.");
+    expect(said(169)).toBe("All 3 positions are from 511, which reports them about every 3 minutes.");
+  });
+  it("rounds seconds to five and says a minute without an interval", () => {
+    expect(said(22)).toMatch(/about every 20 seconds\.$/);
+    expect(positionsNote(n(3, live), "511").detail).toMatch(/about every minute\.$/);
+  });
+});

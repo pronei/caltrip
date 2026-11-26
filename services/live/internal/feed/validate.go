@@ -32,7 +32,9 @@ type Report struct {
 var ErrRegressed = errors.New("timestamp older than last accepted feed")
 
 // Validate checks m and removes entities that cannot be joined to the
-// schedule. A feed is rejected outright if its header timestamp is missing,
+// schedule. The network kinds (regional and BART) have no schedule here: they
+// are checked for their header and for entities of the right sort, positions
+// inside the Bay, and nothing else. A feed is rejected outright if its header timestamp is missing,
 // in the future, more than MaxAge old, older than lastGood, or if most of its
 // trip-bearing entities name trips the loaded schedule does not have (a sign
 // the schedule and the feed are out of step, not of a few added trains).
@@ -65,6 +67,16 @@ func Validate(m *gtfs.FeedMessage, k Kind, trips Trips, now, lastGood time.Time)
 		}
 		var td *gtfs.TripDescriptor
 		switch k {
+		case RegionalTripUpdates, BARTTripUpdates:
+			if e.TripUpdate == nil {
+				r.Dropped++
+				continue
+			}
+		case RegionalVehiclePositions:
+			if e.Vehicle == nil || !inBay(e.Vehicle.GetPosition()) {
+				r.Dropped++
+				continue
+			}
 		case TripUpdates:
 			if e.TripUpdate == nil {
 				r.Dropped++
@@ -101,6 +113,15 @@ func Validate(m *gtfs.FeedMessage, k Kind, trips Trips, now, lastGood time.Time)
 		return r, fmt.Errorf("%d of %d entities name trips missing from the schedule", unknown, withTrip)
 	}
 	return r, nil
+}
+
+// inBay is the map's area: lon -123.1 to -121.2, lat 36.9 to 38.3.
+func inBay(p *gtfs.Position) bool {
+	if p == nil {
+		return false
+	}
+	lat, lon := p.GetLatitude(), p.GetLongitude()
+	return lon >= -123.1 && lon <= -121.2 && lat >= 36.9 && lat <= 38.3
 }
 
 func plausible(p *gtfs.Position) bool {

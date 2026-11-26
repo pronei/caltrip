@@ -1,6 +1,6 @@
 # live — ingest and SSE
 
-One Go binary. It polls 511 GTFS-Realtime for Caltrain, validates each feed against the published schedule, joins the two, and serves one resumable Server-Sent Events stream per station or train. Payloads say how fresh they are (`asOf`, `stale`) and where every value came from (`provenance`). Spec: [`docs/live-service.md`](../../docs/live-service.md).
+One Go binary. It polls 511 GTFS-Realtime for Caltrain, validates each feed against the published schedule, joins the two, and serves one resumable Server-Sent Events stream per station or train. It also reads 511's regional feed (every Bay Area operator in one response) and BART's own keyless stop-time feed, and serves two views of every system the map draws: `network` (every train on its line) and `connections/<station>` (the next departures of each system a Caltrain station connects to). Payloads say how fresh they are (`asOf`, `stale`) and where every value came from (`provenance`, and for a position or departure `source`). Spec: [`docs/live-service.md`](../../docs/live-service.md).
 
 ## Run it
 
@@ -12,6 +12,8 @@ curl localhost:8787/healthz
 curl -N localhost:8787/sse/station/palo-alto
 curl -N localhost:8787/sse/vehicles
 curl -N localhost:8787/sse/alerts
+curl localhost:8787/now/network       # every system's trains (replay: testdata/bay)
+curl localhost:8787/now/connections/millbrae
 pnpm live:test                        # go test -race ./... and gofmt
 ```
 
@@ -38,20 +40,27 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `TRANSIT_511_API_KEYS` | — | one or more **authorized** keys, comma/space/newline separated; polled in round-robin, each within its own 60/hr. Absent (and no single key) → replay mode |
 | `TRANSIT_511_API_KEY` | — | a single key; used only when `TRANSIT_511_API_KEYS` is unset |
 | `PER_KEY_PER_HOUR` | `60` | each key's hourly request limit (511's per-key limit); a hard backstop — a key at its limit is skipped. Must be at least 1: the service refuses to start on 0 or less, which would turn off the limiter and the default quota with it |
-| `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401, 403 or 429) on one key before it leaves the rotation until restart; `0` never retires a key |
+| `KEY_RETIRE_AFTER` | `10` | 511 refusals in a row (401 or 403) on one key before it leaves the rotation until restart; `0` never retires a key. A 429 rests the key for ten minutes instead |
 | `SENTRY_DSN` | — | Sentry project `caltrip-live`. When set: panics and errors as issues, traces of the `/now` requests (never `/sse/*` or `/healthz`), Warn and Error log lines as Sentry logs, and one event when a key is retired (its place in the list, never its value). Without it alerts are log lines only |
 | `SENTRY_ENVIRONMENT` | `development` | `production` in `fly.toml`; production samples one trace in ten, elsewhere every trace |
 | `SENTRY_TRACES_SAMPLE_RATE` | by environment | overrides the trace sample rate (0 to 1) |
 | `SENTRY_RELEASE` | the build's commit, else `dev` | the deploy workflow passes the commit |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
-| `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one request per poll |
+| `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one 511 request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
 | `POLL_SERVICE_ALERTS` | `5m` (replay `15s`) | |
-| `POLL_INTERVAL` | — | sets all three at once; the per-feed variables still win |
-| `QUOTA_PER_HOUR` | `N × PER_KEY_PER_HOUR` | caps the *total* across all keys; if the three feeds' polls would cost more an hour, every interval is stretched by the same factor (and a warning logged). With one key this is 60, as before |
+| `POLL_REGIONAL_VEHICLEPOSITIONS` | `60s` (replay `15s`) | 511's regional positions (`agency=RG`) |
+| `POLL_REGIONAL_TRIPUPDATES` | `150s` (replay `15s`) | 511's regional trip updates |
+| `POLL_BART` | `30s` (replay `15s`) | BART's own trip updates; cost 511 nothing |
+| `POLL_INTERVAL` | — | sets all six at once; the per-feed variables still win |
+| `BART_FEED_URL` | `https://api.bart.gov/gtfsrt/tripupdate.aspx` | BART's keyless feed; set it empty to switch BART off |
+| `QUOTA_PER_HOUR` | — | caps the total further; the budget is otherwise 0.9 × usable keys × `PER_KEY_PER_HOUR` (below), and this can only lower it |
+| `NETWORK_PATH` | `network.json` beside the schedule | the systems the map draws (`packages/data/generated/network.json`). Missing: the service runs without the network and connections views, and polls only Caltrain's feeds |
+| `TIMETABLES_PATH` | `network-timetables.json` beside the schedule | ferry and regional-rail timetables for connections; missing is an empty set |
+| `SYSTEM_POSITIONS` | `vta=reported,muni=reported,bart=estimated,rail=reported,ferry=none` | what each system's feed gives for placing trains (from the measurement, `docs/handoff/live-systems-measurement.md`); entries override one system each |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
-| `REPLAY_DIR` | `testdata/evening` (Thursday commute), else `testdata/recorded` | |
+| `REPLAY_DIR` | `testdata/bay` (every feed), else `testdata/evening` (Thursday commute), else `testdata/recorded` | the container replays `testdata/bay` from `/data/recorded` |
 | `LIVE_ADDR` / `PORT` | `:8080` | |
 | `ALLOWED_ORIGINS` | `*` | comma-separated, for CORS |
 | `SSE_RING` | `128` | events kept per topic for resume |
@@ -60,13 +69,35 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 
 **Quota and keys.** 511 sends `RateLimit-Limit: 60` per key per hour. The owner has additional **authorized** keys — 511 was told by email that the service uses them and agreed, and will flag if limits are breached — so the service polls through several keys at once (`TRANSIT_511_API_KEYS`) in plain **round-robin**: an incrementing index mod N, picking the next key that still has budget this hour. Each feed's polls therefore spread evenly across the keys, so each key's rate is total/N, and a per-key limiter (`PER_KEY_PER_HOUR`, default 60) is the hard backstop that never lets one key exceed its own limit (a key at its limit is skipped, and a feed with no key available keeps its last good copy, as under a 429).
 
-**Duplicate and failing keys.** A key listed more than once in `TRANSIT_511_API_KEYS` is used once (two entries would give it two hourly budgets); the start-up log says how many repeats were dropped, never which. When 511 refuses one key `KEY_RETIRE_AFTER` times in a row with 401, 403 or 429, that key is retired: it is skipped until the process restarts, an error is logged with its index, a Sentry event is raised if `SENTRY_DSN` is set, and `/healthz` shows it as `"retired": true` in `keyBudget`. A 200 clears the count; network errors and 5xx never count, since they say nothing about the key. The poll intervals are worked out once at start-up from the number of keys, so with a key retired the remaining keys reach their own hourly limit sooner and some polls are skipped (the feed keeps its last good copy and goes stale between them) until a restart with working keys. With every key retired nothing is sent.
+**Duplicate and failing keys.** A key listed more than once in `TRANSIT_511_API_KEYS` is used once (two entries would give it two hourly budgets); the start-up log says how many repeats were dropped, never which. When 511 refuses one key `KEY_RETIRE_AFTER` times in a row with 401 or 403, that key is retired: it is skipped until the process restarts, an error is logged with its index, a Sentry event is raised if `SENTRY_DSN` is set, and `/healthz` shows it as `"retired": true` in `keyBudget`. A 200 clears the count; network errors and 5xx never count, since they say nothing about the key. A **429** ("over the limit for now") never counts toward retirement: the key rests for ten minutes (`restingUntil` in `keyBudget`) and comes back on its own (#154). The limiter's history is in memory, so after a restart 511 may still count the last hour; resting is how the pool waits that out without retrying. With every key retired nothing is sent, and `/healthz` answers **503** `"status": "down"`.
 
-This is authorized multi-key use kept within each key's own limit, not rate-limit evasion: every request is identical across keys (same URL shape, same `Accept` header, **no per-key `User-Agent`** or other header change), so 511 can plainly correlate the keys; there is no randomization, jitter or bursting. The way to poll faster is more authorized keys, or a higher per-key limit from 511 — never disguised traffic.
+This is authorized multi-key use kept within each key's own limit, not rate-limit evasion: every request is identical across keys (same URL shape, same `Accept` header, **no per-key `User-Agent`** or other header change), so 511 can plainly correlate the keys; there is no randomization, jitter or bursting, and nothing works round a refusal. The way to poll faster is more authorized keys, or a higher per-key limit from 511 — never disguised traffic.
 
-Each feed is polled on its own interval, by how fast it changes and how much riders lean on it: trip updates (the delays and expected times on every board) every 45 s, vehicle positions (the map) every 60 s, alerts every 5 min. That is 80 + 60 + 12 = 152 requests an hour (`server.DefaultIntervals`, checked by `TestDefaultIntervalsFitThePerKeyBudget`), which fits inside ~0.9 of the budget from three keys up (3 keys → 180/hr budget, ~51/hr per key). `QUOTA_PER_HOUR` (default N×`PER_KEY_PER_HOUR`) caps the total and stretches every interval by the same factor if the settings would cost more; with a single key that cap is 60, so the defaults widen back to a one-key rate. Exactly one instance runs. `/healthz` shows each feed's interval and hourly cost, the number of keys, and each key's used/remaining this hour (by index — never the key value).
+**The budget.** Each feed is polled on its own interval, by how fast it changes and how much riders lean on it (`server.DefaultIntervals`, pinned by `TestDefaultCost`):
 
-**Staleness is judged per feed.** A feed's copy is expected to be up to one interval old just before its next poll, so it is stale only once that poll is 90 s overdue (`merge.StaleAfter` past the interval), or its last poll was rejected, or it hasn't arrived. Trip updates polled every 90 s are therefore current up to 180 s old and never flagged between polls.
+| feed | interval | 511 requests an hour |
+| --- | --- | --- |
+| Caltrain trip updates (`agency=CT`) | 45 s | 80 |
+| Caltrain vehicle positions | 60 s | 60 |
+| Caltrain service alerts | 5 min | 12 |
+| Regional vehicle positions (`agency=RG`, every operator) | 60 s | 60 |
+| Regional trip updates | 150 s | 24 |
+| BART's own trip updates | 30 s | 0 (no key) |
+| **All** | | **236** |
+
+The budget is **0.9 of what the usable keys allow** (`server.Quota`: ⌊0.9 × usable × 60⌋), never all of it, so the first poll and the tickers' phase never meet a key's limit (#153). Usable means neither retired nor resting. `FitQuota` fits the intervals inside it in this order: if everything fits, nothing changes; otherwise Caltrain's three keep their pace and the two regional feeds are stretched by one factor to fit what is left; if that would put either past 10 minutes, both are switched off and their systems' rows say "No live data right now"; if Caltrain's three alone don't fit, they are stretched by one factor. BART's feed is never changed. The intervals are re-fitted whenever the number of usable keys changes: a key retires, rests after a 429 or comes back (#154).
+
+| usable keys | budget | Caltrain (TU / VP / alerts) | regional (VP / TU) | requests an hour | per key |
+| --- | --- | --- | --- | --- | --- |
+| 5 | 270 | 45 s / 60 s / 5 min | 60 s / 150 s | 236 | 47.2 |
+| 4 | 216 | 45 s / 60 s / 5 min | 79 s / 197 s | 215.8 | 54.0 |
+| 3 | 162 | 45 s / 60 s / 5 min | off | 152 | 50.7 |
+| 2 | 108 | 64 s / 85 s / 423 s | off | 107.1 | 53.6 |
+| 1 | 54 | 127 s / 169 s / 845 s | off | 53.9 | 53.9 |
+
+`QUOTA_PER_HOUR`, when set, can only lower the budget. Exactly one instance runs. `/healthz` shows each feed's interval (`off` when switched off), the hourly cost, the number of keys, and each key's used/remaining this hour (by index — never the key value).
+
+**Staleness is judged per feed.** A feed's copy is expected to be up to one interval old just before its next poll, so it is stale only once that poll is 90 s overdue (`merge.StaleAfter` past the interval), or its last poll was rejected, or it hasn't arrived. Trip updates polled every 45 s are therefore current up to 135 s old and never flagged between polls; a regional feed slowed to 197 s is current up to 287 s.
 
 ## API
 
@@ -80,9 +111,13 @@ Each feed is polled on its own interval, by how fast it changes and how much rid
 | `GET /now/vehicles` | same as JSON |
 | `GET /sse/alerts` | `text/event-stream` of every current and planned alert on the line, unfiltered (the Alerts page, the header count) |
 | `GET /now/alerts` | same as JSON |
-| `GET /healthz` | per-feed `asOf`, age, `stale`, last error, poll and rejection counts, `RateLimit-Remaining`; the key count and each key's used/remaining this hour (by index, never the value); `status: ok | degraded`. Always 200 while the process runs |
+| `GET /sse/network` | `text/event-stream` of every system's trains on their lines, for the map (below) |
+| `GET /now/network` | same as JSON |
+| `GET /sse/connections/{id}` | `text/event-stream` of the next departures of each system the Caltrain station `{id}` connects to |
+| `GET /now/connections/{id}` | same as JSON |
+| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
 
-Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
+Without the network file, the network and connections routes answer 404 `"network data not loaded"`. Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
 ### Events
 
@@ -91,7 +126,7 @@ Every event except `heartbeat` and `not-found` has an `id:`. Ids are `<process e
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
-| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` (the alerts topic: `alerts` only) as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported) | upsert by key (departures and vehicles: `train`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train |
+| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` (the alerts topic: `alerts` only) as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported). Network: `everySeconds`, `vehicles` as changes, `systems` whole when any row changed. Connections: `systems` whole | upsert by key (departures and Caltrain vehicles: `train`, network vehicles: `id`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train (network: by id) |
 | `freshness` | header only | update `asOf` / `stale` |
 | `heartbeat` | `{"now": "…Z"}`, the service's clock (a replay's virtual one); no `id` | note the stream is alive; line countdowns up with `now` |
 | `not-found` | `{"status": 404, "error": "unknown station atlantis"}`; no `id`, then the stream ends | stop; don't retry |
@@ -103,7 +138,7 @@ A `heartbeat` goes out as soon as the backlog is sent and every 15 s after (`sse
 Every payload carries the header `{ asOf, stale, source }`:
 
 - `asOf` is the publish time of the feed the view's values come from: trip updates for station and trip views, vehicle positions for the vehicles view, service alerts for the alerts view. `null` before that feed has arrived.
-- `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. So the alerts view, polled every 10 min, is current until 11.5 min after its last poll; alerts never hold a board back. `/healthz` reports every feed.
+- `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. So the alerts view, polled every 5 min, is current until 6.5 min after its last poll; alerts never hold a board back. `/healthz` reports every feed.
 - `source` is `"511"` or `"replay"`.
 
 Station view:
@@ -133,14 +168,46 @@ Vehicles view: the header plus `vehicles`, one `VehiclePosition` per train 511 c
   "provenance": "live", "estimated": "stop-times" }
 ```
 
-- `between` is the last stop the train had reached and the next (skipped stops left out) at `asOf`, and `fraction` the share of the time between their expected times gone. Before its first stop it is at that stop (`fraction` 0); after its last, at the terminus (1).
-- `asOf` is the trip-updates copy's time, not now, so the estimate moves only when trip updates arrive (every 90 s), as a fix moves only when vehicle positions do.
+- `between` is the last stop the train had reached and the next (skipped stops left out) at `asOf`, and `fraction` the share of the time between their expected times gone. Before its first stop it is **at** that stop, and after its last at the terminus: `between` names the station twice, `fraction` 0 (#156). `between: [a, a]` means "at a" wherever it appears.
+- `asOf` is the trip-updates copy's time, not now, so the estimate moves only when trip updates arrive (every 45 s), as a fix moves only when vehicle positions do.
+- Only stop times that are current can contradict a fix (#155): a trip-updates copy that is stale, rejected, or more than 90 s older than the fix never overrules it, and the fix is served.
 - `lat`/`lon` are on the straight line between the two stations; there is no `bearing`.
 - A stop 511 no longer lists counts at its timetable time moved by 511's delay at the first stop it still predicts.
 - If 511's stop times can't place the train (fewer than two stops with a time), it has no position: absent from the vehicles view, `position: null` on its trip.
 - The same contradicted point is not used to call a train `boarding`.
 
 A position that agrees is served exactly as before, with no `estimated` key. Old clients that don't know the key read an estimate as one of 511's positions: placed where 511's stop times put it, not where the contradicted point was.
+
+Network view (`/now/network`): every train of every system the map draws, placed on its line. The header follows 511's regional positions feed.
+
+```jsonc
+{ "asOf": "2026-11-27T17:00:00Z", "stale": false, "source": "511", "everySeconds": 60,
+  "systems": [{ "system": "caltrain", "feed": "511", "positions": "reported", "asOf": "…", "stale": false, "vehicles": 14 },
+              { "system": "bart", "feed": "bart", "positions": "estimated", "asOf": "…", "stale": false, "vehicles": 41, "unplaced": 0 },
+              { "system": "ferry", "feed": "511", "positions": "none", "asOf": null, "stale": false, "vehicles": 0, "note": "No live data right now" }],
+  "vehicles": [{ "id": "150", "system": "caltrain", "line": "caltrain", "alongM": 21683, "asOf": "…", "source": "reported",
+                 "prev": { "station": "millbrae", "alongM": 20015, "at": "…" }, "next": { "station": "burlingame", "alongM": 23351, "at": "…" },
+                 "label": "Local 150", "destination": "Tamien", "provenance": "live" },
+               { "id": "bart:1965474", "system": "bart", "line": "bart:red", "alongM": 3113.6, "reverse": true, "asOf": "…",
+                 "source": "estimated", "next": { "station": "bart:906201", "alongM": 4448, "at": "…" }, "provenance": "live" }] }
+```
+
+- `everySeconds`: how often Caltrain's positions are fetched now (it follows the usable keys; 169 s with one key); the web app's positions sentence says it in words (#161). Each row has its own `everySeconds` for its feed, absent when the budget has switched that feed off.
+- `systems`: every system in the network file, in its order. `positions` is what its feed gives (`SYSTEM_POSITIONS`): `reported` (the operator's positions, projected onto the line), `estimated` (placed from the operator's expected stop times), `none`. A stale or silent feed keeps its row, has no vehicles and says "No live data right now". `unplaced` counts trains left out: a stop the file doesn't know, or a position more than 400 m from its line. A bus or a route the map doesn't draw is not counted.
+- `vehicles`, by `id` (Caltrain: the train number; others `<system>:<trip id>`): `line` and `alongM` (metres from the line's start in `network.json`), `reverse` (travelling toward the start), `asOf` (when `alongM` was true: the fix, or the feed's time for an estimate; the client moves it on toward `next`), `source` (`reported | estimated | timetable`), `standing` (the station it is stopped at), `prev` (the stop it left and when; absent until a trip has been seen to leave one, so a trip first seen mid-run draws no tail), `next` (the stop it is expected at and when), `label`, `destination`, `provenance`.
+- Caltrain's come from its merged state (the vehicles view, unchanged). VTA's and Muni's come from 511's regional positions, the pass of a doubled-back line nearest the train's last place winning. BART's come from BART's own feed: between the stop a trip has left (remembered from when it dropped off the feed's list) and the next, by the share of the time between them gone; a stop the feed still lists as passed counts as the one left; a trip with no stop left behind approaches its next stop at the pace of the segment after, and only when that puts it inside the segment before its next stop. BART lists trips up to 90 minutes before they run, often only their first stop: a trip that would sit further back than the stop before, or whose direction can't be told, isn't placed (and isn't counted in `unplaced`: it has done nothing wrong). BART's feed names no route, so a trip's line is the one whose stops hold its stations, in order. Its platforms (`W40-3`) are matched to the network's stations through BART's own `stops.txt` codes (`internal/netdata/bart-stops.csv`).
+- BART, VTA and Muni have no timetable here: when their feed is silent their trains are absent, never guessed.
+
+Connections view (`/now/connections/{id}`): for each system the Caltrain station connects to (`network.json` › interchanges, in the file's order; `[]` for none, and for a schedule station the file doesn't list, Stanford), that system's station and its next four departures, soonest first. A train ending at the station is no departure.
+
+```jsonc
+{ "asOf": "…", "stale": false, "source": "511", "station": "millbrae",
+  "systems": [{ "system": "bart", "station": "bart:millbrae-bart", "name": "Millbrae BART", "feed": "bart", "stale": false, "asOf": "…",
+                "departures": [{ "line": "bart:red", "lineName": "Red", "color": "#ff0000", "destination": "Richmond BART/Amtrak",
+                                 "at": "…", "source": "estimated", "provenance": "live" }] }] }
+```
+
+`source` is `live` (511's predictions), `estimated` (BART's own stop times) or `timetable`. Ferries and regional rail fill from their timetables (`network-timetables.json`) where the feed is silent; BART, VTA and Muni show no rows then, `stale: true` and `note: "No live times right now"`. The header is the stalest connecting system's.
 
 Alerts view: the header plus `alerts`, every current and planned alert on the line by id, whatever it names (station views and trip views carry only the alerts that touch them). An empty feed is `"alerts": []`; 511 often has none. It is built from the service-alerts copy the poller already holds: the topic costs no 511 requests.
 
@@ -157,6 +224,7 @@ Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabula
 - `"live"`: from 511, joined to the schedule.
 - `"illustrative"`: from a replayed recording. The data is real, but it isn't about now.
 - A position with `estimated: "stop-times"` is placed from 511's expected stop times, not a GPS fix (above). Its `provenance` says where the times came from (`"live"`, or `"illustrative"` in a replay).
+- Every network vehicle and connection departure says where it came from (`source`) as well as its `provenance`. Nothing is shown for a system whose feed is silent and that has no timetable here.
 - Delays compare like with like. Caltrain's timetable publishes arrival = departure at most stops, while 511 predicts a departure one minute after the arrival. So without a published dwell, the delay is the predicted arrival against the timetable. Otherwise every on-time train would show +1.
 - Stops 511 doesn't mention take the delay of the last stop it did. Stops before the first one it predicts have been passed.
 
@@ -168,8 +236,11 @@ A feed is rejected, and the last good copy kept and marked stale, when any of th
 - its header timestamp is missing, more than 5 min ahead, more than an hour old, or older than the last good copy
 - it is `DIFFERENTIAL`
 - most of its trip-bearing entities name trips the loaded schedule doesn't have (the schedule and the feed are out of step)
+- it is larger than its kind's limit (`Kind.MaxBody`: 4 MB for Caltrain's feeds and BART's, 6 MB for the regional ones, over 10 times the largest measured): refused unread when it says its length, else as soon as it passes the limit. Decoding costs about 12.5 times the body, so a decode stays near 75 MB at most on the 256 MB Machine
 
 A handful of unknown trips are dropped and logged; the rest of the feed is used.
+
+The regional and BART feeds have no schedule here: they are checked for the header rules above and for entities of the right sort, with positions inside the map's area (lon −123.1 to −121.2, lat 36.9 to 38.3). As a regional copy is accepted, every entity not on a drawn line (buses, mostly) is dropped at once (`feed.Keep`), so the held copy is small. A rejected regional or BART copy affects only its own systems' rows: Caltrain's views are built as before.
 
 ## Schedule contract
 
@@ -202,7 +273,6 @@ Metrics:
 - `live.feed.age` (s, per feed): **page when it is above 90**
 - `live.feed.stale` (0/1, per feed)
 - `live.feed.polls` (by `feed`, `result` = ok | rejected | error)
-- `live.511.ratelimit.remaining`
 - `live.sse.clients`
 - `live.sse.events`
 - `live.sse.dropped`: clients that fell 32 events behind; they reconnect and resume
@@ -217,6 +287,10 @@ internal/merge/      schedule + RT → departures, trips, positions, alerts; dif
 internal/sse/        broker with a per-topic ring for resume; the stream handler
 internal/server/     poll loop, health, routes, CORS
 internal/otel/       OTLP setup
-scripts/record.sh    record polls into testdata/recorded (OUT= for another directory)
+internal/netdata/    load network.json and the timetables; lookups by any feed's ids; BART's stop crosswalk
+internal/place/      placing along a line: from a position, between two stops, approaching the next; per-trip memory
+internal/netview/    the network and connections views and their diffs
+cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn, write BART's crosswalk
+scripts/record.sh    record polls into testdata/recorded (OUT= for another directory; FEEDS=all for every feed)
 testdata/            recorded feeds (see testdata/README.md)
 ```

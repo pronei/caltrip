@@ -36,6 +36,9 @@ const (
 	// far from the stop it is on the wrong side of: a train standing at a
 	// platform is often reported a little short of or past the station's point.
 	contradictRadiusM = 500
+	// Stop times this much older than a fix can't contradict it (#155): the
+	// train has moved on since they were published.
+	contradictMaxLag = 90 * time.Second
 )
 
 // EstimatedFromStopTimes marks a position the service placed from 511's
@@ -605,9 +608,13 @@ func (r *run) stopTime(i int) (time.Time, bool) {
 // and more than contradictRadiusM from that stop. Stop times count only past
 // departedGrace either side of the fix, so a train leaving or reaching a
 // station as it reports is never a contradiction. With no stop updates there
-// is nothing to contradict.
+// is nothing to contradict, and stop updates that are stale themselves, or
+// more than contradictMaxLag older than the fix, never overrule it (#155).
 func (m *merger) contradicts(r *run) bool {
 	if r.next < 0 || r.cancelled {
+		return false
+	}
+	if t := m.in.Trips; t == nil || t.Stale(m.in.Now) || m.fixTime(r).Sub(t.AsOf) > contradictMaxLag {
 		return false
 	}
 	p := r.vp.GetPosition()
@@ -637,8 +644,9 @@ func (m *merger) contradicts(r *run) bool {
 // estimate places a train from 511's stop times, as of the trip-updates copy
 // they came in (so it moves only when 511 reports again, like a fix): between
 // the last stop it had reached and the next, by the share of the time between
-// them gone. Before its first stop it is at that stop; after its last, at the
-// terminus. Nil when 511's stop times can't place it.
+// them gone. Before its first stop it is at that stop, and after its last at
+// the terminus: Between names that station twice, fraction 0, which means
+// "at" it (#156). Nil when 511's stop times can't place it.
 func (m *merger) estimate(r *run) *VehiclePosition {
 	if m.in.Trips == nil {
 		return nil
@@ -664,9 +672,9 @@ func (m *merger) estimate(r *run) *VehiclePosition {
 	frac := 0.0
 	switch {
 	case k < 0:
-		a, b = 0, 1
+		a, b = 0, 0
 	case k == len(timed)-1:
-		a, b, frac = k-1, k, 1
+		a, b = k, k
 	default:
 		a, b = k, k+1
 		if span := times[b].Sub(times[a]); span > 0 {

@@ -121,7 +121,9 @@ func TestPositionAheadOfUnreachedStopIsEstimated(t *testing.T) {
 	}
 }
 
-func TestPositionBeforeFirstStopIsAtIt(t *testing.T) {
+// #156: before its first stop a train is at that station, and says so: the
+// same station twice in Between, fraction 0.
+func TestBeforeFirstStopIsAtTheStation(t *testing.T) {
 	s := loadSchedule(t)
 	now := la(t, "2026-11-17 20:40")
 	// 511 says 162 leaves San Francisco 25 min late (made up), while the
@@ -132,8 +134,77 @@ func TestPositionBeforeFirstStopIsAtIt(t *testing.T) {
 	}}
 	vehicles := vehicleFeed(t, now, now.Add(-time.Minute), "162", "millbrae", "burlingame", 0)
 	st := Merge(s, Input{Now: now, Trips: tripFeed(now, tu), Vehicles: vehicles})
-	if p := st.Trips["162"].Position; p == nil || p.Estimated != EstimatedFromStopTimes || p.Between != [2]string{"san-francisco", "22nd-street"} || p.Fraction != 0 {
+	p := st.Trips["162"].Position
+	if p == nil || p.Estimated != EstimatedFromStopTimes || p.Between != [2]string{"san-francisco", "san-francisco"} || p.Fraction != 0 {
 		t.Fatalf("162 position = %+v, want estimated at San Francisco", p)
+	}
+	sf, _ := s.Station("san-francisco")
+	if d := distanceM(p.Lat, p.Lon, sf.Lat, sf.Lon); d > 1 {
+		t.Errorf("%.0f m from San Francisco", d)
+	}
+}
+
+// #156: after its last stop a train is at the terminus, not arriving there.
+func TestAtTheTerminus(t *testing.T) {
+	s := loadSchedule(t)
+	trains := s.TrainsByNumber("162")
+	if len(trains) == 0 {
+		t.Fatal("no train 162")
+	}
+	stops := trains[0].Stops
+	last, before := stops[len(stops)-1].StationID, stops[len(stops)-2].StationID
+	platform := func(id string) string { st, _ := s.Station(id); return st.Platforms["sb"] }
+	now := la(t, "2026-11-17 21:45")
+	// Made up: 511 has 162 reaching its last two stops at 21:30 and 21:40,
+	// while a fix (21:44) puts it back near San Francisco.
+	tu := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("162")}, StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{
+		stu(platform(before), la(t, "2026-11-17 21:30")),
+		stu(platform(last), la(t, "2026-11-17 21:40")),
+	}}
+	fix := la(t, "2026-11-17 21:44")
+	vehicles := vehicleFeed(t, fix, fix, "162", "san-francisco", "22nd-street", 0.5)
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now.Add(-30*time.Second), tu), Vehicles: vehicles})
+	p := st.Trips["162"].Position
+	if p == nil || p.Estimated != EstimatedFromStopTimes || p.Between != [2]string{last, last} || p.Fraction != 0 {
+		t.Fatalf("162 position = %+v, want estimated at %s", p, last)
+	}
+}
+
+// #155: an old copy of the stop times never overrides a fresh fix.
+func TestFreshFixBeatsOldStopTimes(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-11-17 20:44")
+	fix := now.Add(-20 * time.Second)
+	// The trip updates stopped at 20:40: four minutes old, stale. They say
+	// 162 left San Bruno at 20:42; the fix puts it near San Francisco.
+	trips := tripFeed(la(t, "2026-11-17 20:40"), tripUpdates162(t, 0))
+	vehicles := vehicleFeed(t, fix, fix, "162", "san-francisco", "22nd-street", 0.5)
+	st := Merge(s, Input{Now: now, Trips: trips, Vehicles: vehicles})
+	p := st.Trips["162"].Position
+	if p == nil || p.Estimated != "" || p.Between != [2]string{"san-francisco", "22nd-street"} || !p.AsOf.Equal(fix) {
+		t.Fatalf("162 position = %+v, want 511's fix", p)
+	}
+	// A rejected copy is as stale as an old one.
+	trips = tripFeed(now.Add(-30*time.Second), tripUpdates162(t, 0))
+	trips.Rejected = true
+	if p := Merge(s, Input{Now: now, Trips: trips, Vehicles: vehicles}).Trips["162"].Position; p == nil || p.Estimated != "" {
+		t.Errorf("with the trip updates rejected: %+v, want the fix", p)
+	}
+}
+
+func TestFixNewerThanStopTimesByOver90s(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-11-17 20:44")
+	fix := now.Add(-20 * time.Second)
+	trips := tripFeed(fix.Add(-100*time.Second), tripUpdates162(t, 0))
+	trips.Every = 5 * time.Minute // not stale: polled every 5 min
+	if trips.Stale(now) {
+		t.Fatal("the trip updates are stale; the test wants them current")
+	}
+	vehicles := vehicleFeed(t, fix, fix, "162", "san-francisco", "22nd-street", 0.5)
+	p := Merge(s, Input{Now: now, Trips: trips, Vehicles: vehicles}).Trips["162"].Position
+	if p == nil || p.Estimated != "" || p.Between != [2]string{"san-francisco", "22nd-street"} {
+		t.Fatalf("162 position = %+v, want 511's fix", p)
 	}
 }
 

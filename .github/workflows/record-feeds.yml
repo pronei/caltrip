@@ -1,0 +1,68 @@
+name: record-feeds
+# Run by hand, once: one recording of every feed the live service reads, at the same instants, for the replay a
+# devbox (which has no key) and the tests use. 8 polls, 75 s apart: 4 requests to 511 each plus service alerts once,
+# 33 requests in about ten minutes, round-robin over the authorized keys the secret holds (comma- or space-separated),
+# about 7 a key with five, beside the ~30 an hour the service spends on each. It refuses to run with fewer than two
+# keys. BART's own feed needs no key. A refusal from 511 stops the recording; nothing is retried.
+#
+# Then `feedstat measure` writes the measurement into the job summary, `feedstat trim` keeps only the systems the
+# map draws, and the trimmed polls and the summary are uploaded as the `bay-recording` artifact. Commit them to
+# services/live/testdata/bay/ by hand. Nothing here pushes.
+#
+# Names, no values: the secret TRANSIT_511_API_KEYS (the service's authorized keys, as in Fly), else TRANSIT_511_API_KEY.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: record-feeds
+  cancel-in-progress: false
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/live/go.mod
+          cache-dependency-path: services/live/go.sum
+
+      - name: Record every feed
+        env:
+          TRANSIT_511_API_KEYS: ${{ secrets.TRANSIT_511_API_KEYS }}
+          TRANSIT_511_API_KEY: ${{ secrets.TRANSIT_511_API_KEY }}
+        run: |
+          if [ -z "$TRANSIT_511_API_KEYS$TRANSIT_511_API_KEY" ]; then
+            echo "::error::Neither TRANSIT_511_API_KEYS nor TRANSIT_511_API_KEY is set."
+            exit 1
+          fi
+          for v in "$TRANSIT_511_API_KEYS" "$TRANSIT_511_API_KEY"; do
+            [ -n "$v" ] && echo "::add-mask::$v"
+            for k in $(tr ',' ' ' <<<"$v"); do echo "::add-mask::$k"; done
+          done
+          rm -rf "$RUNNER_TEMP/bay"
+          FEEDS=all OUT="$RUNNER_TEMP/bay" scripts/record.sh 8 75
+
+      - name: Measure
+        run: |
+          stops=internal/netdata/bart-stops.csv
+          go run ./cmd/feedstat measure "$RUNNER_TEMP/bay" --network ../../packages/data/generated/network.json \
+            $( [ -f "$stops" ] && echo "--bart-stops $stops" ) > "$RUNNER_TEMP/measurement.md"
+          cat "$RUNNER_TEMP/measurement.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trim to the systems drawn
+        run: |
+          go run ./cmd/feedstat trim "$RUNNER_TEMP/bay" --network ../../packages/data/generated/network.json
+          du -sh "$RUNNER_TEMP/bay" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/out"
+          mv "$RUNNER_TEMP/bay" "$RUNNER_TEMP/measurement.md" "$RUNNER_TEMP/out/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bay-recording
+          path: ${{ runner.temp }}/out
+          retention-days: 14
