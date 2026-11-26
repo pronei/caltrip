@@ -85,6 +85,8 @@ export { TrainMark } from "./components/TrainMark/TrainMark";
 export type { TrainMarkProps, TrainMarkState } from "./components/TrainMark/TrainMark";
 export { MarkKey } from "./components/MarkKey/MarkKey";
 export type { MarkKeyProps, MarkKeyItem } from "./components/MarkKey/MarkKey";
+export { SystemRow } from "./components/SystemRow/SystemRow";
+export type { SystemRowProps } from "./components/SystemRow/SystemRow";
 export { PlatformPlan } from "./components/PlatformPlan/PlatformPlan";
 export type { PlatformPlanProps, PlatformPlanPlatform, PlatformPlanTrain, PlatformPlanLandmark } from "./components/PlatformPlan/PlatformPlan";
 export * from "./lib/motion";

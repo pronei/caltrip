@@ -1,0 +1,31 @@
+.row { display: flex; flex-direction: column; gap: var(--ct-space-2); font-family: var(--ct-font-sans); }
+.head { display: flex; align-items: center; gap: var(--ct-space-3); }
+.toggle { flex: 1 1 auto; min-width: 0; }
+
+/* The system's colour as a short stretch of line; ferries dashed, so the shape says it too. */
+.swatch { flex: none; display: inline-block; width: 20px; height: 4px; border-radius: 2px; background: var(--ct-sr-color); --ct-sr-color: var(--ct-ink); }
+.caltrain { --ct-sr-color: var(--ct-ink); }
+.bart { --ct-sr-color: var(--ct-system-bart); }
+.vta { --ct-sr-color: var(--ct-system-vta); }
+.muni { --ct-sr-color: var(--ct-system-muni); }
+.rail { --ct-sr-color: var(--ct-system-rail); }
+.ferry { --ct-sr-color: var(--ct-system-ferry); border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-sr-color) 0 5px, transparent 5px 8px); }
+
+/* The one-system key: each line's own colour on a thin dark casing, so a pale line (BART's yellow) still reads. */
+.lines { display: flex; flex-wrap: wrap; gap: var(--ct-space-1) var(--ct-space-4); margin: 0; padding: 0 0 0 calc(20px + var(--ct-space-3)); list-style: none; }
+.line { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.lineSwatch { flex: none; width: 20px; height: 5px; border-radius: 3px; background: var(--ct-sr-line); box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.85); }
+
+/* Chip: at least 44px tall. On, a filled surface; off, outlined and struck through. */
+.chip {
+  display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 var(--ct-space-3);
+  border: 1.5px solid var(--ct-border); border-radius: var(--ct-radius-pill); background: color-mix(in srgb, var(--ct-canvas) 82%, transparent);
+  color: var(--ct-ink-2); font: inherit; font-family: var(--ct-font-sans); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), border-color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.chip .chipName { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.chipOn { border-color: var(--ct-hairline); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float); }
+.chipOn .chipName { text-decoration: none; }
+.chip:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.chip:disabled { cursor: not-allowed; opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }
