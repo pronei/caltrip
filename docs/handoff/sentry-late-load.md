@@ -19,3 +19,8 @@ Fixes the Lighthouse regression Sentry (#170) brought to every web page (#136). 
 
 ## Noticed outside scope
 - None.
+
+## Follow-up (#182's Lighthouse run)
+- #182's run had no Sentry request in any trace and every page's script at 70 KB or less, but LCP was still over on `/` (2.09 s), `/ride/526/` (2.07 s) and Diridon (2.04 s).
+- One cause was Sentry's: `lib/sentry.ts` imported `LIVE_URL` from `lib/mode`, so Rollup gave `mode.ts` a chunk of its own. That added a request to every island's hydration, and LCP on `/` and `/ride/526/` is an element an island renders. `sentry.ts` now restates the one line instead of importing it.
+- Not Sentry's: on Diridon the LCP element changed from the static `<h1>` (1.21 s on #171) to a `<span>` that an island renders, with the same requests apart from Sentry's. That points at live content on the station board, not script.

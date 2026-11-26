@@ -4,7 +4,6 @@
  * 70 KB budget (ADR 0002) and out of Lighthouse's load window. No Session Replay.
  */
 import { browserTracingIntegration, captureException, consoleLoggingIntegration, init } from "@sentry/browser";
-import { LIVE_URL } from "./mode";
 
 declare global {
   interface Window {
@@ -12,6 +11,11 @@ declare global {
     __ctSentryQueue?: unknown[];
   }
 }
+
+// lib/mode's LIVE_URL, restated rather than imported: importing it here gave mode.ts a chunk of its own, one more
+// request in front of every island's hydration (and of LCP where an island renders it).
+const LIVE_URL: string =
+  import.meta.env.PUBLIC_SCENARIO === "1" ? "" : import.meta.env.PUBLIC_LIVE_URL || (import.meta.env.DEV ? "http://localhost:8787" : "");
 
 export function start(dsn: string): void {
   const environment = import.meta.env.PUBLIC_SENTRY_ENVIRONMENT || (import.meta.env.DEV ? "development" : "production");
