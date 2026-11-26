@@ -4,7 +4,7 @@ import type { LngLat } from "../map/model";
 import { measure } from "./along";
 import { alongAt } from "./moving";
 import type { SystemsOn } from "./systems";
-import { frame, FRAME_MS, newFrameState, VEHICLE_LAYERS } from "./trainLayers";
+import { frame, FRAME_MS, frameInterval, MAX_FRAME_MS, newFrameState, VEHICLE_LAYERS } from "./trainLayers";
 
 const MIN = 60_000;
 const T = Date.parse("2026-11-26T18:00:00Z");
@@ -131,6 +131,26 @@ describe("one frame of trains", () => {
     frame([v("bart:1"), v("bart:2")], LINES, ON, null, T, st, false);
     frame([v("bart:1")], LINES, ON, null, T + 100, st, false);
     expect(st.per.has("bart:2")).toBe(false);
+  });
+  it("says when something is easing or ringing, and how fast the fastest mark moves", () => {
+    const st = newFrameState();
+    const quiet = frame([v("bart:1")], LINES, ON, null, T, st, false);
+    expect(quiet.animating).toBe(false);
+    expect(quiet.fastest).toBeCloseTo(6000 / 360, 3);
+    const moved = v("bart:1", { asOf: iso(T + 100), alongM: 4300 });
+    expect(frame([moved], LINES, ON, null, T + 200, st, false).animating).toBe(true);
+    expect(frame([v("bart:2", { standing: "b" })], LINES, ON, null, T, newFrameState(), false).fastest).toBe(0);
+  });
+  it("redraws only as often as a mark moves half a pixel, ten a second while anything eases or rings", () => {
+    // Bay zoom: ~120 m a pixel; a 17 m/s train moves half a pixel in 3.6 s, so once a second.
+    expect(frameInterval(120, 17, false, false)).toBe(MAX_FRAME_MS);
+    // Close in: 2 m a pixel: every 100 ms.
+    expect(frameInterval(2, 17, false, false)).toBe(FRAME_MS);
+    expect(frameInterval(10, 17, false, false)).toBeCloseTo(294, 0);
+    expect(frameInterval(120, 17, true, false)).toBe(FRAME_MS);
+    // Nothing moving, or reduced motion (marks hold still): the slowest.
+    expect(frameInterval(2, 0, false, false)).toBe(MAX_FRAME_MS);
+    expect(frameInterval(2, 17, false, true)).toBe(MAX_FRAME_MS);
   });
   it("300 vehicles take under 4 ms a frame", () => {
     const many = Array.from({ length: 300 }, (_, i) => v(`bart:${i}`, { alongM: (i * 61) % 9000, asOf: iso(T + (i % 7) * 1000) }));

@@ -23,7 +23,7 @@ Written in the PR that closes #177. `docs/map.md` › Every system's trains carr
 | `MIN_SPEED` | `baymap/moving.ts` | 0.5 m/s (slower is standing: no tail) |
 | `JUMP_M` | `baymap/moving.ts` | a correction over 2,000 m jumps |
 | `RING_FRESH_MS` | `baymap/moving.ts` | a report under 20 s old rings |
-| `FRAME_MS` | `baymap/trainLayers.ts` | 100 ms |
+| `FRAME_MS`, `MAX_FRAME_MS` | `baymap/trainLayers.ts` | 100 ms to 1 s: a frame when the fastest mark has moved 0.5 px on screen, every 100 ms while a ring goes out or a correction glides (`frameInterval`) |
 | `RING_MS` | `baymap/trainLayers.ts` | 1.4 s, once, `arrive` curve |
 | `GAP_MS` | `baymap/trainLayers.ts` | frames over 5 s apart are a jump |
 | `QUIET_MS` | `baymap/trainLayers.ts` | 5 s after the tab comes back, reports (the reconnect's catch-up) ring for nobody and jump |
@@ -55,7 +55,7 @@ Written in the PR that closes #177. `docs/map.md` › Every system's trains carr
 - **Fixtures** come from the production service (Thanksgiving, Nov 26, 2026, 11:43 AM PT), not `pnpm live:dev`: the replay is late evening and Millbrae's BART had no departures in it. Their `source` is already `511`.
 - **Row wording beyond the plan's**: "· not current" after a system whose feed is late but still has trains; "boats" for ferries; "N trains · from the timetable" for a system with no positions but timetable trains; Caltrain's row counts the trains only the timetable places too ("10 trains · positions from 511 · 2 from the timetable"), as the list and the map show them.
 - **Another system's picked train says "expected 6:41 PM"** (511's or BART's prediction), or "scheduled" for a train placed from the timetable, where the plan's example said "at 6:41 PM".
-- **The frame timer** is a `setTimeout` to the next 100 ms frame, and `requestAnimationFrame` every frame only while another system's picked train pulses.
+- **Ten frames a second only when they show something** (plan: always 100 ms): zoomed out a train moves well under a pixel a second, and Lighthouse on the preview measured 145 s of blocking time on `/map/` with a fixed 100 ms. The timer is a `setTimeout` to the next frame, and `requestAnimationFrame` every frame only while another system's picked train pulses.
 
 ## Known bugs and rough edges
 
