@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -198,9 +197,6 @@ func TestReplayWithoutNewFiles(t *testing.T) {
 
 func TestReplayBay(t *testing.T) {
 	const dir = "../../testdata/bay"
-	if _, err := os.Stat(dir); err != nil {
-		t.Skip("no testdata/bay recording yet") // the recording lands with Task 1's data commit
-	}
 	r, err := LoadReplay(dir, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -57,7 +57,7 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `QUOTA_PER_HOUR` | — | caps the total further; the budget is otherwise 0.9 × usable keys × `PER_KEY_PER_HOUR` (below), and this can only lower it |
 | `NETWORK_PATH` | `network.json` beside the schedule | the systems the map draws (`packages/data/generated/network.json`). Missing: the service runs without the network and connections views, and polls only Caltrain's feeds |
 | `TIMETABLES_PATH` | `network-timetables.json` beside the schedule | ferry and regional-rail timetables for connections; missing is an empty set |
-| `SYSTEM_POSITIONS` | `vta=reported,muni=reported,bart=estimated,ferry=none,rail=none` | what each system's feed gives for placing trains (from the measurement, `docs/handoff/live-systems-measurement.md`); entries override one system each |
+| `SYSTEM_POSITIONS` | `vta=reported,muni=reported,bart=estimated,rail=reported,ferry=none` | what each system's feed gives for placing trains (from the measurement, `docs/handoff/live-systems-measurement.md`); entries override one system each |
 | `REFRESH_INTERVAL` | `15s` | re-merge between polls so statuses and `stale` follow the clock |
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
 | `REPLAY_DIR` | `testdata/bay` (every feed), else `testdata/evening` (Thursday commute), else `testdata/recorded` | the container replays `testdata/bay` from `/data/recorded` |

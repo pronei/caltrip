@@ -397,9 +397,6 @@ func ptr[T any](v T) *T { return &v }
 
 func TestBayRecording(t *testing.T) {
 	const dir = "../../testdata/bay"
-	if _, err := os.Stat(dir); err != nil {
-		t.Skip("no testdata/bay recording yet") // lands with Task 1's data commit
-	}
 	n, err := netdata.Load("../../../../packages/data/generated/network.json")
 	if err != nil {
 		t.Fatal(err)

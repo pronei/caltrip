@@ -26,8 +26,8 @@ COPY --from=build /out/live /live
 COPY ${SCHEDULE} /data/caltrain.json
 COPY ${NETWORK} /data/network.json
 COPY ${TIMETABLES} /data/network-timetables.json
-# Recorded feeds: without TRANSIT_511_API_KEY the container replays these.
-COPY services/live/testdata/evening /data/recorded
+# Recorded feeds: without TRANSIT_511_API_KEY the container replays these (every feed, every system drawn).
+COPY services/live/testdata/bay /data/recorded
 ENV SCHEDULE_PATH=/data/caltrain.json \
     NETWORK_PATH=/data/network.json \
     TIMETABLES_PATH=/data/network-timetables.json \

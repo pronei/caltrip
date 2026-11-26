@@ -74,9 +74,6 @@ func rowOf(v netview.NetworkView, system string) netview.SystemStatus {
 
 func TestNetworkTopicPublished(t *testing.T) {
 	const dir = "../../testdata/bay"
-	if _, err := os.Stat(dir); err != nil {
-		t.Skip("no testdata/bay recording yet") // lands with Task 1's data commit
-	}
 	p, _, srv := setupNetwork(t, dir, Same(15*time.Second))
 	p.Poll(context.Background())
 	var v netview.NetworkView
@@ -95,10 +92,17 @@ func TestNetworkTopicPublished(t *testing.T) {
 			t.Errorf("no %s vehicles: %v", sys, systems)
 		}
 	}
+	// Recorded Wednesday 23:17: the only BART trains at Millbrae end there, so it lists none
+	// leaving (internal/netview pins departures with feeds built in code). Its row is fresh.
 	var c netview.ConnectionsView
 	getJSON(t, srv.URL+"/now/connections/millbrae", &c)
-	if len(c.Systems) != 1 || c.Systems[0].System != "bart" || len(c.Systems[0].Departures) == 0 {
+	if len(c.Systems) != 1 || c.Systems[0].System != "bart" || c.Systems[0].Stale || c.Systems[0].Note != "" {
 		t.Errorf("millbrae connections %+v", c)
+	}
+	var sj netview.ConnectionsView
+	getJSON(t, srv.URL+"/now/connections/san-jose-diridon", &sj)
+	if len(sj.Systems) != 2 || sj.Systems[0].System != "vta" || sj.Systems[1].System != "rail" {
+		t.Errorf("san-jose-diridon connections %+v", sj)
 	}
 }
 

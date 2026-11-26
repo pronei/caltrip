@@ -10,7 +10,7 @@ import (
 
 // untrimmedRegionalBytes is the largest untrimmed regional response the
 // recording measured (docs/handoff/live-systems-measurement.md).
-const untrimmedRegionalBytes = 8 << 20
+const untrimmedRegionalBytes = 553456
 
 // BenchmarkRegionalDecode decodes a regional-sized response: recorded
 // Caltrain trip updates repeated to that size. Its B/op is the heap one poll

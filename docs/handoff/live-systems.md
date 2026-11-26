@@ -15,9 +15,11 @@ The live service now knows every system the map draws. It reads 511's regional f
 - **Replay** (`testdata/bay/`): the recording, trimmed to the systems drawn. It is the default replay (`pnpm live:dev`, and `/data/recorded` in the image).
 - **Browser client** (`packages/data/src/live/`): types, topics `"network"` and `"connections:<station>"`, normalisers, patches, `subscribe` overloads, and a fallback (the scenario's Caltrain trains on the line, every other system silent; the literals it needs from `network.json` are checked against it by `test/live-network.test.ts`).
 - **#161:** `positionsNote(positions, source, everySeconds?)` and `reportInterval(everySeconds)` in `apps/web/src/lib/positions.ts` say the interval in words. `REPORT_INTERVAL` is gone. The docs give today's intervals.
-- **Memory:** `GOMEMLIMIT = "200MiB"` in `fly.toml`. `BenchmarkRegionalDecode` (`internal/feed/bench_test.go`) decodes a response the size of the largest untrimmed regional one measured.
+- **Memory:** `GOMEMLIMIT = "200MiB"` in `fly.toml`. `BenchmarkRegionalDecode` (`internal/feed/bench_test.go`) decodes a response the size of the largest untrimmed regional one measured (553 KB): about 6.9 MB of heap, so the Machine stays at 256 MB.
 
 ## Stubbed or deferred
+
+- **A daytime recording.** `testdata/bay` is late evening (fewer trains, no ferries). A weekday-daytime recording is planned for Friday 2026-11-27 to replace it and re-check ferries.
 
 - **Nobody reads `network` or `connections` yet.** M3 (#176) draws the map from `network` and the Area sheet from `connections`; M3 passes `network.everySeconds` to `positionsNote`.
 - **Holidays read as their weekday** in `Timetables.Next` (ferries and regional rail): the timetables file has weekday, Saturday and Sunday trips only. It would need service dates from the network refresh.
@@ -31,6 +33,8 @@ The live service now knows every system the map draws. It reads 511's regional f
 - **Estimated vehicles are placed as of their feed's time** (`asOf` = the feed's), not re-placed on every 15 s refresh. A client moves them on toward `next`, as the spec says it moves every train between reports.
 - **`/healthz` is `down` only when every key is retired.** Keys resting after a 429 come back on their own within ten minutes, so the service reports them as `degraded`.
 - **`QUOTA_PER_HOUR` can only lower the budget** under 0.9 of the usable keys.
+- **Regional rail is `reported`**, not `none` as the plan's example had it: the recording found ACE and Capitol Corridor positions in the regional feed. Ferries stay `none` until a daytime recording shows them.
+- **The recording goes round the keys.** The service already spends about 30 an hour on each key, so 33 requests on one would pass its 60. `record.sh` with `FEEDS=all` uses the keys in `TRANSIT_511_API_KEYS` in plain round-robin and refuses fewer than two. The owner added that name as an Actions secret for it.
 
 ## Known bugs and rough edges
 
