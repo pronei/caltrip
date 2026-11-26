@@ -22,7 +22,7 @@
 #
 #   FEEDS=all OUT=testdata/bay scripts/record.sh 8 75
 set -euo pipefail
-: "${TRANSIT_511_API_KEY:=${TRANSIT_511_API_KEYS:-}}"
+if [[ -n ${TRANSIT_511_API_KEYS:-} ]]; then TRANSIT_511_API_KEY=$TRANSIT_511_API_KEYS; fi
 : "${TRANSIT_511_API_KEY:?set TRANSIT_511_API_KEY (see apps/web/.env)}"
 n=${1:-5}
 interval=${2:-60}
