@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCorridor } from "../map/corridor";
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
 import { readPick, resolvePick, withPick } from "./selection";
@@ -23,6 +24,13 @@ describe("picking a train", () => {
     expect(resolvePick("bart:1234-A", TRAINS)).toEqual({ kind: "missing", id: "bart:1234-A" });
     expect(resolvePick(null, TRAINS)).toEqual({ kind: "none" });
     expect(resolvePick("522", TRAINS)).toEqual({ kind: "train", train: TRAINS[1] });
+  });
+  it("another system's train is picked from the network view; one not in it is missing", () => {
+    const NET = [{ id: "bart:123", system: "bart", line: "bart:red", alongM: 1, asOf: iso(NOW), source: "estimated", provenance: "live" }, { id: "522", system: "caltrain", line: "caltrain", alongM: 1, asOf: iso(NOW), source: "reported", provenance: "live" }] as NetworkVehicle[];
+    expect(resolvePick("bart:123", [], NET)).toEqual({ kind: "other", vehicle: NET[0] });
+    expect(resolvePick("bart:gone", [], NET)).toEqual({ kind: "missing", id: "bart:gone" });
+    expect(resolvePick("522", TRAINS, NET)).toEqual({ kind: "train", train: TRAINS[1], net: NET[1] });
+    expect(resolvePick("522", [], NET)).toEqual({ kind: "missing", id: "522" });
   });
   it("keeps the rest of the address", () => {
     expect(withPick(new URL("https://x/map/millbrae/?a=1#line"), "522")).toBe("/map/millbrae/?a=1&train=522#line");

@@ -2,6 +2,7 @@
 // the stations, the 30 stations) and a snapped station's Area. Everything here renders on the server too: the lists
 // and links are the map without script, and the trains list is how a keyboard or screen reader picks a train.
 import type { Connection } from "@caltrip/data";
+import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { ConnectionCard, ConnectionMark, DepartureRow, MarkKey, Provenance, SystemRow, TrainChip, TrainMark } from "@caltrip/ui";
 import { useState, type ReactNode } from "react";
@@ -14,7 +15,7 @@ import { shortcutPath } from "./camera";
 import { connectsTo } from "./labels";
 import type { Picked } from "./selection";
 import type { SystemsOn } from "./systems";
-import { howKnown, trainSaid, whereIs } from "./words";
+import { howKnown, NO_LIVE_DATA, otherTrainSaid, systemNote as liveNote, trainSaid, whereIs } from "./words";
 import s from "./BayMap.module.css";
 
 /** Where the trains' positions came from, for the Provenance line under the trains. */
@@ -51,8 +52,33 @@ const inLineOrder = (corridor: Corridor, trains: MapVehicle[]) => [...trains].so
 export type NextStop = { station: string; at: string; delayMinutes?: number; source: string };
 
 /** The train the rider picked: what and where it is, its next stop, how its place is known, and ways on and out. */
-export function PickedCard({ picked, corridor, now, onClose, next }: { picked: Picked; corridor: Corridor; now: number; onClose(): void; next?: NextStop | null }) {
+export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf }: {
+  picked: Picked;
+  corridor: Corridor;
+  now: number;
+  onClose(): void;
+  next?: NextStop | null;
+  /** Reduced motion: nothing pulses, so the heading says "Following". */
+  reduced?: boolean;
+  /** Any system's station name by its network id, for another system's train. */
+  stationName?: (id: string) => string | undefined;
+  /** Which feed a system's trains come from ("511", "bart"). */
+  feedOf?: (system: SystemId) => string;
+}) {
   if (picked.kind === "none") return null;
+  const following = reduced ? "Following " : "";
+  if (picked.kind === "other") {
+    const v = picked.vehicle;
+    return (
+      <section className={s.picked} aria-label="The train you picked">
+        <h3 className={cx(s.pickedTitle, "ct-text-heading")}>{reduced ? `Following a ${SYSTEM_NAME[v.system]} train` : `${SYSTEM_NAME[v.system]} train`}</h3>
+        <p className={s.pickedWhere} data-said="">{otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now)}</p>
+        <div className={s.pickedActions}>
+          <button type="button" className={s.pickedClose} onClick={onClose}>Stop following this train</button>
+        </div>
+      </section>
+    );
+  }
   const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
   const close = (
     <button type="button" className={s.pickedClose} onClick={onClose}>
@@ -73,7 +99,7 @@ export function PickedCard({ picked, corridor, now, onClose, next }: { picked: P
       <div className={s.pickedHead}>
         <TrainChip number={t.train} service={chipService(t.service)} signal />
         <h3 className={cx(s.pickedTitle, "ct-text-heading")}>
-          {t.direction === "nb" ? "Northbound" : "Southbound"} {SERVICE_NAME[t.service]}
+          {following}{t.direction === "nb" ? "Northbound" : "Southbound"} {SERVICE_NAME[t.service]}
         </h3>
       </div>
       <p className={s.pickedWhere}>
@@ -117,11 +143,12 @@ function TrainsNow({ corridor, trains, picked, onPick, now, empty }: { corridor:
   );
 }
 
-/** What a row says about a system's trains. */
-function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; note: string }): string {
+/** What a row says about a system's trains: the network view's row when there is one; Caltrain's from its list otherwise. */
+function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; note: string }, status?: NetworkSystemStatus, replay?: boolean): string {
   if (empty) return "Not in this week's data";
+  if (status) return liveNote(status, replay);
   if (id === "caltrain") return `${caltrain.count} ${caltrain.count === 1 ? "train" : "trains"} · ${caltrain.note}`;
-  return "Trains appear when live data is connected";
+  return NO_LIVE_DATA;
 }
 
 const shortNote = (n: PositionsNote) => (n.source === "live" ? "positions from 511" : n.source === "illustrative" ? "illustrative positions" : "estimated from the timetable");
@@ -142,11 +169,19 @@ export function BaySheet(p: {
   /** Overrides the note worked out from the trains (the scenario's words). */
   note?: PositionsNote;
   next?: NextStop | null;
+  /** The network view's rows, one per system; absent with the vehicles stream or no live service. */
+  status?: NetworkSystemStatus[];
+  /** Caltrain's positions interval, from the network view. */
+  everySeconds?: number;
+  reduced?: boolean;
+  stationName?: (id: string) => string | undefined;
 }) {
-  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source);
+  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
+  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
+  const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} />
       {/* Switches need script; without it the preview shows the systems that are on at first. */}
       <section className={cx(s.section, "ct-js-only")} aria-labelledby="bay-systems">
         <h3 id="bay-systems" className={cx(s.sectionTitle, "ct-text-label")}>Systems</h3>
@@ -160,7 +195,7 @@ export function BaySheet(p: {
                 name={SYSTEM_NAME[id]}
                 on={p.systems[id] && !empty}
                 onChange={(on) => p.onSystem(id, on)}
-                note={systemNote(id, empty, { count: p.trains.length, note: shortNote(note) })}
+                note={systemNote(id, empty, { count: p.trains.length, note: shortNote(note) }, p.status ? (row(id) ?? { system: id, feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 }) : undefined, p.source === "replay")}
                 disabled={empty}
                 lines={p.soloLines && p.systems[id] ? p.soloLines : undefined}
               />
@@ -184,10 +219,10 @@ export function BaySheet(p: {
             { mark: <TrainChip number="522" service="express" size="sm" />, label: "Express" },
             { mark: <TrainChip number="424" service="limited" size="sm" />, label: "Limited" },
             { mark: <TrainChip number="152" service="local" size="sm" />, label: "Local" },
-            { mark: <TrainMark state="reported" />, label: "Reported by 511" },
-            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "over 90 seconds" },
-            { mark: <TrainMark state="estimated" />, label: "Estimated from stop times" },
-            { mark: <TrainMark state="timetable" />, label: "From the timetable" },
+            { mark: <TrainMark state="reported" />, label: "Reported by 511", detail: "one ring when a report comes" },
+            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo widens with its age, up to 3 minutes" },
+            { mark: <TrainMark state="estimated" />, label: "Estimated from stop times", detail: "BART's or 511's; no hard edge" },
+            { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "hollow" },
             { mark: <TrainMark state="picked" />, label: "The train you picked" },
           ]}
         />
@@ -260,6 +295,9 @@ export function AreaSheet(p: {
   next?: NextStop | null;
   /** The system switches, so they can be reached while snapped (on a phone they are also over the map). */
   switches?: ReactNode;
+  reduced?: boolean;
+  stationName?: (id: string) => string | undefined;
+  feedOf?: (system: SystemId) => string;
 }) {
   const [openCard, setOpenCard] = useState<number | null>(null);
   const st = p.station;
@@ -270,7 +308,7 @@ export function AreaSheet(p: {
   const rows = (p.board ?? []).filter((d) => d.status !== "departed").slice(0, 4);
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} />
       {p.notices.map((n) => <p key={n} className={s.notice}>{n}</p>)}
       {p.systems.length ? (
         <section className={s.section} aria-labelledby="area-change" data-connecting="">

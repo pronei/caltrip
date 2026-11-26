@@ -1,5 +1,6 @@
 // The picked train lives in the address (?train=522), so it survives a reload and can be shared; it is never stored.
 // Anything in ?train that isn't a Caltrain number or a "<system>:<id>" is ignored.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapVehicle } from "../map/model";
 
 const CALTRAIN = /^\d{1,4}$/;
@@ -19,11 +20,21 @@ export function withPick(url: URL, id: string | null): string {
   return `${u.pathname}${u.search}${u.hash}`;
 }
 
-export type Picked = { kind: "none" } | { kind: "train"; train: MapVehicle } | { kind: "missing"; id: string };
+export type Picked =
+  | { kind: "none" }
+  | { kind: "train"; train: MapVehicle; net?: NetworkVehicle }
+  | { kind: "other"; vehicle: NetworkVehicle }
+  | { kind: "missing"; id: string };
 
-/** The pick against the trains running now: found, or missing (not on the line right now), never a crash. */
-export function resolvePick(id: string | null, trains: MapVehicle[]): Picked {
+/** The pick against the trains running now: a Caltrain train (with its network entry, if any), another system's train, or missing; never a crash. */
+export function resolvePick(id: string | null, trains: MapVehicle[], net?: NetworkVehicle[]): Picked {
   if (!id) return { kind: "none" };
-  const train = CALTRAIN.test(id) ? trains.find((t) => String(t.train) === id) : undefined;
-  return train ? { kind: "train", train } : { kind: "missing", id };
+  if (CALTRAIN.test(id)) {
+    const train = trains.find((t) => String(t.train) === id);
+    if (!train) return { kind: "missing", id };
+    const n = net?.find((v) => v.id === id);
+    return n ? { kind: "train", train, net: n } : { kind: "train", train };
+  }
+  const vehicle = net?.find((v) => v.id === id);
+  return vehicle ? { kind: "other", vehicle } : { kind: "missing", id };
 }

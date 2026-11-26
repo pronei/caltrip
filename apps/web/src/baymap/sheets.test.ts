@@ -3,6 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { createCorridor } from "../map/corridor";
+import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
 import { AreaSheet, BaySheet, PickedCard } from "./sheets";
@@ -48,8 +49,27 @@ describe("the Bay sheet", () => {
     expect(sw("Ferries").getAttribute("aria-checked")).toBe("false");
     expect(sw("Regional rail").hasAttribute("disabled")).toBe(true);
     expect(sw("Regional rail").textContent).toContain("Not in this week's data");
-    expect(sw("BART").textContent).toContain("Trains appear when live data is connected");
+    expect(sw("BART").textContent).toContain("No live data right now");
     expect(sw("Caltrain").textContent).toContain("3 trains");
+  });
+  it("each system's row says its trains and where their places come from", () => {
+    const status = [
+      { system: "caltrain", feed: "511", positions: "reported", asOf: null, stale: false, vehicles: 7 },
+      { system: "bart", feed: "bart", positions: "estimated", asOf: null, stale: false, vehicles: 38 },
+      { system: "vta", feed: "511", positions: "reported", asOf: null, stale: true, vehicles: 0 },
+    ] as NetworkSystemStatus[];
+    const d = bay({ status });
+    const sw = (name: string) => [...d.querySelectorAll("button[role=switch]")].find((b) => b.textContent?.startsWith(name)) as HTMLButtonElement;
+    expect(sw("BART").textContent).toContain("38 trains · estimated from BART's stop times");
+    expect(sw("VTA").textContent).toContain("No live data right now");
+    expect(sw("Muni").textContent).toContain("No live data right now");
+    expect(sw("Caltrain").textContent).toContain("7 trains · positions from 511");
+  });
+  it("the train key says where each kind of place comes from", () => {
+    const key = [...bay().querySelectorAll("section[aria-label='Train key'] li")].map((l) => l.textContent).join(" | ");
+    expect(key).toContain("Reported by 511");
+    expect(key).toContain("BART's or 511's");
+    expect(key).toContain("From the timetable");
   });
   it("the train key and the station key are two separate regions", () => {
     const names = [...bay().querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
@@ -83,6 +103,19 @@ describe("the picked train's card", () => {
     const d = doc(createElement(PickedCard, { picked: { kind: "train", train: base }, corridor, now: NOW, onClose: () => {}, next: { station: "Belmont", at: "6:02 PM", delayMinutes: -1, source: "live from 511" } }));
     expect(d.body.textContent).toContain("1 min early");
     expect(d.body.textContent).not.toContain("late");
+  });
+  it("another system's train: one line, one close button, no link", () => {
+    const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", destination: "Antioch", provenance: "live" } as NetworkVehicle;
+    const d = doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, feedOf: () => "bart" }));
+    expect(d.body.textContent).toContain("BART to Antioch · estimated from BART's stop times");
+    expect(d.querySelectorAll("a")).toHaveLength(0);
+    expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+  });
+  it("under reduced motion the picked card says Following", () => {
+    const d = doc(createElement(PickedCard, { picked: { kind: "train", train: base }, corridor, now: NOW, onClose: () => {}, reduced: true }));
+    expect(d.querySelector("h3")?.textContent).toBe("Following Southbound Local");
+    const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", provenance: "live" } as NetworkVehicle;
+    expect(doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, reduced: true })).querySelector("h3")?.textContent).toBe("Following a BART train");
   });
   it("is nothing when nothing is picked", () => {
     expect(renderToString(createElement(PickedCard, { picked: { kind: "none" }, corridor, now: NOW, onClose: () => {} }))).toBe("");

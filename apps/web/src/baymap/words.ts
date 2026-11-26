@@ -1,5 +1,7 @@
 // Trains in words: where a train is and how the map knows, said the same way in the trains list, on each train's
 // button on the map, and in the picked train's card.
+import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import type { Corridor } from "../map/corridor";
 import { SERVICE_NAME, type MapVehicle } from "../map/model";
 
@@ -30,4 +32,50 @@ export function howKnown(v: MapVehicle, now: number): string {
 /** "Southbound Local 150, between Hillsdale and Belmont, reported 40 seconds ago" */
 export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): string {
   return `${v.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[v.service]} ${v.train}, ${whereIs(corridor, v)}, ${howKnown(v, now)}`;
+}
+
+// ── Every system's trains (the network view) ────────────────────────────────────────────────────────────────────
+
+/** "BART's", "511's": whose stop times or positions. */
+export const feedOwner = (feed: string): string => (feed === "bart" ? "BART's" : `${feed}'s`);
+const feedName = (feed: string): string => (feed === "bart" ? "BART" : feed);
+const count = (system: SystemId, n: number) => `${n} ${system === "ferry" ? (n === 1 ? "boat" : "boats") : n === 1 ? "train" : "trains"}`;
+export const NO_LIVE_DATA = "No live data right now";
+
+/** A system's row: "38 trains · estimated from BART's stop times", "12 trains · positions from 511", "No live data right now", "38 trains · replayed recording, illustrative". */
+export function systemNote(s: NetworkSystemStatus, replay = false): string {
+  if (!s.vehicles) return NO_LIVE_DATA;
+  const from = replay ? "replayed recording, illustrative"
+    : s.positions === "reported" ? `positions from ${feedName(s.feed)}`
+    : s.positions === "estimated" ? `estimated from ${feedOwner(s.feed)} stop times`
+    : "from the timetable";
+  return [count(s.system, s.vehicles), from, s.stale ? "not current" : ""].filter(Boolean).join(" · ");
+}
+
+/** "reported 40 seconds ago" | "estimated from BART's stop times" | "estimated from 511's stop times" | "from the timetable" */
+export function howKnownNet(v: NetworkVehicle, feed: string, now: number): string {
+  let said: string;
+  if (v.source === "timetable") said = "from the timetable";
+  else if (v.source === "estimated") said = `estimated from ${feedOwner(feed)} stop times`;
+  else {
+    const at = Date.parse(v.asOf);
+    const s = Number.isFinite(at) ? Math.max(0, Math.round((now - at) / 1000)) : null;
+    said = s === null ? `reported by ${feedName(feed)}` : s < 5 ? "reported just now" : s < 60 ? `reported ${ago(s, "second")}` : `reported ${ago(Math.floor(s / 60), "minute")}`;
+  }
+  return v.provenance === "illustrative" ? `${said}, replayed (illustrative)` : said;
+}
+
+const clock = (iso: string): string | null => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) : null;
+};
+
+/** One line for another system's picked train: "BART to Antioch · next stop Millbrae at 6:41 PM · estimated from BART's stop times". What the feed doesn't give is left out. */
+export function otherTrainSaid(v: NetworkVehicle, stationName: (id: string) => string | undefined, feed: string, now: number): string {
+  const what = v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : SYSTEM_NAME[v.system];
+  const standing = v.standing ? stationName(v.standing) : undefined;
+  const nextName = v.next ? stationName(v.next.station) : undefined;
+  const at = v.next ? clock(v.next.at) : null;
+  const where = standing ? `at ${standing}` : nextName ? `next stop ${nextName}${at ? ` at ${at}` : ""}` : "";
+  return [what, where, howKnownNet(v, feed, now)].filter(Boolean).join(" · ");
 }
