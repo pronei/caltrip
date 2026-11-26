@@ -559,3 +559,14 @@ func (b *Builder) reported(sys string, f, trips *merge.Feed, in Input, last map[
 	}
 	return out, unplaced
 }
+
+// Trim drops, as a regional copy is accepted, every entity not on a drawn
+// line, and reports how many it kept and dropped. A position with no route is
+// kept for now: Network gives it its trip's route, or drops it then.
+func (b *Builder) Trim(k feed.Kind, m *gtfs.FeedMessage) (kept, dropped int) {
+	drawn := func(r string) bool { _, ok := b.routeLine(r); return ok }
+	if k == feed.RegionalVehiclePositions {
+		return feed.Keep(m, func(r string) bool { return r == "" || drawn(r) })
+	}
+	return feed.Keep(m, drawn)
+}

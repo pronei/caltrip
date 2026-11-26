@@ -25,6 +25,10 @@ primary_region = "sjc"
   # QUOTA_PER_HOUR is intentionally unset so it defaults to N × PER_KEY_PER_HOUR (the authorized keys' combined
   # budget); pinning it would cap the total and negate the extra keys. PER_KEY_PER_HOUR defaults to 511's 60/key.
   LOG_FORMAT = "json"
+  # A soft heap ceiling under the Machine's memory: the regional feed (every Bay Area operator in one response) is
+  # decoded, trimmed to the systems drawn, and let go; the collector works harder near this rather than the
+  # Machine running out. See the regional decode benchmark in internal/feed/bench_test.go.
+  GOMEMLIMIT = "200MiB"
   # Sentry (only with the SENTRY_DSN secret): one trace in ten; SSE streams and /healthz are never traced.
   SENTRY_ENVIRONMENT = "production"
 

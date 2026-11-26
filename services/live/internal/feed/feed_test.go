@@ -135,18 +135,16 @@ func TestHTTPFetch(t *testing.T) {
 	var gotQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotQuery = r.URL.Path + "?" + r.URL.RawQuery
-		w.Header().Set("RateLimit-Remaining", "41")
 		w.Write(body)
 	}))
 	defer srv.Close()
-	remaining := -1
-	h := &HTTP{BaseURL: srv.URL, Keys: NewKeyPool([]string{"k3y"}, 60), RateLimitRemaining: func(n int) { remaining = n }}
+	h := &HTTP{BaseURL: srv.URL, Keys: NewKeyPool([]string{"k3y"}, 60)}
 	b, err := h.Fetch(context.Background(), VehiclePositions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(b) != string(body) || remaining != 41 {
-		t.Errorf("body %d bytes, remaining %d", len(b), remaining)
+	if string(b) != string(body) {
+		t.Errorf("body %d bytes", len(b))
 	}
 	if gotQuery != "/vehiclepositions?agency=CT&api_key=k3y" {
 		t.Errorf("request %s", gotQuery)

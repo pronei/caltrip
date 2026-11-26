@@ -23,7 +23,14 @@ import (
 //	GET /now/vehicles       JSON snapshot
 //	GET /sse/alerts         text/event-stream of every alert on the line, unfiltered
 //	GET /now/alerts         JSON snapshot
-//	GET /healthz            JSON feed freshness; 200 while the process is up
+//	GET /sse/network        text/event-stream of every system's trains, for the map
+//	GET /now/network        JSON snapshot
+//	GET /sse/connections/{id}  text/event-stream of the next departures of each system a Caltrain station connects to
+//	GET /now/connections/{id}  JSON snapshot
+//	GET /healthz            JSON feed freshness; 200 while the process is up, 503 once every 511 key is retired
+//
+// Without the network file the network and connections routes answer 404
+// "network data not loaded".
 func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []string) http.Handler {
 	mux := http.NewServeMux()
 	// Each resolver returns the broker topic, or the reason it doesn't exist.
@@ -41,6 +48,23 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 			return "", "unknown train " + n
 		}
 		return "trip/" + n, ""
+	}
+	const noNetwork = "network data not loaded"
+	network := func(*http.Request) (string, string) {
+		if !p.HasNetwork() {
+			return "", noNetwork
+		}
+		return NetworkTopic, ""
+	}
+	connections := func(r *http.Request) (string, string) {
+		if !p.HasNetwork() {
+			return "", noNetwork
+		}
+		id := r.PathValue("id")
+		if _, ok := s.Station(id); !ok {
+			return "", "unknown station " + id
+		}
+		return "connections/" + id, ""
 	}
 	vehicles := func(*http.Request) (string, string) { return VehiclesTopic, "" }
 	alerts := func(*http.Request) (string, string) { return AlertsTopic, "" }
@@ -81,10 +105,18 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 	mux.HandleFunc("GET /now/vehicles", now(vehicles))
 	mux.HandleFunc("GET /sse/alerts", stream(alerts))
 	mux.HandleFunc("GET /now/alerts", now(alerts))
+	mux.HandleFunc("GET /sse/network", stream(network))
+	mux.HandleFunc("GET /now/network", now(network))
+	mux.HandleFunc("GET /sse/connections/{id}", stream(connections))
+	mux.HandleFunc("GET /now/connections/{id}", now(connections))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		h := p.Health()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(p.Health())
+		if h.Status == "down" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		json.NewEncoder(w).Encode(h)
 	})
 	return cors(mux, allowedOrigins)
 }

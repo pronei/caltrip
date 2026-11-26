@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"log/slog"
 	"testing"
 )
@@ -33,5 +34,28 @@ func TestLoadNetworkBesideTheSchedule(t *testing.T) {
 	}
 	if n, _ := loadNetwork(slog.Default(), t.TempDir()+"/caltrain.json"); n != nil {
 		t.Error("loaded a network that isn't there")
+	}
+}
+
+func TestQuotaFor(t *testing.T) {
+	t.Setenv("QUOTA_PER_HOUR", "")
+	if got := quotaFor(5, 60); got != 270 {
+		t.Errorf("five keys: %d, want 270", got)
+	}
+	t.Setenv("QUOTA_PER_HOUR", "100")
+	if got := quotaFor(5, 60); got != 100 {
+		t.Errorf("QUOTA_PER_HOUR=100: %d", got)
+	}
+	t.Setenv("QUOTA_PER_HOUR", "500")
+	if got := quotaFor(5, 60); got != 270 {
+		t.Errorf("QUOTA_PER_HOUR=500 can't raise it past 0.9 of the keys: %d", got)
+	}
+}
+
+func TestSystemPositions(t *testing.T) {
+	t.Setenv("SYSTEM_POSITIONS", "bart=none, vta=sideways")
+	got := systemPositions(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if got["bart"] != "none" || got["vta"] != "reported" || got["muni"] != "reported" || got["ferry"] != "none" {
+		t.Errorf("positions %v", got)
 	}
 }

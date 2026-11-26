@@ -247,7 +247,7 @@ func TestKeyPoolRetiresAKeyAfterRepeatedRefusals(t *testing.T) {
 func TestKeyPoolOnlyCountsRefusalsInARow(t *testing.T) {
 	p := NewKeyPool([]string{"k1"}, 0)
 	for i := 0; i < DefaultRetireAfter*3; i++ {
-		p.Report("k1", 429)
+		p.Report("k1", 401)
 		if i%5 == 4 {
 			p.Report("k1", 200)
 		}
@@ -300,5 +300,76 @@ func TestFetchRetiresARefusedKey(t *testing.T) {
 	}
 	if retired != 1 || fails != 3 {
 		t.Errorf("retired index %d after %d failed fetches, want index 1 after 3", retired, fails)
+	}
+}
+
+// #154: a 429 means "over the limit for now". The key rests for ten minutes
+// and comes back; it never counts toward retirement.
+func Test429RestsTheKey(t *testing.T) {
+	now := time.Date(2026, 11, 27, 17, 0, 0, 0, time.UTC)
+	p := NewKeyPool([]string{"k1", "k2"}, 0)
+	p.now = func() time.Time { return now }
+	var usable []int
+	p.OnChange = func(n int) { usable = append(usable, n) }
+	for i := 0; i < DefaultRetireAfter*2; i++ {
+		p.Report("k1", 429)
+	}
+	if p.Usable() != 1 {
+		t.Errorf("Usable() = %d while k1 rests", p.Usable())
+	}
+	for i := 0; i < 4; i++ {
+		if k, err := p.Next(); err != nil || k != "k2" {
+			t.Fatalf("Next = %q, %v: a resting key was handed out", k, err)
+		}
+	}
+	st := p.Stats()[0]
+	if st.Retired || st.RestingUntil == nil || !st.RestingUntil.Equal(now.Add(RestAfter429)) {
+		t.Errorf("stats %+v", st)
+	}
+	now = now.Add(RestAfter429)
+	seen := map[string]bool{}
+	for i := 0; i < 4; i++ {
+		k, _ := p.Next()
+		seen[k] = true
+	}
+	if !seen["k1"] || p.Usable() != 2 || p.Stats()[0].RestingUntil != nil {
+		t.Errorf("after ten minutes: handed out %v, usable %d", seen, p.Usable())
+	}
+	if len(usable) != 2 || usable[0] != 1 || usable[1] != 2 {
+		t.Errorf("OnChange calls %v, want [1 2]", usable)
+	}
+}
+
+func Test401StillRetires(t *testing.T) {
+	p := NewKeyPool([]string{"k1", "k2"}, 0)
+	var usable []int
+	p.OnChange = func(n int) { usable = append(usable, n) }
+	for i := 0; i < DefaultRetireAfter; i++ {
+		p.Report("k1", 401)
+	}
+	if !p.Stats()[0].Retired || p.Usable() != 1 || len(usable) != 1 || usable[0] != 1 {
+		t.Errorf("stats %+v, usable %d, OnChange %v", p.Stats()[0], p.Usable(), usable)
+	}
+	// Resting keys still hold a 429 apart from a retirement.
+	for i := 0; i < DefaultRetireAfter; i++ {
+		p.Report("k2", 403)
+	}
+	if p.Usable() != 0 || p.Retired() != 2 {
+		t.Errorf("usable %d, retired %d", p.Usable(), p.Retired())
+	}
+	if _, err := p.Next(); !errors.Is(err, ErrNoUsableKeys) {
+		t.Errorf("Next with every key retired: %v", err)
+	}
+}
+
+// With every key resting, nothing is sent until one comes back.
+func TestAllKeysResting(t *testing.T) {
+	p := NewKeyPool([]string{"k1"}, 60)
+	p.Report("k1", 429)
+	if _, err := p.Next(); !errors.Is(err, ErrAllKeysAtLimit) {
+		t.Errorf("err = %v, want ErrAllKeysAtLimit", err)
+	}
+	if p.Retired() != 0 {
+		t.Error("a resting key counted as retired")
 	}
 }

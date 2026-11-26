@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	gtfs "github.com/MobilityData/gtfs-realtime-bindings/golang/gtfs"
@@ -168,9 +167,6 @@ type HTTP struct {
 	Keys    *KeyPool
 	Agency  string // Caltrain's feeds; default CT. The regional kinds always ask for RG.
 	Client  *http.Client
-
-	// RateLimitRemaining, if set, receives each RateLimit-Remaining header 511 sends.
-	RateLimitRemaining func(int)
 }
 
 func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
@@ -216,9 +212,6 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	h.Keys.Report(key, resp.StatusCode)
-	if n, err := strconv.Atoi(resp.Header.Get("RateLimit-Remaining")); err == nil && h.RateLimitRemaining != nil {
-		h.RateLimitRemaining(n)
-	}
 	if resp.StatusCode != http.StatusOK {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		return nil, fmt.Errorf("%s: HTTP %d", k, resp.StatusCode)

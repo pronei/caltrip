@@ -255,8 +255,8 @@ func TestNowThenStream(t *testing.T) {
 	}
 }
 
-// The 511 client reports RateLimit-Remaining from inside Fetch, while Poll
-// holds the poller's lock.
+// The 511 client reports how 511 answered from inside Fetch, while Poll holds
+// the poller's lock.
 func TestPollWithHTTPSource(t *testing.T) {
 	s, err := schedule.Load("../../../../packages/data/generated/caltrain.json")
 	if err != nil {
@@ -269,7 +269,6 @@ func TestPollWithHTTPSource(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("RateLimit-Remaining", "57")
 		w.Write(b)
 	}))
 	defer upstream.Close()
@@ -279,7 +278,6 @@ func TestPollWithHTTPSource(t *testing.T) {
 	recordedAt := time.Unix(1792820784, 0)
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	src.RateLimitRemaining = p.SetRateLimitRemaining
 
 	done := make(chan struct{})
 	go func() { p.Poll(context.Background()); close(done) }()
@@ -289,7 +287,7 @@ func TestPollWithHTTPSource(t *testing.T) {
 		t.Fatal("Poll deadlocked")
 	}
 	h := p.Health()
-	if h.Status != "ok" || h.RateLimitRemaining == nil || *h.RateLimitRemaining != 57 || h.Source != "511" {
+	if h.Status != "ok" || h.Source != "511" {
 		t.Errorf("health = %+v", h)
 	}
 	if h.Keys != 1 || len(h.KeyBudget) != 1 || h.KeyBudget[0].Index != 0 || h.KeyBudget[0].UsedThisHour != 3 || h.KeyBudget[0].RemainingThisHour != 57 {

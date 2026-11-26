@@ -16,37 +16,83 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/sse"
 )
 
-// The defaults spend the budget of several authorized keys: each feed's polls
-// spread evenly across the N keys, so each key's rate is total/N. With the
-// default PER_KEY_PER_HOUR=60, N keys give N×60; the defaults fit ~0.9 of that
-// from N=3 up and keep every key comfortably under its own 60/hr.
-func TestDefaultIntervalsFitThePerKeyBudget(t *testing.T) {
+// The defaults: Caltrain's three as before (152 an hour) and the two regional
+// feeds (84 an hour); BART's own feed costs 511 nothing. 236 in all, under
+// the 240 the map rework may spend and inside 0.9 of five keys' 300.
+func TestDefaultCost(t *testing.T) {
 	iv := DefaultIntervals()
-	// 80 (45 s) + 60 (60 s) + 12 (5 min) = 152 an hour.
-	if got := iv.RequestsPerHour(); got != 152 {
-		t.Errorf("default intervals cost %v requests an hour, want 152", got)
+	if got := iv.RequestsPerHour(); got != 236 {
+		t.Errorf("default intervals cost %v requests an hour, want 236", got)
 	}
-	const perKey = 60
-	for _, n := range []int{3, 4, 5} {
-		budget := float64(n * perKey)
-		if total := iv.RequestsPerHour(); total > 0.9*budget {
-			t.Errorf("with %d keys, %v requests an hour exceeds 0.9×budget (%v)", n, total, 0.9*budget)
+	if iv[feed.VehiclePositions] != 60*time.Second || iv[feed.TripUpdates] != 45*time.Second || iv[feed.ServiceAlerts] != 5*time.Minute {
+		t.Errorf("Caltrain's intervals changed: %v", iv)
+	}
+	if iv[feed.RegionalVehiclePositions] != 60*time.Second || iv[feed.RegionalTripUpdates] != 150*time.Second || iv[feed.BARTTripUpdates] != 30*time.Second {
+		t.Errorf("network intervals: %v", iv)
+	}
+}
+
+func TestBARTCostsNothing(t *testing.T) {
+	iv := DefaultIntervals()
+	iv[feed.BARTTripUpdates] = time.Second
+	if got := iv.RequestsPerHour(); got != 236 {
+		t.Errorf("polling BART every second costs %v of 511's requests", got)
+	}
+}
+
+// #153: the budget is 0.9 of what the usable keys allow, never all of it.
+func TestQuota(t *testing.T) {
+	for _, c := range []struct{ keys, want int }{{5, 270}, {4, 216}, {3, 162}, {2, 108}, {1, 54}, {0, 0}} {
+		if got := Quota(c.keys, 60); got != c.want {
+			t.Errorf("Quota(%d, 60) = %d, want %d", c.keys, got, c.want)
 		}
-		if perKeyRate := iv.RequestsPerHour() / float64(n); perKeyRate >= perKey {
-			t.Errorf("with %d keys, each key does %.1f an hour, not under %d", n, perKeyRate, perKey)
+	}
+}
+
+func TestFitFiveKeys(t *testing.T) {
+	fitted, widened := DefaultIntervals().FitQuota(Quota(5, 60))
+	if widened || fitted.RequestsPerHour() != 236 {
+		t.Errorf("five keys: %v (%v an hour), widened %v", fitted, fitted.RequestsPerHour(), widened)
+	}
+}
+
+func TestFitFourKeysSlowsRegionalOnly(t *testing.T) {
+	fitted, widened := DefaultIntervals().FitQuota(216)
+	if !widened || fitted.RequestsPerHour() > 216 {
+		t.Fatalf("four keys: %v (%v an hour)", fitted, fitted.RequestsPerHour())
+	}
+	def := DefaultIntervals()
+	for _, k := range append(append([]feed.Kind{}, feed.Kinds...), feed.BARTTripUpdates) {
+		if fitted[k] != def[k] {
+			t.Errorf("%s every %s, want %s unchanged", k, fitted[k], def[k])
 		}
 	}
-	// A single key: QUOTA_PER_HOUR defaults to 60, and FitQuota stretches the
-	// aggressive defaults back down to fit one key's limit, as before.
-	if fitted, widened := iv.FitQuota(perKey); !widened || fitted.RequestsPerHour() > perKey {
-		t.Errorf("one key: fitted %v costs %v an hour, want ≤ %d", fitted, fitted.RequestsPerHour(), perKey)
+	if fitted[feed.RegionalVehiclePositions] != 79*time.Second || fitted[feed.RegionalTripUpdates] != 197*time.Second {
+		t.Errorf("regional: positions %s (want 79s), trip updates %s (want 197s)", fitted[feed.RegionalVehiclePositions], fitted[feed.RegionalTripUpdates])
 	}
-	// Positions ~60 s, trip updates ~45 s, and trip updates most often, alerts least.
-	if iv[feed.VehiclePositions] != 60*time.Second || iv[feed.TripUpdates] != 45*time.Second {
-		t.Errorf("want positions 60s and trip updates 45s: %v", iv)
+}
+
+func TestFitThreeKeysSwitchesRegionalOff(t *testing.T) {
+	fitted, _ := DefaultIntervals().FitQuota(162)
+	if fitted[feed.RegionalVehiclePositions] != 0 || fitted[feed.RegionalTripUpdates] != 0 {
+		t.Errorf("regional not off: %v", fitted)
 	}
-	if iv[feed.TripUpdates] >= iv[feed.VehiclePositions] || iv[feed.VehiclePositions] >= iv[feed.ServiceAlerts] {
-		t.Errorf("trip updates should be polled most often, alerts least: %v", iv)
+	if fitted[feed.TripUpdates] != 45*time.Second || fitted[feed.BARTTripUpdates] != 30*time.Second || fitted.RequestsPerHour() != 152 {
+		t.Errorf("three keys: %v (%v an hour)", fitted, fitted.RequestsPerHour())
+	}
+}
+
+func TestFitOneKeyStretchesCaltrain(t *testing.T) {
+	fitted, _ := DefaultIntervals().FitQuota(54)
+	want := Intervals{feed.TripUpdates: 127 * time.Second, feed.VehiclePositions: 169 * time.Second, feed.ServiceAlerts: 845 * time.Second,
+		feed.RegionalTripUpdates: 0, feed.RegionalVehiclePositions: 0, feed.BARTTripUpdates: 30 * time.Second}
+	for k, d := range want {
+		if fitted[k] != d {
+			t.Errorf("one key: %s every %s, want %s", k, fitted[k], d)
+		}
+	}
+	if fitted.RequestsPerHour() > 54 {
+		t.Errorf("one key: %v an hour", fitted.RequestsPerHour())
 	}
 }
 
