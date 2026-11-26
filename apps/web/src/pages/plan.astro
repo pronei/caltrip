@@ -5,7 +5,7 @@ import { Provenance } from "@caltrip/ui";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
 import { caltrainData } from "@caltrip/data/caltrain";
-import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare, pairDay, rideTrains, stationName } from "../lib/schedule";
+import { FEED_END, NOW, PICKER_STATIONS, SAVED_TRIP, TIME_ZONE, TYPICAL, departures, fare, formatFare, pairDay, rideTrains, stationName } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
 import { optionsFor } from "../lib/trips";
 
@@ -23,7 +23,7 @@ const cadence = plan.cadence;
   {SCENARIO ? null : <link slot="head" rel="preload" href={`/schedule/${from}.json`} as="fetch" crossorigin="anonymous" />}
   <div class="frame stack plan">
     <h1 class="ct-text-display page-title">Plan a trip</h1>
-    <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
+    <PlanIsland client:visible options={options} cadence={cadence} fixture={SAVED_TRIP} stations={PICKER_STATIONS}
       now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} fare={formatFare(fare(from, to).amount)} rides={rideTrains()} />
     {SCENARIO ? (
       <Provenance source="schedule" detail="For Thursday, October 22, 2026. The delay on the 154 from San Francisco to Palo Alto is [ILLUSTRATIVE]; other pairs have no live data yet." />

@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import TimetableIsland from "../islands/TimetableIsland";
 import { Provenance } from "@caltrip/ui";
-import { FEED_END, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, WEEKEND_DATE, formatTime, minutesUntil, nowHHMM, pairDay, rideTrains, stationName, svc, trips, weekendTrips } from "../lib/schedule";
+import { FEED_END, NOW, PICKER_STATIONS, SAVED_TRIP, TIME_ZONE, TYPICAL, WEEKEND_DATE, formatTime, minutesUntil, nowHHMM, pairDay, rideTrains, stationName, svc, trips, weekendTrips } from "../lib/schedule";
 import { SCENARIO } from "../lib/mode";
 
 const { from, to } = SAVED_TRIP;
@@ -24,7 +24,7 @@ const weekendLabel = SCENARIO ? new Date(`${WEEKEND_DATE}T12:00:00Z`).toLocaleDa
 ---
 <Base title={`Caltrip · Timetable, ${stationName(from)} to ${stationName(to)}`} tab="timetable">
   <div class="frame stack timetable">
-    <TimetableIsland client:visible rows={rows} weekend={weekend} weekendDate={weekendDate} weekendLabel={weekendLabel} rides={rides} pair={SAVED_TRIP} stations={STATIONS.map(({ id, name }) => ({ id, name }))}
+    <TimetableIsland client:visible rows={rows} weekend={weekend} weekendDate={weekendDate} weekendLabel={weekendLabel} rides={rides} pair={SAVED_TRIP} stations={PICKER_STATIONS}
       now={SCENARIO ? NOW : undefined} timeZone={TIME_ZONE} />
     {SCENARIO
       ? <Provenance source="schedule" detail={`Weekday schedule for Thursday, October 22, 2026; weekend schedule for ${weekendLabel}, which holidays such as Thanksgiving also run. Tracks appear for the next hour; on San Francisco to Palo Alto they and the delay are [ILLUSTRATIVE].`} />

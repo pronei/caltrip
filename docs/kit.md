@@ -101,6 +101,9 @@ Toggle: 44×26 track, `signal` when on, knob slides with Roll, `role="switch"` o
 ### Search
 A `<form role="search">` with a labelled `<input type="search">` (placeholder "Station, train or help"), 44px, leading search icon, clear button when non-empty, results list slot. Props: `value`, `onChange`, `onSubmit`, `action?` (a URL string the form GETs when there is no `onSubmit` and before hydration; never a function), `name?` (default `q`), `label?`, `placeholder?`, `results?`.
 
+### StationPicker
+One station field (From or To). Closed: a `<button aria-haspopup="dialog">` named by its label and station, the name in `heading` type on up to two balanced lines (never cut), a chevron that turns with Roll. Open: the line itself, San Francisco to Gilroy, in the kit's Sheet (`height="full"`) below 960px and a popover (400px, 8px under the field, Arrive over `brake(8)`) from 960px. A combobox filter matches word starts of names and GTFS short names and keeps line order; each row is a 48px option on a 36px rail of LineStrip's rings (stop 8px, Express 12px plus the word, the other end 16px, this field's station filled), the rider's trip 6px `ink` between the two ends, skipped stretches dotted, zones as quiet marks. The other end's row says choosing it swaps the two; a station with `unserved` is listed and never chosen; `changeAt` adds one `sand` note where a run of stations needs a change. Saved trip (`saved`) and Near you (`findNear`, asked only on a tap) sit above the line when there is something to show. Props: `label`, `name`, `stations`, `value`, `onChange`, `other?`, `native?` (the `<select>` before hydration), `saved?`, `findNear?`, `changeAt?`, `placeHref?`, `align?`. No `signal`: Express is a ring and a word, selection is weight, a check and `surface-2`.
+
 ## Overlays and feedback
 
 ### Sheet

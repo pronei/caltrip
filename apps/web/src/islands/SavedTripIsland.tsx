@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
 import type { AlertsView, StationView } from "@caltrip/data/live/browser";
-import { noDirect, type Pair } from "../components/StationBar";
+import { noDirect, type Pair } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";

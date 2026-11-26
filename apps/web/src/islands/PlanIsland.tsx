@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
-import { StationBar, noDirect } from "../components/StationBar";
+import { StationBar, type BarStation } from "../components/StationBar";
+import { noDirect } from "../lib/no-direct";
 import { planPair } from "../lib/places";
 import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
@@ -23,7 +24,7 @@ type Props = {
   /** Departures to the destination in the next hour, for the Cadence strip. */
   cadence: PlanCadence[];
   fixture: Pair;
-  stations: { id: string; name: string }[];
+  stations: BarStation[];
   /** Scenario: its moment. Otherwise absent, and the island reads the clock after hydration. */
   now?: string;
   timeZone: string;

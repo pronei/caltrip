@@ -1,0 +1,69 @@
+<!-- @dsCard group="Navigation" height=1080 -->
+<div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { StationPicker, Icon } = window.Caltrain;
+  // The line in order, from the published GTFS: zones, Express stops and short names. Stanford has no trains in it.
+  const STATIONS = [
+    { id: "san-francisco", name: "San Francisco", zone: 1, short: "SF", express: true },
+    { id: "22nd-street", name: "22nd Street", zone: 1, short: "22nd St", express: true },
+    { id: "bayshore", name: "Bayshore", zone: 1 },
+    { id: "south-san-francisco", name: "South San Francisco", zone: 1, short: "S. SF", express: true },
+    { id: "san-bruno", name: "San Bruno", zone: 1 },
+    { id: "millbrae", name: "Millbrae", zone: 2, express: true },
+    { id: "broadway", name: "Broadway", zone: 2 },
+    { id: "burlingame", name: "Burlingame", zone: 2 },
+    { id: "san-mateo", name: "San Mateo", zone: 2, express: true },
+    { id: "hayward-park", name: "Hayward Park", zone: 2 },
+    { id: "hillsdale", name: "Hillsdale", zone: 2, express: true },
+    { id: "belmont", name: "Belmont", zone: 2 },
+    { id: "san-carlos", name: "San Carlos", zone: 2 },
+    { id: "redwood-city", name: "Redwood City", zone: 2, express: true },
+    { id: "menlo-park", name: "Menlo Park", zone: 3 },
+    { id: "palo-alto", name: "Palo Alto", zone: 3, express: true },
+    { id: "stanford", name: "Stanford", zone: 3, unserved: "No regular service. Palo Alto is 0.5 mi away." },
+    { id: "california-avenue", name: "California Avenue", zone: 3, short: "California Ave" },
+    { id: "san-antonio", name: "San Antonio", zone: 3 },
+    { id: "mountain-view", name: "Mountain View", zone: 3, short: "Mtn View", express: true },
+    { id: "sunnyvale", name: "Sunnyvale", zone: 3, express: true },
+    { id: "lawrence", name: "Lawrence", zone: 4 },
+    { id: "santa-clara", name: "Santa Clara", zone: 4 },
+    { id: "college-park", name: "College Park", zone: 4 },
+    { id: "san-jose-diridon", name: "San Jose Diridon", zone: 4, short: "SJ Diridon", express: true },
+    { id: "tamien", name: "Tamien", zone: 4 },
+    { id: "capitol", name: "Capitol", zone: 5 },
+    { id: "blossom-hill", name: "Blossom Hill", zone: 5 },
+    { id: "morgan-hill", name: "Morgan Hill", zone: 6 },
+    { id: "san-martin", name: "San Martin", zone: 6 },
+    { id: "gilroy", name: "Gilroy", zone: 6 },
+  ];
+  // South County trains run only as far as Tamien and San Jose Diridon in the published timetable.
+  const SOUTH = ["capitol", "blossom-hill", "morgan-hill", "san-martin", "gilroy"], MEETS = ["san-jose-diridon", "tamien"];
+  const changeAt = (a, b) => (SOUTH.includes(a) !== SOUTH.includes(b) && !MEETS.includes(SOUTH.includes(a) ? b : a) ? "San Jose Diridon" : null);
+  const card = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", gridTemplateRows: "auto auto", columnGap: 8, maxWidth: 358, padding: 12, borderRadius: 18, background: "var(--ct-surface)" };
+  const swap = { gridRow: 2, alignSelf: "center", display: "inline-grid", placeItems: "center", width: 44, height: 44, padding: 0, borderRadius: 999, border: "1px solid var(--ct-border)", background: "var(--ct-surface)", color: "var(--ct-ink)", cursor: "pointer" };
+  const caption = { margin: 0, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-3)" };
+
+  // StationBar's rule: choosing the other field's station swaps the two.
+  function Bar({ from, to, native, note }) {
+    const [pair, setPair] = useState({ from, to });
+    const set = (end) => (id) => setPair((p) => { const n = { ...p, [end]: id }; return n.from === n.to ? { from: p.to, to: p.from } : n; });
+    const common = { stations: STATIONS, native, changeAt, saved: { from: "san-francisco", to: "palo-alto" }, placeHref: (q) => `#stations?q=${encodeURIComponent(q)}` };
+    return h("div", { style: { display: "grid", gap: 8 } },
+      h("p", { style: caption }, note),
+      h("form", { style: card, onSubmit: (e) => e.preventDefault() },
+        h(StationPicker, { ...common, label: "From", name: "from", value: pair.from, other: { id: pair.to, label: "To" }, onChange: set("from") }),
+        native ? h("span") : h("button", { type: "button", style: swap, "aria-label": "Swap From and To", onClick: () => setPair((p) => ({ from: p.to, to: p.from })) },
+          h("span", { style: { display: "inline-flex", transform: "rotate(90deg)" } }, h(Icon, { name: "arrow-swap", size: 20 }))),
+        h(StationPicker, { ...common, label: "To", name: "to", value: pair.to, other: { id: pair.from, label: "From" }, onChange: set("to"), align: "end" }),
+      ),
+    );
+  }
+  const demo = () => h(React.Fragment, null,
+    h(Bar, { from: "san-francisco", to: "palo-alto", note: "Open a field: the line, zone by zone, with the trip drawn on it. Type to narrow it." }),
+    h(Bar, { from: "south-san-francisco", to: "gilroy", note: "Long names take two lines and both fields grow together. Gilroy's list says where a change is needed." }),
+    h(Bar, { from: "san-francisco", to: "palo-alto", native: true, note: "Before hydration, and without script: the native select." }),
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
