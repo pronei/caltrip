@@ -94,6 +94,16 @@ describe("PlatformPlan", () => {
     expect(status().firstElementChild).not.toBe(before);
   });
 
+  it("a banner with an id keeps its node when its text changes within its state", () => {
+    show({ banners: [{ id: "522", state: "at-platform", text: "At the platform · Express 522 · boards now, leaves 6:39 PM" }] });
+    const before = status().firstElementChild;
+    show({ banners: [{ id: "522", state: "at-platform", text: "At the platform · Express 522 · boards now, leaves 6:40 PM" }] });
+    expect(status().firstElementChild).toBe(before);
+    expect(before?.textContent).toContain("6:40 PM");
+    show({ banners: [{ id: "522", state: "departing", text: "Now departing · Express 522" }] });
+    expect(status().firstElementChild).not.toBe(before);
+  });
+
   it("northbound is the mirror image of southbound", () => {
     const at = (direction: "nb" | "sb") => {
       show({ trains: [{ number: 1, service: "local", track: 1, direction, status: "arriving" }] });

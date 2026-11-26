@@ -28,7 +28,12 @@ export type PlatformPlanTrain = {
   /** For "next": "in 13 min", "in 13 min, scheduled". */
   note?: string;
 };
-export type PlatformPlanBanner = { state: PlatformPlanState; text: string };
+export type PlatformPlanBanner = {
+  state: PlatformPlanState;
+  text: string;
+  /** The train's number: with it a banner keeps its node while its state holds, even if a time in its text changes. */
+  id?: string;
+};
 export type PlatformPlanLandmark = {
   label: string;
   /** Above the tracks or below them. */
@@ -149,7 +154,7 @@ function Train({ t, edge }: { t: PlatformPlanTrain; edge: "top" | "bottom" | nul
 function Banner({ b }: { b: PlatformPlanBanner }) {
   const [head, ...rest] = b.text.split(" · ");
   return (
-    <p className={cx(s.banner, s[`b-${b.state}`])}>
+    <p className={cx(s.banner, s[`b-${b.state}`])} data-banner={b.id}>
       <span data-dot aria-hidden="true" className={s.dot}>
         {b.state === "departing" ? null : <span className={cx(s.ring, "ct-signal")} />}
       </span>
@@ -248,7 +253,7 @@ export function PlatformPlan(props: PlatformPlanProps) {
         ) : null}
       </div>
       <div className={s.banners} role="status" aria-live="polite" aria-atomic="false">
-        {banners.map((b) => <Banner key={`${b.state}|${b.text}`} b={b} />)}
+        {banners.map((b) => <Banner key={b.id ? `${b.id}|${b.state}` : `${b.state}|${b.text}`} b={b} />)}
       </div>
     </div>
   );
