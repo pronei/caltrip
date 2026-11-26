@@ -23,3 +23,7 @@ The tests that pin exact values use these. The service replays them only when `t
 ## The schedule
 
 Tests and the service read `packages/data/generated/caltrain.json`, the schedule the web app uses (GTFS `feed_version` 20260922, valid 2026-01-31 to 2027-01-31). The recordings name trips and platforms by GTFS ids, so they stay valid as long as the feed keeps them.
+
+## `traffic/`
+
+The hand-built flow tile the traffic tests decode, and the illustrative sample a replay serves. Neither came from TomTom; see `traffic/README.md`.

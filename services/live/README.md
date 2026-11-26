@@ -45,6 +45,11 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `SENTRY_ENVIRONMENT` | `development` | `production` in `fly.toml`; production samples one trace in ten, elsewhere every trace |
 | `SENTRY_TRACES_SAMPLE_RATE` | by environment | overrides the trace sample rate (0 to 1) |
 | `SENTRY_RELEASE` | the build's commit, else `dev` | the deploy workflow passes the commit |
+| `TOMTOM_API_KEY` | — | the traffic layer's TomTom key (a Fly secret). Absent: `/traffic` answers 503, or in a replay serves the illustrative sample. Never logged, sent to Sentry or put in `/healthz` |
+| `TRAFFIC_EVERY` | `3m` | how often the 25 flow tiles are fetched, only while someone has asked for `/traffic` in the last 15 minutes |
+| `TRAFFIC_TILES_PER_DAY` | `13000` | the daily tile cap (UTC day). On start the day's spend so far is assumed, not zero, so restarts can't exceed it |
+| `TRAFFIC_SAMPLE` | `testdata/traffic/illustrative.json` | the hand-drawn sample a replay serves without a key |
+| `TRAFFIC_BASE_URL` | `https://api.tomtom.com` | tests only |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
 | `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one 511 request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
@@ -115,7 +120,8 @@ The budget is **0.9 of what the usable keys allow** (`server.Quota`: ⌊0.9 × u
 | `GET /now/network` | same as JSON |
 | `GET /sse/connections/{id}` | `text/event-stream` of the next departures of each system the Caltrain station `{id}` connects to |
 | `GET /now/connections/{id}` | same as JSON |
-| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
+| `GET /traffic` | GeoJSON of the motorways and major roads slower than usual (below); `ETag`, `Cache-Control: public, max-age=60`, gzip when accepted, 304 on a matching `If-None-Match`. 503 `{"error":"traffic unavailable"}` when there's no key, the cap is reached or the last complete copy is over 15 minutes old |
+| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `traffic` (`enabled`, `asOf`, `tilesToday`, `cap`, `capped`, `lastError`, never the key or a URL); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
 
 Without the network file, the network and connections routes answer 404 `"network data not loaded"`. Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
@@ -218,6 +224,17 @@ Alerts: `id, severity (minor | major | planned | info — the AlertCard vocabula
 - Ended alerts are dropped.
 - Alerts are targeted, so a client intersects `affects` with its saved trips. A station stream carries alerts that touch the station, any train in its departures, those trains' routes, or the whole agency. A trip stream carries alerts that touch the train, its route, any of its stations, or the whole agency.
 
+### Traffic
+
+The map's traffic layer comes from TomTom's vector flow tiles (Traffic API, `relative` style), fetched here so that the key stays on the server and no rider's browser talks to TomTom. `internal/traffic`:
+
+- **Which tiles:** the 25 z10 tiles over the Bay's freeways (lon −122.75 to −121.5, lat 37.0 to 38.2), `roadTypes=[0,1,2]` (motorways, international and major roads), `margin=0`.
+- **When:** every `TRAFFIC_EVERY` (3 min), only while someone has asked for `/traffic` in the last 15 minutes; a request after a quiet spell starts a refresh at once. Four tiles at a time inside 20 s. **Every tile must succeed** for the file to be replaced; otherwise the last complete copy is served with its true age until it is 15 minutes old.
+- **Budget:** at most `TRAFFIC_TILES_PER_DAY` (13,000) tiles a UTC day; every request counts. On start the spend is assumed: the elapsed share of the day × 25 tiles × refreshes a day. A 403 or 429 stops the refresh at once and nothing is fetched for 15 minutes.
+- **The file:** only stretches under 75% of free-flow speed, in four steps (1: under 75%, 2: under 50%, 3: under 25%, 4: closed), one `MultiLineString` per step, clipped to each tile (so a road across a tile edge is drawn once), simplified to 15 m and rounded to 5 decimals, at most 150 KB gzipped (the tolerance doubles until it fits). `{"type":"FeatureCollection","asOf":…,"source":"tomtom","attribution":"© TomTom","features":[…]}`.
+- **Errors:** every error is stripped of its URL and query before it reaches a log line, Sentry or `/healthz`.
+- **Replay:** without a key, `testdata/traffic/illustrative.json` (`"source":"replay"`, `"attribution":"Illustrative"`), traced by hand from OpenStreetMap. TomTom's data is never committed.
+
 ### Data honesty
 
 - `provenance: "schedule"`: from the published GTFS, no realtime said otherwise.
@@ -290,6 +307,7 @@ internal/otel/       OTLP setup
 internal/netdata/    load network.json and the timetables; lookups by any feed's ids; BART's stop crosswalk
 internal/place/      placing along a line: from a position, between two stops, approaching the next; per-trip memory
 internal/netview/    the network and connections views and their diffs
+internal/traffic/    TomTom flow tiles: which, fetching (key never in an error), reducing to slow roads; the refresh, cap and file
 cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn, write BART's crosswalk
 scripts/record.sh    record polls into testdata/recorded (OUT= for another directory; FEEDS=all for every feed)
 testdata/            recorded feeds (see testdata/README.md)

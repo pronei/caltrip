@@ -99,8 +99,8 @@ func TestNoKeyMeansOff(t *testing.T) {
 	if _, _, ok := s.File(); ok {
 		t.Error("a file with no key")
 	}
-	if s.Health().Enabled {
-		t.Error("enabled with no key")
+	if h := s.Health(); h.Enabled || h.TilesToday != 0 {
+		t.Errorf("no key: %+v", h)
 	}
 	done := make(chan struct{})
 	go func() { s.Run(context.Background()); close(done) }()
@@ -328,8 +328,8 @@ func TestSampleInReplay(t *testing.T) {
 	if got := parse(t, body); got.Source != "replay" || got.Attribution != "Illustrative" || len(got.Features) == 0 {
 		t.Errorf("sample %+v", got)
 	}
-	if s.Health().Enabled {
-		t.Error("replay reported as TomTom enabled")
+	if h := s.Health(); h.Enabled || h.TilesToday != 0 {
+		t.Errorf("replay: %+v", h)
 	}
 	if len(sample) > 20<<10 {
 		t.Errorf("sample %d bytes, over 20 KB", len(sample))

@@ -21,6 +21,7 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/netview"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/sse"
+	"github.com/pronei/caltrip/services/live/internal/traffic"
 )
 
 var tracer = otel.Tracer("github.com/pronei/caltrip/services/live/server")
@@ -577,6 +578,9 @@ type Health struct {
 	// hourly usage. Absent in replay mode (no keys).
 	Keys      int         `json:"keys,omitempty"`
 	KeyBudget []KeyHealth `json:"keyBudget,omitempty"`
+	// Traffic is the traffic layer's refresh: on or off, the file's age, the
+	// day's tile spend against its cap. Never the key or a URL.
+	Traffic *traffic.Health `json:"traffic,omitempty"`
 }
 
 func (p *Poller) Health() Health {

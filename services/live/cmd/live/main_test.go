@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
@@ -76,5 +78,46 @@ func TestBARTCanBeSwitchedOff(t *testing.T) {
 	}
 	if liveIntervals(true)[feed.BARTTripUpdates] == 0 {
 		t.Error("BART on but not polled")
+	}
+}
+
+func TestTrafficOffWithoutAKey(t *testing.T) {
+	t.Setenv("TOMTOM_API_KEY", "")
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	tr := newTraffic(log, false)
+	if tr == nil || tr.Health().Enabled {
+		t.Fatal("traffic on without a key")
+	}
+	if _, _, ok := tr.File(); ok {
+		t.Error("a file without a key, outside replay")
+	}
+	if n := strings.Count(buf.String(), "traffic off: no key"); n != 1 {
+		t.Errorf("logged %q %d times:\n%s", "traffic off: no key", n, buf.String())
+	}
+}
+
+func TestTrafficSampleInReplay(t *testing.T) {
+	t.Setenv("TOMTOM_API_KEY", "")
+	t.Setenv("TRAFFIC_SAMPLE", "../../testdata/traffic/illustrative.json")
+	tr := newTraffic(slog.New(slog.NewTextHandler(io.Discard, nil)), true)
+	body, _, ok := tr.File()
+	if !ok || !strings.Contains(string(body), `"source":"replay"`) {
+		t.Errorf("replay without a key: ok %v", ok)
+	}
+}
+
+func TestTrafficOnWithAKey(t *testing.T) {
+	t.Setenv("TOMTOM_API_KEY", "TOPsecret-KEY-123")
+	t.Setenv("TRAFFIC_EVERY", "5m")
+	t.Setenv("TRAFFIC_TILES_PER_DAY", "9000")
+	var buf bytes.Buffer
+	tr := newTraffic(slog.New(slog.NewTextHandler(&buf, nil)), true)
+	h := tr.Health()
+	if !h.Enabled || h.Cap != 9000 {
+		t.Errorf("health %+v", h)
+	}
+	if strings.Contains(buf.String(), "TOPsecret") {
+		t.Errorf("the key was logged:\n%s", buf.String())
 	}
 }

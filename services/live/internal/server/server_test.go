@@ -61,7 +61,7 @@ func setup(t *testing.T) (*Poller, *flaky, *clock, *httptest.Server) {
 	// Not a replay as far as labelling goes: this test checks live paths.
 	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: b,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, []string{"http://localhost:4321"}))
+	srv := httptest.NewServer(Handler(p, b, s, []string{"http://localhost:4321"}, nil))
 	t.Cleanup(srv.Close)
 	return p, src, wall, srv
 }
@@ -319,7 +319,7 @@ func TestHealthzReportsKeysWithoutLeakingThem(t *testing.T) {
 	recordedAt := time.Unix(1792820784, 0)
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Now: func() time.Time { return recordedAt.Add(5 * time.Second) },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	p.Poll(context.Background()) // one poll = one request per feed, spread over the keys
 
@@ -453,7 +453,7 @@ func TestAlertsTopic(t *testing.T) {
 	src := &counting{n: map[feed.Kind]int{}, Replay: rp}
 	b := sse.NewBroker(16)
 	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: b, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	ctx := context.Background()
 

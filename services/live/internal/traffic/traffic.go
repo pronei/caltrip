@@ -104,8 +104,10 @@ func New(o Options) *Service {
 	// more than the cap.
 	now := o.Now().UTC()
 	s.day = dayOf(now)
-	perDay := float64(len(s.tiles)) * float64(24*time.Hour) / float64(o.Every)
-	s.tilesToday = int(math.Round(now.Sub(s.day).Hours() / 24 * perDay))
+	if s.enabled() {
+		perDay := float64(len(s.tiles)) * float64(24*time.Hour) / float64(o.Every)
+		s.tilesToday = int(math.Round(now.Sub(s.day).Hours() / 24 * perDay))
+	}
 	return s
 }
 
