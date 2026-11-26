@@ -2,7 +2,8 @@ import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import tokens from "@caltrip/ui/tokens.json";
 import { describe, expect, it } from "vitest";
 import { BAND } from "./camera";
-import { buildStyle, LAYER, ORDER, palette, VEHICLE_LAYER, VEHICLE_SOURCE, vehiclePaint } from "./style";
+import { buildStyle, LAYER, ORDER, palette, trafficPaint, VEHICLE_LAYER, VEHICLE_SOURCE, vehiclePaint } from "./style";
+import { TRAFFIC_LAYERS, TRAFFIC_SOURCES, trafficSpecs } from "./trafficLayers";
 
 const token = (name: string, theme: "light" | "dark") => {
   const v = tokens.color.tokens.find((t) => t.name === name)!.value;
@@ -68,6 +69,37 @@ describe("the new map's style", () => {
       const colours = JSON.stringify(style.layers).match(/#[0-9a-fA-F]{6}\b/g) ?? [];
       expect(colours.length).toBeGreaterThan(5);
       for (const c of colours) expect(allowed.has(c.toLowerCase()), c).toBe(true);
+    });
+  }
+});
+
+describe("the traffic layers", () => {
+  for (const theme of ["light", "dark"] as const) {
+    const style = buildStyle({ theme, tiles: "pmtiles://http://localhost/map/dev.pmtiles", glyphs: "http://localhost/map/fonts/{fontstack}/{range}.pbf" });
+    const specs = trafficSpecs(theme);
+    const at = style.layers.findIndex((l) => l.id === LAYER.trafficSlot);
+    const withTraffic = { ...style, sources: { ...style.sources, ...TRAFFIC_SOURCES }, layers: [...style.layers.slice(0, at), ...specs, ...style.layers.slice(at)] };
+    const ids = withTraffic.layers.map((l) => l.id);
+
+    it(`validate, and sit after the roads and under every transit layer (${theme})`, () => {
+      expect(validateStyleMin(withTraffic)).toEqual([]);
+      expect(specs.map((l) => l.id)).toEqual([...TRAFFIC_LAYERS]);
+      for (const id of TRAFFIC_LAYERS) {
+        expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf(LAYER.roads));
+        for (const t of TRANSIT) expect(ids.indexOf(id)).toBeLessThan(ids.indexOf(t));
+      }
+    });
+    it(`colour the steps from tokens.json, wider as they slow, the closed step dashed (${theme})`, () => {
+      const p = trafficPaint(theme);
+      const lines = JSON.stringify(p.lines);
+      for (const n of [1, 2, 3, 4]) expect(lines).toContain(token(`traffic-${n}`, theme));
+      expect(lines).toContain("line-dasharray");
+      expect(JSON.stringify(p.lines["line-width"])).toMatch(/2.*3.*4\.5.*4\.5/);
+    });
+    it(`hand the glow to the lines between zoom 10.6 and 11.5 (${theme})`, () => {
+      const p = trafficPaint(theme);
+      expect(JSON.stringify(p.heat["heatmap-opacity"])).toMatch(/10\.6.*11\.5/);
+      expect(JSON.stringify(p.lines["line-opacity"])).toMatch(/10\.6.*11\.5/);
     });
   }
 });

@@ -17,6 +17,7 @@ import { readPick, resolvePick, withPick, type Picked } from "../baymap/selectio
 import type { PageNetwork } from "../baymap/server";
 import { areaHeader, AreaSheet, BaySheet, bayHeader, type NextStop } from "../baymap/sheets";
 import { StationView } from "../baymap/station";
+import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, load, save, solo, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { trainSaid } from "../baymap/words";
@@ -28,7 +29,7 @@ import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { boardAt, delays, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
 import { ageSeconds, useLive, useNow } from "../lib/live";
-import { SCENARIO } from "../lib/mode";
+import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
 
@@ -177,6 +178,10 @@ export default function BayMap(p: BayMapProps) {
   const frameEl = useRef<HTMLDivElement>(null);
   const trainsEl = useRef<HTMLDivElement>(null);
   const controller = useRef<BayMapController | null>(null);
+  const getMap = useCallback(() => controller.current?.map, []);
+  const traffic = useTraffic({ getMap, ready: mapReady, liveUrl: LIVE_URL, acceptReplay: ACCEPT_REPLAY });
+  // The traffic note's age is against the wall clock, not the map's (which a replay runs on its own).
+  const wallNow = useNow();
   const snappedRef = useRef(snapped);
   snappedRef.current = snapped;
   const systemsRef = useRef(systems);
@@ -624,6 +629,7 @@ export default function BayMap(p: BayMapProps) {
       {mode === "map" ? (
         <p className={cx(s.floating, s.attribution)}>
           <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+          {traffic.attribution ? <> · Traffic {traffic.attribution}</> : null}
         </p>
       ) : null}
       <div className={cx(s.floating, s.shortcuts, !selected && s.noneSelected)} onClickCapture={onMapLink}>
@@ -672,6 +678,7 @@ export default function BayMap(p: BayMapProps) {
                 everySeconds={netView?.everySeconds}
                 reduced={reduced}
                 stationName={stationName}
+                traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
               />
             )}
             <p className={cx(s.sheetFoot, "ct-text-small")}>{foot}</p>

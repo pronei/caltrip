@@ -111,3 +111,70 @@ export function saveOn(storage: Pick<Storage, "setItem" | "removeItem"> | undefi
     // Storage blocked or full.
   }
 }
+
+/** What the poll needs of the page: whether it is hidden, and word when that changes. */
+interface Doc {
+  readonly hidden: boolean;
+  addEventListener(type: "visibilitychange", f: () => void): void;
+  removeEventListener(type: "visibilitychange", f: () => void): void;
+}
+
+export interface TrafficPoll {
+  url: string;
+  fetch: (url: string) => Promise<Response>;
+  onState(s: TrafficState): void;
+  /** The dev server draws a replay (illustrative); a built site treats one as unavailable, as it does replayed trains. */
+  acceptReplay: boolean;
+  doc?: Doc;
+  every?: number;
+}
+
+/**
+ * Asks for the file at once, then every TRAFFIC_POLL_MS whatever the answer (never sooner), while the page is
+ * visible. Returns the stop. Anything but a good file (a 503, a 404 before the service has the route, a network
+ * failure, junk) is `unavailable`; the switch stays usable and the rest of the map is untouched.
+ */
+export function startTrafficPoll(o: TrafficPoll): () => void {
+  const every = o.every ?? TRAFFIC_POLL_MS;
+  const doc = o.doc ?? document;
+  let last = -Infinity;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+
+  const ask = async () => {
+    timer = undefined;
+    if (stopped || doc.hidden) return;
+    last = Date.now();
+    schedule(every);
+    let state: TrafficState = { kind: "unavailable" };
+    try {
+      const r = await o.fetch(o.url);
+      if (r.ok) {
+        const file = parseTraffic(await r.json().catch(() => null));
+        if (file && (file.source !== "replay" || o.acceptReplay)) state = { kind: "on", file };
+      }
+    } catch {
+      // Unreachable: unavailable.
+    }
+    if (!stopped) o.onState(state);
+  };
+  const schedule = (ms: number) => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(ask, ms);
+  };
+  const onVisibility = () => {
+    if (doc.hidden) {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    } else if (timer === undefined) {
+      schedule(Math.max(0, last + every - Date.now()));
+    }
+  };
+  doc.addEventListener("visibilitychange", onVisibility);
+  schedule(0);
+  return () => {
+    stopped = true;
+    if (timer !== undefined) clearTimeout(timer);
+    doc.removeEventListener("visibilitychange", onVisibility);
+  };
+}

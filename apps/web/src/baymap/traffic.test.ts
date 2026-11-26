@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { heatPoints, loadOn, parseTraffic, saveOn, STEP_WORDS, TRAFFIC_KEY, trafficNote, type TrafficFile } from "./traffic";
+import { describe, expect, it, vi } from "vitest";
+import { heatPoints, loadOn, parseTraffic, saveOn, startTrafficPoll, STEP_WORDS, TRAFFIC_KEY, trafficNote, type TrafficFile } from "./traffic";
 
 const good = {
   type: "FeatureCollection",
@@ -83,5 +83,90 @@ describe("the switch is kept on the device", () => {
   });
   it("names every step in words", () => {
     expect(STEP_WORDS).toEqual({ 1: "Slower than usual", 2: "Much slower", 3: "Crawling", 4: "Closed" });
+  });
+});
+
+describe("startTrafficPoll", () => {
+  const body = JSON.stringify(good);
+  const ok = () => Promise.resolve(new Response(body, { status: 200 }));
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  function doc() {
+    const listeners = new Set<() => void>();
+    return {
+      hidden: false,
+      addEventListener: (_: string, f: () => void) => void listeners.add(f),
+      removeEventListener: (_: string, f: () => void) => void listeners.delete(f),
+      fire() { for (const f of listeners) f(); },
+    };
+  }
+
+  it("asks at once, then once a minute whatever the answer", async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const states: string[] = [];
+    let answer: () => Promise<Response> = () => Promise.resolve(new Response('{"error":"traffic unavailable"}', { status: 503 }));
+    const stop = startTrafficPoll({ url: "http://live.test/traffic", fetch: (u) => (calls.push(String(u)), answer()), onState: (s) => states.push(s.kind), acceptReplay: false, doc: doc() });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(["http://live.test/traffic"]);
+    expect(states.at(-1)).toBe("unavailable");
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(calls).toHaveLength(1);
+    answer = ok;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(calls).toHaveLength(2);
+    expect(states.at(-1)).toBe("on");
+    stop();
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(calls).toHaveLength(2);
+    vi.useRealTimers();
+  });
+  it("a network failure or junk says unavailable", async () => {
+    const states: string[] = [];
+    const stop = startTrafficPoll({ url: "u", fetch: () => Promise.reject(new TypeError("Failed to fetch")), onState: (s) => states.push(s.kind), acceptReplay: false, doc: doc() });
+    await flush();
+    expect(states.at(-1)).toBe("unavailable");
+    stop();
+    const s2: string[] = [];
+    const stop2 = startTrafficPoll({ url: "u", fetch: () => Promise.resolve(new Response("<html>", { status: 200 })), onState: (s) => s2.push(s.kind), acceptReplay: false, doc: doc() });
+    await flush();
+    expect(s2.at(-1)).toBe("unavailable");
+    stop2();
+  });
+  it("a built site treats a replay as unavailable; the dev server draws it", async () => {
+    const replay = JSON.stringify({ ...good, source: "replay", attribution: "Illustrative" });
+    for (const [acceptReplay, want] of [[false, "unavailable"], [true, "on"]] as const) {
+      const states: string[] = [];
+      const stop = startTrafficPoll({ url: "u", fetch: () => Promise.resolve(new Response(replay, { status: 200 })), onState: (s) => states.push(s.kind), acceptReplay, doc: doc() });
+      await flush();
+      expect(states.at(-1)).toBe(want);
+      stop();
+    }
+  });
+  it("stops while the page is hidden and never asks sooner than a minute after the last time", async () => {
+    vi.useFakeTimers();
+    const d = doc();
+    let calls = 0;
+    const stop = startTrafficPoll({ url: "u", fetch: () => (calls++, ok()), onState: () => {}, acceptReplay: false, doc: d });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(1);
+    d.hidden = true;
+    d.fire();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(calls).toBe(1);
+    d.hidden = false;
+    d.fire();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(2);
+    d.hidden = true;
+    d.fire();
+    d.hidden = false;
+    d.fire();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(calls).toBe(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(calls).toBe(3);
+    stop();
+    vi.useRealTimers();
   });
 });

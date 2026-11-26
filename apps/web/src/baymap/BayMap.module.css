@@ -23,6 +23,10 @@
 .pickedClose:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 
 .systems { display: flex; flex-direction: column; gap: 2px; }
+/* Traffic (M6): its switch under the systems, the note under it, its key while drawn. */
+.traffic { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.trafficNote { margin: 0; color: var(--ct-ink-2); }
+.trafficMark { display: block; }
 
 /* Caltrain's trains now: each a button that picks it. */
 .trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
