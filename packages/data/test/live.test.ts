@@ -17,6 +17,7 @@ import {
 import { fixtureView } from "../src/live/fallback.ts";
 import { createLiveClient, decodeFeed, fetchFeed, parseStopMonitoring, toSnapshot, withStopVisits } from "../src/live/client.ts";
 import { stopState } from "../src/live/merge.ts";
+import { normalizeDeparture } from "../src/live/views.ts";
 
 // Recorded from 511 for agency=CT on Friday, October 23, 2026, 10:42 PM.
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/511/${name}`, import.meta.url));
@@ -496,5 +497,20 @@ describe("the browser entry", () => {
 
   it("loads the fixture fallback on demand", async () => {
     expect(await loadFixtureView()).toBe(fixtureView);
+  });
+});
+
+describe("normalizeDeparture", () => {
+  const wire = { train: "522", service: "express", direction: "sb", departs: "18:38", scheduledAt: "2026-10-22T18:38:00-07:00", status: "scheduled", provenance: "live" };
+  it("keeps 511's arrival and departure when present", () => {
+    const d = normalizeDeparture({ ...wire, expectedAt: "2026-10-22T18:38:10-07:00", arrivesAt: "2026-10-22T18:38:10-07:00", leavesAt: "2026-10-22T18:39:00-07:00" });
+    expect(d.arrivesAt).toBe("2026-10-22T18:38:10-07:00");
+    expect(d.leavesAt).toBe("2026-10-22T18:39:00-07:00");
+    expect(d.train).toBe(522);
+  });
+  it("leaves them undefined when absent", () => {
+    const d = normalizeDeparture(wire);
+    expect(d.arrivesAt).toBeUndefined();
+    expect(d.leavesAt).toBeUndefined();
   });
 });

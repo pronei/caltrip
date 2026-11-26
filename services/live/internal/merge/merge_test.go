@@ -837,3 +837,83 @@ func TestEarlyCancellation(t *testing.T) {
 		t.Error("526 cancelled by 154's update")
 	}
 }
+
+// stuAD is a stop update with both of 511's events, as 511 sends them.
+func stuAD(stopID string, arr, dep time.Time) *gtfs.TripUpdate_StopTimeUpdate {
+	return &gtfs.TripUpdate_StopTimeUpdate{StopId: proto.String(stopID),
+		Arrival:   &gtfs.TripUpdate_StopTimeEvent{Time: proto.Int64(arr.Unix())},
+		Departure: &gtfs.TripUpdate_StopTimeEvent{Time: proto.Int64(dep.Unix())}}
+}
+
+// 154 southbound reaches Palo Alto at 19:14 by the timetable (no dwell).
+func paloAlto154(t *testing.T, u ...*gtfs.TripUpdate_StopTimeUpdate) Departure {
+	t.Helper()
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 19:13")
+	var tf *Feed
+	if len(u) > 0 {
+		tf = tripFeed(now, &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("154")}, StopTimeUpdate: u})
+	}
+	st := Merge(s, Input{Now: now, Trips: tf})
+	d, ok := departure(st.Stations["palo-alto"], "154")
+	if !ok {
+		t.Fatal("154 not in Palo Alto's departures")
+	}
+	return d
+}
+
+func TestDepartureCarries511sArrival(t *testing.T) {
+	arr := la(t, "2026-10-22 19:14").Add(10 * time.Second)
+	dep := la(t, "2026-10-22 19:15")
+	d := paloAlto154(t, stuAD("70172", arr, dep))
+	if d.ArrivesAt == nil || !d.ArrivesAt.Equal(arr) {
+		t.Errorf("ArrivesAt = %v, want %v", d.ArrivesAt, arr)
+	}
+	if d.LeavesAt == nil || !d.LeavesAt.Equal(dep) {
+		t.Errorf("LeavesAt = %v, want %v", d.LeavesAt, dep)
+	}
+	// expectedAt keeps its meaning: at a stop with no published dwell it is
+	// 511's arrival, which is what the delay is measured against.
+	if d.ExpectedAt == nil || !d.ExpectedAt.Equal(arr) || d.DelayMinutes == nil || *d.DelayMinutes != 0 {
+		t.Errorf("ExpectedAt = %v delay %v, unchanged from before", d.ExpectedAt, d.DelayMinutes)
+	}
+}
+
+func TestNoArrivalEventNoArrivesAt(t *testing.T) {
+	dep := la(t, "2026-10-22 19:15")
+	d := paloAlto154(t, &gtfs.TripUpdate_StopTimeUpdate{StopId: proto.String("70172"),
+		Departure: &gtfs.TripUpdate_StopTimeEvent{Time: proto.Int64(dep.Unix())}})
+	if d.ArrivesAt != nil {
+		t.Errorf("ArrivesAt = %v, want nil", d.ArrivesAt)
+	}
+	if d.LeavesAt == nil || !d.LeavesAt.Equal(dep) {
+		t.Errorf("LeavesAt = %v, want %v", d.LeavesAt, dep)
+	}
+}
+
+func TestScheduleOnlyHasNoArrivesAt(t *testing.T) {
+	d := paloAlto154(t)
+	if d.ArrivesAt != nil || d.LeavesAt != nil || d.Provenance != FromSchedule {
+		t.Errorf("schedule-only 154 = %+v", d)
+	}
+}
+
+// A delay carried from an earlier stop is not 511's event at this one.
+func TestCarriedDelayHasNoArrivesAt(t *testing.T) {
+	d := paloAlto154(t, stuAD("70012", la(t, "2026-10-22 18:29"), la(t, "2026-10-22 18:30")))
+	if d.Provenance == FromSchedule || d.ArrivesAt != nil || d.LeavesAt != nil {
+		t.Errorf("carried 154 = %+v", d)
+	}
+}
+
+func TestFirstStopHasNoArrivesAt(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 18:20")
+	tu := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("154")},
+		StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{stuAD("70012", la(t, "2026-10-22 18:24"), la(t, "2026-10-22 18:25"))}}
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, tu)})
+	d, _ := departure(st.Stations["san-francisco"], "154")
+	if d.ArrivesAt != nil || d.LeavesAt == nil {
+		t.Errorf("154 from SF = arrives %v leaves %v, want no arrival and 511's departure", d.ArrivesAt, d.LeavesAt)
+	}
+}

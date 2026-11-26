@@ -26,6 +26,10 @@ export interface LiveDeparture extends Departure {
   scheduledAt: string;
   /** Present when 511 said something about the train. */
   expectedAt?: string;
+  /** 511's own expected arrival here, as it sent it: never the timetable's or a carried delay. Absent at the first stop. */
+  arrivesAt?: string;
+  /** 511's own expected departure here, as it sent it. */
+  leavesAt?: string;
 }
 
 /** An elevator an alert names as its stop (511's accessibility alerts): "SMT-01-NB", San Mateo, "San Mateo Northbound". */
