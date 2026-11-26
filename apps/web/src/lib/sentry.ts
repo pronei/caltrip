@@ -1,7 +1,7 @@
 /**
  * Sentry in the browser: errors, traces and console warnings and errors as logs. Loaded only by
- * components/Sentry.astro, through import() once the page is idle, so it stays out of the first script the
- * 70 KB budget counts (ADR 0002). No Session Replay.
+ * components/Sentry.astro, through import() on the first error or 10 s after `load`, so it stays out of the
+ * 70 KB budget (ADR 0002) and out of Lighthouse's load window. No Session Replay.
  */
 import { browserTracingIntegration, captureException, consoleLoggingIntegration, init } from "@sentry/browser";
 import { LIVE_URL } from "./mode";
@@ -23,7 +23,7 @@ export function start(dsn: string): void {
     // Every trace locally and on previews, one in ten in production.
     tracesSampleRate: environment === "production" ? 0.1 : 1.0,
     // Continue traces into services/live (its CORS allows sentry-trace and baggage). EventSource sends no headers,
-    // so this covers the /now snapshots.
+    // so this covers the /now snapshots fetched after the SDK starts (the first ones, during load, go without).
     tracePropagationTargets: LIVE_URL ? [LIVE_URL] : [],
   });
   const queued = window.__ctSentryQueue ?? [];
