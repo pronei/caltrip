@@ -29,13 +29,15 @@ const csv = (header, lines) => `${header}\n${lines.join("\n")}\n`;
 /**
  * A regional-shaped feed (511 operator RG): ids carry the operator prefix, as 511's regional bundle writes them.
  * BART publishes a route per direction under one colour; Muni's N runs out 1 km and back along the same street; a Muni
- * bus is to be ignored; a Golden Gate ferry has no shape and runs only on Saturdays; there is no VTA (SC) at all.
+ * bus is to be ignored; a Golden Gate ferry has no shape and runs only on Saturdays; VTA (SC) runs buses only, no light
+ * rail. Near Palo Alto, a SamTrans route runs every day and a shuttle only at weekends; at San Jose Diridon, eight VTA
+ * bus routes stop (for the connection cards).
  * `reverse` writes every table's rows in reverse order, to show nothing depends on row order.
  */
 export const regional = ({ reverse = false } = {}) => {
   const t = (header, lines) => csv(header, reverse ? [...lines].reverse() : lines);
   return zip({
-    "agency.txt": t("agency_id,agency_name,agency_url,agency_timezone", ["BA,BART,https://www.bart.gov,America/Los_Angeles", "SF,Muni,https://www.sfmta.com,America/Los_Angeles", "GF,Golden Gate Ferry,https://www.goldengate.org,America/Los_Angeles", "CT,Caltrain,https://www.caltrain.com,America/Los_Angeles", "SM,SamTrans,https://www.samtrans.com,America/Los_Angeles"]),
+    "agency.txt": t("agency_id,agency_name,agency_url,agency_timezone", ["BA,BART,https://www.bart.gov,America/Los_Angeles", "SF,Muni,https://www.sfmta.com,America/Los_Angeles", "GF,Golden Gate Ferry,https://www.goldengate.org,America/Los_Angeles", "CT,Caltrain,https://www.caltrain.com,America/Los_Angeles", "SM,SamTrans,https://www.samtrans.com,America/Los_Angeles", "CM,Commute.org,https://commute.org,America/Los_Angeles", "SC,VTA,https://www.vta.org,America/Los_Angeles"]),
     "feed_info.txt": t("feed_publisher_name,feed_start_date,feed_end_date,feed_version", ["511 SF Bay,20261101,20270131,FIXTURE-RG-1"]),
     "calendar.txt": t("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date", [
       "wk,1,1,1,1,1,0,0,20261101,20270131",
@@ -51,8 +53,8 @@ export const regional = ({ reverse = false } = {}) => {
       "GF:LARK,GF,,Larkspur Ferry,4,,",
       "CT:L1,CT,L1,Local,2,,",
       "SM:ECR,SM,ECR,El Camino Real,3,,https://www.samtrans.com/ecr",
-      "SM:SHT,SM,SHT,Weekend shuttle,3,,",
-      "SM:292,SM,292,,3,,",
+      "CM:SHT,CM,SHT,Weekend shuttle,3,,",
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `SC:D${i},SC,D${i},,3,,`),
     ]),
     "shapes.txt": t("shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence", [
       ...[0, 1, 2, 3, 4].map((i) => `BA:sh1,${(37.6 + i * 0.01).toFixed(2)},${(-122.4 + i * 0.01).toFixed(2)},${i + 1}`),
@@ -74,8 +76,8 @@ export const regional = ({ reverse = false } = {}) => {
       "GF:SFFB,San Francisco Ferry Building,37.7955,-122.3933,0,",
       "CT:70011,Millbrae Caltrain,37.6005,-122.4003,0,",
       "SM:PA1,University Ave & Palo Alto Station,37.4437,-122.1650,0,",
-      "SM:SJ1,Diridon Station Bay 1,37.3296,-121.9030,0,",
-      "SM:SJ2,Diridon Station Bay 2,37.3298,-121.9028,0,",
+      "SC:SJ1,Diridon Station Bay 1,37.3296,-121.903,0,",
+      "SC:SJ2,Diridon Station Bay 2,37.3298,-121.9028,0,",
     ]),
     "trips.txt": t("route_id,service_id,trip_id,direction_id,shape_id,trip_headsign", [
       "BA:Red-N,wk,BA:r1,0,BA:sh1,Richmond",
@@ -87,8 +89,8 @@ export const regional = ({ reverse = false } = {}) => {
       "CT:L1,wk,CT:c1,0,,San Jose",
       ...[1, 2, 3, 4].map((i) => `SM:ECR,wk,SM:e${i},0,,Palo Alto`),
       ...[1, 2, 3, 4].map((i) => `SM:ECR,sa,SM:es${i},0,,Palo Alto`),
-      ...[1, 2, 3, 4].map((i) => `SM:SHT,we,SM:s${i},0,,Palo Alto`),
-      ...[1, 2, 3, 4].map((i) => `SM:292,wk,SM:x${i},0,,San Jose`),
+      ...[1, 2, 3, 4].map((i) => `CM:SHT,we,CM:s${i},0,,Palo Alto`),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((r) => [1, 2, 3, 4].map((i) => `SC:D${r},wk,SC:d${r}-${i},0,,San Jose`)),
     ]),
     "stop_times.txt": t("trip_id,arrival_time,departure_time,stop_id,stop_sequence", [
       "BA:r1,08:00:00,08:00:00,BA:MLBR-1,1", "BA:r1,08:05:00,08:05:00,BA:SBRN,2", "BA:r1,08:10:00,08:10:00,BA:SSAN,3",
@@ -98,8 +100,8 @@ export const regional = ({ reverse = false } = {}) => {
       "SF:b1,12:00:00,12:00:00,SF:BUS,1", "SF:b1,12:10:00,12:10:00,SF:A,2",
       "GF:f1,09:00:00,09:00:00,GF:LARK,1", "GF:f1,24:30:00,24:30:00,GF:SFFB,2",
       "CT:c1,07:00:00,07:00:00,CT:70011,1",
-      ...[1, 2, 3, 4].flatMap((i) => [`SM:e${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`, `SM:es${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`, `SM:s${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`]),
-      ...[1, 2, 3, 4].map((i) => `SM:x${i},0${i}:00:00,0${i}:00:00,SM:SJ${(i % 2) + 1},1`),
+      ...[1, 2, 3, 4].flatMap((i) => [`SM:e${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`, `SM:es${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`, `CM:s${i},0${i}:00:00,0${i}:00:00,SM:PA1,1`]),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((r) => [1, 2, 3, 4].map((i) => `SC:d${r}-${i},0${i}:00:00,0${i}:00:00,SC:SJ${(i % 2) + 1},1`)),
     ]),
   });
 };

@@ -7,6 +7,7 @@ import NoScript from "../../components/NoScript.astro";
 import { Icon, LiveDot, LogoWell, Provenance } from "@caltrip/ui";
 import { FEED_END, LIVE_AGE_SECONDS, STATIONS, TYPICAL, alsoConnections, connectionsAt, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
 import { gtfsConnections } from "../../map/connections";
+import connectionDates from "../../map/data/connections.json";
 import { SCENARIO } from "../../lib/mode";
 
 export function getStaticPaths() {
@@ -43,6 +44,10 @@ const days = [
   { label: "Weekends and holidays", date: TYPICAL.weekend },
 ];
 const notices = stationNotices(station.id);
+// The two service days the GTFS cards were read for, in words ("Wed Nov 25 and Sat Nov 28"); absent from an older build.
+const inWords = (d?: string) => d && new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
+const { weekday: wkDate, saturday: saDate } = connectionDates as { weekday?: string; saturday?: string };
+const connectionDays = wkDate && saDate ? ` on ${inWords(wkDate)} and ${inWords(saDate)}` : "";
 const f = station.facilities;
 ---
 <Base title={`Caltrip · ${station.name}`} tab="stations">
@@ -118,7 +123,10 @@ const f = station.facilities;
                 <LogoWell abbr={c.abbr ?? c.agency} />
                 <span class="conn-text">
                   {c.href ? <a href={c.href} rel="external" class="conn-name">{c.name}</a> : <span class="conn-name">{c.name}</span>}
-                  <span class="conn-summary">{c.summary}</span>
+                  <span class="conn-summary">
+                    {c.summary}{c.days && c.days !== "daily" ? ` · ${c.days}` : ""}
+                    {c.more && c.href ? <> · <a href={c.href} rel="external">+{c.more} more on {c.agency}</a></> : null}
+                  </span>
                 </span>
               </li>
             ))}
@@ -129,7 +137,7 @@ const f = station.facilities;
         ) : null}
         {SCENARIO
           ? <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
-          : <Provenance source="schedule" detail="Routes that stop within 350 m of the station, from 511's regional GTFS; their times are on each agency's site. Dashed wells stand in for agency marks." />}
+          : <Provenance source="schedule" detail={`Routes that stop within 350 m of the station${connectionDays}, from 511's regional GTFS; their times are on each agency's site. Dashed wells stand in for agency marks.`} />}
       </section>
     ) : null}
 

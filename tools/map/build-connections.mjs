@@ -3,8 +3,12 @@
 //   pnpm --filter @caltrip/map-tools connections   → apps/web/src/map/data/connections.json
 //                                                    apps/web/public/map/connections/<station>.json
 //   --gtfs-rg=<zip> uses a local feed instead of downloading one (TRANSIT_511_API_KEY).
+//   --out=<dir> writes connections.json and connections/ into one folder instead (the tests do).
+//   --today=YYYY-MM-DD the day the service dates are counted from (default: today in California).
 //
-// A route connects at a station when it stops within 350 m of it on the fixture day (Thursday 2026-10-22).
+// A route connects at a station when it stops within 350 m of it at least MIN_TRIPS times on a current weekday or
+// Saturday: the first Wednesday and Saturday on or after today inside the feed (lib/gtfs.mjs › serviceDates). Each card
+// says which ("daily", "weekdays", "weekends"); routes on the same days are one card per agency and mode.
 // connections.json groups those routes per agency and mode for the Area tier's ConnectionCards. The per-station
 // GeoJSON holds what the Area tier draws (lib/area.mjs): light rail as it runs, with its stops; rail and bus routes
 // merged into the corridors they share, the busiest bus corridors only, dashed, each with its stop and a label.
@@ -13,12 +17,12 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, relative } from "node:path";
 import { areaFeatures } from "./lib/area.mjs";
 import { boxAround, clipLine, distance, projector, round6, simplify } from "./lib/geo.mjs";
-import { feed, openZip, rows, servicesOn, table } from "./lib/gtfs.mjs";
+import { feed, openZip, rows, serviceDates, servicesOn, table } from "./lib/gtfs.mjs";
 import { MAP_DATA, PUBLIC_MAP, REPO } from "./lib/paths.mjs";
 
-const SERVICE_DATE = "20261022";
 const RADIUS = 350;
 const HALF_BOX = 4000;
+/** Bus routes drawn per station, and named per card; a card counts the rest in `more` and links to the agency. */
 const BUSES_DRAWN = 6;
 const MIN_TRIPS = 4; // drops owl runs, school trips and bus bridges that barely touch the station
 
@@ -55,11 +59,16 @@ const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-
 const line = JSON.parse(readFileSync(join(MAP_DATA, "corridor.json"), "utf8"));
 const data = JSON.parse(readFileSync(join(REPO, "packages/data/generated/caltrain.json"), "utf8"));
 const corridor = { line: line.line, stations: line.stations.map((g) => ({ ...data.stations.find((s) => s.id === g.id), ...g })) };
+const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const outRoot = arg("out");
+const today = arg("today") ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 const zip = await openZip(await feed("RG"));
 const [stops, routes, agencies] = await Promise.all(["stops.txt", "routes.txt", "agency.txt"].map((t) => table(zip, t)));
 const agencyUrl = new Map(agencies.map((a) => [a.agency_id, a.agency_url]));
 const routeOf = new Map(routes.map((r) => [r.route_id, r]));
-const active = await servicesOn(zip, SERVICE_DATE);
+const { weekday: WEEKDAY, saturday: SATURDAY } = await serviceDates(zip, new Date(`${today}T12:00:00Z`));
+const onWeekday = await servicesOn(zip, WEEKDAY), onSaturday = await servicesOn(zip, SATURDAY);
+const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
 
 // Stops near each station (Caltrain's own excluded).
 const near = new Map(); // stop_id → station ids
@@ -74,10 +83,14 @@ for (const s of stops) {
   }
 }
 
-// Trips on the day that call at those stops.
+// Trips on either day that call at those stops.
 const trips = new Map();
-for await (const t of rows(zip, "trips.txt")) if (active.has(t.service_id) && !t.route_id.startsWith("CT:")) trips.set(t.trip_id, t);
-const use = new Map(); // station → route → { trips: Set, shapes: Map<direction, Map<shape, count>>, stops: Set }
+for await (const t of rows(zip, "trips.txt")) {
+  if (t.route_id.startsWith("CT:")) continue;
+  const wk = onWeekday.has(t.service_id), sa = onSaturday.has(t.service_id);
+  if (wk || sa) trips.set(t.trip_id, { ...t, wk, sa });
+}
+const use = new Map(); // station → route → { trips: Set, weekday: Set, saturday: Set, shapes: Map<direction, Map<shape, count>>, stops: Set }
 for await (const st of rows(zip, "stop_times.txt")) {
   const stations = near.get(st.stop_id);
   if (!stations) continue;
@@ -85,8 +98,10 @@ for await (const st of rows(zip, "stop_times.txt")) {
   if (!t) continue;
   for (const station of stations) {
     const byRoute = use.get(station) ?? use.set(station, new Map()).get(station);
-    const u = byRoute.get(t.route_id) ?? byRoute.set(t.route_id, { trips: new Set(), shapes: new Map(), stops: new Set(), headsigns: new Map() }).get(t.route_id);
+    const u = byRoute.get(t.route_id) ?? byRoute.set(t.route_id, { trips: new Set(), weekday: new Set(), saturday: new Set(), shapes: new Map(), stops: new Set(), headsigns: new Map() }).get(t.route_id);
     u.trips.add(t.trip_id);
+    if (t.wk) u.weekday.add(t.trip_id);
+    if (t.sa) u.saturday.add(t.trip_id);
     u.stops.add(st.stop_id);
     if (t.trip_headsign) u.headsigns.set(t.trip_headsign, (u.headsigns.get(t.trip_headsign) ?? 0) + 1);
     const dir = u.shapes.get(t.direction_id) ?? u.shapes.set(t.direction_id, new Map()).get(t.direction_id);
@@ -98,7 +113,7 @@ for await (const st of rows(zip, "stop_times.txt")) {
 function mainShape(u) {
   const counts = new Map();
   for (const dir of u.shapes.values()) for (const [shape, n] of dir) counts.set(shape, (counts.get(shape) ?? 0) + n);
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
 }
 
 // Shapes we need, then the shape points for only those.
@@ -107,8 +122,9 @@ const drawn = new Map(); // station → [{ route, u }]
 for (const station of corridor.stations) {
   const list = [...(use.get(station.id) ?? new Map())]
     .map(([route, u]) => ({ route: routeOf.get(route), u }))
-    .filter(({ route, u }) => route && AGENCIES[route.agency_id] && u.trips.size >= MIN_TRIPS)
-    .sort((a, b) => b.u.trips.size - a.u.trips.size);
+    .filter(({ route, u }) => route && AGENCIES[route.agency_id] && (u.weekday.size >= MIN_TRIPS || u.saturday.size >= MIN_TRIPS))
+    .map((x) => ({ ...x, days: x.u.weekday.size >= MIN_TRIPS ? (x.u.saturday.size >= MIN_TRIPS ? "daily" : "weekdays") : "weekends" }))
+    .sort((a, b) => b.u.trips.size - a.u.trips.size || (a.route.route_id < b.route.route_id ? -1 : 1));
   const names = new Set(list.map(({ route }) => `${route.agency_id}:${route.route_short_name}`));
   const variantOf = (r) => /^(.+?)(OWL|BUS|O)$/.exec(r.route_short_name)?.[1];
   for (let i = list.length - 1; i >= 0; i--) {
@@ -140,14 +156,15 @@ const label = (r) => {
   return `${agency} ${r.route_short_name || r.route_long_name}`;
 };
 
-// Cards: one per agency and mode.
+// Cards: one per agency, mode and days.
+const DAYS_ORDER = ["daily", "weekdays", "weekends"];
 const cards = {};
 for (const station of corridor.stations) {
   const groups = new Map();
-  for (const { route, u } of drawn.get(station.id).all) {
+  for (const { route, u, days } of drawn.get(station.id).all) {
     const kind = KIND[route.route_type] ?? "bus";
-    const key = `${route.agency_id}:${kind}`;
-    const g = groups.get(key) ?? groups.set(key, { agencyId: route.agency_id, kind, routes: [], trips: 0, headsigns: new Map() }).get(key);
+    const key = `${route.agency_id}:${kind}:${days}`;
+    const g = groups.get(key) ?? groups.set(key, { agencyId: route.agency_id, kind, days, routes: [], trips: 0, headsigns: new Map() }).get(key);
     g.routes.push(route);
     g.trips += u.trips.size;
     for (const [h, n] of u.headsigns) {
@@ -156,11 +173,13 @@ for (const station of corridor.stations) {
     }
   }
   cards[station.id] = [...groups.values()]
-    .sort((a, b) => (a.kind === "bus") - (b.kind === "bus") || b.trips - a.trips)
+    .sort((a, b) => (a.kind === "bus") - (b.kind === "bus") || DAYS_ORDER.indexOf(a.days) - DAYS_ORDER.indexOf(b.days) || b.trips - a.trips || (a.agencyId < b.agencyId ? -1 : 1))
     .map((g) => {
       const [agency, abbr] = AGENCIES[g.agencyId];
       // BART's lines come per direction (Red-N, Red-S); MVgo's routes per run (D - PM, D - AM).
-      const names = [...new Set(g.routes.map((r) => (r.route_short_name || r.route_long_name).replace(/-[NS]$/, "").replace(/ - .*$/, "")))];
+      const all = [...new Set(g.routes.map((r) => (r.route_short_name || r.route_long_name).replace(/-[NS]$/, "").replace(/ - .*$/, "")))];
+      const names = g.kind === "bus" ? all.slice(0, BUSES_DRAWN) : all;
+      const more = all.length - names.length;
       const mode = MODE_NAME[g.agencyId]?.[g.kind];
       const noun = BUS_NOUN[g.agencyId];
       const name = g.kind === "bus" ? (noun ? `${agency} ${noun}` : agency)
@@ -168,13 +187,13 @@ for (const station of corridor.stations) {
         : g.agencyId === "BA" ? `BART · ${names.join(", ")}` : agency;
       const summary = g.kind === "bus" ? names.join(" · ") : towards(g.headsigns, station.name);
       const href = g.routes.length === 1 && g.routes[0].route_url ? g.routes[0].route_url : agencyUrl.get(g.agencyId) || undefined;
-      return { agency, abbr, kind: g.kind, name, summary, routes: names, tripsToday: g.trips, href };
+      return { agency, abbr, kind: g.kind, name, summary, routes: names, days: g.days, ...(more ? { more } : {}), trips: g.trips, href };
     });
 }
 
 // Geometry per station.
 const proj = projector(37.4);
-const outDir = join(PUBLIC_MAP, "connections");
+const outDir = outRoot ? join(outRoot, "connections") : join(PUBLIC_MAP, "connections");
 mkdirSync(outDir, { recursive: true });
 // Overwrite in place and drop only files for stations that are gone (a running dev server keeps serving the folder).
 const keep = new Set(corridor.stations.map((s) => `${s.id}.json`));
@@ -211,9 +230,11 @@ for (const station of corridor.stations) {
   bytes += json.length;
 }
 
-const cardsFile = join(MAP_DATA, "connections.json");
+const cardsFile = join(outRoot ?? MAP_DATA, "connections.json");
 writeFileSync(cardsFile, `{
-  "source": "511 SF Bay regional GTFS (operator RG): routes stopping within ${RADIUS} m of each station on ${SERVICE_DATE.slice(0, 4)}-${SERVICE_DATE.slice(4, 6)}-${SERVICE_DATE.slice(6)}",
+  "source": "511 SF Bay regional GTFS (operator RG): routes stopping within ${RADIUS} m of each station on ${iso(WEEKDAY)} and ${iso(SATURDAY)}",
+  "weekday": "${WEEKDAY}",
+  "saturday": "${SATURDAY}",
   "stations": {
 ${corridor.stations.map((s) => `    ${JSON.stringify(s.id)}: ${JSON.stringify(cards[s.id])}`).join(",\n")}
   }

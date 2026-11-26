@@ -108,6 +108,10 @@ export interface Connection {
   href?: string;
   /** A minor connection: named on the station's one "Also" line instead of getting a card. */
   minor?: boolean;
+  /** The days its routes serve the station, from the regional GTFS on a current weekday and Saturday. */
+  days?: "daily" | "weekdays" | "weekends";
+  /** Bus routes beyond the six named on the card; the agency's site (`href`) has them. */
+  more?: number;
   provenance: Provenance;
 }
 

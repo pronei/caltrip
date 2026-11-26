@@ -42,6 +42,16 @@ expect(corridor.stations.every((s, i, a) => !i || s.measure > a[i - 1].measure),
 expect(corridor.stations.every((s) => Object.keys(s).sort().join() === "at,id,measure"), "corridor.json stations carry more than their place on the line; names, zones and days come from @caltrip/data");
 expect(corridor.line.length > 100, "corridor.json has too few line points");
 const connections = json(join(MAP_DATA, "connections.json"));
+// Cards from a current weekday and Saturday (#128): both dates recorded, each card with its days.
+// Until the network-refresh workflow's first build lands, the committed file is the one-Thursday snapshot: say so.
+const datedConnections = "weekday" in connections;
+if (datedConnections) expect(/^\d{8}$/.test(connections.weekday) && /^\d{8}$/.test(connections.saturday), "connections.json does not record its weekday and Saturday service dates (pnpm --filter @caltrip/map-tools connections)");
+for (const [id, cards] of datedConnections ? Object.entries(connections.stations) : []) {
+  for (const c of cards) {
+    if (!["daily", "weekdays", "weekends"].includes(c.days)) { expect(false, `connections.json: ${id} › ${c.name} has no days`); break; }
+    if (c.more !== undefined && !(Number.isInteger(c.more) && c.more > 0 && c.kind === "bus" && c.href)) { expect(false, `connections.json: ${id} › ${c.name} counts more routes without a bus card's link to them`); break; }
+  }
+}
 for (const s of corridor.stations) {
   expect(Array.isArray(connections.stations[s.id]), `connections.json has no entry for ${s.id}`);
   const file = join(PUBLIC_MAP, "connections", `${s.id}.json`);
@@ -192,5 +202,6 @@ if (problems.length) {
 console.log(`map assets ok:
   dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
   ${networkNote}
+  ${datedConnections ? `connections for ${connections.weekday} and ${connections.saturday}` : "connections.json predates service dates (one-Thursday snapshot)"}
   ${stopsNote}
   ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip (≤ 150 KB)`);
