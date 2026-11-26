@@ -321,7 +321,7 @@ export function AreaSheet(p: {
         </nav>
       </section>
       <section className={s.section} aria-labelledby="area-buses">
-        <h3 id="area-buses" className={cx(s.sectionTitle, "ct-text-label")}>Buses and shuttles</h3>
+        <h3 id="area-buses" className={cx(s.sectionTitle, "ct-text-label")}>Connections within 350 m</h3>
         {p.connections.length ? (
           <ul className={s.cards}>
             {p.connections.map((c, k) => (

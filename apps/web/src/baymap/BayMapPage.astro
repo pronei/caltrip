@@ -1,0 +1,54 @@
+---
+// The page around the new map, shared by /map, /map/[station] and /map/[station]/platforms. Everything the island
+// shows first comes from @caltrip/data here, at build time; the island fetches /map/timetable.json and
+// /map/network.json after.
+import Base from "../layouts/Base.astro";
+import BayMap, { mapTitle } from "../islands/BayMap";
+import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
+import { emptySystems, interchanges, pageNetwork, previewLines } from "./server";
+import { SCENARIO } from "../lib/mode";
+import type { SystemId } from "@caltrip/data/network";
+
+interface Props {
+  shortcut: "bay" | "area" | "station";
+  stationId?: string;
+}
+const { shortcut, stationId } = Astro.props;
+// Production tiles live on Cloudflare R2 (PMTILES_URL); without it, the committed dev fixture.
+const tiles = import.meta.env.PMTILES_URL || "/map/dev.pmtiles";
+// The dev fixture is fetched whole: Cloudflare Pages (and other static hosts) don't serve byte ranges (#57).
+const tilesWhole = !import.meta.env.PMTILES_URL;
+const stations = mapStations();
+const name = stationId ? stations.find((s) => s.id === stationId)?.name : undefined;
+const systemLines: Partial<Record<SystemId, { name: string; color: string }[]>> = {};
+for (const l of pageNetwork().lines) if (l.system !== "caltrain") (systemLines[l.system] ??= []).push({ name: l.name, color: l.color });
+const description =
+  shortcut === "bay"
+    ? "Every Caltrain train on a live map of the Bay, with BART, VTA light rail and Muni Metro. Unofficial."
+    : shortcut === "area"
+      ? `Trains and connections around ${name} station on a live map. Unofficial.`
+      : `Platforms and departures at ${name} station. Unofficial.`;
+---
+<Base title={mapTitle(shortcut, name)} description={description}>
+  <BayMap
+    client:visible
+    shortcut={shortcut}
+    stationId={stationId}
+    tiles={tiles}
+    tilesWhole={tilesWhole}
+    stations={stations}
+    interchanges={interchanges()}
+    preview={previewLines()}
+    empty={emptySystems()}
+    systemLines={systemLines}
+    first={firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION))}
+    notices={mapNotices()}
+    connections={fixtureConnections}
+    home={HOME_STATION}
+    timetableUrl="/map/timetable.json"
+    networkUrl="/map/network.json"
+    liveAgeSeconds={SCENARIO ? LIVE_AGE_SECONDS : undefined}
+  />
+</Base>
+<!-- The map fills the screen and brings its own header and its one unofficial line, at the foot of the sheet: Base
+     renders no site header, tab bar or footer on map pages (#83). -->
