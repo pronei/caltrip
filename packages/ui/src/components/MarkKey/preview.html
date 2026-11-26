@@ -1,0 +1,22 @@
+<!-- @dsCard group="Map" height=420 -->
+<div id="root" style="display:grid;gap:20px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:20px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { MarkKey, TrainMark, ConnectionMark } = window.Caltrain;
+  const demo = () => h(React.Fragment, null,
+    h(MarkKey, { title: "Trains", items: [
+      { mark: h(TrainMark, { state: "reported" }), label: "Just reported" },
+      { mark: h(TrainMark, { state: "ageing" }), label: "Report getting old" },
+      { mark: h(TrainMark, { state: "estimated" }), label: "Estimated from stop times" },
+      { mark: h(TrainMark, { state: "timetable" }), label: "From the timetable" },
+      { mark: h(TrainMark, { state: "picked" }), label: "The train you picked" },
+    ] }),
+    h(MarkKey, { title: "Stations", items: [
+      { mark: h(ConnectionMark, { size: 24 }), label: "Stop" },
+      { mark: h(ConnectionMark, { size: 24, express: true }), label: "Express stop" },
+      { mark: h(ConnectionMark, { size: 24, systems: ["bart"] }), label: "Change here", detail: "One other system" },
+      { mark: h(ConnectionMark, { size: 24, systems: ["bart", "vta", "muni"] }), label: "Change here", detail: "Several systems" },
+    ] }));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
