@@ -19,4 +19,15 @@ The map draws each transit system in one colour while more than one is switched 
 | `system-ferry` | `#124e78` | `#8fc1e3` | Ferries, always dashed |
 | `system-rail` | `#2f7a52` | `#7fc79a` | Regional rail (ACE, Capitol Corridor) |
 
+## Traffic ramp
+
+The map's traffic layer draws roads slower than usual in four steps, from amber to oxblood. Each step is darker (at least 8 L* below the one before, so the ramp reads without hue) and wider than the one before, and is named in words in the key. Each is 3:1 against `canvas` and `map-road`, at least ΔE 20 from `signal` and ΔE 15 from every system colour, in both themes (`test/tokens.test.ts`). The plan's start values failed 3:1 for step 1 in Daylight and step 4 in Railroad Earth; these are the moved values.
+
+| token | Daylight | Railroad Earth | step |
+| --- | --- | --- | --- |
+| `traffic-1` | `#9a7a10` | `#f6c95c` | Slower than usual (under 75% of free-flow speed) |
+| `traffic-2` | `#9a4c18` | `#f49050` | Much slower (under 50%) |
+| `traffic-3` | `#7a3319` | `#d47458` | Crawling (under 25%) |
+| `traffic-4` | `#5e1524` | `#bf5670` | Closed |
+
 Components stay compatible with React 18 and 19: the Design canvas mounts them on React 18, the app runs React 19, so no `use()`, `useActionState`, `useOptimistic` or ref-as-prop inside this package.

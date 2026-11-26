@@ -80,3 +80,51 @@ describe("system colours", () => {
     for (const name of SYSTEMS) expect(css).toContain(`--ct-${name}:`);
   });
 });
+
+/** CIE L*a*b* (D65) for `#rrggbb`. */
+function lab(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+  const y = r * 0.2126 + g * 0.7152 + b * 0.0722;
+  const z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+}
+const deltaE76 = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+
+describe("traffic ramp", () => {
+  type Tok = { name: string; value: string | Record<string, string> };
+  const t = JSON.parse(readFileSync(resolve(tokensDir, "tokens.json"), "utf8")) as { color: { tokens: Tok[] } };
+  const color = (name: string, theme: "light" | "dark") => {
+    const tok = t.color.tokens.find((x) => x.name === name);
+    if (!tok) throw new Error(`no colour ${name}`);
+    return typeof tok.value === "string" ? tok.value : tok.value[theme];
+  };
+  const STEPS = ["traffic-1", "traffic-2", "traffic-3", "traffic-4"];
+  for (const theme of ["light", "dark"] as const) {
+    for (const name of STEPS) {
+      it(`${name} is 3:1 against land and roads in the ${theme} theme`, () => {
+        expect(contrast(color(name, theme), color("canvas", theme))).toBeGreaterThanOrEqual(3);
+        expect(contrast(color(name, theme), color("map-road", theme))).toBeGreaterThanOrEqual(3);
+      });
+      it(`${name} stays away from signal in the ${theme} theme`, () => {
+        expect(deltaE76(color(name, theme), color("signal", theme))).toBeGreaterThanOrEqual(20);
+      });
+    }
+    it(`no step is mistaken for a system's line in the ${theme} theme`, () => {
+      for (const name of STEPS) {
+        for (const sys of ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail"]) {
+          expect(deltaE76(color(name, theme), color(sys, theme))).toBeGreaterThanOrEqual(15);
+        }
+      }
+    });
+    it(`the steps darken by at least 8 L* each, in order, in the ${theme} theme`, () => {
+      for (let i = 1; i < STEPS.length; i++) {
+        expect(lab(color(STEPS[i - 1], theme))[0] - lab(color(STEPS[i], theme))[0]).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+  it("each is in tokens.css", () => {
+    for (const name of STEPS) expect(css).toContain(`--ct-${name}:`);
+  });
+});
