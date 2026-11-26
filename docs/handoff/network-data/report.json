@@ -1,0 +1,234 @@
+{
+  "base": "dist/",
+  "at": null,
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22a",
+    "wcag22aa"
+  ],
+  "rows": [
+    {
+      "route": "/stations/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-390-light.png"
+    },
+    {
+      "route": "/stations/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-390-dark.png"
+    },
+    {
+      "route": "/stations/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-1440-light.png"
+    },
+    {
+      "route": "/stations/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-1440-dark.png"
+    },
+    {
+      "route": "/stations/palo-alto/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-palo-alto-390-light.png"
+    },
+    {
+      "route": "/stations/palo-alto/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-palo-alto-390-dark.png"
+    },
+    {
+      "route": "/stations/palo-alto/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-palo-alto-1440-light.png"
+    },
+    {
+      "route": "/stations/palo-alto/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-palo-alto-1440-dark.png"
+    },
+    {
+      "route": "/stations/mountain-view/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-mountain-view-390-light.png"
+    },
+    {
+      "route": "/stations/mountain-view/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-mountain-view-390-dark.png"
+    },
+    {
+      "route": "/stations/mountain-view/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-mountain-view-1440-light.png"
+    },
+    {
+      "route": "/stations/mountain-view/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/stations-mountain-view-1440-dark.png"
+    },
+    {
+      "route": "/404/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/404-390-light.png"
+    },
+    {
+      "route": "/404/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/404-390-dark.png"
+    },
+    {
+      "route": "/404/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/404-1440-light.png"
+    },
+    {
+      "route": "/404/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/404-1440-dark.png"
+    },
+    {
+      "route": "/map/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/map-390-light.png"
+    },
+    {
+      "route": "/map/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/map-390-dark.png"
+    },
+    {
+      "route": "/map/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/map-1440-light.png"
+    },
+    {
+      "route": "/map/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/network-data/map-1440-dark.png"
+    }
+  ]
+}

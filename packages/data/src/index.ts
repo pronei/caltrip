@@ -10,3 +10,4 @@ export { firstDeparture, lastDeparture, nextTrips, runsOn, shiftDate, tripsOn, t
 export { originFile, pairSource, type OriginFile } from "./gtfs/origin.ts";
 export { mergeDepartures, stopState, type ScheduledDeparture, type StopState } from "./live/merge.ts";
 export * from "./places/index.ts";
+export * from "./network/index.ts";

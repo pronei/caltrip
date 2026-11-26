@@ -6,8 +6,9 @@
 //     visited, and of the station pages only the last one visited. Offline, a page it doesn't have falls back to
 //     /timetable/.
 //   - /schedule/<station>.json (the islands' timetables): network first, the four most recent kept.
-//   - /places/places.json and /places/stops.json (place search on Stations): network first, the last copy kept. They
-//     change only when tools/map is rerun, so after one search, place search works offline.
+//   - /places/places.json and /places/stops.json (place search on Stations): network first, the last copy kept, and
+//     carried over to the next deploy's cache. They change only when tools/map is rerun, so after one search, place
+//     search works offline, across deploys too.
 //   - /_astro/* (hashed build output) and fonts: cache first.
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
@@ -34,7 +35,19 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("caltrip-") && k !== CACHE) await caches.delete(k);
+  // The places files change only when tools/map reruns: carry them over from older deploys before their caches go,
+  // so place search keeps working offline across a deploy (#164). A copy this deploy already has wins.
+  const mine = await caches.open(CACHE);
+  for (const k of await caches.keys()) {
+    if (!k.startsWith("caltrip-") || k === CACHE) continue;
+    const old = await caches.open(k);
+    for (const r of await old.keys()) {
+      if (!new URL(r.url).pathname.startsWith("/places/") || (await mine.match(r))) continue;
+      const res = await old.match(r);
+      if (res) await mine.put(r, res);
+    }
+    await caches.delete(k);
+  }
   await self.clients.claim();
 })()));
 

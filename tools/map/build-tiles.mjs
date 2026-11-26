@@ -1,10 +1,11 @@
-// Builds the corridor basemap as a PMTiles archive cut from the Protomaps daily build.
+// Builds the Bay basemap (lib/paths.mjs › BAY_BBOX) as a PMTiles archive cut from the Protomaps daily build.
 //
-//   pnpm --filter @caltrip/map-tools tiles       z7–14 → tools/map/dist/caltrain-corridor.pmtiles (upload to R2, set PMTILES_URL)
+//   pnpm --filter @caltrip/map-tools tiles       z7–14 → tools/map/dist/caltrain-corridor.pmtiles (upload to R2, set PMTILES_URL;
+//                                                the object keeps its corridor name so production's PMTILES_URL holds)
 //   pnpm --filter @caltrip/map-tools tiles:dev   z7–10 → apps/web/public/map/dev.pmtiles (committed)
 //   --build=YYYYMMDD picks a daily build; the default is the newest one listed on build-metadata.protomaps.dev.
 //
-// 1. `pmtiles extract` reads only the corridor's tiles from the remote build (HTTP range requests).
+// 1. `pmtiles extract` reads only the Bay's tiles from the remote build (HTTP range requests).
 // 2. Each tile is cut to what the style draws: water, highways and major roads. No POIs, buildings, landuse,
 //    places or boundaries, and only the properties the style filters on (names in 40 languages go too).
 // 3. The cut tiles go into a temporary MBTiles, and `pmtiles convert` writes the final deduplicated archive.
@@ -16,7 +17,7 @@ import { gzipSync } from "node:zlib";
 import { dirname, join, relative } from "node:path";
 import { openArchive, tilesCovering } from "./lib/archive.mjs";
 import { cutTile } from "./lib/mvt.mjs";
-import { BBOX, CACHE, DEV_TILES_MAX_BYTES, HOSTED_TILES_MAX_BYTES, PUBLIC_MAP, REPO, TOOLS } from "./lib/paths.mjs";
+import { BAY_BBOX as BBOX, CACHE, DEV_TILES_MAX_BYTES, HOSTED_TILES_MAX_BYTES, PUBLIC_MAP, REPO, TOOLS } from "./lib/paths.mjs";
 import { pmtilesCli } from "./lib/pmtiles-cli.mjs";
 
 const dev = process.argv.includes("--dev");
@@ -47,8 +48,8 @@ if (!/^\d{8}$/.test(build)) throw new Error(`--build must be YYYYMMDD, got ${bui
 const pmtiles = await pmtilesCli();
 mkdirSync(CACHE, { recursive: true });
 
-// 1. Extract the corridor from the remote build.
-const raw = join(CACHE, `protomaps-${build}-z${MIN_ZOOM}-${MAX_ZOOM}.pmtiles`);
+// 1. Extract the Bay from the remote build.
+const raw = join(CACHE, `protomaps-${build}-bay-z${MIN_ZOOM}-${MAX_ZOOM}.pmtiles`);
 if (!existsSync(raw)) {
   console.log(`Extracting z${MIN_ZOOM}–${MAX_ZOOM} for ${BBOX.join(",")} from the ${build} Protomaps build`);
   execFileSync(pmtiles, ["extract", `https://build.protomaps.com/${build}.pmtiles`, raw, `--bbox=${BBOX.join(",")}`, `--minzoom=${MIN_ZOOM}`, `--maxzoom=${MAX_ZOOM}`, "--quiet"], { stdio: "inherit" });
@@ -94,8 +95,8 @@ const layers = (metadata.vector_layers ?? [])
     fields: Object.fromEntries(Object.entries(l.fields ?? {}).filter(([k]) => KEEP_PROPS.includes(k))),
   }));
 const meta = {
-  name: "Caltrip corridor",
-  description: `Water, highways and major roads for the Caltrain corridor, cut from the Protomaps basemap build ${build} (${metadata.version ?? "v4"}).`,
+  name: "Caltrip Bay",
+  description: `Water, highways and major roads for the Bay Area, cut from the Protomaps basemap build ${build} (${metadata.version ?? "v4"}).`,
   attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
   format: "pbf",
   type: "baselayer",

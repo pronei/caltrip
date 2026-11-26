@@ -1,0 +1,144 @@
+name: network-refresh
+# Weekly: one request of 511's 60 an hour (the regional GTFS, operator RG, every Bay Area agency) rebuilds, with
+# tools/map, the network a Caltrain rider can change to (packages/data/generated/network.json and
+# network-timetables.json), the BART and VTA stations place search lists (apps/web/public/places/stops.json) and the
+# connection cards and corridors for a current weekday and Saturday (apps/web/src/map/data/connections.json,
+# apps/web/public/map/connections/). Then build and check, and open or update one PR from data/network-refresh. A run
+# that only moves the service dates opens none. Same shape as gtfs-refresh: events made with GITHUB_TOKEN start no
+# pull_request runs, but workflow_dispatch is exempt, so it dispatches ci.yml on the branch.
+#
+# Names, no values: the secret TRANSIT_511_API_KEY.
+on:
+  schedule:
+    - cron: "0 13 * * 1" # Mondays 13:00 UTC (05:00 or 06:00 in California)
+  workflow_dispatch:
+permissions:
+  actions: write # gh workflow run ci.yml
+  contents: write
+  pull-requests: write
+concurrency:
+  group: network-refresh
+  cancel-in-progress: false
+env:
+  BRANCH: data/network-refresh
+  GENERATED: >-
+    packages/data/generated/network.json
+    packages/data/generated/network-timetables.json
+    apps/web/public/places/stops.json
+    apps/web/src/map/data/connections.json
+    apps/web/public/map/connections
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Rebuild from 511's regional feed
+        env:
+          TRANSIT_511_API_KEY: ${{ secrets.TRANSIT_511_API_KEY }}
+        run: |
+          if [ -z "$TRANSIT_511_API_KEY" ]; then
+            echo "::error::The TRANSIT_511_API_KEY repository secret is not set."
+            exit 1
+          fi
+          echo "::add-mask::$TRANSIT_511_API_KEY"
+          mkdir -p "$RUNNER_TEMP/before"
+          cp packages/data/generated/network.json packages/data/generated/network-timetables.json "$RUNNER_TEMP/before/" 2>/dev/null || true
+          cp apps/web/public/places/stops.json apps/web/src/map/data/connections.json "$RUNNER_TEMP/before/"
+          cp -r apps/web/public/map/connections "$RUNNER_TEMP/before/connections"
+          # One download: `network` caches the feed in tools/map/.cache, and `connections` reads it from there.
+          pnpm --filter @caltrip/map-tools network
+          pnpm --filter @caltrip/map-tools connections
+
+      - name: Rebuild from the same feed and compare
+        # From tools/map/.cache, so no second request: the same feed must give the same bytes.
+        run: |
+          again="$RUNNER_TEMP/again"
+          pnpm --filter @caltrip/map-tools network "--out=$again"
+          pnpm --filter @caltrip/map-tools connections "--out=$again"
+          cmp packages/data/generated/network.json "$again/network.json"
+          cmp packages/data/generated/network-timetables.json "$again/network-timetables.json"
+          cmp apps/web/public/places/stops.json "$again/stops.json"
+          cmp apps/web/src/map/data/connections.json "$again/connections.json"
+          diff -r apps/web/public/map/connections "$again/connections"
+          echo "A second build from the same feed wrote the same bytes." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarise the change
+        id: summary
+        run: |
+          node tools/map/network-summary.mjs "$RUNNER_TEMP/before" > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep main's files when only the service dates moved
+        if: steps.summary.outputs.changed != 'true'
+        run: git checkout -- $GENERATED
+
+      - name: Build and check
+        id: verify
+        continue-on-error: true
+        run: pnpm build && pnpm check
+
+      - name: Open or update the refresh PR
+        if: steps.summary.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.summary.outputs.version }}
+          VERIFY: ${{ steps.verify.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Scheduled refresh of the network, its timetables, the stations search lists and the connection cards from 511's regional GTFS (feed \`$VERSION\`), built by \`tools/map/build-network.mjs\` and \`build-connections.mjs\`."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            if [ "$VERIFY" = "success" ]; then
+              echo "\`pnpm build && pnpm check\`: passed in the [workflow run]($RUN_URL)."
+            else
+              echo "\`pnpm build && pnpm check\`: **failed** in the [workflow run]($RUN_URL), so this PR is a draft."
+            fi
+            echo
+            echo "Every stop, line and time here is from the feed; nothing is typed by hand. The workflow starts \`ci\` on this branch, so its checks appear below; if they don't, run it with \`gh workflow run ci.yml --ref $BRANCH\`."
+            echo "The workflow rewrites \`$BRANCH\` from main on every run, so don't push to it."
+          } > "$body"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add $GENERATED
+          git commit -m "data: network and connections from 511's regional feed $VERSION"
+          git push --force origin "$BRANCH"
+
+          title="data: network and connections from 511's regional feed $VERSION"
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+            if [ "$VERIFY" = "success" ]; then gh pr ready "$pr" || true; else gh pr ready "$pr" --undo || true; fi
+          elif [ "$VERIFY" = "success" ]; then
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body" --draft
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: Close a stale refresh PR
+        if: steps.summary.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr close "$pr" --delete-branch --comment "511's regional feed matches main again, apart from the service dates; nothing to refresh."
+          fi
+
+      - name: Fail when build or check failed
+        if: steps.verify.outcome != 'success'
+        run: exit 1

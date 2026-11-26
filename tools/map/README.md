@@ -4,12 +4,12 @@ Builds the live map's static assets (docs/map.md). None of this runs in `pnpm bu
 
 | command | writes | needs |
 | --- | --- | --- |
-| `pnpm --filter @caltrip/map-tools tiles:dev` | `apps/web/public/map/dev.pmtiles`: z7–10, committed, ≤ 2 MB (now about 0.4 MB) | network |
-| `pnpm --filter @caltrip/map-tools tiles` | `tools/map/dist/caltrain-corridor.pmtiles`: z7–14 for Cloudflare R2, ≤ 40 MB (now about 4.4 MB) | network |
+| `pnpm --filter @caltrip/map-tools tiles:dev` | `apps/web/public/map/dev.pmtiles`: the Bay at z7–10, committed, ≤ 2 MB (now 0.55 MB) | network |
+| `pnpm --filter @caltrip/map-tools tiles` | `tools/map/dist/caltrain-corridor.pmtiles`: the Bay at z7–14 for Cloudflare R2, ≤ 40 MB (now 8.3 MB) | network |
 | `pnpm --filter @caltrip/map-tools glyphs` | `apps/web/public/map/fonts/<stack>/<range>.pbf` and the font's `OFL.txt` | network |
 | `pnpm --filter @caltrip/map-tools corridor` | `apps/web/src/map/data/corridor.json`: the drawn line and each station's place on it | `TRANSIT_511_API_KEY` |
-| `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json` | `TRANSIT_511_API_KEY`; run `corridor` first |
-| `pnpm --filter @caltrip/map-tools stops` | `apps/web/public/places/stops.json`: BART and VTA light-rail stations from 511's BA and SC feeds, ≤ 15 KB gzip; committed by the `stops` workflow | `TRANSIT_511_API_KEY` or `--gtfs-ba=<zip> --gtfs-sc=<zip>` |
+| `pnpm --filter @caltrip/map-tools network` | `packages/data/generated/network.json` (≤ 150 KB gzip), `network-timetables.json` (≤ 60 KB gzip) and `apps/web/public/places/stops.json` (≤ 15 KB gzip); committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`; run `corridor` first |
+| `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json`; committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`; run `corridor` first |
 | `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB) | network (or the cached z7–14 extract and Gazetteer) |
 | `pnpm --filter @caltrip/map-tools check` | nothing: checks the committed assets against the budgets | nothing |
 
@@ -17,7 +17,7 @@ Downloads are cached in `tools/map/.cache/` (ignored). The 511 key is read from 
 
 ## Tiles
 
-`build-tiles.mjs` runs `pmtiles extract` against the newest Protomaps daily build (or `--build=YYYYMMDD`) for the corridor, lon −122.60…−121.45, lat 36.95…37.85, then cuts every tile down to what the style draws: water, highways and major roads, with only `kind`, `kind_detail` and `min_zoom` kept. The raw extract is 2.3 MB at z7–10 and 53 MB at z7–14; the cut archives are 0.4 MB and 4.4 MB. It uses `pmtiles` from your PATH, or downloads go-pmtiles 1.31.2 and checks it against the SHA-256 pinned in `lib/pmtiles-cli.mjs`.
+`build-tiles.mjs` runs `pmtiles extract` against the newest Protomaps daily build (or `--build=YYYYMMDD`) for the Bay (`BAY_BBOX` in `lib/paths.mjs`), lon −123.1…−121.2, lat 36.9…38.3, then cuts every tile down to what the style draws: water, highways and major roads, with only `kind`, `kind_detail` and `min_zoom` kept. For the Bay (build 20261125) the raw extract is 3.0 MB at z7–10 and about 80 MB at z7–14; the cut archives are 0.55 MB and 8.3 MB, well inside both budgets, so no zoom is cut outside the corridor. The hosted object keeps its name, `caltrain-corridor.pmtiles`, so production's `PMTILES_URL` needs no change. The raw extract is cached as `.cache/protomaps-<build>-bay-z<min>-<max>.pmtiles`; `places` keeps its own corridor extract. It uses `pmtiles` from your PATH, or downloads go-pmtiles 1.31.2 and checks it against the SHA-256 pinned in `lib/pmtiles-cli.mjs`.
 
 ### Production tiles on R2
 
@@ -45,7 +45,7 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 `build-corridor.mjs` reads the Caltrain GTFS from 511 (operator `CT`). The line is the longest southbound San Francisco shape stitched to the South County shape, so it reaches Gilroy. For each of the 30 stations with scheduled service (Stanford, event-only, is left out) it writes only the point on that line and the distance along it. Names, zones, Express stops, the days served and every train come from `@caltrip/data` (`packages/data/generated/caltrain.json`); `check-assets.mjs` fails if the two disagree on the stations or their order.
 
-`build-connections.mjs` reads the regional GTFS (operator `RG`, every Bay Area agency). A route connects at a station when it stops within 350 m of it on the fixture day. The cards group routes by agency and mode; the per-station GeoJSON holds every rail and light rail route and the six busiest bus routes, one shape each, clipped to 4 km around the station. Santa Cruz METRO (Highway 17 Express) is not in 511's feeds, so it has a card at San Jose Diridon from the fixture but no line.
+`build-connections.mjs` reads the regional GTFS (operator `RG`, every Bay Area agency). A route connects at a station when it stops within 350 m of it at least 4 times on a current weekday or Saturday: the first Wednesday and Saturday on or after the build day inside the feed's range (`serviceDates` in `lib/gtfs.mjs`; `--today=YYYY-MM-DD` fixes the day). Each card carries `days` (`daily`, `weekdays`, `weekends`; routes on different days are different cards), names at most six bus routes and counts the rest in `more`, and the file records both dates. Only BART, ACE, Capitol Corridor, Muni and VTA count as rail: 511 files Commute.org's shuttles under a rail route type. The cards group routes by agency and mode; the per-station GeoJSON holds every rail and light rail route and the six busiest bus routes, one shape each, clipped to 4 km around the station. Santa Cruz METRO (Highway 17 Express) is not in 511's feeds, so it has a card at San Jose Diridon from the fixture but no line.
 
 `connections.json` stays here until `@caltrip/data` covers the regional operators.
 
@@ -59,18 +59,26 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 Each entry is `name`, `kind`, `lat`, `lon` (rounded to 5 decimals, about a metre), optional `alt` names and optional `city`: the nearest OSM town or city of 5,000 people or more, which tells duplicates apart and is shown as "near …". Entries sort by kind then name, one per line, so a rebuild diffs by place. `--build=YYYYMMDD` picks the Protomaps build (default: the newest cached extract), `--refresh` downloads the Gazetteer again. `check-assets.mjs` holds the budget, the box, the fields and the order.
 
-### Stops (BART and VTA light rail)
+## Network
 
-`build-stops.mjs` writes `apps/web/public/places/stops.json`, the stations search lists next to Caltrain's. It reads the published GTFS of BART (511 operator `BA`) and VTA (`SC`) through `lib/gtfs.mjs`, like the corridor and connections tools: `--gtfs-ba=<zip>` and `--gtfs-sc=<zip>` use local feeds, otherwise it downloads them with `TRANSIT_511_API_KEY` (environment or `apps/web/.env`; two requests of the 60 an hour, never printed). A stop is kept when a rail route's trips stop at it (route types 0, 1, 2 and the extended rail, urban rail and tram ranges; buses are out), as its parent station or, with no parent (VTA light rail), itself; platforms with the same name within 250 m become one stop at their mean position; only stops inside the corridor box stay. Output: `id` (`bart:<stop_id>`), `name`, `agency`, `lat`, `lon`, sorted by agency, name and id, one per line, with each feed's version and dates in `about.sources`. The script fails if a feed has no rail route, no station in the box or no recorded version. Nothing is typed by hand.
+`build-network.mjs` (rules in `lib/network.mjs`, types in `packages/data/src/network/types.ts`, spec in `docs/data.md` › Network) reads the regional feed once and writes three files:
 
-The committed file comes from the `stops` workflow (`.github/workflows/stops.yml`, run by hand from Actions): it builds the file with the `TRANSIT_511_API_KEY` Actions secret, runs `check`, and opens or updates a PR from `data/stops-refresh`. A devbox can build it too with its own key, two requests, to try a change. Run it once after the place-search-2 PR merges, and when a BART or VTA station opens. Until the file exists the site lists Caltrain alone, and `check-assets.mjs` says so instead of failing; once it exists the check holds its budget (15 KB gzip), box, sources, order and ids.
+- `packages/data/generated/network.json`: the six systems (Caltrain, BART, VTA light rail, Muni Metro J K L M N T, ferries SB and GF, regional rail ACE and Capitol Corridor), each with its lines (the agency's colour, a shape simplified to 15 m, its stops in travel order with metres along it) and stations, and which Caltrain stations connect to which systems. Caltrain's line and stations come from `corridor.json`; the others from the feed. A station connects when another system's station is within 450 m, plus or minus `interchanges.json` (`{ "add": {}, "remove": {} }`, each keyed by a Caltrain station id; empty now).
+- `packages/data/generated/network-timetables.json`: every ferry and regional-rail trip on the weekday, Saturday and Sunday read, with its days.
+- `apps/web/public/places/stops.json`: BART's and VTA's stations inside the corridor box, in the shape place search reads.
 
-Tests: `pnpm --filter @caltrip/map-tools test` builds small invented GTFS zips in a temp folder (`test/fixture-zip.mjs`) and runs the builder on them with `--gtfs-ba`/`--gtfs-sc`, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
+What it leaves out: buses; VTA's `Event-*` services (they run on the regular lines' track); stops where nobody may board or alight (`pickup_type` and `drop_off_type` both 1: yards, pocket tracks); anything outside the Bay box (Capitol Corridor beyond Fairfield). `about.version` is the zip's SHA-256 fingerprint, because 511's regional bundle has no `feed_info.txt` version. `--gtfs-rg=<zip>` uses a local feed; `--out=<dir>` writes elsewhere; `--today=YYYY-MM-DD` fixes the service dates. A rebuild from the same feed on the same day writes the same bytes.
+
+The `network-refresh` workflow (`.github/workflows/network-refresh.yml`, Mondays 13:00 UTC and by hand) runs `network` and `connections` with the `TRANSIT_511_API_KEY` secret (one request: `connections` reads the feed `network` cached), rebuilds from the cache and fails unless the bytes match, runs `pnpm build && pnpm check`, and opens or updates one PR from `data/network-refresh` with lines and stations per system and connections added and removed per station (`network-summary.mjs`). A run that only moves the service dates opens none.
+
+`check-assets.mjs` holds, without network: every budget; Caltrain, BART, VTA and Muni each with at least one line; every line with at least 2 stops in order along it and no further than its length; every stop a station of its system; every coordinate inside the Bay box; interchanges keyed by Caltrain stations; the timetables from the same build.
+
+Tests: `pnpm --filter @caltrip/map-tools test` builds a small invented regional feed in a temp folder (`test/fixture-zip.mjs`) and runs the builders on it, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
 
 ## Sources and licences
 
 - Basemap: © OpenStreetMap contributors (ODbL), via the Protomaps basemap. The attribution shows on the map at all times.
 - Places: names © OpenStreetMap contributors (ODbL 1.0), via the Protomaps basemap; ZIP code points from the US Census Bureau Gazetteer Files (public domain). The Stations page credits both under place results.
-- Stops: BART's and VTA's published schedules (GTFS) via 511 (511 SF Bay open data); the Stations page says so under the cards once the file is loaded.
+- Network, timetables and stops: each agency's published schedule (GTFS) via 511's regional feed (511 SF Bay open data).
 - Glyphs: Archivo, SIL Open Font License 1.1; the licence is copied next to the glyphs.
 - Line, stations, timetables, connections: 511 SF Bay open data (GTFS), as published by each agency.
