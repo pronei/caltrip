@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sheet at peek: the glance</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%; height: 92px;">
+<button type="button" class="mp-glance" aria-expanded="false" onClick="{{open}}">
+<span class="mp-bar" aria-hidden="true"></span>
+<sc-if value="{{isBay}}" hint-placeholder-val="{{true}}">
+<span class="mp-g1">Trains on the Bay now</span>
+<span class="mp-g2">11 Caltrain trains<span aria-hidden="true">·</span>Tue, Dec 1<span class="mp-mono">5:57 PM</span></span>
+</sc-if>
+<sc-if value="{{isPicked}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1"><x-import component-from-global-scope="Caltrain.TrainChip" number="522" service="express" size="sm"></x-import><span>Next stop Palo Alto</span><span class="mp-push"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="17:59"></x-import></span></span>
+<span class="mp-g2"><x-import component-from-global-scope="Caltrain.DelayTag" on-time="{{yes}}" compact="{{yes}}"></x-import><span aria-hidden="true">·</span>Southbound Express<span aria-hidden="true">·</span>reported 40 seconds ago</span>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1"><span class="mp-swatch mp-swatch-bart" aria-hidden="true"></span>BART · Yellow line to Antioch</span>
+<span class="mp-g2">Between Millbrae and San Bruno<span aria-hidden="true">·</span>estimated from BART’s stop times</span>
+</sc-if>
+<sc-if value="{{isMissing}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1">Train 9999 isn’t on the line right now</span>
+<span class="mp-g2">Open the sheet to stop following it</span>
+</sc-if>
+<sc-if value="{{isMillbrae}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1">Millbrae</span>
+<span class="mp-g2">Next Caltrain<x-import component-from-global-scope="Caltrain.TrainChip" number="523" service="express" size="sm"></x-import><span class="mp-mono">6:04 PM</span>to San Francisco</span>
+</sc-if>
+<sc-if value="{{isDiridon}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1">San Jose Diridon</span>
+<span class="mp-g2">Next Caltrain<x-import component-from-global-scope="Caltrain.TrainChip" number="153" service="local" size="sm"></x-import><span class="mp-mono">5:58 PM</span>to San Francisco</span>
+</sc-if>
+<span class="ct-sr">. Show more of the sheet.</span>
+</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"kind":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon"],"default":"bay"},"onOpen":{"editor":null},"$preview":{"width":390,"height":92}}'>
+// Times: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026. Report ages: illustrative.
+class Component extends DCLogic {
+  renderVals() {
+    const k = this.props.kind || 'bay';
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      isBay: k === 'bay', isPicked: k === 'picked', isOther: k === 'other', isMissing: k === 'missing',
+      isMillbrae: k === 'millbrae', isDiridon: k === 'diridon', yes: true,
+      open: () => this.props.onOpen && this.props.onOpen()
+    };
+  }
+}
+</script>
+</body>
+</html>

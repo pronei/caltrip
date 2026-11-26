@@ -1,0 +1,147 @@
+/* Map pane canvas: the side pane (desktop) and bottom sheet (phone) of /map, on the Caltrip system's tokens. */
+@font-face { font-family: "Archivo"; src: url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Overpass Mono"; src: url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+/* The traffic ramp is M6's (docs/superpowers/plans/2026-11-24-map-m6-traffic.md): planned tokens traffic-1…4, not in tokens.json yet. */
+:root, [data-theme="light"] { --mp-traffic-1: #d99a1c; --mp-traffic-2: #c9641a; --mp-traffic-3: #a04a1e; --mp-traffic-4: #5e1524; }
+[data-theme="dark"] { --mp-traffic-1: #f0b840; --mp-traffic-2: #e88a3a; --mp-traffic-3: #cf6a3c; --mp-traffic-4: #b0425a; }
+
+.mp-root { font-family: var(--ct-font-sans); color: var(--ct-ink); -webkit-font-smoothing: antialiased; }
+.mp-root *, .mp-root *::before, .mp-root *::after { box-sizing: border-box; }
+.mp-mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* ── The pane: a 400px side panel from 900px, a bottom sheet below ─────────────────────────────── */
+.mp-pane { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--ct-surface); color: var(--ct-ink); font-family: var(--ct-font-sans); overflow: hidden; }
+.mp-pane-side { border-left: 1px solid var(--ct-hairline); box-shadow: var(--ct-shadow-sheet); }
+.mp-pane-sheet { border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0; box-shadow: 0 0 0 1px var(--ct-hairline), var(--ct-shadow-sheet); }
+.mp-handle { position: relative; flex: none; display: flex; justify-content: center; width: 100%; height: 22px; padding: 10px 0 0; border: 0; background: transparent; cursor: pointer; }
+.mp-handle::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--ct-target); }
+.mp-handle:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0; }
+.mp-bar { display: block; width: 36px; height: 4px; border-radius: var(--ct-radius-pill); background: var(--ct-border); }
+.mp-head { flex: none; padding: var(--ct-space-4) var(--ct-space-4) var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
+.mp-pane-sheet .mp-head { padding-top: var(--ct-space-1); }
+.mp-title { margin: 0; }
+.mp-sub { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.mp-body { flex: 1; min-height: 0; overflow: hidden; padding: var(--ct-space-4) var(--ct-space-4) var(--ct-space-6); }
+.mp-stack { display: flex; flex-direction: column; gap: var(--ct-space-6); }
+
+/* ── Sections ─────────────────────────────────────────────────────────────────────────────────── */
+.mp-sec + .mp-sec, .mp-picked + .mp-sec, .mp-notice + .mp-sec { margin-top: var(--ct-space-6); }
+.mp-label { margin: 0 0 var(--ct-space-2); color: var(--ct-ink-3); }
+.mp-group + .mp-group { margin-top: var(--ct-space-4); }
+.mp-group-h { margin: 0 0 var(--ct-space-1); font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink); }
+.mp-group-h span { font-weight: 400; color: var(--ct-ink-2); }
+.mp-empty { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.mp-after { margin-top: var(--ct-space-3); }
+.mp-notice { margin: 0 0 var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
+
+/* ── Trains now: buttons, grouped by direction, in line order ────────────────────────────────── */
+.mp-trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mp-train { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: start; width: 100%; min-height: var(--ct-target); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control); background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer; }
+.mp-train:hover { background: var(--ct-surface-2); }
+.mp-train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+.mp-train[aria-pressed="true"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); }
+.mp-train-chip { display: inline-flex; padding-top: 1px; }
+.mp-where { display: block; font-size: 15px; line-height: 20px; }
+.mp-train[aria-pressed="true"] .mp-where { font-weight: 700; }
+.mp-how { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.mp-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; }
+
+/* ── The picked train ─────────────────────────────────────────────────────────────────────────── */
+.mp-picked { padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.mp-picked-head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+.mp-picked-title { margin: 0; }
+.mp-picked-where { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; }
+.mp-picked-how { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.mp-next { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--ct-space-3); margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-border); }
+.mp-next .ct-text-label { grid-column: 1 / -1; color: var(--ct-ink-3); }
+.mp-next-stop { font-size: 16px; line-height: 22px; font-weight: 800; }
+.mp-next-time { display: inline-flex; align-items: center; gap: var(--ct-space-2); }
+.mp-next + .mp-prov { margin-top: var(--ct-space-2); }
+.mp-actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.mp-other { display: flex; align-items: center; gap: var(--ct-space-2); }
+
+/* ── On the map: systems and roads ────────────────────────────────────────────────────────────── */
+.mp-systems { display: flex; flex-direction: column; gap: 2px; }
+.mp-roads { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: center; }
+.mp-heat { width: 20px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--mp-traffic-1) 0 25%, var(--mp-traffic-2) 25% 50%, var(--mp-traffic-3) 50% 75%, var(--mp-traffic-4) 75%); }
+.mp-tkey { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ct-space-2) var(--ct-space-4); margin: var(--ct-space-2) 0 0 calc(20px + var(--ct-space-3)); padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+.mp-tkey li { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 20px; }
+.mp-tline { flex: none; width: 24px; border-radius: 3px; }
+.mp-t1 { height: 2px; background: var(--mp-traffic-1); }
+.mp-t2 { height: 3px; background: var(--mp-traffic-2); }
+.mp-t3 { height: 5px; background: var(--mp-traffic-3); }
+.mp-t4 { height: 5px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--mp-traffic-4) 0 5px, transparent 5px 8px); }
+.mp-stale { color: var(--ct-late-ink); font-weight: 700; }
+
+/* ── Stations: the line drawn down the list ───────────────────────────────────────────────────── */
+.mp-stations { position: relative; margin: var(--ct-space-3) 0 0; padding: 0; list-style: none; }
+.mp-stations::before { content: ""; position: absolute; left: 13px; top: 24px; bottom: 24px; width: 2px; border-radius: 1px; background: var(--ct-ink); }
+.mp-st { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: center; min-height: var(--ct-target); padding: 3px 0; color: var(--ct-ink); text-decoration: none; border-radius: var(--ct-radius-control); }
+a.mp-st:hover .mp-st-name { text-decoration: underline; }
+a.mp-st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.mp-st-mark { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; }
+.mp-st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
+.mp-st-name { font-size: 15px; line-height: 20px; }
+.mp-st-x .mp-st-name { font-weight: 800; }
+.mp-st-sub { display: block; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.mp-st-muted .mp-st-name { color: var(--ct-ink-2); }
+
+/* ── Area: change here ────────────────────────────────────────────────────────────────────────── */
+.mp-ch + .mp-ch { margin-top: var(--ct-space-4); }
+.mp-ch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
+.mp-ch-name { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; }
+.mp-ch-src { flex-basis: 100%; margin: 0 0 0 calc(20px + var(--ct-space-2)); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.mp-ch-src strong { font-weight: 700; color: var(--ct-ink-2); }
+.mp-swatch { flex: none; width: 20px; height: 4px; border-radius: 2px; background: var(--ct-ink); }
+.mp-swatch-bart { background: var(--ct-system-bart); }
+.mp-swatch-vta { background: var(--ct-system-vta); }
+.mp-swatch-muni { background: var(--ct-system-muni); }
+.mp-swatch-rail { background: var(--ct-system-rail); }
+.mp-swatch-ferry { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-system-ferry) 0 5px, transparent 5px 8px); }
+.mp-ch-rows { margin: var(--ct-space-1) 0 0; padding: 0; list-style: none; }
+.mp-ch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; align-items: center; gap: var(--ct-space-3); min-height: 40px; border-bottom: 1px solid var(--ct-hairline); font-size: 14px; line-height: 20px; }
+.mp-ch-what { display: flex; align-items: center; gap: var(--ct-space-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.mp-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ct-ink); }
+.mp-ch-in { font-size: 13px; color: var(--ct-ink-2); text-align: right; white-space: nowrap; }
+.mp-ch-quiet { margin: var(--ct-space-1) 0 0 calc(20px + var(--ct-space-2)); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.mp-ch-quiet a { color: var(--ct-link); font-weight: 700; }
+.mp-cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.mp-links { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.mp-along { display: flex; justify-content: space-between; gap: var(--ct-space-2); margin-top: var(--ct-space-1); }
+.mp-along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); color: var(--ct-link); font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: none; }
+.mp-along svg, .mp-fab svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mp-chips { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.mp-foot { margin-top: var(--ct-space-8); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-hairline); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.mp-foot p { margin: 0; }
+.mp-foot p + p { margin-top: var(--ct-space-1); }
+
+/* ── Peek: the glance, two lines, the whole strip one button ─────────────────────────────────── */
+.mp-glance { display: block; width: 100%; height: 100%; padding: 10px var(--ct-space-4) var(--ct-space-3); border: 0; background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer; }
+.mp-glance:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0; }
+.mp-glance .mp-bar { margin: 0 auto 10px; }
+.mp-g1 { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 24px; font-size: 16px; line-height: 22px; font-weight: 800; }
+.mp-g1 .mp-push { margin-left: auto; }
+.mp-g2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; }
+
+/* ── Screens: the real map behind, from main's build ─────────────────────────────────────────── */
+.mp-screen { position: relative; overflow: hidden; background: var(--ct-canvas); font-family: var(--ct-font-sans); }
+.mp-map { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.mp-side { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; }
+.mp-sheet { position: absolute; left: 0; right: 0; bottom: 0; }
+.mp-tag { position: absolute; padding: 5px 8px; border-radius: var(--ct-radius-badge); background: var(--ct-sand); color: var(--ct-sand-ink); }
+.mp-fab { position: absolute; top: 14px; right: 12px; display: inline-flex; align-items: center; gap: 6px; height: var(--ct-target); padding: 0 16px 0 12px; border: 0; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700; cursor: pointer; }
+.mp-fab:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+/* ── Cards boards and the spec ───────────────────────────────────────────────────────────────── */
+.mp-board { display: flex; align-items: flex-start; }
+.mp-col { display: flex; flex-direction: column; gap: var(--ct-space-8); padding: 40px; background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font-sans); }
+.mp-col-h { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; }
+.mp-cap { margin: 0 0 var(--ct-space-2); color: var(--ct-ink-3); }
+.mp-card { width: 400px; padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline); }
+.mp-card-sheet { width: 390px; height: 92px; padding: 0; overflow: hidden; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0; }
+.mp-side > *, .mp-sheet > * { height: 100%; }
+.mp-col, .mp-card { box-sizing: border-box; }
+.mp-ch-row { grid-template-columns: minmax(0, 1fr) auto 64px; }
+.mp-mark { width: 18px; }

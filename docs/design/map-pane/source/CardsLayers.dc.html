@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On the map: systems and roads, every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 2240px; height: 1560px; flex-direction: column;">
+<div class="mp-col" data-theme="light" style="width: 2240px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">Default · four on, two off · traffic off</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="light" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">One system on, its lines listed · traffic on</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="light" systems="one" traffic="fresh" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A system with no live data · traffic 14 min old</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="light" systems="nolive" traffic="old" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Missing from this week’s data · traffic unavailable</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="light" systems="missing" traffic="unavailable" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Everything off</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="light" systems="off" traffic="off" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 2240px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">Default · four on, two off · traffic off</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="dark" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">One system on, its lines listed · traffic on</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="dark" systems="one" traffic="fresh" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A system with no live data · traffic 14 min old</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="dark" systems="nolive" traffic="old" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Missing from this week’s data · traffic unavailable</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="dark" systems="missing" traffic="unavailable" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Everything off</p>
+<div class="mp-card">
+<dc-import name="Layers" theme="dark" systems="off" traffic="off" hint-size="100%,560px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2240,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

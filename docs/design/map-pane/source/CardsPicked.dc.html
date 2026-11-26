@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The picked train: every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 960px; height: 1260px;">
+<div class="mp-col" data-theme="light" style="width: 480px; min-height: 1260px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div>
+<p class="ct-text-label mp-cap">A Caltrain train · on time, live</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="light" kind="caltrain" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A Caltrain train · 3 min late</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="light" kind="late" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Another system’s train · one line, no Ride link</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="light" kind="other" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Picked, but not running</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="light" kind="missing" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 480px; min-height: 1260px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div>
+<p class="ct-text-label mp-cap">A Caltrain train · on time, live</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="dark" kind="caltrain" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A Caltrain train · 3 min late</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="dark" kind="late" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Another system’s train · one line, no Ride link</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="dark" kind="other" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Picked, but not running</p>
+<div class="mp-card">
+<dc-import name="Picked" theme="dark" kind="missing" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

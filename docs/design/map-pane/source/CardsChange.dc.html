@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change here: one connecting system, every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 2240px; height: 860px; flex-direction: column;">
+<div class="mp-col" data-theme="light" style="width: 2240px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">BART at Millbrae · estimated</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="light" kind="bart" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">VTA light rail at Diridon · live</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="light" kind="vta" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Regional rail at Diridon · timetable</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="light" kind="rail" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A feed gone quiet</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="light" kind="silent" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Loading</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="light" kind="loading" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 2240px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">BART at Millbrae · estimated</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="dark" kind="bart" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">VTA light rail at Diridon · live</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="dark" kind="vta" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Regional rail at Diridon · timetable</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="dark" kind="rail" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A feed gone quiet</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="dark" kind="silent" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Loading</p>
+<div class="mp-card">
+<dc-import name="ChangeHere" theme="dark" kind="loading" hint-size="100%,220px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2240,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

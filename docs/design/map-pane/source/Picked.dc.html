@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The picked train</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<sc-if value="{{isCaltrain}}" hint-placeholder-val="{{true}}">
+<section class="mp-picked" aria-label="The train you picked">
+<div class="mp-picked-head">
+<x-import component-from-global-scope="Caltrain.TrainChip" number="{{t.number}}" service="{{t.service}}"></x-import>
+<h3 class="ct-text-heading mp-picked-title">{{t.dirWord}} {{t.serviceWord}}</h3>
+</div>
+<p class="mp-picked-where">{{t.where}}</p>
+<p class="mp-picked-how"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="picked"></x-import></span>{{t.how}}</p>
+<div class="mp-next">
+<span class="ct-text-label">Next stop</span>
+<span class="mp-next-stop">{{t.next}}</span>
+<span class="mp-next-time">
+<x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{t.nextTime}}"></x-import>
+<sc-if value="{{t.onTime}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="Caltrain.DelayTag" on-time="{{yes}}"></x-import></sc-if>
+<sc-if value="{{t.isLate}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="Caltrain.DelayTag" minutes="{{t.delay}}"></x-import></sc-if>
+</span>
+</div>
+<x-import class="mp-prov" component-from-global-scope="Caltrain.Provenance" source="{{t.source}}" as-of="{{t.asOf}}" now="{{now}}" detail="{{t.detail}}"></x-import>
+<div class="mp-actions">
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary" href="#ride" icon="{{arrow}}" icon-position="end">Ride the {{t.number}}</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="ghost" on-click="{{close}}">Stop following</x-import>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<section class="mp-picked" aria-label="The train you picked">
+<div class="mp-other">
+<span class="mp-swatch mp-swatch-bart" aria-hidden="true"></span>
+<h3 class="ct-text-heading mp-picked-title">BART · Yellow line to Antioch</h3>
+</div>
+<p class="mp-picked-how"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="estimated" system="bart"></x-import></span>Between Millbrae and San Bruno, estimated from BART's stop times</p>
+<div class="mp-actions">
+<x-import component-from-global-scope="Caltrain.Button" variant="ghost" on-click="{{close}}">Stop following</x-import>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{isMissing}}" hint-placeholder-val="{{false}}">
+<section class="mp-picked" aria-label="The train you picked">
+<p class="mp-picked-where" style="margin: 0;">Train 9999 isn't on the line right now.</p>
+<div class="mp-actions">
+<x-import component-from-global-scope="Caltrain.Button" variant="ghost" on-click="{{close}}">Stop following the 9999</x-import>
+</div>
+</section>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"kind":{"editor":"enum","options":["caltrain","late","other","missing"],"default":"caltrain"},"train":{"editor":null},"onClose":{"editor":null},"$preview":{"width":400,"height":300}}'>
+// Positions: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125). How each place is known,
+// the report ages and the 150's delay are illustrative.
+const NOW = new Date('2026-12-01T17:57:00-08:00');
+const ago = (s) => new Date(NOW.getTime() - s * 1000);
+const TRAINS = {
+  caltrain: { number: '522', service: 'express', dirWord: 'Southbound', serviceWord: 'Express', where: 'Between Redwood City and Palo Alto', how: 'Reported 40 seconds ago', next: 'Palo Alto', nextTime: '17:59', delay: 0, asOf: ago(40), source: 'live', detail: 'Expected time from the train’s own report.' },
+  late: { number: '150', service: 'local', dirWord: 'Southbound', serviceWord: 'Local', where: 'At Hillsdale', how: 'Reported 8 seconds ago', next: 'Belmont', nextTime: '18:04', delay: 3, asOf: ago(8), source: 'live', detail: 'Expected time from the train’s own report.' }
+};
+
+class Component extends DCLogic {
+  renderVals() {
+    const kind = this.props.kind || 'caltrain';
+    const base = this.props.train || TRAINS[kind === 'late' ? 'late' : 'caltrain'];
+    const t = { ...base, onTime: !base.delay, isLate: base.delay > 0 };
+    const h = window.React.createElement;
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      isCaltrain: kind === 'caltrain' || kind === 'late' || !!this.props.train,
+      isOther: kind === 'other' && !this.props.train,
+      isMissing: kind === 'missing' && !this.props.train,
+      t, now: NOW, yes: true,
+      arrow: h(window.Caltrain.Icon, { name: 'arrow-right', size: 20 }),
+      close: () => this.props.onClose && this.props.onClose()
+    };
+  }
+}
+</script>
+</body>
+</html>

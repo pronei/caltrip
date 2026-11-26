@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change here: one connecting system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-ch" data-theme="{{theme}}" style="width: 100%;">
+<div class="mp-ch-head">
+<span class="mp-swatch {{swatch}}" aria-hidden="true"></span>
+<h4 class="mp-ch-name">{{name}}</h4>
+<p class="mp-ch-src"><strong>{{srcStrong}}</strong>{{srcRest}}</p>
+</div>
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}">
+<ul class="mp-ch-rows" aria-label="{{name}}, next departures">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<li class="mp-ch-row">
+<span class="mp-ch-what"><span class="mp-line"><span class="mp-dot" style="background: {{r.color}};" aria-hidden="true"></span>{{r.line}}</span><span>to {{r.to}}</span></span>
+<x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{r.time}}"></x-import>
+<span class="mp-ch-in">in <span class="mp-mono">{{r.mins}}</span> min</span>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+<sc-if value="{{isSilent}}" hint-placeholder-val="{{false}}">
+<p class="mp-ch-quiet">Its feed has sent nothing for 9 minutes, so no times are shown. <a href="https://www.vta.org">VTA light rail timetable</a></p>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 4px;"><x-import component-from-global-scope="Caltrain.Skeleton" variant="row" count="{{n3}}"></x-import></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"kind":{"editor":"enum","options":["bart","vta","rail","silent","loading"],"default":"bart"},"$preview":{"width":400,"height":220}}'>
+// Lines, colours and destinations: the weekly network file and 511 regional GTFS (2026-11-25).
+// Every connecting departure time here is ILLUSTRATIVE: the repo has no BART, VTA, ACE or Capitol Corridor times.
+const K = {
+  bart: { name: 'BART', swatch: 'mp-swatch-bart', srcStrong: 'Estimated', srcRest: ' from BART’s stop times, 30 seconds ago', rows: [
+    ['Yellow', '#ffff33', 'Antioch', '18:02', 5], ['Red', '#ff0000', 'Richmond', '18:09', 12], ['Yellow', '#ffff33', 'Antioch', '18:17', 20], ['Red', '#ff0000', 'Richmond', '18:24', 27]] },
+  vta: { name: 'VTA light rail', swatch: 'mp-swatch-vta', srcStrong: 'Live from 511', srcRest: ', 12 seconds ago', rows: [
+    ['Green Line', '#379400', 'Old Ironsides', '18:03', 6], ['Green Line', '#379400', 'Winchester', '18:08', 11], ['Green Line', '#379400', 'Old Ironsides', '18:18', 21], ['Green Line', '#379400', 'Winchester', '18:23', 26]] },
+  rail: { name: 'Regional rail', swatch: 'mp-swatch-rail', srcStrong: 'From the timetable', srcRest: ': ACE and Capitol Corridor have no live times on 511', rows: [
+    ['ACE', '#77297d', 'Stockton', '18:38', 41], ['Capitol Corridor', '#15171c', 'Sacramento', '18:50', 53]] },
+  silent: { name: 'VTA light rail', swatch: 'mp-swatch-vta', srcStrong: 'No live times right now', srcRest: '', rows: [] },
+  loading: { name: 'BART', swatch: 'mp-swatch-bart', srcStrong: 'Getting BART’s times', srcRest: '', rows: [] }
+};
+
+class Component extends DCLogic {
+  renderVals() {
+    const kind = this.props.kind || 'bart';
+    const k = K[kind] || K.bart;
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      name: k.name, swatch: k.swatch, srcStrong: k.srcStrong, srcRest: k.srcRest,
+      hasRows: k.rows.length > 0, isSilent: kind === 'silent', isLoading: kind === 'loading', n3: 3,
+      rows: k.rows.map(([line, color, to, time, mins]) => ({ line, color, to, time, mins }))
+    };
+  }
+}
+</script>
+</body>
+</html>

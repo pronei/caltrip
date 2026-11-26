@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stations: the line drawn down the list</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 960px; height: 1960px;">
+<div class="mp-col" data-theme="light" style="width: 480px; min-height: 1960px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div>
+<p class="ct-text-label mp-cap">Every row kind: stop, Express stop, one system, several, weekends, weekdays, Stanford</p>
+<div class="mp-card">
+<dc-import name="Stations" theme="light"  hint-size="100%,1640px"></dc-import>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 480px; min-height: 1960px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div>
+<p class="ct-text-label mp-cap">Every row kind: stop, Express stop, one system, several, weekends, weekdays, Stanford</p>
+<div class="mp-card">
+<dc-import name="Stations" theme="dark"  hint-size="100%,1640px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1960}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

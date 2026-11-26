@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On the map: systems and roads</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="mp-sec" aria-labelledby="ly-h">
+<h3 id="ly-h" class="ct-text-label mp-label">On the map</h3>
+<div class="mp-group" role="group" aria-labelledby="ly-rail">
+<h4 id="ly-rail" class="mp-group-h">Rail and ferries</h4>
+<div class="mp-systems">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<x-import component-from-global-scope="Caltrain.SystemRow" system="{{r.system}}" name="{{r.name}}" on="{{r.on}}" on-change="{{r.toggle}}" note="{{r.note}}" disabled="{{r.disabled}}" lines="{{r.lines}}"></x-import>
+</sc-for>
+</div>
+<sc-if value="{{allOff}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty mp-after">Every system is off. The map shows streets and water only.</p>
+</sc-if>
+</div>
+<div class="mp-group" role="group" aria-labelledby="ly-roads">
+<h4 id="ly-roads" class="mp-group-h">Roads</h4>
+<div class="mp-roads">
+<span class="mp-heat" aria-hidden="true"></span>
+<x-import component-from-global-scope="Caltrain.Toggle" label="Slow roads, cars only" description="{{trafficNote}}" checked="{{trafficOn}}" on-change="{{toggleTraffic}}" disabled="{{trafficOff}}"></x-import>
+</div>
+<sc-if value="{{trafficOn}}" hint-placeholder-val="{{false}}">
+<ul class="mp-tkey" aria-label="Traffic key">
+<li><span class="mp-tline mp-t1" aria-hidden="true"></span>Slower than usual</li>
+<li><span class="mp-tline mp-t2" aria-hidden="true"></span>Much slower</li>
+<li><span class="mp-tline mp-t3" aria-hidden="true"></span>Crawling</li>
+<li><span class="mp-tline mp-t4" aria-hidden="true"></span>Closed</li>
+</ul>
+</sc-if>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","one","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"$preview":{"width":400,"height":560}}'>
+// Systems, names and line colours: the weekly network file (511 regional GTFS, 2026-11-25). Counts are illustrative.
+const SYSTEMS = [
+  ['caltrain', 'Caltrain', '11 trains · positions from 511', 'Off'],
+  ['bart', 'BART', '38 trains · estimated from BART’s stop times', 'Off'],
+  ['vta', 'VTA light rail', '21 trains · positions from 511', 'Off'],
+  ['muni', 'Muni Metro', '29 trains · positions from 511', 'Off'],
+  ['ferry', 'Ferries', '6 boats · positions from 511', 'Off · San Francisco Bay Ferry, Golden Gate Ferry'],
+  ['rail', 'Regional rail', '4 trains · from the timetable', 'Off · ACE, Capitol Corridor']
+];
+const LINES = {
+  bart: [['Blue', '#0099cc'], ['Green', '#339933'], ['Grey', '#b0bec7'], ['Orange', '#ff9933'], ['Red', '#ff0000'], ['Yellow', '#ffff33']],
+  vta: [['Blue Line', '#007acc'], ['Green Line', '#379400'], ['Orange Line', '#cc6600']],
+  muni: [['J', '#a96614'], ['K', '#437c93'], ['L', '#942d83'], ['M', '#008547'], ['N', '#005b95'], ['T', '#bf2b45']],
+  rail: [['Altamont Commuter Express', '#77297d'], ['Capitol Corridor', '#15171c']]
+};
+const START = {
+  default: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  one: { caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false },
+  nolive: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  missing: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  off: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false }
+};
+const TRAFFIC = { off: 'From TomTom', fresh: 'From TomTom, 2 min ago', old: 'From TomTom, 14 min ago · may be out of date', unavailable: 'Not available right now' };
+
+class Component extends DCLogic {
+  state = { on: null, traffic: null };
+  renderVals() {
+    const mode = this.props.systems || 'default';
+    const on = this.state.on || START[mode] || START.default;
+    const t = this.props.traffic || 'off';
+    const trafficOn = this.state.traffic !== null ? this.state.traffic : (t === 'fresh' || t === 'old');
+    const count = Object.values(on).filter(Boolean).length;
+    const rows = SYSTEMS.map(([system, name, onNote, offNote]) => {
+      const missing = mode === 'missing' && system === 'ferry';
+      const isOn = !!on[system] && !missing;
+      let note = isOn ? onNote : offNote;
+      if (missing) note = 'Not in this week’s data';
+      else if (isOn && mode === 'nolive' && system === 'muni') note = 'No live data right now';
+      const lines = isOn && count === 1 && LINES[system] ? LINES[system].map(([n, color]) => ({ name: n, color })) : undefined;
+      return {
+        system, name, on: isOn, note, disabled: missing, lines,
+        toggle: (v) => this.setState({ on: { ...on, [system]: !!v } })
+      };
+    });
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      rows, allOff: count === 0,
+      trafficOn, trafficOff: t === 'unavailable',
+      trafficNote: trafficOn && t === 'off' ? TRAFFIC.fresh : TRAFFIC[t],
+      toggleTraffic: (v) => this.setState({ traffic: !!v })
+    };
+  }
+}
+</script>
+</body>
+</html>

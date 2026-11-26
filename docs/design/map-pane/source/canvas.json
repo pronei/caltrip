@@ -1,0 +1,474 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-26T10:28:00Z"
+ },
+ "title": "Map pane",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Bay · nothing picked · Daylight",
+   "is_interactive": true
+  },
+  "DeskBayDark.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Bay · nothing picked · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskPicked.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Bay · the 522 picked · Daylight",
+   "is_interactive": true
+  },
+  "DeskPickedDark.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Bay · the 522 picked · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskMillbrae.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · Millbrae (BART) · Daylight",
+   "is_interactive": true
+  },
+  "DeskMillbraeDark.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · Millbrae (BART) · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskDiridon.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · San Jose Diridon (VTA, ACE, Capitol Corridor) · Daylight",
+   "is_interactive": true
+  },
+  "DeskDiridonDark.dc.html": {
+   "x": 1520,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · San Jose Diridon (VTA, ACE, Capitol Corridor) · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskPaloAlto.dc.html": {
+   "x": 0,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · Palo Alto (buses only) · Daylight",
+   "is_interactive": true
+  },
+  "DeskPaloAltoDark.dc.html": {
+   "x": 1520,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Area · Palo Alto (buses only) · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneBayPeek.dc.html": {
+   "x": 0,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · peek · Daylight",
+   "is_interactive": true
+  },
+  "PhoneBayPeekDark.dc.html": {
+   "x": 470,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · peek · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneBayHalf.dc.html": {
+   "x": 940,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneBayHalfDark.dc.html": {
+   "x": 1410,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneBayFull.dc.html": {
+   "x": 1880,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · full · Daylight",
+   "is_interactive": true
+  },
+  "PhoneBayFullDark.dc.html": {
+   "x": 2350,
+   "y": 5600,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay · full · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhonePickedPeek.dc.html": {
+   "x": 0,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, the 522 picked · peek · Daylight",
+   "is_interactive": true
+  },
+  "PhonePickedPeekDark.dc.html": {
+   "x": 470,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, the 522 picked · peek · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhonePickedHalf.dc.html": {
+   "x": 940,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, the 522 picked · half · Daylight",
+   "is_interactive": true
+  },
+  "PhonePickedHalfDark.dc.html": {
+   "x": 1410,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, the 522 picked · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneDiridonHalf.dc.html": {
+   "x": 1880,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · San Jose Diridon · half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneDiridonHalfDark.dc.html": {
+   "x": 2350,
+   "y": 6564,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · San Jose Diridon · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneMillbraePeek.dc.html": {
+   "x": 0,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · Millbrae · peek · Daylight",
+   "is_interactive": true
+  },
+  "PhoneMillbraePeekDark.dc.html": {
+   "x": 470,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · Millbrae · peek · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneMillbraeHalf.dc.html": {
+   "x": 940,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · Millbrae · half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneMillbraeHalfDark.dc.html": {
+   "x": 1410,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Area · Millbrae · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneOtherHalf.dc.html": {
+   "x": 1880,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, a BART train picked · half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneOtherHalfDark.dc.html": {
+   "x": 2350,
+   "y": 7528,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Bay, a BART train picked · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "Spec.dc.html": {
+   "x": 3120,
+   "y": 0,
+   "w": 1280,
+   "h": 2500,
+   "title": "Spec and decisions"
+  },
+  "CardsGlance.dc.html": {
+   "x": 0,
+   "y": 9100,
+   "w": 940,
+   "h": 1040,
+   "title": "Parts · the sheet at peek"
+  },
+  "CardsPicked.dc.html": {
+   "x": 1020,
+   "y": 9100,
+   "w": 960,
+   "h": 1260,
+   "title": "Parts · the picked train",
+   "is_interactive": true
+  },
+  "CardsStations.dc.html": {
+   "x": 2060,
+   "y": 9100,
+   "w": 960,
+   "h": 1960,
+   "title": "Parts · stations"
+  },
+  "CardsLayers.dc.html": {
+   "x": 0,
+   "y": 11180,
+   "w": 2240,
+   "h": 1560,
+   "title": "Parts · on the map: systems and roads",
+   "is_interactive": true
+  },
+  "CardsChange.dc.html": {
+   "x": 0,
+   "y": 12860,
+   "w": 2240,
+   "h": 860,
+   "title": "Parts · change here"
+  },
+  "CardsTrains.dc.html": {
+   "x": 0,
+   "y": 13840,
+   "w": 1800,
+   "h": 2480,
+   "title": "Parts · Caltrain trains now",
+   "is_interactive": true
+  },
+  "CardsArea.dc.html": {
+   "x": 0,
+   "y": 16440,
+   "w": 1800,
+   "h": 3360,
+   "title": "Parts · the Area pane",
+   "is_interactive": true
+  },
+  "Pane.dc.html": {
+   "x": 0,
+   "y": 20400,
+   "w": 400,
+   "h": 900,
+   "title": "Component · Pane",
+   "is_interactive": true
+  },
+  "Glance.dc.html": {
+   "x": 480,
+   "y": 20400,
+   "w": 390,
+   "h": 92,
+   "title": "Component · Glance"
+  },
+  "Picked.dc.html": {
+   "x": 950,
+   "y": 20400,
+   "w": 400,
+   "h": 300,
+   "title": "Component · Picked",
+   "is_interactive": true
+  },
+  "ChangeHere.dc.html": {
+   "x": 1430,
+   "y": 20400,
+   "w": 400,
+   "h": 220,
+   "title": "Component · ChangeHere"
+  },
+  "Layers.dc.html": {
+   "x": 1910,
+   "y": 20400,
+   "w": 400,
+   "h": 560,
+   "title": "Component · Layers",
+   "is_interactive": true
+  },
+  "TrainsNow.dc.html": {
+   "x": 2390,
+   "y": 20400,
+   "w": 400,
+   "h": 1120,
+   "title": "Component · TrainsNow",
+   "is_interactive": true
+  },
+  "Stations.dc.html": {
+   "x": 2870,
+   "y": 20400,
+   "w": 400,
+   "h": 1640,
+   "title": "Component · Stations"
+  },
+  "AreaBody.dc.html": {
+   "x": 3350,
+   "y": 20400,
+   "w": 400,
+   "h": 1500,
+   "title": "Component · AreaBody",
+   "is_interactive": true
+  },
+  "DeskScreen.dc.html": {
+   "x": 3830,
+   "y": 20400,
+   "w": 1440,
+   "h": 900,
+   "title": "Component · DeskScreen",
+   "is_interactive": true
+  },
+  "PhoneScreen.dc.html": {
+   "x": 5350,
+   "y": 20400,
+   "w": 390,
+   "h": 844,
+   "title": "Component · PhoneScreen",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "DeskBayDark.dc.html",
+  "DeskPicked.dc.html",
+  "DeskPickedDark.dc.html",
+  "DeskMillbrae.dc.html",
+  "DeskMillbraeDark.dc.html",
+  "DeskDiridon.dc.html",
+  "DeskDiridonDark.dc.html",
+  "DeskPaloAlto.dc.html",
+  "DeskPaloAltoDark.dc.html",
+  "PhoneBayPeek.dc.html",
+  "PhoneBayPeekDark.dc.html",
+  "PhoneBayHalf.dc.html",
+  "PhoneBayHalfDark.dc.html",
+  "PhoneBayFull.dc.html",
+  "PhoneBayFullDark.dc.html",
+  "PhonePickedPeek.dc.html",
+  "PhonePickedPeekDark.dc.html",
+  "PhonePickedHalf.dc.html",
+  "PhonePickedHalfDark.dc.html",
+  "PhoneDiridonHalf.dc.html",
+  "PhoneDiridonHalfDark.dc.html",
+  "PhoneMillbraePeek.dc.html",
+  "PhoneMillbraePeekDark.dc.html",
+  "PhoneMillbraeHalf.dc.html",
+  "PhoneMillbraeHalfDark.dc.html",
+  "PhoneOtherHalf.dc.html",
+  "PhoneOtherHalfDark.dc.html",
+  "Spec.dc.html",
+  "CardsGlance.dc.html",
+  "CardsPicked.dc.html",
+  "CardsStations.dc.html",
+  "CardsLayers.dc.html",
+  "CardsChange.dc.html",
+  "CardsTrains.dc.html",
+  "CardsArea.dc.html",
+  "Pane.dc.html",
+  "Glance.dc.html",
+  "Picked.dc.html",
+  "ChangeHere.dc.html",
+  "Layers.dc.html",
+  "TrainsNow.dc.html",
+  "Stations.dc.html",
+  "AreaBody.dc.html",
+  "DeskScreen.dc.html",
+  "PhoneScreen.dc.html"
+ ],
+ "notes": {
+  "t-desk": {
+   "x": 0,
+   "y": -300,
+   "text": "Desktop · 1440 × 900",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "t-phone": {
+   "x": 0,
+   "y": 5300,
+   "text": "Phone · 390 × 844",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "t-parts": {
+   "x": 0,
+   "y": 8800,
+   "text": "The pane’s parts, every state",
+   "kind": "title1",
+   "maxW": 3020
+  },
+  "t-comp": {
+   "x": 0,
+   "y": 20100,
+   "text": "Components the boards mount",
+   "kind": "title1",
+   "maxW": 5740
+  },
+  "n-data": {
+   "x": 4480,
+   "y": 0,
+   "w": 360,
+   "text": "Data on this canvas. From the timetable: Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125). From the data: stations, Express stops, days, places to change, line names and colours, bus routes (511 regional GTFS, Nov 25). Illustrative: which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA, ACE and Capitol Corridor time, traffic ages. Backdrops: /map from main (f40c62f), built and shot with the dev tiles, the old sheet hidden."
+  },
+  "n-brief": {
+   "x": 4480,
+   "y": 560,
+   "w": 360,
+   "text": "Answers docs/design/map-pane-brief.md and the notes in #190. The seven decisions and the spec are on the board to the left. Every board is interactive: pick a train, switch systems, tap the sheet’s handle."
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Caltrip",
+   "namespace": "caltrain",
+   "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
+   "version": "1795686505-23aa",
+   "copiedAt": "2026-11-26T10:26:26Z"
+  }
+ ]
+}

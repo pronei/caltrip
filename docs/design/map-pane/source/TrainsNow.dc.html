@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain trains now</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="mp-sec" aria-labelledby="tn-h">
+<h3 id="tn-h" class="ct-text-label mp-label">Caltrain trains now</h3>
+<sc-if value="{{hasTrains}}" hint-placeholder-val="{{true}}">
+<div class="mp-group">
+<h4 class="mp-group-h">Southbound <span>towards San Jose</span></h4>
+<ul class="mp-trains">
+<sc-for list="{{sb}}" as="t" hint-placeholder-count="6">
+<li><button type="button" class="mp-train" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">
+<span class="mp-train-chip" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainChip" number="{{t.number}}" service="{{t.service}}" size="sm"></x-import></span>
+<span><span class="ct-sr">Southbound {{t.serviceWord}} {{t.number}}, </span><span class="mp-where">{{t.where}}</span><span class="mp-how"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="{{t.mark}}"></x-import></span><span><span aria-hidden="true">{{t.serviceWord}} · </span>{{t.how}}</span></span></span>
+</button></li>
+</sc-for>
+</ul>
+</div>
+<div class="mp-group">
+<h4 class="mp-group-h">Northbound <span>towards San Francisco</span></h4>
+<ul class="mp-trains">
+<sc-for list="{{nb}}" as="t" hint-placeholder-count="5">
+<li><button type="button" class="mp-train" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">
+<span class="mp-train-chip" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainChip" number="{{t.number}}" service="{{t.service}}" size="sm"></x-import></span>
+<span><span class="ct-sr">Northbound {{t.serviceWord}} {{t.number}}, </span><span class="mp-where">{{t.where}}</span><span class="mp-how"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="{{t.mark}}"></x-import></span><span><span aria-hidden="true">{{t.serviceWord}} · </span>{{t.how}}</span></span></span>
+</button></li>
+</sc-for>
+</ul>
+</div>
+<sc-if value="{{isLive}}" hint-placeholder-val="{{true}}">
+<x-import class="mp-after" component-from-global-scope="Caltrain.Provenance" source="live" as-of="{{asOf}}" now="{{now}}" detail="A train without a fresh report is placed by its stop times or the timetable; its row says which."></x-import>
+</sc-if>
+<sc-if value="{{isTimetable}}" hint-placeholder-val="{{false}}">
+<x-import class="mp-after" component-from-global-scope="Caltrain.Provenance" source="schedule" detail="511 has no positions right now, so every train is placed by the published timetable."></x-import>
+</sc-if>
+</sc-if>
+<sc-if value="{{isNone}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty">No Caltrain trains are on the line right now. The first, the 101, leaves Tamien at <span class="mp-mono">4:37 AM</span>.</p>
+<x-import class="mp-after" component-from-global-scope="Caltrain.Provenance" source="schedule"></x-import>
+</sc-if>
+<sc-if value="{{isOff}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty">Caltrain is switched off. Switch it on under On the map to see its trains here and on the map.</p>
+</sc-if>
+<div class="mp-after">
+<x-import component-from-global-scope="Caltrain.MarkKey" title="Train key" items="{{key}}"></x-import>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"state":{"editor":"enum","options":["live","timetable","none","off"],"default":"live"},"picked":{"editor":null},"onPick":{"editor":null},"$preview":{"width":400,"height":1120}}'>
+// Positions: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125), as /map words them.
+// Which trains 511 has reported, and how long ago, is illustrative.
+const NOW = new Date('2026-12-01T17:57:00-08:00');
+const SB = [
+  ['152', 'local', 'Between San Francisco and 22nd Street', 'reported', 'reported 12 seconds ago'],
+  ['424', 'limited', 'Between 22nd Street and South San Francisco', 'reported', 'reported 31 seconds ago'],
+  ['150', 'local', 'At Hillsdale', 'reported', 'reported 8 seconds ago'],
+  ['522', 'express', 'Between Redwood City and Palo Alto', 'reported', 'reported 40 seconds ago'],
+  ['148', 'local', 'Between Mountain View and Sunnyvale', 'ageing', 'reported 2 minutes ago'],
+  ['420', 'limited', 'Approaching San Jose Diridon', 'estimated', 'estimated from 511’s stop times']
+];
+const NB = [
+  ['149', 'local', 'At San Bruno', 'reported', 'reported 20 seconds ago'],
+  ['523', 'express', 'Between Hillsdale and San Mateo', 'reported', 'reported just now'],
+  ['151', 'local', 'Between Palo Alto and Menlo Park', 'timetable', 'from the timetable'],
+  ['425', 'limited', 'At Sunnyvale', 'reported', 'reported 44 seconds ago'],
+  ['153', 'local', 'Between Tamien and San Jose Diridon', 'reported', 'reported 26 seconds ago']
+];
+const WORD = { express: 'Express', limited: 'Limited', local: 'Local' };
+
+class Component extends DCLogic {
+  state = { picked: null };
+  row([number, service, where, mark, how], timetable, picked) {
+    const pressed = picked === number;
+    return {
+      number, service, where, serviceWord: WORD[service],
+      mark: timetable ? 'timetable' : pressed ? 'picked' : mark,
+      how: timetable ? 'from the timetable' : how,
+      pressed: pressed ? 'true' : 'false',
+      pick: () => {
+        const next = pressed ? null : number;
+        if (this.props.onPick) this.props.onPick(next); else this.setState({ picked: next });
+      }
+    };
+  }
+  renderVals() {
+    const s = this.props.state || 'live';
+    const picked = this.props.picked !== undefined ? this.props.picked : this.state.picked;
+    const timetable = s === 'timetable';
+    const h = window.React.createElement, C = window.Caltrain;
+    const key = [
+      { mark: h(C.TrainChip, { number: '522', service: 'express', size: 'sm' }), label: 'Express' },
+      { mark: h(C.TrainChip, { number: '424', service: 'limited', size: 'sm' }), label: 'Limited' },
+      { mark: h(C.TrainChip, { number: '152', service: 'local', size: 'sm' }), label: 'Local' },
+      { mark: h(C.TrainMark, { state: 'reported' }), label: 'Reported by 511' },
+      { mark: h(C.TrainMark, { state: 'ageing' }), label: 'Report getting old', detail: 'over 90 seconds' },
+      { mark: h(C.TrainMark, { state: 'estimated' }), label: 'Estimated from stop times' },
+      { mark: h(C.TrainMark, { state: 'timetable' }), label: 'From the timetable' },
+      { mark: h(C.TrainMark, { state: 'picked' }), label: 'The train you picked' }
+    ];
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      hasTrains: s === 'live' || s === 'timetable', isLive: s === 'live', isTimetable: timetable,
+      isNone: s === 'none', isOff: s === 'off',
+      sb: SB.map((r) => this.row(r, timetable, picked)),
+      nb: NB.map((r) => this.row(r, timetable, picked)),
+      asOf: new Date(NOW.getTime() - 8000), now: NOW, key
+    };
+  }
+}
+</script>
+</body>
+</html>
