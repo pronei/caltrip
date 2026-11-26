@@ -41,6 +41,7 @@ const runs: RideRun[] = SCENARIO ? [] : trainRuns(train.number).map(({ train: t,
       train={String(train.number)} service={svc(train.service)} from={stationName(from)} to={stationName(to)} stations={stations}
       nowMinutes={SCENARIO ? toMinutes(nowHHMM()) : undefined} runs={SCENARIO ? undefined : runs} track={live?.track} delayMinutes={live?.delayMinutes}
     />
+    <a class="onmap" href={`/map/?train=${train.number}`}>See the {train.number} on the map</a>
     {SCENARIO ? (
       <Provenance
         source="schedule"
@@ -54,5 +55,6 @@ const runs: RideRun[] = SCENARIO ? [] : trainRuns(train.number).map(({ train: t,
 
 <style>
   .muted { color: var(--ct-ink-3); font-size: 14px; }
+  .onmap { display: inline-flex; align-items: center; min-height: var(--ct-target); align-self: flex-start; font-weight: 700; }
   .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); font-weight: 700; text-decoration: none; align-self: flex-start; }
 </style>

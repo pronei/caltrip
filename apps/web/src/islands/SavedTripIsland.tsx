@@ -118,6 +118,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
+        <a className={s.onMap} href={`/map/?train=${t.train}`}>See the {t.train} on the map</a>
         {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
             the route status (its line held from the start, the line-wide alerts filling it), the tip (from the schedule, or when 511 makes the hero late),
             then the line about where the delays came from. */}

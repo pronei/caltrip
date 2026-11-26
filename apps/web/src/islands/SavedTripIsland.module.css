@@ -11,3 +11,4 @@
    Doubled so it outranks the kit's own rule for the block, whichever stylesheet loads last. */
 @media (min-width: 960px) { .alsoNarrow.alsoNarrow { display: none; } }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+.onMap { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ct-target); font-weight: 700; }
