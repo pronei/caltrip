@@ -145,7 +145,8 @@ export function BaySheet(p: {
   return (
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} />
-      <section className={s.section} aria-labelledby="bay-systems">
+      {/* Switches need script; without it the preview shows the systems that are on at first. */}
+      <section className={cx(s.section, "ct-js-only")} aria-labelledby="bay-systems">
         <h3 id="bay-systems" className={cx(s.sectionTitle, "ct-text-label")}>Systems</h3>
         <div className={s.systems}>
           {SYSTEMS.map((id) => {
@@ -255,6 +256,8 @@ export function AreaSheet(p: {
   /** M4 puts the connecting systems' departures here. */
   live?: ReactNode;
   next?: NextStop | null;
+  /** The system switches, so they can be reached while snapped (on a phone they are also over the map). */
+  switches?: ReactNode;
 }) {
   const [openCard, setOpenCard] = useState<number | null>(null);
   const st = p.station;
@@ -350,6 +353,12 @@ export function AreaSheet(p: {
           <Provenance source="schedule" detail="Routes stopping within 350 m, from each agency's timetable on 511. Their departure times are not shown yet." />
         )}
       </section>
+      {p.switches ? (
+        <section className={cx(s.section, s.areaSwitches)} aria-labelledby="area-systems">
+          <h3 id="area-systems" className={cx(s.sectionTitle, "ct-text-label")}>Systems on the map</h3>
+          {p.switches}
+        </section>
+      ) : null}
     </>
   );
 }

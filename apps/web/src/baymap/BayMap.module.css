@@ -185,6 +185,9 @@
 .chipRow { position: absolute; z-index: 3; top: 64px; left: 0; right: 0; display: flex; gap: var(--ct-space-2); padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
 .chipRow::-webkit-scrollbar { display: none; }
 .chipRow > * { flex: none; }
+/* The same chips in the Area sheet, for wide screens, where there is no row over the map. */
+.areaSwitches { display: none; }
+.chipWrap { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
 
 /* The control column: compass, locate, zoom in and out. */
 .column { position: absolute; z-index: 3; top: var(--column-top); right: 12px; display: flex; flex-direction: column; align-items: center; gap: var(--ct-space-2); }
@@ -228,6 +231,7 @@
   }
   .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
   .chipRow { display: none; }
+  .areaSwitches { display: flex; }
   /* The header pill: back and the page's name in one floating surface. */
   .topbar {
     right: auto; left: 24px; top: 16px; max-width: calc(100vw - 400px - 120px); padding: 6px;

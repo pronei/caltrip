@@ -30,7 +30,12 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # PUBLIC_E2E sets window.__caltripMap for the map tests; live.test is answered by Playwright (apps/web/e2e/live.ts).
+      # Neither is ever set by deploy.yml.
       - run: pnpm build
+        env:
+          PUBLIC_E2E: "1"
+          PUBLIC_LIVE_URL: http://live.test
       - run: pnpm --filter @caltrip/web exec playwright install --with-deps chromium
       - run: pnpm --filter @caltrip/web e2e
       # axe (WCAG 2.2 A/AA) and Archivo on every main route at 390×844 and 1440×900, light and dark, with and

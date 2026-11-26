@@ -424,6 +424,9 @@ export default function BayMap(p: BayMapProps) {
     return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
   })() : null;
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
+  const chips = SYSTEMS.map((id) => (
+    <SystemRow key={id} variant="chip" system={id} name={CHIP_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
+  ));
 
   return (
     <div
@@ -489,13 +492,7 @@ export default function BayMap(p: BayMapProps) {
       {mapFailed && mode === "map" ? <p className={cx(s.failNote, "ct-text-small")} role="status">{MAP_FAILED}</p> : null}
 
       {/* On a phone, the systems as chips over the map, so one can be switched without opening the sheet. */}
-      {mode === "map" && !mapFailed ? (
-        <div className={s.chipRow} role="group" aria-label="Systems on the map">
-          {SYSTEMS.map((id) => (
-            <SystemRow key={id} variant="chip" system={id} name={CHIP_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
-          ))}
-        </div>
-      ) : null}
+      {mode === "map" && !mapFailed ? <div className={cx(s.chipRow, "ct-js-only")} role="group" aria-label="Systems on the map">{chips}</div> : null}
 
       {/* The controls column: what gestures do, as buttons. */}
       {mapReady && mode === "map" ? (
@@ -559,6 +556,7 @@ export default function BayMap(p: BayMapProps) {
                 corridor={corridor}
                 now={now}
                 next={next}
+                switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
               />
             ) : (
               <BaySheet
