@@ -82,13 +82,13 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
   const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
   const close = (
     <button type="button" className={s.pickedClose} onClick={onClose}>
-      Stop following the {id}
+      {id.includes(":") ? "Stop following this train" : `Stop following the ${id}`}
     </button>
   );
   if (picked.kind === "missing") {
     return (
       <section className={s.picked} aria-label="The train you picked">
-        <p className={s.pickedWhere}>Train {id} isn't on the line right now.</p>
+        <p className={s.pickedWhere}>{id.includes(":") ? "That train isn't on the map right now." : `Train ${id} isn't on the line right now.`}</p>
         <div className={s.pickedActions}>{close}</div>
       </section>
     );

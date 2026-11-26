@@ -1,6 +1,11 @@
-// The network's GeoJSON for the map's sources, from /map/network.json: in the lazy chunk, never the first script.
+// The network's GeoJSON for the map's sources, from /map/network.json, and Caltrain's trains from the network view in
+// the terms the trains list, chips and words already read. Small: no data of its own.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import type { LngLat } from "../map/model";
+import type { Corridor } from "../map/corridor";
+import { pointAt } from "../map/geo";
+import type { LngLat, MapStation, MapVehicle } from "../map/model";
+import type { TimetableFeed } from "../map/timetable";
 import type { PageNetwork } from "./server";
 import type { SystemsOn } from "./systems";
 
@@ -43,4 +48,83 @@ export function stopFeatures(n: PageNetwork, on: SystemsOn): FeatureCollection<P
       .filter((s) => s.system !== "caltrain" && on[s.system])
       .map((s) => ({ type: "Feature", properties: { id: s.id, system: s.system, name: s.name }, geometry: { type: "Point", coordinates: s.at } })),
   };
+}
+
+const clamp01 = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
+
+/**
+ * The Caltrain entries as the list, chips and words read them: service and direction by train number from the
+ * timetable slice (a number it doesn't have is kept, as a Local, its direction from its travel), and `between` and
+ * `fraction` from the vehicle's `prev`, `next` and `alongM`. The line runs San Francisco (0 m) to Gilroy.
+ */
+export function caltrainFrom(net: NetworkVehicle[], feed: Pick<TimetableFeed, "schedule"> | null, corridor: Corridor): MapVehicle[] {
+  const out: MapVehicle[] = [];
+  const order = corridor.stations;
+  const index = (id: string) => order.findIndex((st) => st.id === id);
+  for (const v of net) {
+    if (v.system !== "caltrain") continue;
+    const train = Number(v.id);
+    if (!Number.isInteger(train)) continue;
+    const southbound = v.next ? v.next.alongM >= v.alongM && !(v.next.alongM === v.alongM && v.reverse) : !v.reverse;
+    const t = feed?.schedule.train(train);
+    const direction = t?.direction ?? (southbound ? "sb" : "nb");
+    let between: [string, string];
+    let fraction = 0;
+    if (v.standing) between = [v.standing, v.standing];
+    else if (v.next) {
+      let from: MapStation | undefined = v.prev ? corridor.station(v.prev.station) : undefined;
+      if (!from) {
+        // First seen mid-run: the stop before its next one, the way it is going.
+        const i = index(v.next.station);
+        from = i < 0 ? undefined : order[i + (southbound ? -1 : 1)];
+      }
+      const fromM = v.prev?.alongM ?? from?.measure;
+      if (!from || fromM === undefined || from.id === v.next.station) between = [v.next.station, v.next.station];
+      else {
+        fraction = clamp01((v.alongM - fromM) / (v.next.alongM - fromM));
+        between = fraction >= 0.999 ? [v.next.station, v.next.station] : [from.id, v.next.station];
+        if (fraction >= 0.999) fraction = 0;
+      }
+    } else {
+      // No next stop: at the station nearest where it is.
+      const near = order.reduce((a, b) => (Math.abs(b.measure - v.alongM) < Math.abs(a.measure - v.alongM) ? b : a), order[0]);
+      between = [v.prev?.station ?? near.id, v.prev?.station ?? near.id];
+    }
+    const [lon, lat] = pointAt(corridor.line, corridor.measureOf({ between, fraction })).at as LngLat;
+    const terminus = t?.stops.at(-1)?.stationId;
+    out.push({
+      train,
+      lat,
+      lon,
+      between,
+      fraction,
+      asOf: v.asOf,
+      provenance: v.source === "timetable" ? "schedule" : v.provenance,
+      ...(v.source === "estimated" ? { estimated: "stop-times" as const } : {}),
+      service: t?.service ?? "local",
+      direction,
+      boarding: Boolean(v.standing) && v.standing !== terminus,
+    });
+  }
+  return out.sort((a, b) => a.train - b.train);
+}
+
+/**
+ * Caltrain trains only the timetable places (511 has nothing on them), as network vehicles on Caltrain's line so the
+ * layers draw them hollow and their chips ride them: the corridor's metres from San Francisco are the network line's
+ * to within 0.2%. `asOf` is the timetable's moment, so each 15 s update glides them on.
+ */
+export function timetableVehicles(trains: MapVehicle[], corridor: Corridor, at: number): NetworkVehicle[] {
+  const asOf = new Date(at).toISOString();
+  return trains.map((t) => ({
+    id: String(t.train),
+    system: "caltrain",
+    line: "caltrain",
+    alongM: corridor.measureOf(t),
+    reverse: t.direction === "nb",
+    asOf,
+    source: "timetable",
+    ...(t.between[0] === t.between[1] ? { standing: t.between[0] } : {}),
+    provenance: "schedule",
+  }));
 }
