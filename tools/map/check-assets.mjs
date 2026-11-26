@@ -9,7 +9,7 @@ const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
 const json = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-// Tiles: the dev fixture is z7–10, the corridor's bbox, water and roads only, ≤ 2 MB.
+// Tiles: the dev fixture is z7–10, covering the Bay box, water and roads only, ≤ 2 MB.
 const tiles = join(PUBLIC_MAP, "dev.pmtiles");
 expect(existsSync(tiles), "apps/web/public/map/dev.pmtiles is missing (pnpm --filter @caltrip/map-tools tiles:dev)");
 if (existsSync(tiles)) {
@@ -21,7 +21,8 @@ if (existsSync(tiles)) {
   await close();
   expect(h.minZoom === 7 && h.maxZoom === 10, `dev.pmtiles covers z${h.minZoom}–${h.maxZoom}, not z7–10`);
   const bounds = [h.minLon, h.minLat, h.maxLon, h.maxLat];
-  expect(bounds.every((v, i) => Math.abs(v - BBOX[i]) < 1e-6), `dev.pmtiles bounds ${bounds.join(",")} are not the corridor ${BBOX.join(",")}`);
+  const covers = bounds[0] <= BAY_BBOX[0] + 1e-6 && bounds[1] <= BAY_BBOX[1] + 1e-6 && bounds[2] >= BAY_BBOX[2] - 1e-6 && bounds[3] >= BAY_BBOX[3] - 1e-6;
+  expect(covers, `dev.pmtiles bounds ${bounds.join(",")} do not cover the Bay ${BAY_BBOX.join(",")} (pnpm --filter @caltrip/map-tools tiles:dev)`);
   const layers = (meta.vector_layers ?? []).map((l) => l.id).sort();
   expect(JSON.stringify(layers) === JSON.stringify(["roads", "water"]), `dev.pmtiles has layers ${layers.join(", ")}; the style draws only roads and water`);
 }

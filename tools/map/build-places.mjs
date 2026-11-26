@@ -5,8 +5,9 @@
 //   --zcta=YYYY picks the Census Gazetteer year (default 2025)
 //
 // Sources, both free to redistribute:
-//   - OpenStreetMap names (ODbL) from the `places` and `pois` layers of the raw z7–14 Protomaps extract that
-//     build-tiles.mjs caches (`.cache/protomaps-<build>-z7-14.pmtiles`), read at z14 before anything is cut away.
+//   - OpenStreetMap names (ODbL) from the `places` and `pois` layers of a raw z7–14 Protomaps extract of the corridor
+//     (`.cache/protomaps-<build>-z7-14.pmtiles`), read at z14 before anything is cut away. The tiles now cover the
+//     whole Bay and cache their own extract (`protomaps-<build>-bay-z7-14.pmtiles`); places stay on the corridor.
 //   - ZIP codes: US Census ZCTA Gazetteer internal points (public domain).
 // Every place is inside the corridor box the tiles use. No street addresses: there is no geocoder behind this.
 // Budget: at most 150 KB gzip (check-assets.mjs holds it in `pnpm check`).
@@ -42,7 +43,7 @@ const build = arg("build") ?? cached.at(-1) ?? (await newestBuild());
 if (!/^\d{8}$/.test(build)) throw new Error(`--build must be YYYYMMDD, got ${build}`);
 const raw = join(CACHE, `protomaps-${build}-z7-14.pmtiles`);
 if (!existsSync(raw)) {
-  // The same extract `tiles` makes (and caches) before it cuts the tiles down.
+  // The corridor's raw extract, as `tiles` made it before the tiles widened to the Bay.
   console.log(`Extracting z7–14 for ${BBOX.join(",")} from the ${build} Protomaps build`);
   execFileSync(await pmtilesCli(), ["extract", `https://build.protomaps.com/${build}.pmtiles`, raw, `--bbox=${BBOX.join(",")}`, "--minzoom=7", "--maxzoom=14", "--quiet"], { stdio: "inherit" });
 }
