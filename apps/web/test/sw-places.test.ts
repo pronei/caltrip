@@ -55,3 +55,40 @@ describe("the service worker and place search", () => {
     expect((await get("/places/places.json"))?.ok ?? false).toBe(false);
   });
 });
+
+// #164: a new deploy's worker deletes the old deploy's cache. The places files change only when tools/map reruns, so
+// it carries them over first, and place search keeps working offline across a deploy.
+describe("the service worker across a deploy", () => {
+  it("copies /places/ from the previous cache into its own before deleting the old one", async () => {
+    const stores = new Map<string, Map<string, Response>>();
+    const path = (k: any) => new URL(typeof k === "string" ? k : k.url, "https://caltrip.test").pathname;
+    const open = async (name: string) => {
+      const store = stores.get(name) ?? stores.set(name, new Map()).get(name)!;
+      return {
+        match: async (k: any) => store.get(path(k))?.clone(),
+        put: async (k: any, v: Response) => void store.set(path(k), v),
+        keys: async () => [...store.keys()].map((p) => ({ url: `https://caltrip.test${p}` })),
+        delete: async (k: any) => store.delete(path(k)),
+        add: async () => {},
+      };
+    };
+    const old = await open("caltrip-previous");
+    await old.put("/places/places.json", new Response('{"places":[1]}'));
+    await old.put("/places/stops.json", new Response('{"stops":[2]}'));
+    await old.put("/stations/millbrae/", new Response("<html>"));
+    const caches = { open, keys: async () => [...stores.keys()], delete: async (k: string) => stores.delete(k), match: async () => undefined };
+    const handlers: Record<string, (e: any) => void> = {};
+    const self = { addEventListener: (t: string, f: any) => (handlers[t] = f), skipWaiting() {}, clients: { claim() {}, matchAll: async () => [] } };
+    new Function("self", "caches", "fetch", "location", source)(self, caches, async () => { throw new TypeError("offline"); }, { origin: "https://caltrip.test" });
+    let done: Promise<unknown> = Promise.resolve();
+    handlers.activate!({ waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+    expect(stores.has("caltrip-previous")).toBe(false);
+    const [current] = [...stores.keys()];
+    expect(current).toMatch(/^caltrip-/);
+    const now = await open(current!);
+    expect(await (await now.match("/places/places.json"))!.text()).toBe('{"places":[1]}');
+    expect(await (await now.match("/places/stops.json"))!.text()).toBe('{"stops":[2]}');
+    expect(await now.match("/stations/millbrae/")).toBeUndefined();
+  });
+});

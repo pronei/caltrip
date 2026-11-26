@@ -1,6 +1,6 @@
 /**
  * Place search on Stations, in the browser: the gazetteer (`/places/places.json`, tools/map/build-places.mjs) and the
- * BART and VTA light-rail stations (`/places/stops.json`, tools/map/build-stops.mjs) are fetched on first use and kept in
+ * BART and VTA light-rail stations (`/places/stops.json`, tools/map/build-network.mjs) are fetched on first use and kept in
  * memory, never bundled; the device's position is asked for only on a click, turned into the nearest stations at once,
  * and never stored or sent anywhere.
  */
@@ -24,15 +24,17 @@ export function loadQuery(): Promise<Query> {
 }
 
 /**
- * BART and VTA light-rail stations. The file is built by a workflow with the 511 key, so until it exists (or if it is
- * unreadable) there are none and search answers with Caltrain alone; a network failure is a failure, as for the gazetteer.
+ * BART and VTA light-rail stations (tools/map/build-network.mjs). Without them search answers with Caltrain alone, so
+ * any failure resolves to none: a missing file, a body that isn't JSON (an HTML page answering for it), no network.
+ * A failure is forgotten, so the next search tries again (#164).
  */
 export function loadStops(): Promise<Stop[]> {
   stopsLoading ??= fetch("/places/stops.json")
-    .then((r) => (r.ok ? r.json().then((d: { stops?: Stop[] }) => d.stops ?? [], () => []) : []))
-    .catch((e) => {
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`stops.json: HTTP ${r.status}`))))
+    .then((d: { stops?: unknown }) => (Array.isArray(d?.stops) ? (d.stops as Stop[]) : Promise.reject(new Error("stops.json: no stops"))))
+    .catch(() => {
       stopsLoading = null;
-      throw e;
+      return [];
     });
   return stopsLoading;
 }
