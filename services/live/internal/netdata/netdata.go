@@ -60,6 +60,7 @@ type Network struct {
 	lines        map[string][]*Line  // system → lines, in file order
 	byRoute      map[string]*Line
 	byStation    map[string]*Station
+	stations     map[string][]*Station          // system → stations, in file order
 	byStop       map[string]*Station            // first in file order
 	bySystemStop map[string]map[string]*Station // system → stop id → station
 	interchanges map[string][]string
@@ -99,7 +100,7 @@ func Load(path string) (*Network, error) {
 	}
 	n := &Network{
 		operators: map[string][]string{}, lines: map[string][]*Line{}, byRoute: map[string]*Line{},
-		byStation: map[string]*Station{}, byStop: map[string]*Station{}, bySystemStop: map[string]map[string]*Station{},
+		byStation: map[string]*Station{}, stations: map[string][]*Station{}, byStop: map[string]*Station{}, bySystemStop: map[string]map[string]*Station{},
 		interchanges: f.Interchanges,
 	}
 	for _, s := range f.Systems {
@@ -109,6 +110,7 @@ func Load(path string) (*Network, error) {
 		for _, st := range s.Stations {
 			st.System = s.ID
 			n.byStation[st.ID] = st
+			n.stations[s.ID] = append(n.stations[s.ID], st)
 			for _, id := range st.StopIDs {
 				n.bySystemStop[s.ID][id] = st
 				if _, ok := n.byStop[id]; !ok {
@@ -137,11 +139,26 @@ func (n *Network) Operators(system string) []string { return n.operators[system]
 // Lines are a system's lines in the file's order.
 func (n *Network) Lines(system string) []*Line { return n.lines[system] }
 
+// Line is the line with this network id ("bart:red").
+func (n *Network) Line(id string) (*Line, bool) {
+	for _, s := range n.systems {
+		for _, l := range n.lines[s] {
+			if l.ID == id {
+				return l, true
+			}
+		}
+	}
+	return nil, false
+}
+
 // LineByRoute finds the line a 511 route id ("BA:Red-S") runs on.
 func (n *Network) LineByRoute(routeID string) (*Line, bool) {
 	l, ok := n.byRoute[routeID]
 	return l, ok
 }
+
+// Stations are a system's stations in the file's order.
+func (n *Network) Stations(system string) []*Station { return n.stations[system] }
 
 // Station is the station with this network id.
 func (n *Network) Station(id string) (*Station, bool) {

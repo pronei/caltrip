@@ -22,16 +22,17 @@ type Timetables struct {
 }
 
 type ttDeparture struct {
-	line, destination string
-	days              []string // weekday | saturday | sunday
-	secs              int      // seconds after the service day's noon minus 12 h; may pass 24:00
+	trip, line, destination string
+	days                    []string // weekday | saturday | sunday
+	secs                    int      // seconds after the service day's noon minus 12 h; may pass 24:00
 }
 
 // Departure is one timetabled departure. Destination is the trip's last
-// station (a network station id).
+// station (a network station id); Trip is the GTFS trip id as the file writes
+// it ("SB:…"), so a live update of the same trip can replace it.
 type Departure struct {
-	Line, Destination string
-	At                time.Time
+	Trip, Line, Destination string
+	At                      time.Time
 }
 
 // LoadTimetables reads the timetables. A missing file is not an error: an
@@ -51,6 +52,7 @@ func LoadTimetables(path string) (*Timetables, error) {
 	}
 	var f struct {
 		Trips []struct {
+			ID     string      `json:"id"`
 			System string      `json:"system"`
 			Line   string      `json:"line"`
 			Days   []string    `json:"days"`
@@ -73,7 +75,7 @@ func LoadTimetables(path string) (*Timetables, error) {
 			if t.at[tr.System] == nil {
 				t.at[tr.System] = map[string][]ttDeparture{}
 			}
-			t.at[tr.System][s[0]] = append(t.at[tr.System][s[0]], ttDeparture{line: tr.Line, destination: dest, days: tr.Days, secs: secs})
+			t.at[tr.System][s[0]] = append(t.at[tr.System][s[0]], ttDeparture{trip: tr.ID, line: tr.Line, destination: dest, days: tr.Days, secs: secs})
 		}
 	}
 	return t, nil
@@ -100,7 +102,7 @@ func dayType(d time.Weekday) string {
 }
 
 // Next is up to n departures from station after the given time, soonest
-// first. Yesterday's service day is read too, for trips past 24:00. Holidays
+// first. Yesterday's service day is read too, for trips past 24:00, and tomorrow's. Holidays
 // are not known: a holiday reads as its weekday.
 func (t *Timetables) Next(system, station string, after time.Time, n int) []Departure {
 	deps := t.at[system][station]
@@ -109,7 +111,7 @@ func (t *Timetables) Next(system, station string, after time.Time, n int) []Depa
 	}
 	local := after.In(t.loc)
 	var out []Departure
-	for back := 1; back >= 0; back-- {
+	for back := 1; back >= -1; back-- {
 		y, m, d := local.Date()
 		// GTFS times count from noon minus 12 h, which is midnight except on the two days the clocks change.
 		day := time.Date(y, m, d-back, 12, 0, 0, 0, t.loc).Add(-12 * time.Hour)
@@ -120,7 +122,7 @@ func (t *Timetables) Next(system, station string, after time.Time, n int) []Depa
 			}
 			at := day.Add(time.Duration(dep.secs) * time.Second)
 			if at.After(after) {
-				out = append(out, Departure{Line: dep.line, Destination: dep.destination, At: at})
+				out = append(out, Departure{Trip: dep.trip, Line: dep.line, Destination: dep.destination, At: at})
 			}
 		}
 	}

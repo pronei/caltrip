@@ -157,8 +157,13 @@ func TestTimetablesNext(t *testing.T) {
 	}
 	// Saturday runs the weekend trip, not the weekday ones; Friday's 24:30 still counts early on Saturday.
 	sat := tt.Next("ferry", "ferry:sf", time.Date(2026, 11, 28, 0, 10, 0, 0, pt), 3)
-	if len(sat) != 2 || !sat[0].At.Equal(time.Date(2026, 11, 28, 0, 30, 0, 0, pt)) || sat[1].At.Hour() != 10 {
+	if len(sat) != 3 || !sat[0].At.Equal(time.Date(2026, 11, 28, 0, 30, 0, 0, pt)) || sat[1].At.Hour() != 10 || sat[2].At.Day() != 29 {
 		t.Errorf("Next(sat 00:10) = %+v", sat)
+	}
+	// Tomorrow's service day too: after Friday's last, Saturday's first.
+	fri := tt.Next("ferry", "ferry:sf", time.Date(2026, 11, 27, 9, 0, 0, 0, pt), 3)
+	if len(fri) != 2 || fri[1].At.Day() != 28 || fri[1].At.Hour() != 10 || fri[1].Trip != "SB:sat" {
+		t.Errorf("Next(fri 09:00) = %+v, want 00:30 then Saturday 10:00", fri)
 	}
 	if got := tt.Next("bart", "bart:millbrae", wed, 4); len(got) != 0 {
 		t.Errorf("BART has no timetable, got %+v", got)
