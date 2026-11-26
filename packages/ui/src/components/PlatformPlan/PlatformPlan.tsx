@@ -74,9 +74,9 @@ const WORDS: Record<Drawn, string> = { arriving: "now arriving on", "at-platform
 /**
  * Where a train's middle sits along its track, 0 = south (left) to 1 = north (right), for a southbound train: it
  * brakes to a stop short of the platform's middle, stands at the middle, and pulls out by the south end, its number still in view until it is gone.
- * Northbound is the mirror image.
+ * Northbound is the mirror image. A next train's outline is anchored at its approach end (`next` is that end's edge).
  */
-const AT: Record<Drawn, number> = { arriving: 0.8, "at-platform": 0.5, departing: 0.2, next: 0.7 };
+const AT: Record<Drawn, number> = { arriving: 0.8, "at-platform": 0.5, departing: 0.2, next: 0.96 };
 /** The plan's width the motion durations are sized for: a phone's. */
 const NOMINAL_W = 300;
 

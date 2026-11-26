@@ -53,13 +53,15 @@
 .edge-top::after { top: -6px; }
 .edge-bottom::after { bottom: -6px; }
 
-/* The next train: a still, dashed outline at its approach end. */
+/* The next train: a still, dashed outline at its approach end, kept inside the track however long its note. */
 .next {
-  position: absolute; top: 4px; left: calc(var(--at) * 100%); translate: -50% 0;
+  position: absolute; top: 4px; max-width: 92%;
   display: flex; align-items: center; justify-content: center; gap: .45em; box-sizing: border-box; min-width: 40%; height: 24px; padding: 0 12px;
   border: 1.5px dashed var(--ct-local-ring); border-radius: 10px; background: var(--ground);
   font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ct-ink-2); white-space: nowrap;
 }
+.next.nb { left: 4%; }
+.next.sb { right: 4%; }
 .nextNum { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: 0; }
 
 /* Many tracks (Diridon): tighter rows, same type floor. */
