@@ -9,7 +9,7 @@ The other files here are the spec. Every boxes.dev thread reads `CLAUDE.md`, the
 | `kit.md` | every component of the design system: anatomy, props, states, tokens, motion, a11y | `kit` |
 | `screens.md` | the screens of the app and which components they are made of | `screens` |
 | `data.md` | the schedule and live-data layer, types and the fixture scenario every screen uses | `data` |
-| `map.md` | the live map: three zoom tiers, tile pipeline, vehicle layer | `map` |
+| `map.md` | the live map: a free map of the Bay, shortcuts and the snap, systems, picking a train, tile pipeline | `map` |
 | `live-service.md` | the Go ingest and SSE service | `live` |
 | `roadmap.md`, `roadmap/` | the current plan: six work packages, their order, the sizing rules and the owner's decisions; one brief per package | all |
 | `threads.md` | Pass 1 and Pass 3 thread plans, kept for reference; package briefs cite its Pass 3 acceptance lists | all |

@@ -15,7 +15,7 @@ Routes:
 | `/stations/[id]` | Station | board, connections |
 | `/timetable` | Timetable | Timetable (offline-capable) |
 | `/alerts` | Alerts | none: 0 KB of script |
-| `/map`, `/map/[station]`, `/map/[station]/platforms` | Live map: Line, Area, Station tiers | MapLibre (`map.md`) |
+| `/map`, `/map/[station]`, `/map/[station]/platforms` | Live map: a free map of the Bay; Bay, Line, Area and Station shortcuts | MapLibre (`map.md`) |
 | `/schedule/[station].json` | not a screen: one schedule file per origin station | — |
 
 ## One fact once
@@ -97,7 +97,7 @@ The kit's grammar (`docs/kit.md`, "The motion grammar") drives five moments. Whe
 2. **Delays.** DelayTag and TimeDisplay roll 8px when a live value changes. On a Ride page a change in the train's live delay gives a double haptic tick on Android Chrome, after the rider has touched the page. Not built: a tick on a track change (the live trip view carries no track) and the struck scheduled time beside a live one (no screen shows such a pair yet).
 3. **Transfers.** No screen has a multi-leg trip yet. The Motion card demonstrates the transfer with labelled illustrative legs. In the app: ConnectionCard opens with its times Arriving in order at full opacity, and Plan's "Fastest only" glides the remaining options into place.
 4. **Between pages.** Cross-document View Transitions (`apps/web/src/styles/app.css`): the old page Departs up 8px in 165 ms, the new one Arrives in 220 ms, and named parts glide across in 320 ms: the train chip (a board row or a Plan option into its Ride page's "Train N") and the station name (a station link into its page's `h1`, which hugs its text). The time is not carried: the tapped row's time and the times on the Ride page are different values, and a cross-fade between them would show a time that is not real. The tapped row's parts are named at click time by a small inline script in `layouts/Base.astro` (`/*vt*/`, `data-vt`, `data-vt-scope`). Off under reduced motion; browsers without support change page plainly.
-5. **The map changing tier.** See `map.md`: snap length follows zoom distance, the leash recentre follows pan distance, both on the Arrive curve; chips return with Roll. Nothing holds a selected train or station in place through a snap.
+5. **The map moving to a shortcut or a station.** See `map.md`: the camera Glides, its length from the distance (zoom levels or on-screen travel); instant under reduced motion. The picked train's Signal ring is the map's one loop.
 
 Under reduced motion none of it moves: positions change at once (a carried row is simply in its new place), Signal stops, no haptics, no page transition.
 
@@ -117,4 +117,4 @@ SavedTrip passes LiveDot's `stale` through (WP12, #104), so a stale hero says so
 The OfflineBanner sits under the header on every page, driven by `navigator.onLine` and the service worker: "Offline · timetable saved Fri 13, live times as of 12:56 PM" (each part only when known), or "Offline · showing what's saved on this device".
 
 ## Live map (`/map…`) — see `map.md`
-Three snapped tiers (Line / Area / Station) in a SegmentedControl. On phones the Line tier is turned 40° so the corridor fills the screen; Area is north-up at 500 m; Station is the PlatformPlan. The sheet below the map carries the trains count + Legend (Line), connections (Area) and boarding now (Station).
+A free map of the Bay (pan, zoom, turn; no tilt) with Bay, Line, Area and Station as shortcuts in a SegmentedControl; zooming in on a Caltrain station snaps to it. On phones Bay and Line start turned 40° so the line runs down the screen; Station is the PlatformPlan. The sheet carries the systems, Caltrain's trains now (pick one to follow), a train key and a station key, and the stations (Bay); the station's connections and departures (Area); boarding now (Station). `map.md` has the whole of it.
