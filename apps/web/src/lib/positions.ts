@@ -6,8 +6,17 @@
  */
 import type { ProvenanceSource } from "@caltrip/ui";
 
-/** How often 511 reports a train's position, said one way everywhere. */
-export const REPORT_INTERVAL = "about every minute";
+/**
+ * How often the live service fetches positions, in words (#161): it depends on how many keys it has, so it comes from
+ * the network view's `everySeconds`. Under 45 s: "about every N seconds" (N to the nearest 5); up to 90 s: "about
+ * every minute"; longer: "about every N minutes". Without it, "about every minute" (the default with three or more
+ * keys).
+ */
+export function reportInterval(everySeconds?: number): string {
+  if (!everySeconds || !Number.isFinite(everySeconds) || (everySeconds >= 45 && everySeconds <= 90)) return "about every minute";
+  if (everySeconds < 45) return `about every ${Math.max(5, Math.round(everySeconds / 5) * 5)} seconds`;
+  return `about every ${Math.round(everySeconds / 60)} minutes`;
+}
 
 /** What `positionsNote` needs of a position: the map's vehicles and the strip's trains both have it. */
 export type PositionSource = { provenance: string; estimated?: string | boolean };
@@ -15,13 +24,13 @@ export type PositionSource = { provenance: string; estimated?: string | boolean 
 /** A position placed from 511's stop times rather than reported. */
 export const fromStopTimes = (p: PositionSource) => p.provenance !== "schedule" && Boolean(p.estimated);
 
-export function positionsNote(positions: readonly PositionSource[], source?: string | null): { source: ProvenanceSource; detail: string } {
+export function positionsNote(positions: readonly PositionSource[], source?: string | null, everySeconds?: number): { source: ProvenanceSource; detail: string } {
   const total = positions.length;
   const estimated = positions.filter(fromStopTimes).length;
   const reported = positions.filter((p) => p.provenance !== "schedule").length - estimated;
   if (!reported && !estimated) return { source: "schedule", detail: "Train positions are estimated from the published timetable; 511 has none right now." };
   const replay = source === "replay";
-  const from = replay ? "a replayed 511 recording, on its clock" : `511, which reports them ${REPORT_INTERVAL}`;
+  const from = replay ? "a replayed 511 recording, on its clock" : `511, which reports them ${reportInterval(everySeconds)}`;
   const times = replay ? "the recording's stop times" : "511's stop times";
   const rest = total - reported - estimated;
   const parts: string[] = [];

@@ -28,6 +28,8 @@ import {
   topicPath,
   type LiveView,
   type AlertsView,
+  type ConnectionsView,
+  type NetworkView,
   type ResolvedTopic,
   type StationView,
   type Topic,
@@ -114,6 +116,8 @@ const CLOSED = 2;
 
 export function subscribe(topic: "vehicles", options?: SubscribeOptions<VehiclesView>): LiveSubscription<VehiclesView>;
 export function subscribe(topic: "alerts", options?: SubscribeOptions<AlertsView>): LiveSubscription<AlertsView>;
+export function subscribe(topic: "network", options?: SubscribeOptions<NetworkView>): LiveSubscription<NetworkView>;
+export function subscribe(topic: `connections:${string}`, options?: SubscribeOptions<ConnectionsView>): LiveSubscription<ConnectionsView>;
 export function subscribe(topic: number, options?: SubscribeOptions<TripView>): LiveSubscription<TripView>;
 export function subscribe(topic: Topic, options?: SubscribeOptions): LiveSubscription;
 export function subscribe(topic: Topic, options: SubscribeOptions = {}): LiveSubscription {

@@ -3,6 +3,7 @@
  * the package's own terms: train numbers are numbers, as everywhere else in
  * @caltrip/data. Browser-safe: types and pure functions only.
  */
+import type { SystemId } from "../network/types.ts";
 import type { Alert, Departure, DepartureStatus, Direction, Provenance, Service, VehiclePosition } from "../types.ts";
 
 /**
@@ -82,25 +83,143 @@ export interface VehiclesView extends LiveHeader {
   vehicles: LiveVehicle[];
 }
 
-/** Every current and planned alert on the line, unfiltered, by id. The header follows 511's service-alerts feed (polled every 10 min). */
+/** Every current and planned alert on the line, unfiltered, by id. The header follows 511's service-alerts feed (polled every 5 min). */
 export interface AlertsView extends LiveHeader {
   alerts: LiveAlert[];
 }
 
-export type LiveView = StationView | TripView | VehiclesView | AlertsView;
+// ── Every system the map draws (services/live internal/netview) ─────────────
 
-/** What to follow: a station id ("san-jose-diridon"), a train number (526 or "526"), every vehicle, or every alert on the line. */
+/** Where a network vehicle's position came from: the operator's own report, its expected stop times, or the timetable. */
+export type PositionSourceKind = "reported" | "estimated" | "timetable";
+
+/** A stop on the vehicle's line: metres along it, and when the train left it (`prev`) or is expected at it (`next`). */
+export interface NetworkStop {
+  station: string;
+  alongM: number;
+  at: string;
+}
+
+/** One train on one line of any system. */
+export interface NetworkVehicle {
+  /** Caltrain: the train number; others "<system>:<trip id>". */
+  id: string;
+  system: SystemId;
+  /** A network line id ("bart:red"; Caltrain's is "caltrain"). */
+  line: string;
+  alongM: number;
+  /** Travelling toward the line's start. */
+  reverse?: boolean;
+  /** When `alongM` was true. */
+  asOf: string;
+  source: PositionSourceKind;
+  /** The station it is stopped at. */
+  standing?: string;
+  /** Absent until the trip has been seen to leave a stop (a trip first seen mid-run): draw no tail. */
+  prev?: NetworkStop;
+  next?: NetworkStop;
+  /** Caltrain: "Local 150". */
+  label?: string;
+  destination?: string;
+  provenance: Provenance;
+}
+
+/** One system's row: how fresh its feed is and what it gives. */
+export interface NetworkSystemStatus {
+  system: SystemId;
+  feed: string;
+  positions: "reported" | "estimated" | "none";
+  asOf: string | null;
+  stale: boolean;
+  vehicles: number;
+  /** Left out: an unknown stop, or too far from their line. */
+  unplaced?: number;
+  /** "No live data right now" for a silent system. */
+  note?: string;
+}
+
+/** Every system's trains. The header follows 511's regional positions feed. */
+export interface NetworkView extends LiveHeader {
+  /** How often positions are fetched now: it depends on how many keys the service has. */
+  everySeconds: number;
+  /** Every system in the network file, in its order. */
+  systems: NetworkSystemStatus[];
+  /** By id. */
+  vehicles: NetworkVehicle[];
+}
+
+export interface ConnectionDeparture {
+  line: string;
+  lineName: string;
+  color: string;
+  destination?: string;
+  at: string;
+  /** live (511's), estimated (BART's own stop times) or timetable. */
+  source: "live" | "estimated" | "timetable";
+  provenance: Provenance;
+}
+
+/** A system a Caltrain station connects to, and its next departures there. */
+export interface ConnectionSystem {
+  system: SystemId;
+  /** That system's station here, and its name. */
+  station: string;
+  name: string;
+  feed: string;
+  stale: boolean;
+  asOf: string | null;
+  /** The next 4, soonest first. Empty for a silent system with no timetable here. */
+  departures: ConnectionDeparture[];
+  /** "No live times right now" for BART, VTA or Muni with a silent feed. */
+  note?: string;
+}
+
+/** The next departures of each system a Caltrain station connects to. */
+export interface ConnectionsView extends LiveHeader {
+  station: string;
+  /** One per connecting system, in the network file's order; empty for a station with none. */
+  systems: ConnectionSystem[];
+}
+
+export type LiveView = StationView | TripView | VehiclesView | AlertsView | NetworkView | ConnectionsView;
+
+/**
+ * What to follow: a station id ("san-jose-diridon"), a train number (526 or "526"), every vehicle, every alert on
+ * the line, every system's trains ("network"), or a station's connections ("connections:millbrae").
+ */
 export type Topic = string | number;
 
-export type ResolvedTopic = { kind: "station"; id: string } | { kind: "trip"; train: number } | { kind: "vehicles" } | { kind: "alerts" };
+export type ResolvedTopic =
+  | { kind: "station"; id: string }
+  | { kind: "trip"; train: number }
+  | { kind: "vehicles" }
+  | { kind: "alerts" }
+  | { kind: "network" }
+  | { kind: "connections"; id: string };
 
-export type ViewFor<T extends ResolvedTopic> = T extends { kind: "station" } ? StationView : T extends { kind: "trip" } ? TripView : T extends { kind: "alerts" } ? AlertsView : VehiclesView;
+export type ViewFor<T extends ResolvedTopic> = T extends { kind: "station" }
+  ? StationView
+  : T extends { kind: "trip" }
+    ? TripView
+    : T extends { kind: "alerts" }
+      ? AlertsView
+      : T extends { kind: "network" }
+        ? NetworkView
+        : T extends { kind: "connections" }
+          ? ConnectionsView
+          : VehiclesView;
 
-/** Train numbers are digits (holiday trips "M143" print as 143); "vehicles" is the map stream, "alerts" the line's alerts; anything else is a station id. */
+/**
+ * Train numbers are digits (holiday trips "M143" print as 143); "vehicles" is the map stream, "alerts" the line's
+ * alerts, "network" every system's trains, "connections:<station>" a station's connections; anything else is a
+ * station id.
+ */
 export function resolveTopic(topic: Topic): ResolvedTopic {
   if (typeof topic === "number") return { kind: "trip", train: topic };
   if (topic === "vehicles") return { kind: "vehicles" };
   if (topic === "alerts") return { kind: "alerts" };
+  if (topic === "network") return { kind: "network" };
+  if (topic.startsWith("connections:")) return { kind: "connections", id: topic.slice("connections:".length) };
   const m = /^M?(\d+)$/.exec(topic);
   if (m) return { kind: "trip", train: Number(m[1]) };
   return { kind: "station", id: topic };
@@ -116,6 +235,10 @@ export function topicPath(t: ResolvedTopic): string {
       return "vehicles";
     case "alerts":
       return "alerts";
+    case "network":
+      return "network";
+    case "connections":
+      return `connections/${encodeURIComponent(t.id)}`;
   }
 }
 
@@ -157,6 +280,15 @@ export function normalizeView(t: ResolvedTopic, w: Wire): LiveView {
       return { ...header(w), vehicles: ((w.vehicles as Wire[]) ?? []).map(normalizeVehicle) };
     case "alerts":
       return { ...header(w), alerts: alerts.sort(byId) };
+    case "network":
+      return {
+        ...header(w),
+        everySeconds: Number(w.everySeconds) || 0,
+        systems: (w.systems as NetworkSystemStatus[]) ?? [],
+        vehicles: [...((w.vehicles as NetworkVehicle[]) ?? [])].sort(byId),
+      };
+    case "connections":
+      return { ...header(w), station: w.station as string, systems: (w.systems as ConnectionSystem[]) ?? [] };
   }
 }
 
@@ -213,6 +345,19 @@ export function applyPatch<V extends LiveView>(t: ResolvedTopic, view: V, patch:
     case "alerts": {
       const v = view as AlertsView;
       return { ...v, ...h, alerts: patch.alerts ? alerts(v) : v.alerts } as V;
+    }
+    case "network": {
+      const v = view as NetworkView;
+      const vehicles = applyChanges(v.vehicles, patch.vehicles as Changes | undefined, (x) => x.id, (w) => w as unknown as NetworkVehicle).sort(byId);
+      const next: NetworkView = { ...v, ...h, vehicles };
+      if (typeof patch.everySeconds === "number") next.everySeconds = patch.everySeconds;
+      // The systems' rows come whole when any changed.
+      if (Array.isArray(patch.systems)) next.systems = patch.systems as NetworkSystemStatus[];
+      return next as V;
+    }
+    case "connections": {
+      const v = view as ConnectionsView;
+      return { ...v, ...h, systems: Array.isArray(patch.systems) ? (patch.systems as ConnectionSystem[]) : v.systems } as V;
     }
   }
 }
