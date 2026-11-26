@@ -43,9 +43,23 @@ var NetworkKinds = []Kind{RegionalTripUpdates, RegionalVehiclePositions, BARTTri
 // Costs511 is whether a poll of k spends one of 511's requests.
 func (k Kind) Costs511() bool { return k != BARTTripUpdates }
 
-// MaxBody is the largest response read. A larger one is refused: unread when
-// it says its length, else as soon as it passes the limit.
-const MaxBody = 24 << 20
+// The largest response read, by kind. A larger one is refused: unread when it
+// says its length, else as soon as it passes the limit. Decoding costs about
+// 12.5 times the body (BenchmarkRegionalDecode), so these keep one decode well
+// inside the 256 MB Machine: Caltrain's and BART's feeds are tens of KB, the
+// regional ones about 550 KB (docs/handoff/live-systems-measurement.md).
+const (
+	MaxBody         = 4 << 20 // Caltrain's feeds and BART's
+	MaxRegionalBody = 6 << 20 // 511's regional feeds: over 10 times the largest measured
+)
+
+// MaxBody is the largest response of kind k that is read.
+func (k Kind) MaxBody() int {
+	if k == RegionalTripUpdates || k == RegionalVehiclePositions {
+		return MaxRegionalBody
+	}
+	return MaxBody
+}
 
 // ErrNoSource is a fetch of a feed nothing serves (a replay without that
 // recording, BART switched off).
@@ -64,18 +78,18 @@ func path511(k Kind) (path, agency string, ok bool) {
 	return "", "", false
 }
 
-// readBody reads at most MaxBody bytes. length is the declared
-// Content-Length, or -1.
-func readBody(r io.Reader, length int64) ([]byte, error) {
-	if length > MaxBody {
-		return nil, fmt.Errorf("response of %d bytes is over the %d limit", length, MaxBody)
+// readBody reads at most limit bytes. length is the declared Content-Length,
+// or -1.
+func readBody(r io.Reader, length int64, limit int) ([]byte, error) {
+	if length > int64(limit) {
+		return nil, fmt.Errorf("response of %d bytes is over the %d limit", length, limit)
 	}
-	b, err := io.ReadAll(io.LimitReader(r, MaxBody+1))
+	b, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > MaxBody {
-		return nil, fmt.Errorf("response is over the %d-byte limit", MaxBody)
+	if len(b) > limit {
+		return nil, fmt.Errorf("response is over the %d-byte limit", limit)
 	}
 	return b, nil
 }
@@ -105,7 +119,7 @@ func (o *Open) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		return nil, fmt.Errorf("%s: HTTP %d", k, resp.StatusCode)
 	}
-	b, err := readBody(resp.Body, resp.ContentLength)
+	b, err := readBody(resp.Body, resp.ContentLength, k.MaxBody())
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", k, err)
 	}
@@ -216,7 +230,7 @@ func (h *HTTP) Fetch(ctx context.Context, k Kind) ([]byte, error) {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		return nil, fmt.Errorf("%s: HTTP %d", k, resp.StatusCode)
 	}
-	b, err := readBody(resp.Body, resp.ContentLength)
+	b, err := readBody(resp.Body, resp.ContentLength, k.MaxBody())
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", k, err)
 	}

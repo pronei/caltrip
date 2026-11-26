@@ -125,7 +125,7 @@ func (b *Builder) Network(in Input) *NetworkView {
 	last := map[string]float64{}
 	seenTrips := map[string]bool{}
 	for _, sys := range b.n.Systems() {
-		st := SystemStatus{System: sys, Feed: "511", Positions: in.Positions[sys], Note: in.Notes[sys]}
+		st := SystemStatus{System: sys, Feed: "511", Positions: in.Positions[sys], Note: in.Notes[sys], EverySeconds: in.Intervals[sys].Seconds()}
 		if st.Positions == "" {
 			st.Positions = PositionsNone
 		}
@@ -411,6 +411,15 @@ func (b *Builder) estimated(sys string, f *merge.Feed, in Input, seen map[string
 		if hasPrev && prev.Station == next.station {
 			prev, hasPrev = nil, false
 		}
+		// A stop the feed still lists as passed is the stop the train left, even on a trip's first sight.
+		if !hasPrev {
+			if passed := known(all[:len(all)-len(upcoming(all, at))]); len(passed) > 0 {
+				p := passed[len(passed)-1]
+				if st, _, on := b.n.StopOn(l, p.station); on && p.station != next.station {
+					prev, hasPrev = &StopAt{Station: st.Station, AlongM: st.AlongM, At: p.dep.UTC()}, true
+				}
+			}
+		}
 		v := Vehicle{ID: id, System: sys, Line: l.ID, AsOf: at.UTC(), Source: SourceEstimated, Provenance: provenance(in),
 			Next:        &StopAt{Station: ns.Station, AlongM: ns.AlongM, At: next.arr.UTC()},
 			Destination: b.stationName(up[len(up)-1].station)}
@@ -428,6 +437,9 @@ func (b *Builder) estimated(sys string, f *merge.Feed, in Input, seen map[string
 			v.Standing, v.AlongM = ns.Station, ns.AlongM
 		case hasPrev:
 			v.AlongM = place.Between(prev.AlongM, prev.At, ns.AlongM, next.arr, at)
+		case later == nil:
+			// One stop and no stop left: no way to tell which way it comes from. Not placed.
+			continue
 		default:
 			pace := 0.0
 			if later != nil {
@@ -443,6 +455,15 @@ func (b *Builder) estimated(sys string, f *merge.Feed, in Input, seen map[string
 			}
 			if v.Reverse && ni+1 < len(l.Stops) {
 				limit = l.Stops[ni+1].AlongM
+			}
+			// Only a train inside the segment before its next stop can be placed: one that would sit
+			// further back hasn't left the stop before (often a trip that hasn't started: BART lists
+			// them up to 90 min ahead), and nothing says where it is. Not placed.
+			if pace <= 0 {
+				pace = 1 / place.ApproachSpeed
+			}
+			if limit == ns.AlongM || next.arr.Sub(at).Seconds()/pace > math.Abs(ns.AlongM-limit) {
+				continue
 			}
 			v.AlongM = place.Approach(ns.AlongM, next.arr, at, pace, limit)
 		}

@@ -89,7 +89,7 @@ func (zeros) Read(p []byte) (int, error) {
 
 func TestBodyOverLimitIsRefused(t *testing.T) {
 	c := &countingReader{r: zeros{}}
-	if _, err := readBody(c, -1); err == nil {
+	if _, err := readBody(c, -1, MaxBody); err == nil {
 		t.Fatal("an endless body was read")
 	}
 	if c.n > MaxBody+1 {
@@ -97,24 +97,45 @@ func TestBodyOverLimitIsRefused(t *testing.T) {
 	}
 	// A Content-Length over the limit is refused unread.
 	c = &countingReader{r: zeros{}}
-	if _, err := readBody(c, MaxBody+1); err == nil || c.n != 0 {
+	if _, err := readBody(c, MaxBody+1, MaxBody); err == nil || c.n != 0 {
 		t.Errorf("declared oversize body: err %v, read %d", err, c.n)
 	}
-	// Over HTTP, from a server streaming past the limit.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		buf := make([]byte, 1<<20)
-		for i := 0; i <= MaxBody>>20; i++ {
-			if _, err := w.Write(buf); err != nil {
-				return
+	// Over HTTP, from servers streaming just past each kind's limit.
+	serve := func(n int) *httptest.Server {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			buf := make([]byte, 1<<16)
+			for sent := 0; sent < n; sent += len(buf) {
+				if _, err := w.Write(buf); err != nil {
+					return
+				}
 			}
-		}
-	}))
-	defer srv.Close()
-	if _, err := (&Open{URL: srv.URL}).Fetch(context.Background(), BARTTripUpdates); err == nil {
-		t.Error("an oversize response was accepted")
+		}))
+		t.Cleanup(srv.Close)
+		return srv
 	}
-	if _, err := (&HTTP{BaseURL: srv.URL, Keys: NewKeyPool([]string{"k"}, 60)}).Fetch(context.Background(), RegionalTripUpdates); err == nil {
-		t.Error("an oversize 511 response was accepted")
+	if _, err := (&Open{URL: serve(MaxBody + 1<<16).URL}).Fetch(context.Background(), BARTTripUpdates); err == nil {
+		t.Error("an oversize BART response was accepted")
+	}
+	big := serve(MaxRegionalBody + 1<<16)
+	if _, err := (&HTTP{BaseURL: big.URL, Keys: NewKeyPool([]string{"k"}, 60)}).Fetch(context.Background(), RegionalTripUpdates); err == nil {
+		t.Error("an oversize regional response was accepted")
+	}
+	// A regional response bigger than Caltrain's limit but inside its own is read.
+	if _, err := (&HTTP{BaseURL: serve(MaxBody + 1<<16).URL, Keys: NewKeyPool([]string{"k"}, 60)}).Fetch(context.Background(), RegionalVehiclePositions); err != nil {
+		t.Errorf("a regional response inside its limit: %v", err)
+	}
+}
+
+// The limits keep a decode inside the Machine: decoding costs about 12.5 times the body
+// (BenchmarkRegionalDecode), and the Machine has 256 MB under a 200 MiB GOMEMLIMIT.
+func TestBodyLimitsFitTheMachine(t *testing.T) {
+	for _, k := range append(append([]Kind{}, Kinds...), NetworkKinds...) {
+		if heap := 12.5 * float64(k.MaxBody()); heap > 100<<20 {
+			t.Errorf("%s: a %d-byte body could take %.0f MB to decode", k, k.MaxBody(), heap/1e6)
+		}
+	}
+	if RegionalTripUpdates.MaxBody() < 10*553456 {
+		t.Error("the regional limit leaves under 10x the largest response measured (553 KB)")
 	}
 }
 

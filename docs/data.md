@@ -19,9 +19,9 @@ A new workspace package `@caltrip/data` with no React: types, a GTFS loader, a 5
 
 The live service's views of every system (`@caltrip/data/live/browser`, `src/live/views.ts`; services/live README › Payloads):
 
-- `NetworkView { asOf, stale, source, everySeconds, systems: NetworkSystemStatus[], vehicles: NetworkVehicle[] }`: `everySeconds` is how often positions are fetched now (it follows the usable keys; `positionsNote(…, everySeconds)` says it in words, #161).
+- `NetworkView { asOf, stale, source, everySeconds, systems: NetworkSystemStatus[], vehicles: NetworkVehicle[] }`: `everySeconds` is how often Caltrain's positions are fetched now (it follows the usable keys; `positionsNote(…, everySeconds)` says it in words, #161); each row has its own `everySeconds?` for its feed.
 - `NetworkVehicle { id, system, line, alongM, reverse?, asOf, source: "reported" | "estimated" | "timetable", standing?, prev?, next?, label?, destination?, provenance }`, `prev` and `next` as `{ station, alongM, at }`; no `prev` until a trip has been seen to leave a stop.
-- `NetworkSystemStatus { system, feed, positions: "reported" | "estimated" | "none", asOf, stale, vehicles, unplaced?, note? }`: a silent system says "No live data right now".
+- `NetworkSystemStatus { system, feed, positions: "reported" | "estimated" | "none", asOf, stale, vehicles, unplaced?, note?, everySeconds? }`: a silent system says "No live data right now".
 - `ConnectionsView { asOf, stale, source, station, systems: ConnectionSystem[] }`, `ConnectionSystem { system, station, name, feed, stale, asOf, departures, note? }`, `ConnectionDeparture { line, lineName, color, destination?, at, source: "live" | "estimated" | "timetable", provenance }`. BART, VTA and Muni with a silent feed: no departures, "No live times right now".
 
 Every object that reaches a screen carries `provenance`. Components print it through `Provenance`.

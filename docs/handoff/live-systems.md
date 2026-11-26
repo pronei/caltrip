@@ -4,7 +4,7 @@ The live service now knows every system the map draws. It reads 511's regional f
 
 ## Shipped
 
-- **Feeds** (`services/live/internal/feed/`): three new kinds beside Caltrain's three: `regional-tripupdates` and `regional-vehiclepositions` (`agency=RG`), and `bart-tripupdates` (`feed.Open`, no key). `feed.Mux` routes each kind to its source. Every response is read through a 24 MB limit (`feed.MaxBody`) and refused past it. `feed.Keep` trims a message to the routes drawn, and the poller trims each regional copy as it is accepted. Validation for the new kinds checks the header, the sort of entity, and positions inside the Bay box.
+- **Feeds** (`services/live/internal/feed/`): three new kinds beside Caltrain's three: `regional-tripupdates` and `regional-vehiclepositions` (`agency=RG`), and `bart-tripupdates` (`feed.Open`, no key). `feed.Mux` routes each kind to its source. Every response is read through its kind's limit (`Kind.MaxBody`: 4 MB, 6 MB for the regional feeds; decoding costs about 12.5 times the body) and refused past it. `feed.Keep` trims a message to the routes drawn, and the poller trims each regional copy as it is accepted. Validation for the new kinds checks the header, the sort of entity, and positions inside the Bay box.
 - **The network file in Go** (`internal/netdata/`): lines by route, stations by any feed's stop id, interchanges, a point along a line, and the ferry and regional-rail timetables (`Next`, which reads yesterday's, today's and tomorrow's service days). BART's own platform ids (`W40-3`) reach the network's stations through `bart-stops.csv`, BART's `stops.txt` `stop_id` → `stop_code` (the regional id), until #189 puts BART's ids in `network.json` itself. Regenerate it with `go run ./cmd/feedstat bart-stops stops.txt --version <v> > internal/netdata/bart-stops.csv`.
 - **Placing** (`internal/place/`): `Along` (a position projected onto its line; where a shape doubles back, the pass nearer the train's last place wins), `Between` (by the share of time gone between two expected stop times), `Approach` (a trip first seen mid-run, short of its next stop at the next segment's pace, never past the stop before), and `Memory` (each trip's last expected time at a stop until the stop drops off its list).
 - **The views** (`internal/netview/`): `Network` and `Connections`, and `DiffNetwork`/`DiffConnections`. The JSON is in `services/live/README.md` › Payloads and mirrored in `packages/data/src/live/views.ts`.
@@ -21,6 +21,8 @@ The live service now knows every system the map draws. It reads 511's regional f
 
 - **A daytime recording.** `testdata/bay` is late evening (fewer trains, no ferries). A weekday-daytime recording is planned for Friday 2026-11-27 to replace it and re-check ferries.
 
+- **For M3:** the network view's top-level header follows the regional positions feed, which the budget switches off with three keys or fewer; then it reads `stale` while Caltrain and BART are live. Read each row's `stale`, not the top-level one. Pass `network.everySeconds` (Caltrain's positions interval) to `positionsNote`.
+- **BART trips not yet running aren't drawn.** BART lists trips up to 90 minutes ahead; one with no stop left behind is placed only inside the segment before its next stop, so a trip that hasn't started (or whose direction can't be told) is absent until it has.
 - **Nobody reads `network` or `connections` yet.** M3 (#176) draws the map from `network` and the Area sheet from `connections`; M3 passes `network.everySeconds` to `positionsNote`.
 - **Holidays read as their weekday** in `Timetables.Next` (ferries and regional rail): the timetables file has weekday, Saturday and Sunday trips only. It would need service dates from the network refresh.
 - **The `vehicles` stream stays** until the deployed site no longer reads it (spec › Data: live).
@@ -43,4 +45,4 @@ The live service now knows every system the map draws. It reads 511's regional f
 
 ## Noticed outside scope
 
-- `apps/web/src/islands/NowDeskIsland.tsx:155` still says "511 reports positions about every minute" in its static no-data text, which isn't true with one or two keys (#161). Those are the islands' paths, so it's left for that owner; the helper it can use is `reportInterval` in `apps/web/src/lib/positions.ts`.
+- `apps/web/src/islands/NowDeskIsland.tsx:155` still says "511 reports positions about every minute" in its static no-data text, which isn't true with one or two keys (#161). Those are the islands' paths, so it's #191; the helper it can use is `reportInterval` in `apps/web/src/lib/positions.ts`.

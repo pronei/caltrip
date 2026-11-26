@@ -140,14 +140,12 @@ func run(log *slog.Logger) error {
 			}
 		}
 		// BART's own feed needs no key. BART_FEED_URL set empty switches it off.
-		if u, ok := os.LookupEnv("BART_FEED_URL"); !ok || u != "" {
-			if !ok {
-				u = defaultBARTFeed
-			}
-			mux[feed.BARTTripUpdates] = &feed.Open{URL: u}
+		bart, bartOn := bartSource()
+		if bartOn {
+			mux[feed.BARTTripUpdates] = bart
 		}
 		opts.Source = mux
-		opts.Every = intervals(server.DefaultIntervals())
+		opts.Every = liveIntervals(bartOn)
 		opts.Quota = quotaFor(pool.Len(), perKey)
 		fitted, _ := opts.Every.FitQuota(opts.Quota)
 		log.Info("polling 511", "keys", pool.Len(), "perKeyPerHour", perKey, "quotaPerHour", opts.Quota,
@@ -223,6 +221,30 @@ func intervals(def server.Intervals) server.Intervals {
 		out[k] = envDuration(pollEnv[k], def[k])
 	}
 	return out
+}
+
+// bartSource is BART's own feed at BART_FEED_URL (default BART's), or false
+// when the variable is set empty.
+func bartSource() (*feed.Open, bool) {
+	u, set := os.LookupEnv("BART_FEED_URL")
+	if !set {
+		u = defaultBARTFeed
+	}
+	if u == "" {
+		return nil, false
+	}
+	return &feed.Open{URL: u}, true
+}
+
+// liveIntervals is DefaultIntervals with the POLL_* variables applied, and
+// BART's feed off (0, so it is never polled and /healthz shows it off) when it
+// has no source.
+func liveIntervals(bartOn bool) server.Intervals {
+	iv := intervals(server.DefaultIntervals())
+	if !bartOn {
+		iv[feed.BARTTripUpdates] = 0
+	}
+	return iv
 }
 
 // quotaFor is the hourly budget for usable keys: 0.9 of what they allow

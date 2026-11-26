@@ -136,11 +136,13 @@ export interface NetworkSystemStatus {
   unplaced?: number;
   /** "No live data right now" for a silent system. */
   note?: string;
+  /** How often this system's feed is fetched now; absent when the budget has switched it off. */
+  everySeconds?: number;
 }
 
 /** Every system's trains. The header follows 511's regional positions feed. */
 export interface NetworkView extends LiveHeader {
-  /** How often positions are fetched now: it depends on how many keys the service has. */
+  /** How often Caltrain's positions are fetched now (it depends on how many keys the service has): pass it to `positionsNote`. Each row has its own. */
   everySeconds: number;
   /** Every system in the network file, in its order. */
   systems: NetworkSystemStatus[];

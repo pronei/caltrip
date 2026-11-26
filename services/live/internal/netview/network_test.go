@@ -426,6 +426,10 @@ func TestBayRecording(t *testing.T) {
 		v := b.Network(in)
 		for _, c := range v.Vehicles {
 			seen[c.System] = true
+			// A train with no stop left behind is placed only inside the segment before its next stop.
+			if c.Source == SourceEstimated && c.Prev == nil && c.Standing == "" && c.Next != nil && c.Next.At.Sub(c.AsOf) > 15*time.Minute {
+				t.Errorf("%s: %s placed with its next stop %s away and no stop left", f, c.ID, c.Next.At.Sub(c.AsOf))
+			}
 			var line *netdata.Line
 			for _, l := range n.Lines(c.System) {
 				if l.ID == c.Line {
@@ -439,5 +443,54 @@ func TestBayRecording(t *testing.T) {
 	}
 	if !seen["bart"] || !seen["vta"] {
 		t.Errorf("systems with vehicles: %v", seen)
+	}
+
+}
+
+// Review finding: BART lists trips up to 90 min before they run. A trip that
+// hasn't reached the stop before its next one can't be placed between them:
+// it is left out, never parked at a station it hasn't reached.
+func TestBARTNotYetStartedIsLeftOut(t *testing.T) {
+	cases := map[string][]stop{
+		// Starts at Millbrae (the line's start) in an hour: nothing before it to approach from.
+		"first stop an hour away": {{"W40-3", time.Hour, 30 * time.Second}, {"W30-1", time.Hour + 3*time.Minute, 20 * time.Second}},
+		// Due at South San Francisco in 30 min, at a pace that puts it far behind San Bruno.
+		"further back than the stop before": {{"W20-1", 30 * time.Minute, 20 * time.Second}, {"W10-1", 35 * time.Minute, 0}},
+		// One stop listed and no way to tell the direction.
+		"direction unknown": {{"W30-1", 12 * time.Minute, 20 * time.Second}},
+	}
+	for name, stops := range cases {
+		t.Run(name, func(t *testing.T) {
+			v := builder(t).Network(bartInput(t0, tripUpdate("9", "", stops...)))
+			if c := vehicle(v, "bart:9"); c != nil {
+				t.Errorf("placed %+v", c)
+			}
+		})
+	}
+}
+
+// A stop the feed still lists as passed is the stop the train left, even on the first sight of the trip.
+func TestBARTPassedStopListedIsPrev(t *testing.T) {
+	at := t0.Add(120 * time.Second)
+	v := builder(t).Network(bartInput(at, tripUpdate("1965474", "", northbound...)))
+	c := vehicle(v, "bart:1965474")
+	if c == nil || c.Prev == nil || c.Prev.Station != "bart:san-bruno" || !c.Prev.At.Equal(t0.Add(80*time.Second)) {
+		t.Fatalf("vehicle %+v", c)
+	}
+	near(t, "AlongM", c.AlongM, place.Between(2224, t0.Add(80*time.Second), 4448, t0.Add(180*time.Second), at), 0.5)
+}
+
+// #161: everySeconds is how often Caltrain's positions are fetched (what the positions sentence describes),
+// and each row says its own feed's; a feed the budget switched off says nothing.
+func TestEverySecondsPerSystem(t *testing.T) {
+	in := vtaInput(30)
+	in.Every = 169 * time.Second
+	in.Intervals = map[string]time.Duration{"caltrain": 169 * time.Second, "bart": 30 * time.Second, "vta": 0}
+	v := builder(t).Network(in)
+	if v.EverySeconds != 169 {
+		t.Errorf("everySeconds %v, want Caltrain's 169", v.EverySeconds)
+	}
+	if c, b, vt := system(v, "caltrain"), system(v, "bart"), system(v, "vta"); c.EverySeconds != 169 || b.EverySeconds != 30 || vt.EverySeconds != 0 {
+		t.Errorf("rows: caltrain %v, bart %v, vta %v", c.EverySeconds, b.EverySeconds, vt.EverySeconds)
 	}
 }

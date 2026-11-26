@@ -157,7 +157,12 @@ func (p *Poller) HasNetwork() bool { return p.net != nil }
 func (p *Poller) Refit(quota int) {
 	p.mu.Lock()
 	old := p.every.RequestsPerHour()
-	p.every, _ = p.base.FitQuota(quota)
+	fitted, _ := p.base.FitQuota(quota)
+	if sameIntervals(fitted, p.every) {
+		p.mu.Unlock()
+		return // nothing changed: the tickers keep their phase
+	}
+	p.every = fitted
 	for k, f := range p.feeds {
 		if f.good != nil {
 			f.good.Every = p.every[k]
@@ -170,6 +175,18 @@ func (p *Poller) Refit(quota int) {
 	case p.refit <- struct{}{}:
 	default: // a restart is already pending
 	}
+}
+
+func sameIntervals(a, b Intervals) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, d := range a {
+		if e, ok := b[k]; !ok || e != d {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *Poller) intervals() Intervals {
@@ -455,6 +472,24 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 	p.state = next
 }
 
+// systemIntervals is how often each system's feed is fetched now: Caltrain's
+// positions, BART's own feed, and for the others the regional positions or
+// trip updates, whichever their row reads. 0 when switched off. Called with
+// mu held.
+func (p *Poller) systemIntervals() map[string]time.Duration {
+	out := map[string]time.Duration{"caltrain": p.every[feed.VehiclePositions], "bart": p.every[feed.BARTTripUpdates]}
+	for sys, pos := range p.positions {
+		switch {
+		case sys == "caltrain" || sys == "bart":
+		case pos == netview.PositionsReported:
+			out[sys] = p.every[feed.RegionalVehiclePositions]
+		default:
+			out[sys] = p.every[feed.RegionalTripUpdates]
+		}
+	}
+	return out
+}
+
 // publishNetwork builds the network and connections views and publishes what
 // changed. Called with mu held.
 func (p *Poller) publishNetwork(caltrain *merge.State, now time.Time, sc trace.SpanContext) int {
@@ -466,7 +501,7 @@ func (p *Poller) publishNetwork(caltrain *merge.State, now time.Time, sc trace.S
 	}
 	in := netview.Input{Now: now, Replay: p.replay, Caltrain: caltrain,
 		RegionalTrips: good(feed.RegionalTripUpdates), RegionalVehicles: good(feed.RegionalVehiclePositions), BARTTrips: good(feed.BARTTripUpdates),
-		Every: p.every[feed.RegionalVehiclePositions], Positions: p.positions, Notes: p.notes}
+		Every: p.every[feed.VehiclePositions], Intervals: p.systemIntervals(), Positions: p.positions, Notes: p.notes}
 	published := 0
 	nv := p.net.Network(in)
 	if ev, ok := netview.DiffNetwork(p.netView, nv); ok {
@@ -475,6 +510,12 @@ func (p *Poller) publishNetwork(caltrain *merge.State, now time.Time, sc trace.S
 	}
 	p.netView = nv
 	conns := p.net.Connections(in)
+	// Every schedule station has a view: one the network file doesn't list (Stanford) connects to nothing.
+	for _, st := range p.sched.Stations {
+		if conns[st.ID] == nil {
+			conns[st.ID] = &netview.ConnectionsView{Header: nv.Header, Station: st.ID, Systems: []netview.ConnectionSystem{}}
+		}
+	}
 	for id, v := range conns {
 		if ev, ok := netview.DiffConnections(p.conns[id], v); ok {
 			p.broker.Publish("connections/"+id, ev.Type, mustJSON(ev.Data), mustJSON(v), sc)

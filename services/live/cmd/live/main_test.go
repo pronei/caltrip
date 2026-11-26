@@ -4,6 +4,8 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+
+	"github.com/pronei/caltrip/services/live/internal/feed"
 )
 
 func TestPerKeyPerHour(t *testing.T) {
@@ -57,5 +59,22 @@ func TestSystemPositions(t *testing.T) {
 	got := systemPositions(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if got["bart"] != "none" || got["vta"] != "reported" || got["muni"] != "reported" || got["ferry"] != "none" {
 		t.Errorf("positions %v", got)
+	}
+}
+
+func TestBARTCanBeSwitchedOff(t *testing.T) {
+	if s, ok := bartSource(); !ok || s.URL != defaultBARTFeed {
+		t.Errorf("unset: %v %v", s, ok)
+	}
+	t.Setenv("BART_FEED_URL", "")
+	if _, ok := bartSource(); ok {
+		t.Error("BART_FEED_URL empty still gives a source")
+	}
+	every := liveIntervals(false)
+	if every[feed.BARTTripUpdates] != 0 {
+		t.Errorf("BART off but polled every %s", every[feed.BARTTripUpdates])
+	}
+	if liveIntervals(true)[feed.BARTTripUpdates] == 0 {
+		t.Error("BART on but not polled")
 	}
 }

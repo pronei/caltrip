@@ -62,13 +62,15 @@ type SystemStatus struct {
 	Stale     bool       `json:"stale"`
 	Vehicles  int        `json:"vehicles"`
 	Unplaced  int        `json:"unplaced,omitempty"` // left out: unknown stop, or more than OffLineMax from their line
-	Note      string     `json:"note,omitempty"`
+	// How often its feed is fetched now; absent when the budget has switched it off.
+	EverySeconds float64 `json:"everySeconds,omitempty"`
+	Note         string  `json:"note,omitempty"`
 }
 
 // NetworkView is the payload of /now/network and the snapshot of /sse/network.
 type NetworkView struct {
 	merge.Header                // follows the regional positions feed
-	EverySeconds float64        `json:"everySeconds"` // how often positions are fetched now
+	EverySeconds float64        `json:"everySeconds"` // how often Caltrain's positions are fetched now (#161); each row has its own
 	Systems      []SystemStatus `json:"systems"`      // every system in the file, in its order
 	Vehicles     []Vehicle      `json:"vehicles"`     // sorted by ID
 }
@@ -92,9 +94,10 @@ type Input struct {
 	Caltrain *merge.State // nil before the first Caltrain merge
 	// nil until a good copy arrives
 	RegionalTrips, RegionalVehicles, BARTTrips *merge.Feed
-	Every                                      time.Duration     // the regional positions interval
-	Positions                                  map[string]string // per system: reported | estimated | none
-	Notes                                      map[string]string // per system, shown on its row
+	Every                                      time.Duration            // how often Caltrain's positions are fetched
+	Intervals                                  map[string]time.Duration // per system, how often its feed is fetched (0: off)
+	Positions                                  map[string]string        // per system: reported | estimated | none
+	Notes                                      map[string]string        // per system, shown on its row
 }
 
 // DefaultPositions is what each system's feed gives, from the measurement in

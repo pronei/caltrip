@@ -120,6 +120,11 @@ func TestConnectionsRoute(t *testing.T) {
 	if s := c.Systems[0]; !s.Stale || len(s.Departures) != 0 || s.Note != netview.NoLiveTimes {
 		t.Errorf("bart at millbrae %+v", s)
 	}
+	// Stanford (game days only) is in the schedule but not the network file: it connects to nothing, and says so.
+	var st netview.ConnectionsView
+	if resp := getJSON(t, srv.URL+"/now/connections/stanford", &st); resp.StatusCode != 200 || st.Station != "stanford" || st.Systems == nil || len(st.Systems) != 0 {
+		t.Errorf("/now/connections/stanford = %d %+v", resp.StatusCode, st)
+	}
 	for path, code := range map[string]int{
 		"/now/connections/nowhere": 404,
 		"/now/network":             200,
@@ -279,5 +284,45 @@ func TestHealthHasNoRateLimitRemaining(t *testing.T) {
 	getJSON(t, srv.URL+"/healthz", &raw)
 	if strings.Contains(string(raw), "rateLimit") || !strings.Contains(string(raw), "keyBudget") {
 		t.Errorf("/healthz = %s", raw)
+	}
+}
+
+// #161: with one key Caltrain's positions come every 169 s and the regional feeds are off; the view says so.
+func TestNetworkSaysTheFittedInterval(t *testing.T) {
+	src := &feed.HTTP{BaseURL: upstream511(t).URL, Keys: feed.NewKeyPool([]string{"k1"}, 60)}
+	s := loadSchedule(t)
+	b := sse.NewBroker(4)
+	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Every: DefaultIntervals(), Quota: Quota(1, 60),
+		Network: networkBuilder(t), Positions: netview.DefaultPositions, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return time.Unix(1792820784, 0).Add(5 * time.Second) }})
+	srv := httptest.NewServer(Handler(p, b, s, nil))
+	t.Cleanup(srv.Close)
+	p.Poll(context.Background())
+	var v netview.NetworkView
+	getJSON(t, srv.URL+"/now/network", &v)
+	if v.EverySeconds != 169 {
+		t.Errorf("everySeconds %v, want 169", v.EverySeconds)
+	}
+	if r := rowOf(v, "vta"); r.EverySeconds != 0 || !r.Stale {
+		t.Errorf("vta row %+v", r)
+	}
+	if r := rowOf(v, "bart"); r.EverySeconds != 30 {
+		t.Errorf("bart row %+v", r)
+	}
+}
+
+// A re-fit that changes nothing (a key rests and returns while the budget still fits) doesn't restart Run's tickers,
+// which would put every feed back to the start of its interval.
+func TestRefitWithoutChangeKeepsTheTickers(t *testing.T) {
+	p := NewPoller(Options{Schedule: loadSchedule(t), Source: &feed.HTTP{Keys: feed.NewKeyPool([]string{"k"}, 60)}, Broker: sse.NewBroker(4),
+		Every: DefaultIntervals(), Quota: Quota(5, 60), Network: networkBuilder(t), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	p.Refit(Quota(5, 60))
+	p.Refit(300) // still fits: nothing changes
+	if n := len(p.refit); n != 0 {
+		t.Errorf("unchanged intervals signalled a restart (%d)", n)
+	}
+	p.Refit(Quota(4, 60))
+	if n := len(p.refit); n != 1 {
+		t.Errorf("changed intervals: %d restarts pending, want 1", n)
 	}
 }
