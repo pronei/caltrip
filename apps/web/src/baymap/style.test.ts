@@ -2,7 +2,7 @@ import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import tokens from "@caltrip/ui/tokens.json";
 import { describe, expect, it } from "vitest";
 import { BAND } from "./camera";
-import { buildStyle, LAYER, ORDER, palette } from "./style";
+import { buildStyle, LAYER, ORDER, palette, VEHICLE_LAYER, VEHICLE_SOURCE, vehiclePaint } from "./style";
 
 const token = (name: string, theme: "light" | "dark") => {
   const v = tokens.color.tokens.find((t) => t.name === name)!.value;
@@ -53,6 +53,15 @@ describe("the new map's style", () => {
       expect(JSON.stringify(layer(LAYER.stationNames).filter)).toContain("named");
       expect(JSON.stringify(layer(LAYER.stationNames).layout?.["symbol-sort-key"])).toContain("rank");
       expect(layer(LAYER.stationNames).layout?.["text-variable-anchor"]).toEqual(["left", "right", "top", "bottom"]);
+    });
+    it(`with the train layers added before the slot it still validates, and slot-vehicles is still last (${theme})`, () => {
+      const layers = [...style.layers];
+      layers.splice(layers.length - 1, 0, ...vehiclePaint(theme));
+      const withTrains = { ...style, layers, sources: { ...style.sources, [VEHICLE_SOURCE.marks]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } }, [VEHICLE_SOURCE.tails]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } } } };
+      expect(validateStyleMin(withTrains)).toEqual([]);
+      expect(withTrains.layers.map((l) => l.id).slice(-6)).toEqual([...Object.values(VEHICLE_LAYER), LAYER.vehicleSlot]);
+      const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));
+      for (const c of JSON.stringify(vehiclePaint(theme)).match(/#[0-9a-fA-F]{6}\b/g) ?? []) expect(allowed.has(c.toLowerCase()), c).toBe(true);
     });
     it(`uses no colour outside the palette or a line's own (${theme})`, () => {
       const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));

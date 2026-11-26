@@ -1,8 +1,9 @@
-// The live map's chrome (#83, #89, WP17): at 1440×900 and 390×844, on /map, an Area and a Station, at every sheet
+// The live map's chrome (#83, #89, WP17, with 200 marks from WP18): at 1440×900 and 390×844, on /map, an Area and a Station, at every sheet
 // height the map has, and after turning the map, zooming in until it snaps, switching BART off and picking a train,
 // nothing covers a map control (no "intercepts pointer events") and no two controls' boxes overlap, the sheet included.
 // The site header isn't drawn on map pages. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
+import { withMarks } from "./fixtures/marks";
 import { EVENING, routeLive } from "./live";
 
 const VIEWPORTS = [
@@ -41,7 +42,8 @@ const CLICKABLE = [
 
 async function open(page: Page, path: string, kind: string) {
   await page.clock.install({ time: EVENING });
-  await routeLive(page);
+  // Every system's trains, 200 marks of them (WP18): no control may be covered by a busy map.
+  await routeLive(page, { network: withMarks(200) });
   await page.goto(path);
   await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
   if (kind !== "station") {

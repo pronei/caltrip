@@ -50,6 +50,10 @@ export const LAYER = {
   vehicleSlot: "slot-vehicles", // empty; M4 adds its layers before this id
 } as const;
 
+/** The train layers (trainLayers.ts adds them before `slot-vehicles`), bottom to top, and their two sources. */
+export const VEHICLE_LAYER = { tails: "vehicle-tails", halos: "vehicle-halos", dots: "vehicle-dots", rings: "vehicle-rings", picked: "vehicle-picked" } as const;
+export const VEHICLE_SOURCE = { marks: "vehicles", tails: "vehicle-tails" } as const;
+
 /** Every layer id, bottom to top. */
 export const ORDER: string[] = Object.values(LAYER);
 
@@ -66,6 +70,69 @@ export interface StyleOptions {
 
 /** The short names written along the lines and under stations. */
 const SYSTEM_LABEL: ExpressionSpecification = ["match", ["get", "system"], "bart", "BART", "vta", "VTA", "muni", "Muni", "ferry", "Ferry", "rail", "Rail", ""];
+
+/** The system's colour by a feature's `system`; Caltrain is `ink`. */
+const colorOfSystem = (c: Record<PaletteKey, string>): ExpressionSpecification => ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, c.ink];
+
+/** Start values for the marks (spec › Trains: what a mark says). */
+export const MARK = {
+  /** A reported dot, its `surface` edge; an estimated one has no edge, a timetable one is hollow. */
+  dot: 6, dotEdge: 2.5, estimated: 4, hollowEdge: 2,
+  /** Halo: dot + halo × 12 px, at 0.2. */
+  haloGrow: 12, haloOpacity: 0.2,
+  /** One ring: 6 to 22 px, opacity 0.9 to 0. */
+  ringFrom: 6, ringTo: 22, ringOpacity: 0.9,
+  /** Tail: 10 px wide, up to 55% of the system's colour at the mark. */
+  tailWidth: 10, tailOpacity: 0.55,
+  /** The picked train's ring before the Signal pulse scales it. */
+  picked: 8, pickedEdge: 2.5,
+} as const;
+
+/**
+ * The train layers' specs for a theme (sources `vehicles` and `vehicle-tails`). A mark feature has `kind: "mark"`,
+ * `system`, `source`, `halo` (0–1), `picked`; a ring has `kind: "ring"` and `t` (0–1); a tail piece has `o`, its
+ * opacity. Caltrain's dot and pick are its DOM chip's: its marks here draw only the halo-less tail and ring.
+ */
+export function vehiclePaint(theme: Theme): LayerSpecification[] {
+  const c = palette(theme);
+  const sys = colorOfSystem(c);
+  const src = (k: string): ExpressionSpecification => ["==", ["get", "source"], k];
+  const mark: ExpressionSpecification = ["==", ["get", "kind"], "mark"];
+  const other: ExpressionSpecification = ["!=", ["get", "system"], "caltrain"];
+  const arrive: ExpressionSpecification = ["interpolate", ["cubic-bezier", 0, 0, 0.2, 1], ["get", "t"], 0, MARK.ringFrom, 1, MARK.ringTo];
+  return [
+    {
+      id: VEHICLE_LAYER.tails, type: "line", source: VEHICLE_SOURCE.tails,
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": sys, "line-width": MARK.tailWidth, "line-opacity": ["get", "o"] },
+    },
+    {
+      id: VEHICLE_LAYER.halos, type: "circle", source: VEHICLE_SOURCE.marks, filter: ["all", mark, other],
+      paint: { "circle-radius": ["+", MARK.dot, ["*", ["get", "halo"], MARK.haloGrow]], "circle-color": sys, "circle-opacity": MARK.haloOpacity, "circle-blur": 0.15 },
+    },
+    {
+      id: VEHICLE_LAYER.dots, type: "circle", source: VEHICLE_SOURCE.marks, filter: ["all", mark, other],
+      paint: {
+        "circle-radius": ["case", src("estimated"), MARK.estimated, MARK.dot],
+        "circle-color": ["case", src("timetable"), c.surface, sys],
+        "circle-blur": ["case", src("estimated"), 0.6, 0],
+        "circle-stroke-width": ["case", src("estimated"), 0, src("timetable"), MARK.hollowEdge, MARK.dotEdge],
+        "circle-stroke-color": ["case", src("timetable"), sys, c.surface],
+      },
+    },
+    {
+      id: VEHICLE_LAYER.rings, type: "circle", source: VEHICLE_SOURCE.marks, filter: ["==", ["get", "kind"], "ring"],
+      paint: {
+        "circle-radius": arrive, "circle-color": sys, "circle-opacity": 0,
+        "circle-stroke-width": 2, "circle-stroke-color": sys, "circle-stroke-opacity": ["*", MARK.ringOpacity, ["-", 1, ["get", "t"]]],
+      },
+    },
+    {
+      id: VEHICLE_LAYER.picked, type: "circle", source: VEHICLE_SOURCE.marks, filter: ["all", mark, other, ["boolean", ["get", "picked"], false]],
+      paint: { "circle-radius": MARK.picked, "circle-color": c.ink, "circle-opacity": 0, "circle-stroke-width": MARK.pickedEdge, "circle-stroke-color": c.ink, "circle-stroke-opacity": 1 },
+    },
+  ];
+}
 
 export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecification {
   const c = palette(theme);

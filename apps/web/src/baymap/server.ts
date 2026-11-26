@@ -5,7 +5,16 @@ import raw from "@caltrip/data/generated/network.json";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type SystemId } from "@caltrip/data/network";
 import type { LngLat } from "../map/model";
 
-export interface PageLine { id: string; system: SystemId; name: string; color: string; shape: LngLat[]; side: -1 | 0 | 1 }
+export interface PageLine {
+  id: string;
+  system: SystemId;
+  name: string;
+  color: string;
+  shape: LngLat[];
+  side: -1 | 0 | 1;
+  /** The network file's length of `shape` (the live service's `alongM` is measured on the same shape). */
+  lengthM: number;
+}
 export interface PageStation { id: string; system: SystemId; name: string; at: LngLat }
 export interface PageNetwork {
   about: Network["about"];
@@ -62,7 +71,7 @@ export function pageNetworkFrom(n: Network): PageNetwork {
       // `side` is where to nudge the line in its own direction: away from Caltrain, so the opposite of the side
       // Caltrain lies on, seen from this line.
       const side = s.id === "caltrain" || !caltrain ? 0 : ((-sideOf(caltrain, shape) || 0) as -1 | 0 | 1);
-      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side });
+      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, lengthM: l.lengthM });
     }
     for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat] });
   }

@@ -3,13 +3,15 @@
 // completely on the server (the SVG preview, the sheet with its lists and links); after hydration it reads the
 // switches and the pick, runs the trains from the timetable and the live service, and loads MapLibre, from here only.
 import type { Connection } from "@caltrip/data";
-import type { TripView, VehiclesView } from "@caltrip/data/live/browser";
+import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, framing, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
+import { ConnectionsLive } from "../baymap/ConnectionsLive";
+import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
@@ -144,15 +146,31 @@ export default function BayMap(p: BayMapProps) {
   const [startLine, setStartLine] = useState(false);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [network, setNetwork] = useState<PageNetwork | null>(null);
+  const stationNames = useMemo(() => new Map((network?.stations ?? []).map((st) => [st.id, st.name])), [network]);
 
-  // Without the scenario: 511's positions from the live service, over the timetable's estimates.
-  const live = useLive<VehiclesView>(SCENARIO ? null : "vehicles");
+  // Without the scenario: every system's trains from the live service's network view. A service older than it
+  // (`not-found`) gives Caltrain's from the vehicles stream, over the timetable's estimates, as before.
+  const net = useLive<NetworkView>(SCENARIO ? null : "network");
+  const netView = net?.view && !net.cached ? net.view : null;
+  const netGone = net?.status === "not-found";
+  const live = useLive<VehiclesView>(SCENARIO || !netGone ? null : "vehicles");
   const liveVehicles = live?.view && !live.cached ? live.view.vehicles : null;
   const liveRef = useRef<typeof liveVehicles>(null);
   liveRef.current = liveVehicles;
+  const netRef = useRef<NetworkView | null>(null);
+  netRef.current = netView;
+  // The page's clock: the service's (a replay's evening, or 511's real time on a device whose clock is wrong).
   const offsetRef = useRef(0);
-  offsetRef.current = live?.offsetMs ?? 0;
-  const liveNow = useNow(live);
+  const pageOffset = pageOffsetMs(net, live);
+  offsetRef.current = pageOffset;
+  const pageClock = useCallback(() => Date.now() + offsetRef.current, []);
+  const liveNow = useNow(netGone ? live : net);
+  const feedRef = useRef<TimetableFeed | null>(null);
+  /** What the layers were last given, so a pick or a ready map can be passed the same list. */
+  const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
+  const pickRef = useRef<string | null>(null);
 
   const shellEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -196,6 +214,29 @@ export default function BayMap(p: BayMapProps) {
     return () => mq.removeEventListener("change", onWide);
   }, [p.shortcut]);
 
+  /**
+   * Caltrain's trains as the list and chips read them, and every system's trains to the map. From the network view:
+   * its trains, with the timetable's estimates for any Caltrain train 511 doesn't place. Otherwise the vehicles
+   * stream over the timetable, as M3 drew it.
+   */
+  function present(scheduled: MapVehicle[], at: number): MapVehicle[] {
+    const f = feedRef.current;
+    const view = netRef.current;
+    if (view) {
+      const placed = caltrainFrom(view.vehicles, f, corridor);
+      const drawn = f ? withLiveVehicles(scheduled, placed, f.schedule) : placed;
+      const live = new Set(placed.map((v) => v.train));
+      const vehicles = [...view.vehicles, ...timetableVehicles(drawn.filter((v) => !live.has(v.train)), corridor, at)];
+      vehiclesRef.current = vehicles;
+      controller.current?.setVehicles(vehicles, pickRef.current);
+      return drawn;
+    }
+    const drawn = f ? withLiveVehicles(scheduled, liveRef.current, f.schedule) : scheduled;
+    vehiclesRef.current = null;
+    controller.current?.setTrains(drawn);
+    return drawn;
+  }
+
   // The trains: the timetable's positions every 15 s like a polled feed, from the rider's clock (a replay's, with
   // the dev service), or the scenario's from 5:57 PM; 511's positions are laid over them as they arrive.
   useEffect(() => {
@@ -207,12 +248,11 @@ export default function BayMap(p: BayMapProps) {
         if (cancelled) return;
         setTimetable(t);
         const f = timetableFeed(t.payload, openedAt, undefined, () => new Date(Date.now() + offsetRef.current));
+        feedRef.current = f;
         setFeed(f);
         stop = f.subscribe((scheduled, at) => {
-          const drawn = withLiveVehicles(scheduled, liveRef.current, f.schedule);
-          setPositions(drawn);
+          setPositions(present(scheduled, at.getTime()));
           setClock(at.getTime());
-          controller.current?.setTrains(drawn);
         });
       })
       .catch((err) => console.warn("The map's timetable could not load:", err));
@@ -222,15 +262,25 @@ export default function BayMap(p: BayMapProps) {
     };
   }, [p.timetableUrl]);
 
-  // A live update between timetable ticks: 511's newest positions, and the timetable's at the service's clock.
+  // A live update between timetable ticks: the service's newest view, and the timetable's at the service's clock.
   useEffect(() => {
-    if (!feed || SCENARIO) return;
-    const at = new Date(Date.now() + offsetRef.current);
-    const drawn = withLiveVehicles(vehiclesAt(feed.schedule, feed.realtime, at), liveVehicles, feed.schedule);
-    setPositions(drawn);
-    setClock(at.getTime());
-    controller.current?.setTrains(drawn);
-  }, [liveVehicles, feed, live?.offsetMs]);
+    if (SCENARIO) return;
+    const at = pageClock();
+    if (!feed) {
+      // The network view before the timetable: its Caltrain trains, as Locals until the timetable says otherwise.
+      if (netView) setPositions(present([], at));
+      return;
+    }
+    setPositions(present(vehiclesAt(feed.schedule, feed.realtime, new Date(at)), at));
+    setClock(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveVehicles, netView, feed, pageOffset]);
+
+  // A pick reaches the layers at once (the picked mark pulses), not at the next update.
+  useEffect(() => {
+    pickRef.current = pick;
+    if (vehiclesRef.current) controller.current?.setVehicles(vehiclesRef.current, pick);
+  }, [pick]);
 
   const onSnap = useCallback((id: string | null) => {
     setSnapped(id);
@@ -257,8 +307,9 @@ export default function BayMap(p: BayMapProps) {
       import("../baymap/controller"),
       fetch(p.networkUrl).then((r) => (r.ok ? (r.json() as Promise<PageNetwork>) : Promise.reject(new Error(`${p.networkUrl}: HTTP ${r.status}`)))),
     ])
-      .then(([{ createBayMap }, network]) =>
-        createBayMap({
+      .then(([{ createBayMap }, network]) => {
+        setNetwork(network);
+        return createBayMap({
           container,
           trains,
           tiles: new URL(p.tiles, location.href).href,
@@ -283,13 +334,15 @@ export default function BayMap(p: BayMapProps) {
           onSnap,
           onPickStation: (id) => controller.current?.showStation(id),
           onError: () => setBasemapFailed(true),
-        }),
-      )
+          clock: pageClock,
+          onPickVehicle: (id) => onPickRef.current(pickRef.current === id ? null : id),
+        });
+      })
       .then((c) => {
         loadingRef.current = false;
         if (unmountedRef.current) return c.destroy();
         controller.current = c;
-        if (import.meta.env.PUBLIC_E2E) (window as unknown as { __caltripMap?: unknown }).__caltripMap = c.map;
+        if (import.meta.env.PUBLIC_E2E) Object.assign(window as object, { __caltripMap: c.map, __caltripTrains: () => c.vehiclePositions() });
         // What changed while it loaded: the theme, motion, a shortcut or station tapped in the sheet.
         c.setTheme(currentTheme());
         c.setReducedMotion(reducedMotion());
@@ -298,7 +351,8 @@ export default function BayMap(p: BayMapProps) {
         const wanted = want ? "area" : lineRef.current ? "line" : "bay";
         if (want && want !== station?.id) c.showStation(want);
         else if (!want && wanted !== startedAt) c.go(framing(wanted as "line" | "bay", stations, now), { instant: true });
-        c.setTrains(positionsRef.current);
+        if (vehiclesRef.current) c.setVehicles(vehiclesRef.current, pickRef.current);
+        else c.setTrains(positionsRef.current);
         c.setCorridors(snappedRef.current);
         c.setSystems(systemsRef.current);
         setMapReady(true);
@@ -322,7 +376,11 @@ export default function BayMap(p: BayMapProps) {
     const dark = matchMedia("(prefers-color-scheme: dark)");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const onTheme = () => controller.current?.setTheme(currentTheme());
-    const onMotion = () => controller.current?.setReducedMotion(motion.matches);
+    const onMotion = () => {
+      setReduced(motion.matches);
+      controller.current?.setReducedMotion(motion.matches);
+    };
+    setReduced(motion.matches);
     let timer: ReturnType<typeof setTimeout>;
     const onResize = () => {
       clearTimeout(timer);
@@ -365,6 +423,8 @@ export default function BayMap(p: BayMapProps) {
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, []);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
   /** A shortcut: a framing, never a filter. Station is the schematic; the others move the camera in place. */
   const goTo = useCallback((to: Shortcut, id?: string) => {
@@ -418,7 +478,10 @@ export default function BayMap(p: BayMapProps) {
   // ── What the page shows ──────────────────────────────────────────────────────────────────────────────────────────
 
   const now = clock ?? (liveNow ? liveNow.getTime() : 0);
-  const picked: Picked = pick && !feed && !first.vehicles.length ? { kind: "none" } : resolvePick(pick, positions);
+  // Before anything could have it, a pick is nothing yet rather than missing: a Caltrain number before the timetable,
+  // another system's train before the network view (unless the service has none to give).
+  const waiting = pick ? (/^\d+$/.test(pick) ? !feed && !first.vehicles.length && !netView : !netView && !netGone && !SCENARIO) : false;
+  const picked: Picked = waiting ? { kind: "none" } : resolvePick(pick, positions, netView?.vehicles);
   const pickedTrain = picked.kind === "train" ? picked.train.train : null;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor) : null;
@@ -431,9 +494,16 @@ export default function BayMap(p: BayMapProps) {
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
   const order: Shortcut[] = ["bay", "line", "area", "station"];
   const snappedStation = snapped ? corridor.station(snapped) : undefined;
+  // The connecting systems' next departures, while a station that has any is the Area.
+  const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
+  const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
+  const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
   const header = snappedStation ? areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : bayHeader(clock);
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
-  const age = ageSeconds(live, liveNow);
+  const shown = netView ? net : live;
+  const age = ageSeconds(shown, liveNow);
+  const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
+  const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
   const note = SCENARIO
     ? { source: positions.some((v) => v.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
     : undefined;
@@ -506,7 +576,7 @@ export default function BayMap(p: BayMapProps) {
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
           {SCENARIO && first.now && clock !== null
             ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
-            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
+            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={shown!.stale} /> : null}
         </div>
       </header>
       {mapFailed && mode === "map" ? <p className={cx(s.failNote, "ct-text-small")} role="status">{MAP_FAILED}</p> : null}
@@ -576,6 +646,10 @@ export default function BayMap(p: BayMapProps) {
                 corridor={corridor}
                 now={now}
                 next={next}
+                reduced={reduced}
+                stationName={stationName}
+                feedOf={feedOf}
+                live={connecting.length ? <ConnectionsLive view={connView} status={SCENARIO ? "fallback" : (conn?.status ?? "connecting")} now={liveNow ? pageClock() : now} expected={connecting} /> : undefined}
                 switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
               />
             ) : (
@@ -591,9 +665,13 @@ export default function BayMap(p: BayMapProps) {
                 interchanges={interchanges}
                 corridor={corridor}
                 now={now}
-                source={live?.source}
+                source={shown?.source}
                 note={note}
                 next={next}
+                status={netView?.systems}
+                everySeconds={netView?.everySeconds}
+                reduced={reduced}
+                stationName={stationName}
               />
             )}
             <p className={cx(s.sheetFoot, "ct-text-small")}>{foot}</p>

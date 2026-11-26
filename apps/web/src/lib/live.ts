@@ -23,6 +23,8 @@ export interface Live<V extends LiveView = LiveView> {
   status: LiveStatus;
   /** Add to Date.now() for the service's clock: a replay's virtual evening; 0 with 511. */
   offsetMs: number;
+  /** The service's clock minus this device's from its last heartbeat, with 511 too (a device whose clock is wrong); null before one. */
+  clockOffsetMs: number | null;
   /** The view is this device's last copy, shown because the service can't be reached. */
   cached: boolean;
 }
@@ -107,6 +109,7 @@ function read<V extends LiveView>(e: Entry | null): Live<V> | null {
     source,
     status: s.status,
     offsetMs: source === "replay" ? (s.clockOffsetMs ?? (cached ? e!.cachedOffset : null) ?? 0) : 0,
+    clockOffsetMs: cached ? null : s.clockOffsetMs,
     cached,
   };
 }

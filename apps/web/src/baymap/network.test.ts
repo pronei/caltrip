@@ -1,18 +1,22 @@
 import type { Network } from "@caltrip/data/network";
 import { describe, expect, it } from "vitest";
-import { lineFeatures, stopFeatures } from "./network";
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import { createCorridor } from "../map/corridor";
+import { mapStations } from "../map/server";
+import type { TimetableFeed } from "../map/timetable";
+import { caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, timetableVehicles } from "./network";
 import { pageNetwork, pageNetworkFrom, previewLines, sideOf, type PageNetwork } from "./server";
 import { defaults, type SystemsOn } from "./systems";
-import type { LngLat } from "../map/model";
+import type { LngLat, MapVehicle } from "../map/model";
 
 const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
 const N: PageNetwork = {
   about: { feed: "RG", version: "test", built: "2026-11-25", weekday: "20261125", saturday: "20261128" },
   lines: [
-    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0 },
-    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1 },
-    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1 },
-    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0 },
+    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, lengthM: 37_000 },
+    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, lengthM: 37_000 },
+    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, lengthM: 37_000 },
+    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, lengthM: 14_000 },
   ],
   stations: [
     { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6] },
@@ -90,5 +94,77 @@ describe("the page network", () => {
     expect(p.length).toBeGreaterThan(10);
     expect(new Set(p.map((l) => l.system))).toEqual(new Set(["bart", "vta", "muni"]));
     for (const l of p) expect(l.d.length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("Caltrain's trains from the network view", () => {
+  const corridor = createCorridor(mapStations());
+  const iso = (t: number) => new Date(t).toISOString();
+  const AT = Date.parse("2026-11-26T18:00:00-08:00");
+  const feed = { schedule: { train: (n: number) => (n === 522 ? { service: "express", direction: "sb", stops: [{ stationId: "san-francisco" }, { stationId: "san-jose-diridon" }] } : undefined) } } as unknown as Pick<TimetableFeed, "schedule">;
+  const v = (o: Partial<NetworkVehicle>): NetworkVehicle => ({
+    id: "522", system: "caltrain", line: "caltrain", alongM: 47_000, asOf: iso(AT), source: "reported", provenance: "live",
+    prev: { station: "menlo-park", alongM: 46_243, at: iso(AT - 60_000) }, next: { station: "palo-alto", alongM: 48_299, at: iso(AT + 60_000) }, ...o,
+  });
+  it("a train between two stops is between them, as far along as its alongM says", () => {
+    const [t] = caltrainFrom([v({})], feed, corridor);
+    expect(t.train).toBe(522);
+    expect(t.between).toEqual(["menlo-park", "palo-alto"]);
+    expect(t.fraction).toBeCloseTo((47_000 - 46_243) / (48_299 - 46_243), 3);
+    expect(t.service).toBe("express");
+    expect(t.direction).toBe("sb");
+    expect(t.provenance).toBe("live");
+    expect(t.estimated).toBeUndefined();
+    expect(Number.isFinite(t.lat) && Number.isFinite(t.lon)).toBe(true);
+  });
+  it("a standing train is at its station", () => {
+    const [t] = caltrainFrom([v({ standing: "palo-alto", alongM: 48_299 })], feed, corridor);
+    expect(t.between).toEqual(["palo-alto", "palo-alto"]);
+    expect(t.fraction).toBe(0);
+    expect(t.boarding).toBe(true);
+  });
+  it("a train number missing from the timetable slice is kept, as a Local, its direction from its travel", () => {
+    const list = caltrainFrom([v({ id: "999", reverse: true, prev: { station: "palo-alto", alongM: 48_299, at: iso(AT) }, next: { station: "menlo-park", alongM: 46_243, at: iso(AT + 60_000) } })], feed, corridor);
+    expect(list).toHaveLength(1);
+    expect(list[0].service).toBe("local");
+    expect(list[0].direction).toBe("nb");
+    expect(list[0].between).toEqual(["palo-alto", "menlo-park"]);
+  });
+  it("a trip first seen mid-run (no prev) is between the stop before its next one and that stop", () => {
+    const [t] = caltrainFrom([v({ prev: undefined })], feed, corridor);
+    expect(t.between).toEqual(["menlo-park", "palo-alto"]);
+  });
+  it("estimated and timetable places say so; other systems are left out", () => {
+    const list = caltrainFrom([v({ source: "estimated" }), v({ id: "bart:1", system: "bart", line: "bart:red" })], feed, corridor);
+    expect(list).toHaveLength(1);
+    expect(list[0].estimated).toBe("stop-times");
+    expect(caltrainFrom([v({ source: "timetable" })], feed, corridor)[0].provenance).toBe("schedule");
+  });
+});
+
+describe("Caltrain's timetable-only trains on the network line", () => {
+  const corridor = createCorridor(mapStations());
+  const AT = Date.parse("2026-11-26T18:00:00-08:00");
+  const t: MapVehicle = { train: 150, lat: 0, lon: 0, between: ["menlo-park", "palo-alto"], fraction: 0.5, asOf: "", provenance: "schedule", service: "local", direction: "nb", boarding: false };
+  it("each becomes a hollow mark where the timetable puts it, its direction its travel", () => {
+    const [v] = timetableVehicles([t], corridor, AT);
+    const mp = corridor.station("menlo-park")!.measure, pa = corridor.station("palo-alto")!.measure;
+    expect(v).toMatchObject({ id: "150", system: "caltrain", line: "caltrain", source: "timetable", provenance: "schedule", reverse: true, asOf: new Date(AT).toISOString() });
+    expect(v.alongM).toBeCloseTo((mp + pa) / 2, 0);
+  });
+});
+
+describe("the page's clock", () => {
+  const L = (o: { status?: string; clockOffsetMs?: number | null; offsetMs?: number }) => ({ status: "live", clockOffsetMs: null, offsetMs: 0, ...o }) as never;
+  it("follows the network stream's heartbeat, 511's too", () => {
+    expect(pageOffsetMs(L({ clockOffsetMs: -300_000 }), null)).toBe(-300_000);
+    expect(pageOffsetMs(L({ clockOffsetMs: -300_400 }), null)).toBe(-300_000); // to the second: heartbeat noise doesn't move marks
+  });
+  it("with no network topic, follows the vehicles stream (a replay's evening, or 511's clock)", () => {
+    expect(pageOffsetMs(L({ status: "not-found" }), L({ clockOffsetMs: 7_000 }))).toBe(7_000);
+    expect(pageOffsetMs(L({ status: "not-found" }), L({ offsetMs: -3_600_000 }))).toBe(-3_600_000);
+  });
+  it("is the device's with no service", () => {
+    expect(pageOffsetMs(null, null)).toBe(0);
   });
 });
