@@ -11,6 +11,7 @@
 // apps/web/src/map/data/corridor.json (build-corridor.mjs) with names from @caltrip/data; the hand-kept exceptions
 // to the 450 m interchange rule from interchanges.json. Nothing else is typed by hand. A rebuild from the same feed
 // on the same day writes the same bytes: `about.built` is that day, not the clock.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -34,11 +35,14 @@ const names = new Map(json(join(REPO, "packages/data/generated/caltrain.json")).
 const caltrain = { line: corridor.line, stations: corridor.stations.map((s) => ({ id: s.id, name: names.get(s.id) ?? s.id, at: s.at, measure: s.measure })) };
 const overrides = json(join(TOOLS, "interchanges.json"));
 
-const zip = await openZip(await feed("RG"));
+const file = await feed("RG");
+// 511's regional bundle has no feed_info.txt version: its fingerprint names it instead.
+const fingerprint = `sha256:${createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12)}`;
+const zip = await openZip(file);
 let built;
 try {
   const dates = await serviceDates(zip, new Date(`${today}T12:00:00Z`));
-  built = await readNetwork(zip, { caltrain, ...dates, overrides, built: today, bbox: BAY_BBOX });
+  built = await readNetwork(zip, { caltrain, ...dates, overrides, built: today, bbox: BAY_BBOX, version: fingerprint });
 } finally {
   await zip.close();
 }

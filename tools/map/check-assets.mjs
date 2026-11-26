@@ -44,10 +44,8 @@ expect(corridor.stations.every((s) => Object.keys(s).sort().join() === "at,id,me
 expect(corridor.line.length > 100, "corridor.json has too few line points");
 const connections = json(join(MAP_DATA, "connections.json"));
 // Cards from a current weekday and Saturday (#128): both dates recorded, each card with its days.
-// Until the network-refresh workflow's first build lands, the committed file is the one-Thursday snapshot: say so.
-const datedConnections = "weekday" in connections;
-if (datedConnections) expect(/^\d{8}$/.test(connections.weekday) && /^\d{8}$/.test(connections.saturday), "connections.json does not record its weekday and Saturday service dates (pnpm --filter @caltrip/map-tools connections)");
-for (const [id, cards] of datedConnections ? Object.entries(connections.stations) : []) {
+expect(/^\d{8}$/.test(connections.weekday) && /^\d{8}$/.test(connections.saturday), "connections.json does not record its weekday and Saturday service dates (pnpm --filter @caltrip/map-tools connections)");
+for (const [id, cards] of Object.entries(connections.stations)) {
   for (const c of cards) {
     if (!["daily", "weekdays", "weekends"].includes(c.days)) { expect(false, `connections.json: ${id} › ${c.name} has no days`); break; }
     if (c.more !== undefined && !(Number.isInteger(c.more) && c.more > 0 && c.kind === "bus" && c.href)) { expect(false, `connections.json: ${id} › ${c.name} counts more routes without a bus card's link to them`); break; }
@@ -110,7 +108,8 @@ const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
 const networkFile = join(DATA_GENERATED, "network.json"), timetablesFile = join(DATA_GENERATED, "network-timetables.json");
 const inBay = ([lon, lat]) => lon >= BAY_BBOX[0] && lon <= BAY_BBOX[2] && lat >= BAY_BBOX[1] && lat <= BAY_BBOX[3];
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
-let networkNote = "network.json not built yet (run the network-refresh workflow)";
+let networkNote = "";
+expect(existsSync(networkFile), "packages/data/generated/network.json is missing (the network-refresh workflow builds it)");
 if (existsSync(networkFile)) {
   const text = readFileSync(networkFile);
   const gz = gzipSync(text, { level: 9 }).length;
@@ -169,7 +168,8 @@ if (existsSync(networkFile)) {
 
 // BART and VTA stations for place search (build-network.mjs › searchStops): ≤ 15 KB gzip, the feed's version in `about`, inside the corridor.
 const stopsFile = join(WEB, "public/places/stops.json");
-let stopsNote = "stops.json not built yet";
+let stopsNote = "";
+expect(existsSync(stopsFile), "apps/web/public/places/stops.json is missing (the network-refresh workflow builds it)");
 if (existsSync(stopsFile)) {
   const text = readFileSync(stopsFile);
   const gz = gzipSync(text, { level: 9 }).length;
@@ -203,6 +203,6 @@ if (problems.length) {
 console.log(`map assets ok:
   dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
   ${networkNote}
-  ${datedConnections ? `connections for ${connections.weekday} and ${connections.saturday}` : "connections.json predates service dates (one-Thursday snapshot)"}
+  connections for ${connections.weekday} (weekday) and ${connections.saturday} (Saturday)
   ${stopsNote}
   ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip (≤ 150 KB)`);

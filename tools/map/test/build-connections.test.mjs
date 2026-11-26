@@ -26,7 +26,9 @@ test("the file names the feed and both service dates", () => {
 test("a route is listed with the days it serves the station", () => {
   const cards = builtCards["palo-alto"];
   assert.equal(cards.find((c) => c.name === "SamTrans buses").days, "daily");
-  assert.equal(cards.find((c) => c.name === "Commute.org shuttles").days, "weekends"); // was dropped before
+  const shuttle = cards.find((c) => c.name === "Commute.org shuttles");
+  assert.equal(shuttle.days, "weekends"); // was dropped before
+  assert.equal(shuttle.kind, "bus"); // the fixture files it under a rail route type, as 511 does
 });
 test("buses beyond the six drawn are counted", () => {
   const card = builtCards["san-jose-diridon"].find((c) => c.kind === "bus");

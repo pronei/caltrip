@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import network from "../generated/network.json";
 import { interchangesOf, lineById, SYSTEMS, SYSTEM_DEFAULT_ON, SYSTEM_NAME, type Network } from "../src/network/index.ts";
 
 const tiny: Network = {
@@ -18,5 +19,16 @@ describe("network", () => {
     expect(lineById(tiny, "bart:none")).toBeUndefined();
     expect(interchangesOf(tiny, "millbrae")).toEqual(["bart"]);
     expect(interchangesOf(tiny, "palo-alto")).toEqual([]);
+  });
+});
+
+describe("the committed network", () => {
+  it("has the systems riders change to", () => {
+    const n = network as unknown as Network;
+    for (const id of ["caltrain", "bart", "vta", "muni"] as const) expect(n.systems.find((s) => s.id === id)!.lines.length).toBeGreaterThan(0);
+    expect(interchangesOf(n, "millbrae")).toContain("bart");
+    expect(interchangesOf(n, "san-jose-diridon")).toContain("vta");
+    expect(interchangesOf(n, "mountain-view")).toContain("vta");
+    expect(lineById(n, "caltrain")!.stops).toHaveLength(30);
   });
 });

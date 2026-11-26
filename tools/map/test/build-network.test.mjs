@@ -115,3 +115,33 @@ test("the CLI writes the network, its timetables and the search stops, the same 
   const n = JSON.parse(readFileSync(join(a, "network.json"), "utf8"));
   assert.deepEqual([n.about.weekday, n.about.saturday], ["20261125", "20261128"]);
 });
+
+test("a feed with no feed_info.txt is versioned by its calendar's span", async () => {
+  const { zip: make } = await import("./fixture-zip.mjs");
+  // The fixture without feed_info.txt: rebuild it from its own entries.
+  const entries = {};
+  for (const name of ["agency.txt", "calendar.txt", "routes.txt", "shapes.txt", "stops.txt", "trips.txt", "stop_times.txt"]) {
+    let text = "";
+    for await (const chunk of await zip.stream(name)) text += chunk;
+    entries[name] = text;
+  }
+  writeFileSync(join(dir, "no-info.zip"), make(entries));
+  const z = await openZip(join(dir, "no-info.zip"));
+  try {
+    assert.equal((await readNetwork(z, opts)).network.about.version, "20261101–20270131");
+  } finally {
+    await z.close();
+  }
+});
+
+test("a stop nobody may board or alight at is left out, and VTA's event services are not lines", async () => {
+  const { network } = await readNetwork(zip, opts);
+  const bart = network.systems.find((s) => s.id === "bart");
+  assert.equal(bart.stations.some((s) => s.stopIds.includes("BA:YARD")), false);
+  assert.deepEqual(bart.lines[0].stops.map((s) => s.station), ["bart:mlbr", "bart:sbrn", "bart:ssan"]);
+  assert.deepEqual(network.systems.find((s) => s.id === "vta").lines, []);
+});
+test("ferries are named in words, with ids from their codes", async () => {
+  const ferry = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "ferry");
+  assert.deepEqual(ferry.lines.map((l) => [l.id, l.name]), [["ferry:lssf", "Larkspur Ferry"]]);
+});

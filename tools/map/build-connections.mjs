@@ -35,6 +35,9 @@ const AGENCIES = {
   SS: ["South San Francisco Shuttle", "SSF"], SI: ["SFO", "SFO"],
 };
 const KIND = { 0: "lightrail", 1: "rail", 2: "rail", 3: "bus" };
+/** The agencies that run trains. 511 has filed Commute.org's shuttles under a rail route type; anyone else's route is a bus. */
+const RAIL_AGENCIES = new Set(["BA", "CE", "AM", "SF", "SC"]);
+const kindOf = (r) => (RAIL_AGENCIES.has(r.agency_id) ? KIND[r.route_type] ?? "bus" : "bus");
 const MODE_NAME = { SC: { lightrail: "Light Rail" }, SF: { lightrail: "Metro" } };
 const BUS_NOUN = { SC: "buses", SM: "buses", SF: "buses", CM: "shuttles", MV: "shuttles", MB: "shuttles" };
 // Rail summaries say where trains go from the station: the main trip headsigns (those covering 80% of trips,
@@ -131,8 +134,8 @@ for (const station of corridor.stations) {
     const parent = variantOf(list[i].route);
     if (parent && names.has(`${list[i].route.agency_id}:${parent}`)) list.splice(i, 1);
   }
-  const rail = list.filter((x) => x.route.route_type !== "3");
-  const buses = list.filter((x) => x.route.route_type === "3").slice(0, BUSES_DRAWN);
+  const rail = list.filter((x) => kindOf(x.route) !== "bus");
+  const buses = list.filter((x) => kindOf(x.route) === "bus").slice(0, BUSES_DRAWN);
   drawn.set(station.id, { all: list, draw: [...rail, ...buses] });
   for (const { u } of [...rail, ...buses]) {
     const shape = mainShape(u);
@@ -150,7 +153,7 @@ await zip.close();
 const label = (r) => {
   const [agency] = AGENCIES[r.agency_id];
   if (r.agency_id === "BA") return "BART";
-  if (r.route_type === "3") return r.route_short_name || r.route_long_name;
+  if (kindOf(r) === "bus") return r.route_short_name || r.route_long_name;
   if (r.agency_id === "AM") return r.route_long_name || "Capitol Corridor";
   if (r.agency_id === "CE") return "ACE";
   return `${agency} ${r.route_short_name || r.route_long_name}`;
@@ -162,7 +165,7 @@ const cards = {};
 for (const station of corridor.stations) {
   const groups = new Map();
   for (const { route, u, days } of drawn.get(station.id).all) {
-    const kind = KIND[route.route_type] ?? "bus";
+    const kind = kindOf(route);
     const key = `${route.agency_id}:${kind}:${days}`;
     const g = groups.get(key) ?? groups.set(key, { agencyId: route.agency_id, kind, days, routes: [], trips: 0, headsigns: new Map() }).get(key);
     g.routes.push(route);
@@ -207,7 +210,7 @@ for (const station of corridor.stations) {
     const coords = (shapePts.get(mainShape(u)) ?? []).map(([, lon, lat]) => [lon, lat]);
     for (const part of clipLine(coords, box)) parts.push(simplify(part, 3, proj).map(round6));
     if (!parts.length) continue;
-    const kind = KIND[route.route_type] ?? "bus";
+    const kind = kindOf(route);
     features.push({
       type: "Feature",
       properties: { route: route.route_id, label: label(route), agency: AGENCIES[route.agency_id][0], kind, trips: u.trips.size },

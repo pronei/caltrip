@@ -6,17 +6,21 @@
 // Deterministic: nothing depends on row order (every choice is sorted, ties broken by id in code-unit order), every
 // coordinate is rounded to 5 decimals and every distance to whole metres, so the same feed builds the same bytes.
 import { clipLine, distance, projector, simplify } from "./geo.mjs";
-import { rows, servicesOn, table } from "./gtfs.mjs";
+import { feedRange, rows, servicesOn, table } from "./gtfs.mjs";
 
 const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
 
 /** Where each system comes from in the regional feed. Caltrain comes from the corridor (build-corridor.mjs) instead. */
+// Route types are GTFS's basic ones and their extended equivalents (rail 100s, metro 400s, tram 900s, ferry 1200),
+// so an agency that switches between the two doesn't vanish; buses (3, 700s) never qualify.
 export const SOURCES = [
-  { system: "bart", operators: ["BA"], routeTypes: ["1"], groupBy: "color" },
-  { system: "vta", operators: ["SC"], routeTypes: ["0"] },
-  { system: "muni", operators: ["SF"], routeTypes: ["0"], shortNames: ["J", "K", "L", "M", "N", "T"] },
-  { system: "ferry", operators: ["SB", "GF"], routeTypes: ["4"], timetable: true },
-  { system: "rail", operators: ["CE", "AM"], routeTypes: ["2"], timetable: true },
+  { system: "bart", operators: ["BA"], routeTypes: ["1", "2", "400", "401"], groupBy: "color" },
+  // VTA's special-event services (Event-Green, Event-Orange, Event-Special) run on the regular lines' track.
+  { system: "vta", operators: ["SC"], routeTypes: ["0", "900"], skip: /^event\b/i },
+  { system: "muni", operators: ["SF"], routeTypes: ["0", "900"], shortNames: ["J", "K", "L", "M", "N", "T"] },
+  // Ferries and regional rail publish codes as short names ("VJO", "CC"): their long names are what riders read.
+  { system: "ferry", operators: ["SB", "GF"], routeTypes: ["4", "1200"], timetable: true, name: "long" },
+  { system: "rail", operators: ["CE", "AM"], routeTypes: ["2", "100", "102", "106"], timetable: true, name: "long" },
 ];
 /** A Caltrain station connects to a system with a station this close. */
 export const INTERCHANGE_METRES = 450;
@@ -129,10 +133,13 @@ function stationsOf(system, served, stopById, bbox) {
   return stations.sort((a, b) => byCode(a.id, b.id));
 }
 
-/** One line's name from its routes: BART's per-direction routes ("Red-N", "Red-S") lose their direction. */
-function lineName(routes, groupBy) {
+/**
+ * One line's name from its routes: BART's per-direction routes ("Red-N", "Red-S") lose their direction. `long` prefers
+ * the long name. Ids are made from the short one (`long` false), which agencies change less often than the words.
+ */
+function lineName(routes, groupBy, long) {
   const names = routes.map((r) => {
-    const n = (r.route_short_name || r.route_long_name || unprefix(r.route_id)).trim();
+    const n = ((long ? r.route_long_name || r.route_short_name : r.route_short_name || r.route_long_name) || unprefix(r.route_id)).trim();
     return groupBy === "color" ? n.replace(/[-\s](N|S|NB|SB)$/i, "") : n;
   });
   const count = new Map();
@@ -143,14 +150,15 @@ function lineName(routes, groupBy) {
 /**
  * `zip` from openZip. `caltrain` is `{ line: LngLat[], stations: { id, name, at, measure }[] }`. Dates are "YYYYMMDD".
  * `overrides` is tools/map/interchanges.json: `{ add, remove }`, each `{ [caltrainStationId]: SystemId[] }`.
+ * `version` names the feed where its feed_info.txt has no feed_version (build-network.mjs passes the zip's fingerprint).
  * Returns `{ network, timetables, notes }`; `notes` are things worth printing (a line with no colour of its own).
  */
-export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, overrides = { add: {}, remove: {} }, built, bbox }) {
+export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, overrides = { add: {}, remove: {} }, built, bbox, version: fallbackVersion }) {
   const proj = projector(37.7);
+  // The feed's version: feed_info.txt's, else the one given, else its service range (feed_info's dates or the calendar's span).
   let info = {};
   if (zip.has("feed_info.txt")) for await (const r of rows(zip, "feed_info.txt")) { info = r; break; }
-  const version = info.feed_version || (info.feed_start_date && info.feed_end_date ? `${info.feed_start_date}–${info.feed_end_date}` : "");
-  if (!version) throw new Error("the regional feed has no feed_info.txt version or dates to record");
+  const version = info.feed_version || fallbackVersion || (await feedRange(zip)).join("–");
 
   // Routes: each system's, and Caltrain's own (for the feed's route and stop ids beside the corridor's line).
   const sourceOf = new Map(); // route_id → source
@@ -160,7 +168,8 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     routeById.set(r.route_id, r);
     const agency = agencyOf(r);
     if (CALTRAIN.operators.includes(agency) && r.route_type === "2") caltrainRoutes.push(r.route_id);
-    const src = SOURCES.find((s) => s.operators.includes(agency) && s.routeTypes.includes(r.route_type) && (!s.shortNames || s.shortNames.includes(r.route_short_name)));
+    const src = SOURCES.find((s) => s.operators.includes(agency) && s.routeTypes.includes(r.route_type) && (!s.shortNames || s.shortNames.includes(r.route_short_name))
+      && !s.skip?.test(r.route_short_name || r.route_long_name || ""));
     if (src) sourceOf.set(r.route_id, src);
   }
   const days = { weekday: await servicesOn(zip, weekday), saturday: await servicesOn(zip, saturday), sunday: await servicesOn(zip, sunday) };
@@ -170,9 +179,10 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   for await (const t of rows(zip, "trips.txt")) {
     if (sourceOf.has(t.route_id) || caltrainSet.has(t.route_id)) trips.set(t.trip_id, { id: t.trip_id, route: t.route_id, service: t.service_id, direction_id: t.direction_id ?? "", shape: t.shape_id || "", stops: [] });
   }
+  // A stop where nobody may board or alight (a yard, a pocket track) is not a stop riders see.
   for await (const st of rows(zip, "stop_times.txt")) {
     const t = trips.get(st.trip_id);
-    if (t) t.stops.push([+st.stop_sequence, st.stop_id, st.departure_time || st.arrival_time || ""]);
+    if (t && !(st.pickup_type === "1" && st.drop_off_type === "1")) t.stops.push([+st.stop_sequence, st.stop_id, st.departure_time || st.arrival_time || ""]);
   }
   for (const t of trips.values()) t.stops.sort((a, b) => a[0] - b[0]);
 
@@ -238,16 +248,16 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
       const lengthM = Math.round(lengthOf(shape));
       const stops = tripStops.map((s) => ({ station: s.station, alongM: Math.min(lengthM, Math.round(place(s.at))) }));
 
-      const name = lineName(routes, src.groupBy);
+      const name = lineName(routes, src.groupBy, src.name === "long");
       const color = routes.find((r) => /^[0-9a-f]{6}$/i.test(r.route_color ?? ""))?.route_color;
       if (!color) notes.push(`${src.system}: ${name} publishes no route_color; drawn in ink`);
-      lines.push({ name, color: color ? `#${color.toLowerCase()}` : NO_COLOUR, routeIds: routes.map((r) => r.route_id), shape, lengthM, stops, key: routes[0].route_id });
+      lines.push({ name, slug: slug(lineName(routes, src.groupBy, false)), color: color ? `#${color.toLowerCase()}` : NO_COLOUR, routeIds: routes.map((r) => r.route_id), shape, lengthM, stops, key: routes[0].route_id });
     }
-    // Ids from names; where two lines share one, the route id tells them apart.
+    // Ids from short names; where two lines share one, the route id tells them apart.
     const named = new Map();
-    for (const l of lines) named.set(slug(l.name), (named.get(slug(l.name)) ?? 0) + 1);
+    for (const l of lines) named.set(l.slug, (named.get(l.slug) ?? 0) + 1);
     for (const l of lines) {
-      l.id = `${src.system}:${named.get(slug(l.name)) > 1 ? slug(unprefix(l.key)) : slug(l.name)}`;
+      l.id = `${src.system}:${named.get(l.slug) > 1 ? slug(unprefix(l.key)) : l.slug}`;
       for (const r of l.routeIds) lineOfRoute.set(r, l.id);
     }
     const out = lines.map(({ id, name, color, routeIds, shape, lengthM, stops }) => ({ id, name, color, routeIds, shape, lengthM, stops })).sort((a, b) => byCode(a.id, b.id));
