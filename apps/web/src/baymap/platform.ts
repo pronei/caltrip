@@ -57,22 +57,30 @@ function liveTimes(d: LiveDeparture): { arrive: number; depart: number } | null 
   return { arrive, depart: Math.max(arrive, depart) };
 }
 
-function kindAt(arrive: number, depart: number, now: number): PlatformKind | null {
+function kindAt(arrive: number, depart: number, now: number, origin: boolean): PlatformKind | null {
+  // Where the train's run starts it doesn't arrive: it stands (by its position alone) and then departs.
+  if (origin) return now >= depart && now < depart + DEPARTING_S * 1000 ? "departing" : null;
   if (now >= arrive - ARRIVING_S * 1000 && now < arrive) return "arriving";
   if (now >= arrive && now < depart) return "at-platform";
   if (now >= depart && now < depart + DEPARTING_S * 1000) return "departing";
   return null;
 }
 
-/** The trains to draw now: at most one per direction, the earlier first. `standing` is the trains 511's position says are stopped at this station. `stale` views give none. */
-export function platformTrains(departures: LiveDeparture[], now: number, standing: ReadonlySet<string>, stale: boolean): PlatformTrain[] {
+/**
+ * The trains to draw now: at most one per direction, the earlier first. `standing` is the trains 511's position says
+ * are stopped at this station; `originating` the trains whose run starts here. `stale` views give none.
+ */
+export function platformTrains(departures: LiveDeparture[], now: number, standing: ReadonlySet<string>, stale: boolean, originating: ReadonlySet<string> = new Set()): PlatformTrain[] {
   if (stale) return [];
   const all = departures.flatMap((d): PlatformTrain[] => {
-    const times = liveTimes(d);
-    if (!times) return [];
+    if (d.status === "cancelled") return [];
     const train = String(d.train);
     const byPosition = standing.has(train);
-    const kind = byPosition ? "at-platform" : kindAt(times.arrive, times.depart, now);
+    // A train standing here by its position stays drawn even once 511 has stopped predicting the stop.
+    const at = parse(d.expectedAt) ?? parse(d.scheduledAt) ?? now;
+    const times = liveTimes(d) ?? (byPosition ? { arrive: at, depart: at } : null);
+    if (!times) return [];
+    const kind = byPosition ? "at-platform" : kindAt(times.arrive, times.depart, now, originating.has(train));
     if (!kind) return [];
     return [{ train, service: d.service, direction: d.direction, kind, arrivesAt: times.arrive, departsAt: times.depart, byPosition }];
   });

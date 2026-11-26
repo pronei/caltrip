@@ -101,6 +101,26 @@ describe("the Station view", () => {
     expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
   });
 
+  it("a departure 511 says is boarding (its position at the platform) is held there past its time", () => {
+    state.station = live([{ ...DEP, status: "boarding" }, NB]);
+    state.now = D + 5 * 60_000;
+    expect(drawn(render())).toContainEqual(["522", "at-platform"]);
+  });
+
+  it("an estimated position standing here doesn't count, only a reported one", () => {
+    const est = network("palo-alto");
+    (est.view as unknown as { vehicles: { source: string }[] }).vehicles[0].source = "estimated";
+    state.network = est;
+    state.now = D + 5 * 60_000;
+    expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
+  });
+
+  it("each banner is keyed by its train, so a time change within a state keeps its node", () => {
+    state.now = A + 10_000;
+    const d = render();
+    expect(d.querySelector('[role="status"] [data-banner]')?.getAttribute("data-banner")).toBe("522");
+  });
+
   it("without the network topic the times alone decide", () => {
     state.network = null;
     state.now = A + 10_000;

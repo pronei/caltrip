@@ -75,6 +75,24 @@ describe("platformTrains", () => {
   });
 });
 
+describe("platformTrains, where 511's data is thin", () => {
+  it("a train standing by position with no times left (511 dropped the stop) is still at the platform", () => {
+    const gone = { ...DEP, expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, status: "departed" as const };
+    expect(platformTrains([gone], D + 5 * 60_000, new Set(["522"]), false)[0]).toMatchObject({ kind: "at-platform", byPosition: true });
+  });
+  it("a cancelled train is not drawn even when standing", () => {
+    expect(platformTrains([{ ...DEP, status: "cancelled" }], A, new Set(["522"]), false)).toEqual([]);
+  });
+  it("at a train's first stop it is never 'Now arriving': departing after its time, at the platform only by position", () => {
+    // 511's first-stop shape: no arrivesAt; expectedAt is its arrival event, a minute before leavesAt.
+    const first = { ...DEP, arrivesAt: undefined, expectedAt: iso(D - 60_000) };
+    const origin = new Set(["522"]);
+    const kinds = [D - 2 * 60_000, D - 30_000, D, D + 29_999, D + 30_000].map((t) => platformTrains([first], t, NONE, false, origin)[0]?.kind);
+    expect(kinds).toEqual([undefined, undefined, "departing", "departing", undefined]);
+    expect(platformTrains([first], D - 30_000, new Set(["522"]), false, origin)[0]?.kind).toBe("at-platform");
+  });
+});
+
 describe("nextTrains", () => {
   const scheduled13 = { ...NB, provenance: "schedule" as const, expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, departs: "18:51", scheduledAt: iso(A + 13 * 60_000) };
   it("the other track shows its next train, and says when it is only scheduled", () => {

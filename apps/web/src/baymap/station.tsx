@@ -155,12 +155,20 @@ export function StationView(p: {
   // A stale view can't claim a train is there; nor can a stale position. No view at all is "no live data", not stale.
   const stale = !SCENARIO && Boolean(live?.view) && live!.stale;
   const noLive = !SCENARIO && !live?.view;
-  const standing = new Set(net?.view && !net.stale ? net.view.vehicles.filter((v) => v.system === "caltrain" && v.standing === station.id).map((v) => v.id) : []);
+  // Stopped here by 511's position: a live departure the service marks boarding (its reported fix at the platform,
+  // the stop still predicted), or a Caltrain vehicle the network view reports standing here. An estimated place
+  // (#122) is not a position and never holds a train at the platform.
+  const standing = new Set([
+    ...departures.filter((d) => d.status === "boarding" && d.provenance !== "schedule").map((d) => String(d.train)),
+    ...(net?.view && !net.stale ? net.view.vehicles.filter((v) => v.system === "caltrain" && v.source === "reported" && v.standing === station.id).map((v) => v.id) : []),
+  ]);
+  // Trains whose run starts here: they never arrive, they stand and depart.
+  const originating = new Set(departures.filter((d) => timetable?.schedule.train(d.train)?.stops[0]?.stationId === station.id).map((d) => String(d.train)));
   const drawn: PlatformTrain[] = clock === null ? []
     : SCENARIO
       // The scenario's illustrative trains standing here, as the fixture has them.
       ? p.trains.filter((v) => v.between[0] === station.id && v.between[1] === station.id).map((v) => ({ train: String(v.train), service: v.service, direction: v.direction, kind: "at-platform" as const, arrivesAt: clock, departsAt: clock, byPosition: true }))
-      : platformTrains(departures, clock, standing, stale);
+      : platformTrains(departures, clock, standing, stale, originating);
   const placed = drawn.flatMap((t) => {
     const track = trackFor(station.id, t.train, t.direction, board);
     return track ? [{ t, track }] : [];
@@ -180,7 +188,7 @@ export function StationView(p: {
     ...placed.map(({ t, track }) => ({ number: t.train, service: chipService(t.service), track, direction: t.direction, status: t.kind })),
     ...next.map(({ n, track }) => ({ number: n.train, service: chipService(n.service), track, direction: n.direction, status: "next" as const, note: `in ${n.inMinutes} min${n.live ? "" : ", scheduled"}` })),
   ];
-  const banners = placed.map(({ t, track }) => ({ state: t.kind, text: bannerText(t, { platform: platformName({ ...layout, illustrative }, track), nextStop: nextStop(t), now: clock ?? undefined }) }));
+  const banners = placed.map(({ t, track }) => ({ id: t.train, state: t.kind, text: bannerText(t, { platform: platformName({ ...layout, illustrative }, track), nextStop: nextStop(t), now: clock ?? undefined }) }));
   const here = placed.flatMap(({ t }) => {
     const row = rowFor(t, board, departures, corridor);
     return row ? [{ row, words: rowStatus(t.train, drawn) ?? "" }] : [];
