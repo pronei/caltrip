@@ -1,0 +1,36 @@
+{
+ "asOf": "2026-11-26T19:43:39Z",
+ "stale": false,
+ "source": "511",
+ "station": "millbrae",
+ "systems": [
+  {
+   "system": "bart",
+   "station": "bart:millbrae-bart",
+   "name": "Millbrae BART",
+   "feed": "bart",
+   "stale": false,
+   "asOf": "2026-11-26T19:43:39Z",
+   "departures": [
+    {
+     "line": "bart:red",
+     "lineName": "Red",
+     "color": "#ff0000",
+     "destination": "El Cerrito Del Norte BART",
+     "at": "2026-11-26T19:51:36Z",
+     "source": "estimated",
+     "provenance": "live"
+    },
+    {
+     "line": "bart:red",
+     "lineName": "Red",
+     "color": "#ff0000",
+     "destination": "El Cerrito Del Norte BART",
+     "at": "2026-11-26T20:11:36Z",
+     "source": "estimated",
+     "provenance": "live"
+    }
+   ]
+  }
+ ]
+}
