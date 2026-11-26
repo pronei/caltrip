@@ -13,7 +13,8 @@
     "icons": "node scripts/build-icons.mjs",
     "honest": "node scripts/honest.mjs dist && node scripts/motion-css.mjs dist",
     "e2e": "playwright test",
-    "qa:browser": "node scripts/qa-browser.mjs"
+    "qa:browser": "node scripts/qa-browser.mjs",
+    "design:shots": "node scripts/design-shots.mjs"
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.6",
