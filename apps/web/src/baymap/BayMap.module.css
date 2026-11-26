@@ -1,0 +1,83 @@
+/* ── The sheet ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
+.section + .section, .picked + .section, .notice + .section { margin-top: var(--ct-space-5); }
+.sectionTitle { margin: 0; color: var(--ct-ink-3); }
+.subTitle { margin: var(--ct-space-2) 0 0; color: var(--ct-ink-3); }
+.empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+.late { color: var(--ct-late-ink); font-weight: 700; }
+.sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
+
+/* The picked train: a card at the top of the sheet. Its chip carries the one Signal ring (the train's own pulse). */
+.picked { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); }
+.pickedTitle { margin: 0; font-size: 17px; line-height: 22px; }
+.pickedWhere, .pickedNext { margin: 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
+.pickedKnown { color: var(--ct-ink-2); }
+.pickedActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.pickedClose {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control);
+  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.pickedClose:hover { background: var(--ct-surface); }
+.pickedClose:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+.systems { display: flex; flex-direction: column; gap: 2px; }
+
+/* Caltrain's trains now: each a button that picks it. */
+.trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.trainButton {
+  display: flex; align-items: flex-start; gap: var(--ct-space-3); width: 100%; min-height: var(--ct-target); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
+  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; text-align: left; cursor: pointer;
+}
+.trainButton:hover { background: var(--ct-surface-2); }
+.trainButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+/* Picked: a ring and a heavier line, with aria-pressed saying it; never signal red, which means Express. */
+.trainPicked { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); font-weight: 700; }
+.trainChip { flex: none; display: inline-flex; padding-top: 1px; }
+.trainWords { min-width: 0; }
+
+.keys { gap: var(--ct-space-4); }
+
+/* The 30 stations: each a link to its Area, with its mark, "Express" in words, and the systems it connects to. */
+.stations { margin: 0; padding: 0; list-style: none; columns: 2 170px; column-gap: var(--ct-space-4); }
+.stations li { break-inside: avoid; }
+.stationLink { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
+.stationText { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.stationName { font-size: 15px; line-height: 20px; }
+.stationExpress { font-weight: 700; }
+.stationLink:hover .stationName { text-decoration: underline; }
+.expressTag { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ct-signal-ink); }
+.stationSub { flex-basis: 100%; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+
+/* The Area: what a rider can change to here. */
+.connecting { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.connectingRow { display: flex; align-items: flex-start; gap: var(--ct-space-3); }
+.connectingRow > span:last-child { display: flex; flex-direction: column; }
+.connectingName { font-size: 15px; line-height: 20px; font-weight: 700; }
+.connectingNote { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.swatch { flex: none; width: 20px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--ct-ink); }
+.swatch_bart { background: var(--ct-system-bart); }
+.swatch_vta { background: var(--ct-system-vta); }
+.swatch_muni { background: var(--ct-system-muni); }
+.swatch_rail { background: var(--ct-system-rail); }
+.swatch_ferry { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-system-ferry) 0 5px, transparent 5px 8px); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.actionLink {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface);
+  color: var(--ct-ink); font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.actionLink:hover { background: var(--ct-surface-2); }
+.along { display: flex; justify-content: space-between; gap: var(--ct-space-2); }
+.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); font-size: 14px; font-weight: 700; text-decoration: none; }
+.along svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.rows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.notice { margin: var(--ct-space-2) 0 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
+
+/* ── The Station view: the platform plan where the map was ───────────────────────────────────────────────────────── */
+.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; }
+.plan .planSvg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; max-width: 720px; }
+.planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
