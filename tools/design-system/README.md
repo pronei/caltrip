@@ -7,7 +7,7 @@ The build is reproducible: run it twice with no source change and every byte und
 Publishing:
 
 1. `pnpm ds:build` from a clean checkout of `main`.
-2. On the box, run `/design-sync` in Claude Code and point it at `tools/design-system/dist/ds`. From a Claude session, the Artifact tool publishes the same folder to the system's URL. Each publish replaces the previous files. `design-system.json` goes up as built: don't restore the marker by hand.
+2. In a Claude Code session in the Claude desktop app, run `/design-sync` and point it at `tools/design-system/dist/ds`; the Artifact tool it publishes with exists only there, not in a terminal `claude` or on a devbox. The same tool can publish the folder to the system's URL by hand. Each publish replaces the previous files. `design-system.json` goes up as built: don't restore the marker by hand.
 3. To send only what changed, keep the `ds-markers.json` from the last publish and write the paths whose hash differs.
 
 `created-on-files.json` holds the marker of the published system. It is set to the producer's first commit (Oct 23, 2026). If the live system's `design-system.json` shows a different `createdOnFiles`, copy that value into this file once and commit it. Don't change it after that.

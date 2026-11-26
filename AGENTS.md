@@ -31,7 +31,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Publishing the design system
 
-Publishing uses `/design-sync`, a Claude Code command that publishes through the Artifact tool, so only a Claude Code session signed in to claude.ai can run it. Gemini 4 Argon can't. If your task ends with a publish step, run `pnpm ds:build`, check that `tools/design-system/dist/ds` is complete, and say in the PR description that a Claude Code session still has to run `/design-sync`. Don't try to recreate the publish by hand.
+Publishing uses `/design-sync`, a Claude Code command that publishes through the Artifact tool. Only Claude Code sessions in the Claude desktop app have that tool: a devbox thread doesn't, whatever it signs in with, and Gemini 4 Argon can't run it. If your task ends with a publish step, run `pnpm ds:build`, check that `tools/design-system/dist/ds` is complete, and say in the PR description that `/design-sync` still has to run from the Claude desktop app. Don't try to recreate the publish by hand.
 
 ## Component rules
 
@@ -59,7 +59,7 @@ Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `do
 - Every PR gets a Cloudflare Pages preview URL in a comment, a couple of minutes after the push. Wait for it with `gh pr checks <number> --watch` until `pages` passes, then open the URL from the comment, check your change there and tick the box in the PR. Lighthouse reports later in its own comment; a PR that changes nothing the site ships is marked skipped.
 - Don't republish the Design System. The release check (WP6) does it once.
 - A `workflow_dispatch` workflow (`stops`, `gtfs-refresh`, `tiles`) can run only once it is on `main`, and Lighthouse always runs `main`'s copy of its workflow and `lighthouserc.cjs`. If your PR adds or changes one, say in the PR what the owner should run after merging.
-- Claude Design canvases (claude.ai links in issues) don't open in a devbox's browser. Exported canvases are in `docs/design/<canvas>/`: a picture of every board, a README with the boards and the canvas's notes, and each board's markup in `source/`. If the one you need isn't there or is older than the issue, export it when your session has the Artifact tool (`docs/design/README.md`); otherwise ask on the issue.
+- Claude Design canvases (claude.ai links in issues) don't open in a devbox's browser. Exported canvases are in `docs/design/<canvas>/`: a picture of every board, a README with the boards and the canvas's notes, and each board's markup in `source/`. If the one you need isn't there or is older than the issue, ask on the issue for an export (`docs/design/README.md`). Exporting needs the Artifact tool, which only Claude Code sessions in the Claude desktop app have; a devbox thread doesn't, whatever it signs in with.
 - boxes.dev PR follow-ups (messages about failed checks, reviews and conflicts) only reach boxes.dev Codex and Claude threads, not Gemini sessions. So after opening or updating a PR, wait for CI with `gh pr checks --watch`, read feedback with `gh pr view --comments`, fix on the same branch and push. Don't open a new PR, and don't finish while checks are red.
 - Don't merge. The owner merges; `main` deploys to production on its own.
 - If you are blocked on a decision that is the owner's, ask in a comment on your issue and carry on with the milestones that don't depend on it.

@@ -14,7 +14,7 @@ Canvases change on claude.ai, not here. Each README says when it was exported; i
 
 ## Exporting a canvas
 
-This needs a Claude Code session with the Artifact tool, and that means one signed in to claude.ai: the owner's Claude app, or a devbox once boxes.dev signs Claude in with the claude.ai login instead of an API key.
+This needs a Claude Code session with the Artifact tool, which only sessions in the Claude desktop app have. A terminal `claude` and a devbox thread don't, whatever they sign in with: on Claude Code 2.1.330 with the owner's claude.ai login, neither had it.
 
 1. `Artifact` `list` with `scope: "files"` on the canvas's link.
 2. `Artifact` `read` with `paths`: `project/canvas.json`, every other file under `project/`, and `artifact-type/dc-runtime.js`. Then read each upload the boards name as `/_blob/<id>`, one call each with the id as `path`. Everything lands in one folder, which the read names.
