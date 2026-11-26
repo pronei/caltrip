@@ -312,11 +312,11 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 			if x.delaySec != nil {
 				carry = x.delaySec
 			}
+			if !x.skipped {
+				s.arrives, s.leaves = x.arrives, x.leaves
+			}
 			if x.expected != nil {
 				s.expected, s.delay, s.live = x.expected, minutes(*x.delaySec), true
-				if !x.skipped {
-					s.arrives, s.leaves = x.arrives, x.leaves
-				}
 				continue
 			}
 		}
@@ -414,15 +414,17 @@ func (m *merger) departureStatus(r *run, i int) string {
 		return "departed"
 	}
 	if s.expected != nil {
-		if s.expected.Before(m.in.Now.Add(-departedGrace)) {
-			return "departed"
-		}
+		// 511's position at the platform, with the stop still predicted, wins over the clock: a train held past its
+		// expected time hasn't left (the Station view keeps it "At the platform").
 		if r.vp != nil && !r.vpContradicted && r.next == i && !s.expected.After(m.in.Now.Add(boardingAhead)) {
 			st, _ := m.s.Station(r.train.Stops[i].StationID)
 			p := r.vp.GetPosition()
 			if distanceM(float64(p.GetLatitude()), float64(p.GetLongitude()), st.Lat, st.Lon) <= boardingRadiusM {
 				return "boarding"
 			}
+		}
+		if s.expected.Before(m.in.Now.Add(-departedGrace)) {
+			return "departed"
 		}
 		return "scheduled"
 	}

@@ -917,3 +917,48 @@ func TestFirstStopHasNoArrivesAt(t *testing.T) {
 		t.Errorf("154 from SF = arrives %v leaves %v, want no arrival and 511's departure", d.ArrivesAt, d.LeavesAt)
 	}
 }
+
+// A train 511 reports at the platform stays boarding past its expected time
+// while 511 still predicts the stop: it hasn't left.
+func TestHeldAtPlatformStaysBoarding(t *testing.T) {
+	s := loadSchedule(t)
+	now := la(t, "2026-10-22 18:25") // 5 minutes past 526's expected 18:20 at SF
+	tu := &gtfs.TripUpdate{Trip: &gtfs.TripDescriptor{TripId: proto.String("526")},
+		StopTimeUpdate: []*gtfs.TripUpdate_StopTimeUpdate{stu("70012", la(t, "2026-10-22 18:20"))}}
+	sf, _ := s.Station("san-francisco")
+	vp := &gtfs.FeedMessage{Header: &gtfs.FeedHeader{GtfsRealtimeVersion: proto.String("2.0"), Timestamp: proto.Uint64(uint64(now.Unix()))},
+		Entity: []*gtfs.FeedEntity{{Id: proto.String("526"), Vehicle: &gtfs.VehiclePosition{
+			Trip:     &gtfs.TripDescriptor{TripId: proto.String("526")},
+			Position: &gtfs.Position{Latitude: proto.Float32(float32(sf.Lat)), Longitude: proto.Float32(float32(sf.Lon))},
+		}}}}
+	st := Merge(s, Input{Now: now, Trips: tripFeed(now, tu), Vehicles: &Feed{Msg: vp, AsOf: now}})
+	if d, _ := departure(st.Stations["san-francisco"], "526"); d.Status != "boarding" {
+		t.Errorf("526 held at SF 5 min past its time = %s, want boarding", d.Status)
+	}
+	// Without the position it has departed, as before.
+	st = Merge(s, Input{Now: now, Trips: tripFeed(now, tu)})
+	if d, _ := departure(st.Stations["san-francisco"], "526"); d.Status != "departed" {
+		t.Errorf("526 without a position = %s, want departed", d.Status)
+	}
+}
+
+// At a stop with no published dwell the arrival is the event measured; when it
+// is delay-only, 511's departure time is still carried.
+func TestDelayOnlyArrivalKeepsLeavesAt(t *testing.T) {
+	dep := la(t, "2026-10-22 19:15")
+	d := paloAlto154(t, &gtfs.TripUpdate_StopTimeUpdate{StopId: proto.String("70172"),
+		Arrival:   &gtfs.TripUpdate_StopTimeEvent{Delay: proto.Int32(30)},
+		Departure: &gtfs.TripUpdate_StopTimeEvent{Time: proto.Int64(dep.Unix())}})
+	if d.LeavesAt == nil || !d.LeavesAt.Equal(dep) || d.ArrivesAt != nil {
+		t.Errorf("154 with a delay-only arrival = arrives %v leaves %v", d.ArrivesAt, d.LeavesAt)
+	}
+}
+
+func TestSkippedStopHasNoArrivesAt(t *testing.T) {
+	u := stuAD("70172", la(t, "2026-10-22 19:14"), la(t, "2026-10-22 19:15"))
+	u.ScheduleRelationship = gtfs.TripUpdate_StopTimeUpdate_SKIPPED.Enum()
+	d := paloAlto154(t, u)
+	if d.ArrivesAt != nil || d.LeavesAt != nil || d.Status != "cancelled" {
+		t.Errorf("skipped 154 = %+v", d)
+	}
+}
