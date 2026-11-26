@@ -48,3 +48,35 @@ describe("tokens.json", () => {
     }
   });
 });
+
+/** WCAG relative luminance and contrast ratio, for `#rrggbb`. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe("system colours", () => {
+  type Tok = { name: string; value: string | Record<string, string> };
+  const t = JSON.parse(readFileSync(resolve(tokensDir, "tokens.json"), "utf8")) as { color: { tokens: Tok[] } };
+  const color = (name: string, theme: "light" | "dark") => {
+    const tok = t.color.tokens.find((x) => x.name === name);
+    if (!tok) throw new Error(`no colour ${name}`);
+    return typeof tok.value === "string" ? tok.value : tok.value[theme];
+  };
+  const SYSTEMS = ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail"];
+  for (const name of SYSTEMS) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${name} is 3:1 against land and water in the ${theme} theme`, () => {
+        expect(contrast(color(name, theme), color("canvas", theme))).toBeGreaterThanOrEqual(3);
+        expect(contrast(color(name, theme), color("water", theme))).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+  it("each is in tokens.css", () => {
+    for (const name of SYSTEMS) expect(css).toContain(`--ct-${name}:`);
+  });
+});
