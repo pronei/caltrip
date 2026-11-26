@@ -1,0 +1,24 @@
+// How a Caltrain train is drawn on the map: a numbered chip, or (on a phone, zoomed out) just its dot; and what its
+// dot says about how sure the map is of its place, in the same five shapes as the kit's TrainMark and the sheet's key.
+import type { TrainMarkState } from "@caltrip/ui";
+import type { MapVehicle } from "../map/model";
+import type { Band } from "./camera";
+
+export type ChipMode = "chip" | "dot";
+
+/** Caltrain trains are chips, except on a phone in the far band, where only the picked train keeps its chip. */
+export function chipMode(b: Band, wide: boolean, picked: boolean): ChipMode {
+  return wide || b !== "far" || picked ? "chip" : "dot";
+}
+
+/** A report older than this is "getting old": 511 reports about every minute. */
+export const AGEING_SECONDS = 90;
+
+/** The dot's state: picked over everything; then the timetable, stop times, an old report, a fresh one. */
+export function markState(v: MapVehicle, now: number, picked: boolean): TrainMarkState {
+  if (picked) return "picked";
+  if (v.provenance === "schedule") return "timetable";
+  if (v.estimated) return "estimated";
+  const at = Date.parse(v.asOf);
+  return v.provenance === "live" && Number.isFinite(at) && now - at > AGEING_SECONDS * 1000 ? "ageing" : "reported";
+}

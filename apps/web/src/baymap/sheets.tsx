@@ -182,6 +182,7 @@ export function BaySheet(p: {
             { mark: <TrainChip number="424" service="limited" size="sm" />, label: "Limited" },
             { mark: <TrainChip number="152" service="local" size="sm" />, label: "Local" },
             { mark: <TrainMark state="reported" />, label: "Reported by 511" },
+            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "over 90 seconds" },
             { mark: <TrainMark state="estimated" />, label: "Estimated from stop times" },
             { mark: <TrainMark state="timetable" />, label: "From the timetable" },
             { mark: <TrainMark state="picked" />, label: "The train you picked" },

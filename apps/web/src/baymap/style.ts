@@ -155,7 +155,8 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
     {
       id: LAYER.stations, type: "symbol", source: "stations",
       layout: {
-        "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true,
+        // One image per kind of station and theme ("st-x-bart-light"), made by the controller from connectionMarkSvg.
+        "icon-image": ["concat", ["get", "icon"], `-${theme}`], "icon-allow-overlap": true, "icon-ignore-placement": true,
         "icon-size": byZoom(8, ["match", ["get", "rank"], 0, 0.62, 1, 0.62, 0.5], 14, ["match", ["get", "rank"], 0, 1, 1, 0.92, 0.82]),
         "symbol-sort-key": ["get", "rank"],
       },
