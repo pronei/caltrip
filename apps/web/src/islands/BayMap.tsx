@@ -3,13 +3,14 @@
 // completely on the server (the SVG preview, the sheet with its lists and links); after hydration it reads the
 // switches and the pick, runs the trains from the timetable and the live service, and loads MapLibre, from here only.
 import type { Connection } from "@caltrip/data";
-import type { NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
+import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, framing, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
+import { ConnectionsLive } from "../baymap/ConnectionsLive";
 import { caltrainFrom, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
@@ -492,6 +493,10 @@ export default function BayMap(p: BayMapProps) {
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
   const order: Shortcut[] = ["bay", "line", "area", "station"];
   const snappedStation = snapped ? corridor.station(snapped) : undefined;
+  // The connecting systems' next departures, while a station that has any is the Area.
+  const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
+  const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
+  const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
   const header = snappedStation ? areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : bayHeader(clock);
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
@@ -643,6 +648,7 @@ export default function BayMap(p: BayMapProps) {
                 reduced={reduced}
                 stationName={stationName}
                 feedOf={feedOf}
+                live={connecting.length ? <ConnectionsLive view={connView} status={SCENARIO ? "fallback" : (conn?.status ?? "connecting")} now={liveNow ? pageClock() : now} expected={connecting} /> : undefined}
                 switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
               />
             ) : (

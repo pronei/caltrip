@@ -262,3 +262,18 @@
 @media (prefers-reduced-motion: reduce) {
   .map, .preview, .floating, .sheet { transition: none; }
 }
+
+/* The Area's connecting departures (ConnectionsLive): per system a heading, rows, one source line. */
+.conns { display: flex; flex-direction: column; gap: var(--ct-space-4); margin-top: var(--ct-space-3); }
+.conn { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.connHead { margin: 0; color: var(--ct-ink-2); }
+.connRows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.connRow { display: grid; grid-template-columns: minmax(72px, auto) 1fr auto; align-items: center; gap: var(--ct-space-3); min-height: 40px; border-top: 1px solid var(--ct-border); }
+.connRow:first-child { border-top: 0; }
+.connLine { display: flex; align-items: center; gap: var(--ct-space-2); font-weight: 700; font-size: 14px; line-height: 20px; }
+.connSwatch { flex: none; width: 16px; height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-ink) 25%, transparent); }
+.connDest { min-width: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.connTag { color: var(--ct-ink-3); }
+.connWhen { display: flex; flex-direction: column; align-items: flex-end; }
+.connIn { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.connSource { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }

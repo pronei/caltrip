@@ -128,6 +128,14 @@ describe("the Area sheet", () => {
   it("names the systems a rider can change to here, with their state in words", () => {
     expect(area.querySelector("[data-connecting]")?.textContent).toContain("BART");
   });
+  it("without live departures, each connecting system says No live times right now", () => {
+    expect(area.querySelector("[data-connecting]")?.textContent).toContain("No live times right now");
+  });
+  it("fills the live slot with the connecting systems' departures, the plain list kept for no script", () => {
+    const d = doc(createElement(AreaSheet, { station: st, systems: ["bart"], trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW, live: createElement("p", { "data-live": "" }, "BART · Millbrae") }));
+    expect(d.querySelector("[data-connecting] .ct-js-only [data-live]")).not.toBeNull();
+    expect(d.querySelector("[data-connecting] ul.ct-nojs-only")?.textContent).toContain("Live departures need script");
+  });
   it("links to the platforms and the station page", () => {
     expect(area.querySelector("a[href='/map/millbrae/platforms/']")).not.toBeNull();
     expect(area.querySelector("a[href='/stations/millbrae']")).not.toBeNull();

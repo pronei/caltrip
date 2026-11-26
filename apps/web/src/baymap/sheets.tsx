@@ -15,6 +15,7 @@ import { shortcutPath } from "./camera";
 import { connectsTo } from "./labels";
 import type { Picked } from "./selection";
 import type { SystemsOn } from "./systems";
+import { NO_LIVE_TIMES } from "./ConnectionsLive";
 import { howKnown, NO_LIVE_DATA, otherTrainSaid, systemNote as liveNote, trainSaid, whereIs } from "./words";
 import s from "./BayMap.module.css";
 
@@ -290,7 +291,7 @@ export function AreaSheet(p: {
   notices: string[];
   corridor: Corridor;
   now: number;
-  /** M4 puts the connecting systems' departures here. */
+  /** The connecting systems' next departures (ConnectionsLive). */
   live?: ReactNode;
   next?: NextStop | null;
   /** The system switches, so they can be reached while snapped (on a phone they are also over the map). */
@@ -313,18 +314,19 @@ export function AreaSheet(p: {
       {p.systems.length ? (
         <section className={s.section} aria-labelledby="area-change" data-connecting="">
           <h3 id="area-change" className={cx(s.sectionTitle, "ct-text-label")}>Change here</h3>
-          <ul className={s.connecting}>
+          {/* With script, each system's next departures (ConnectionsLive); without it, the systems and what they need. */}
+          <ul className={cx(s.connecting, p.live ? "ct-nojs-only" : undefined)}>
             {p.systems.map((id) => (
               <li key={id} className={s.connectingRow}>
                 <span className={cx(s.swatch, s[`swatch_${id}`])} aria-hidden="true" />
                 <span>
                   <span className={s.connectingName}>{SYSTEM_NAME[id]}</span>
-                  <span className={s.connectingNote}>Departures appear when live data is connected</span>
+                  <span className={s.connectingNote}>{p.live ? "Live departures need script" : NO_LIVE_TIMES}</span>
                 </span>
               </li>
             ))}
           </ul>
-          {p.live}
+          {p.live ? <div className="ct-js-only">{p.live}</div> : null}
         </section>
       ) : null}
       <section className={s.section} aria-labelledby="area-caltrain">
