@@ -50,11 +50,14 @@ describe("another system's train in words", () => {
     expect(howKnownNet({ ...V, source: "timetable" }, "511", NOW)).toBe("from the timetable");
     expect(howKnownNet({ ...V, provenance: "illustrative" }, "bart", NOW)).toBe("estimated from BART's stop times, replayed (illustrative)");
   });
+  it("a time from the timetable says so", () => {
+    expect(otherTrainSaid({ ...V, source: "timetable" }, nameOf, "511", NOW)).toBe("BART to Antioch · next stop Millbrae, scheduled 6:41 PM · from the timetable");
+  });
   it("one line: system, destination, next stop and time, source", () => {
-    expect(otherTrainSaid(V, nameOf, "bart", NOW)).toBe("BART to Antioch · next stop Millbrae at 6:41 PM · estimated from BART's stop times");
+    expect(otherTrainSaid(V, nameOf, "bart", NOW)).toBe("BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART's stop times");
   });
   it("leaves out what the feed doesn't give", () => {
-    expect(otherTrainSaid({ ...V, destination: undefined }, nameOf, "bart", NOW)).toBe("BART · next stop Millbrae at 6:41 PM · estimated from BART's stop times");
+    expect(otherTrainSaid({ ...V, destination: undefined }, nameOf, "bart", NOW)).toBe("BART · next stop Millbrae, expected 6:41 PM · estimated from BART's stop times");
     expect(otherTrainSaid({ ...V, next: undefined }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
     expect(otherTrainSaid({ ...V, next: { ...V.next!, station: "bart:nowhere" } }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
     expect(otherTrainSaid({ ...V, system: "vta", standing: "bart:millbrae", source: "reported" }, nameOf, "511", NOW)).toBe("VTA light rail to Antioch · at Millbrae · reported 40 seconds ago");

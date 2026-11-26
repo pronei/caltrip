@@ -4,7 +4,7 @@ import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import { createCorridor } from "../map/corridor";
 import { mapStations } from "../map/server";
 import type { TimetableFeed } from "../map/timetable";
-import { caltrainFrom, lineFeatures, stopFeatures, timetableVehicles } from "./network";
+import { caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, timetableVehicles } from "./network";
 import { pageNetwork, pageNetworkFrom, previewLines, sideOf, type PageNetwork } from "./server";
 import { defaults, type SystemsOn } from "./systems";
 import type { LngLat, MapVehicle } from "../map/model";
@@ -151,5 +151,20 @@ describe("Caltrain's timetable-only trains on the network line", () => {
     const mp = corridor.station("menlo-park")!.measure, pa = corridor.station("palo-alto")!.measure;
     expect(v).toMatchObject({ id: "150", system: "caltrain", line: "caltrain", source: "timetable", provenance: "schedule", reverse: true, asOf: new Date(AT).toISOString() });
     expect(v.alongM).toBeCloseTo((mp + pa) / 2, 0);
+  });
+});
+
+describe("the page's clock", () => {
+  const L = (o: { status?: string; clockOffsetMs?: number | null; offsetMs?: number }) => ({ status: "live", clockOffsetMs: null, offsetMs: 0, ...o }) as never;
+  it("follows the network stream's heartbeat, 511's too", () => {
+    expect(pageOffsetMs(L({ clockOffsetMs: -300_000 }), null)).toBe(-300_000);
+    expect(pageOffsetMs(L({ clockOffsetMs: -300_400 }), null)).toBe(-300_000); // to the second: heartbeat noise doesn't move marks
+  });
+  it("with no network topic, follows the vehicles stream (a replay's evening, or 511's clock)", () => {
+    expect(pageOffsetMs(L({ status: "not-found" }), L({ clockOffsetMs: 7_000 }))).toBe(7_000);
+    expect(pageOffsetMs(L({ status: "not-found" }), L({ offsetMs: -3_600_000 }))).toBe(-3_600_000);
+  });
+  it("is the device's with no service", () => {
+    expect(pageOffsetMs(null, null)).toBe(0);
   });
 });

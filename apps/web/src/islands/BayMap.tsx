@@ -11,7 +11,7 @@ import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, framing, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
 import { ConnectionsLive } from "../baymap/ConnectionsLive";
-import { caltrainFrom, timetableVehicles } from "../baymap/network";
+import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
@@ -163,9 +163,10 @@ export default function BayMap(p: BayMapProps) {
   netRef.current = netView;
   // The page's clock: the service's (a replay's evening, or 511's real time on a device whose clock is wrong).
   const offsetRef = useRef(0);
-  offsetRef.current = net?.clockOffsetMs ?? net?.offsetMs ?? live?.offsetMs ?? 0;
+  const pageOffset = pageOffsetMs(net, live);
+  offsetRef.current = pageOffset;
   const pageClock = useCallback(() => Date.now() + offsetRef.current, []);
-  const liveNow = useNow(net ?? live);
+  const liveNow = useNow(netGone ? live : net);
   const feedRef = useRef<TimetableFeed | null>(null);
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
@@ -273,7 +274,7 @@ export default function BayMap(p: BayMapProps) {
     setPositions(present(vehiclesAt(feed.schedule, feed.realtime, new Date(at)), at));
     setClock(at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveVehicles, netView, feed, live?.offsetMs, net?.offsetMs, net?.clockOffsetMs]);
+  }, [liveVehicles, netView, feed, pageOffset]);
 
   // A pick reaches the layers at once (the picked mark pulses), not at the next update.
   useEffect(() => {

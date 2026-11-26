@@ -1,6 +1,7 @@
 // The network's GeoJSON for the map's sources, from /map/network.json, and Caltrain's trains from the network view in
 // the terms the trains list, chips and words already read. Small: no data of its own.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import type { Live } from "../lib/live";
 import type { SystemId } from "@caltrip/data/network";
 import type { Corridor } from "../map/corridor";
 import { pointAt } from "../map/geo";
@@ -127,4 +128,15 @@ export function timetableVehicles(trains: MapVehicle[], corridor: Corridor, at: 
     ...(t.between[0] === t.between[1] ? { standing: t.between[0] } : {}),
     provenance: "schedule",
   }));
+}
+
+/**
+ * The page's clock, as an offset to add to Date.now(): the service's, from the stream the page draws from (the
+ * network view's, or with no network topic the vehicles stream's), from its heartbeat with 511 or a replay's
+ * evening; 0 (the device's) with no service. To the second, so a heartbeat's latency doesn't nudge every mark.
+ */
+export function pageOffsetMs(net: Pick<Live, "status" | "clockOffsetMs" | "offsetMs"> | null, live: Pick<Live, "clockOffsetMs" | "offsetMs"> | null): number {
+  const src = net && net.status !== "not-found" ? net : live;
+  const ms = src?.clockOffsetMs ?? src?.offsetMs ?? 0;
+  return Math.round(ms / 1000) * 1000 || 0;
 }

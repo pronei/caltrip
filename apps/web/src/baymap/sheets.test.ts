@@ -63,7 +63,7 @@ describe("the Bay sheet", () => {
     expect(sw("BART").textContent).toContain("38 trains · estimated from BART's stop times");
     expect(sw("VTA").textContent).toContain("No live data right now");
     expect(sw("Muni").textContent).toContain("No live data right now");
-    expect(sw("Caltrain").textContent).toContain("7 trains · positions from 511");
+    expect(sw("Caltrain").textContent).toContain("3 trains · positions from 511 · 1 from the timetable");
   });
   it("the train key says where each kind of place comes from", () => {
     const key = [...bay().querySelectorAll("section[aria-label='Train key'] li")].map((l) => l.textContent).join(" | ");

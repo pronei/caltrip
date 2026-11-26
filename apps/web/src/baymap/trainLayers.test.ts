@@ -74,6 +74,21 @@ describe("one frame of trains", () => {
     expect(f.drawn[0].alongM).toBeCloseTo(alongAt(moved, T + 100), 6);
     expect(f.rings).toEqual([]);
   });
+  it("after coming back, reports that arrive within the quiet window ring for nobody and ease nothing", () => {
+    const st = newFrameState();
+    frame([v("bart:1")], LINES, ON, null, T, st, false);
+    // The tab came back at T + 10 min: the jump frame runs on the old list, then the stream reconnects 2 s later.
+    st.jump = true;
+    st.quietUntil = T + 10 * MIN + 5000;
+    frame([v("bart:1")], LINES, ON, null, T + 10 * MIN, st, false);
+    const fresh = v("bart:1", { asOf: iso(T + 10 * MIN + 1500), alongM: 9000, next: { station: "c", alongM: 15000, at: iso(T + 20 * MIN) } });
+    const f = frame([fresh], LINES, ON, null, T + 10 * MIN + 2000, st, false);
+    expect(f.rings).toEqual([]);
+    expect(f.drawn[0].alongM).toBeCloseTo(alongAt(fresh, T + 10 * MIN + 2000), 6);
+    // After the window, a new report rings again.
+    const later = v("bart:1", { asOf: iso(T + 10 * MIN + 6500), alongM: 9100, next: fresh.next });
+    expect(frame([later], LINES, ON, null, T + 10 * MIN + 6600, st, false).rings).toHaveLength(1);
+  });
   it("a correction eases from where the mark was drawn", () => {
     const st = newFrameState();
     const a = frame([v("bart:1")], LINES, ON, null, T, st, false).drawn[0].alongM;

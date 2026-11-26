@@ -22,6 +22,8 @@ export const RING_MS = 1400;
 export const GAP_MS = 5000;
 /** Under reduced motion the halo still says the report's age, in steps this long rather than a steady widening. */
 export const HALO_STEP_S = 30;
+/** After the tab comes back, reports for this long (ms) are a reconnect's catch-up, not news: no rings, no easing. */
+export const QUIET_MS = 5000;
 /** A tap within this many px of a dot picks it: a 44 px target round a 12 px dot. */
 export const HIT_PX = 22;
 /** The tail fades from nothing at its far end to MARK.tailOpacity at the mark, in this many pieces. */
@@ -62,6 +64,8 @@ export interface FrameState {
   last?: number;
   /** Set by the layers when the tab comes back: the next frame places every mark at once. */
   jump: boolean;
+  /** After coming back, frames before this (page clock) are jumps too: the stream reconnects with a new report for every train, and none of them is news. */
+  quietUntil?: number;
 }
 
 export function newFrameState(): FrameState {
@@ -76,7 +80,7 @@ export interface Frame {
 
 /** One frame, as data: what to draw for these vehicles at `now`. Pure but for `state`. Vehicles on a line the page doesn't have, or of a system that is off, are left out. */
 export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, on: SystemsOn, picked: string | null, now: number, state: FrameState, reduced: boolean): Frame {
-  const jump = state.jump || state.last === undefined || now - state.last > GAP_MS || now < state.last - GAP_MS;
+  const jump = state.jump || state.last === undefined || now - state.last > GAP_MS || now < state.last - GAP_MS || (state.quietUntil !== undefined && now < state.quietUntil);
   const out: Frame = { drawn: [], tails: [], rings: [] };
   const present = new Set<string>();
   for (const v of vehicles) {
@@ -194,6 +198,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   let reduced = o.reduced;
   let drawn: DrawnVehicle[] = [];
   let raf = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let lastAt = -Infinity;
   let removed = false;
   const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
@@ -230,21 +235,29 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
     }
     const pickedOther = picked !== null && drawn.some((d) => d.picked && d.system !== "caltrain");
     if (pickedOther) pulse(t);
-    // Ten frames a second while anything can move; the pulse wants every frame.
-    if (vehicles.length) raf = requestAnimationFrame(tick);
+    if (!vehicles.length) return;
+    // The pulse wants every animation frame; otherwise wake for the next of ten frames a second.
+    if (pickedOther && !reduced) raf = requestAnimationFrame(tick);
+    else timer = setTimeout(() => {
+      timer = undefined;
+      if (!removed && !hidden()) raf = requestAnimationFrame(tick);
+    }, Math.max(0, FRAME_MS - (performance.now() - lastAt)));
   };
   const start = () => {
-    if (!raf && !removed && !hidden()) raf = requestAnimationFrame(tick);
+    if (!raf && !timer && !removed && !hidden()) raf = requestAnimationFrame(tick);
   };
 
   const onVisible = () => {
     if (hidden()) {
       if (raf) cancelAnimationFrame(raf);
+      clearTimeout(timer);
       raf = 0;
+      timer = undefined;
       return;
     }
-    // Back: every mark where it should be at once; nothing sweeps, no ring fires.
+    // Back: every mark where it should be at once; nothing sweeps, no ring fires, nor for the catch-up that follows.
     state.jump = true;
+    state.quietUntil = o.clock() + QUIET_MS;
     draw();
     lastAt = performance.now();
     start();
@@ -301,6 +314,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
     remove() {
       removed = true;
       if (raf) cancelAnimationFrame(raf);
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
       map.off("click", onClick);
       map.off("mousemove", onMove);

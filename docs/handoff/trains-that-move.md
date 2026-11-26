@@ -26,6 +26,7 @@ Written in the PR that closes #177. `docs/map.md` › Every system's trains carr
 | `FRAME_MS` | `baymap/trainLayers.ts` | 100 ms |
 | `RING_MS` | `baymap/trainLayers.ts` | 1.4 s, once, `arrive` curve |
 | `GAP_MS` | `baymap/trainLayers.ts` | frames over 5 s apart are a jump |
+| `QUIET_MS` | `baymap/trainLayers.ts` | 5 s after the tab comes back, reports (the reconnect's catch-up) ring for nobody and jump |
 | `HALO_STEP_S` | `baymap/trainLayers.ts` | 30 s (reduced motion: the halo steps) |
 | `HIT_PX` | `baymap/trainLayers.ts` | 22 px each way (a 44 px target) |
 | tail pieces | `baymap/trainLayers.ts` | 5, opacity 0.11 to 0.55 |
@@ -52,15 +53,17 @@ Written in the PR that closes #177. `docs/map.md` › Every system's trains carr
 - **`ConnectionsLive` takes `expected`** (the systems the station connects to) for its Skeleton and for "No live times right now" without the service.
 - **Sheet tests are `.test.ts`** (the app's Vitest config includes only `*.test.ts`), as M3's.
 - **Fixtures** come from the production service (Thanksgiving, Nov 26, 2026, 11:43 AM PT), not `pnpm live:dev`: the replay is late evening and Millbrae's BART had no departures in it. Their `source` is already `511`.
-- **Row wording beyond the plan's**: "· not current" after a system whose feed is late but still has trains; "boats" for ferries; "N trains · from the timetable" for a system with no positions but timetable trains.
+- **Row wording beyond the plan's**: "· not current" after a system whose feed is late but still has trains; "boats" for ferries; "N trains · from the timetable" for a system with no positions but timetable trains; Caltrain's row counts the trains only the timetable places too ("10 trains · positions from 511 · 2 from the timetable"), as the list and the map show them.
+- **Another system's picked train says "expected 6:41 PM"** (511's or BART's prediction), or "scheduled" for a train placed from the timetable, where the plan's example said "at 6:41 PM".
+- **The frame timer** is a `setTimeout` to the next 100 ms frame, and `requestAnimationFrame` every frame only while another system's picked train pulses.
 
 ## Known bugs and rough edges
 
 - A chip can still cover a station's name in a busy stretch (#187, M3's).
-- A heartbeat's clock is to the second (RFC 3339 without fractions), so the page clock can be up to a second off the service's: up to about 30 m for a train at speed.
+- The page clock is to the second: the heartbeat's clock is (RFC 3339 without fractions), and `network.ts` › `pageOffsetMs` rounds the offset so a heartbeat's latency doesn't nudge every mark. It can be up to a second off the service's: about 30 m for a train at speed.
 - Between a new report and the next frame (100 ms) a mark's tail is cut back to the reported place, so tails shorten after each report and grow again over 30 s.
 - The network file names some stations as the feed does ("Millbrae BART"); the Area heading strips the system's own name ("BART · Millbrae").
 
 ## Noticed outside scope
 
-- `useNow` (`apps/web/src/lib/live.ts`) ignores the heartbeat's offset with 511, so countdowns on other pages follow the device's clock. Filed as an issue in this PR's description.
+- `useNow` (`apps/web/src/lib/live.ts`) ignores the heartbeat's offset with 511, so countdowns on other pages follow the device's clock: #196.

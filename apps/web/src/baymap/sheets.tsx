@@ -145,9 +145,14 @@ function TrainsNow({ corridor, trains, picked, onPick, now, empty }: { corridor:
 }
 
 /** What a row says about a system's trains: the network view's row when there is one; Caltrain's from its list otherwise. */
-function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; note: string }, status?: NetworkSystemStatus, replay?: boolean): string {
+function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; note: string; fromTimetable?: number }, status?: NetworkSystemStatus, replay?: boolean): string {
   if (empty) return "Not in this week's data";
-  if (status) return liveNote(status, replay);
+  if (status && id === "caltrain") {
+    // The list and the map also keep the trains only the timetable places: count them, and say so.
+    const fromTimetable = caltrain.fromTimetable ?? 0;
+    const placed = caltrain.count - fromTimetable;
+    if (placed > 0) return [liveNote({ ...status, vehicles: caltrain.count }, replay), fromTimetable ? `${fromTimetable} from the timetable` : ""].filter(Boolean).join(" · ");
+  } else if (status) return liveNote(status, replay);
   if (id === "caltrain") return `${caltrain.count} ${caltrain.count === 1 ? "train" : "trains"} · ${caltrain.note}`;
   return NO_LIVE_DATA;
 }
@@ -196,7 +201,7 @@ export function BaySheet(p: {
                 name={SYSTEM_NAME[id]}
                 on={p.systems[id] && !empty}
                 onChange={(on) => p.onSystem(id, on)}
-                note={systemNote(id, empty, { count: p.trains.length, note: shortNote(note) }, p.status ? (row(id) ?? { system: id, feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 }) : undefined, p.source === "replay")}
+                note={systemNote(id, empty, { count: p.trains.length, note: shortNote(note), fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length }, p.status ? (row(id) ?? { system: id, feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 }) : undefined, p.source === "replay")}
                 disabled={empty}
                 lines={p.soloLines && p.systems[id] ? p.soloLines : undefined}
               />
@@ -221,7 +226,7 @@ export function BaySheet(p: {
             { mark: <TrainChip number="424" service="limited" size="sm" />, label: "Limited" },
             { mark: <TrainChip number="152" service="local" size="sm" />, label: "Local" },
             { mark: <TrainMark state="reported" />, label: "Reported by 511", detail: "one ring when a report comes" },
-            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo widens with its age, up to 3 minutes" },
+            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo grows as the report ages" },
             { mark: <TrainMark state="estimated" />, label: "Estimated from stop times", detail: "BART's or 511's; no hard edge" },
             { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "hollow" },
             { mark: <TrainMark state="picked" />, label: "The train you picked" },

@@ -70,12 +70,14 @@ const clock = (iso: string): string | null => {
   return Number.isFinite(t) ? new Date(t).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) : null;
 };
 
-/** One line for another system's picked train: "BART to Antioch · next stop Millbrae at 6:41 PM · estimated from BART's stop times". What the feed doesn't give is left out. */
+/** One line for another system's picked train: "BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART's stop times". What the feed doesn't give is left out. */
 export function otherTrainSaid(v: NetworkVehicle, stationName: (id: string) => string | undefined, feed: string, now: number): string {
   const what = v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : SYSTEM_NAME[v.system];
   const standing = v.standing ? stationName(v.standing) : undefined;
   const nextName = v.next ? stationName(v.next.station) : undefined;
   const at = v.next ? clock(v.next.at) : null;
-  const where = standing ? `at ${standing}` : nextName ? `next stop ${nextName}${at ? ` at ${at}` : ""}` : "";
+  // The time is 511's or BART's prediction, or the timetable's for a train placed from it: say which.
+  const when = at ? `, ${v.source === "timetable" ? "scheduled" : "expected"} ${at}` : "";
+  const where = standing ? `at ${standing}` : nextName ? `next stop ${nextName}${when}` : "";
   return [what, where, howKnownNet(v, feed, now)].filter(Boolean).join(" · ");
 }
