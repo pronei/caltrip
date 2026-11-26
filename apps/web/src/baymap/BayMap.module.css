@@ -84,7 +84,8 @@
 .planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
 .planStale { margin: 0 0 var(--ct-space-1); color: var(--ct-ink-2); }
 /* A drawn train's row in the sheet says its state in words, where the minutes would be. */
-.rowState { margin: 0 0 var(--ct-space-1); padding-left: 56px; color: var(--ct-ink); font-weight: 700; }
+/* Under the destination: the row's padding, its chip (58px wide) and the gap. */
+.rowState { margin: -6px 0 var(--ct-space-2); padding-left: calc(var(--ct-space-3) * 2 + 58px); color: var(--ct-ink); font-weight: 700; }
 
 /* ── The shell: the map fills the screen; the frame's insets are the camera's padding ──────────────────────────────
    Phone: the header (12 + 44), the system chips (8 + 44), and on the right the control column. The map fits the

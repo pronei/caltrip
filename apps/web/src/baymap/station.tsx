@@ -58,7 +58,7 @@ function rowFor(t: PlatformTrain, board: MapDeparture[] | null, departures: Live
   return { ...d, destination: d.destination ? (corridor.station(d.destination)?.name ?? d.destination) : "" };
 }
 
-function StationSheet({ stationId, board, here, notices, from, clock, stale }: {
+function StationSheet({ stationId, board, here, notices, from, clock, stale, noLive }: {
   stationId: string;
   board: MapDeparture[] | null;
   /** The trains on the plan, each with its row and its state's words. */
@@ -67,6 +67,8 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale }: {
   from: string;
   clock: number;
   stale: boolean;
+  /** No view from the live service at all. */
+  noLive: boolean;
 }) {
   const rows = board ?? [];
   const drawn = new Set(here.map((h) => String(h.row.train)));
@@ -94,7 +96,7 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale }: {
       <section className={s.section} aria-labelledby="station-here">
         <h3 id="station-here" className={cx(s.sectionTitle, "ct-text-label")}>At the platforms</h3>
         {here.length ? <ul className={s.rows}>{here.map((h) => row(h.row, h.words))}</ul>
-          : <p className={s.empty}>{stale ? "Live times are out of date, so no train is shown at the platforms." : board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
+          : <p className={s.empty}>{stale ? "Live times are out of date, so no train is shown at the platforms." : noLive && board ? "No live times from 511 right now, so no train is shown at the platforms." : board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
       </section>
       <section className={s.section} aria-labelledby="station-next">
         <h3 id="station-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
@@ -150,8 +152,9 @@ export function StationView(p: {
   const { illustrative, ...layout } = stationPlan(corridor, station.id);
 
   const departures = live?.view?.departures ?? [];
-  // A stale view can't claim a train is there; nor can a stale position.
-  const stale = !SCENARIO && live !== null && live.stale;
+  // A stale view can't claim a train is there; nor can a stale position. No view at all is "no live data", not stale.
+  const stale = !SCENARIO && Boolean(live?.view) && live!.stale;
+  const noLive = !SCENARIO && !live?.view;
   const standing = new Set(net?.view && !net.stale ? net.view.vehicles.filter((v) => v.system === "caltrain" && v.standing === station.id).map((v) => v.id) : []);
   const drawn: PlatformTrain[] = clock === null ? []
     : SCENARIO
@@ -208,7 +211,7 @@ export function StationView(p: {
         position="absolute"
         className={p.sheet.className}
       >
-        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} />
+        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} noLive={noLive} />
         {p.foot ? <p className={cx(s.sheetFoot, "ct-text-small")}>{p.foot}</p> : null}
       </Sheet>
     </>

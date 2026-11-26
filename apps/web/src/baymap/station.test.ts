@@ -109,3 +109,13 @@ describe("the Station view", () => {
     expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
   });
 });
+
+describe("the Station view without the live service", () => {
+  it("says there are no live times rather than that no train is there", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    const d = render();
+    expect(d.body.textContent).not.toContain("Live times are out of date");
+    expect(d.body.textContent).not.toContain("No train at the platforms right now.");
+  });
+});
