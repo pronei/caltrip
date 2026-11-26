@@ -259,3 +259,34 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
     layers,
   };
 }
+
+/**
+ * The traffic layers' paint (M6), from the four `traffic-*` tokens. In the far band traffic is a glow drawn from
+ * points along the slow roads (`heatPoints`); between zoom 10.6 and 11.5 the glow gives way to the stretches
+ * themselves, each step wider than the one before (2, 3, 4.5, 4.5 px) and the closed step dashed, so a step is read
+ * by width and words as well as colour.
+ */
+export function trafficPaint(theme: Theme) {
+  const step = (n: 1 | 2 | 3 | 4) => tokenValue(`traffic-${n}`, theme);
+  const byStep = (v: [string, string, string, string] | [number, number, number, number]) =>
+    ["match", ["get", "step"], 1, v[0], 2, v[1], 3, v[2], v[3]] as ExpressionSpecification;
+  const handOver = { from: BAND.middle, to: 11.5 };
+  return {
+    heat: {
+      "heatmap-weight": ["to-number", ["get", "weight"], 0] as ExpressionSpecification,
+      "heatmap-intensity": byZoom(7, 0.6, 11, 1.4),
+      "heatmap-radius": byZoom(7, 6, 11, 16),
+      "heatmap-color": [
+        "interpolate", ["linear"], ["heatmap-density"],
+        0, "rgba(0,0,0,0)", 0.15, step(1), 0.45, step(2), 0.7, step(3), 1, step(4),
+      ] as ExpressionSpecification,
+      "heatmap-opacity": byZoom(handOver.from, 0.8, handOver.to, 0),
+    },
+    lines: {
+      "line-color": byStep([step(1), step(2), step(3), step(4)]),
+      "line-width": byStep([2, 3, 4.5, 4.5]),
+      "line-dasharray": ["match", ["get", "step"], 4, ["literal", [1.5, 1]], ["literal", [1, 0]]] as ExpressionSpecification,
+      "line-opacity": byZoom(handOver.from, 0, handOver.to, 1),
+    },
+  };
+}

@@ -58,7 +58,7 @@ func setupNetwork(t *testing.T, dir string, every Intervals) (*Poller, *flaky, *
 	p := NewPoller(Options{Schedule: s, Source: src, Now: rp.Now, Broker: b, Replay: true, Every: every,
 		Network: networkBuilder(t), Positions: netview.DefaultPositions,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	return p, src, srv
 }
@@ -251,7 +251,7 @@ func TestHealthDownWithNoKeys(t *testing.T) {
 	s := loadSchedule(t)
 	b := sse.NewBroker(4)
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	for _, k := range []string{"k1", "k2"} {
 		for i := 0; i < feed.DefaultRetireAfter; i++ {
@@ -277,7 +277,7 @@ func TestHealthHasNoRateLimitRemaining(t *testing.T) {
 	s := loadSchedule(t)
 	b := sse.NewBroker(4)
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	p.Poll(context.Background())
 	var raw json.RawMessage
@@ -295,7 +295,7 @@ func TestNetworkSaysTheFittedInterval(t *testing.T) {
 	p := NewPoller(Options{Schedule: s, Source: src, Broker: b, Every: DefaultIntervals(), Quota: Quota(1, 60),
 		Network: networkBuilder(t), Positions: netview.DefaultPositions, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return time.Unix(1792820784, 0).Add(5 * time.Second) }})
-	srv := httptest.NewServer(Handler(p, b, s, nil))
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
 	t.Cleanup(srv.Close)
 	p.Poll(context.Background())
 	var v netview.NetworkView

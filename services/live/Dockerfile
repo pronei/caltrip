@@ -28,10 +28,13 @@ COPY ${NETWORK} /data/network.json
 COPY ${TIMETABLES} /data/network-timetables.json
 # Recorded feeds: without TRANSIT_511_API_KEY the container replays these (every feed, every system drawn).
 COPY services/live/testdata/bay /data/recorded
+# Without TOMTOM_API_KEY a replay serves this hand-drawn traffic sample, labelled illustrative (no TomTom data).
+COPY services/live/testdata/traffic/illustrative.json /data/traffic-illustrative.json
 ENV SCHEDULE_PATH=/data/caltrain.json \
     NETWORK_PATH=/data/network.json \
     TIMETABLES_PATH=/data/network-timetables.json \
     REPLAY_DIR=/data/recorded \
+    TRAFFIC_SAMPLE=/data/traffic-illustrative.json \
     LIVE_ADDR=:8080 \
     LOG_FORMAT=json
 EXPOSE 8080

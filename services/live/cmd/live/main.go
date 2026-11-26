@@ -32,6 +32,7 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/server"
 	"github.com/pronei/caltrip/services/live/internal/sse"
+	"github.com/pronei/caltrip/services/live/internal/traffic"
 )
 
 func main() {
@@ -167,6 +168,8 @@ func run(log *slog.Logger) error {
 	p.Poll(first)
 	cancel()
 	go p.Run(ctx, envDuration("REFRESH_INTERVAL", 15*time.Second))
+	tr := newTraffic(log, replay)
+	go tr.Run(ctx)
 
 	addr := os.Getenv("LIVE_ADDR")
 	if addr == "" {
@@ -178,7 +181,7 @@ func run(log *slog.Logger) error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           withSentry(server.Handler(p, broker, sched, origins)),
+		Handler:           withSentry(server.Handler(p, broker, sched, origins, tr)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		// No WriteTimeout: SSE responses stay open. Streams end when ctx does.
@@ -203,6 +206,44 @@ func run(log *slog.Logger) error {
 }
 
 const defaultBARTFeed = "https://api.bart.gov/gtfsrt/tripupdate.aspx"
+
+// newTraffic is the traffic layer's refresh. With TOMTOM_API_KEY it fetches
+// TomTom's flow tiles (TRAFFIC_EVERY, default 3m; TRAFFIC_TILES_PER_DAY, default
+// 13000; TRAFFIC_BASE_URL for tests). Without it, a replay serves the
+// illustrative sample (TRAFFIC_SAMPLE, else testdata/traffic/illustrative.json)
+// and anything else serves no traffic. The key is never logged.
+func newTraffic(log *slog.Logger, replay bool) *traffic.Service {
+	o := traffic.Options{
+		Every:  envDuration("TRAFFIC_EVERY", 3*time.Minute),
+		PerDay: envInt("TRAFFIC_TILES_PER_DAY", 13000),
+		Log:    log,
+	}
+	if key := os.Getenv("TOMTOM_API_KEY"); key != "" {
+		f := &traffic.Fetcher{Key: key, BaseURL: os.Getenv("TRAFFIC_BASE_URL")}
+		o.Fetch = f.Fetch
+		o.Caption = f.Caption
+		log.Info("traffic on", "every", o.Every.String(), "tilesPerDay", o.PerDay)
+		// The spend assumed at start is a full day at this rate: if that is over the cap, a restart late in the
+		// (UTC) day starts capped, and the cap stops fetching for the rest of it anyway.
+		if day := len(traffic.Tiles(traffic.BBox, traffic.Zoom)) * int(24*time.Hour/o.Every); day > o.PerDay {
+			log.Warn("traffic: TRAFFIC_EVERY spends more tiles a day than TRAFFIC_TILES_PER_DAY; traffic will stop for part of each day",
+				"tilesADayAtThisRate", day, "tilesPerDay", o.PerDay)
+		}
+		return traffic.New(o)
+	}
+	if replay {
+		path := firstExisting(env("TRAFFIC_SAMPLE", ""), "testdata/traffic/illustrative.json", "services/live/testdata/traffic/illustrative.json")
+		if b, err := os.ReadFile(path); err == nil {
+			o.Sample = b
+			log.Info("traffic: serving the illustrative sample", "path", path)
+			return traffic.New(o)
+		}
+		log.Warn("traffic off: no key and no sample", "path", path)
+		return traffic.New(o)
+	}
+	log.Info("traffic off: no key")
+	return traffic.New(o)
+}
 
 // pollEnv names the variable that sets each feed's interval.
 var pollEnv = map[feed.Kind]string{

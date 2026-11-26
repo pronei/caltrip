@@ -8,6 +8,11 @@
 # The 511 keys are a Fly secret, set by the owner and never in this file. Several authorized keys, polled in
 # round-robin (each kept within its own 60/hr):  fly secrets set TRANSIT_511_API_KEYS="key1,key2,key3"
 # (a single TRANSIT_511_API_KEY still works). Keys are never printed, logged or put in /healthz.
+# The traffic layer's TomTom key is a Fly secret too, set by the owner:  fly secrets set TOMTOM_API_KEY=…
+# Without it /traffic answers 503 and the map's row says traffic isn't available. With it the service fetches 25
+# flow tiles every 3 minutes, only while someone has asked for /traffic in the last 15, capped at 13,000 tiles a
+# UTC day (TRAFFIC_EVERY, TRAFFIC_TILES_PER_DAY in [env] to change them; keep 25 × 24h/TRAFFIC_EVERY under the cap). The key is never logged, sent to Sentry
+# or put in /healthz. Before setting it here, read docs/handoff/traffic.md › 2b (TomTom's terms, clause 11.4).
 # Optional: fly secrets set SENTRY_DSN=…  (project caltrip-live) sends errors, panics, traces and Warn/Error logs to
 # Sentry, including an alert when 511 keeps refusing a key and it is retired.
 app = "caltrip-live"

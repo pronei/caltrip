@@ -181,6 +181,8 @@ export function BaySheet(p: {
   everySeconds?: number;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
+  /** The traffic switch (M6), under the systems. */
+  traffic?: ReactNode;
 }) {
   const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
   const row = (id: SystemId) => p.status?.find((x) => x.system === id);
@@ -208,6 +210,7 @@ export function BaySheet(p: {
             );
           })}
         </div>
+        {p.traffic}
       </section>
       <section className={s.section} aria-labelledby="bay-trains" data-trains="">
         <h3 id="bay-trains" className={cx(s.sectionTitle, "ct-text-label")}>Caltrain trains now</h3>

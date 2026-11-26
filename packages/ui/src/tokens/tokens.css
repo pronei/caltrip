@@ -30,6 +30,10 @@
   --ct-system-muni: #a8650a;
   --ct-system-ferry: #124e78;
   --ct-system-rail: #2f7a52;
+  --ct-traffic-1: #9a7a10;
+  --ct-traffic-2: #9a4c18;
+  --ct-traffic-3: #7a3319;
+  --ct-traffic-4: #5e1524;
   --ct-past: #efede8;
 }
 
@@ -62,6 +66,10 @@
   --ct-system-muni: #e0a040;
   --ct-system-ferry: #8fc1e3;
   --ct-system-rail: #7fc79a;
+  --ct-traffic-1: #f6c95c;
+  --ct-traffic-2: #f49050;
+  --ct-traffic-3: #d47458;
+  --ct-traffic-4: #bf5670;
   --ct-past: #232830;
 }
 
@@ -95,6 +103,10 @@
     --ct-system-muni: #e0a040;
     --ct-system-ferry: #8fc1e3;
     --ct-system-rail: #7fc79a;
+    --ct-traffic-1: #f6c95c;
+    --ct-traffic-2: #f49050;
+    --ct-traffic-3: #d47458;
+    --ct-traffic-4: #bf5670;
     --ct-past: #232830;
   }
 }
