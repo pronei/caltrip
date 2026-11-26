@@ -494,6 +494,6 @@ Follow docs/threads.md › Pass 3 › "Every task": branch from main, stay insid
 - ~~Pick where `services/live` is hosted (ADR from #43)~~: Fly.io, one Machine in `sjc` (2026-11-11, `docs/roadmap.md` › D1).
 - Cloudflare: create an account, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets, create an R2 bucket for tiles, and (for 4.2) a Web Analytics token (coming later).
 - ~~GitHub: add `TRANSIT_511_API_KEY` as a repo secret and allow Actions to create pull requests~~: done 2026-10-29 (for #45).
-- 511: request a higher quota so polls can run every 15 s; `docs/live-service.md` › Behaviour says what to change once it is granted. The repo has no contact address for the request. Confirm `TRANSIT_511_API_KEY` is set in the boxes.dev env.
+- 511: request a higher quota so polls can run every 15 s; `docs/live-service.md` › Behaviour says what to change once it is granted. The repo has no contact address for the request. ~~Confirm `TRANSIT_511_API_KEY` is set in the boxes.dev env~~: a key kept for devboxes is in the project's environment file (2026-11-25).
 - Spawn the threads in the order above.
 
