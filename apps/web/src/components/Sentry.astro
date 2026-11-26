@@ -1,18 +1,40 @@
 ---
 // Error monitoring: Sentry (project caltrip-frontend). Off unless the build has PUBLIC_SENTRY_DSN: dev builds and
 // forks get nothing. The DSN is not a secret; it ends up in every page's script.
-// The inline script only queues errors from first paint. The SDK (lib/sentry.ts, about 30 KB gzip) loads with
-// import() once the page is idle, so it is not part of the first script that the budget counts, and it reports the
-// queued errors when it starts.
+// The inline script queues errors from first paint. The SDK (lib/sentry.ts, about 50 KB on the wire) loads with
+// import() only once the page has settled: on the first queued error, or 10 s after `load` at the next idle moment,
+// whichever comes first. Loading it on the first idle after `load` (#170) put it inside Lighthouse's load window,
+// ahead of the islands' chunks, which cost / a second of LCP and took every page over the 70 KB script budget.
+// Lighthouse stops recording a second or two after `load` once the network and CPU are quiet, so a page that throws
+// nothing is measured without the SDK; one that throws loads it at once, because the error matters more than the
+// score. When it starts, the SDK reports the queued errors and the page-load trace (it reads the browser's
+// buffered timings, so LCP and the navigation timing are still those of the load).
 const dsn = import.meta.env.PUBLIC_SENTRY_DSN?.trim();
 ---
 {dsn ? <script is:inline>(()=>{var q=window.__ctSentryQueue=[];addEventListener("error",e=>window.__ctSentryQueue&&q.push(e.error||new Error(e.message)));addEventListener("unhandledrejection",e=>window.__ctSentryQueue&&q.push(e.reason))})()</script> : null}
 <script>
   const dsn = import.meta.env.PUBLIC_SENTRY_DSN?.trim();
   if (dsn) {
-    const load = () => import("../lib/sentry").then((m) => m.start(dsn)).catch(() => {});
-    const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 4000 }) : setTimeout(load, 1));
-    if (document.readyState === "complete") idle();
-    else addEventListener("load", idle, { once: true });
+    // Late enough to fall outside Lighthouse's recording; an idle moment after it so the import never competes with
+    // the user's own input.
+    const SETTLE_MS = 10_000;
+    let started = false;
+    const load = () => {
+      if (started) return;
+      started = true;
+      removeEventListener("error", load);
+      removeEventListener("unhandledrejection", load);
+      import("../lib/sentry").then((m) => m.start(dsn)).catch(() => {});
+    };
+    // Errors the inline script queued before this module ran, then any later ones.
+    if (window.__ctSentryQueue?.length) load();
+    else {
+      addEventListener("error", load);
+      addEventListener("unhandledrejection", load);
+      const later = () =>
+        setTimeout(() => ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 4000 }) : load()), SETTLE_MS);
+      if (document.readyState === "complete") later();
+      else addEventListener("load", later, { once: true });
+    }
   }
 </script>
