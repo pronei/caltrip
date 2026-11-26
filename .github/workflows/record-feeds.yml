@@ -1,8 +1,9 @@
 name: record-feeds
 # Run by hand, once: one recording of every feed the live service reads, at the same instants, for the replay a
 # devbox (which has no key) and the tests use. 8 polls, 75 s apart: 4 requests to 511 each plus service alerts once,
-# 33 requests on the key in about ten minutes, inside its 60 an hour. BART's own feed needs no key. A refusal from 511
-# stops the recording; nothing is retried.
+# 33 requests in about ten minutes, round-robin over the authorized keys the secret holds (comma- or space-separated),
+# about 7 a key with five, beside the ~30 an hour the service spends on each. It refuses to run with fewer than two
+# keys. BART's own feed needs no key. A refusal from 511 stops the recording; nothing is retried.
 #
 # Then `feedstat measure` writes the measurement into the job summary, `feedstat trim` keeps only the systems the
 # map draws, and the trimmed polls and the summary are uploaded as the `bay-recording` artifact. Commit them to
@@ -39,6 +40,7 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$TRANSIT_511_API_KEY"
+          for k in $(tr ',' ' ' <<<"$TRANSIT_511_API_KEY"); do echo "::add-mask::$k"; done
           rm -rf "$RUNNER_TEMP/bay"
           FEEDS=all OUT="$RUNNER_TEMP/bay" scripts/record.sh 8 75
 
