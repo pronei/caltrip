@@ -12,10 +12,6 @@ name: record-feeds
 # Names, no values: the secret TRANSIT_511_API_KEY.
 on:
   workflow_dispatch:
-  # TEMPORARY: runs the one recording from thread/live-systems; removed in the next commit.
-  push:
-    branches: [thread/live-systems]
-    paths: [.github/workflows/record-feeds.yml]
 permissions:
   contents: read
 concurrency:
