@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan a trip, phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-screen sp-phone" data-theme="{{theme}}">
+<header class="sp-head">
+<a href="#" class="sp-brand" aria-label="Caltrip, home">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{true}}"><img src="/_blob/9b92e7c9fb4494700bfed799d8c79f79" width="28" height="28" alt=""></sc-if>
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><img src="/_blob/aa2e5c8b8abf5bc53092b705a192670f" width="28" height="28" alt=""></sc-if>
+<span class="ct-text-title">Caltrip</span>
+</a>
+<a class="sp-round" href="#" aria-label="Search stations and places"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{n20}}"></x-import></a>
+</header>
+<main class="sp-main">
+<h1 class="ct-text-display sp-h1">Plan a trip</h1>
+<sc-if value="{{isDefault}}" hint-placeholder-val="{{true}}">
+<section class="sp-card sp-cadence" aria-label="Trains to Palo Alto, next hour">
+<h2 class="ct-text-label">Trains to Palo Alto, next hour</h2>
+<x-import component-from-global-scope="Caltrain.Cadence" now="{{now}}" time-zone="America/Los_Angeles" departures="{{cad}}"></x-import>
+</section>
+</sc-if>
+<dc-import name="Bar" from="{{from}}" to="{{to}}" open="{{open}}" layout="sheet" on-open="{{onOpen}}" on-change="{{onChange}}" hint-size="358px,111px"></dc-import>
+<sc-if value="{{isDefault}}" hint-placeholder-val="{{true}}">
+<section class="sp-results" aria-labelledby="pp-trains">
+<div class="sp-res-head">
+<h2 id="pp-trains" class="ct-text-heading">Trains to Palo Alto</h2>
+<x-import component-from-global-scope="Caltrain.Checkbox" label="Fastest only" checked="{{fast}}" on-change="{{toggleFast}}"></x-import>
+</div>
+<p class="sp-fare"><span class="sp-mono">$8.50</span> with Clipper · tap on at San Francisco, tap off at Palo Alto</p>
+<ol class="sp-opts">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="4">
+<li class="sp-opt">
+<span class="sp-opt-head"><x-import component-from-global-scope="Caltrain.ServiceBadge" service="{{o.service}}"></x-import><span class="sp-mono sp-train"><span class="ct-sr">Train </span>{{o.train}}</span></span>
+<span class="sp-opt-times"><span class="ct-sr">Departs </span><span class="sp-mono">{{o.dep}}</span> <span aria-hidden="true">→</span><span class="ct-sr">, arrives</span> <span class="sp-mono">{{o.arr}}</span></span>
+<span class="sp-opt-dur"><span class="sp-mono">{{o.dur}}</span> min</span>
+</li>
+</sc-for>
+</ol>
+<x-import component-from-global-scope="Caltrain.Provenance" source="schedule" detail="Weekday timetable for Thursday, October 22, 2026."></x-import>
+</section>
+</sc-if>
+<sc-if value="{{notDefault}}" hint-placeholder-val="{{false}}">
+<div class="sp-proto"><strong>{{fromName}} → {{toName}}</strong>This prototype carries one pair's times, San Francisco to Palo Alto. In the app the trains for the new pair load here.</div>
+</sc-if>
+</main>
+<div class="sp-tabs"><x-import component-from-global-scope="Caltrain.TabBar" orientation="bottom" active="plan" fixed="{{no}}"></x-import></div>
+<sc-if value="{{isOpen}}" hint-placeholder-val="{{false}}">
+<x-import component-from-global-scope="Caltrain.Sheet" open="{{yes}}" height="full" side="bottom" position="absolute" title="{{sheetTitle}}" on-close="{{close}}">
+<dc-import name="List" field="{{open}}" from="{{from}}" to="{{to}}" saved="san-francisco|palo-alto" near="{{near}}" query="{{query}}" mode="sheet" on-choose="{{choose}}" on-close="{{close}}" hint-size="358px,720px"></dc-import>
+</x-import>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"open":{"editor":"enum","options":["","from","to"],"default":""},"near":{"editor":"enum","options":["idle","asking","found","refused"],"default":"idle"},"query":{"editor":null},"from":{"editor":null},"to":{"editor":null},"$preview":{"width":390,"height":844}}'>
+// Published weekday timetable (511 GTFS 20261113), San Francisco to Palo Alto after 5:57 PM on Thursday, October 22, 2026.
+const OPTIONS = [
+  { train: 526, service: 'express', dep: '6:20 PM', arr: '6:59 PM', dur: 39 },
+  { train: 154, service: 'local', dep: '6:25 PM', arr: '7:14 PM', dur: 49 },
+  { train: 428, service: 'limited', dep: '6:48 PM', arr: '7:29 PM', dur: 41 },
+  { train: 156, service: 'local', dep: '6:55 PM', arr: '7:44 PM', dur: 49 }
+];
+const CADENCE = [
+  { time: '18:20', service: 'express' }, { time: '18:25', service: 'local' },
+  { time: '18:48', service: 'limited' }, { time: '18:55', service: 'local' }
+];
+const NAME = { 'san-francisco': 'San Francisco', '22nd-street': '22nd Street', 'bayshore': 'Bayshore', 'south-san-francisco': 'South San Francisco', 'san-bruno': 'San Bruno', 'millbrae': 'Millbrae', 'broadway': 'Broadway', 'burlingame': 'Burlingame', 'san-mateo': 'San Mateo', 'hayward-park': 'Hayward Park', 'hillsdale': 'Hillsdale', 'belmont': 'Belmont', 'san-carlos': 'San Carlos', 'redwood-city': 'Redwood City', 'menlo-park': 'Menlo Park', 'palo-alto': 'Palo Alto', 'stanford': 'Stanford', 'california-avenue': 'California Avenue', 'san-antonio': 'San Antonio', 'mountain-view': 'Mountain View', 'sunnyvale': 'Sunnyvale', 'lawrence': 'Lawrence', 'santa-clara': 'Santa Clara', 'college-park': 'College Park', 'san-jose-diridon': 'San Jose Diridon', 'tamien': 'Tamien', 'capitol': 'Capitol', 'blossom-hill': 'Blossom Hill', 'morgan-hill': 'Morgan Hill', 'san-martin': 'San Martin', 'gilroy': 'Gilroy' };
+
+class Component extends DCLogic {
+  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', open: this.props.open || '', fast: false };
+  now = new Date('2026-10-22T17:57:00-07:00');
+
+  componentDidUpdate(prev) {
+    if (prev.open !== this.props.open) this.setState({ open: this.props.open || '' });
+  }
+
+  // Choosing the other field's station swaps the two.
+  choose(id) {
+    let { from, to, open } = this.state;
+    if (open === 'from') { if (id === to) { to = from; } from = id; }
+    else if (open === 'to') { if (id === from) { from = to; } to = id; }
+    this.setState({ from, to, open: '' });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const theme = this.props.theme === 'dark' ? 'dark' : 'light';
+    const isDefault = s.from === 'san-francisco' && s.to === 'palo-alto';
+    return {
+      theme, isLight: theme === 'light', isDark: theme === 'dark',
+      from: s.from, to: s.to, open: s.open, isOpen: !!s.open,
+      fromName: NAME[s.from], toName: NAME[s.to],
+      sheetTitle: s.open === 'from' ? 'From' : 'To',
+      isDefault, notDefault: !isDefault,
+      opts: s.fast ? OPTIONS.filter((o) => o.service !== 'local') : OPTIONS,
+      fast: s.fast,
+      toggleFast: (v) => this.setState({ fast: !!v }),
+      now: this.now, cad: CADENCE,
+      near: this.props.near || 'idle', query: this.props.query || '',
+      onOpen: (f) => this.setState({ open: f || '' }),
+      onChange: (pair) => this.setState({ from: pair.from, to: pair.to }),
+      choose: (id) => this.choose(id),
+      close: () => this.setState({ open: '' }),
+      yes: true, no: false, n20: 20
+    };
+  }
+}
+</script>
+</body>
+</html>

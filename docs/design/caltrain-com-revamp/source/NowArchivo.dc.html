@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Archivo variant: Caltrain: Now</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&amp;family=Overpass+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#F3F2EE}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#15171C;-webkit-font-smoothing:antialiased}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2,.ct h3{margin:0}
+.ct button{font:inherit;color:inherit;cursor:pointer}
+.ct :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+.mono{font-family:"Overpass Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.b-lim{background:#CDEBEC;color:#0B4F53}
+.b-loc{background:#FFFFFF;color:#2B2F38;box-shadow:inset 0 0 0 1.5px #9CA1AB}
+.live{position:relative;display:inline-block;width:8px;height:8px;border-radius:50%;background:#1B7F3B;flex:0 0 auto}
+.live::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #1B7F3B;opacity:0;animation:ct-ping 2.4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-ping{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.rise{animation:ct-rise .42s cubic-bezier(.2,0,0,1) both}
+@keyframes ct-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ct *,.ct *::before,.ct *::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ct" style="width:390px;height:844px;background:#F3F2EE;display:flex;flex-direction:column;overflow:hidden">
+<header style="flex:0 0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px">
+<a href="Main.dc.html" aria-label="Caltrain home" style="display:flex;align-items:center;gap:9px;min-height:44px;text-decoration:none;color:#15171C">
+<span aria-hidden="true" style="width:26px;height:26px;border-radius:8px;background:#DD1F29;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 6px"><span style="display:block;height:2.5px;border-radius:2px;background:#FFFFFF"></span><span style="display:block;height:2.5px;border-radius:2px;background:#FFFFFF"></span></span>
+<span style="font-size:20px;font-weight:800;letter-spacing:-0.01em">Caltrain</span>
+</a>
+<div style="display:flex;align-items:center;gap:2px">
+<button type="button" aria-label="Language: English. Change language" style="height:44px;padding:0 10px;border:0;background:transparent;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.6 2.3 2.6 14.7 0 17M12 3.5c-2.6 2.3-2.6 14.7 0 17"></path></svg>EN</button>
+<button type="button" aria-label="Search stations, trains and help" style="width:44px;height:44px;border:0;background:transparent;border-radius:22px;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
+</div>
+</header>
+
+<main style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 14px 14px;display:flex;flex-direction:column;gap:12px">
+
+<section class="rise" aria-labelledby="trip-title" style="background:#FFFFFF;border-radius:22px;box-shadow:0 1px 2px rgba(21,23,28,.06),0 10px 30px rgba(21,23,28,.06);padding:14px 14px 12px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+<div style="display:flex;flex-direction:column;gap:3px;padding:2px 2px 0">
+<p style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5F6672">Your evening trip<span class="live" aria-hidden="true" style="margin-left:4px"></span><span style="letter-spacing:.02em;text-transform:none;font-weight:700;color:#176C33">Live · 8 s ago</span></p>
+<h1 id="trip-title" style="font-size:20px;line-height:26px;font-weight:800;letter-spacing:-0.01em;text-wrap:balance">San Francisco <span aria-hidden="true" style="color:#9CA1AB">→</span><span class="sr"> to </span> Palo Alto</h1>
+</div>
+<button type="button" aria-label="Reverse direction: Palo Alto to San Francisco" style="width:44px;height:44px;flex:0 0 auto;border-radius:14px;border:1px solid #E3E1DB;background:#FFFFFF;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M7 20V4M3.5 7.5L7 4l3.5 3.5M17 4v16M13.5 16.5L17 20l3.5-3.5"></path></svg></button>
+</div>
+
+<div style="background:#F7F6F3;border-radius:16px;padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:8px">
+<span class="badge b-exp">EXPRESS</span>
+<span style="font-size:14px;font-weight:700">Train 526</span>
+<span style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:#1B7F3B"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;stroke-width:2.2"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>On time</span>
+</div>
+<div style="display:flex;align-items:flex-end;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<p class="mono" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:20<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p>
+<p style="font-size:13px;color:#474C57">San Francisco</p>
+</div>
+<button type="button" aria-expanded="{{expandedAttr}}" aria-controls="stops526" onClick="{{toggleStops}}" style="flex:1 1 auto;align-self:flex-end;margin-bottom:22px;height:44px;border:0;background:transparent;border-radius:10px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">
+<span style="font-size:12px;font-weight:700;color:#474C57">39 min</span>
+<span style="display:flex;align-items:center;gap:3px;font-size:13px;font-weight:800;color:#1D4ED8">6 stops<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;stroke-width:2.2;transition:transform .22s cubic-bezier(.2,0,0,1);transform:{{chev}}"><path d="M7 10l5 5 5-5"></path></svg></span>
+</button>
+<div style="display:flex;flex-direction:column;gap:2px;align-items:flex-end">
+<p class="mono" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:59<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p>
+<p style="font-size:13px;color:#474C57">Palo Alto</p>
+</div>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+<ol id="stops526" aria-label="Stops on train 526 before Palo Alto" style="display:flex;flex-direction:column;border-top:1px solid #E7E5DF;padding-top:6px">
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>22nd Street</span><span class="mono" style="font-weight:700;color:#15171C">6:24</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>South San Francisco</span><span class="mono" style="font-weight:700;color:#15171C">6:32</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>Millbrae</span><span class="mono" style="font-weight:700;color:#15171C">6:38</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>San Mateo</span><span class="mono" style="font-weight:700;color:#15171C">6:43</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>Hillsdale</span><span class="mono" style="font-weight:700;color:#15171C">6:46</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:14px;color:#474C57"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1.5px #9CA1AB;flex:0 0 auto"></span>Redwood City</span><span class="mono" style="font-weight:700;color:#15171C">6:53</span></li>
+<li style="display:flex;justify-content:space-between;align-items:center;min-height:32px;font-size:15px;font-weight:800"><span style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #DD1F29;flex:0 0 auto"></span>Palo Alto<span style="font-size:12px;font-weight:700;color:#B3121B">your stop</span></span><span class="mono">6:59</span></li>
+</ol>
+</sc-if>
+<div style="display:flex;align-items:center;gap:8px;border-top:1px solid #E7E5DF;padding-top:10px">
+<p style="font-size:15px;color:#474C57">Leaves in <b class="mono" style="font-size:19px;color:#15171C">23 min</b></p>
+<span style="margin-left:auto;font-size:13px;font-weight:700;color:#474C57;background:#FFFFFF;border:1px solid #E3E1DB;border-radius:8px;padding:3px 8px">Track 6</span>
+<span style="font-size:13px;font-weight:700;color:#474C57;background:#FFFFFF;border:1px solid #E3E1DB;border-radius:8px;padding:3px 8px">$8.50</span>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
+<a href="Ride.dc.html" style="height:48px;border-radius:14px;background:#DD1F29;color:#FFFFFF;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800">Start this trip<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;stroke-width:2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<button type="button" style="height:48px;padding:0 14px;border-radius:14px;border:1px solid #D5D2CA;background:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg>Remind me</button>
+</div>
+
+<div style="display:flex;flex-direction:column">
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:0 2px 6px">
+<h2 style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5F6672">Also leaving</h2>
+<a href="Timetable.dc.html" style="font-size:14px;font-weight:700">All trains</a>
+</div>
+<a href="Trip.dc.html" style="min-height:48px;display:grid;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid #EFEDE8;text-decoration:none;color:#15171C">
+<span class="badge b-loc" style="justify-self:start">LOCAL</span>
+<span class="mono" style="font-size:16px;font-weight:700">6:25 → 7:14</span>
+<span style="font-size:13px;font-weight:800;color:#A44A00">+4 min late</span>
+</a>
+<a href="Trip.dc.html" style="min-height:48px;display:grid;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid #EFEDE8;text-decoration:none;color:#15171C">
+<span class="badge b-lim" style="justify-self:start">LIMITED</span>
+<span class="mono" style="font-size:16px;font-weight:700">6:48 → 7:29</span>
+<span style="font-size:13px;font-weight:700;color:#1B7F3B">On time</span>
+</a>
+</div>
+</section>
+
+<section class="rise" aria-label="Tip for this trip" style="animation-delay:.08s;background:#FFFFFF;border-radius:18px;padding:12px 16px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;color:#1D4ED8;margin-top:1px"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 11v5M12 7.8h.01"></path></svg>
+<p style="font-size:15px;line-height:21px;color:#15171C"><b>Miss the 6:20?</b> The 6:25 Local still gets you to Palo Alto first, around 7:18 with today's delay.</p>
+</section>
+
+<a href="Alerts.dc.html" class="rise" style="animation-delay:.16s;background:#FFFFFF;border-radius:18px;padding:10px 14px 10px 16px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#15171C;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<span style="display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;min-height:24px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:3px;background:#E07B00;flex:0 0 auto"></span>Your route: 1 minor delay<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;margin-left:auto;color:#5F6672"><path d="M9 6l6 6-6 6"></path></svg></span>
+<span style="font-size:14px;line-height:20px;color:#474C57">Elsewhere: construction at San Jose Diridon through December. Not on this trip.</span>
+</a>
+</main>
+
+<nav aria-label="Main" style="flex:0 0 auto;height:72px;background:#FFFFFF;border-top:1px solid #E3E1DB;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px 10px">
+<a href="Main.dc.html" aria-current="page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#B3121B;font-size:12px;font-weight:800"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Now</a>
+<a href="Trip.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.3"></circle><circle cx="17.5" cy="17.5" r="2.3"></circle><path d="M8.8 6.5H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.2"></path></svg>Plan</a>
+<a href="Timetable.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"></path><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" style="stroke-width:3"></path></svg>Timetable</a>
+<a href="Station.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg>Stations</a>
+<a href="Alerts.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><span style="position:relative;display:inline-flex"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2l8.6 15H3.4z"></path><path d="M12 10v4.2M12 16.9h.01"></path></svg><span style="position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#DD1F29;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">1</span></span>Alerts<span class="sr">, 1 affecting your trips</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const open = !!(this.state && this.state.open);
+    return {
+      open,
+      expandedAttr: open ? 'true' : 'false',
+      chev: open ? 'rotate(180deg)' : 'none',
+      toggleStops: () => this.setState({ open: !open })
+    };
+  }
+}
+</script>
+</body>
+</html>

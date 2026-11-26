@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain components, quick look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;display=swap">
+<style>
+body{margin:0;background:#F3F2EE}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#15171C;-webkit-font-smoothing:antialiased}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2,.ct h3,.ct ul{margin:0}
+.ct ul{padding:0;list-style:none}
+.ct button,.ct input{font:inherit;color:inherit}
+.ct button{cursor:pointer}
+.ct :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+.mono{font-family:"Atkinson Hyperlegible Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.tile{background:#FFFFFF;border-radius:18px;padding:14px 18px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(21,23,28,.06)}
+.lab{font-family:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:#5F6672;display:flex;align-items:center;gap:8px}
+.lab::after{content:"";flex:1 1 auto;height:1px;background:#EFEDE8}
+.cap{font-size:13px;line-height:18px;color:#474C57;margin-top:auto}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.b-lim{background:#CDEBEC;color:#0B4F53}
+.b-loc{background:#FFFFFF;color:#2B2F38;box-shadow:inset 0 0 0 1.5px #9CA1AB}
+.b-loc-d{background:transparent;color:#E5E7EB;box-shadow:inset 0 0 0 1.5px #6B7280}
+.b-sand{background:#F3E2B3;color:#5C3B00}
+.rm{position:relative;height:8px;display:flex;justify-content:space-between;align-items:center;color:#15171C}
+.rm::before{content:"";position:absolute;left:0;right:0;top:3.5px;height:1px;background:currentColor}
+.rm i{display:block;width:1.5px;height:8px;background:currentColor}
+.rm i:first-child,.rm i:last-child{width:2px;height:10px}
+.live{position:relative;display:inline-block;width:8px;height:8px;border-radius:50%;background:#1B7F3B;flex:0 0 auto}
+.live::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #1B7F3B;opacity:0;animation:ct-ping 2.4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-ping{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.grow{transform-origin:left center;animation:ct-grow 2.2s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-grow{0%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}
+.drain{transform-origin:left center;animation:ct-drain 4s linear infinite}
+@keyframes ct-drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.sk-s{animation:ct-sks 6s linear infinite}
+@keyframes ct-sks{0%,42%{opacity:1}48%,94%{opacity:0}100%{opacity:1}}
+.sk-l{animation:ct-skl 6s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-skl{0%,44%{opacity:0}50%,92%{opacity:1}98%,100%{opacity:0}}
+.switch{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:#B7B3AA;position:relative;margin:0;cursor:pointer;flex:0 0 auto}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.2,0,0,1)}
+.switch:checked{background:#DD1F29}
+.switch:checked::after{transform:translateX(20px)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700;position:relative;height:64px}
+.tab.on{color:#B3121B;font-weight:800}
+.tab.on::before{content:"";position:absolute;left:10px;right:10px;top:0;height:3px;border-radius:0 0 2px 2px;background:#DD1F29}
+@media (prefers-reduced-motion:reduce){.ct *,.ct *::before,.ct *::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ct" style="box-sizing:border-box;width:1296px;height:2072px;background:#F3F2EE;padding:48px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<h1 style="font-size:32px;line-height:40px;font-weight:800;letter-spacing:-0.01em">Components, quick look</h1>
+<p style="font-size:17px;line-height:25px;color:#474C57;max-width:820px">Fifteen of the parts that carry the character, sketched at system fidelity before the full set. Loops play here; on the site each plays once. Unofficial concept, not affiliated with Caltrain.</p>
+</div>
+<p class="mono" style="font-size:13px;color:#5F6672;white-space:nowrap">Daylight theme · Signal #DD1F29 · Townsend #15171C</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start">
+
+<section class="tile">
+<h2 class="lab">CtTrainMark</h2>
+<ul style="display:flex;flex-direction:column;gap:9px">
+<li style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><span class="badge b-exp">EXPRESS</span>526<span style="font-weight:400;color:#474C57">→ San Jose Diridon</span></li>
+<li style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><span class="badge b-lim">LIMITED</span>428</li>
+<li style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><span class="badge b-loc">LOCAL</span>154</li>
+<li style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><span class="badge b-loc">WEEKEND</span>627</li>
+<li style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><span class="badge b-sand">CONNECTOR</span>805</li>
+</ul>
+<div style="display:flex;align-items:center;gap:12px;padding-top:4px;border-top:1px solid #EFEDE8">
+<span class="badge b-exp" style="height:28px;font-size:14px;padding:0 10px">EXPRESS</span><span class="mono" style="font-size:34px;font-weight:700;letter-spacing:-0.03em">526</span><span style="font-size:13px;color:#5F6672">board size</span>
+</div>
+<div style="background:#15171C;color:#F1F2F4;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:14px;font-size:14px;font-weight:700">
+<span style="display:flex;align-items:center;gap:6px"><span class="badge b-exp">EXPRESS</span>526</span>
+<span style="display:flex;align-items:center;gap:6px"><span class="badge b-lim">LIMITED</span>428</span>
+<span style="display:flex;align-items:center;gap:6px"><span class="badge b-loc-d">LOCAL</span>154</span>
+</div>
+<p class="cap">The atom. Badge, then number, then destination, in that order on every surface. The word is always present; hue never carries the type alone.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtRouteMark</h2>
+<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0 2px">
+<div class="rm"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#5F6672"><span>San Francisco</span><span>31 stops, one line, since 1863</span><span>Gilroy</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #EFEDE8;padding-top:12px">
+<p class="mono" style="font-size:12px;font-weight:700;color:#5F6672">As a breadcrumb</p>
+<nav aria-label="Breadcrumb" style="position:relative;display:flex;justify-content:space-between;align-items:center;padding:0 2px">
+<span aria-hidden="true" style="position:absolute;left:6px;right:6px;top:5px;height:1px;background:#15171C"></span>
+<a href="#" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#474C57;font-size:13px;font-weight:700"><span style="width:11px;height:11px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>Agency</a>
+<a href="#" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#474C57;font-size:13px;font-weight:700"><span style="width:11px;height:11px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>Board</a>
+<span style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;color:#15171C;font-size:13px;font-weight:800" aria-current="page"><span style="width:11px;height:11px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #DD1F29"></span>Meetings</span>
+</nav>
+</div>
+<p class="cap">The only ornament in the system: a hairline with 31 ticks. It becomes the loading line, the toast timer, the breadcrumb and the footer rule. Never decorated.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtButton</h2>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" style="height:48px;padding:0 18px;border-radius:14px;border:0;background:#DD1F29;color:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800">Find trains<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;stroke-width:2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<button type="button" style="height:48px;padding:0 16px;border-radius:14px;border:1px solid #D5D2CA;background:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg>Remind me</button>
+</div>
+<button type="button" aria-busy="true" style="position:relative;overflow:hidden;height:48px;width:100%;border-radius:14px;border:0;background:#DD1F29;color:#FFFFFF;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800">Board<span aria-hidden="true" class="grow" style="position:absolute;left:14px;right:14px;bottom:5px;height:8px;color:rgba(255,255,255,.9)"><span class="rm" style="color:inherit"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
+<div style="display:flex;gap:8px">
+<button type="button" style="height:44px;padding:0 14px;border-radius:14px;border:0;background:transparent;font-size:15px;font-weight:700;color:#15171C">Keep</button>
+<button type="button" style="height:44px;padding:0 14px;border-radius:14px;border:1.5px solid #15171C;background:#FFFFFF;font-size:15px;font-weight:800;color:#15171C">Remove trip</button>
+</div>
+<p class="cap">Flat Signal red, 800 weight, rail verbs only. While loading, the route mark runs along the bottom edge; the label stays put. Destructive is ink, never red.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtSkeleton</h2>
+<div style="position:relative;height:150px">
+<ul class="sk-s" style="position:absolute;inset:0;display:flex;flex-direction:column">
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8;color:#8A909B"><span class="mono" style="font-size:20px;font-weight:700">6:20</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge" style="background:#EFEDE8;color:#8A909B">EXPRESS</span>526</span><span style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">scheduled</span></li>
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8;color:#8A909B"><span class="mono" style="font-size:20px;font-weight:700">6:25</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge" style="background:#EFEDE8;color:#8A909B">LOCAL</span>154</span><span style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">scheduled</span></li>
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8;color:#8A909B"><span class="mono" style="font-size:20px;font-weight:700">6:48</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge" style="background:#EFEDE8;color:#8A909B">LIMITED</span>428</span><span style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">scheduled</span></li>
+</ul>
+<ul class="sk-l" style="position:absolute;inset:0;display:flex;flex-direction:column;background:#FFFFFF">
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8"><span class="mono" style="font-size:20px;font-weight:700">6:20</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge b-exp">EXPRESS</span>526</span><span style="font-size:13px;font-weight:800;color:#176C33">On time · Track 6</span></li>
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8"><span class="mono" style="font-size:20px;font-weight:700;white-space:nowrap">6:25 <span style="font-size:12px;font-weight:800;color:#A44A00">+4</span></span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge b-loc">LOCAL</span>154</span><span style="font-size:13px;font-weight:800;color:#A44A00">now 6:29</span></li>
+<li style="height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #EFEDE8"><span class="mono" style="font-size:20px;font-weight:700">6:48</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span class="badge b-lim">LIMITED</span>428</span><span style="font-size:13px;font-weight:800;color:#176C33">On time</span></li>
+</ul>
+</div>
+<p class="cap">No gray bars, ever. The placeholder is the schedule itself, marked "scheduled"; live times overwrite it in place, 160 ms. After 3 s the label says "Still fetching live times".</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtToast</h2>
+<div style="background:#F3F2EE;border-radius:14px;padding:46px 12px 12px;display:flex;flex-direction:column;gap:8px">
+<div role="status" style="position:relative;overflow:hidden;background:#15171C;color:#F1F2F4;border-radius:14px;padding:12px 12px 14px 16px;display:flex;align-items:center;gap:12px;font-size:15px">
+<span style="flex:1 1 auto;font-weight:700">Reminder set for Hillsdale.</span>
+<button type="button" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #3A3F4B;background:transparent;color:#FFFFFF;font-size:14px;font-weight:800">Undo</button>
+<span aria-hidden="true" class="drain" style="position:absolute;left:14px;right:14px;bottom:3px;height:8px;color:rgba(255,255,255,.55)"><span class="rm" style="color:inherit"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+</div>
+<div aria-hidden="true" style="height:56px;border-radius:12px;background:#FFFFFF;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;font-size:11px;font-weight:700;color:#9CA1AB"><span>Now</span><span>Plan</span><span>Timetable</span><span>Stations</span><span>Alerts</span></div>
+</div>
+<p class="cap">The conductor's announcement: an ink bar above the tab bar, one sentence, the route mark draining as its 4 s timer, undo on the right. Two queued at most.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtSearch</h2>
+<div role="search" style="display:flex;flex-direction:column;gap:8px">
+<div style="height:48px;border-radius:14px;border:1.5px solid #1D4ED8;background:#FFFFFF;display:flex;align-items:center;gap:10px;padding:0 12px">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg>
+<label for="q" class="sr">Search stations, trains and help</label>
+<input id="q" value="526" style="flex:1 1 auto;border:0;background:transparent;font-size:17px;font-weight:800;min-width:0;padding:0;outline:0">
+<span class="mono" aria-hidden="true" style="font-size:12px;font-weight:700;border:1px solid #D5D2CA;border-radius:6px;padding:1px 6px;color:#474C57">/</span>
+</div>
+<ul style="border:1px solid #E3E1DB;border-radius:14px;overflow:hidden">
+<li><a href="#" style="display:flex;flex-direction:column;gap:4px;min-height:56px;padding:8px 12px;text-decoration:none;color:#15171C;background:#FFF1F1"><span style="display:flex;align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700"><span class="badge b-exp">EXPRESS</span>526</span><span class="mono" style="font-size:16px;font-weight:700;white-space:nowrap">6:20 → 6:59</span></span><span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57"><span>To Palo Alto · 39 min</span><span style="margin-left:auto;font-weight:800;color:#176C33;white-space:nowrap">On time · Track 6</span></span></a></li>
+<li><a href="#" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:6px 12px;text-decoration:none;color:#15171C;border-top:1px solid #EFEDE8"><span style="font-size:13px;font-weight:700;color:#5F6672">Train</span><span style="font-size:14px">Stops, bikes and tracks for 526</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;color:#5F6672"><path d="M9 6l6 6-6 6"></path></svg></a></li>
+</ul>
+<p style="font-size:13px;color:#5F6672;padding:0 2px">Try 526, Palo Alto, 6:20 or bikes</p>
+</div>
+<p class="cap">The dispatcher. A train number opens the train, a time lists what leaves then, "bike" opens the rules. Results render as a board, not a list of links.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtCadence</h2>
+<div style="display:flex;flex-direction:column;gap:4px;padding:8px 6px 0">
+<div aria-hidden="true" style="position:relative;height:34px">
+<span style="position:absolute;left:0;right:0;top:16px;height:2px;border-radius:1px;background:#D5D2CA"></span>
+<span style="position:absolute;left:8.9%;top:8px;width:2px;height:18px;margin-left:-1px;background:#DD1F29"></span>
+<span class="mono" style="position:absolute;left:8.9%;top:-10px;transform:translateX(-50%);font-size:11px;font-weight:800;color:#B3121B">now</span>
+<span style="position:absolute;left:25.9%;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:4px;background:#DD1F29"></span>
+<span style="position:absolute;left:29.6%;top:11px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #2B2F38"></span>
+<span style="position:absolute;left:46.7%;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:4px;background:#0E7C82"></span>
+<span style="position:absolute;left:51.9%;top:11px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #2B2F38"></span>
+<span style="position:absolute;left:74.1%;top:11px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #2B2F38"></span>
+<span style="position:absolute;left:96.3%;top:11px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #2B2F38"></span>
+</div>
+<div aria-hidden="true" class="mono" style="position:relative;height:16px;font-size:11px;font-weight:700;color:#5F6672">
+<span style="position:absolute;left:25.9%;transform:translateX(-50%)">6:20</span>
+<span style="position:absolute;left:46.7%;transform:translateX(-50%)">6:48</span>
+<span style="position:absolute;left:51.9%;transform:translateX(-50%);top:14px">6:55</span>
+<span style="position:absolute;left:74.1%;transform:translateX(-50%)">7:25</span>
+<span style="position:absolute;left:96.3%;transform:translateX(-50%)">7:55</span>
+</div>
+<p style="font-size:14px;font-weight:700;padding-top:14px">Locals every 30 min until 11:25 PM</p>
+<p class="sr">Next departures from San Francisco: 6:20 Express, 6:25 Local, 6:48 Limited, 6:55, 7:25 and 7:55 Locals.</p>
+</div>
+<p class="cap">The half-hourly rhythm made visible. Locals are the beat; the Express and Limited slot in and bunch the ticks. Caption says the rule in words.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtTabBar</h2>
+<nav aria-label="Main" style="background:#FFFFFF;border:1px solid #E3E1DB;border-radius:14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 4px 6px;overflow:hidden">
+<a href="#" class="tab on" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Now</a>
+<a href="#" class="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.3"></circle><circle cx="17.5" cy="17.5" r="2.3"></circle><path d="M8.8 6.5H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.2"></path></svg>Plan</a>
+<a href="#" class="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"></path><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" style="stroke-width:3"></path></svg>Timetable</a>
+<a href="#" class="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg>Stations</a>
+<a href="#" class="tab"><span style="position:relative;display:inline-flex"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2l8.6 15H3.4z"></path><path d="M12 10v4.2M12 16.9h.01"></path></svg><span style="position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#DD1F29;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">1</span></span>Alerts<span class="sr">, 1 on your trips</span></a>
+</nav>
+<div style="display:flex;align-items:center;gap:10px;border-top:1px solid #EFEDE8;padding-top:12px">
+<p class="mono" style="font-size:12px;font-weight:700;color:#5F6672;white-space:nowrap">CtDayPart</p>
+<ul style="display:flex;flex-wrap:wrap;gap:6px">
+<li style="font-size:12px;font-weight:700;color:#474C57;border:1px solid #E3E1DB;border-radius:999px;padding:4px 9px">Morning rush</li>
+<li style="font-size:12px;font-weight:700;color:#474C57;border:1px solid #E3E1DB;border-radius:999px;padding:4px 9px">Midday</li>
+<li style="font-size:12px;font-weight:800;color:#FFFFFF;background:#15171C;border:1px solid #15171C;border-radius:999px;padding:4px 9px">Evening rush</li>
+<li style="font-size:12px;font-weight:700;color:#474C57;border:1px solid #E3E1DB;border-radius:999px;padding:4px 9px">Late</li>
+<li style="font-size:12px;font-weight:700;color:#474C57;border:1px solid #E3E1DB;border-radius:999px;padding:4px 9px">Last trains</li>
+</ul>
+</div>
+<p class="cap">The platform edge: a 3 px Signal-red line on the active tab's top edge is the only line in the bar. Below, the commuter's clock that labels the board.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtStatusStrip</h2>
+<div role="status" style="background:#ECEAE4;border:1px solid #E0DDD5;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#2B2F38">
+<div style="display:flex;align-items:center;gap:8px;font-weight:800"><span class="live" aria-hidden="true"></span>All trains running</div>
+<div style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:3px;background:#E07B00;flex:0 0 auto"></span>1 delay: Train 154, about 4 min</div>
+<div style="display:flex;align-items:center;gap:8px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 9.5l3-3 3 3M9 14.5l3 3 3-3"></path></svg>All 7 elevators working</div>
+<div class="mono" style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #E0DDD5;padding-top:8px;font-size:12px;color:#5F6672"><span style="white-space:nowrap">511 GTFS-RT · 12 s ago</span><span style="white-space:nowrap">Thu 5:57 PM</span></div>
+</div>
+<p class="cap">A status page, the kind these riders build for their own products. The data source and its age are on the strip, not buried in a footer.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtProvenance</h2>
+<div style="position:relative;padding:6px 0 0;height:150px">
+<div style="display:flex;align-items:baseline;gap:10px">
+<span class="mono" style="font-size:34px;font-weight:700;letter-spacing:-0.03em;border-bottom:2px dotted #9CA1AB;padding-bottom:2px">6:29</span>
+<span style="font-size:14px;color:#474C57">Local 154, leaves San Francisco</span>
+</div>
+<div role="tooltip" style="position:absolute;left:0;top:64px;background:#15171C;color:#F1F2F4;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;max-width:300px;box-shadow:0 8px 24px rgba(21,23,28,.18)">
+<span aria-hidden="true" style="position:absolute;left:22px;top:-6px;width:12px;height:12px;background:#15171C;transform:rotate(45deg)"></span>
+<span class="mono" style="font-weight:700">511 trip update · 8 s ago</span>
+<span style="color:#C9CDD5">Train 154 at San Francisco · predicted, not scheduled · scheduled 6:25</span>
+</div>
+</div>
+<p class="cap">Long-press or hover any live number for its source and age. Riders who build data products trust what they can inspect.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtOfflineBanner</h2>
+<div role="status" style="background:#FFF4E0;border:1px solid #F0D29F;border-radius:12px;padding:10px 12px;display:flex;align-items:flex-start;gap:10px">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;color:#8A5300;margin-top:1px"><path d="M4 20V11a8 8 0 0 1 16 0v9"></path><path d="M8 20v-7a4 4 0 0 1 8 0v7M3 20h18"></path></svg>
+<div style="display:flex;flex-direction:column;gap:2px">
+<p style="font-size:14px;font-weight:800;color:#15171C">In the tunnel, or offline.</p>
+<p style="font-size:13px;line-height:18px;color:#5C3B00">Showing the schedule from 6:01 PM. Prefetched through 6:11.</p>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #EFEDE8;padding-top:12px">
+<p class="mono" style="font-size:12px;font-weight:700;color:#5F6672">CtHeritageLine</p>
+<p style="font-size:15px;font-weight:800">San Francisco · 4th &amp; King</p>
+<p style="font-size:13px;line-height:19px;color:#474C57">Opened 1975, replacing Third and Townsend (1915–1975), where Kerouac wrote about the commuters in 1952.</p>
+</div>
+<p class="cap">The banner knows the San Francisco tunnels and says so; ride mode prefetches before each one. One heritage line per station, no illustration.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtEmptyState</h2>
+<div style="padding:18px 4px 10px;display:flex;flex-direction:column;gap:8px">
+<p class="mono" style="font-size:13px;font-weight:700;color:#5F6672">2:07 AM · Last trains</p>
+<h3 style="font-size:20px;line-height:26px;font-weight:800">No trains for 3 hours.</h3>
+<p style="font-size:15px;line-height:22px;color:#474C57">First one leaves 4:55 AM. Running since 1863, just not at 2 AM.</p>
+<a href="#" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:800;text-decoration:none">Other ways home<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M9 6l6 6-6 6"></path></svg></a>
+</div>
+<p class="cap">The quiet platform: one sentence, the next useful fact, no illustration. The one wry heritage line the whole app is allowed.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtToggle · CtCheckbox</h2>
+<div style="display:flex;flex-direction:column;gap:10px">
+<label style="display:flex;align-items:center;gap:12px;min-height:44px"><input class="switch" type="checkbox" role="switch" checked><span style="display:flex;flex-direction:column;line-height:1.2"><span style="font-size:15px;font-weight:800">Alert me 2 stops before</span><span style="font-size:13px;color:#5F6672">At Hillsdale, around 6:46 PM</span></span></label>
+<label style="display:flex;align-items:center;gap:12px;min-height:44px"><input class="switch" type="checkbox" role="switch"><span style="font-size:15px;font-weight:700;color:#474C57">Share live ETA</span></label>
+<div style="display:flex;flex-wrap:wrap;gap:8px 16px;border-top:1px solid #EFEDE8;padding-top:10px">
+<label style="display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:700"><input type="checkbox" checked style="width:18px;height:18px;margin:0;accent-color:#DD1F29">Step-free stations</label>
+<label style="display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:700"><input type="radio" name="w" checked style="width:18px;height:18px;margin:0;accent-color:#DD1F29">Leave now</label>
+<label style="display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:700;color:#474C57"><input type="radio" name="w" style="width:18px;height:18px;margin:0;accent-color:#DD1F29">Arrive by</label>
+</div>
+</div>
+<p class="cap">A signal lever drawn flat: gray track, Signal red when thrown, one haptic pulse. The on-label is a sentence. A tick, not a bounce.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtSheet · CtDialog</h2>
+<div role="dialog" aria-labelledby="dl" style="background:#FFFFFF;border:1px solid #E3E1DB;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px rgba(21,23,28,.08)">
+<h3 id="dl" style="font-size:17px;line-height:22px;font-weight:800">Remove San Francisco → Palo Alto?</h3>
+<p style="font-size:14px;line-height:20px;color:#474C57">Its reminder goes with it.</p>
+<div style="display:flex;justify-content:flex-end;gap:6px;padding-top:2px">
+<button type="button" style="height:44px;padding:0 14px;border-radius:14px;border:0;background:transparent;font-size:15px;font-weight:700">Keep</button>
+<button type="button" style="height:44px;padding:0 14px;border-radius:14px;border:1.5px solid #15171C;background:#FFFFFF;font-size:15px;font-weight:800;white-space:nowrap">Remove trip</button>
+</div>
+</div>
+<div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center">
+<div aria-hidden="true" style="position:relative;height:196px;border-radius:20px;background:#F3F2EE;overflow:hidden;border:1px solid #E3E1DB">
+<div style="padding:12px 12px 0;display:flex;flex-direction:column;gap:7px;opacity:.6">
+<span style="display:block;height:10px;width:70%;border-radius:5px;background:#D5D2CA"></span>
+<span style="display:block;height:10px;width:50%;border-radius:5px;background:#D5D2CA"></span>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:130px;background:#FFFFFF;border-radius:18px 18px 0 0;box-shadow:0 -8px 40px rgba(21,23,28,.18);padding:8px 12px;display:flex;flex-direction:column;gap:8px">
+<span style="align-self:center;width:36px;height:4px;border-radius:2px;background:#D5D2CA"></span>
+<span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700"><span class="badge b-exp" style="height:18px;font-size:10px;padding:0 5px">EXPRESS</span><span class="mono" style="font-size:20px">526</span></span>
+<span style="display:block;height:8px;width:80%;border-radius:4px;background:#EFEDE8"></span>
+<span style="display:block;height:8px;width:60%;border-radius:4px;background:#EFEDE8"></span>
+</div>
+</div>
+<p style="font-size:13px;line-height:18px;color:#474C57">The sheet has three detents and a grab handle. Its header is the train or the station at board size; the board stays visible behind it, like the platform behind a train.</p>
+</div>
+<p class="cap">Doors, not springs: the sheet rises with the Doors ease. The dialog is the emergency brake, only for the irreversible, and its button names the act.</p>
+</section>
+
+<section class="tile">
+<h2 class="lab">CtDataFooter</h2>
+<div style="background:#15171C;color:#D7DAE0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+<div class="rm" style="color:#4B5160"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<ul style="display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px">
+<li>Running since 1863</li>
+<li>Electric since Sept 21, 2024, on 100% renewable power</li>
+<li>Live data from <a href="#" style="color:#BFD1FF">511 SF Bay GTFS-Realtime</a> · <a href="#" style="color:#BFD1FF">Status page</a> · <a href="#" style="color:#BFD1FF">Open data</a></li>
+</ul>
+<p class="mono" style="font-size:11px;color:#9097A3">Unofficial concept, not affiliated with Caltrain</p>
+</div>
+<p class="cap">The builder's footer: the three facts that define the railroad, and the feeds behind every number on the page.</p>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1296,"height":2072}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

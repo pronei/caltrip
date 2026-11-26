@@ -10,6 +10,8 @@ dist/
 .lighthouseci/
 test-results/
 playwright-report/
+# pnpm qa:browser's screenshots and report (--out keeps them elsewhere)
+qa-output/
 
 # Scratch output from the Playwright MCP browser tool
 .playwright-mcp/

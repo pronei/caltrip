@@ -22,7 +22,7 @@ pnpm build        # tokens → app → design-system files
 pnpm check
 ```
 
-Secrets live in `apps/web/.env` (see `.env.example`); on boxes.dev they come from Project settings → Environment files. Without a 511 key the app runs on fixtures.
+Local settings live in `apps/web/.env` (see `.env.example`). On boxes.dev the project's environment file writes it on every box, with a 511 key kept for devboxes and `PMTILES_URL`; production's 511 keys are the Fly.io secret and the Actions secret. Only the data scripts read the key (`pnpm --filter @caltrip/data gtfs` and the `tools/map` builders); the app never does.
 
 ## Deploy
 

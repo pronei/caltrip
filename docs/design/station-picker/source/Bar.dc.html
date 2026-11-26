@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker, the bar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<form class="sp-bar {{barCls}}" action="{{action}}" method="get" data-theme="{{theme}}" onSubmit="{{onSubmit}}" style="font-family: var(--ct-font-sans); color: var(--ct-ink)">
+<label class="ct-text-label sp-lab sp-lab-from" id="{{fl}}" for="{{fc}}">From</label>
+<label class="ct-text-label sp-lab sp-lab-to" id="{{tl}}" for="{{tc}}">To</label>
+
+<sc-if value="{{nojs}}" hint-placeholder-val="{{false}}">
+<select class="sp-native sp-c-from" id="{{fc}}" name="from" value="{{from}}" onChange="{{nativeFrom}}">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="31"><option value="{{o.id}}">{{o.name}}</option></sc-for>
+</select>
+<select class="sp-native sp-c-to" id="{{tc}}" name="to" value="{{to}}" onChange="{{nativeTo}}">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="31"><option value="{{o.id}}">{{o.name}}</option></sc-for>
+</select>
+</sc-if>
+
+<sc-if value="{{js}}" hint-placeholder-val="{{true}}">
+<div class="sp-anchor sp-c-from">
+<button type="button" id="{{fc}}" class="sp-pick {{fromCls}}" aria-haspopup="dialog" aria-expanded="{{fromOpen}}" aria-labelledby="{{fl}} {{fv}}" onClick="{{openFrom}}" onKeyDown="{{keyFrom}}">
+<span class="sp-val" id="{{fv}}">{{fromName}}</span>
+<span class="sp-chev"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{n16}}"></x-import></span>
+</button>
+<sc-if value="{{popFrom}}" hint-placeholder-val="{{false}}">
+<div class="sp-pop is-start" role="dialog" aria-labelledby="{{fl}}">
+<dc-import name="List" field="from" from="{{from}}" to="{{to}}" saved="{{saved}}" near="{{near}}" query="{{query}}" active="{{listActive}}" mode="popover" on-choose="{{choose}}" on-close="{{close}}" hint-size="382px,480px"></dc-import>
+</div>
+</sc-if>
+</div>
+<button type="button" class="sp-swap sp-c-swap" aria-label="Swap From and To" onClick="{{swap}}"><span class="sp-swap-ico"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{n20}}"></x-import></span></button>
+<div class="sp-anchor sp-c-to">
+<button type="button" id="{{tc}}" class="sp-pick {{toCls}}" aria-haspopup="dialog" aria-expanded="{{toOpen}}" aria-labelledby="{{tl}} {{tv}}" onClick="{{openTo}}" onKeyDown="{{keyTo}}">
+<span class="sp-val" id="{{tv}}">{{toName}}</span>
+<span class="sp-chev"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{n16}}"></x-import></span>
+</button>
+<sc-if value="{{popTo}}" hint-placeholder-val="{{false}}">
+<div class="sp-pop is-end" role="dialog" aria-labelledby="{{tl}}">
+<dc-import name="List" field="to" from="{{from}}" to="{{to}}" saved="{{saved}}" near="{{near}}" query="{{query}}" active="{{listActive}}" mode="popover" on-choose="{{choose}}" on-close="{{close}}" hint-size="382px,480px"></dc-import>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{showWhen}}" hint-placeholder-val="{{true}}">
+<p class="sp-when"><x-import component-from-global-scope="Caltrain.Icon" name="clock" size="{{n16}}"></x-import>{{whenLabel}} · <span class="sp-mono">{{when}}</span></p>
+</sc-if>
+<sc-if value="{{hasSubmit}}" hint-placeholder-val="{{false}}">
+<div class="sp-submit"><x-import component-from-global-scope="Caltrain.Button" type="submit" variant="{{submitVariant}}" size="{{submitSize}}">{{submit}}</x-import></div>
+</sc-if>
+<p class="ct-sr" aria-live="polite">{{said}}</p>
+</form>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"from":{"editor":"text","default":"san-francisco","section":"State"},"to":{"editor":"text","default":"palo-alto","section":"State"},"open":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"focus":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"nojs":{"editor":"boolean","default":false,"section":"State"},"layout":{"editor":"enum","options":["sheet","popover"],"default":"sheet","section":"Layout"},"card":{"editor":"boolean","default":true,"section":"Layout"},"showWhen":{"editor":"boolean","default":true,"section":"Layout"},"theme":{"editor":"enum","options":["","light","dark"],"default":"","section":"Layout"},"when":{"editor":null},"whenLabel":{"editor":null},"submit":{"editor":null},"submitVariant":{"editor":null},"action":{"editor":null},"saved":{"editor":null},"near":{"editor":null},"query":{"editor":null},"listActive":{"editor":null},"onOpen":{"editor":null},"onChange":{"editor":null},"$preview":{"width":390,"height":160}}'>
+// Station names in line order, from the 511 GTFS feed (20261113).
+const OPTS = [
+  ['san-francisco', 'San Francisco'], ['22nd-street', '22nd Street'], ['bayshore', 'Bayshore'], ['south-san-francisco', 'South San Francisco'],
+  ['san-bruno', 'San Bruno'], ['millbrae', 'Millbrae'], ['broadway', 'Broadway'], ['burlingame', 'Burlingame'], ['san-mateo', 'San Mateo'],
+  ['hayward-park', 'Hayward Park'], ['hillsdale', 'Hillsdale'], ['belmont', 'Belmont'], ['san-carlos', 'San Carlos'], ['redwood-city', 'Redwood City'],
+  ['menlo-park', 'Menlo Park'], ['palo-alto', 'Palo Alto'], ['stanford', 'Stanford'], ['california-avenue', 'California Avenue'],
+  ['san-antonio', 'San Antonio'], ['mountain-view', 'Mountain View'], ['sunnyvale', 'Sunnyvale'], ['lawrence', 'Lawrence'],
+  ['santa-clara', 'Santa Clara'], ['college-park', 'College Park'], ['san-jose-diridon', 'San Jose Diridon'], ['tamien', 'Tamien'],
+  ['capitol', 'Capitol'], ['blossom-hill', 'Blossom Hill'], ['morgan-hill', 'Morgan Hill'], ['san-martin', 'San Martin'], ['gilroy', 'Gilroy']
+].map(([id, name]) => ({ id, name }));
+const NAME = {};
+OPTS.forEach((o) => { NAME[o.id] = o.name; });
+
+class Component extends DCLogic {
+  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', open: this.props.open || '', seed: '', said: '' };
+  uid = 'sb' + Math.random().toString(36).slice(2, 7);
+
+  componentDidUpdate(prev) {
+    const p = this.props;
+    if (prev.from !== p.from || prev.to !== p.to || prev.open !== p.open) {
+      this.setState({ from: p.from || this.state.from, to: p.to || this.state.to, open: p.open || '' });
+    }
+  }
+
+  setOpen(f, seed) {
+    const open = f && this.state.open === f && !seed ? '' : f;
+    this.setState({ open, seed: seed || '' });
+    if (this.props.onOpen) this.props.onOpen(open);
+  }
+
+  // Choosing the other field's station swaps the two, so origin and destination never match.
+  choose(id) {
+    let { from, to, open } = this.state;
+    if (open === 'from') { if (id === to) { to = from; } from = id; }
+    else if (open === 'to') { if (id === from) { from = to; } to = id; }
+    const swapped = from === this.state.to && to === this.state.from;
+    const said = swapped ? 'From is ' + NAME[from] + '. To is ' + NAME[to] + '.' : open === 'from' ? 'From is ' + NAME[from] + '.' : 'To is ' + NAME[to] + '.';
+    this.setState({ from, to, open: '', seed: '', said });
+    if (this.props.onChange) this.props.onChange({ from, to });
+    if (this.props.onOpen) this.props.onOpen('');
+  }
+
+  swap() {
+    const from = this.state.to, to = this.state.from;
+    this.setState({ from, to, said: 'From is ' + NAME[from] + '. To is ' + NAME[to] + '.' });
+    if (this.props.onChange) this.props.onChange({ from, to });
+  }
+
+  keyOn(f, e) {
+    const k = e.key;
+    if (k === 'ArrowDown') { e.preventDefault(); this.setOpen(f); }
+    else if (k.length === 1 && k !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && this.props.layout === 'popover') { e.preventDefault(); this.setOpen(f, k); }
+  }
+
+  renderVals() {
+    const p = this.props, s = this.state, uid = this.uid;
+    const pop = p.layout === 'popover';
+    const submit = p.nojs ? 'Show trains' : (p.submit || '');
+    return {
+      theme: p.theme ?? '',
+      action: p.action || '/plan',
+      barCls: p.card === false ? '' : 'is-card',
+      fl: uid + '-fl', tl: uid + '-tl', fc: uid + '-fc', tc: uid + '-tc', fv: uid + '-fv', tv: uid + '-tv',
+      from: s.from, to: s.to, fromName: NAME[s.from] || '', toName: NAME[s.to] || '',
+      fromOpen: s.open === 'from', toOpen: s.open === 'to',
+      fromCls: p.focus === 'from' ? 'is-focus' : '', toCls: p.focus === 'to' ? 'is-focus' : '',
+      nojs: !!p.nojs, js: !p.nojs,
+      popFrom: pop && s.open === 'from', popTo: pop && s.open === 'to',
+      showWhen: p.showWhen !== false && !p.nojs,
+      when: p.when || '5:57 PM', whenLabel: p.whenLabel || 'Leaving now',
+      hasSubmit: !!submit, submit, submitVariant: p.submitVariant || 'secondary', submitSize: p.nojs ? 'sm' : 'md',
+      opts: OPTS,
+      saved: p.saved ?? 'san-francisco|palo-alto', near: p.near || 'idle', query: s.seed || p.query || '', listActive: p.listActive || '',
+      said: s.said,
+      onSubmit: (e) => { if (!p.nojs && !p.submit) e.preventDefault(); },
+      nativeFrom: (e) => this.setState({ from: e.target.value }),
+      nativeTo: (e) => this.setState({ to: e.target.value }),
+      openFrom: () => this.setOpen('from'), openTo: () => this.setOpen('to'),
+      keyFrom: (e) => this.keyOn('from', e), keyTo: (e) => this.keyOn('to', e),
+      choose: (id) => this.choose(id),
+      close: () => this.setOpen(''),
+      swap: () => this.swap(),
+      n16: 16, n20: 20
+    };
+  }
+}
+</script>
+</body>
+</html>

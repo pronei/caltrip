@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker, the open list</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-panel sp-mode-{{mode}}" data-theme="{{theme}}" style="font-family: var(--ct-font-sans); color: var(--ct-ink)">
+
+<sc-if value="{{showFilter}}" hint-placeholder-val="{{true}}">
+<div class="sp-filter">
+<div class="sp-field">
+<label class="ct-sr" for="{{qid}}">Find a station</label>
+<span class="sp-input-icon"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{n20}}"></x-import></span>
+<input id="{{qid}}" class="sp-input" type="text" role="combobox" aria-expanded="true" aria-controls="{{lbid}}" aria-autocomplete="list" aria-activedescendant="{{activeDomId}}" autocomplete="off" spellcheck="false" placeholder="Station name" value="{{q}}" onChange="{{onQuery}}" onKeyDown="{{onKey}}">
+<sc-if value="{{hasQuery}}" hint-placeholder-val="{{false}}">
+<button type="button" class="sp-clear" aria-label="Clear" onClick="{{clear}}"><x-import component-from-global-scope="Caltrain.Icon" name="close" size="{{n20}}"></x-import></button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showNear}}" hint-placeholder-val="{{true}}">
+<div class="sp-near">
+<p class="sp-ghead ct-text-label" style="margin: 0">Near you</p>
+<sc-if value="{{nearIdle}}" hint-placeholder-val="{{true}}">
+<button type="button" class="sp-locate" onClick="{{locate}}"><span class="sp-ico36"><x-import component-from-global-scope="Caltrain.Icon" name="pin" size="{{n20}}"></x-import></span>Use my location</button>
+</sc-if>
+<sc-if value="{{nearAsking}}" hint-placeholder-val="{{false}}">
+<button type="button" class="sp-locate" disabled="{{yes}}"><span class="sp-ico36"><x-import component-from-global-scope="Caltrain.Icon" name="pin" size="{{n20}}"></x-import></span><span role="status">Waiting for your location…</span></button>
+</sc-if>
+<sc-if value="{{nearRefused}}" hint-placeholder-val="{{false}}">
+<p class="sp-refused" role="status">Location is off for this site, so there's nothing near you to show. <a href="/stations">Find a station by place</a></p>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{showList}}" hint-placeholder-val="{{true}}">
+<ul class="sp-list" role="listbox" id="{{lbid}}" aria-label="Stations" tabIndex="{{lbTab}}" aria-activedescendant="{{lbActive}}" onKeyDown="{{onKey}}">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<li role="presentation" class="sp-group">
+<ul role="group" class="sp-glist" aria-labelledby="{{g.hid}}">
+<sc-if value="{{g.short}}" hint-placeholder-val="{{false}}">
+<li role="presentation" class="sp-ghead ct-text-label" id="{{g.hid}}">{{g.label}}</li>
+</sc-if>
+<sc-if value="{{g.zone}}" hint-placeholder-val="{{true}}">
+<li role="presentation" class="sp-zone" id="{{g.hid}}"><span class="sp-rail" aria-hidden="true"><span class="sp-seg {{g.segCls}}"></span></span><span class="ct-text-label">Zone</span><span class="sp-zone-n">{{g.n}}</span></li>
+</sc-if>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="5">
+<sc-if value="{{r.note}}" hint-placeholder-val="{{false}}">
+<li role="presentation" class="sp-note"><span class="sp-rail" aria-hidden="true"><span class="sp-seg {{r.tCls}}"></span></span><span class="sp-note-text">{{r.note}}</span></li>
+</sc-if>
+<li role="option" id="{{r.domId}}" class="sp-row {{r.cls}}" aria-selected="{{r.sel}}" aria-disabled="{{r.off}}" onClick="{{r.pick}}">
+<span class="sp-rail" aria-hidden="true"><span class="sp-t {{r.tCls}}"></span><span class="sp-b {{r.bCls}}"></span><span class="sp-mark {{r.mCls}}"></span></span>
+<span class="sp-text">
+<span class="sp-name">{{r.pre}}<span class="sp-hit">{{r.hit}}</span>{{r.post}}</span>
+<sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><span class="sp-sub">{{r.subA}}<span class="sp-mono">{{r.subN}}</span>{{r.subB}}</span></sc-if>
+</span>
+<span class="sp-meta">
+<sc-if value="{{r.express}}" hint-placeholder-val="{{false}}"><span class="sp-word">Express</span></sc-if>
+<sc-if value="{{r.change}}" hint-placeholder-val="{{false}}"><span class="sp-word">1 change<span class="ct-sr"> at San Jose Diridon</span></span></sc-if>
+<sc-if value="{{r.dist}}" hint-placeholder-val="{{false}}"><span class="sp-mono sp-dist">{{r.dist}}</span></sc-if>
+<sc-if value="{{r.other}}" hint-placeholder-val="{{false}}"><span class="sp-ico-swap"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{n16}}"></x-import></span></sc-if>
+<sc-if value="{{r.sel}}" hint-placeholder-val="{{false}}"><span class="sp-check"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{n20}}"></x-import></span></sc-if>
+</span>
+</li>
+</sc-for>
+</ul>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+
+<sc-if value="{{showEmpty}}" hint-placeholder-val="{{false}}">
+<div class="sp-empty">
+<p class="sp-empty-title">No station called “{{qTrim}}”</p>
+<p class="sp-empty-body">Stations can find the station nearest a place, a ZIP code or an airport.</p>
+<a class="sp-empty-link" href="{{placeHref}}">Search places for “{{qTrim}}”<x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{n16}}"></x-import></a>
+</div>
+</sc-if>
+
+<p class="ct-sr" aria-live="polite">{{countText}}</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"field":{"editor":"enum","options":["to","from"],"default":"to","section":"State"},"from":{"editor":"text","default":"san-francisco","section":"State"},"to":{"editor":"text","default":"palo-alto","section":"State"},"query":{"editor":"text","default":"","section":"State"},"near":{"editor":"enum","options":["idle","asking","found","refused"],"default":"idle","section":"State"},"saved":{"editor":"text","default":"san-francisco|palo-alto","section":"State"},"mode":{"editor":"enum","options":["sheet","popover","inline"],"default":"sheet","section":"Layout"},"parts":{"editor":"text","default":"filter near saved list","section":"Layout"},"theme":{"editor":"enum","options":["","light","dark"],"default":"","section":"Layout"},"active":{"editor":null},"hover":{"editor":null},"ids":{"editor":null},"stubs":{"editor":null},"onChoose":{"editor":null},"onClose":{"editor":null},"$preview":{"width":390,"height":760}}'>
+// The 31 stations in line order, from the 511 GTFS feed (20261113): id, name, short name, fare zone, Express stop.
+const ST = [
+  ['san-francisco', 'San Francisco', 'SF', 1, 1],
+  ['22nd-street', '22nd Street', '22nd St', 1, 1],
+  ['bayshore', 'Bayshore', '', 1, 0],
+  ['south-san-francisco', 'South San Francisco', 'S. SF', 1, 1],
+  ['san-bruno', 'San Bruno', '', 1, 0],
+  ['millbrae', 'Millbrae', '', 2, 1],
+  ['broadway', 'Broadway', '', 2, 0],
+  ['burlingame', 'Burlingame', '', 2, 0],
+  ['san-mateo', 'San Mateo', '', 2, 1],
+  ['hayward-park', 'Hayward Park', '', 2, 0],
+  ['hillsdale', 'Hillsdale', '', 2, 1],
+  ['belmont', 'Belmont', '', 2, 0],
+  ['san-carlos', 'San Carlos', '', 2, 0],
+  ['redwood-city', 'Redwood City', '', 2, 1],
+  ['menlo-park', 'Menlo Park', '', 3, 0],
+  ['palo-alto', 'Palo Alto', '', 3, 1],
+  ['stanford', 'Stanford', '', 3, 0],
+  ['california-avenue', 'California Avenue', 'California Ave', 3, 0],
+  ['san-antonio', 'San Antonio', '', 3, 0],
+  ['mountain-view', 'Mountain View', 'Mtn View', 3, 1],
+  ['sunnyvale', 'Sunnyvale', '', 3, 1],
+  ['lawrence', 'Lawrence', '', 4, 0],
+  ['santa-clara', 'Santa Clara', '', 4, 0],
+  ['college-park', 'College Park', '', 4, 0],
+  ['san-jose-diridon', 'San Jose Diridon', 'SJ Diridon', 4, 1],
+  ['tamien', 'Tamien', '', 4, 0],
+  ['capitol', 'Capitol', '', 5, 0],
+  ['blossom-hill', 'Blossom Hill', '', 5, 0],
+  ['morgan-hill', 'Morgan Hill', '', 6, 0],
+  ['san-martin', 'San Martin', '', 6, 0],
+  ['gilroy', 'Gilroy', '', 6, 0]
+];
+const IDX = {};
+ST.forEach((s, i) => { IDX[s[0]] = i; });
+// South County trains run only as far as Tamien and San Jose Diridon in the published timetable.
+const SOUTH = ['capitol', 'blossom-hill', 'morgan-hill', 'san-martin', 'gilroy'];
+const MEETS_SOUTH = ['san-jose-diridon', 'tamien'];
+// Illustrative: the nearest stations to a point by Mountain View station, in straight-line miles.
+const NEAR = [['mountain-view', '0.1 mi'], ['san-antonio', '1.8 mi']];
+const fold = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const nameOf = (id) => (IDX[id] === undefined ? '' : ST[IDX[id]][1]);
+const needsChange = (a, b) => {
+  if (!a || !b) return false;
+  const sa = SOUTH.includes(a), sb = SOUTH.includes(b);
+  if (sa === sb) return false;
+  return !MEETS_SOUTH.includes(sa ? b : a);
+};
+
+class Component extends DCLogic {
+  state = { q: this.props.query ?? '', near: this.props.near ?? 'idle', active: '', pick: '' };
+  uid = 'sp' + Math.random().toString(36).slice(2, 7);
+
+  componentDidUpdate(prev) {
+    if (prev.query !== this.props.query) this.setState({ q: this.props.query ?? '' });
+    if (prev.near !== this.props.near) this.setState({ near: this.props.near ?? 'idle' });
+  }
+
+  choose(id) {
+    if (id === 'stanford') return;
+    this.setState({ pick: id, active: '' });
+    if (this.props.onChoose) this.props.onChoose(id);
+  }
+
+  locate() {
+    this.setState({ near: 'asking' });
+    setTimeout(() => this.setState({ near: 'found' }), 1400);
+  }
+
+  key(e) {
+    const keys = this.flat || [];
+    if (!keys.length) return;
+    const cur = this.state.active || this.props.active || this.selKey || '';
+    let i = keys.indexOf(cur);
+    const k = e.key;
+    if (k === 'ArrowDown') i = Math.min(keys.length - 1, i + 1);
+    else if (k === 'ArrowUp') i = Math.max(0, i - 1);
+    else if (k === 'Home') i = 0;
+    else if (k === 'End') i = keys.length - 1;
+    else if (k === 'PageDown' || k === 'PageUp') {
+      const z = (key) => { const id = key.split(':')[1]; return key.startsWith('line:') ? ST[IDX[id]][3] : 0; };
+      const here = i < 0 ? 0 : z(keys[i]);
+      if (k === 'PageDown') { const j = keys.findIndex((x, n) => n > i && z(x) > here); i = j < 0 ? keys.length - 1 : j; }
+      else { const prev = keys.filter((x, n) => n < i && z(x) < here && z(x) > 0); const target = prev.length ? z(prev[prev.length - 1]) : 1; i = Math.max(0, keys.findIndex((x) => z(x) === target)); }
+    }
+    else if (k === 'Enter') { e.preventDefault(); if (cur) this.choose(cur.split(':')[1]); return; }
+    else if (k === 'Escape') { e.preventDefault(); if (this.props.onClose) this.props.onClose(); return; }
+    else return;
+    e.preventDefault();
+    this.setState({ active: keys[Math.max(0, i)] });
+  }
+
+  renderVals() {
+    const p = this.props;
+    const uid = this.uid;
+    const field = p.field === 'from' ? 'from' : 'to';
+    const from = p.from || 'san-francisco', to = p.to || 'palo-alto';
+    const sel = this.state.pick || (field === 'from' ? from : to);
+    const other = field === 'from' ? to : from;
+    const parts = String(p.parts || 'filter near saved list').split(/\s+/);
+    const has = (x) => parts.includes(x);
+    const raw = this.state.q || '';
+    const q = fold(raw);
+    const only = Array.isArray(p.ids) && p.ids.length ? p.ids : null;
+    const solidStubs = p.stubs === 'solid';
+    const a = IDX[sel], b = IDX[other];
+    const trip = a !== undefined && b !== undefined && a !== b;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const matches = (s) => !q || (' ' + fold(s[1])).includes(' ' + q) || (!!s[2] && (' ' + fold(s[2])).includes(' ' + q));
+    const vis = [];
+    ST.forEach((s, i) => { if ((!only || only.includes(s[0])) && matches(s)) vis.push(i); });
+    const active = this.state.active || p.active || '';
+    const hover = p.hover || '';
+    const flat = [];
+    const domOf = {};
+
+    const segOf = (i) => {
+      const pos = vis.indexOf(i);
+      const prev = pos > 0 ? vis[pos - 1] : -1, next = pos < vis.length - 1 ? vis[pos + 1] : -1;
+      let t, bt;
+      if (i === 0) t = 'sp-none'; else if (prev === i - 1 || (prev === -1 && solidStubs)) t = 'sp-solid'; else t = 'sp-dot';
+      if (i === ST.length - 1) bt = 'sp-none'; else if (next === i + 1 || (next === -1 && solidStubs)) bt = 'sp-solid'; else bt = 'sp-dot';
+      if (trip && t !== 'sp-none' && i > lo && i <= hi) t += ' sp-trip';
+      if (trip && bt !== 'sp-none' && i >= lo && i < hi) bt += ' sp-trip';
+      return { t, b: bt };
+    };
+
+    const makeRow = (i, gkey, seg) => {
+      const s = ST[i], id = s[0];
+      const isSel = id === sel, isOther = id === other, off = id === 'stanford';
+      const key = gkey + ':' + id;
+      const domId = uid + '-' + gkey + '-' + id;
+      flat.push(key);
+      domOf[key] = domId;
+      let pre = s[1], hit = '', post = '';
+      const qq = raw.trim().toLowerCase();
+      if (qq) {
+        const ln = s[1].toLowerCase();
+        let at = ln.indexOf(qq);
+        while (at > 0 && ln[at - 1] !== ' ') at = ln.indexOf(qq, at + 1);
+        if (at > -1) { pre = s[1].slice(0, at); hit = s[1].slice(at, at + qq.length); post = s[1].slice(at + qq.length); }
+      }
+      let subA = '', subN = '', subB = '';
+      if (isOther) subA = 'Your ' + (field === 'from' ? 'To' : 'From') + ' station. Choosing it swaps the two.';
+      else if (off) { subA = 'No regular service. Palo Alto is '; subN = '0.5 mi'; subB = ' away.'; }
+      const mCls = isSel ? 'sp-m-sel' : isOther ? 'sp-m-end' : off ? 'sp-m-off' : s[4] ? 'sp-m-x' : '';
+      const cls = [isSel && 'is-sel', isOther && 'is-other', off && 'is-off', hover === id && 'is-hover', active === key && 'is-active'].filter(Boolean).join(' ');
+      return {
+        id, key, domId, pre, hit, post, sel: isSel, other: isOther, off,
+        express: !!s[4], change: !off && !isOther && needsChange(id, other), dist: '',
+        hasSub: !!subA, subA, subN, subB, mCls, cls, note: '',
+        tCls: seg ? seg.t : 'sp-none', bCls: seg ? seg.b : 'sp-none',
+        pick: () => this.choose(id)
+      };
+    };
+
+    const groups = [];
+    if (has('saved') && !q && p.saved) {
+      const pair = String(p.saved).split('|');
+      const same = (pair[0] === sel && pair[1] === other) || (pair[0] === other && pair[1] === sel);
+      if (!same) {
+        const rows = pair.filter((id) => IDX[id] !== undefined && id !== sel).map((id) => makeRow(IDX[id], 'saved', null));
+        if (rows.length) groups.push({ short: true, zone: false, label: 'Saved trip', hid: uid + '-gh-saved', rows, segCls: '', n: '' });
+      }
+    }
+    const near = this.state.near;
+    if (has('near') && !q && near === 'found') {
+      const rows = NEAR.map(([id, d]) => { const r = makeRow(IDX[id], 'near', null); r.dist = d; return r; });
+      groups.push({ short: true, zone: false, label: 'Near you', hid: uid + '-gh-near', rows, segCls: '', n: '' });
+    }
+    if (has('list')) {
+      let noted = false;
+      [1, 2, 3, 4, 5, 6].forEach((z) => {
+        const idxs = vis.filter((i) => ST[i][3] === z);
+        if (!idxs.length) return;
+        const rows = idxs.map((i) => makeRow(i, 'line', segOf(i)));
+        rows.forEach((r) => {
+          if (r.change && !noted) {
+            noted = true;
+            r.note = field === 'to' ? 'From ' + nameOf(other) + ', these need a change at San Jose Diridon.' : 'To ' + nameOf(other) + ', these need a change at San Jose Diridon.';
+          }
+        });
+        groups.push({ short: false, zone: true, label: '', n: String(z), hid: uid + '-gh-z' + z, segCls: segOf(idxs[0]).t, rows });
+      });
+    }
+    this.flat = flat;
+    const selKey = flat.find((k) => k.endsWith(':' + sel) && k.startsWith('line:')) || '';
+    this.selKey = selKey;
+    const activeDomId = domOf[active] || '';
+    const n = vis.length;
+    const qTrim = raw.trim();
+
+    return {
+      theme: p.theme ?? '',
+      mode: p.mode || 'sheet',
+      qid: uid + '-q', lbid: uid + '-lb',
+      q: raw, qTrim, hasQuery: !!raw,
+      showFilter: has('filter'),
+      showNear: has('near') && !q && near !== 'found',
+      nearIdle: near === 'idle', nearAsking: near === 'asking', nearRefused: near === 'refused',
+      showList: has('list') ? n > 0 || groups.length > 0 : groups.length > 0,
+      showEmpty: has('list') && !!q && n === 0,
+      groups,
+      activeDomId,
+      lbActive: has('filter') ? '' : activeDomId,
+      lbTab: (p.mode || 'sheet') === 'sheet' && has('list') ? 0 : -1,
+      placeHref: '/stations?q=' + encodeURIComponent(qTrim),
+      countText: q ? (n ? n + (n === 1 ? ' station' : ' stations') : 'No station matches') : (near === 'found' ? '2 stations near you' : ''),
+      onQuery: (e) => this.setState({ q: e.target.value, active: '' }),
+      clear: () => this.setState({ q: '', active: '' }),
+      onKey: (e) => this.key(e),
+      locate: () => this.locate(),
+      n16: 16, n20: 20, yes: true
+    };
+  }
+}
+</script>
+</body>
+</html>

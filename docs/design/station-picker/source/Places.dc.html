@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker in its three places</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="{{theme}}" style="width: 1360px; min-height: 1600px; display: flex; flex-direction: column; gap: 40px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 1000px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">StationPicker · in context</p>
+<h1 class="ct-text-title">The three places it lives</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">One bar, one rule: choosing the other field's station swaps the two. What changes from place to place is the action under it.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">1 · Plan and Timetable</h2>
+<div style="display: grid; grid-template-columns: 880px 358px; gap: 40px; align-items: start">
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Plan, from 960px</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" layout="popover" hint-size="880px,111px"></dc-import>
+<p class="sp-spec-note">Changes apply at once; there is no submit with script. The popover opens 8px under the field.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Timetable, phone</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" show-when="{{no}}" action="/timetable" hint-size="358px,90px"></dc-import>
+<p class="sp-spec-note">The same bar without the time line. Without script it GETs /timetable.</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">2 · Now</h2>
+<div style="display: grid; grid-template-columns: 400px 358px; gap: 80px; align-items: start">
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Desktop · the Plan a trip card</p>
+<section class="sp-card" style="display: flex; flex-direction: column; gap: 12px" aria-labelledby="pl-desk">
+<h3 id="pl-desk" class="ct-text-heading" style="margin: 0">Plan a trip</h3>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" layout="popover" card="{{no}}" show-when="{{no}}" submit="Show trains" hint-size="368px,110px"></dc-import>
+</section>
+<p class="sp-spec-note">A launcher, not a live bar: the pickers fill the form and Show trains GETs /plan. It gains the swap button the other bars have.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Phone · saving the trip you ride most</p>
+<section class="sp-card" style="display: flex; flex-direction: column; gap: 12px; padding: 24px 16px" aria-labelledby="pl-save">
+<div style="opacity: 0.4"><x-import component-from-global-scope="Caltrain.RouteMark"></x-import></div>
+<h3 id="pl-save" class="ct-text-heading" style="margin: 0">Save the trip you ride most</h3>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">Pick two stations. Caltrip keeps them on this device, no account.</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" card="{{no}}" show-when="{{no}}" submit="Save this trip" submit-variant="primary" saved="" hint-size="326px,110px"></dc-import>
+</section>
+<p class="sp-spec-note">Today this is the EmptyState on Now, not a dialog. The pickers open as sheets like everywhere else on a phone.</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">3 · Inside a dialog: it expands in place</h2>
+<p class="ct-text-body" style="max-width: 880px; color: var(--ct-ink-2)">If editing the saved trip moves into a dialog, a phone doesn't stack a sheet on a dialog. The dialog's body becomes the list, with Back: one modal layer, one focus trap. Escape or Back returns to the form with focus on the field; a second Escape closes the dialog. On desktop it is the same popover, in the dialog's top layer. Tap a field in the left dialog to try it.</p>
+<div class="sp-backdrop" style="grid-template-columns: 358px 358px; gap: 40px; justify-content: center; align-items: start; padding: 32px">
+<sc-for list="{{dialogs}}" as="d" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p class="ct-text-label" style="margin: 0; color: var(--ct-ink)">{{d.caption}}</p>
+<section class="sp-dialog" role="dialog" aria-modal="true" aria-labelledby="{{d.hid}}">
+<sc-if value="{{d.isForm}}" hint-placeholder-val="{{true}}">
+<h2 id="{{d.hid}}" class="ct-text-title">Edit saved trip</h2>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">Caltrip keeps it on this device, no account.</p>
+<dc-import name="Bar" from="{{d.from}}" to="{{d.to}}" card="{{no}}" show-when="{{no}}" saved="" on-open="{{d.onOpen}}" hint-size="310px,70px"></dc-import>
+<div class="sp-dialog-actions">
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary">Cancel</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="primary">Save trip</x-import>
+</div>
+</sc-if>
+<sc-if value="{{d.isList}}" hint-placeholder-val="{{false}}">
+<div class="sp-dialog-top">
+<button type="button" class="sp-back" onClick="{{d.back}}"><x-import component-from-global-scope="Caltrain.Icon" name="back" size="{{n20}}"></x-import>Back</button>
+</div>
+<h2 id="{{d.hid}}" class="ct-text-title">{{d.title}}</h2>
+<div class="sp-scroll">
+<dc-import name="List" field="{{d.field}}" from="{{d.from}}" to="{{d.to}}" saved="" mode="inline" on-choose="{{d.choose}}" on-close="{{d.back}}" hint-size="310px,420px"></dc-import>
+</div>
+</sc-if>
+</section>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1360,"height":1600}}'>
+class Component extends DCLogic {
+  state = {
+    d: [
+      { step: 'form', field: 'from', from: 'san-francisco', to: 'palo-alto' },
+      { step: 'list', field: 'from', from: 'san-francisco', to: 'palo-alto' }
+    ]
+  };
+
+  set(i, patch) {
+    const d = this.state.d.slice();
+    d[i] = { ...d[i], ...patch };
+    this.setState({ d });
+  }
+
+  // Choosing the other field's station swaps the two.
+  choose(i, id) {
+    let { field, from, to } = this.state.d[i];
+    if (field === 'from') { if (id === to) { to = from; } from = id; }
+    else { if (id === from) { from = to; } to = id; }
+    this.set(i, { from, to, step: i === 0 ? 'form' : 'list' });
+  }
+
+  renderVals() {
+    const theme = this.props.theme === 'dark' ? 'dark' : 'light';
+    const dialogs = this.state.d.map((x, i) => ({
+      ...x,
+      hid: 'pl-dlg-' + i,
+      caption: i === 0 ? 'The form (try it)' : 'Expanded in place: From',
+      isForm: x.step === 'form', isList: x.step === 'list',
+      title: x.field === 'from' ? 'From' : 'To',
+      onOpen: (f) => { if (f) this.set(i, { step: 'list', field: f }); },
+      back: () => { if (i === 0) this.set(i, { step: 'form' }); },
+      choose: (id) => this.choose(i, id)
+    }));
+    return { theme, dialogs, no: false, n20: 20 };
+  }
+}
+</script>
+</body>
+</html>

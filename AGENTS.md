@@ -10,11 +10,14 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Install: `pnpm install --frozen-lockfile` (this is the devbox startup step; it finishes in under a minute).
 - App entrypoint (long-running, not a startup step): `pnpm dev` → http://localhost:4321 (Astro, `--host`). Run it in the background; don't block your session waiting for it to exit.
 - Verify: `pnpm build` (tokens → app → design-system files) and `pnpm check`. Run both before you say a change is done, and quote any failures as they appear in the output.
-- The devbox needs no secrets. Without `TRANSIT_511_API_KEY` the app runs on fixtures and the live service replays recorded data; without `PMTILES_URL` the map uses the dev tiles. Build and verify that way.
-- Credentials live in GitHub (Actions secrets and variables), Cloudflare and Fly.io, never on the box or in the repo. Anything that needs one (Pages deploy, R2 tile upload, Fly.io deploy, GTFS refresh) runs as a GitHub Actions workflow. Use the secret and variable names given in your issue; don't invent new ones, and never print a value.
+- One secret is on the devbox. boxes.dev writes `apps/web/.env` with a 511 key kept for devboxes (`TRANSIT_511_API_KEY`; production never uses it) and `PMTILES_URL`, and loads neither into the shell. Only the data scripts read the key (`pnpm --filter @caltrip/data gtfs` and the `tools/map` builders), one or two requests a run, and every devbox shares its 60 an hour: don't loop them, don't export the key or start `pnpm live:dev` or `services/live/scripts/record.sh` with it, and never print it. The app never reads it, and the live service replays recorded data.
+- With `PMTILES_URL` (every devbox build has it) the map reads the production tiles on R2, whose CORS allows `http://localhost:4321` and the Pages origins; `pnpm qa:browser` fetches them itself for its own port. Without it the map uses the committed dev tiles.
+- Every other credential lives in GitHub (Actions secrets and variables), Cloudflare and Fly.io, never on the box or in the repo. Anything that needs one (Pages deploy, R2 tile upload, Fly.io deploy, GTFS refresh) runs as a GitHub Actions workflow. Use the secret and variable names given in your issue; don't invent new ones, and never print a value.
 - Live service: `pnpm live:dev` (Go, :8787, replay mode) and `pnpm live:test`. Both need Go on the PATH; if it is missing, see `services/live/README.md`.
 - Never commit `dist/`, `.astro/` or `node_modules/`.
-- Accessibility checks use `@axe-core/playwright` (free); no Deque account is needed.
+- Browser checks: `pnpm build && pnpm qa:browser`. It serves `dist/` on a free port of its own and runs each main route at 390×844 and 1440×900, light and dark, with `@axe-core/playwright` (WCAG 2.2 A/AA; free, no Deque account), a check that Archivo loaded, and full-page screenshots. Options: `--routes /plan/,/map/`, `--out docs/handoff/<package>` to keep the screenshots, `--at <ISO time>` to fix the clock, `--no-js` to add the no-script pass. CI runs it in the `e2e` job. If Playwright's Chromium is missing: `pnpm --filter @caltrip/web exec playwright install chromium`.
+- Don't trust a port. `astro dev` and `astro preview` move to the next free port when theirs is taken, and on a shared machine another checkout's server may be the one answering on 4321. Read the URL the server prints. `pnpm qa:browser` serves its own build; `pnpm e2e` fails on a taken port rather than test someone else's (set `E2E_PORT`).
+- Check offline behaviour against a build (`pnpm --filter @caltrip/web preview`, at the URL it prints), not `pnpm dev`: the service worker can't keep the dev server's modules.
 - PRs target `main`. Don't stack PRs on another thread's branch.
 
 ## Layout
@@ -28,7 +31,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Publishing the design system
 
-Publishing uses `/design-sync`, which is a Claude Code command. Gemini 4 Argon can't run it. If your task ends with a publish step, run `pnpm ds:build`, check that `tools/design-system/dist/ds` is complete, and say in the PR description that a Claude Code session still has to run `/design-sync`. Don't try to recreate the publish by hand.
+Publishing uses `/design-sync`, a Claude Code command that publishes through the Artifact tool, so only a Claude Code session signed in to claude.ai can run it. Gemini 4 Argon can't. If your task ends with a publish step, run `pnpm ds:build`, check that `tools/design-system/dist/ds` is complete, and say in the PR description that a Claude Code session still has to run `/design-sync`. Don't try to recreate the publish by hand.
 
 ## Component rules
 
@@ -51,10 +54,12 @@ Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `do
 - Stay inside the paths your issue lists under "You own". For anything else, open an issue with the owning area's label.
 - Commit per milestone, in the issue's order, so the PR reads in steps.
 - Finish your own leftovers: anything inside your paths that takes under about an hour is done in this PR. Open an issue only for work in someone else's paths or work that needs the owner.
-- Verify once, at the end: `pnpm build && pnpm check` green (and `pnpm ds:build` if you touched the kit); for UI, Playwright screenshots and `@axe-core/playwright` (WCAG 2.2 A/AA) at 390×844 and 1440×900 in light and dark, with `document.fonts` reporting Archivo loaded.
+- Verify once, at the end: `pnpm build && pnpm check` green (and `pnpm ds:build` if you touched the kit); for UI, `pnpm qa:browser` green (screenshots and `@axe-core/playwright`, WCAG 2.2 A/AA, at 390×844 and 1440×900 in light and dark, with Archivo loaded; `--routes` for the pages you changed if they aren't in its list).
 - The PR description says what changed, how you verified it, what is illustrative, and which issues it closes. Fill in `.github/pull_request_template.md`. Add `docs/handoff/<package>.md` from `docs/handoff/TEMPLATE.md`, and edit the specs in `docs/` to match what you built.
-- Every PR gets a Cloudflare Pages preview URL in a comment; check your change there before you say it is done.
+- Every PR gets a Cloudflare Pages preview URL in a comment, a couple of minutes after the push. Wait for it with `gh pr checks <number> --watch` until `pages` passes, then open the URL from the comment, check your change there and tick the box in the PR. Lighthouse reports later in its own comment; a PR that changes nothing the site ships is marked skipped.
 - Don't republish the Design System. The release check (WP6) does it once.
+- A `workflow_dispatch` workflow (`stops`, `gtfs-refresh`, `tiles`) can run only once it is on `main`, and Lighthouse always runs `main`'s copy of its workflow and `lighthouserc.cjs`. If your PR adds or changes one, say in the PR what the owner should run after merging.
+- Claude Design canvases (claude.ai links in issues) don't open in a devbox's browser. Exported canvases are in `docs/design/<canvas>/`: a picture of every board, a README with the boards and the canvas's notes, and each board's markup in `source/`. If the one you need isn't there or is older than the issue, export it when your session has the Artifact tool (`docs/design/README.md`); otherwise ask on the issue.
 - boxes.dev PR follow-ups (messages about failed checks, reviews and conflicts) only reach boxes.dev Codex and Claude threads, not Gemini sessions. So after opening or updating a PR, wait for CI with `gh pr checks --watch`, read feedback with `gh pr view --comments`, fix on the same branch and push. Don't open a new PR, and don't finish while checks are red.
 - Don't merge. The owner merges; `main` deploys to production on its own.
 - If you are blocked on a decision that is the owner's, ask in a comment on your issue and carry on with the milestones that don't depend on it.

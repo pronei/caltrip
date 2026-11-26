@@ -1,0 +1,24 @@
+# Design canvases
+
+The screens are designed on Claude Design canvases, which are Design artifacts on claude.ai. A devbox can't open one in a browser: Cloudflare's bot check answers its data-centre IP, and nothing on the box is signed in to claude.ai. So each canvas a work package needs is exported here, one folder per canvas.
+
+| Folder | Canvas | What's on it |
+| --- | --- | --- |
+| [`caltrain-com-revamp/`](caltrain-com-revamp/README.md) | [Caltrain.com Revamp](https://claude.ai/artifact/AiS1Ci6jBqSaaQJFq7FR6X) | The October concept: phone screens and the desktop home, the live map's three levels, architecture, budgets, motion, the components quick look, the type options |
+| [`station-picker/`](station-picker/README.md) | [StationPicker](https://claude.ai/artifact/QJu2j8LeK11HL5UP7nDyqX) | The proposed StationPicker: its parts and states, Plan with it closed and open at 390 and 1440 in both themes, the places it lives, its spec |
+| `map-rework/` | none: a prototype (#173) | `mock/` and the pictures of it in `shots/` |
+
+A canvas folder holds a picture of every board (`NN-<Board>.png`, at the board's own size), a `README.md` with each board's title, page and size and the canvas's own notes (they say what on it is illustrative), and `source/` with each board's markup (`*.dc.html`), the canvas index and its stylesheets. Read the markup for exact copy, data and the states a picture doesn't show: an interactive board's picture is its first state.
+
+Canvases change on claude.ai, not here. Each README says when it was exported; if the issue points at something newer, export it again.
+
+## Exporting a canvas
+
+This needs a Claude Code session with the Artifact tool, and that means one signed in to claude.ai: the owner's Claude app, or a devbox once boxes.dev signs Claude in with the claude.ai login instead of an API key.
+
+1. `Artifact` `list` with `scope: "files"` on the canvas's link.
+2. `Artifact` `read` with `paths`: `project/canvas.json`, every other file under `project/`, and `artifact-type/dc-runtime.js`. Then read each upload the boards name as `/_blob/<id>`, one call each with the id as `path`. Everything lands in one folder, which the read names.
+3. `pnpm design:shots <that folder> --out docs/design/<canvas> --from <the canvas's link>`. It serves the folder the way the canvas does, renders each board with Playwright at its own size, and writes the pictures, `README.md` and `source/`. It exits 1 and names any file the folder is missing: read those and run it again.
+4. Look at the pictures, then commit the folder.
+
+Without `--out` it writes to `apps/web/qa-output/design/<canvas>/`, which git ignores, for a look without a commit. Boards that load fonts from Google Fonts need the network.

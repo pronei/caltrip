@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain: Home (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;display=swap">
+<style>
+body{margin:0;background:#F3F2EE}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#15171C;-webkit-font-smoothing:antialiased}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2,.ct h3,.ct ul,.ct fieldset{margin:0}
+.ct ul{padding:0;list-style:none}
+.ct button,.ct input{font:inherit;color:inherit}
+.ct button{cursor:pointer}
+.ct :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+.seg label:has(input:focus-visible){outline:3px solid #1D4ED8;outline-offset:2px}
+.mono{font-family:"Atkinson Hyperlegible Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:16px;top:-64px;z-index:5;background:#15171C;color:#FFFFFF;padding:10px 16px;border-radius:10px;font-weight:800}
+.skip:focus{top:12px;color:#FFFFFF}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.b-lim{background:#CDEBEC;color:#0B4F53}
+.b-loc{background:#FFFFFF;color:#2B2F38;box-shadow:inset 0 0 0 1.5px #9CA1AB}
+.b-loc-d{background:transparent;color:#E5E7EB;box-shadow:inset 0 0 0 1.5px #6B7280}
+.live{position:relative;display:inline-block;width:8px;height:8px;border-radius:50%;background:#1B7F3B;flex:0 0 auto}
+.live::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #1B7F3B;opacity:0;animation:ct-ping 2.4s cubic-bezier(.2,0,0,1) infinite}
+.live-d{position:relative;display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ADE80;flex:0 0 auto}
+.live-d::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #4ADE80;opacity:0;animation:ct-ping 2.4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-ping{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.drift-s{animation:ct-ds 40s linear both}
+.drift-n{animation:ct-dn 40s linear both}
+@keyframes ct-ds{from{transform:translateX(0)}to{transform:translateX(10px)}}
+@keyframes ct-dn{from{transform:translateX(0)}to{transform:translateX(-10px)}}
+.dep td,.dep th{border-top:1px solid #2A2E37}
+.navlink{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;font-size:15px;font-weight:700;color:#15171C;text-decoration:none}
+.navlink:hover{background:#F1EFEA;color:#15171C}
+.flink{color:#D7DAE0;text-decoration:none;font-size:15px;line-height:30px}
+.flink:hover{color:#FFFFFF;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.ct *,.ct *::before,.ct *::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ct" style="position:relative;min-height:100vh;background:#F3F2EE;display:flex;flex-direction:column">
+<a href="#main" class="skip">Skip to main content</a>
+
+<header style="background:#FFFFFF;border-bottom:1px solid #E3E1DB">
+<div style="max-width:1280px;margin:0 auto;padding:10px clamp(16px,4vw,40px);min-height:72px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px">
+<a href="#" aria-label="Caltrain home" style="display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;color:#15171C">
+<span aria-hidden="true" style="width:30px;height:30px;border-radius:9px;background:#DD1F29;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 7px"><span style="display:block;height:3px;border-radius:2px;background:#FFFFFF"></span><span style="display:block;height:3px;border-radius:2px;background:#FFFFFF"></span></span>
+<span style="font-size:23px;font-weight:800;letter-spacing:-0.01em">Caltrain</span>
+</a>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:2px">
+<a href="#" class="navlink">Plan a trip</a>
+<a href="#" class="navlink">Timetables</a>
+<a href="#" class="navlink">Fares</a>
+<a href="#" class="navlink">Stations</a>
+<a href="#" class="navlink">Alerts<span style="margin-left:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#DD1F29;color:#FFFFFF;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">1</span><span class="sr"> affecting saved trips</span></a>
+</nav>
+<div style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+<button type="button" style="height:44px;padding:0 14px 0 12px;border-radius:12px;border:1px solid #E3E1DB;background:#FFFFFF;display:flex;align-items:center;gap:10px;font-size:15px;color:#5F6672;min-width:240px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;color:#15171C"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg>Search stations, trains, help<span class="mono" aria-hidden="true" style="margin-left:auto;font-size:12px;font-weight:700;border:1px solid #D5D2CA;border-radius:6px;padding:1px 6px;color:#474C57">/</span></button>
+<button type="button" aria-label="Language: English. Change language" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:transparent;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.6 2.3 2.6 14.7 0 17M12 3.5c-2.6 2.3-2.6 14.7 0 17"></path></svg>English</button>
+<a href="#" style="height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #15171C;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;color:#15171C;text-decoration:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg>Get alerts</a>
+</div>
+</div>
+</header>
+
+<div role="status" aria-label="Service status" style="background:#ECEAE4;border-bottom:1px solid #E0DDD5">
+<div style="max-width:1280px;margin:0 auto;padding:12px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;font-size:14px;color:#2B2F38">
+<span style="display:flex;align-items:center;gap:8px;font-weight:800"><span class="live" aria-hidden="true"></span>Trains running</span>
+<a href="#" style="display:flex;align-items:center;gap:8px;color:#2B2F38;text-decoration:none"><span aria-hidden="true" style="width:10px;height:10px;border-radius:3px;background:#E07B00"></span>1 delay: Train 154, about 4 min</a>
+<a href="#" style="display:flex;align-items:center;gap:8px;color:#2B2F38;text-decoration:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path d="M10 4h4l4.5 15.5h-13z"></path><path d="M3.5 19.5h17M8.4 10h7.2M7 15h10"></path></svg>Diridon construction through December</a>
+<span style="display:flex;align-items:center;gap:8px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 9.5l3-3 3 3M9 14.5l3 3 3-3"></path></svg>All elevators working</span>
+<span class="mono" style="margin-left:auto;color:#5F6672">Thu 5:57 PM</span>
+</div>
+</div>
+
+<main id="main" style="flex:0 0 auto">
+<section style="max-width:1280px;margin:0 auto;padding:40px clamp(16px,4vw,40px) 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(470px,100%),1fr));gap:24px">
+
+<div role="search" aria-labelledby="plan-h" style="background:#FFFFFF;border-radius:26px;padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:20px;box-shadow:0 1px 2px rgba(21,23,28,.06),0 16px 40px rgba(21,23,28,.06)">
+<div style="display:flex;flex-direction:column;gap:8px">
+<h1 id="plan-h" style="font-size:clamp(30px,3.2vw,40px);line-height:1.1;font-weight:800;letter-spacing:-0.02em;text-wrap:balance">Where are you headed?</h1>
+<p style="font-size:17px;line-height:25px;color:#474C57">Live times for every train between San Francisco, San Jose and Gilroy.</p>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+<div style="flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:6px">
+<label for="d-from" style="font-size:14px;font-weight:800;color:#474C57">From</label>
+<input id="d-from" value="San Francisco" autocomplete="off" style="height:54px;border-radius:14px;border:1.5px solid #D5D2CA;background:#FFFFFF;padding:0 14px;font-size:17px;font-weight:800;min-width:0">
+</div>
+<button type="button" aria-label="Swap From and To" style="flex:0 0 44px;width:44px;height:54px;border-radius:14px;border:0;background:#F1EFEA;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M4 8h15M15.5 4.5L19 8l-3.5 3.5M20 16H5M8.5 12.5L5 16l3.5 3.5"></path></svg></button>
+<div style="flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:6px">
+<label for="d-to" style="font-size:14px;font-weight:800;color:#474C57">To</label>
+<input id="d-to" value="Palo Alto" autocomplete="off" style="height:54px;border-radius:14px;border:1.5px solid #D5D2CA;background:#FFFFFF;padding:0 14px;font-size:17px;font-weight:800;min-width:0">
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+<fieldset class="seg" style="border:0;padding:0">
+<legend class="sr">When</legend>
+<div style="display:flex;gap:3px;padding:3px;border-radius:13px;background:#F1EFEA">
+<label style="height:44px;padding:0 14px;border-radius:10px;background:#FFFFFF;box-shadow:0 1px 2px rgba(21,23,28,.12);display:flex;align-items:center;font-size:15px;font-weight:800;cursor:pointer"><input type="radio" name="when" checked class="sr">Leave now</label>
+<label style="height:44px;padding:0 14px;border-radius:10px;display:flex;align-items:center;font-size:15px;font-weight:700;color:#474C57;cursor:pointer"><input type="radio" name="when" class="sr">Depart at</label>
+<label style="height:44px;padding:0 14px;border-radius:10px;display:flex;align-items:center;font-size:15px;font-weight:700;color:#474C57;cursor:pointer"><input type="radio" name="when" class="sr">Arrive by</label>
+</div>
+</fieldset>
+<label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:700"><input type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#DD1F29">Step-free</label>
+<button type="button" style="margin-left:auto;height:54px;padding:0 26px;border-radius:14px;border:0;background:#DD1F29;color:#FFFFFF;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px">Find trains<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;stroke-width:2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid #EFEDE8;padding-top:16px">
+<span style="font-size:14px;font-weight:800;color:#5F6672;margin-right:4px">Recent</span>
+<a href="#" style="display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;background:#F1EFEA;font-size:14px;font-weight:700;color:#15171C;text-decoration:none">San Francisco → Palo Alto</a>
+<a href="#" style="display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;background:#F1EFEA;font-size:14px;font-weight:700;color:#15171C;text-decoration:none">Mountain View → 22nd Street</a>
+</div>
+<p style="display:flex;gap:10px;align-items:center;font-size:15px;color:#474C57;margin-top:auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><rect x="3" y="6" width="18" height="12" rx="2.5"></rect><path d="M3 10h18M7 14.5h4"></path></svg><span>San Francisco to Palo Alto is <b class="mono" style="color:#15171C">$8.50</b>, 3 zones. Tap Clipper or any contactless card.</span></p>
+</div>
+
+<section aria-labelledby="board-h" style="background:#15171C;color:#F1F2F4;border-radius:26px;padding:clamp(20px,3vw,28px);display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+<h2 id="board-h" style="font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#C9CDD5">Departures</h2>
+<button type="button" aria-label="Station: San Francisco. Change station" style="height:40px;padding:0 10px 0 12px;border-radius:10px;border:1px solid #333845;background:transparent;color:#FFFFFF;display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800">San Francisco<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M7 10l5 5 5-5"></path></svg></button>
+<span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;color:#C9CDD5"><span class="live-d" aria-hidden="true"></span>Live · <span class="mono" style="color:#FFFFFF">5:57 PM</span></span>
+</div>
+<div style="overflow-x:auto">
+<table class="dep" style="width:100%;min-width:300px;border-collapse:collapse;font-size:16px">
+<caption class="sr">Next southbound departures from San Francisco</caption>
+<thead>
+<tr style="height:34px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9097A3">
+<th scope="col" style="border-top:0;text-align:left;font-weight:700">Leaves</th>
+<th scope="col" style="border-top:0;text-align:left;font-weight:700">Train</th>
+<th scope="col" style="border-top:0;text-align:right;font-weight:700">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr style="height:66px">
+<td class="mono" style="font-size:24px;font-weight:700;letter-spacing:-0.05em;width:84px">6:20</td>
+<th scope="row" style="text-align:left;font-weight:700"><span style="display:flex;flex-direction:column;gap:5px;padding:8px 0"><span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="badge b-exp">EXPRESS</span>526</span><span style="font-size:14px;font-weight:400;color:#C9CDD5">to San Jose Diridon</span></span></th>
+<td style="text-align:right"><span style="display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25"><span style="font-weight:800">in 23 min</span><span style="font-size:13px;color:#C9CDD5">Track 6</span></span></td>
+</tr>
+<tr style="height:66px">
+<td class="mono" style="font-size:24px;font-weight:700;letter-spacing:-0.05em;width:84px">6:25</td>
+<th scope="row" style="text-align:left;font-weight:700"><span style="display:flex;flex-direction:column;gap:5px;padding:8px 0"><span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="badge b-loc-d">LOCAL</span>154</span><span style="font-size:14px;font-weight:400;color:#C9CDD5">to San Jose Diridon</span></span></th>
+<td style="text-align:right"><span style="display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25"><span style="font-weight:800;color:#FFB366">+4 min</span><span style="font-size:13px;color:#C9CDD5">now 6:29</span></span></td>
+</tr>
+<tr style="height:66px">
+<td class="mono" style="font-size:24px;font-weight:700;letter-spacing:-0.05em;width:84px">6:48</td>
+<th scope="row" style="text-align:left;font-weight:700"><span style="display:flex;flex-direction:column;gap:5px;padding:8px 0"><span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="badge b-lim">LIMITED</span>428</span><span style="font-size:14px;font-weight:400;color:#C9CDD5">to San Jose Diridon</span></span></th>
+<td style="text-align:right"><span style="font-weight:700;color:#C9CDD5">in 51 min</span></td>
+</tr>
+<tr style="height:66px">
+<td class="mono" style="font-size:24px;font-weight:700;letter-spacing:-0.05em;width:84px">6:55</td>
+<th scope="row" style="text-align:left;font-weight:700"><span style="display:flex;flex-direction:column;gap:5px;padding:8px 0"><span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="badge b-loc-d">LOCAL</span>156</span><span style="font-size:14px;font-weight:400;color:#C9CDD5">to Tamien</span></span></th>
+<td style="text-align:right"><span style="font-weight:700;color:#C9CDD5">in 58 min</span></td>
+</tr>
+<tr style="height:66px">
+<td class="mono" style="font-size:24px;font-weight:700;letter-spacing:-0.05em;width:84px">7:25</td>
+<th scope="row" style="text-align:left;font-weight:700"><span style="display:flex;flex-direction:column;gap:5px;padding:8px 0"><span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="badge b-loc-d">LOCAL</span>158</span><span style="font-size:14px;font-weight:400;color:#C9CDD5">to San Jose Diridon</span></span></th>
+<td style="text-align:right"><span style="font-weight:700;color:#C9CDD5">in 1 hr 28 min</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<a href="#" style="margin-top:auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:800;color:#BFD1FF;text-decoration:none">Full board for San Francisco<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M9 6l6 6-6 6"></path></svg></a>
+</section>
+</section>
+
+<section aria-labelledby="line-h" style="max-width:1280px;margin:0 auto;width:100%;padding:8px clamp(16px,4vw,40px) 28px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px">
+<h2 id="line-h" style="font-size:24px;font-weight:800;letter-spacing:-0.01em">The line right now</h2>
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57"><span class="badge b-exp">EXPRESS</span><span class="badge b-lim">LIMITED</span><span class="badge b-loc">LOCAL</span></span>
+<button type="button" style="margin-left:auto;height:44px;padding:0 14px;border-radius:12px;border:1px solid #D5D2CA;background:#FFFFFF;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M9 6.5h11M9 12h11M9 17.5h11"></path><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" style="stroke-width:3"></path></svg>View as a list</button>
+</div>
+<div style="background:#FFFFFF;border-radius:24px;padding:18px 24px;box-shadow:0 1px 2px rgba(21,23,28,.06);overflow-x:auto">
+<ul class="sr">
+<li>Southbound: Local 152 just left San Francisco. Limited 424 near Bayshore. Local 150 at Hillsdale. Express 522 approaching Palo Alto. Local 148 near Sunnyvale. Limited 420 arriving at San Jose Diridon.</li>
+<li>Northbound: Local 153 boarding at San Jose Diridon. Limited 425 at Sunnyvale. Local 151 near Menlo Park. Express 523 approaching San Mateo. Local 149 near San Bruno.</li>
+</ul>
+<div aria-hidden="true" style="position:relative;min-width:1100px;height:196px">
+<span style="position:absolute;left:28px;top:4px;font-size:12px;font-weight:800;letter-spacing:.1em;color:#5F6672">SOUTHBOUND →</span>
+<span style="position:absolute;left:28px;top:176px;font-size:12px;font-weight:800;letter-spacing:.1em;color:#5F6672">← NORTHBOUND</span>
+<span style="position:absolute;left:40px;top:95px;width:960px;height:4px;border-radius:2px;background:#15171C"></span>
+<span style="position:absolute;left:1000px;top:96px;width:40px;height:2px;background:repeating-linear-gradient(90deg,#9CA1AB 0 5px,transparent 5px 9px)"></span>
+<span style="position:absolute;left:1046px;top:88px;font-size:12px;font-weight:700;color:#5F6672">Gilroy</span>
+
+<span style="position:absolute;left:34px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:74px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:114px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:154px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:194px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:234px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:274px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #9CA1AB"></span>
+<span style="position:absolute;left:314px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:354px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:394px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:434px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:474px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:514px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:554px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:594px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:634px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:674px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:714px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:754px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:794px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:834px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:874px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:914px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+<span style="position:absolute;left:954px;top:91px;width:12px;height:12px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:994px;top:92px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2px #15171C"></span>
+
+<span style="position:absolute;left:28px;top:114px;font-size:12px;font-weight:700;color:#2B2F38">San Francisco</span>
+<span style="position:absolute;left:240px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">Millbrae</span>
+<span style="position:absolute;left:360px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">San Mateo</span>
+<span style="position:absolute;left:560px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">Redwood City</span>
+<span style="position:absolute;left:640px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">Palo Alto</span>
+<span style="position:absolute;left:760px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">Mountain View</span>
+<span style="position:absolute;left:960px;top:114px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#2B2F38">San Jose Diridon</span>
+
+<span class="drift-s" style="position:absolute;left:32px;top:52px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">152</span>
+<span class="drift-s" style="position:absolute;left:96px;top:52px;width:48px;height:26px;border-radius:8px;background:#CDEBEC;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#0B4F53">424</span>
+<span class="drift-s" style="position:absolute;left:416px;top:52px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">150</span>
+<span class="drift-s" style="position:absolute;left:588px;top:52px;width:48px;height:26px;border-radius:8px;background:#DD1F29;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#FFFFFF">522</span>
+<span class="drift-s" style="position:absolute;left:766px;top:52px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">148</span>
+<span class="drift-s" style="position:absolute;left:928px;top:52px;width:48px;height:26px;border-radius:8px;background:#CDEBEC;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#0B4F53">420</span>
+
+<span class="drift-n" style="position:absolute;left:176px;top:140px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">149</span>
+<span class="drift-n" style="position:absolute;left:389px;top:140px;width:48px;height:26px;border-radius:8px;background:#DD1F29;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#FFFFFF">523</span>
+<span class="drift-n" style="position:absolute;left:589px;top:140px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">151</span>
+<span class="drift-n" style="position:absolute;left:776px;top:140px;width:48px;height:26px;border-radius:8px;background:#CDEBEC;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#0B4F53">425</span>
+<span class="drift-n" style="position:absolute;left:936px;top:140px;width:48px;height:26px;border-radius:8px;background:#FFFFFF;box-shadow:inset 0 0 0 1.5px #9CA1AB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#2B2F38">153</span>
+</div>
+</div>
+</section>
+
+<section aria-label="Fares, changes and accessibility" style="max-width:1280px;margin:0 auto;width:100%;padding:8px clamp(16px,4vw,40px) 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:20px">
+<article aria-labelledby="c1" style="background:#FFFFFF;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<h2 id="c1" style="font-size:20px;font-weight:800">Pay with any tap card</h2>
+<p style="font-size:16px;line-height:24px;color:#474C57">Clipper, or any contactless debit or credit card. Tap on before you board and tap off when you arrive.</p>
+<dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px;background:#F7F6F3;border-radius:14px;padding:12px 14px">
+<dt style="color:#474C57">Adult, 3 zones</dt><dd class="mono" style="margin:0;font-weight:700;text-align:right">$8.50</dd>
+<dt style="color:#474C57">Eligible discount</dt><dd class="mono" style="margin:0;font-weight:700;text-align:right">$4.00</dd>
+<dt style="color:#474C57">Youth, any trip</dt><dd class="mono" style="margin:0;font-weight:700;text-align:right">$1.00</dd>
+</dl>
+<a href="#" style="margin-top:auto;font-size:15px;font-weight:800">All fares and passes</a>
+</article>
+<article aria-labelledby="c2" style="background:#FFFFFF;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<h2 id="c2" style="font-size:20px;font-weight:800">Coming up</h2>
+<ul style="display:flex;flex-direction:column;gap:12px">
+<li style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px"><span style="font-size:13px;font-weight:800;color:#5F6672;padding-top:2px">THROUGH DEC</span><span style="font-size:16px;line-height:23px"><b>San Jose Diridon construction.</b> Track assignments can change; follow signs and monitors.</span></li>
+<li style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px"><span style="font-size:13px;font-weight:800;color:#5F6672;padding-top:2px">JAN 1, 2027</span><span style="font-size:16px;line-height:23px"><b>New fares.</b> Each zone after the first goes up 25¢. Monthly pass holders tap on and off every ride.</span></li>
+</ul>
+<a href="#" style="margin-top:auto;font-size:15px;font-weight:800">All planned changes</a>
+</article>
+<article aria-labelledby="c3" style="background:#FFFFFF;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<h2 id="c3" style="font-size:20px;font-weight:800">Accessible by default</h2>
+<ul style="display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:23px">
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;color:#176C33;margin-top:2px;stroke-width:2.2"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>No elevator outages reported at any of the 7 stations with elevators.</li>
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;color:#176C33;margin-top:2px;stroke-width:2.2"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Step-free trip planning that knows which elevators are out.</li>
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;color:#176C33;margin-top:2px;stroke-width:2.2"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Works with screen readers, zoom to 400% and keyboard alone.</li>
+</ul>
+<a href="#" style="margin-top:auto;font-size:15px;font-weight:800">Accessibility on Caltrain</a>
+</article>
+</section>
+
+<section aria-labelledby="news-h" style="max-width:1280px;margin:0 auto;width:100%;padding:8px clamp(16px,4vw,40px) 44px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap">
+<h2 id="news-h" style="font-size:24px;font-weight:800;letter-spacing:-0.01em">From Caltrain</h2>
+<a href="#" style="font-size:15px;font-weight:800">All news</a>
+</div>
+<ul style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px">
+<li style="border-top:2px solid #15171C;padding-top:14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:800;color:#5F6672">OCTOBER 2026</span><a href="#" style="font-size:18px;line-height:25px;font-weight:800;color:#15171C;text-decoration:none">Caltrain wins APTA's Outstanding Public Transportation System award</a></li>
+<li style="border-top:2px solid #15171C;padding-top:14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:800;color:#5F6672">OCTOBER 2026</span><a href="#" style="font-size:18px;line-height:25px;font-weight:800;color:#15171C;text-decoration:none">Rider satisfaction holds at a record 92%, two years after electrification</a></li>
+<li style="border-top:2px solid #15171C;padding-top:14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:800;color:#5F6672">OCTOBER 2026</span><a href="#" style="font-size:18px;line-height:25px;font-weight:800;color:#15171C;text-decoration:none">San Francisquito Creek bank work wraps up ahead of schedule</a></li>
+</ul>
+</section>
+</main>
+
+<footer style="flex:1 0 auto;background:#15171C;color:#D7DAE0">
+<div style="max-width:1280px;margin:0 auto;padding:44px clamp(16px,4vw,40px) 36px;display:flex;flex-direction:column;gap:32px">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:28px">
+<nav aria-labelledby="f1"><h2 id="f1" style="font-size:13px;font-weight:800;letter-spacing:.1em;color:#9097A3;margin-bottom:10px">RIDE</h2><ul><li><a href="#" class="flink">Plan a trip</a></li><li><a href="#" class="flink">Timetables</a></li><li><a href="#" class="flink">Fares and passes</a></li><li><a href="#" class="flink">Stations and parking</a></li><li><a href="#" class="flink">Bikes on board</a></li></ul></nav>
+<nav aria-labelledby="f2"><h2 id="f2" style="font-size:13px;font-weight:800;letter-spacing:.1em;color:#9097A3;margin-bottom:10px">HELP</h2><ul><li><a href="#" class="flink">Accessibility</a></li><li><a href="#" class="flink">Alerts by text or email</a></li><li><a href="#" class="flink">Lost and found</a></li><li><a href="#" class="flink">Contact us</a></li><li><a href="#" class="flink">Title VI</a></li></ul></nav>
+<nav aria-labelledby="f3"><h2 id="f3" style="font-size:13px;font-weight:800;letter-spacing:.1em;color:#9097A3;margin-bottom:10px">AGENCY</h2><ul><li><a href="#" class="flink">About Caltrain</a></li><li><a href="#" class="flink">Board meetings</a></li><li><a href="#" class="flink">Projects</a></li><li><a href="#" class="flink">Jobs</a></li><li><a href="#" class="flink">Doing business</a></li></ul></nav>
+<nav aria-labelledby="f4"><h2 id="f4" style="font-size:13px;font-weight:800;letter-spacing:.1em;color:#9097A3;margin-bottom:10px">LANGUAGE</h2><ul><li><a href="#" class="flink" lang="en">English</a></li><li><a href="#" class="flink" lang="es">Español</a></li><li><a href="#" class="flink" lang="zh-Hans">中文</a></li><li><a href="#" class="flink" lang="tl">Tagalog</a></li><li><a href="#" class="flink" lang="vi">Tiếng Việt</a></li></ul></nav>
+</div>
+<p style="border-top:1px solid #2A2E37;padding-top:20px;font-size:14px;line-height:21px;color:#9097A3">Unofficial redesign concept, not affiliated with Caltrain or the Peninsula Corridor Joint Powers Board. Times are the weekday schedule published on caltrain.com, October 22, 2026; live states are illustrative.</p>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

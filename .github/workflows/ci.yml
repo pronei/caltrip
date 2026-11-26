@@ -33,6 +33,11 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @caltrip/web exec playwright install --with-deps chromium
       - run: pnpm --filter @caltrip/web e2e
+      # axe (WCAG 2.2 A/AA) and Archivo on every main route at 390×844 and 1440×900, light and dark, with and
+      # without script. Runs even when the map test failed, so one red check reports both. The clock is the coming
+      # Thursday at 5:57 PM Pacific, so a run doesn't pass or fail by the hour it happens to start.
+      - if: ${{ !cancelled() }}
+        run: pnpm --filter @caltrip/web qa:browser --no-js --at "$(TZ=America/Los_Angeles date -d 'next thursday 17:57' --iso-8601=seconds)"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -40,6 +45,7 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+            apps/web/qa-output/
           retention-days: 14
   live:
     runs-on: ubuntu-latest

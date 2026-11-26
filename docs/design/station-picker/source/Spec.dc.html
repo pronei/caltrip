@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker spec</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="light" style="width: 1280px; min-height: 2300px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 960px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">StationPicker · spec for the build</p>
+<h1 class="ct-text-display">Spec and decisions</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">A button in the bar that opens the line. A bottom sheet below 960px, a popover from 960px. Built as an enhancement of the native select it replaces, with no new tokens.</p>
+</header>
+
+<div class="sp-doc">
+
+<section>
+<h2>The open questions</h2>
+<div class="sp-decision"><b>1 · The line at 390px: yes, as a rail.</b><p>A 36px rail on each row, drawn with LineStrip's rings, shows position on the line at no cost in rows or script. Filtering keeps line order and dots the stretches it skips, so the rail stays true.</p></div>
+<div class="sp-decision"><b>2 · Place names: they stay on Stations.</b><p>The picker matches station names and their GTFS short names ("cal ave", "sj"). A miss links to Stations with the query (<code>/stations?q=</code>), which already turns places, ZIP codes and airports into the nearest station. Bringing the gazetteer to Plan would break the 2 KB budget and split place search across two screens.</p></div>
+<div class="sp-decision"><b>3 · Zones: yes, as six marks, never on a row.</b><p>Riders know their zone from the fare. Six quiet marks break 31 names into landmarks; the fare itself stays on Plan, after both ends are chosen.</p></div>
+<div class="sp-decision"><b>4 · One sheet per field.</b><p>There is always a pair and riders usually change one end. A From-then-To flow would make every change two choices; Swap and the row that swaps cover reversing.</p></div>
+<div class="sp-decision"><b>5 · Desktop: a popover with its own filter.</b><p>The field stays a button that always shows a whole name, like the no-script select. Typing a letter on the closed field opens the popover with that letter in the filter, so typing straight in still works.</p></div>
+</section>
+
+<section>
+<h2>Other calls made</h2>
+<ul>
+<li><b>In a dialog</b> it expands in place on phones: the dialog's body becomes the list, with Back. One modal layer, one focus trap. On desktop it is the same popover in the dialog's top layer.</li>
+<li><b>Phones open on the list, not the filter.</b> Focus goes to the current station so the keyboard doesn't cover half the line; tapping the filter brings it up. Desktop opens with focus in the filter.</li>
+<li><b>Saved trip</b> shows only when the pair on screen isn't already it, and never repeats this field's station.</li>
+<li><b>Near you</b> asks only after a tap. Two stations, straight-line distance from the device, nothing stored. Refused gets one line and a link to Stations, no retry button.</li>
+<li><b>No recent list.</b> It would need storage on the device for little more than the saved trip and Near you already give.</li>
+<li><b>Stanford</b> stays on the line (it is part of the line's order) but can't be chosen: no trains in the published timetable. Its row points to Palo Alto, 0.5 mi away.</li>
+<li><b>No direct train</b> is said once per run, on the heads-up ground (<code>sand</code>), where the run starts; each row in it carries "1 change".</li>
+<li><b>signal isn't used.</b> Express is a larger ring plus the word; selection is weight, a check and <code>surface-2</code>.</li>
+<li><b>Now has no edit-saved-trip dialog today.</b> The saved trip is picked in Now's EmptyState form ("Save the trip you ride most"); the picker drops into it as it is.</li>
+</ul>
+</section>
+
+<section>
+<h2>Measurements</h2>
+<table>
+<thead><tr><th>Part</th><th>Tokens</th></tr></thead>
+<tbody>
+<tr><td>Bar</td><td><code>surface</code> card, <code>radius-card</code>, padding <code>space-3</code>; columns 1fr · <code>target</code> · 1fr, gap <code>space-2</code>; label <code>label</code> in <code>ink-3</code>, 2px above the field.</td></tr>
+<tr><td>Field</td><td>Min height <code>target</code>; padding <code>space-1</code> <code>space-2</code> <code>space-1</code> <code>space-3</code>; 1px <code>border</code>, <code>radius-control</code>, <code>surface</code> (hover <code>surface-2</code>, open: border <code>ink</code>). Name in <code>heading</code> (16/22/800), two balanced lines at most, then both fields 54px. Chevron 16 in <code>ink-2</code>. Focus: 3px <code>link</code>, 2px offset.</td></tr>
+<tr><td>Swap</td><td><code>target</code> round, 1px <code>border</code>, <code>radius-pill</code>, arrow-swap 20 turned 90°.</td></tr>
+<tr><td>Sheet</td><td>The kit's Sheet, <code>height="full"</code>, title = the field's label.</td></tr>
+<tr><td>Popover</td><td>400 wide, at most 520 tall, <code>space-2</code> under the field; From hangs from its field's left edge, To from its right. <code>surface</code>, 1px <code>border</code>, <code>radius-card</code>, <code>shadow-sheet</code>.</td></tr>
+<tr><td>Filter</td><td><code>target</code> tall, 16px text (no iOS zoom), search 20 at <code>space-3</code>, clear button <code>target</code>. Sticky at the top of the list.</td></tr>
+<tr><td>Row</td><td>Min 48 tall, <code>radius-control</code>. Name <code>body</code>; this field's station and the other end <code>body-strong</code>. Notes <code>small</code> in <code>ink-2</code>; Express and "1 change" <code>small</code> in <code>ink-3</code>; check 20 in <code>ink</code>. Hover and selected <code>surface-2</code>; keyboard focus 3px <code>link</code> inset.</td></tr>
+<tr><td>Rail</td><td>36 wide. Line 2px <code>ink-2</code>; skipped stretch 2px dotted <code>ink-3</code>; your trip 6px <code>ink</code>. Stop 8px ring 2px <code>ink</code>; Express 12px ring 3px; other end 16px ring 4px; this field's station 16px filled <code>ink</code> with a 2px <code>surface</code> halo; Stanford 8px ring <code>ink-3</code>.</td></tr>
+<tr><td>Zone mark</td><td>32 tall; "Zone" in <code>label</code> <code>ink-3</code>, the number in Overpass Mono 12/16/700 <code>ink-2</code>.</td></tr>
+<tr><td>Change note</td><td><code>sand</code> with <code>sand-ink</code>, <code>radius-badge</code>, <code>small</code>.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>Keyboard</h2>
+<table>
+<thead><tr><th>Where</th><th>Key</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td>Field</td><td><kbd>Enter</kbd> <kbd>Space</kbd> <kbd>↓</kbd></td><td>Opens, with the current station active.</td></tr>
+<tr><td>Field</td><td>A letter or digit</td><td>Desktop: opens with it in the filter.</td></tr>
+<tr><td>Swap</td><td><kbd>Enter</kbd> <kbd>Space</kbd></td><td>Swaps From and To.</td></tr>
+<tr><td>Open</td><td><kbd>↓</kbd> <kbd>↑</kbd></td><td>Next or previous station. Stanford is reachable, never chosen.</td></tr>
+<tr><td>Open</td><td><kbd>Home</kbd> <kbd>End</kbd></td><td>First or last station in the list (San Francisco, Gilroy, or the first and last match).</td></tr>
+<tr><td>Open</td><td><kbd>PgDn</kbd> <kbd>PgUp</kbd></td><td>Next or previous zone.</td></tr>
+<tr><td>Open</td><td>Typing</td><td>Filters. On a phone, focus moves to the filter with the character.</td></tr>
+<tr><td>Open</td><td><kbd>Enter</kbd></td><td>Chooses the active station, closes, focus back on the field.</td></tr>
+<tr><td>Open</td><td><kbd>Esc</kbd></td><td>Closes without a change, focus back on the field.</td></tr>
+<tr><td>Popover</td><td><kbd>Tab</kbd></td><td>Closes without a change; focus moves on from the field.</td></tr>
+<tr><td>Sheet</td><td><kbd>Tab</kbd></td><td>Moves between Close, the filter, Use my location and the list. The sheet is modal.</td></tr>
+</tbody>
+</table>
+<p>Roles: the field is a <code>button</code> with <code>aria-haspopup="dialog"</code> and <code>aria-expanded</code>, named by its label and its value. The surface is a <code>dialog</code> named by the label. The filter is a <code>combobox</code> controlling a <code>listbox</code> of <code>option</code>s in <code>group</code>s (Saved trip, Near you, Zone 1 to 6), moved with <code>aria-activedescendant</code>.</p>
+</section>
+
+<section>
+<h2>What a screen reader hears</h2>
+<table>
+<thead><tr><th>Moment</th><th>Heard</th></tr></thead>
+<tbody>
+<tr><td>Field focused</td><td class="sp-quote">From, San Francisco, pop-up button, collapsed</td></tr>
+<tr><td>Opened, phone</td><td class="sp-quote">From, dialog. Zone 1, group. San Francisco, Express, selected, 1 of 31</td></tr>
+<tr><td>Opened, desktop</td><td class="sp-quote">From, dialog. Find a station, combo box. San Francisco, Express, selected, 1 of 31</td></tr>
+<tr><td>Typing "pa"</td><td class="sp-quote">4 stations</td></tr>
+<tr><td>On the other end</td><td class="sp-quote">Palo Alto, Your To station. Choosing it swaps the two. Express</td></tr>
+<tr><td>On Stanford</td><td class="sp-quote">Stanford, dimmed. No regular service. Palo Alto is 0.5 mi away</td></tr>
+<tr><td>On a South County stop</td><td class="sp-quote">Capitol, 1 change at San Jose Diridon</td></tr>
+<tr><td>Chosen</td><td class="sp-quote">From is Millbrae. · From, Millbrae, pop-up button, collapsed</td></tr>
+<tr><td>Chosen the other end</td><td class="sp-quote">From is Palo Alto. To is San Francisco.</td></tr>
+<tr><td>Near you</td><td class="sp-quote">Waiting for your location · 2 stations near you</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>Motion</h2>
+<table>
+<thead><tr><th>Moment</th><th>Verb and values</th><th>Reduced motion</th></tr></thead>
+<tbody>
+<tr><td>Sheet opens</td><td>Arrive: up <code>travel-4</code> (24px), <code>dur-doors</code> 220ms, <code>ease-arrive</code>. The kit's Sheet.</td><td>Appears at once.</td></tr>
+<tr><td>Sheet closes</td><td>Depart: 165ms back down, <code>ease-depart</code>.</td><td>Gone at once.</td></tr>
+<tr><td>Popover opens</td><td>Arrive: <code>travel-2</code> (8px) down from the field in brake(8) = 180ms.</td><td>Appears at once.</td></tr>
+<tr><td>Popover closes</td><td>Depart in 135ms (three quarters).</td><td>Gone at once.</td></tr>
+<tr><td>Chevron</td><td>Roll: turns 180° in <code>dur-roll</code>.</td><td>Flips at once.</td></tr>
+<tr><td>Choose</td><td>The surface Departs; the field's new name Rolls in (180ms). A swap Rolls both names in place: nothing flies between fields.</td><td>Names swap at once.</td></tr>
+<tr><td>Rows</td><td>Hover and selection grounds Roll. Filtering adds and removes rows at once. Near you rows Arrive 8px.</td><td>All at once.</td></tr>
+</tbody>
+</table>
+<p>Nothing bounces or loops. Distances and zone numbers never fade.</p>
+</section>
+
+<section>
+<h2>Without script, and weight</h2>
+<p>The page renders <code>&lt;select name="from"&gt;</code> and <code>&lt;select name="to"&gt;</code> in <code>&lt;form method="get" action="/plan"&gt;</code> with Show trains, as today. Each <code>&lt;option&gt;</code> carries <code>data-zone</code>, <code>data-express</code>, <code>data-short</code>, <code>data-lat</code> and <code>data-lon</code>: the island reads its 31 stations from the options, so no station data ships in the script. On hydration the field button replaces the select.</p>
+<table>
+<thead><tr><th>Script</th><th>About</th></tr></thead>
+<tbody>
+<tr><td>Open, close, focus return, swap rule</td><td class="sp-mono">0.5 KB</td></tr>
+<tr><td>Rows, rail classes, zone groups</td><td class="sp-mono">0.5 KB</td></tr>
+<tr><td>Keyboard</td><td class="sp-mono">0.5 KB</td></tr>
+<tr><td>Filter (fold and word starts)</td><td class="sp-mono">0.2 KB</td></tr>
+<tr><td>Near you (geolocation and haversine)</td><td class="sp-mono">0.3 KB</td></tr>
+<tr><td><b>Total, min and gzip</b></td><td class="sp-mono"><b>≈ 2 KB</b></td></tr>
+</tbody>
+</table>
+<p>Estimates. No virtual list (31 rows), no fuzzy search, no map. The Sheet is already on Plan.</p>
+</section>
+
+<section>
+<h2>Where the facts come from</h2>
+<ul>
+<li>Stations, their order, zones, Express stops and short names: the 511 GTFS feed (20261113) in <code>packages/data</code>.</li>
+<li>Stanford: no trains in the published timetable. "0.5 mi": straight line between the two stations' GTFS coordinates.</li>
+<li>South County: in the published timetable, trains from Capitol to Gilroy run only as far as Tamien and San Jose Diridon, so every station north of Tamien needs a change.</li>
+<li>Plan's times (526 at 6:20 PM, 154 at 6:25 PM, 428 at 6:48 PM, 156 at 6:55 PM) and the $8.50 fare: the published weekday timetable for Thursday, October 22, 2026, the app's scenario moment (5:57 PM).</li>
+<li><b>Illustrative:</b> the Near you location, a point by Mountain View station (0.1 and 1.8 mi are measured from it), and the saved trip, the app's fixture (San Francisco ↔ Palo Alto).</li>
+</ul>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
