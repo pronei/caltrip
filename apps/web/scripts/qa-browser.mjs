@@ -79,6 +79,13 @@ const rows = [];
 async function pass({ width, height }, theme, js) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce", javaScriptEnabled: js });
   if (at && js) await context.clock.setFixedTime(new Date(at));
+  // A build with PMTILES_URL (a devbox's apps/web/.env sets it) reads the production tiles on R2, whose CORS allows
+  // localhost:4321 and the Pages origins but not this server's port. Fetch them here and hand them to the page.
+  await context.route((url) => url.pathname.endsWith(".pmtiles") && url.origin !== base, async (route) => {
+    const response = await route.fetch().catch(() => null);
+    if (!response) return route.abort();
+    await route.fulfill({ response, headers: { ...response.headers(), "access-control-allow-origin": "*" } });
+  });
   for (const route of routes) {
     const row = { route, width, theme, js, axe: [], archivo: null, consoleErrors: [], error: null, shot: null };
     rows.push(row);
