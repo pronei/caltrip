@@ -152,7 +152,7 @@ Station view:
   "alerts": [] }
 ```
 
-`departures` covers 45 minutes back to 4 hours ahead, without a terminus's arrivals. `status` is `scheduled | boarding | departed | cancelled`. `expectedAt` and `delayMinutes` are present only when 511 says something about the train. Departure fields follow `Departure` in `docs/data.md`, plus `direction`, `destination`, `scheduledAt` and `expectedAt`. There is no `track`: GTFS-RT doesn't carry it.
+`departures` covers 45 minutes back to 4 hours ahead, without a terminus's arrivals. `status` is `scheduled | boarding | departed | cancelled`. `expectedAt` and `delayMinutes` are present only when 511 says something about the train. Departure fields follow `Departure` in `docs/data.md`, plus `direction`, `destination`, `scheduledAt` and `expectedAt`, and `arrivesAt` and `leavesAt`: 511's own arrival and departure events for the stop, exactly as sent (never the timetable's or a delay carried from another stop; no `arrivesAt` at a train's first stop). At a stop with no published dwell `expectedAt` is 511's arrival, which is what the delay is measured against; the Station view uses `arrivesAt` and `leavesAt` to tell arriving, at the platform and departing apart. There is no `track`: GTFS-RT doesn't carry it.
 
 Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
 

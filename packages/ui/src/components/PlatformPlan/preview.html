@@ -1,10 +1,45 @@
-<!-- @dsCard group="Map" height=1060 -->
-<div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div>
-<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-surface)"></div></div>
+<!-- @dsCard group="Map" height=1500 -->
+<div id="root" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;background:var(--ct-canvas)"></div></div>
 <script>
-  const { createElement: h } = window.React;
-  const { PlatformPlan, Provenance } = window.Caltrain;
+  const { createElement: h, useState } = window.React;
+  const { PlatformPlan, Provenance, SegmentedControl } = window.Caltrain;
+  // One southbound Express walked through its three passing states; the next northbound train is outlined.
+  const STEPS = [
+    { value: "none", label: "None", trains: [], banners: [] },
+    { value: "arriving", label: "Arrive", trains: [{ number: 522, service: "express", track: 2, direction: "sb", status: "arriving" }],
+      banners: [{ state: "arriving", text: "Now arriving · Express 522 · southbound platform" }] },
+    { value: "at-platform", label: "Stand", trains: [{ number: 522, service: "express", track: 2, direction: "sb", status: "at-platform" }],
+      banners: [{ state: "at-platform", text: "At the platform · Express 522 · boards now, leaves 6:39 PM" }] },
+    { value: "departing", label: "Depart", trains: [{ number: 522, service: "express", track: 2, direction: "sb", status: "departing" }],
+      banners: [{ state: "departing", text: "Now departing · Express 522 · next stop Mountain View" }] },
+  ];
+  const NEXT = { number: 425, service: "limited", track: 1, direction: "nb", status: "next", note: "in 13 min" };
+  const PALO_ALTO = {
+    station: "Palo Alto", tracks: 2, trackLabels: { 1: "Northbound", 2: "Southbound" },
+    platforms: [{ after: 0, label: "Northbound platform" }, { after: 2, label: "Southbound platform" }],
+    ends: { south: "San Jose", north: "San Francisco" },
+  };
+  function Walk() {
+    const [step, setStep] = useState(new URLSearchParams(location.search).get("state") || "arriving");
+    const s = STEPS.find((x) => x.value === step) || STEPS[0];
+    return h("div", { style: { display: "grid", gap: "12px" } },
+      h(SegmentedControl, { label: "Train state", value: step, onChange: setStep, items: STEPS.map(({ value, label }) => ({ id: value, label })) }),
+      h(PlatformPlan, { ...PALO_ALTO, trains: [NEXT, ...s.trains], banners: s.banners }));
+  }
   const demo = () => h(React.Fragment, null,
+    h(Walk),
+    h(PlatformPlan, {
+      ...PALO_ALTO, station: "Mountain View",
+      trains: [
+        { number: 151, service: "local", track: 1, status: "at-platform", direction: "nb" },
+        { number: 428, service: "limited", track: 2, status: "arriving", direction: "sb" },
+      ],
+      banners: [
+        { state: "arriving", text: "Now arriving · Limited 428 · southbound platform" },
+        { state: "at-platform", text: "At the platform · Local 151 · boards now, leaves 6:41 PM" },
+      ],
+    }),
     h(PlatformPlan, {
       station: "San Jose Diridon", tracks: 9,
       platforms: [{ after: 0 }, { after: 2 }, { after: 4 }, { after: 6 }, { after: 8 }],
@@ -12,19 +47,12 @@
       trains: [
         { number: 153, service: "local", track: 4, status: "boarding", direction: "nb" },
         { number: 420, service: "limited", track: 5, status: "arriving", direction: "sb" },
-        { number: 527, service: "express", track: 3, status: "arriving", direction: "nb" }
+        { number: 527, service: "express", track: 3, status: "next", direction: "nb", note: "in 8 min, scheduled" },
       ],
-      landmarks: [{ label: "Depot", side: "top", at: 0.3 }, { label: "Plaza", side: "top", at: 0.55 }, { label: "VTA", side: "top", at: 0.9 }]
-    }),
-    h(PlatformPlan, {
-      station: "Palo Alto", tracks: 2, trackLabels: { 1: "Northbound", 2: "Southbound" },
-      platforms: [{ after: 0 }, { after: 2 }], tunnelAt: 0.3,
-      trains: [
-        { number: 151, service: "local", track: 1, status: "departed", direction: "nb" },
-        { number: 428, service: "limited", track: 2, status: "arriving", direction: "sb" }
-      ]
+      landmarks: [{ label: "Depot", side: "top", at: 0.3 }, { label: "Plaza", side: "top", at: 0.55 }, { label: "VTA", side: "top", at: 0.9 }],
     }),
     h(Provenance, { source: "illustrative", detail: "Layouts are schematic; tracks, closures and train positions are not real." })
   );
-  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+  window.ReactDOM.createRoot(document.getElementById("root")).render(demo());
+  window.ReactDOM.createRoot(document.getElementById("root-dark")).render(demo());
 </script>

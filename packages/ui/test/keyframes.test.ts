@@ -90,4 +90,22 @@ describe("one motion grammar", () => {
     expect(card).toContain("ct-arrive-solid ct-stagger");
     expect(card).not.toMatch(/["'`\s]ct-arrive[\s"'`]/);
   });
+  it("PlatformPlan: every motion it uses has a reduced-motion twin, and only the banner dot's Signal loops", () => {
+    const dir = join(root, "packages/ui/src/components/PlatformPlan");
+    const tsx = readFileSync(join(dir, "PlatformPlan.tsx"), "utf8");
+    const css = strip(readFileSync(join(dir, "PlatformPlan.module.css"), "utf8"));
+    const motion = strip(readFileSync(join(root, MOTION), "utf8"));
+    const reduced = /prefers-reduced-motion: reduce\)\s*\{([^}]*)\}/.exec(motion)?.[1] ?? "";
+    const used = [...new Set([...tsx.matchAll(/["'`\s](ct-(?:arrive|arrive-solid|depart|fade|draw|signal|shimmer|stagger))(?=["'`\s])/g)].map((m) => m[1]))];
+    expect(used.sort()).toEqual(["ct-arrive-solid", "ct-signal"]);
+    for (const c of used) expect(reduced).toContain(`.${c}`);
+    // Its own transitions stop under reduced motion; it declares no animation of its own.
+    expect(css).not.toMatch(/(^|[;{\s])animation\s*:/);
+    const ownReduced = /prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(css)?.[1] ?? "";
+    expect(css).toMatch(/transition:/);
+    expect(ownReduced).toMatch(/\.pill\s*\{\s*transition:\s*none/);
+    // The one loop: Signal, on the banner's dot.
+    expect(tsx.match(/ct-signal/g)?.length).toBe(1);
+    expect(tsx).toMatch(/s\.ring, "ct-signal"/);
+  });
 });

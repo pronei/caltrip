@@ -1,6 +1,7 @@
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import type { Service } from "../ServiceBadge/ServiceBadge";
 import { cx } from "../../lib/format";
+import { brake } from "../../lib/motion/brake";
 import s from "./PlatformPlan.module.css";
 
 export type PlatformPlanPlatform = {
@@ -8,16 +9,30 @@ export type PlatformPlanPlatform = {
   after: number;
   label?: string;
 };
+export type PlatformPlanState = "arriving" | "at-platform" | "departing";
 export type PlatformPlanTrain = {
   number: string | number;
   service: Service;
   track: number;
-  status: "boarding" | "arriving" | "departed";
   /**
-   * Which way the train runs. Southbound (the default) comes in at the north end and leaves by the south;
-   * northbound is the mirror image, so it arrives on the left and departs to the right.
+   * Which way the train runs. Southbound (the default) comes in at the north end (right) and leaves by the south;
+   * northbound is the mirror image.
    */
   direction?: "nb" | "sb";
+  /**
+   * "arriving" brakes in from its approach end, "at-platform" stands at the platform's middle, "departing" pulls out
+   * by the far end, "next" is a dashed outline at the approach end that doesn't move. "boarding" and "departed" are
+   * the old names for "at-platform" and "departing" and are still accepted.
+   */
+  status: PlatformPlanState | "next" | "boarding" | "departed";
+  /** For "next": "in 13 min", "in 13 min, scheduled". */
+  note?: string;
+};
+export type PlatformPlanBanner = {
+  state: PlatformPlanState;
+  text: string;
+  /** The train's number: with it a banner keeps its node while its state holds, even if a time in its text changes. */
+  id?: string;
 };
 export type PlatformPlanLandmark = {
   label: string;
@@ -33,7 +48,12 @@ export type PlatformPlanProps = {
   tracks: number;
   platforms: PlatformPlanPlatform[];
   trains?: PlatformPlanTrain[];
-  /** Indexes into `platforms` that are closed: drawn hatched and described as closed. */
+  /**
+   * One line per train in a passing state, under the plan, in a polite status region: "Now arriving · Express 522 ·
+   * southbound platform". Keep a banner's text the same while its state holds, so it is announced once.
+   */
+  banners?: PlatformPlanBanner[];
+  /** Indexes into `platforms` that are closed: drawn dashed with "closed" written on them, and described as closed. */
   closed?: number[];
   /** Depot, plaza, VTA stop and the like, labelled above or below the plan. */
   landmarks?: PlatformPlanLandmark[];
@@ -46,24 +66,26 @@ export type PlatformPlanProps = {
   trackLabels?: Record<number, string>;
   /** Tracks out of use: drawn dashed with "closed" written on them, and described as closed. */
   closedTracks?: number[];
+  /** Where each end of the line leads, written under the plan: `{ south: "San Jose", north: "San Francisco" }`. */
+  ends?: { south: string; north: string };
   className?: string;
 };
 
-const W = 358;
-const X0 = 26;
-const X1 = W - 8;
-/** Width of a label character at the plan's 10px bold sans, for sizing the gutter that holds track names. */
-const LABEL_CHAR = 6.2;
 const SERVICE: Record<Service, string> = { express: "Express", limited: "Limited", local: "Local" };
 const DIRECTION = { nb: "Northbound", sb: "Southbound" } as const;
-/** Where a pill sits along its track, 0 = south (left) to 1 = north (right), by status, for a southbound train. */
-const STATUS_X = { departed: 0.08, boarding: 0.45, arriving: 0.72 };
+type Drawn = PlatformPlanState | "next";
+const OLD: Record<PlatformPlanTrain["status"], Drawn> = { arriving: "arriving", "at-platform": "at-platform", departing: "departing", next: "next", boarding: "at-platform", departed: "departing" };
+const WORDS: Record<Drawn, string> = { arriving: "now arriving on", "at-platform": "at the platform on", departing: "now departing from", next: "next on" };
+/**
+ * Where a train's middle sits along its track, 0 = south (left) to 1 = north (right), for a southbound train: it
+ * brakes to a stop short of the platform's middle, stands at the middle, and pulls out by the south end, its number still in view until it is gone.
+ * Northbound is the mirror image. A next train's outline is anchored at its approach end (`next` is that end's edge).
+ */
+const AT: Record<Drawn, number> = { arriving: 0.8, "at-platform": 0.5, departing: 0.2, next: 0.96 };
+/** The plan's width the motion durations are sized for: a phone's. */
+const NOMINAL_W = 300;
 
-/** Northbound trains run left to right: they arrive at the south end and leave by the north. */
-function pillAt(t: PlatformPlanTrain): number {
-  if (t.direction !== "nb" || t.status === "boarding") return STATUS_X[t.status];
-  return t.status === "arriving" ? STATUS_X.departed : STATUS_X.arriving;
-}
+const at = (state: Drawn, dir: "nb" | "sb") => (dir === "nb" ? 1 - AT[state] : AT[state]);
 
 function describe(p: PlatformPlanProps): string {
   const { station, tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt, trackLabels, closedTracks = [] } = p;
@@ -76,102 +98,163 @@ function describe(p: PlatformPlanProps): string {
   });
   for (const t of closedTracks) parts.push(`${name(t).replace(/^./, (c) => c.toUpperCase())} is closed.`);
   if (tunnelAt !== undefined) parts.push("A pedestrian tunnel under the tracks joins the platforms, with ramps.");
-  for (const t of trains) parts.push(`${t.direction ? `${DIRECTION[t.direction]} ` : ""}${SERVICE[t.service]} train ${t.number} ${t.status} on ${name(t.track)}.`);
+  for (const t of trains) {
+    const state = OLD[t.status];
+    parts.push(`${t.direction ? `${DIRECTION[t.direction]} ` : ""}${SERVICE[t.service]} train ${t.number} ${WORDS[state]} ${name(t.track)}${state === "next" && t.note ? `, ${t.note}` : ""}.`);
+  }
   for (const l of landmarks) parts.push(`${l.label} ${l.side === "top" ? `beyond ${name(1)}` : `beyond ${name(tracks)}`}, toward the ${l.at < 0.5 ? "south" : "north"} end.`);
   return parts.join(" ");
 }
 
-/** The Station tier: a schematic SVG plan of tracks, platforms, tunnel and landmarks, with trains on their tracks. */
-export function PlatformPlan(props: PlatformPlanProps) {
-  const { tracks, platforms, trains = [], closed = [], landmarks = [], tunnelAt, trackLabels, closedTracks = [], className } = props;
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const titleId = `${uid}-t`, descId = `${uid}-d`, hatchId = `${uid}-h`;
+/** Two rails on their ties, drawn edge to edge: ties are one dashed stroke, so each lands on whole pixels at any width. */
+function Rails({ closed }: { closed: boolean }) {
+  return (
+    <svg className={cx(s.rails, closed && s.closedRails)} aria-hidden="true" focusable="false">
+      <line className={s.ties} x1="0" x2="100%" y1="8" y2="8" />
+      <line className={s.rail} x1="0" x2="100%" y1="4" y2="4" />
+      <line className={s.rail} x1="0" x2="100%" y1="12" y2="12" />
+    </svg>
+  );
+}
 
-  // Lay rows out top to bottom: landmarks, then platforms and tracks in order, then landmarks.
-  let y = landmarks.some((l) => l.side === "top") ? 36 : 20;
-  const trackY: Record<number, number> = {};
-  const platformRows: { i: number; y: number; h: number }[] = [];
-  const addPlatforms = (after: number) => platforms.forEach((pl, i) => {
-    if (pl.after !== after) return;
-    const h = after > 0 && after < tracks ? 22 : 16;
-    platformRows.push({ i, y, h });
-    y += h + 6;
-  });
+function Train({ t, edge }: { t: PlatformPlanTrain; edge: "top" | "bottom" | null }) {
+  const state = OLD[t.status];
+  const dir = t.direction ?? "sb";
+  const x = at(state, dir);
+  // A train travels as itself: it enters with Arrive (solid: its number never fades), glides to the platform's middle
+  // and pulls out with Depart's curve. Each move's length follows its distance.
+  const enter = dir === "nb" ? -1 : 1;
+  const style = {
+    "--at": String(x),
+    "--ct-from-x": `${Math.round(enter * NOMINAL_W * 0.5)}px`,
+    "--ct-ms": `${brake(NOMINAL_W * (state === "departing" ? 0.3 : state === "at-platform" ? 0.3 : 0.5))}ms`,
+  } as CSSProperties;
+  if (state === "next") {
+    return (
+      <span data-train={t.number} data-status="next" className={cx(s.next, s[dir])} style={style}>
+        <span className={s.nextNum}>{t.number}</span>
+        {t.note ? <><span aria-hidden="true">·</span><span>{t.note}</span></> : null}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-train={t.number}
+      data-status={state}
+      className={cx(s.pill, s[t.service], s[dir], s[state], state === "at-platform" && edge && s[`edge-${edge}`], state === "arriving" && "ct-arrive-solid")}
+      style={style}
+    >
+      <span className={s.cab} />
+      <span className={s.num}>{t.number}</span>
+      <span className={s.word}>{SERVICE[t.service]}</span>
+    </span>
+  );
+}
+
+function Banner({ b }: { b: PlatformPlanBanner }) {
+  const [head, ...rest] = b.text.split(" · ");
+  return (
+    <p className={cx(s.banner, s[`b-${b.state}`])} data-banner={b.id}>
+      <span data-dot aria-hidden="true" className={s.dot}>
+        {b.state === "departing" ? null : <span className={cx(s.ring, "ct-signal")} />}
+      </span>
+      <span className={s.bannerText}>
+        <span className={s.bannerHead}>{head}</span>
+        {rest.length ? <><span className="ct-sr"> · </span><span className={s.bannerRest}>{rest.join(" · ")}</span></> : null}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * The Station view's plan: tracks as rows (north to the right), side and island platforms as labelled slabs, the
+ * tunnel and landmarks, trains in their passing states, and a banner under it for each.
+ */
+export function PlatformPlan(props: PlatformPlanProps) {
+  const { tracks, platforms, trains = [], banners = [], closed = [], landmarks = [], tunnelAt, trackLabels, closedTracks = [], ends, className } = props;
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const titleId = `${uid}-t`, descId = `${uid}-d`;
+  const dense = tracks > 3;
+  // Track names need a wider gutter than numbers do: 11px bold spaced capitals run about 8.2px a letter.
+  const longest = Math.max(0, ...Object.values(trackLabels ?? {}).map((l) => l.length));
+  const gutter = longest ? Math.ceil(longest * 8.2) + 16 : 24;
+
+  // Rows top to bottom: platforms after track 0, then each track followed by the platforms after it.
+  type Row = { kind: "platform"; i: number } | { kind: "track"; t: number };
+  const rows: Row[] = [];
+  const addPlatforms = (after: number) => platforms.forEach((pl, i) => { if (pl.after === after) rows.push({ kind: "platform", i }); });
   addPlatforms(0);
   for (let t = 1; t <= tracks; t++) {
-    trackY[t] = y + 11;
-    y += 22 + 6;
+    rows.push({ kind: "track", t });
     addPlatforms(t);
   }
-  const plan = { top: platformRows.length ? Math.min(...platformRows.map((r) => r.y)) : trackY[1] - 11, bottom: y - 6 };
-  y += landmarks.some((l) => l.side === "bottom") ? 16 : 0;
-  const H = y + 4;
-  // Track names need a wider gutter than numbers do.
-  const longest = Math.max(0, ...Object.values(trackLabels ?? {}).map((l) => l.length));
-  const x0 = longest ? Math.max(X0, Math.ceil(12 + longest * LABEL_CHAR)) : X0;
-  const px = (at: number) => x0 + at * (X1 - x0);
-  const platX0 = px(0.22), platX1 = px(0.92);
+  // The platform a standing train boards from: the one below its track, else the one above.
+  const edgeOf = (track: number): "top" | "bottom" | null =>
+    platforms.some((p) => p.after === track) ? "bottom" : platforms.some((p) => p.after === track - 1) ? "top" : null;
+  const top = landmarks.filter((l) => l.side === "top");
+  const bottom = landmarks.filter((l) => l.side === "bottom");
+  const landmarkRow = (ls: PlatformPlanLandmark[]) =>
+    ls.length ? (
+      <div className={s.landmarks}>
+        <span />
+        <span className={s.area}>{ls.map((l) => <span key={l.label} className={s.landmark} style={{ "--at": String(l.at) } as CSSProperties}>{l.label}</span>)}</span>
+      </div>
+    ) : null;
 
   return (
-    <svg className={cx(s.root, className)} viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${titleId} ${descId}`}>
-      <title id={titleId}>{`${props.station} platform plan`}</title>
-      <desc id={descId}>{describe(props)}</desc>
-      <defs>
-        <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" className={s.hatchBg} />
-          <line x1="0" y1="0" x2="0" y2="6" className={s.hatchLine} />
-        </pattern>
-      </defs>
-      <g aria-hidden="true">
-        <text x={X1} y={12} className={s.north} textAnchor="end">North →</text>
-
-        {platformRows.map(({ i, y: py, h }) => (
-          <g key={`p${i}`}>
-            <rect x={platX0} y={py} width={platX1 - platX0} height={h} rx={4} className={s.platform} style={closed.includes(i) ? { fill: `url(#${hatchId})` } : undefined} />
-            {platforms[i].label || closed.includes(i) ? (
-              <text x={platX0 + 6} y={py + h / 2 + 3.5} className={s.platformLabel}>{[platforms[i].label, closed.includes(i) ? "closed" : null].filter(Boolean).join(" · ")}</text>
-            ) : null}
-          </g>
-        ))}
-
-        {tunnelAt !== undefined ? (
-          <g>
-            <rect x={px(tunnelAt) - 5} y={plan.top} width={10} height={plan.bottom - plan.top} rx={3} className={s.tunnel} />
-            {platformRows.map(({ i, y: py, h }) => <circle key={`r${i}`} cx={px(tunnelAt)} cy={py + h / 2} r={2.6} className={s.ramp} />)}
-          </g>
+    <div className={cx(s.root, dense && s.dense, className)} style={{ "--gutter": `${gutter}px` } as CSSProperties}>
+      <div className={s.plan} role="img" aria-labelledby={`${titleId} ${descId}`}>
+        <span id={titleId} hidden>{`${props.station} platform plan`}</span>
+        <span id={descId} data-desc hidden>{describe(props)}</span>
+        <div className={s.north} aria-hidden="true"><span />North →</div>
+        {landmarkRow(top)}
+        <div className={s.rows}>
+          {rows.map((r) => {
+            if (r.kind === "platform") {
+              const pl = platforms[r.i];
+              const isClosed = closed.includes(r.i);
+              const island = pl.after > 0 && pl.after < tracks;
+              const label = [pl.label, isClosed ? "closed" : null].filter(Boolean).join(" · ");
+              return (
+                <div key={`p${r.i}`} className={cx(s.row, s.platformRow)}>
+                  <span />
+                  <span className={s.area}>
+                    <span className={cx(s.platform, island && s.island, isClosed && s.closedPlatform)}>
+                      {label ? <span className={s.platformLabel}>{label}</span> : null}
+                    </span>
+                    {tunnelAt !== undefined ? <span className={s.ramp} style={{ "--at": String(tunnelAt) } as CSSProperties} /> : null}
+                  </span>
+                </div>
+              );
+            }
+            const t = r.t;
+            const isClosed = closedTracks.includes(t);
+            return (
+              <div key={`t${t}`} className={cx(s.row, s.trackRow)}>
+                {trackLabels?.[t] ? <span className={s.trackName}>{trackLabels[t]}</span> : <span className={s.trackNo}>{t}</span>}
+                <span className={cx(s.area, s.track)}>
+                  <Rails closed={isClosed} />
+                  {isClosed ? <span className={s.closedLabel}>closed</span> : null}
+                  {trains.filter((x) => x.track === t).map((x) => <Train key={String(x.number)} t={x} edge={edgeOf(t)} />)}
+                </span>
+              </div>
+            );
+          })}
+          {tunnelAt !== undefined ? (
+            <div className={s.tunnelBox} aria-hidden="true">
+              <span />
+              <span className={s.area}><span className={s.tunnel} style={{ "--at": String(tunnelAt) } as CSSProperties} /></span>
+            </div>
+          ) : null}
+        </div>
+        {landmarkRow(bottom)}
+        {ends ? (
+          <div className={s.ends} aria-hidden="true"><span>← {ends.south}</span><span>{ends.north} →</span></div>
         ) : null}
-
-        {Array.from({ length: tracks }, (_, k) => k + 1).map((t) => {
-          const isClosed = closedTracks.includes(t);
-          return (
-            <g key={`t${t}`} className={isClosed ? s.closedTrack : undefined}>
-              {trackLabels?.[t] ? (
-                <text x={4} y={trackY[t] + 3.5} className={s.trackName}>{trackLabels[t]}</text>
-              ) : (
-                <text x={4} y={trackY[t] + 3.5} className={s.trackNo}>{t}</text>
-              )}
-              <line x1={x0 - 8} x2={X1} y1={trackY[t]} y2={trackY[t]} className={s.track} />
-              {isClosed ? <text x={px(0.08)} y={trackY[t] + 3.5} className={s.closedLabel}>closed</text> : null}
-            </g>
-          );
-        })}
-
-        {trains.filter((t) => trackY[t.track] !== undefined).map((t) => {
-          const cx0 = px(pillAt(t));
-          const ty = trackY[t.track];
-          return (
-            <g key={`${t.number}-${t.track}`} className={cx(s.train, t.status === "departed" ? s.departed : s[t.service], s[t.status])}>
-              <rect x={cx0 - 19} y={ty - 8} width={38} height={16} rx={5} className={s.pill} />
-              <text x={cx0} y={ty + 3.5} textAnchor="middle" className={s.pillText}>{t.number}</text>
-              <text x={cx0 + 23} y={ty + 3.5} className={s.status}>{t.status}</text>
-            </g>
-          );
-        })}
-
-        {landmarks.map((l) => (
-          <text key={l.label} x={px(l.at)} y={l.side === "top" ? 28 : H - 6} textAnchor="middle" className={s.landmark}>{l.label}</text>
-        ))}
-      </g>
-    </svg>
+      </div>
+      <div className={s.banners} role="status" aria-live="polite" aria-atomic="false">
+        {banners.map((b) => <Banner key={b.id ? `${b.id}|${b.state}` : `${b.state}|${b.text}`} b={b} />)}
+      </div>
+    </div>
   );
 }

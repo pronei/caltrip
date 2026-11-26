@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+import type { LiveDeparture, NetworkView, StationView as LiveStationView } from "@caltrip/data/live/browser";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createCorridor } from "../map/corridor";
+import { mapStations } from "../map/server";
+
+const state = vi.hoisted(() => ({ now: 0, station: null as unknown, network: null as unknown }));
+vi.mock("../lib/live", () => ({
+  useLive: (topic: string | null) => (topic === "network" ? state.network : topic ? state.station : null),
+  useNow: () => new Date(state.now),
+}));
+vi.mock("./timetable", () => ({ useTimetable: () => null }));
+const { StationView } = await import("./station");
+
+const corridor = createCorridor(mapStations());
+const iso = (ms: number) => new Date(ms).toISOString();
+const A = Date.parse("2026-10-22T18:38:10-07:00");
+const D = A + 50_000;
+const DEP: LiveDeparture = {
+  train: 522, service: "express", direction: "sb", destination: "san-jose-diridon", departs: "18:38",
+  scheduledAt: "2026-10-22T18:38:00-07:00", expectedAt: iso(A), arrivesAt: iso(A), leavesAt: iso(D), delayMinutes: 0, status: "scheduled", provenance: "live",
+};
+const NB: LiveDeparture = { ...DEP, train: 425, service: "limited", direction: "nb", destination: "san-francisco", departs: "18:51", scheduledAt: iso(A + 13 * 60_000), expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, delayMinutes: undefined, provenance: "schedule" };
+const live = (departures: LiveDeparture[], stale = false) => ({
+  view: { source: "511", stale, asOf: iso(A - 20_000), station: "palo-alto", departures, alerts: [] } as unknown as LiveStationView,
+  stale, asOf: A - 20_000, source: "511", cached: false, offsetMs: 0,
+});
+const network = (standing: string | undefined, stale = false) => ({
+  view: { source: "511", stale, everySeconds: 30, systems: [], vehicles: [{ id: "522", system: "caltrain", line: "caltrain", alongM: 0, asOf: iso(A), source: "reported", standing, provenance: "live" }] } as unknown as NetworkView,
+  stale, asOf: A, source: "511", cached: false, offsetMs: 0,
+});
+
+const render = () => {
+  const station = corridor.station("palo-alto")!;
+  const html = renderToString(createElement(StationView, {
+    station, corridor, first: { now: null, vehicles: [] }, notices: [], timetableUrl: "/map/timetable.json", trains: [], sheet: { height: "half" as never, onHeightChange: () => {} },
+  }));
+  return new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+};
+const drawn = (d: Document) => [...d.querySelectorAll("[data-train]")].map((t) => [t.getAttribute("data-train"), t.getAttribute("data-status")]);
+const banners = (d: Document) => d.querySelector('[role="status"]')?.textContent ?? "";
+
+beforeEach(() => {
+  state.now = A - 30_000;
+  state.station = live([DEP, NB]);
+  state.network = null;
+});
+
+describe("the Station view", () => {
+  it("an arriving train is on the plan with its banner, and its row says Now arriving", () => {
+    const d = render();
+    expect(drawn(d)).toContainEqual(["522", "arriving"]);
+    expect(banners(d)).toContain("Now arriving · Express 522 · southbound platform");
+    const row = d.querySelector('[data-row="522"]');
+    expect(row?.textContent).toContain("Now arriving");
+  });
+
+  it("walks the train through at the page's clock", () => {
+    state.now = A + 10_000;
+    expect(banners(render())).toContain("At the platform · Express 522 · boards now, leaves 6:39 PM");
+    state.now = D + 10_000;
+    expect(banners(render())).toMatch(/^Now departing · Express 522/);
+    state.now = D + 31_000;
+    const d = render();
+    expect(drawn(d).filter(([, s]) => s !== "next")).toEqual([]);
+    expect(banners(d)).toBe("");
+  });
+
+  it("with only scheduled departures there is no train and no banner, and the next train is outlined", () => {
+    state.station = live([{ ...DEP, provenance: "schedule", expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined }, NB]);
+    state.now = A;
+    const d = render();
+    expect(drawn(d)).toEqual([["425", "next"]]);
+    expect(banners(d)).toBe("");
+    expect(d.querySelector('[data-train="425"]')?.textContent).toContain("in 13 min, scheduled");
+  });
+
+  it("a train 511's position says is stopped here is at the platform even past its time", () => {
+    state.network = network("palo-alto");
+    state.now = D + 5 * 60_000;
+    const d = render();
+    expect(drawn(d)).toContainEqual(["522", "at-platform"]);
+    expect(banners(d)).toContain("At the platform · Express 522 · boards now");
+    expect(banners(d)).not.toContain("leaves");
+  });
+
+  it("a stale view shows no train and no banner, and says why", () => {
+    state.station = live([DEP, NB], true);
+    state.now = A;
+    const d = render();
+    expect(drawn(d).filter(([, s]) => s !== "next")).toEqual([]);
+    expect(banners(d)).toBe("");
+    expect(d.body.textContent).toContain("Live times are out of date");
+  });
+
+  it("a stale network view doesn't hold a train at the platform", () => {
+    state.network = network("palo-alto", true);
+    state.now = D + 5 * 60_000;
+    expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
+  });
+
+  it("a departure 511 says is boarding (its position at the platform) is held there past its time", () => {
+    state.station = live([{ ...DEP, status: "boarding" }, NB]);
+    state.now = D + 5 * 60_000;
+    expect(drawn(render())).toContainEqual(["522", "at-platform"]);
+  });
+
+  it("an estimated position standing here doesn't count, only a reported one", () => {
+    const est = network("palo-alto");
+    (est.view as unknown as { vehicles: { source: string }[] }).vehicles[0].source = "estimated";
+    state.network = est;
+    state.now = D + 5 * 60_000;
+    expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
+  });
+
+  it("each banner is keyed by its train, so a time change within a state keeps its node", () => {
+    state.now = A + 10_000;
+    const d = render();
+    expect(d.querySelector('[role="status"] [data-banner]')?.getAttribute("data-banner")).toBe("522");
+  });
+
+  it("without the network topic the times alone decide", () => {
+    state.network = null;
+    state.now = A + 10_000;
+    expect(drawn(render())).toContainEqual(["522", "at-platform"]);
+    state.now = D + 5 * 60_000;
+    expect(drawn(render()).filter(([, s]) => s !== "next")).toEqual([]);
+  });
+});
+
+describe("the Station view without the live service", () => {
+  it("says there are no live times rather than that no train is there", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    const d = render();
+    expect(d.body.textContent).not.toContain("Live times are out of date");
+    expect(d.body.textContent).not.toContain("No train at the platforms right now.");
+  });
+});

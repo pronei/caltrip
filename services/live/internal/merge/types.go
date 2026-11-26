@@ -30,13 +30,20 @@ type Header struct {
 // instants and the train's direction and terminus so a client can sort and
 // label rows without the schedule.
 type Departure struct {
-	Train        string     `json:"train"`
-	Service      string     `json:"service"`
-	Direction    string     `json:"direction"`
-	Destination  string     `json:"destination"`
-	Departs      string     `json:"departs"`
-	ScheduledAt  time.Time  `json:"scheduledAt"`
-	ExpectedAt   *time.Time `json:"expectedAt,omitempty"`
+	Train       string     `json:"train"`
+	Service     string     `json:"service"`
+	Direction   string     `json:"direction"`
+	Destination string     `json:"destination"`
+	Departs     string     `json:"departs"`
+	ScheduledAt time.Time  `json:"scheduledAt"`
+	ExpectedAt  *time.Time `json:"expectedAt,omitempty"`
+	// ArrivesAt and LeavesAt are 511's own arrival and departure events for
+	// this train at this stop, as 511 sent them: never from the timetable or
+	// a delay carried from another stop. No ArrivesAt at a train's first stop.
+	// The Station view tells "arriving", "at the platform" and "departing"
+	// apart with them.
+	ArrivesAt    *time.Time `json:"arrivesAt,omitempty"`
+	LeavesAt     *time.Time `json:"leavesAt,omitempty"`
 	DelayMinutes *int       `json:"delayMinutes,omitempty"`
 	Status       string     `json:"status"` // scheduled | boarding | departed | cancelled
 	Provenance   Provenance `json:"provenance"`

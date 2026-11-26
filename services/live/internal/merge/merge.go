@@ -168,8 +168,10 @@ type run struct {
 type stopInfo struct {
 	arrive, depart time.Time // scheduled
 	expected       *time.Time
-	delay          *int // minutes
-	passed         bool // 511 no longer predicts it: the train has been there
+	arrives        *time.Time // 511's own arrival event, when it sent one
+	leaves         *time.Time // 511's own departure event, when it sent one
+	delay          *int       // minutes
+	passed         bool       // 511 no longer predicts it: the train has been there
 	skipped        bool
 	live           bool // 511 said something about this stop
 }
@@ -243,6 +245,8 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 
 	type upd struct {
 		expected *time.Time
+		arrives  *time.Time
+		leaves   *time.Time
 		delaySec *int64
 		skipped  bool
 	}
@@ -260,6 +264,10 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 		}
 		var x upd
 		x.skipped = u.GetScheduleRelationship() == gtfs.TripUpdate_StopTimeUpdate_SKIPPED
+		if idx > 0 {
+			x.arrives = m.eventTime(u.GetArrival())
+		}
+		x.leaves = m.eventTime(u.GetDeparture())
 		// Compare like with like. Caltrain's timetable mostly publishes
 		// arrival == departure, while 511 predicts a departure about a minute
 		// after the arrival; measuring that departure against the timetable
@@ -304,6 +312,9 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 			if x.delaySec != nil {
 				carry = x.delaySec
 			}
+			if !x.skipped {
+				s.arrives, s.leaves = x.arrives, x.leaves
+			}
 			if x.expected != nil {
 				s.expected, s.delay, s.live = x.expected, minutes(*x.delaySec), true
 				continue
@@ -318,6 +329,15 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 		r.vpContradicted = m.contradicts(r)
 	}
 	return r
+}
+
+// eventTime is an event's absolute time, or nil when 511 gave only a delay.
+func (m *merger) eventTime(ev *gtfs.TripUpdate_StopTimeEvent) *time.Time {
+	if ev == nil || ev.GetTime() <= 0 {
+		return nil
+	}
+	at := time.Unix(ev.GetTime(), 0).In(m.s.Location)
+	return &at
 }
 
 func hasEvent(ev *gtfs.TripUpdate_StopTimeEvent) bool {
@@ -361,6 +381,8 @@ func (m *merger) stationView(id string, runs []*run, alerts []Alert, h Header) *
 			Departs:      s.depart.Format("15:04"),
 			ScheduledAt:  s.depart,
 			ExpectedAt:   s.expected,
+			ArrivesAt:    s.arrives,
+			LeavesAt:     s.leaves,
 			DelayMinutes: s.delay,
 			Status:       m.departureStatus(r, i),
 			Provenance:   m.prov(s.live),
@@ -392,15 +414,17 @@ func (m *merger) departureStatus(r *run, i int) string {
 		return "departed"
 	}
 	if s.expected != nil {
-		if s.expected.Before(m.in.Now.Add(-departedGrace)) {
-			return "departed"
-		}
+		// 511's position at the platform, with the stop still predicted, wins over the clock: a train held past its
+		// expected time hasn't left (the Station view keeps it "At the platform").
 		if r.vp != nil && !r.vpContradicted && r.next == i && !s.expected.After(m.in.Now.Add(boardingAhead)) {
 			st, _ := m.s.Station(r.train.Stops[i].StationID)
 			p := r.vp.GetPosition()
 			if distanceM(float64(p.GetLatitude()), float64(p.GetLongitude()), st.Lat, st.Lon) <= boardingRadiusM {
 				return "boarding"
 			}
+		}
+		if s.expected.Before(m.in.Now.Add(-departedGrace)) {
+			return "departed"
 		}
 		return "scheduled"
 	}

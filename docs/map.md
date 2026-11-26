@@ -58,7 +58,32 @@ The kit Sheet in its `persistent` mode. Its layout is the mockup's (`docs/design
 
 - **Bay** ("Trains on the Bay now", the date and time): the picked train; Systems; Caltrain trains now with the Provenance line (`lib/positions.ts`); a train key and a station key, apart; the 30 stations as links; the unofficial line.
 - **Area** (the station's name; zone, Express stop, "change for BART"): the picked train; the scenario's notices; Change here (each connecting system, "Departures appear when live data is connected" until M4, which fills the `live` slot); Caltrain from here (the next four departures, the trains nearby, Platforms and departures, Station page, the neighbours along the line); Connections within 350 m (ConnectionCards, as before); from 900px the system switches.
-- **Station** (`baymap/station.tsx`, whole: its own live stream, clock and board): boarding now, next departures, 511's notices, Map of the area, Station page; the plan where the map was. M5 rebuilds it.
+- **Station** (`baymap/station.tsx`, whole: its own live streams, clock and board): at the platforms (the trains on the plan, each with its state in words where the minutes would be), next departures, 511's notices, Map of the area, Station page; the plan where the map was (below).
+
+## Station
+
+The Station view (WP19, the map rework's M5) is the kit's PlatformPlan with no basemap, north to the right: tracks with ties, platforms as labelled slabs, a gutter of track names, and where the line leads at each end. It is laid out in pixels, not scaled, so it is crisp from 320 to 720px wide; Diridon's nine tracks (the scenario's) scroll in their box.
+
+**A train is drawn only while one of three states is true**, each with a banner under the plan (`baymap/platform.ts`, `platformTrains`):
+
+| State | When | Banner |
+| --- | --- | --- |
+| Now arriving | From `ARRIVING_S` (60 s) before 511's expected arrival | "Now arriving · Express 522 · southbound platform" |
+| At the platform | From the arrival to 511's expected departure | "At the platform · Express 522 · boards now, leaves 6:39 PM" |
+| Now departing | For `DEPARTING_S` (30 s) after the departure | "Now departing · Express 522 · next stop Mountain View" |
+
+- The times are 511's own events for the stop (`arrivesAt` and `leavesAt` on a live departure, from `services/live`); with no arrival event the arrival is `expectedAt`, so the train is arriving until it leaves, then departing. A departure counts only when its provenance isn't `schedule` and it isn't cancelled: **the timetable alone never puts a train at the platform**. (A delay 511 gave at an earlier stop and carried to this one counts: it is 511's estimate, and the row says "live from 511".)
+- **511's position wins:** a train the service marks `boarding` here (511's reported fix within 300 m of the station, the stop still predicted; it stays boarding past its expected time while the fix stays there), or a Caltrain vehicle the `network` view *reports* standing here, is at the platform whatever its times say, for as long as that holds (the banner then says "boards now" without a time already gone), even once 511 stops predicting the stop. An estimated place never holds a train. Without either, the times alone decide.
+- **Where a train's run starts** (San Francisco, Diridon, Tamien, Gilroy, by the timetable) it is never "Now arriving": it is at the platform by its position, then departing.
+- One train per track, the earlier first (a train standing by position before one only arriving); both directions can show, each with its banner.
+- The states run on the page's clock (`useNow(live, 1000)`, one tick a second on this view) and each update from the stream corrects them. A **stale** station view (or a stale network view, for standing) draws no train and no banner, and the sheet says "Live times are out of date". With no live view at all the sheet says there are no live times rather than that no train is there.
+- **The next train** on a track with no train in a state is a still, dashed outline at its approach end with its number and "in 13 min", or "in 13 min, scheduled" when the time is only the timetable's (`nextTrains`, within `NEXT_WITHIN_MIN`, 60 minutes). With no fresh live view it comes from the timetable.
+- A train's track is its direction's (Northbound, Southbound); on Diridon's illustrative plan, the board's track. A train ending its run here isn't in the station's departures, so it isn't drawn arriving at a terminus.
+- **Motion:** an arriving train enters with Arrive (solid: its number never fades), glides to the platform's middle and pulls out with Depart's curve; the banner's dot is the Signal pulse (with the picked train's ring, the only two loops on the map; the departing banner's dot is still). The words never blink. Under reduced motion every train is drawn in place and the dot is still.
+- **Screen readers:** the plan is one image with a description of every train and its state; the banners are one polite status region, and a banner keeps its node while its words stay the same, so each state is heard once, when it changes.
+- In the scenario the plan draws the fixture's trains standing at the station, labelled illustrative.
+
+Tests: `baymap/platform.test.ts` (the states at their seconds, no train from the timetable or a stale view, standing wins, one per direction, the words), `baymap/station.test.ts` (the view with its live hooks stubbed), `packages/ui/test/platformplan.test.tsx`, and `e2e/map-station.spec.ts` (a train walked through on the page's clock, the words never blinking, reduced motion, no live data, and each state at 390×844 and 1440×900 in both themes with axe and no overlaps).
 
 ## First paint, and without the map
 

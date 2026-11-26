@@ -1,31 +1,88 @@
-.root { display: block; width: 100%; height: auto; font-family: var(--ct-font-sans); }
-.north { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
-.track { stroke: var(--ct-ink-3); stroke-width: 2; }
-.trackName { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
-.closedTrack .track { stroke-dasharray: 4 4; }
-.closedLabel { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
-.trackNo { font-family: var(--ct-font-mono); font-size: 11px; font-weight: 700; fill: var(--ct-ink-2); }
-.platform { fill: var(--ct-surface-2); stroke: var(--ct-border); stroke-width: 1; }
-.platformLabel { font-size: 9px; font-weight: 700; letter-spacing: .04em; fill: var(--ct-ink-2); }
-.hatchBg { fill: var(--ct-surface-2); }
-.hatchLine { stroke: var(--ct-local-ring); stroke-width: 2; }
-.tunnel { fill: color-mix(in srgb, var(--ct-ink) 10%, transparent); stroke: var(--ct-local-ring); stroke-dasharray: 3 2; stroke-width: 1; }
-.ramp { fill: var(--ct-ink-2); }
-.landmark { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; fill: var(--ct-ink-2); }
+/* The plan is laid out in pixels, not scaled: rows have fixed heights, strokes sit on whole pixels and no text is under
+   11px at any width. Along the track, positions are fractions of the track's width (--at, 0 = south, 1 = north). */
+.root { --ground: var(--ct-plan-ground, var(--ct-canvas)); font-family: var(--ct-font-sans); color: var(--ct-ink); container-type: inline-size; }
+.plan { position: relative; }
+.north, .ends, .landmark, .trackName, .closedLabel { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ct-ink-2); white-space: nowrap; }
+.north { display: grid; grid-template-columns: var(--gutter) 1fr; text-align: right; margin-bottom: var(--ct-space-2); }
+.ends { display: flex; justify-content: space-between; gap: var(--ct-space-3); margin: var(--ct-space-2) 0 0 var(--gutter); }
+.landmarks { display: grid; grid-template-columns: var(--gutter) 1fr; height: 20px; }
+.landmark { position: absolute; top: 2px; left: calc(var(--at) * 100%); translate: -50% 0; }
 
-.pill { stroke-width: 1.5; }
-.pillText { font-family: var(--ct-font-mono); font-size: 10px; font-weight: 700; }
-.status { font-size: 10px; font-weight: 700; fill: var(--ct-ink-2); }
-.express .pill { fill: var(--ct-signal); stroke: var(--ct-signal); }
-.express .pillText { fill: var(--ct-on-signal); }
-.limited .pill { fill: var(--ct-limited); stroke: var(--ct-limited-ink); }
-.limited .pillText { fill: var(--ct-limited-ink); }
-.local .pill { fill: var(--ct-surface); stroke: var(--ct-local-ring); }
-.local .pillText { fill: var(--ct-ink); }
-.departed .pill { fill: var(--ct-past); stroke: var(--ct-border); }
-.departed .pillText, .departed .status { fill: var(--ct-ink-3); }
-.arriving .pill { stroke-dasharray: 3 2; }
-.boarding .status { fill: var(--ct-signal-ink); }
-/* A surface halo keeps words readable where they cross a track. */
-.status, .platformLabel, .landmark, .closedLabel { paint-order: stroke; stroke: var(--ct-surface); stroke-width: 4px; stroke-linejoin: round; }
-.platformLabel { stroke: var(--ct-surface-2); }
+.rows { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.row { display: grid; grid-template-columns: var(--gutter) 1fr; align-items: center; }
+.area { position: relative; min-width: 0; height: 100%; }
+.trackRow { position: relative; z-index: 2; height: 32px; }
+.trackName { padding-right: var(--ct-space-3); }
+.trackNo { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--ct-ink-2); }
+/* Trains come in and leave past the ends; the boarding edge reaches over the platform. */
+.track { overflow-x: clip; overflow-y: visible; }
+
+.rails { position: absolute; left: 0; top: calc(50% - 8px); display: block; width: 100%; height: 16px; overflow: visible; }
+.rail { stroke: var(--ct-ink-3); stroke-width: 2; }
+.ties { stroke: var(--ct-border); stroke-width: 14; stroke-dasharray: 2 10; }
+.closedRails .rail { stroke-dasharray: 6 4; }
+.closedRails .ties { stroke-dasharray: 2 22; }
+.closedLabel { position: absolute; left: 8px; top: calc(50% - 8px); padding: 0 4px; background: var(--ground); }
+
+.platformRow { position: relative; z-index: 0; height: 36px; }
+.platform { position: absolute; inset: 0 4%; display: flex; align-items: center; border: 1px solid var(--ct-border); border-radius: 10px; background: var(--ct-surface); overflow: hidden; }
+.platformLabel { padding: 0 var(--ct-space-3); font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.closedPlatform { border-style: dashed; border-color: var(--ct-local-ring); background: var(--ct-past); }
+.ramp { position: absolute; top: calc(50% - 3px); left: calc(var(--at) * 100%); width: 6px; height: 6px; translate: -50% 0; border-radius: 50%; background: var(--ct-ink-2); }
+.tunnelBox { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: var(--gutter) 1fr; pointer-events: none; }
+.tunnel { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 100%); width: 12px; translate: -50% 0; border: 1px dashed var(--ct-local-ring); border-radius: 4px; background: color-mix(in srgb, var(--ct-ink) 7%, transparent); }
+
+/* A train: a pill with its cab at the nose, its number and its service's word, travelling as the train. */
+.pill {
+  position: absolute; top: 2px; left: calc(var(--at) * 100%); translate: -50% 0;
+  display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 50%; min-width: max-content; height: 28px; padding: 0 10px;
+  border: 1.5px solid transparent; border-radius: 10px; white-space: nowrap;
+  transition: left var(--ct-ms, var(--ct-dur-run)) var(--ct-ease-glide);
+}
+.departing { transition-timing-function: var(--ct-ease-depart); }
+.nb { justify-content: flex-end; }
+.nb .cab { order: 9; }
+.cab { flex: none; width: 10px; height: 10px; border-radius: 3px; background: currentColor; opacity: .85; }
+.num { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 14px; line-height: 18px; font-weight: 700; }
+.word { font-size: 12px; line-height: 16px; font-weight: 700; }
+.express { background: var(--ct-signal); border-color: var(--ct-signal); color: var(--ct-on-signal); }
+.limited { background: var(--ct-limited); border-color: var(--ct-limited-ink); color: var(--ct-limited-ink); }
+.local { background: var(--ct-surface); border-color: var(--ct-local-ring); color: var(--ct-ink); }
+/* Standing: the edge it boards from is drawn on the platform's side. */
+.edge-top::after, .edge-bottom::after { content: ""; position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--ct-ink-2); }
+.edge-top::after { top: -6px; }
+.edge-bottom::after { bottom: -6px; }
+
+/* The next train: a still, dashed outline at its approach end, kept inside the track however long its note. */
+.next {
+  position: absolute; top: 4px; max-width: 92%;
+  display: flex; align-items: center; justify-content: center; gap: .45em; box-sizing: border-box; min-width: 40%; height: 24px; padding: 0 12px;
+  border: 1.5px dashed var(--ct-local-ring); border-radius: 10px; background: var(--ground);
+  font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ct-ink-2); white-space: nowrap;
+}
+.next.nb { left: 4%; }
+.next.sb { right: 4%; }
+.nextNum { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: 0; }
+
+/* Many tracks (Diridon): tighter rows, same type floor. */
+.dense .trackRow { height: 28px; }
+.dense .pill { height: 24px; }
+.dense .next { top: 2px; }
+.dense .platformRow { height: 26px; }
+.dense .platformLabel { font-size: 11px; line-height: 16px; }
+
+/* Banners: one line per passing train. The dot is Signal; the words never blink. */
+.banners { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.banners:empty { margin-top: 0; }
+.banner { display: flex; align-items: center; gap: var(--ct-space-3); margin: 0; padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), inset 0 0 0 1px var(--ct-border); }
+.dot { position: relative; flex: none; width: 14px; height: 14px; margin: 0 4px; border-radius: 50%; background: var(--ct-signal); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ct-signal) 20%, transparent); }
+.ring { position: absolute; inset: 0; border-radius: inherit; background: var(--ct-signal); --ct-signal-scale: 2.2; }
+.b-departing .dot { background: var(--ct-ink-3); box-shadow: none; }
+.bannerText { display: flex; flex-direction: column; min-width: 0; }
+.bannerHead { font-size: 16px; line-height: 22px; font-weight: 800; color: var(--ct-ink); }
+.bannerRest { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill { transition: none; }
+  .ring { display: none; }
+}
