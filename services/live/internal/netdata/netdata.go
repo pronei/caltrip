@@ -118,10 +118,7 @@ func Load(path string) (*Network, error) {
 		}
 		for _, l := range s.Lines {
 			l.System = s.ID
-			l.cum = make([]float64, len(l.Shape))
-			for i := 1; i < len(l.Shape); i++ {
-				l.cum[i] = l.cum[i-1] + Distance(l.Shape[i-1], l.Shape[i])
-			}
+			Measured(l)
 			n.lines[s.ID] = append(n.lines[s.ID], l)
 			for _, r := range l.RouteIDs {
 				n.byRoute[r] = l
@@ -279,6 +276,16 @@ func (l *Line) At(alongM float64) (lon, lat float64) {
 	}
 	end := l.Shape[len(l.Shape)-1]
 	return end[0], end[1]
+}
+
+// Measured works out the distance along l's shape to each of its points, for
+// At and Cum, and returns l. Load does this; a line built by hand needs it.
+func Measured(l *Line) *Line {
+	l.cum = make([]float64, len(l.Shape))
+	for i := 1; i < len(l.Shape); i++ {
+		l.cum[i] = l.cum[i-1] + Distance(l.Shape[i-1], l.Shape[i])
+	}
+	return l
 }
 
 // Cum is the distance from the line's start to each shape point.
