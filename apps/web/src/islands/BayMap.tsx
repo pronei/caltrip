@@ -465,6 +465,7 @@ export default function BayMap(p: BayMapProps) {
                   data-state={markState(v, now, isPicked)}
                   data-mode={chipMode(b, wide, isPicked)}
                   data-service={chipService(v.service)}
+                  data-direction={v.direction}
                   className={s.train}
                   aria-label={trainSaid(corridor, v, now)}
                   onClick={() => onPick(isPicked ? null : String(v.train))}

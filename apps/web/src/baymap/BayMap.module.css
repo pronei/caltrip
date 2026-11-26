@@ -160,6 +160,8 @@
 .train[data-state="timetable"] .trainDot { background: var(--ct-surface); box-shadow: inset 0 0 0 2.5px var(--dot), 0 0 0 1.5px var(--ct-surface); }
 .train[data-state="picked"] .trainDot::after { inset: -6px; border: 2px solid var(--ct-ink); }
 .trainLabel { position: absolute; left: 24px; top: 2px; display: inline-flex; white-space: nowrap; filter: drop-shadow(0 1px 1px rgba(21, 23, 28, 0.14)); }
+/* Northbound chips sit left of their dot, southbound right, so two trains passing don't share a spot. */
+.train[data-direction="nb"] .trainLabel { left: auto; right: 24px; }
 .train[data-mode="dot"] .trainLabel { display: none; }
 .train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-pill); }
 
