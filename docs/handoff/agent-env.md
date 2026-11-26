@@ -14,7 +14,7 @@ What slowed threads down on boxes.dev, from the PRs merged since 2026-11-12 and 
 - **The devbox Template** (boxes.dev, outside the repo): the maintenance script installs the Chromium build the locked `@playwright/test` expects (`playwright install chromium`). The Template had build 1248 cached while 1.65.1 needs 1255, so every devbox downloaded or improvised one.
 
 ## Stubbed or deferred
-- **Preview basemap.** R2's CORS already allows `https://*.caltrip.pages.dev` and `http://localhost:4321`: from those origins the tiles answer 206 with `access-control-allow-origin`, and the preflight allows `range, if-match` (checked 2026-11-25). Previews have no basemap only because the Pages project's Preview environment has no `PMTILES_URL`. Owner's call.
+- **Preview basemap.** R2's CORS already allows `https://*.caltrip.pages.dev` and `http://localhost:4321`: from those origins the tiles answer 206 with `access-control-allow-origin`, and the preflight allows `range, if-match` (checked 2026-11-25). Previews draw the committed dev tiles (z7–10) instead of production's only because the Pages project's Preview environment has no `PMTILES_URL`. Owner's call.
 - **Lighthouse on web PRs** (#136). Since Sentry (#170) it fails on every web PR, and not from noise. The SDK chunk (165 KB, about 50 KB on the wire) loads on the first idle after `load`, before the islands' chunks, so the slow-4G run counts it before LCP and in the script total. `/` went from 2.01 s and 44.9 KB (#171's preview) to 3.05 s and 95.6 KB (#170's); `/alerts/`, `/ride/526/` and the Diridon page moved the same way, and every page is now over 70 KB. A wider LCP margin would hide that, so the margin waits until Sentry loads later.
 
 ## Deviations from the spec
