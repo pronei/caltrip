@@ -95,3 +95,23 @@ test("every coordinate is rounded to 5 decimals", async () => {
     for (const l of s.lines) assert.ok(l.shape.every(([x, y]) => r(x) && r(y)) && Number.isInteger(l.lengthM), l.id);
   }
 });
+
+// The CLI on the same fixture: three files, and a second run writes the same bytes.
+test("the CLI writes the network, its timetables and the search stops, the same bytes twice", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { readFileSync } = await import("node:fs");
+  const script = new URL("../build-network.mjs", import.meta.url).pathname;
+  const run = (out) => spawnSync("node", [script, `--gtfs-rg=${join(dir, "rg.zip")}`, `--out=${out}`, "--today=2026-11-24"], { encoding: "utf8", env: { ...process.env, TRANSIT_511_API_KEY: "" } });
+  const [a, b] = [join(dir, "a"), join(dir, "b")];
+  for (const out of [a, b]) {
+    const r = run(out);
+    assert.equal(r.status, 0, r.stderr);
+  }
+  for (const f of ["network.json", "network-timetables.json", "stops.json"]) {
+    const text = readFileSync(join(a, f), "utf8");
+    assert.ok(JSON.parse(text), f);
+    assert.equal(text, readFileSync(join(b, f), "utf8"), `${f} differs between runs`);
+  }
+  const n = JSON.parse(readFileSync(join(a, "network.json"), "utf8"));
+  assert.deepEqual([n.about.weekday, n.about.saturday], ["20261125", "20261128"]);
+});

@@ -117,3 +117,36 @@ export const seconds = (t) => {
   const [h, m, s = "0"] = t.split(":");
   return +h * 3600 + +m * 60 + +s;
 };
+
+/** A feed's service range ["YYYYMMDD", "YYYYMMDD"]: feed_info.txt's dates, else the span of calendar.txt and calendar_dates.txt. */
+export async function feedRange(zip) {
+  if (zip.has("feed_info.txt")) {
+    for await (const r of rows(zip, "feed_info.txt")) if (r.feed_start_date && r.feed_end_date) return [r.feed_start_date, r.feed_end_date];
+  }
+  let lo = "99999999", hi = "00000000";
+  if (zip.has("calendar.txt")) for await (const c of rows(zip, "calendar.txt")) (lo = c.start_date < lo ? c.start_date : lo), (hi = c.end_date > hi ? c.end_date : hi);
+  if (zip.has("calendar_dates.txt")) for await (const c of rows(zip, "calendar_dates.txt")) (lo = c.date < lo ? c.date : lo), (hi = c.date > hi ? c.date : hi);
+  if (lo > hi) throw new Error("the feed has no feed_info.txt dates and no calendar to take its range from");
+  return [lo, hi];
+}
+
+const ymd = (d) => d.toISOString().slice(0, 10).replaceAll("-", "");
+const day = (s) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
+
+/**
+ * The service dates a build reads ("YYYYMMDD"): the first Wednesday, Saturday and Sunday on or after `from` (a Date;
+ * its UTC calendar day) inside the feed's range. Past the range's end, the last ones inside it.
+ */
+export async function serviceDates(zip, from) {
+  const [start, end] = await feedRange(zip);
+  const first = ymd(from) < start ? day(start) : day(ymd(from));
+  const pick = (weekday) => {
+    const d = new Date(first);
+    d.setUTCDate(d.getUTCDate() + ((weekday - d.getUTCDay() + 7) % 7));
+    if (ymd(d) <= end) return ymd(d);
+    const last = day(end);
+    last.setUTCDate(last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7));
+    return ymd(last);
+  };
+  return { weekday: pick(3), saturday: pick(6), sunday: pick(0) };
+}

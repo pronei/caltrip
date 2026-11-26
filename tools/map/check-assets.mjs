@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { openArchive } from "./lib/archive.mjs";
 import { gzipSync } from "node:zlib";
-import { BBOX, DEV_TILES_MAX_BYTES, FONT_STACKS, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
+import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
@@ -93,14 +93,76 @@ if (existsSync(placesFile)) {
   }
 }
 
-// BART and VTA light-rail stations (build-stops.mjs): ≤ 15 KB gzip, from a feed each (its version in `about`), inside the corridor.
-// The file arrives when the `stops` workflow has run with the 511 key (Actions → stops → Run workflow); search works without it, on Caltrain alone.
+// The network (build-network.mjs): every system a Caltrain rider can change to, from 511's regional feed.
+const NETWORK_MAX_GZIP = 150 * 1024, TIMETABLES_MAX_GZIP = 60 * 1024, STOPS_MAX_GZIP = 15 * 1024;
+const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+const networkFile = join(DATA_GENERATED, "network.json"), timetablesFile = join(DATA_GENERATED, "network-timetables.json");
+const inBay = ([lon, lat]) => lon >= BAY_BBOX[0] && lon <= BAY_BBOX[2] && lat >= BAY_BBOX[1] && lat <= BAY_BBOX[3];
+const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+let networkNote = "network.json not built yet (run the network-refresh workflow)";
+if (existsSync(networkFile)) {
+  const text = readFileSync(networkFile);
+  const gz = gzipSync(text, { level: 9 }).length;
+  expect(gz <= NETWORK_MAX_GZIP, `network.json is ${kb(gz)} gzip, over the 150 KB budget`);
+  const n = JSON.parse(text);
+  expect(n.about?.feed === "RG" && n.about?.version && /^\d{8}$/.test(n.about?.weekday) && /^\d{8}$/.test(n.about?.saturday), "network.json: about does not name the feed, its version and the service dates");
+  expect(JSON.stringify(n.systems.map((s) => s.id)) === JSON.stringify(SYSTEM_ORDER), `network.json systems are ${n.systems.map((s) => s.id).join(", ")}, not ${SYSTEM_ORDER.join(", ")}`);
+  for (const id of ["caltrain", "bart", "vta", "muni"]) expect(n.systems.find((s) => s.id === id)?.lines.length > 0, `network.json: ${id} has no lines; did the regional feed drop it?`);
+  const stationIds = new Map(n.systems.map((s) => [s.id, new Set(s.stations.map((x) => x.id))]));
+  for (const s of n.systems) {
+    const ownId = (id) => (s.id === "caltrain" ? !id.includes(":") : id.startsWith(`${s.id}:`));
+    for (const x of s.stations) {
+      if (!ownId(x.id) || !x.name || !x.stopIds?.length && s.id !== "caltrain") { expect(false, `network.json: station ${x.id} of ${s.id} is malformed`); break; }
+      if (!inBay([x.lon, x.lat])) { expect(false, `network.json: station ${x.id} is outside the Bay box`); break; }
+    }
+    expect(s.stations.every((x, i, a) => !i || a[i - 1].id < x.id), `network.json: ${s.id} stations are not sorted by id`);
+    expect(s.lines.every((l, i, a) => !i || a[i - 1].id < l.id), `network.json: ${s.id} lines are not sorted by id`);
+    for (const l of s.lines) {
+      const where = `network.json: ${l.id}`;
+      expect(l.id === "caltrain" ? s.id === "caltrain" : l.id.startsWith(`${s.id}:`), `${where} is not named for its system`);
+      expect(/^#[0-9a-f]{6}$/.test(l.color), `${where} colour ${l.color} is not #rrggbb in lower case`);
+      expect(l.routeIds.length > 0 || s.id === "caltrain", `${where} has no route ids`);
+      expect(l.shape.length >= 2 && l.shape.every(inBay), `${where} has a shape point outside the Bay box, or fewer than 2`);
+      expect(l.stops.length >= 2, `${where} has fewer than 2 stops`);
+      expect(l.stops.every((x, i, a) => (!i || x.alongM >= a[i - 1].alongM) && x.alongM <= l.lengthM), `${where}: stops are not in order along the line, or run past its end`);
+      const unknown = l.stops.find((x) => !stationIds.get(s.id).has(x.station));
+      expect(!unknown, `${where} stops at ${unknown?.station}, which is not a ${s.id} station`);
+    }
+  }
+  const ct = n.systems.find((s) => s.id === "caltrain");
+  expect(JSON.stringify(ct?.lines[0]?.stops.map((x) => x.station)) === JSON.stringify(corridor.stations.map((x) => x.id)), "network.json: Caltrain's stops are not corridor.json's stations in order");
+  for (const [k, v] of Object.entries(n.interchanges)) {
+    expect(stationIds.get("caltrain").has(k), `network.json: interchanges names ${k}, not a Caltrain station`);
+    expect(v.length && v.every((x, i) => x !== "caltrain" && SYSTEM_ORDER.includes(x) && (!i || SYSTEM_ORDER.indexOf(v[i - 1]) < SYSTEM_ORDER.indexOf(x))), `network.json: ${k}'s interchanges ${v.join(",")} are not systems in order`);
+  }
+  const counts = n.systems.map((s) => `${s.id} ${s.lines.length}/${s.stations.length}`).join(", ");
+
+  expect(existsSync(timetablesFile), "network-timetables.json is missing; build-network.mjs writes it with network.json");
+  let ttNote = "";
+  if (existsSync(timetablesFile)) {
+    const tt = readFileSync(timetablesFile);
+    const tgz = gzipSync(tt, { level: 9 }).length;
+    expect(tgz <= TIMETABLES_MAX_GZIP, `network-timetables.json is ${kb(tgz)} gzip, over the 60 KB budget`);
+    const t = JSON.parse(tt);
+    expect(JSON.stringify(t.about) === JSON.stringify(n.about), "network-timetables.json is from another build than network.json");
+    const lineIds = new Set(n.systems.flatMap((s) => s.lines.map((l) => l.id)));
+    for (const trip of t.trips) {
+      const ok = ["ferry", "rail"].includes(trip.system) && lineIds.has(trip.line) && trip.days.length && trip.stops.length >= 2
+        && trip.stops.every(([st, time]) => stationIds.get(trip.system).has(st) && /^\d{2}:\d{2}$/.test(time));
+      if (!ok) { expect(false, `network-timetables.json: trip ${trip.id} is malformed`); break; }
+    }
+    ttNote = `, timetables ${t.trips.length} trips ${kb(tgz)} gzip (≤ 60 KB)`;
+  }
+  networkNote = `network ${counts} (lines/stations) ${kb(gz)} gzip (≤ 150 KB)${ttNote}`;
+}
+
+// BART and VTA stations for place search (build-network.mjs › searchStops): ≤ 15 KB gzip, the feed's version in `about`, inside the corridor.
 const stopsFile = join(WEB, "public/places/stops.json");
-let stopsNote = "stops.json not built yet (run the stops workflow)";
+let stopsNote = "stops.json not built yet";
 if (existsSync(stopsFile)) {
   const text = readFileSync(stopsFile);
   const gz = gzipSync(text, { level: 9 }).length;
-  expect(gz <= 15 * 1024, `stops.json is ${(gz / 1024).toFixed(1)} KB gzip, over the 15 KB budget`);
+  expect(gz <= STOPS_MAX_GZIP, `stops.json is ${kb(gz)} gzip, over the 15 KB budget`);
   const doc = JSON.parse(text);
   const stops = doc.stops ?? [];
   const sources = doc.about?.sources ?? [];
@@ -120,11 +182,15 @@ if (existsSync(stopsFile)) {
   }
   expect(sortedStops, "stops.json is not sorted by agency, name, id: rebuild it so diffs stay stable");
   for (const x of sources) expect(stops.filter((p) => p.agency === x.agency).length === x.stations && x.stations > 0, `stops.json: ${x.name} lists ${stops.filter((p) => p.agency === x.agency).length} stops but its source says ${x.stations}`);
-  stopsNote = `${stops.length} BART and VTA stops ${(gz / 1024).toFixed(1)} KB gzip`;
+  stopsNote = `${stops.length} BART and VTA stops ${kb(gz)} gzip (≤ 15 KB)`;
 }
 
 if (problems.length) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`map assets ok: dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB, ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip, ${stopsNote}`);
+console.log(`map assets ok:
+  dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
+  ${networkNote}
+  ${stopsNote}
+  ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip (≤ 150 KB)`);
