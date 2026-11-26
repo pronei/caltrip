@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,6 +49,17 @@ func LoadReplay(dir string, wall func() time.Time) (*Replay, error) {
 			}
 			f.data[k] = b
 		}
+		// The network feeds are in newer recordings only (testdata/bay).
+		for _, k := range NetworkKinds {
+			b, err := os.ReadFile(filepath.Join(dir, e.Name(), string(k)+".pb"))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("replay %s: %w", e.Name(), err)
+			}
+			f.data[k] = b
+		}
 		m, err := Decode(f.data[TripUpdates])
 		if err != nil {
 			return nil, fmt.Errorf("replay %s: %w", e.Name(), err)
@@ -85,7 +97,11 @@ func (r *Replay) Fetch(_ context.Context, k Kind) ([]byte, error) {
 	if i < 0 {
 		i = 0
 	}
-	return r.frames[i].data[k], nil
+	b, ok := r.frames[i].data[k]
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", k, ErrNoSource)
+	}
+	return b, nil
 }
 
 // Frames is the number of recorded polls.
