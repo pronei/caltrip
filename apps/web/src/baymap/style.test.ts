@@ -1,0 +1,64 @@
+import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import tokens from "@caltrip/ui/tokens.json";
+import { describe, expect, it } from "vitest";
+import { BAND } from "./camera";
+import { buildStyle, LAYER, ORDER, palette } from "./style";
+
+const token = (name: string, theme: "light" | "dark") => {
+  const v = tokens.color.tokens.find((t) => t.name === name)!.value;
+  return typeof v === "string" ? v : (v as Record<string, string>)[theme];
+};
+const TRANSIT = [LAYER.corridors, LAYER.corridorStops, LAYER.systemCasing, LAYER.systemLines, LAYER.caltrainCasing, LAYER.caltrain, LAYER.systemStops, LAYER.stations];
+
+describe("the new map's style", () => {
+  for (const theme of ["light", "dark"] as const) {
+    const style = buildStyle({ theme, tiles: "pmtiles://http://localhost/map/dev.pmtiles", glyphs: "http://localhost/map/fonts/{fontstack}/{range}.pbf" });
+    const ids = style.layers.map((l) => l.id);
+    const layer = (id: string) => style.layers.find((l) => l.id === id) as unknown as { minzoom?: number; maxzoom?: number; paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown };
+
+    it(`is a valid MapLibre style (${theme})`, () => {
+      expect(validateStyleMin(style)).toEqual([]);
+    });
+    it(`has exactly the layers of ORDER, in its order (${theme})`, () => {
+      expect(ids).toEqual(ORDER);
+    });
+    it(`keeps a place for traffic above the roads and under every transit layer, and one for trains on top (${theme})`, () => {
+      const slot = ids.indexOf(LAYER.trafficSlot);
+      expect(slot).toBeGreaterThan(ids.indexOf(LAYER.roads));
+      for (const id of TRANSIT) expect(ids.indexOf(id)).toBeGreaterThan(slot);
+      expect(ids.at(-1)).toBe(LAYER.vehicleSlot);
+    });
+    it(`draws other systems' stops from the middle band and their names from the near band (${theme})`, () => {
+      expect(layer(LAYER.systemStops).minzoom).toBe(BAND.middle);
+      expect(layer(LAYER.systemStopNames).minzoom).toBe(BAND.near);
+    });
+    it(`names systems along their lines in the far and middle bands only (${theme})`, () => {
+      expect(layer(LAYER.systemNames).maxzoom).toBe(BAND.near);
+      expect(layer(LAYER.systemNames).layout?.["symbol-placement"]).toBe("line");
+    });
+    it(`takes land, water, roads and Caltrain from tokens.json (${theme})`, () => {
+      expect(layer(LAYER.land).paint?.["background-color"]).toBe(token("canvas", theme));
+      expect(layer(LAYER.water).paint?.["fill-color"]).toBe(token("water", theme));
+      expect(layer(LAYER.roads).paint?.["line-color"]).toBe(token("map-road", theme));
+      expect(layer(LAYER.caltrain).paint?.["line-color"]).toBe(token("ink", theme));
+      expect(layer(LAYER.caltrainCasing).paint?.["line-color"]).toBe(token("surface", theme));
+      expect(palette(theme).bart).toBe(token("system-bart", theme));
+    });
+    it(`dashes ferries, and lets a solo line take its own colour (${theme})`, () => {
+      const lines = JSON.stringify(layer(LAYER.systemLines));
+      expect(lines).toContain('["get","color"]');
+      expect(JSON.stringify(style.layers.find((l) => l.id === LAYER.systemLines + "-ferry") ?? layer(LAYER.systemLines))).toContain("line-dasharray");
+    });
+    it(`names stations only where they are \`named\`, with a sort key from rank (${theme})`, () => {
+      expect(JSON.stringify(layer(LAYER.stationNames).filter)).toContain("named");
+      expect(JSON.stringify(layer(LAYER.stationNames).layout?.["symbol-sort-key"])).toContain("rank");
+      expect(layer(LAYER.stationNames).layout?.["text-variable-anchor"]).toEqual(["left", "right", "top", "bottom"]);
+    });
+    it(`uses no colour outside the palette or a line's own (${theme})`, () => {
+      const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));
+      const colours = JSON.stringify(style.layers).match(/#[0-9a-fA-F]{6}\b/g) ?? [];
+      expect(colours.length).toBeGreaterThan(5);
+      for (const c of colours) expect(allowed.has(c.toLowerCase()), c).toBe(true);
+    });
+  }
+});
