@@ -1,0 +1,419 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-10-23T01:35:00Z"
+  },
+  "title": "Caltrain.com Revamp",
+  "pages": [
+    {
+      "id": "screens",
+      "name": "Screens"
+    },
+    {
+      "id": "livemap",
+      "name": "Live map"
+    },
+    {
+      "id": "system",
+      "name": "Under the hood"
+    },
+    {
+      "id": "components",
+      "name": "Components, quick look"
+    },
+    {
+      "id": "type",
+      "name": "Type options"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "screens"
+  },
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Now · 5:57 PM",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Trip.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Plan · trip options",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Ride.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "On board · live trip",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Station.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Station · San Jose Diridon",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Timetable.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Timetable · your stations",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Alerts.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Alerts · sorted for you",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "LateNight.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Now · 11:27 PM, dark",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "Desktop.dc.html": {
+      "x": 0,
+      "y": 1500,
+      "w": 1440,
+      "h": 2000,
+      "title": "Desktop · home",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Architecture.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 968,
+      "title": "System architecture",
+      "page": "system"
+    },
+    "Budgets.dc.html": {
+      "x": 1680,
+      "y": 0,
+      "w": 1200,
+      "h": 968,
+      "title": "Budgets and quality gates",
+      "page": "system"
+    },
+    "Motion.dc.html": {
+      "x": 0,
+      "y": 1200,
+      "w": 1440,
+      "h": 880,
+      "title": "Motion and accessibility",
+      "page": "system",
+      "is_interactive": true
+    },
+    "Components.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1296,
+      "h": 2072,
+      "title": "Components, quick look",
+      "page": "components"
+    },
+    "StationMore.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Station · facts and connections",
+      "page": "screens",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "TypeSpecimen.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1040,
+      "h": 1180,
+      "title": "Two pairings, side by side",
+      "page": "type"
+    },
+    "NowArchivo.dc.html": {
+      "x": 1120,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Now · Archivo + Overpass Mono",
+      "page": "type",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "TimetableArchivo.dc.html": {
+      "x": 1590,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Timetable · Archivo + Overpass Mono",
+      "page": "type",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "LiveMapLine.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Live map · Line",
+      "page": "livemap",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "LiveMapArea.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Live map · Area, San Jose Diridon",
+      "page": "livemap",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "LiveMapStation.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Live map · Station, Diridon platforms",
+      "page": "livemap",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "LiveMapDesktop.dc.html": {
+      "x": 0,
+      "y": 1100,
+      "w": 1440,
+      "h": 900,
+      "title": "Live map · desktop, Line",
+      "page": "livemap"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Trip.dc.html",
+    "Ride.dc.html",
+    "Station.dc.html",
+    "StationMore.dc.html",
+    "Timetable.dc.html",
+    "Alerts.dc.html",
+    "LateNight.dc.html",
+    "Desktop.dc.html",
+    "LiveMapLine.dc.html",
+    "LiveMapArea.dc.html",
+    "LiveMapStation.dc.html",
+    "LiveMapDesktop.dc.html",
+    "Architecture.dc.html",
+    "Budgets.dc.html",
+    "Motion.dc.html",
+    "Components.dc.html",
+    "TypeSpecimen.dc.html",
+    "NowArchivo.dc.html",
+    "TimetableArchivo.dc.html"
+  ],
+  "notes": {
+    "titleScreens": {
+      "x": 0,
+      "y": -320,
+      "text": "Caltrain.com, rethought: on a phone",
+      "kind": "title1",
+      "maxW": 3680,
+      "page": "screens"
+    },
+    "scenario": {
+      "x": 3760,
+      "y": 0,
+      "w": 380,
+      "page": "screens",
+      "fill": "blue",
+      "text": "Scenario: Thursday, Oct 22, 2026 at 5:57 PM. A rider with one saved trip, San Francisco to Palo Alto. Every Caltrain time shown is the real weekday schedule as published on caltrain.com today. Delays, track numbers and connecting-agency times are illustrative; the dashed logo wells hold each agency's own mark when supplied. Unofficial concept, not affiliated with Caltrain."
+    },
+    "nMain": {
+      "x": 0,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Now. Opens on your trip instead of a promo carousel. One saved trip (kept on the device, no account) drives the countdown, fare, track and the one delay that matters. In Play, tap '6 stops' to expand each stop with its time."
+    },
+    "nTrip": {
+      "x": 470,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Plan. Duration bars on a shared time axis make the Express obvious without reading a single number. Fare and the tap-on, tap-off rule sit right where the choice is made."
+    },
+    "nRide": {
+      "x": 940,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "On board. The train glides between stops, eased between position updates. A reminder fires two stops out, and the tap-off nudge appears on arrival."
+    },
+    "nStation": {
+      "x": 1410,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Station. The Diridon construction notice becomes per-train track changes instead of a sitewide banner. Parking and Clipper are deep links; bikes show what this station has. 'Bikes board first' is systemwide, so it lives in the trip, not here."
+    },
+    "nTimetable": {
+      "x": 2350,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Timetable. Only your two stations, anchored at now, built as a real table with headers so a screen reader can say 'Train 526, departs 6:20'. Full line and PDF are one tap away, and it works offline."
+    },
+    "nAlerts": {
+      "x": 2820,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Alerts. Sorted by whether they touch your trips. Planned changes say what they mean for you: your fare goes from $8.50 to $9.00 on Jan 1."
+    },
+    "nNight": {
+      "x": 3290,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Late night. Theme follows the system setting. When the last train is close, it takes over the screen, and once it's gone the screen says when service resumes."
+    },
+    "nDesktop": {
+      "x": 1520,
+      "y": 1500,
+      "w": 420,
+      "page": "screens",
+      "text": "Desktop. Rider tasks come first: plan a trip, the live board, the whole line at a glance. News, board meetings and jobs move below the fold and into the footer. The page is fluid and stacks to one column on a phone."
+    },
+    "titleSystem": {
+      "x": 0,
+      "y": -320,
+      "text": "Under the hood",
+      "kind": "title1",
+      "maxW": 2880,
+      "page": "system"
+    },
+    "nMotion": {
+      "x": 1520,
+      "y": 1200,
+      "w": 420,
+      "page": "system",
+      "text": "Every animation has a job and a reduced-motion twin. In Play, press 'Simulate reduced motion' to watch each one settle into a static state."
+    },
+    "titleComponents": {
+      "x": 0,
+      "y": -320,
+      "text": "Fifteen parts with character, before the full set",
+      "kind": "title1",
+      "maxW": 1296,
+      "page": "components"
+    },
+    "nComponents": {
+      "x": 1376,
+      "y": 0,
+      "w": 380,
+      "page": "components",
+      "fill": "blue",
+      "text": "Quick look, not the final system. Each tile is one component at system fidelity with its one-line character. The three devices behind them: the route mark (31 ticks, the 1863 line), railroad token names (Townsend, Platform, Signal, Caltrans, Gallery) and easings named Doors, Glide, Roll and Signal. Unofficial concept, not affiliated with Caltrain."
+    },
+    "nStationMore": {
+      "x": 1880,
+      "y": 904,
+      "w": 390,
+      "page": "screens",
+      "text": "Station, scrolled. Connections as cards with a logo well each; one opens to a summarized schedule, the rest show their next departure. Elevators are live, ParkMobile and Clipper open the real services."
+    },
+    "titleType": {
+      "x": 0,
+      "y": -320,
+      "text": "Type options: Atkinson pair vs Archivo + Overpass Mono",
+      "kind": "title1",
+      "maxW": 1980,
+      "page": "type"
+    },
+    "nType": {
+      "x": 1120,
+      "y": 904,
+      "w": 860,
+      "page": "type",
+      "fill": "blue",
+      "text": "The two phone boards are the Now and Timetable screens with only the fonts swapped: Archivo for UI and reading, Overpass Mono for every scanned number. Compare against the originals on the Screens page. Both families are free on Google Fonts and self-hostable; weights and sizes are unchanged so the comparison is only the faces."
+    },
+    "titleLive": {
+      "x": 0,
+      "y": -320,
+      "text": "Live map: one line, three zoom levels",
+      "kind": "title1",
+      "maxW": 1410,
+      "page": "livemap"
+    },
+    "nLiveScenario": {
+      "x": 1410,
+      "y": 0,
+      "w": 380,
+      "page": "livemap",
+      "fill": "blue",
+      "text": "Three snapped zoom levels instead of free zoom. Line: the whole corridor and every train, turned 40° on a phone so it fills the screen. Area: one station and its neighbours with every connection in its agency's colour; pinch in or tap a station to get here. Station: the platform plan with live tracks. Geometry is traced from real coordinates and simplified; connecting-agency times, delays and tracks are illustrative. Basemap: self-hosted Protomaps tiles built from OpenStreetMap data, cut to the corridor and capped at these three zooms, drawn with MapLibre GL. Unofficial concept, not affiliated with Caltrain."
+    },
+    "nLine": {
+      "x": 0,
+      "y": 904,
+      "w": 390,
+      "page": "livemap",
+      "text": "Line. One glance: the corridor, every train as a chip beside its marker, Express stops as big dots. Chips never cover the line; a hairline leads back to the marker when one has to move. Tap a station, or pinch in, and the map snaps to its Area."
+    },
+    "nArea": {
+      "x": 470,
+      "y": 904,
+      "w": 390,
+      "page": "livemap",
+      "text": "Area. North-up, 500 m scale. Caltrain stays black; each connection keeps its agency's colour and is labelled along its line like a street. The sheet lists the same connections with next departures and links to the full station page."
+    },
+    "nStationMap": {
+      "x": 940,
+      "y": 904,
+      "w": 390,
+      "page": "livemap",
+      "text": "Station. The plan is turned so north is to the right and the nine tracks become rows you read like a board. The closed track is hatched, the moved train is flagged where it was and where it is, and ramps are marked at every platform."
+    },
+    "nLiveDesktop": {
+      "x": 1520,
+      "y": 1100,
+      "w": 420,
+      "page": "livemap",
+      "text": "Desktop. North-up with the panel on the left; the same three levels, with hover for a station's next two departures. Attribution sits where map attribution always sits, bottom right."
+    }
+  },
+  "designSystems": []
+}

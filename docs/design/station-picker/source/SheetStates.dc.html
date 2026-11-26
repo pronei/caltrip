@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker, open on a phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="light" style="width: 1330px; min-height: 2240px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 1000px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">StationPicker · open on a phone · the kit's Sheet, height full</p>
+<h1 class="ct-text-title">Open: nothing typed, filtered, no match</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">The sheet's title is the field's label. The filter sits at the top and stays there while the line scrolls under it. Focus lands on the current station, not in the filter, so the keyboard doesn't cover half the line until the rider asks for it.</p>
+</header>
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="2">
+<div data-theme="{{row.theme}}" style="display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 22px; background: var(--ct-canvas); outline: 1px solid var(--ct-border)">
+<h2 class="ct-text-heading" style="margin: 0; color: var(--ct-ink)">{{row.name}}</h2>
+<div style="display: grid; grid-template-columns: repeat(3, 390px); gap: 40px">
+<sc-for list="{{row.panels}}" as="pn" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p class="ct-text-label" style="margin: 0; color: var(--ct-ink-3)">{{pn.label}}</p>
+<div class="sp-sheetbox">
+<x-import component-from-global-scope="Caltrain.Sheet" open="{{yes}}" height="full" side="bottom" position="absolute" title="{{pn.title}}" on-close="{{noop}}">
+<dc-import name="List" field="{{pn.field}}" from="{{pn.from}}" to="{{pn.to}}" query="{{pn.query}}" saved="san-francisco|palo-alto" near="idle" mode="sheet" hint-size="358px,680px"></dc-import>
+</x-import>
+</div>
+<p class="sp-spec-note" style="margin: 0">{{pn.note}}</p>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":2240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const panels = [
+      { label: 'From · nothing typed', title: 'From', field: 'from', from: 'millbrae', to: 'mountain-view', query: '',
+        note: 'Millbrae to Mountain View is on screen, so the saved trip (San Francisco ↔ Palo Alto) shows above the line. Near you waits for a tap.' },
+      { label: 'To · typed "pa"', title: 'To', field: 'to', from: 'san-francisco', to: 'palo-alto', query: 'pa',
+        note: 'Four matches on word starts, in line order. Shortcuts step aside while the rider types; a screen reader hears "4 stations".' },
+      { label: 'To · typed "berkeley"', title: 'To', field: 'to', from: 'san-francisco', to: 'palo-alto', query: 'berkeley',
+        note: 'No station by that name. Place names belong to Stations, which already finds the nearest station to a place: the link carries the query.' }
+    ];
+    return {
+      rows: [
+        { theme: 'light', name: 'Daylight', panels },
+        { theme: 'dark', name: 'Railroad Earth', panels }
+      ],
+      yes: true,
+      noop: () => {}
+    };
+  }
+}
+</script>
+</body>
+</html>

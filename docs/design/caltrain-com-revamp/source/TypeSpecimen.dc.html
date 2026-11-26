@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain type pairings, side by side</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&amp;family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;family=Overpass+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#F3F2EE}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{color:#15171C;-webkit-font-smoothing:antialiased;font-family:system-ui,sans-serif}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2,.ct h3,.ct ul{margin:0}
+.ct ul{padding:0;list-style:none}
+.ct button{font:inherit;color:inherit;cursor:pointer}
+.colA{font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif}
+.colA .m{font-family:"Atkinson Hyperlegible Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.colB{font-family:"Archivo",system-ui,sans-serif}
+.colB .m{font-family:"Overpass Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.spec{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid #EFEDE8}
+.spec:first-of-type{border-top:0;padding-top:0}
+.k{font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:.06em;color:#8A909B;text-transform:uppercase}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.b-lim{background:#CDEBEC;color:#0B4F53}
+.b-loc{background:#FFFFFF;color:#2B2F38;box-shadow:inset 0 0 0 1.5px #9CA1AB}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+</style>
+</helmet>
+<div class="ct" style="box-sizing:border-box;width:1040px;height:1180px;background:#F3F2EE;padding:48px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<h1 class="colB" style="font-size:30px;line-height:38px;font-weight:800;letter-spacing:-0.01em">Two pairings, the same screen</h1>
+<p class="colB" style="font-size:16px;line-height:24px;color:#474C57;max-width:820px">Left: the accessibility pick used so far. Right: Archivo, drawn from late-19th-century American grotesques, with Overpass Mono, the monospace cut of a Highway Gothic descendant. Same sizes, same weights, same red.</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start">
+
+<section class="colA" style="background:#FFFFFF;border-radius:20px;padding:20px 22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div class="spec">
+<p class="k">Atkinson Hyperlegible Next + Atkinson Hyperlegible Mono</p>
+<p style="font-size:13px;line-height:18px;color:#5F6672">Drawn for low-vision readers by the Braille Institute. Neutral, very open, no regional accent.</p>
+</div>
+<div class="spec">
+<p class="k">Board</p>
+<div style="display:flex;align-items:flex-end;gap:12px">
+<div style="display:flex;flex-direction:column;gap:2px"><p class="m" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:20<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p><p style="font-size:13px;color:#474C57">San Francisco</p></div>
+<p style="flex:1 1 auto;text-align:center;padding-bottom:22px;font-size:12px;font-weight:700;color:#474C57">39 min · <span style="color:#1D4ED8;font-weight:800">6 stops</span></p>
+<div style="display:flex;flex-direction:column;gap:2px;align-items:flex-end"><p class="m" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:59<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p><p style="font-size:13px;color:#474C57">Palo Alto</p></div>
+</div>
+</div>
+<div class="spec">
+<p class="k">Countdown</p>
+<p style="display:flex;align-items:baseline;gap:10px;font-size:15px;color:#474C57">Leaves in<span class="m" style="font-size:56px;line-height:58px;font-weight:700;letter-spacing:-0.04em;color:#15171C">23</span><span style="font-size:18px;font-weight:700;color:#15171C">min</span></p>
+</div>
+<div class="spec">
+<p class="k">Train marks</p>
+<ul style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px;font-weight:700">
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-exp">EXPRESS</span>526</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-lim">LIMITED</span>428</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-loc">LOCAL</span>101</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-loc">LOCAL</span>161</li>
+</ul>
+</div>
+<div class="spec">
+<p class="k">The glyphs that must not be confused</p>
+<p class="m" style="font-size:24px;line-height:30px;font-weight:700">0O 1lI 101 161 526 528 6:20 8:38</p>
+<p style="font-size:22px;line-height:28px;font-weight:700">0O 1lI 101 161 Bayshore Belmont</p>
+</div>
+<div class="spec">
+<p class="k">Heading, label, body, button</p>
+<p style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5F6672">Your evening trip</p>
+<h2 style="font-size:20px;line-height:26px;font-weight:800;letter-spacing:-0.01em">San Francisco <span aria-hidden="true" style="color:#9CA1AB">→</span> Palo Alto</h2>
+<p style="font-size:15px;line-height:21px;color:#15171C"><b>Miss the 6:20?</b> The 6:25 Local still gets you to Palo Alto first, around 7:18 with today's delay.</p>
+<p style="font-size:14px;line-height:20px;color:#474C57">Train 154 is about 4 min late. Leaves 6:29. Updated 1 min ago.</p>
+<button type="button" style="align-self:flex-start;height:48px;padding:0 18px;border-radius:14px;border:0;background:#DD1F29;color:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800">Start this trip<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+<div class="spec">
+<p class="k">Timetable row</p>
+<p style="display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:center;gap:12px;font-size:15px"><span style="display:flex;align-items:center;gap:7px;font-weight:700"><span class="badge b-exp">EXPRESS</span>526</span><span class="m" style="font-weight:700">6:20</span><span class="m" style="font-weight:700">6:59</span><span class="m">39m</span></p>
+</div>
+</section>
+
+<section class="colB" style="background:#FFFFFF;border-radius:20px;padding:20px 22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div class="spec">
+<p class="k">Archivo + Overpass Mono</p>
+<p style="font-size:13px;line-height:18px;color:#5F6672">Archivo: American grotesque roots, a width axis for condensed board text. Overpass Mono: road-sign DNA, tabular by construction.</p>
+</div>
+<div class="spec">
+<p class="k">Board</p>
+<div style="display:flex;align-items:flex-end;gap:12px">
+<div style="display:flex;flex-direction:column;gap:2px"><p class="m" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:20<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p><p style="font-size:13px;color:#474C57">San Francisco</p></div>
+<p style="flex:1 1 auto;text-align:center;padding-bottom:22px;font-size:12px;font-weight:700;color:#474C57">39 min · <span style="color:#1D4ED8;font-weight:800">6 stops</span></p>
+<div style="display:flex;flex-direction:column;gap:2px;align-items:flex-end"><p class="m" style="font-size:34px;line-height:36px;font-weight:700;letter-spacing:-0.03em">6:59<span style="font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px">PM</span></p><p style="font-size:13px;color:#474C57">Palo Alto</p></div>
+</div>
+</div>
+<div class="spec">
+<p class="k">Countdown</p>
+<p style="display:flex;align-items:baseline;gap:10px;font-size:15px;color:#474C57">Leaves in<span class="m" style="font-size:56px;line-height:58px;font-weight:700;letter-spacing:-0.04em;color:#15171C">23</span><span style="font-size:18px;font-weight:700;color:#15171C">min</span></p>
+</div>
+<div class="spec">
+<p class="k">Train marks</p>
+<ul style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px;font-weight:700">
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-exp">EXPRESS</span>526</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-lim">LIMITED</span>428</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-loc">LOCAL</span>101</li>
+<li style="display:flex;align-items:center;gap:7px"><span class="badge b-loc">LOCAL</span>161</li>
+</ul>
+</div>
+<div class="spec">
+<p class="k">The glyphs that must not be confused</p>
+<p class="m" style="font-size:24px;line-height:30px;font-weight:700">0O 1lI 101 161 526 528 6:20 8:38</p>
+<p style="font-size:22px;line-height:28px;font-weight:700">0O 1lI 101 161 Bayshore Belmont</p>
+</div>
+<div class="spec">
+<p class="k">Heading, label, body, button</p>
+<p style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5F6672">Your evening trip</p>
+<h2 style="font-size:20px;line-height:26px;font-weight:800;letter-spacing:-0.01em">San Francisco <span aria-hidden="true" style="color:#9CA1AB">→</span> Palo Alto</h2>
+<p style="font-size:15px;line-height:21px;color:#15171C"><b>Miss the 6:20?</b> The 6:25 Local still gets you to Palo Alto first, around 7:18 with today's delay.</p>
+<p style="font-size:14px;line-height:20px;color:#474C57">Train 154 is about 4 min late. Leaves 6:29. Updated 1 min ago.</p>
+<button type="button" style="align-self:flex-start;height:48px;padding:0 18px;border-radius:14px;border:0;background:#DD1F29;color:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800">Start this trip<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+<div class="spec">
+<p class="k">Timetable row</p>
+<p style="display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:center;gap:12px;font-size:15px"><span style="display:flex;align-items:center;gap:7px;font-weight:700"><span class="badge b-exp">EXPRESS</span>526</span><span class="m" style="font-weight:700">6:20</span><span class="m" style="font-weight:700">6:59</span><span class="m">39m</span></p>
+</div>
+</section>
+</div>
+<p class="colB" style="font-size:13px;color:#5F6672">Unofficial concept, not affiliated with Caltrain. Both pairings are free on Google Fonts and self-hostable.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

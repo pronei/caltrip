@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StationPicker, component card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="light" style="width: 1760px; min-height: 2200px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 1040px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">Component · Caltrip design system · proposal</p>
+<h1 class="ct-text-display">StationPicker</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">Chooses one Caltrain station for a From or To field. Closed, it is a field in the bar. Open, it is the line itself, San Francisco at the top to Gilroy at the bottom: a bottom sheet on phones, a popover from 960px. Without script it is the native select it enhances. Every specimen below is the same two parts, Bar and List, in both themes.</p>
+</header>
+<div class="sp-cols">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<section class="sp-theme" data-theme="{{t.id}}" aria-label="{{t.name}}">
+<h2 class="ct-text-title">{{t.name}}</h2>
+<div class="sp-pair">
+
+<div class="sp-stack">
+<h3 class="ct-text-heading sp-sec">Closed</h3>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Default</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" hint-size="358px,111px"></dc-import>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Long names</p>
+<dc-import name="Bar" from="south-san-francisco" to="san-jose-diridon" hint-size="358px,121px"></dc-import>
+<p class="sp-spec-note">Never cut, never abbreviated: a name takes two balanced lines and both fields grow to 54px together, so the row never breaks.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Focused</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" focus="from" hint-size="358px,111px"></dc-import>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Open</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" open="to" hint-size="358px,111px"></dc-import>
+<p class="sp-spec-note">While its list is up the field keeps an ink border and its chevron turns (Roll, 180ms).</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Without script</p>
+<dc-import name="Bar" from="san-francisco" to="palo-alto" nojs="{{yes}}" hint-size="358px,140px"></dc-import>
+<p class="sp-spec-note">The native select in a GET form to /plan, as today. Each option carries the station's zone, Express flag and short name, which the picker reads when it takes over.</p>
+</div>
+
+<h3 class="ct-text-heading sp-sec">Shortcuts above the line</h3>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Saved trip</p>
+<div class="sp-panelbox"><dc-import name="List" parts="saved" field="from" from="millbrae" to="mountain-view" saved="san-francisco|palo-alto" hint-size="326px,124px"></dc-import></div>
+<p class="sp-spec-note">Shown only when the pair on screen isn't the saved trip, and never repeating the station already in this field.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Near you · before asking</p>
+<div class="sp-panelbox"><dc-import name="List" parts="near" near="idle" hint-size="326px,76px"></dc-import></div>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Near you · asking</p>
+<div class="sp-panelbox"><dc-import name="List" parts="near" near="asking" hint-size="326px,76px"></dc-import></div>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Near you · found</p>
+<div class="sp-panelbox"><dc-import name="List" parts="near" near="found" field="to" from="san-francisco" to="palo-alto" hint-size="326px,128px"></dc-import></div>
+<p class="sp-spec-note">Illustrative location, by Mountain View station. Distances are straight lines from the device, in Overpass Mono.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Near you · refused</p>
+<div class="sp-panelbox"><dc-import name="List" parts="near" near="refused" hint-size="326px,96px"></dc-import></div>
+<p class="sp-spec-note">One line and a way on. No retry button: the browser won't ask twice.</p>
+</div>
+</div>
+
+<div class="sp-stack">
+<h3 class="ct-text-heading sp-sec">Rows on the line</h3>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Zone mark · stop · Express · hovered · keyboard focus</p>
+<div class="sp-panelbox"><dc-import name="List" parts="list" field="to" from="san-francisco" to="palo-alto" ids="{{idsZone}}" hover="burlingame" active="line:san-mateo" stubs="solid" hint-size="326px,224px"></dc-import></div>
+<p class="sp-spec-note">Millbrae and San Mateo are Express stops: a larger ring and the word. Burlingame is hovered, San Mateo has keyboard focus. The thick band is your trip, San Francisco to Palo Alto.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Selected · no regular service</p>
+<div class="sp-panelbox"><dc-import name="List" parts="list" field="to" from="san-francisco" to="palo-alto" ids="{{idsSel}}" stubs="solid" hint-size="326px,250px"></dc-import></div>
+<p class="sp-spec-note">Palo Alto is this field's station: filled ring, bold, a check. Stanford has no trains in the published timetable, so it can be reached and read but not chosen.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Your other end</p>
+<div class="sp-panelbox"><dc-import name="List" parts="list" field="to" from="san-francisco" to="palo-alto" ids="{{idsOther}}" stubs="solid" hint-size="326px,150px"></dc-import></div>
+<p class="sp-spec-note">In the To list, San Francisco is already From. The row says what choosing it does instead of hiding it.</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">No direct train</p>
+<div class="sp-panelbox"><dc-import name="List" parts="list" field="to" from="san-francisco" to="palo-alto" ids="{{idsChange}}" stubs="solid" hint-size="326px,300px"></dc-import></div>
+<p class="sp-spec-note">South County trains run only as far as Tamien and San Jose Diridon. From San Francisco, the run that needs a change gets one note, and each of its rows a short "1 change".</p>
+</div>
+<div class="sp-spec">
+<p class="ct-text-label sp-spec-label">Filtered</p>
+<div class="sp-panelbox"><dc-import name="List" parts="filter list" field="to" from="san-francisco" to="palo-alto" query="pa" hint-size="326px,380px"></dc-import></div>
+<p class="sp-spec-note">Matches stay in line order. A dotted stretch means stations skipped; zones with no match drop out. The match is underlined and bold, not coloured.</p>
+</div>
+</div>
+
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ id: 'light', name: 'Daylight' }, { id: 'dark', name: 'Railroad Earth' }],
+      idsZone: ['millbrae', 'broadway', 'burlingame', 'san-mateo'],
+      idsSel: ['menlo-park', 'palo-alto', 'stanford', 'california-avenue'],
+      idsOther: ['san-francisco', '22nd-street'],
+      idsChange: ['san-jose-diridon', 'tamien', 'capitol', 'blossom-hill'],
+      yes: true
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain revamp: system architecture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="position: relative; width: 1600px; height: 968px; background: #F7F6F3; color: #15171C; font-family: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="position: absolute; left: 64px; top: 728px; width: 1472px; height: 176px; box-sizing: border-box; background: #ECEAE4; border-radius: 18px"></div>
+
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 336px; top: 264px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #DD1F29; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#DD1F29" stroke="none" style="stroke: none; fill: #DD1F29; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 736px; top: 264px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #DD1F29; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#DD1F29" stroke="none" style="stroke: none; fill: #DD1F29; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 1136px; top: 264px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #DD1F29; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#DD1F29" stroke="none" style="stroke: none; fill: #DD1F29; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-3)"></path></svg>
+
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 336px; top: 432px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-4" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-4)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 736px; top: 432px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-5)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 1136px; top: 432px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-6)"></path></svg>
+
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 336px; top: 600px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-7)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 736px; top: 600px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-8" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-8)"></path></svg>
+<svg width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 1136px; top: 600px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-9" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#dc-arrow-head-filled-9)"></path></svg>
+
+<svg width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 596px; top: 328px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #7C818C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-10" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#7C818C" stroke="none" style="stroke: none; fill: #7C818C; fill: context-stroke"></path></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-10)"></path></svg>
+
+<svg width="32" height="8" viewBox="0 0 32 8" preserveAspectRatio="none" style="position: absolute; left: 1264px; top: 76px; width: 32px; height: 8px; overflow: visible; fill: none; stroke: #DD1F29; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 32 4"></path></svg>
+
+<div style="position: absolute; left: 64px; top: 64px; width: 1100px; font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em">How the new caltrain.com works</div>
+<div style="position: absolute; left: 64px; top: 108px; width: 1100px; font-size: 18px; line-height: 26px; color: #474C57">Static where it can be, live where it matters. One alert reaches every channel from one place.</div>
+<div style="position: absolute; left: 1308px; top: 69px; width: 228px; font-size: 15px; line-height: 22px; font-weight: 700; color: #474C57">Live data path</div>
+
+<div style="position: absolute; left: 64px; top: 172px; width: 272px; font-size: 13px; line-height: 16px; font-weight: 800; letter-spacing: 0.1em; color: #5F6672">SOURCES</div>
+<div style="position: absolute; left: 464px; top: 172px; width: 272px; font-size: 13px; line-height: 16px; font-weight: 800; letter-spacing: 0.1em; color: #5F6672">REALTIME CORE</div>
+<div style="position: absolute; left: 864px; top: 172px; width: 272px; font-size: 13px; line-height: 16px; font-weight: 800; letter-spacing: 0.1em; color: #5F6672">DELIVERY</div>
+<div style="position: absolute; left: 1264px; top: 172px; width: 272px; font-size: 13px; line-height: 16px; font-weight: 800; letter-spacing: 0.1em; color: #5F6672">RIDERS</div>
+
+<div style="position: absolute; left: 64px; top: 208px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>511 GTFS-Realtime</b><br><span style="color: #474C57">Trip updates, vehicle positions and service alerts</span></span></div>
+<div style="position: absolute; left: 464px; top: 208px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #DD1F29; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Ingest and normalize, in Go</b><br><span style="color: #474C57">Validates each feed, joins it to the schedule, keeps only the diffs</span></span></div>
+<div style="position: absolute; left: 864px; top: 208px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #DD1F29; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Live API over SSE</b><br><span style="color: #474C57">One resumable stream per station or trip; stale data is labelled</span></span></div>
+
+<div style="position: absolute; left: 64px; top: 376px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Operations console</b><br><span style="color: #474C57">Staff-written alerts, track changes, elevator outages</span></span></div>
+<div style="position: absolute; left: 464px; top: 376px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Alert targeting</b><br><span style="color: #474C57">Ties each alert to the stations, trains and saved trips it touches</span></span></div>
+<div style="position: absolute; left: 864px; top: 376px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Alert fan-out</b><br><span style="color: #474C57">Web Push, SMS, email, and GTFS-RT out to Google, Apple and Transit</span></span></div>
+
+<div style="position: absolute; left: 64px; top: 544px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Schedule and CMS</b><br><span style="color: #474C57">GTFS timetables and service changes; pages and human translations</span></span></div>
+<div style="position: absolute; left: 464px; top: 544px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Static build</b><br><span style="color: #474C57">Rebuilds only the pages a schedule or content change affects</span></span></div>
+<div style="position: absolute; left: 864px; top: 544px; width: 272px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9D6CE; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Edge CDN</b><br><span style="color: #474C57">Cached HTML shell; live parts stream in as server islands</span></span></div>
+
+<div style="position: absolute; left: 1264px; top: 208px; width: 272px; height: 456px; box-sizing: border-box; padding: 22px 22px; display: flex; align-items: flex-start; background: #15171C; color: #F1F2F4; border-radius: 18px; font-size: 15px; line-height: 23px"><span><b style="font-size: 19px; line-height: 28px">A rider's browser</b><br><span style="color: #C9CDD5">caltrain.com as an installable web app</span><br><br>• HTML first, under 70 KB of script<br>• Islands hydrate when they scroll into view<br>• View Transitions between screens<br>• Offline timetable and last-known times<br>• Push only for trains you ride<br>• Saved trips stay on the device, no account</span></div>
+
+<div style="position: absolute; left: 360px; top: 240px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #B3121B; font-weight: 700">every 15 s</div>
+<div style="position: absolute; left: 776px; top: 240px; width: 48px; text-align: center; font-size: 13px; line-height: 16px; color: #B3121B; font-weight: 700">diffs</div>
+<div style="position: absolute; left: 1160px; top: 240px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #B3121B; font-weight: 700">SSE stream</div>
+<div style="position: absolute; left: 372px; top: 408px; width: 56px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">alerts</div>
+<div style="position: absolute; left: 764px; top: 408px; width: 72px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">targeted</div>
+<div style="position: absolute; left: 1164px; top: 408px; width: 72px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">Web Push</div>
+<div style="position: absolute; left: 360px; top: 576px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">on change</div>
+<div style="position: absolute; left: 772px; top: 576px; width: 56px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">deploy</div>
+<div style="position: absolute; left: 1152px; top: 576px; width: 96px; text-align: center; font-size: 13px; line-height: 16px; color: #5F6672">cached HTML</div>
+<div style="position: absolute; left: 612px; top: 344px; width: 112px; font-size: 13px; line-height: 16px; color: #5F6672">delays of 5+ min</div>
+
+<div style="position: absolute; left: 88px; top: 748px; width: 400px; font-size: 13px; line-height: 16px; font-weight: 800; letter-spacing: 0.1em; color: #5F6672">OBSERVED END TO END</div>
+<div style="position: absolute; left: 88px; top: 784px; width: 336px; height: 96px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>OpenTelemetry traces</b><br><span style="color: #474C57">From the 511 poll to the pixel; pages someone when a feed is 90 s stale</span></span></div>
+<div style="position: absolute; left: 448px; top: 784px; width: 336px; height: 96px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Real-user Core Web Vitals</b><br><span style="color: #474C57">LCP, INP and CLS at p75, split by route and device class</span></span></div>
+<div style="position: absolute; left: 808px; top: 784px; width: 336px; height: 96px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Synthetic journeys</b><br><span style="color: #474C57">Plan a trip and read alerts by keyboard alone, around the clock</span></span></div>
+<div style="position: absolute; left: 1168px; top: 784px; width: 344px; height: 96px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border-radius: 14px; font-size: 15px; line-height: 21px"><span><b>Error budgets</b><br><span style="color: #474C57">Freshness and uptime targets decide when a release can ship</span></span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":968}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain: Plan a trip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;display=swap">
+<style>
+body{margin:0;background:#F3F2EE}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#15171C;-webkit-font-smoothing:antialiased}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2,.ct h3,.ct fieldset{margin:0}
+.ct button,.ct input{font:inherit;color:inherit}
+.ct button{cursor:pointer}
+.ct :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+.mono{font-family:"Atkinson Hyperlegible Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.b-lim{background:#CDEBEC;color:#0B4F53}
+.b-loc{background:#FFFFFF;color:#2B2F38;box-shadow:inset 0 0 0 1.5px #9CA1AB}
+.bar{position:absolute;top:0;bottom:0;border-radius:4px;transform-origin:left center;animation:ct-grow .6s cubic-bezier(.2,0,0,1) both}
+@keyframes ct-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.ct *,.ct *::before,.ct *::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ct" style="width:390px;height:844px;background:#F3F2EE;display:flex;flex-direction:column;overflow:hidden">
+<header style="flex:0 0 auto;height:56px;display:flex;align-items:center;gap:2px;padding:0 12px 0 6px">
+<a href="Main.dc.html" aria-label="Back to Now" style="width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;color:#15171C"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+<h1 style="font-size:20px;font-weight:800;letter-spacing:-0.01em">Plan a trip</h1>
+</header>
+
+<main style="flex:1 1 auto;min-height:0;overflow:hidden;padding:0 14px 8px;display:flex;flex-direction:column;gap:8px">
+<div role="search" aria-label="Trip search" style="background:#FFFFFF;border-radius:20px;padding:6px 12px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(21,23,28,.06),0 10px 30px rgba(21,23,28,.05)">
+<div style="position:relative;display:flex;flex-direction:column">
+<div style="display:grid;grid-template-columns:20px 44px minmax(0,1fr);align-items:center;gap:6px;height:48px;border-bottom:1px solid #EFEDE8;padding-right:52px">
+<span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#15171C;justify-self:center"></span>
+<label for="from" style="font-size:13px;font-weight:700;color:#5F6672">From</label>
+<input id="from" value="San Francisco" autocomplete="off" style="border:0;background:transparent;height:46px;font-size:17px;font-weight:800;min-width:0;outline-offset:0">
+</div>
+<div style="display:grid;grid-template-columns:20px 44px minmax(0,1fr);align-items:center;gap:6px;height:48px;padding-right:52px">
+<span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #DD1F29;justify-self:center"></span>
+<label for="to" style="font-size:13px;font-weight:700;color:#5F6672">To</label>
+<input id="to" value="Palo Alto" autocomplete="off" style="border:0;background:transparent;height:46px;font-size:17px;font-weight:800;min-width:0">
+</div>
+<button type="button" aria-label="Swap From and To" style="position:absolute;right:0;top:26px;width:44px;height:44px;border-radius:14px;border:1px solid #E3E1DB;background:#FFFFFF;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M7 20V4M3.5 7.5L7 4l3.5 3.5M17 4v16M13.5 16.5L17 20l3.5-3.5"></path></svg></button>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" aria-haspopup="listbox" style="height:44px;padding:0 12px 0 14px;border-radius:12px;border:0;background:#F1EFEA;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Leave now<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M7 10l5 5 5-5"></path></svg></button>
+<label style="height:44px;padding:0 14px 0 12px;border-radius:12px;background:#F1EFEA;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700"><input type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#DD1F29">Step-free stations</label>
+</div>
+</div>
+
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:2px 4px 0">
+<h2 style="font-size:16px;font-weight:800">Next trains</h2>
+<p style="font-size:13px;color:#5F6672">Weekday · sorted by arrival</p>
+</div>
+<div aria-hidden="true" style="position:relative;height:14px;margin:0 14px;font-size:11px;font-weight:700;color:#5F6672" class="mono">
+<span style="position:absolute;left:14.29%;transform:translateX(-50%)">6:30</span>
+<span style="position:absolute;left:42.86%;transform:translateX(-50%)">7:00</span>
+<span style="position:absolute;left:71.43%;transform:translateX(-50%)">7:30</span>
+<span style="position:absolute;right:0">8:00</span>
+</div>
+
+<a href="Ride.dc.html" style="display:flex;flex-direction:column;gap:7px;padding:10px 14px 12px;background:#FFFFFF;border-radius:18px;box-shadow:inset 0 0 0 2px #DD1F29,0 1px 2px rgba(21,23,28,.06);text-decoration:none;color:#15171C">
+<span style="display:flex;align-items:center;gap:8px">
+<span class="mono" style="font-size:22px;font-weight:700;letter-spacing:-0.02em">6:20 → 6:59</span>
+<span style="font-size:12px;font-weight:800;color:#176C33;background:#E6F4EA;border-radius:999px;padding:3px 8px">Fastest</span>
+<span style="margin-left:auto;font-size:16px;font-weight:800">39 min</span>
+</span>
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57">
+<span class="badge b-exp">EXPRESS</span><span>526 · 6 stops · in 23 min</span>
+<span style="margin-left:auto;font-weight:800;color:#176C33">On time</span>
+</span>
+<span aria-hidden="true" style="position:relative;display:block;height:8px;border-radius:4px;background:#EFEDE8"><span class="bar" style="left:4.76%;width:37.14%;background:#DD1F29"></span></span>
+</a>
+
+<a href="Ride.dc.html" style="display:flex;flex-direction:column;gap:7px;padding:10px 14px 12px;background:#FFFFFF;border-radius:18px;box-shadow:0 1px 2px rgba(21,23,28,.06);text-decoration:none;color:#15171C">
+<span style="display:flex;align-items:center;gap:8px">
+<span class="mono" style="font-size:22px;font-weight:700;letter-spacing:-0.02em">6:25 → 7:14</span>
+<span style="margin-left:auto;font-size:16px;font-weight:800">49 min</span>
+</span>
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57">
+<span class="badge b-loc">LOCAL</span><span>154 · 13 stops</span>
+<span style="margin-left:auto;font-weight:800;color:#A44A00">+4 min · arr. 7:18</span>
+</span>
+<span aria-hidden="true" style="position:relative;display:block;height:8px;border-radius:4px;background:#EFEDE8"><span class="bar" style="left:9.52%;width:3.81%;background:repeating-linear-gradient(135deg,#E07B00 0 3px,#FBE3C7 3px 6px);animation-delay:.05s"></span><span class="bar" style="left:13.33%;width:46.67%;background:#8A909B;animation-delay:.05s"></span></span>
+</a>
+
+<a href="Ride.dc.html" style="display:flex;flex-direction:column;gap:7px;padding:10px 14px 12px;background:#FFFFFF;border-radius:18px;box-shadow:0 1px 2px rgba(21,23,28,.06);text-decoration:none;color:#15171C">
+<span style="display:flex;align-items:center;gap:8px">
+<span class="mono" style="font-size:22px;font-weight:700;letter-spacing:-0.02em">6:48 → 7:29</span>
+<span style="margin-left:auto;font-size:16px;font-weight:800">41 min</span>
+</span>
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57">
+<span class="badge b-lim">LIMITED</span><span>428 · 7 stops</span>
+<span style="margin-left:auto;font-weight:800;color:#176C33">On time</span>
+</span>
+<span aria-hidden="true" style="position:relative;display:block;height:8px;border-radius:4px;background:#EFEDE8"><span class="bar" style="left:31.43%;width:39.05%;background:#0E7C82;animation-delay:.1s"></span></span>
+</a>
+
+<a href="Timetable.dc.html" style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;font-size:15px;font-weight:700;text-decoration:none">Later: 6:55 and 7:25 Locals<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M9 6l6 6-6 6"></path></svg></a>
+
+<section aria-labelledby="fare-h" style="background:#FFFFFF;border-radius:18px;padding:10px 16px 12px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div style="display:flex;align-items:baseline;gap:8px">
+<h2 id="fare-h" style="font-size:15px;font-weight:800;white-space:nowrap">One-way fare, 3 zones</h2>
+<p class="mono" style="margin-left:auto;font-size:20px;font-weight:700">$8.50</p>
+</div>
+<p style="font-size:13px;color:#5F6672">Eligible discount $4.00 · Youth $1.00</p>
+<p style="display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:20px;color:#474C57"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;margin-top:0"><rect x="3" y="6" width="18" height="12" rx="2.5"></rect><path d="M3 10h18M7 14.5h4"></path></svg>Tap Clipper or any contactless card at the platform validator. Tap on, and tap off when you arrive.</p>
+</section>
+</main>
+
+<nav aria-label="Main" style="flex:0 0 auto;height:72px;background:#FFFFFF;border-top:1px solid #E3E1DB;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px 10px">
+<a href="Main.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Now</a>
+<a href="Trip.dc.html" aria-current="page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#B3121B;font-size:12px;font-weight:800"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.3"></circle><circle cx="17.5" cy="17.5" r="2.3"></circle><path d="M8.8 6.5H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.2"></path></svg>Plan</a>
+<a href="Timetable.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"></path><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" style="stroke-width:3"></path></svg>Timetable</a>
+<a href="Station.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg>Stations</a>
+<a href="Alerts.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;text-decoration:none;color:#474C57;font-size:12px;font-weight:700"><span style="position:relative;display:inline-flex"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2l8.6 15H3.4z"></path><path d="M12 10v4.2M12 16.9h.01"></path></svg><span style="position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#DD1F29;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">1</span></span>Alerts<span class="sr">, 1 affecting your trips</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

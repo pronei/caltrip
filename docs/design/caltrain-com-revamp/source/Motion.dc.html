@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain revamp: motion and accessibility</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&amp;family=Atkinson+Hyperlegible+Next:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.ct{font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#15171C;-webkit-font-smoothing:antialiased}
+.ct *{box-sizing:border-box}
+.ct p,.ct h1,.ct h2{margin:0}
+.ct button{font:inherit;color:inherit;cursor:pointer}
+.ct :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+.mono{font-family:"Atkinson Hyperlegible Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.b-exp{background:#DD1F29;color:#FFFFFF}
+.tick{animation:ct-tick 3.2s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-tick{0%,62%{transform:translateY(0)}68%,100%{transform:translateY(-56px)}}
+.gx{animation:ct-gx 5s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes ct-gx{0%,8%{left:12%}70%,100%{left:50%}}
+.morph{animation:ct-morph 4.4s cubic-bezier(.3,0,0,1) infinite}
+@keyframes ct-morph{0%,28%{width:210px;height:52px}38%,86%{width:330px;height:100px}96%,100%{width:210px;height:52px}}
+.morph-x{animation:ct-mx 4.4s linear infinite}
+@keyframes ct-mx{0%,32%{opacity:0}40%,84%{opacity:1}90%,100%{opacity:0}}
+.skel{opacity:0;animation:ct-sk 4s linear infinite}
+@keyframes ct-sk{0%,34%{opacity:1}40%,92%{opacity:0}100%{opacity:1}}
+.shim{background:linear-gradient(90deg,#E6E4DE 0%,#F4F3EF 50%,#E6E4DE 100%);background-size:200% 100%;animation:ct-shim 1.2s linear infinite}
+@keyframes ct-shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.skc{animation:ct-skc 4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-skc{0%,36%{opacity:0}44%,92%{opacity:1}100%{opacity:0}}
+.slide{animation:ct-slide 4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes ct-slide{0%,18%{transform:translateY(-140%);opacity:0}24%,88%{transform:none;opacity:1}96%,100%{transform:translateY(-140%);opacity:0}}
+.tf{animation:ct-tf 4s ease-out infinite}
+@keyframes ct-tf{0%,12%{background:#FFF4E0}16%{background:#FFC870}56%,100%{background:#FFF4E0}}
+.rm *,.rm *::before,.rm *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){.ct *,.ct *::before,.ct *::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{rootClass}}" style="box-sizing:border-box;width:1440px;height:880px;background:#F7F6F3;padding:52px 56px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:flex-end;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto">
+<h1 style="font-size:32px;line-height:40px;font-weight:800;letter-spacing:-0.01em">Motion that explains</h1>
+<p style="font-size:18px;line-height:26px;color:#474C57;max-width:860px">Six moves, each with a job. The demos loop here; on the site each plays once, and under reduced motion each one settles into a static state.</p>
+</div>
+<button type="button" aria-pressed="{{pressed}}" onClick="{{toggle}}" style="height:48px;padding:0 18px 0 14px;border-radius:14px;border:1.5px solid #15171C;background:#FFFFFF;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;white-space:nowrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><circle cx="12" cy="12" r="8.5"></circle><path d="M9.5 9v6M14.5 9v6"></path></svg>{{toggleLabel}}</button>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:20px;flex:1 1 auto;min-height:0">
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="height:124px;border-radius:14px;background:#F3F2EE;display:flex;align-items:center;justify-content:center;gap:10px">
+<span style="font-size:15px;color:#474C57">Leaves in</span>
+<span style="height:56px;overflow:hidden;display:inline-block"><span class="tick mono" style="display:flex;flex-direction:column;font-size:44px;line-height:56px;font-weight:700;letter-spacing:-0.03em"><span>23</span><span>22</span></span></span>
+<span style="font-size:18px;font-weight:700">min</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Countdown tick</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">Rolls once a minute in 180 ms. No ticking seconds: minutes are what riders act on.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">Screen readers hear it politely, at most once a minute.</p>
+</article>
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="position:relative;height:124px;border-radius:14px;background:#F3F2EE">
+<span style="position:absolute;left:12%;right:12%;top:52px;height:4px;border-radius:2px;background:#C9C6BE"></span>
+<span style="position:absolute;left:12%;top:47px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:50%;top:47px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span style="position:absolute;left:88%;top:47px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 2.5px #15171C"></span>
+<span class="gx" style="position:absolute;left:50%;top:42px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#DD1F29;box-shadow:0 2px 8px rgba(221,31,41,.4)"></span>
+<span style="position:absolute;left:12%;top:76px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#474C57">Millbrae</span>
+<span style="position:absolute;left:50%;top:76px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#474C57">San Mateo</span>
+<span style="position:absolute;left:88%;top:76px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#474C57">Hillsdale</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Train glide</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">Eased between position updates 15 s apart. Never jumps backward, never overshoots a stop.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">Reduced motion: the marker sits at the latest known position.</p>
+</article>
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="height:124px;border-radius:14px;background:#F3F2EE;display:flex;align-items:center;justify-content:center">
+<span class="morph" style="width:330px;height:100px;border-radius:14px;background:#FFFFFF;box-shadow:0 6px 18px rgba(21,23,28,.12);padding:12px 14px;display:flex;flex-direction:column;gap:8px;overflow:hidden">
+<span style="display:flex;align-items:center;gap:8px"><span class="badge b-exp">EXPRESS</span><span class="mono" style="font-size:18px;font-weight:700">6:20 → 6:59</span></span>
+<span class="morph-x" style="display:flex;flex-direction:column;gap:6px">
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57"><span style="width:8px;height:8px;border-radius:50%;background:#15171C"></span>San Francisco · 22nd St · South SF</span>
+<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#474C57"><span style="width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px #DD1F29"></span>Palo Alto, your stop</span>
+</span>
+</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Card becomes the trip</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">A 280 ms View Transition. The badge and times are shared, so your eye never loses the train.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">Reduced motion: a 120 ms crossfade. Focus moves to the trip heading.</p>
+</article>
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="position:relative;height:124px;border-radius:14px;background:#F3F2EE;display:flex;align-items:center;justify-content:center">
+<span style="position:relative;width:300px;height:64px;border-radius:14px;background:#FFFFFF;box-shadow:0 1px 2px rgba(21,23,28,.08)">
+<span class="skel" style="position:absolute;inset:0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:#FFFFFF"><span class="shim" style="display:block;height:14px;width:60%;border-radius:7px"></span><span class="shim" style="display:block;height:12px;width:85%;border-radius:6px"></span></span>
+<span class="skc" style="position:absolute;inset:0;padding:10px 14px;display:flex;align-items:center;gap:10px">
+<span class="mono" style="font-size:22px;font-weight:700">6:22</span>
+<span class="badge b-exp">EXPRESS</span>
+<span style="font-size:14px;font-weight:700">527</span>
+<span style="margin-left:auto;font-size:14px;font-weight:800;color:#176C33">On time</span>
+</span>
+</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Shell first, then live data</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">The cached page paints at once. Live rows fade in over 160 ms into space already reserved, so nothing shifts.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">If data runs late, the placeholder says so after 3 s instead of shimmering forever.</p>
+</article>
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="position:relative;height:124px;border-radius:14px;background:#F3F2EE;overflow:hidden;padding:12px">
+<span class="slide" style="display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:12px;background:#FFFFFF;box-shadow:0 0 0 2px #F2B66B,0 8px 20px rgba(21,23,28,.1)">
+<span style="width:10px;height:10px;border-radius:3px;background:#E07B00;flex:0 0 auto"></span>
+<span style="font-size:15px;font-weight:800">Train 154 is about 4 min late</span>
+</span>
+<span style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+<span style="display:block;height:10px;width:70%;border-radius:5px;background:#E6E4DE"></span>
+<span style="display:block;height:10px;width:50%;border-radius:5px;background:#E6E4DE"></span>
+</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Alert arrives</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">Slides in over 220 ms and stays put. No auto-dismiss; it leaves when the delay clears.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">Announced assertively only if it touches your trip; otherwise politely.</p>
+</article>
+
+<article style="background:#FFFFFF;border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(21,23,28,.06)">
+<div aria-hidden="true" style="height:124px;border-radius:14px;background:#F3F2EE;display:flex;align-items:center;justify-content:center">
+<span class="tf" style="width:320px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#FFF4E0">
+<span class="mono" style="font-size:20px;font-weight:700">5:58</span>
+<span style="display:flex;flex-direction:column;line-height:1.2"><span style="font-size:14px;font-weight:800">Local 153</span><span style="font-size:13px;font-weight:700;color:#5C3B00">Track moved from 2</span></span>
+<span style="margin-left:auto;font-size:15px;font-weight:800;border-radius:10px;padding:6px 10px;background:#15171C;color:#FFFFFF">Track 4</span>
+</span>
+</div>
+<h2 style="font-size:17px;font-weight:800">Track change</h2>
+<p style="font-size:14px;line-height:20px;color:#474C57">A warm 1.6 s flash marks the change, then settles to a steady tint for as long as it matters.</p>
+<p style="font-size:13px;line-height:19px;color:#5F6672;margin-top:auto">The change is also written out, so color is never the only signal.</p>
+</article>
+</div>
+
+<p class="mono" style="font-size:13px;line-height:20px;color:#474C57;display:flex;flex-wrap:wrap;gap:6px 28px"><span>Durations 120 · 160 · 180 · 220 · 280 ms</span><span>Standard ease cubic-bezier(.2, 0, 0, 1)</span><span>Emphasized cubic-bezier(.3, 0, 0, 1)</span><span>Travel ≤ 24 px, except shared elements</span></p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const reduced = !!(this.state && this.state.reduced);
+    return {
+      rootClass: reduced ? 'ct rm' : 'ct',
+      pressed: reduced ? 'true' : 'false',
+      toggleLabel: reduced ? 'Reduced motion is on' : 'Simulate reduced motion',
+      toggle: () => this.setState({ reduced: !reduced })
+    };
+  }
+}
+</script>
+</body>
+</html>
