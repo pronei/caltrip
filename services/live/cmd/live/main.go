@@ -221,6 +221,7 @@ func newTraffic(log *slog.Logger, replay bool) *traffic.Service {
 	if key := os.Getenv("TOMTOM_API_KEY"); key != "" {
 		f := &traffic.Fetcher{Key: key, BaseURL: os.Getenv("TRAFFIC_BASE_URL")}
 		o.Fetch = f.Fetch
+		o.Caption = f.Caption
 		log.Info("traffic on", "every", o.Every.String(), "tilesPerDay", o.PerDay)
 		return traffic.New(o)
 	}

@@ -51,6 +51,8 @@ type Options struct {
 	Now       func() time.Time
 	Log       *slog.Logger
 	Sample    []byte // replay: served as it is, with source "replay"
+	// Caption is TomTom's copyright caption, asked for at most once a day; nil or failing: "© TomTom".
+	Caption func(ctx context.Context) (string, error)
 }
 
 type Health struct {
@@ -77,6 +79,8 @@ type Service struct {
 	tilesToday   int
 	backoffUntil time.Time
 	lastErr      string
+	caption      string    // TomTom's, once asked for
+	captionAt    time.Time // when it was last asked for
 }
 
 func New(o Options) *Service {
@@ -280,7 +284,7 @@ func (s *Service) refresh(parent context.Context) {
 	}
 	var body []byte
 	if err == nil {
-		body, err = build(segs, start)
+		body, err = build(segs, start, s.attribution(parent, start))
 	}
 
 	s.mu.Lock()
@@ -303,6 +307,37 @@ func (s *Service) refresh(parent context.Context) {
 // urlish is anything that looks like a URL.
 var urlish = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"']*`)
 
+// defaultAttribution is the credit until TomTom's own caption is had.
+const defaultAttribution = "© TomTom"
+
+// attribution is TomTom's caption, asked for at most once a day (and not
+// again for a day after a failure); "© TomTom" until it is had.
+func (s *Service) attribution(ctx context.Context, now time.Time) string {
+	s.mu.Lock()
+	due := s.o.Caption != nil && (s.captionAt.IsZero() || now.Sub(s.captionAt) >= 24*time.Hour)
+	if due {
+		s.captionAt = now
+	}
+	s.mu.Unlock()
+	if due {
+		c, err := s.o.Caption(ctx)
+		if err != nil {
+			s.o.Log.Warn("traffic: no TomTom caption; crediting © TomTom", "err", safe(err))
+		}
+		s.mu.Lock()
+		if err == nil {
+			s.caption = c
+		}
+		s.mu.Unlock()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.caption != "" {
+		return s.caption
+	}
+	return defaultAttribution
+}
+
 // safe is an error's text with every URL replaced and anything from a "?" on
 // cut, so a URL that slipped into it can't take its query (and the key) with it.
 func safe(err error) string {
@@ -316,10 +351,10 @@ func safe(err error) string {
 // build writes the file: one MultiLineString per step present, coordinates to
 // 5 decimals, each line simplified to toleranceM, doubling the tolerance until
 // it fits Budget gzipped.
-func build(segs []Segment, asOf time.Time) ([]byte, error) {
+func build(segs []Segment, asOf time.Time, attribution string) ([]byte, error) {
 	tol := toleranceM
 	for range 24 {
-		body := encode(segs, asOf, tol)
+		body := encode(segs, asOf, attribution, tol)
 		// Coordinate JSON gzips about 4 to 1: a body over 8× the budget can't
 		// fit, so the costly compression is skipped for it.
 		if len(body) <= 8*Budget && gzLen(body) <= Budget {
@@ -344,7 +379,7 @@ var (
 	mPerDegLon = 111320.0 * math.Cos(37.6*math.Pi/180)
 )
 
-func encode(segs []Segment, asOf time.Time, tolM float64) []byte {
+func encode(segs []Segment, asOf time.Time, attribution string, tolM float64) []byte {
 	byStep := map[Step][][][2]float64{}
 	for _, sg := range segs {
 		if l := simplified(sg.Line, tolM); l != nil {
@@ -361,7 +396,10 @@ func encode(segs []Segment, asOf time.Time, tolM float64) []byte {
 	b.WriteString(`{"type":"FeatureCollection","asOf":`)
 	at, _ := json.Marshal(asOf.UTC())
 	b.Write(at)
-	b.WriteString(`,"source":"tomtom","attribution":"© TomTom","features":[`)
+	b.WriteString(`,"source":"tomtom","attribution":`)
+	attr, _ := json.Marshal(attribution)
+	b.Write(attr)
+	b.WriteString(`,"features":[`)
 	for i, st := range steps {
 		if i > 0 {
 			b.WriteByte(',')

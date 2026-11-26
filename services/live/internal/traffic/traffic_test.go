@@ -423,3 +423,38 @@ func TestRoadAcrossTwoTilesIsNotDoubled(t *testing.T) {
 		t.Errorf("drawn %.0f m of a %.0f m road", total, want)
 	}
 }
+
+func TestFileCarriesTomTomsCaption(t *testing.T) {
+	var asked atomic.Int64
+	caption := func(context.Context) (string, error) { asked.Add(1); return "©TomTom", nil }
+	f, c := &fakeFetch{}, &clock{t: midnight}
+	s := newTest(t, f, c, Options{Caption: caption})
+	s.File()
+	s.refresh(context.Background())
+	body, _, _ := s.File()
+	if got := parse(t, body).Attribution; got != "©TomTom" {
+		t.Errorf("attribution %q, want TomTom's caption", got)
+	}
+	c.Add(3 * time.Minute)
+	s.refresh(context.Background())
+	if n := asked.Load(); n != 1 {
+		t.Errorf("caption asked %d times in one day, want 1", n)
+	}
+	c.Add(24 * time.Hour)
+	s.File()
+	s.refresh(context.Background())
+	if n := asked.Load(); n != 2 {
+		t.Errorf("caption asked %d times over two days, want 2", n)
+	}
+}
+
+func TestCaptionFailureKeepsTheDefault(t *testing.T) {
+	f, c := &fakeFetch{}, &clock{t: midnight}
+	s := newTest(t, f, c, Options{Caption: func(context.Context) (string, error) { return "", errors.New("down") }})
+	s.File()
+	s.refresh(context.Background())
+	body, _, ok := s.File()
+	if !ok || parse(t, body).Attribution != "© TomTom" {
+		t.Errorf("ok %v attribution %q", ok, parse(t, body).Attribution)
+	}
+}

@@ -7,6 +7,7 @@ package traffic
 import (
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -95,18 +96,42 @@ func (f *Fetcher) Fetch(ctx context.Context, t Tile) ([]byte, error) {
 }
 
 func (f *Fetcher) fetch(ctx context.Context, t Tile) ([]byte, error) {
-	base := strings.TrimRight(f.BaseURL, "/")
-	if base == "" {
-		base = defaultBaseURL
-	}
 	q := url.Values{
-		"key":       {f.Key},
 		"roadTypes": {"[0,1,2]"},
 		"tags":      {"[road_type,traffic_level,road_closure]"},
 		"margin":    {"0"},
 	}
-	u := fmt.Sprintf("%s/traffic/map/4/tile/flow/relative/%d/%d/%d.pbf?%s", base, t.Z, t.X, t.Y, q.Encode())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	return f.get(ctx, fmt.Sprintf("/traffic/map/4/tile/flow/relative/%d/%d/%d.pbf", t.Z, t.X, t.Y), q, maxTile)
+}
+
+// Caption is TomTom's copyright caption (Map Display API, copyrights caption v2), which its terms (17.3) ask to be
+// shown as the credit. Any error it returns has no query string in it.
+func (f *Fetcher) Caption(ctx context.Context) (string, error) {
+	b, err := f.get(ctx, "/map/2/copyrights/caption.json", url.Values{}, 64<<10)
+	if err != nil {
+		return "", f.scrub(fmt.Errorf("tomtom caption: %w", err))
+	}
+	var v struct {
+		Caption string `json:"copyrightsCaption"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return "", errors.New("tomtom caption: not JSON")
+	}
+	c := strings.TrimSpace(v.Caption)
+	if c == "" || len(c) > 80 {
+		return "", fmt.Errorf("tomtom caption: %d bytes, not a caption", len(c))
+	}
+	return c, nil
+}
+
+// get asks TomTom for path with q and the key, reading at most limit bytes (ungzipped).
+func (f *Fetcher) get(ctx context.Context, path string, q url.Values, limit int) ([]byte, error) {
+	base := strings.TrimRight(f.BaseURL, "/")
+	if base == "" {
+		base = defaultBaseURL
+	}
+	q.Set("key", f.Key)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, errors.New("build request")
 	}
@@ -144,12 +169,12 @@ func (f *Fetcher) fetch(ctx context.Context, t Tile) ([]byte, error) {
 		defer gz.Close()
 		r = gz
 	}
-	b, err := io.ReadAll(io.LimitReader(r, maxTile+1))
+	b, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
 	if err != nil {
 		return nil, fmt.Errorf("read: %w", err)
 	}
-	if len(b) > maxTile {
-		return nil, fmt.Errorf("tile over %d bytes", maxTile)
+	if len(b) > limit {
+		return nil, fmt.Errorf("over %d bytes", limit)
 	}
 	return b, nil
 }

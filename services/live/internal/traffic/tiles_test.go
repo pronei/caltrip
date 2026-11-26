@@ -288,3 +288,42 @@ func TestReduceIgnoresOtherLayersAndJunk(t *testing.T) {
 		}
 	}
 }
+
+func TestCaptionRequestShape(t *testing.T) {
+	var path, key string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, key = r.URL.Path, r.URL.Query().Get("key")
+		w.Write([]byte(`{"formatVersion":"0.0.1","copyrightsCaption":"©TomTom"}`))
+	}))
+	defer srv.Close()
+	got, err := (&Fetcher{BaseURL: srv.URL, Key: "s3cret"}).Caption(context.Background())
+	if err != nil || got != "©TomTom" {
+		t.Fatalf("%q %v", got, err)
+	}
+	if path != "/map/2/copyrights/caption.json" || key != "s3cret" {
+		t.Errorf("request %s key=%s", path, key)
+	}
+}
+
+func TestCaptionErrorsNeverCarryTheKey(t *testing.T) {
+	const key = "TOPsecret-KEY-123"
+	for name, h := range map[string]http.HandlerFunc{
+		"500":   func(w http.ResponseWriter, r *http.Request) { http.Error(w, r.URL.String(), 500) },
+		"junk":  func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("<html>" + r.URL.String())) },
+		"empty": func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"copyrightsCaption":""}`)) },
+		"long": func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(`{"copyrightsCaption":"` + strings.Repeat("x", 200) + `"}`))
+		},
+	} {
+		srv := httptest.NewServer(h)
+		_, err := (&Fetcher{BaseURL: srv.URL, Key: key}).Caption(context.Background())
+		srv.Close()
+		if err == nil {
+			t.Errorf("%s: no error", name)
+			continue
+		}
+		if strings.Contains(err.Error(), key) || strings.Contains(err.Error(), "key=") {
+			t.Errorf("%s: %s", name, err)
+		}
+	}
+}
