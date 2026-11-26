@@ -97,7 +97,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (url.pathname.startsWith("/schedule/") || url.pathname.startsWith("/places/") || url.pathname === "/map/timetable.json") {
+  if (url.pathname.startsWith("/schedule/") || url.pathname.startsWith("/places/") || url.pathname === "/map/timetable.json" || url.pathname === "/map/network.json") {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) e.waitUntil(keep(req, res.clone(), url.pathname));
       return res;
