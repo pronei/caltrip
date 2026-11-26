@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/netdata"
 	"github.com/pronei/caltrip/services/live/internal/otel"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/server"
@@ -78,6 +80,10 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	log.Info("schedule loaded", "path", schedPath, "feedVersion", sched.FeedVersion, "trains", len(sched.Trains), "stations", len(sched.Stations))
+	// The network (every system the map draws). Without it the service runs as before, without the network and
+	// connections views.
+	network, timetables := loadNetwork(log, schedPath)
+	_, _ = network, timetables
 
 	broker := sse.NewBroker(envInt("SSE_RING", sse.DefaultRing))
 	opts := server.Options{Schedule: sched, Broker: broker, Log: log, Replay: replay}
@@ -194,6 +200,28 @@ func quotaSafe(log *slog.Logger, every server.Intervals, quota int) server.Inter
 			"tripupdates", fitted[feed.TripUpdates].String(), "vehiclepositions", fitted[feed.VehiclePositions].String(), "servicealerts", fitted[feed.ServiceAlerts].String())
 	}
 	return fitted
+}
+
+// loadNetwork reads NETWORK_PATH and TIMETABLES_PATH, by default network.json
+// and network-timetables.json beside the schedule. A missing or bad network
+// file is logged and gives nil: the service runs without the two views that
+// need it.
+func loadNetwork(log *slog.Logger, schedPath string) (*netdata.Network, *netdata.Timetables) {
+	dir := filepath.Dir(schedPath)
+	path := env("NETWORK_PATH", filepath.Join(dir, "network.json"))
+	n, err := netdata.Load(path)
+	if err != nil {
+		log.Error("no network file; serving without the network and connections views", "path", path, "err", err)
+		return nil, nil
+	}
+	ttPath := env("TIMETABLES_PATH", filepath.Join(dir, "network-timetables.json"))
+	tt, err := netdata.LoadTimetables(ttPath)
+	if err != nil {
+		log.Error("bad timetables file; connections list no timetabled departures", "path", ttPath, "err", err)
+		tt, _ = netdata.LoadTimetables("")
+	}
+	log.Info("network loaded", "path", path, "systems", n.Systems(), "timetables", ttPath)
+	return n, tt
 }
 
 // schedulePath prefers SCHEDULE_PATH, then packages/data's generated file

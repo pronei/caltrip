@@ -1,0 +1,324 @@
+{
+ "about": {
+  "feed": "test",
+  "version": "test",
+  "built": "2026-11-25"
+ },
+ "systems": [
+  {
+   "id": "caltrain",
+   "operators": [
+    "CT"
+   ],
+   "lines": [
+    {
+     "id": "caltrain",
+     "name": "Caltrain",
+     "color": "#15171c",
+     "routeIds": [
+      "CT:Local Weekday",
+      "CT:Express"
+     ],
+     "shape": [
+      [
+       -122.4,
+       37.8
+      ],
+      [
+       -122.4,
+       37.4
+      ]
+     ],
+     "lengthM": 44478,
+     "stops": [
+      {
+       "station": "san-francisco",
+       "alongM": 0
+      },
+      {
+       "station": "millbrae",
+       "alongM": 20015
+      },
+      {
+       "station": "burlingame",
+       "alongM": 23351
+      },
+      {
+       "station": "palo-alto",
+       "alongM": 40030
+      }
+     ]
+    }
+   ],
+   "stations": [
+    {
+     "id": "san-francisco",
+     "name": "San Francisco",
+     "lon": -122.4,
+     "lat": 37.8,
+     "stopIds": [
+      "70011",
+      "70012",
+      "mtc:san-francisco"
+     ]
+    },
+    {
+     "id": "millbrae",
+     "name": "Millbrae",
+     "lon": -122.4,
+     "lat": 37.62,
+     "stopIds": [
+      "70061",
+      "70062",
+      "mtc:millbrae-bart"
+     ]
+    },
+    {
+     "id": "burlingame",
+     "name": "Burlingame",
+     "lon": -122.4,
+     "lat": 37.59,
+     "stopIds": [
+      "70071",
+      "70072"
+     ]
+    },
+    {
+     "id": "palo-alto",
+     "name": "Palo Alto",
+     "lon": -122.4,
+     "lat": 37.44,
+     "stopIds": [
+      "70171",
+      "70172"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bart",
+   "operators": [
+    "BA"
+   ],
+   "lines": [
+    {
+     "id": "bart:red",
+     "name": "Red",
+     "color": "#ff0000",
+     "routeIds": [
+      "BA:Red-N",
+      "BA:Red-S"
+     ],
+     "shape": [
+      [
+       -122.395,
+       37.62
+      ],
+      [
+       -122.395,
+       37.7
+      ]
+     ],
+     "lengthM": 8896,
+     "stops": [
+      {
+       "station": "bart:millbrae",
+       "alongM": 0
+      },
+      {
+       "station": "bart:san-bruno",
+       "alongM": 2224
+      },
+      {
+       "station": "bart:south-sf",
+       "alongM": 4448
+      },
+      {
+       "station": "bart:colma",
+       "alongM": 8896
+      }
+     ]
+    }
+   ],
+   "stations": [
+    {
+     "id": "bart:millbrae",
+     "name": "Millbrae",
+     "lon": -122.395,
+     "lat": 37.62,
+     "stopIds": [
+      "906403",
+      "mtc:millbrae-bart"
+     ]
+    },
+    {
+     "id": "bart:san-bruno",
+     "name": "San Bruno",
+     "lon": -122.395,
+     "lat": 37.64,
+     "stopIds": [
+      "906301",
+      "906302"
+     ]
+    },
+    {
+     "id": "bart:south-sf",
+     "name": "South San Francisco",
+     "lon": -122.395,
+     "lat": 37.66,
+     "stopIds": [
+      "906201",
+      "906202"
+     ]
+    },
+    {
+     "id": "bart:colma",
+     "name": "Colma",
+     "lon": -122.395,
+     "lat": 37.7,
+     "stopIds": [
+      "906101",
+      "906102"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vta",
+   "operators": [
+    "SC"
+   ],
+   "lines": [
+    {
+     "id": "vta:blue",
+     "name": "Blue",
+     "color": "#007acc",
+     "routeIds": [
+      "SC:Blue"
+     ],
+     "shape": [
+      [
+       -121.9,
+       37.3
+      ],
+      [
+       -121.9,
+       37.4
+      ]
+     ],
+     "lengthM": 11120,
+     "stops": [
+      {
+       "station": "vta:a",
+       "alongM": 0
+      },
+      {
+       "station": "vta:b",
+       "alongM": 5560
+      },
+      {
+       "station": "vta:c",
+       "alongM": 11120
+      }
+     ]
+    }
+   ],
+   "stations": [
+    {
+     "id": "vta:a",
+     "name": "Alpha",
+     "lon": -121.9,
+     "lat": 37.3,
+     "stopIds": [
+      "64001"
+     ]
+    },
+    {
+     "id": "vta:b",
+     "name": "Bravo",
+     "lon": -121.9,
+     "lat": 37.35,
+     "stopIds": [
+      "64002"
+     ]
+    },
+    {
+     "id": "vta:c",
+     "name": "Charlie",
+     "lon": -121.9,
+     "lat": 37.4,
+     "stopIds": [
+      "64003"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ferry",
+   "operators": [
+    "SB",
+    "GF"
+   ],
+   "lines": [
+    {
+     "id": "ferry:oa",
+     "name": "Oakland & Alameda",
+     "color": "#4fab47",
+     "routeIds": [
+      "SB:OA"
+     ],
+     "shape": [
+      [
+       -122.39,
+       37.795
+      ],
+      [
+       -122.3,
+       37.795
+      ]
+     ],
+     "lengthM": 7908,
+     "stops": [
+      {
+       "station": "ferry:sf",
+       "alongM": 0
+      },
+      {
+       "station": "ferry:oakland",
+       "alongM": 7908
+      }
+     ]
+    }
+   ],
+   "stations": [
+    {
+     "id": "ferry:sf",
+     "name": "San Francisco Ferry Building",
+     "lon": -122.39,
+     "lat": 37.795,
+     "stopIds": [
+      "7210",
+      "GF:43000"
+     ]
+    },
+    {
+     "id": "ferry:oakland",
+     "name": "Oakland",
+     "lon": -122.3,
+     "lat": 37.795,
+     "stopIds": [
+      "7209"
+     ]
+    }
+   ]
+  }
+ ],
+ "interchanges": {
+  "millbrae": [
+   "bart"
+  ],
+  "san-francisco": [
+   "ferry"
+  ]
+ }
+}
