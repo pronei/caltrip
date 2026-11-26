@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain trains now: every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 1800px; height: 2480px; flex-direction: column;">
+<div class="mp-col" data-theme="light" style="width: 1800px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">Evening peak · 11 trains, live</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="light" state="live" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">511 has no positions</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="light" state="timetable" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">3 AM · none on the line</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="light" state="none" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Caltrain switched off</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="light" state="off" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 1800px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp-cap">Evening peak · 11 trains, live</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="dark" state="live" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">511 has no positions</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="dark" state="timetable" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">3 AM · none on the line</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="dark" state="none" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Caltrain switched off</p>
+<div class="mp-card">
+<dc-import name="TrainsNow" theme="dark" state="off" hint-size="100%,1120px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":2480}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

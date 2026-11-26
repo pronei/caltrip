@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sheet at peek: every glance</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="width: 940px; height: 1040px;">
+<div class="mp-col" data-theme="light" style="width: 470px; min-height: 1040px;">
+<h2 class="mp-col-h">Daylight</h2>
+<div>
+<p class="ct-text-label mp-cap">Bay, nothing picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="bay" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">The 522 picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="picked" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A BART train picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="other" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A picked train that isn’t running</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="missing" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Snapped to Millbrae</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="millbrae" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Snapped to San Jose Diridon</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="light" kind="diridon" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 470px; min-height: 1040px;">
+<h2 class="mp-col-h">Railroad Earth</h2>
+<div>
+<p class="ct-text-label mp-cap">Bay, nothing picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="bay" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">The 522 picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="picked" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A BART train picked</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="other" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">A picked train that isn’t running</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="missing" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Snapped to Millbrae</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="millbrae" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Snapped to San Jose Diridon</p>
+<div class="mp-card mp-card-sheet">
+<dc-import name="Glance" theme="dark" kind="diridon" hint-size="390px,92px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

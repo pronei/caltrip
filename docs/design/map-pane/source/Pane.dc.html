@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The map pane</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%; height: 100%;">
+<sc-if value="{{isPeek}}" hint-placeholder-val="{{false}}">
+<div class="mp-pane mp-pane-sheet" role="region" aria-label="{{title}}">
+<dc-import name="Glance" theme="{{theme}}" kind="{{glance}}" on-open="{{grow}}" hint-size="100%,92px"></dc-import>
+</div>
+</sc-if>
+<sc-if value="{{isOpen}}" hint-placeholder-val="{{true}}">
+<div class="{{paneClass}}" role="region" aria-labelledby="pane-title">
+<sc-if value="{{isSheet}}" hint-placeholder-val="{{false}}">
+<button type="button" class="mp-handle" aria-expanded="true" aria-label="{{handleLabel}}" onClick="{{cycle}}"><span class="mp-bar"></span></button>
+</sc-if>
+<header class="mp-head">
+<h2 id="pane-title" class="ct-text-title mp-title">{{title}}</h2>
+<p class="mp-sub">{{sub}}<sc-if value="{{isBay}}" hint-placeholder-val="{{true}}"> · <span class="mp-mono" style="color: var(--ct-ink);">5:57 PM</span></sc-if></p>
+</header>
+<div class="mp-body mp-stack">
+<sc-if value="{{hasPick}}" hint-placeholder-val="{{false}}">
+<dc-import name="Picked" theme="{{theme}}" kind="caltrain" train="{{pickedTrain}}" on-close="{{unpick}}" hint-size="100%,300px"></dc-import>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<dc-import name="Picked" theme="{{theme}}" kind="other" on-close="{{unpick}}" hint-size="100%,150px"></dc-import>
+</sc-if>
+<sc-if value="{{isMissing}}" hint-placeholder-val="{{false}}">
+<dc-import name="Picked" theme="{{theme}}" kind="missing" on-close="{{unpick}}" hint-size="100%,110px"></dc-import>
+</sc-if>
+<sc-if value="{{isBay}}" hint-placeholder-val="{{true}}">
+<dc-import name="TrainsNow" theme="{{theme}}" state="live" picked="{{picked}}" on-pick="{{pick}}" hint-size="100%,1120px"></dc-import>
+<dc-import name="Layers" theme="{{theme}}" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
+<dc-import name="Stations" theme="{{theme}}" hint-size="100%,1640px"></dc-import>
+</sc-if>
+<sc-if value="{{isArea}}" hint-placeholder-val="{{false}}">
+<dc-import name="AreaBody" theme="{{theme}}" station="{{station}}" hint-size="100%,1500px"></dc-import>
+</sc-if>
+<footer class="mp-foot">
+<p>Times and places: Caltrain’s published timetable and 511’s live feed, as each line says.</p>
+<p>Caltrip is unofficial and not affiliated with Caltrain.</p>
+</footer>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"layout":{"editor":"enum","options":["side","peek","half","full"],"default":"side"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading"],"default":"bay"},"onHeight":{"editor":null},"$preview":{"width":400,"height":900}}'>
+// Positions and next stops: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125).
+// Which trains 511 reported, and when, is illustrative.
+const NOW = new Date('2026-12-01T17:57:00-08:00');
+const ago = (s) => new Date(NOW.getTime() - s * 1000);
+const T = (number, service, dirWord, where, how, next, nextTime, secs, source) => ({ number, service, dirWord, where, how, next, nextTime, delay: 0, asOf: ago(secs), source: source || 'live',
+  serviceWord: { express: 'Express', limited: 'Limited', local: 'Local' }[service],
+  detail: source === 'schedule' ? 'No report from this train yet.' : 'Expected time from the train’s own report.' });
+const TRAINS = {
+  '152': T('152', 'local', 'Southbound', 'Between San Francisco and 22nd Street', 'Reported 12 seconds ago', '22nd Street', '18:00', 12),
+  '424': T('424', 'limited', 'Southbound', 'Between 22nd Street and South San Francisco', 'Reported 31 seconds ago', 'South San Francisco', '18:01', 31),
+  '150': T('150', 'local', 'Southbound', 'At Hillsdale', 'Reported 8 seconds ago', 'Belmont', '18:01', 8),
+  '522': T('522', 'express', 'Southbound', 'Between Redwood City and Palo Alto', 'Reported 40 seconds ago', 'Palo Alto', '17:59', 40),
+  '148': T('148', 'local', 'Southbound', 'Between Mountain View and Sunnyvale', 'Reported 2 minutes ago', 'Sunnyvale', '17:58', 120),
+  '420': T('420', 'limited', 'Southbound', 'Approaching San Jose Diridon', 'Estimated from 511’s stop times', 'San Jose Diridon', '17:58', 30),
+  '149': T('149', 'local', 'Northbound', 'At San Bruno', 'Reported 20 seconds ago', 'South San Francisco', '18:00', 20),
+  '523': T('523', 'express', 'Northbound', 'Between Hillsdale and San Mateo', 'Reported just now', 'San Mateo', '17:59', 3),
+  '151': T('151', 'local', 'Northbound', 'Between Palo Alto and Menlo Park', 'From the timetable', 'Menlo Park', '17:58', 0, 'schedule'),
+  '425': T('425', 'limited', 'Northbound', 'At Sunnyvale', 'Reported 44 seconds ago', 'Mountain View', '18:01', 44),
+  '153': T('153', 'local', 'Northbound', 'Between Tamien and San Jose Diridon', 'Reported 26 seconds ago', 'San Jose Diridon', '17:58', 26)
+};
+const AREA = {
+  millbrae: ['Millbrae', 'Zone 2 · Express stop · Change for BART'],
+  diridon: ['San Jose Diridon', 'Zone 4 · Express stop · Change for VTA light rail, ACE and Capitol Corridor'],
+  paloalto: ['Palo Alto', 'Zone 3 · Express stop'],
+  loading: ['Millbrae', 'Zone 2 · Express stop · Change for BART']
+};
+const NEXT = { peek: 'half', half: 'full', full: 'peek' };
+
+class Component extends DCLogic {
+  state = { picked: undefined, gone: false, height: null };
+  renderVals() {
+    const scene = this.props.scene || 'bay';
+    const layout = this.state.height || this.props.layout || 'side';
+    const area = AREA[scene];
+    const picked = this.state.picked !== undefined ? this.state.picked : (scene === 'picked' ? '522' : null);
+    const setHeight = (hgt) => { if (this.props.onHeight) this.props.onHeight(hgt); else this.setState({ height: hgt }); };
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      isPeek: layout === 'peek', isOpen: layout !== 'peek', isSheet: layout === 'half' || layout === 'full',
+      paneClass: layout === 'side' ? 'mp-pane mp-pane-side' : 'mp-pane mp-pane-sheet',
+      handleLabel: layout === 'half' ? 'Show the whole sheet' : 'Show less of the sheet',
+      cycle: () => setHeight(NEXT[layout]),
+      grow: () => setHeight('half'),
+      glance: picked ? 'picked' : scene === 'other' ? 'other' : scene === 'missing' ? 'missing' : scene === 'millbrae' || scene === 'loading' ? 'millbrae' : scene === 'diridon' ? 'diridon' : 'bay',
+      title: area ? area[0] : 'Trains on the Bay now',
+      sub: area ? area[1] : 'Tuesday, Dec 1',
+      isBay: !area, isArea: !!area, station: scene,
+      picked, pickedTrain: picked ? TRAINS[picked] : null, hasPick: !!picked,
+      isOther: scene === 'other' && !this.state.gone, isMissing: scene === 'missing' && !this.state.gone,
+      pick: (id) => this.setState({ picked: id }),
+      unpick: () => this.setState({ picked: null, gone: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

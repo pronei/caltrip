@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live map, phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-screen" data-theme="{{theme}}" style="width: 390px; height: 844px;">
+<img class="mp-map" src="{{map}}" alt="{{mapAlt}}">
+<button type="button" class="mp-fab" onClick="{{toSystems}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 16l9 5 9-5"></path></svg>Systems</button>
+<p class="mp-tag ct-text-badge" style="left: 16px; top: 68px; margin: 0;">Report ages and delays illustrative</p>
+<div class="mp-sheet" style="height: {{sheetH}};">
+<dc-import name="Pane" theme="{{theme}}" layout="{{height}}" scene="{{scene}}" on-height="{{setHeight}}" hint-size="390px,{{sheetH}}"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon"],"default":"bay"},"height":{"editor":"enum","options":["peek","half","full"],"default":"peek"},"$preview":{"width":390,"height":844}}'>
+// Backdrops: /map, /map/?train=522, /map/millbrae/ and /map/san-jose-diridon/ from main (f40c62f) at 390×844, Tue Dec 1,
+// 2026, 5:57 PM, dev tiles, the old sheet and chip row hidden; the half set has the map's chrome placed for a half sheet.
+const PEEK = {
+  bay: ['/_blob/a6a728a4f2397ce308f85bca09b6566b', '/_blob/be91fa436502a78a47c086b67831a745'],
+  picked: ['/_blob/e61f02f8bd5d004ddb1a7cb7fc5862d1', '/_blob/0c0cb0a368b2cb796b026043f924fbe8'],
+  millbrae: ['/_blob/06a2d0151a1ced2f1c8b54a81f408e5f', '/_blob/621faf1307e1ea396070164be3d27862'],
+  diridon: ['/_blob/2e9003ccff507880ec31be5c805a0d30', '/_blob/9d5a8eb6e0b7c20e3694e23fe4b0f267']
+};
+const HALF = {
+  bay: ['/_blob/fdf80758b9f90d94d736a0b2c181aa09', '/_blob/1bb52e526e94e8104ffb0dccd511ea71'],
+  picked: ['/_blob/00701489833a11817c985ef050866a83', '/_blob/28442daa317071c03086f95cb89b3884'],
+  millbrae: ['/_blob/8e25826af7504e080151027977134d41', '/_blob/62876293b11e385029a1deee9b4c1263'],
+  diridon: ['/_blob/586522ed0656c9905218bea56d9ce06f', '/_blob/7b4053e743319cca586c800f6e4d221e']
+};
+const BACKDROP = { bay: 'bay', other: 'bay', missing: 'bay', picked: 'picked', millbrae: 'millbrae', diridon: 'diridon' };
+const HEIGHT = { peek: '92px', half: '422px', full: '772px' };
+
+class Component extends DCLogic {
+  state = { height: null };
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    const scene = this.props.scene || 'bay';
+    const height = this.state.height || this.props.height || 'peek';
+    const key = BACKDROP[scene] || 'bay';
+    return {
+      theme: dark ? 'dark' : 'light', scene, height,
+      sheetH: HEIGHT[height],
+      map: (height === 'peek' ? PEEK : HALF)[key][dark ? 1 : 0],
+      mapAlt: key === 'bay' || key === 'picked' ? 'Map of the Bay with Caltrain, BART, VTA and Muni lines and the trains on Caltrain' : 'Map of the area round the station',
+      setHeight: (h) => this.setState({ height: h }),
+      toSystems: () => this.setState({ height: 'half' })
+    };
+  }
+}
+</script>
+</body>
+</html>

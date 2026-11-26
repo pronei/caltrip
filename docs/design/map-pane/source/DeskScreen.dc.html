@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live map, desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-screen" data-theme="{{theme}}" style="width: 1440px; height: 900px;">
+<img class="mp-map" src="{{map}}" alt="{{mapAlt}}">
+<p class="mp-tag ct-text-badge" style="left: 520px; top: 24px; transform: translateX(-50%); margin: 0; white-space: nowrap;">Illustrative: report ages, delays and connecting times</p>
+<div class="mp-side">
+<dc-import name="Pane" theme="{{theme}}" layout="side" scene="{{scene}}" hint-size="400px,900px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading"],"default":"bay"},"$preview":{"width":1440,"height":900}}'>
+// Backdrops: /map, /map/?train=522 and three Area pages from main (f40c62f), built and shot at 1440×900 on
+// Tuesday, Dec 1, 2026, 5:57 PM with the committed dev tiles, the old sheet hidden.
+const MAPS = {
+  bay: ['/_blob/222d3eda867350e73b36a1cae7e5f205', '/_blob/5893ded4fa8ef91a78bf800b43301bb8'],
+  picked: ['/_blob/e91fd64082ac31074e4fd9aa371ad3b3', '/_blob/a6b08c9236d20eff7f46f90a7f912ec6'],
+  millbrae: ['/_blob/79bae63e5384d3036b1cd308c530048d', '/_blob/5bb253a7157af323341de4455c8aa639'],
+  diridon: ['/_blob/337a715723b2bc5d5e39b3da9d7a2208', '/_blob/a02f3b945087f406b5b1edb7bff482f0'],
+  paloalto: ['/_blob/569150bd8824d730c0b3337e9ed129e3', '/_blob/19966d4a5c399cca8a3b38691fdc6ac8']
+};
+const BACKDROP = { bay: 'bay', other: 'bay', missing: 'bay', picked: 'picked', millbrae: 'millbrae', loading: 'millbrae', diridon: 'diridon', paloalto: 'paloalto' };
+
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    const scene = this.props.scene || 'bay';
+    const key = BACKDROP[scene] || 'bay';
+    return {
+      theme: dark ? 'dark' : 'light', scene,
+      map: MAPS[key][dark ? 1 : 0],
+      mapAlt: key === 'bay' || key === 'picked' ? 'Map of the Bay with Caltrain, BART, VTA and Muni lines and the trains on Caltrain' : 'Map of the area round the station'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map pane: spec and decisions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.sp h2{margin:0 0 12px;font-size:20px;line-height:26px;font-weight:800}
+.sp p,.sp li{font-size:15px;line-height:22px;color:var(--ct-ink-2)}
+.sp li{margin:0 0 6px}
+.sp strong{color:var(--ct-ink)}
+.sp ol,.sp ul{margin:0;padding-left:20px}
+.sp td{padding:6px 12px 6px 0;vertical-align:top;font-size:14px;line-height:20px;color:var(--ct-ink-2);border-top:1px solid var(--ct-hairline)}
+.sp td:first-child{color:var(--ct-ink);font-weight:700;white-space:nowrap}
+</style>
+</helmet>
+<div class="mp-root sp" data-theme="light" style="width: 1280px; height: 2500px; box-sizing: border-box; padding: 64px; background: var(--ct-canvas); display: flex; flex-direction: column; gap: 48px;">
+<header style="display: flex; flex-direction: column; gap: 12px; max-width: 900px;">
+<p class="ct-text-label" style="margin: 0; color: var(--ct-ink-3);">Caltrip · live map · the side pane</p>
+<h1 class="ct-text-display" style="margin: 0; color: var(--ct-ink);">Spec and decisions</h1>
+<p style="margin: 0;">The pane beside the map from 900px, and the bottom sheet below it. It answers two questions in this order: <strong>where is my train</strong>, and <strong>what can I change to here</strong>. Every part mounts the Caltrip kit; only the traffic key, the Change here rows and the Systems button are drawn here, on tokens.</p>
+</header>
+<section>
+<h2>The seven open questions, settled</h2>
+<ol style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 48px;">
+<li><strong>Express stops</strong> read by three things at once: the word EXPRESS in its badge (the only red in the list, and red is Express), the name in bold, and the larger, heavier mark on a line drawn down the list. Without colour, the word and the weight still carry it.</li>
+<li><strong>The two keys</strong> sit beside what they explain and stay open: the Train key closes the trains list, the Station key opens the Stations list. Never one legend, and no folding, so they work without script.</li>
+<li><strong>At peek</strong> the sheet shows two lines, and the whole strip is one button that opens it: the picked train’s next stop, time and delay; else, on the Bay, the count and the time; snapped to a station, its name and its next Caltrain.</li>
+<li><strong>Trains now</strong> is grouped by direction, Southbound then Northbound, each in line order from San Francisco. The group says the direction, so each row starts with where the train is.</li>
+<li><strong>The chips over the map</strong> don’t earn their place: six don’t fit 390px (two always scroll off), they repeat the switches and cover San Francisco’s end of the line. One Systems button in the header row opens the sheet to On the map.</li>
+<li><strong>Traffic</strong> goes with the systems under its own heading: one On the map section, Rail and ferries, then Roads. Every layer is in one place; the heading and “cars only” keep it from reading as transit.</li>
+<li><strong>On the Area view</strong> Caltrain comes first, then Change here: at a Caltrain station the first question is the next train each way; the change comes after.</li>
+</ol>
+</section>
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px;">
+<div>
+<h2>The order, and why</h2>
+<p style="margin: 0 0 8px;"><strong>Bay:</strong> the picked train, when there is one → Caltrain trains now, with the Train key → On the map: Rail and ferries, Roads → Stations, with the Station key → sources and the unofficial line.</p>
+<p style="margin: 0 0 8px;">Trains now moves above the switches: it answers the first question, and the switches are a setting, used rarely and remembered on the device.</p>
+<p style="margin: 0;"><strong>Area:</strong> the picked train → notices → Caltrain from here (four) → Change here (each system, up to four rows, one source line) → Caltrain trains near the station → buses and shuttles within 350 m (cards, no times) → Platforms and departures, Station page, along the line → On the map (chips) → sources.</p>
+</div>
+<div>
+<h2>Keyboard</h2>
+<ul>
+<li>Tab: Back → the map → compass, Show where I am, zoom → Systems (phone) → shortcuts → the sheet’s handle → the picked card → train rows → switches → station links → footer.</li>
+<li>A train row: Enter or Space picks it (aria-pressed); again stops following. Focus stays on the row; the card appears at the top.</li>
+<li>The handle is a button; at peek the whole glance is. Peek → half → full → peek, its name saying the next step. Tabbing below the fold at half takes the sheet to full.</li>
+<li>Systems opens the sheet to half and moves focus to the On the map heading. Escape does nothing: the pane is part of the page.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2>Measurements, in tokens</h2>
+<table style="border-collapse: collapse; width: 100%;">
+<tr><td>Pane, 900px and up</td><td>400px wide, full height; <code>surface</code>, <code>hairline</code> left edge, <code>shadow-sheet</code>; padding <code>space-4</code>.</td></tr>
+<tr><td>Sheet, under 900px</td><td>Peek 92px (<code>--ct-sheet-peek</code>, unchanged, so the camera keeps its framing); half 50dvh; full from 72px below the top, under the map’s header. Top corners <code>radius-card</code>. Handle 36×4 <code>border</code>, 44px hit area.</td></tr>
+<tr><td>Header</td><td>Title <code>ct-text-title</code>; subtitle 13/18 <code>ink-2</code>, time in <code>font-mono</code>; <code>hairline</code> under.</td></tr>
+<tr><td>Sections</td><td><code>space-6</code> apart; label <code>ct-text-label</code> <code>ink-3</code>; group heading 13/18 800.</td></tr>
+<tr><td>Train row</td><td>A button, at least <code>target</code>; padding <code>space-2</code>; TrainChip <code>sm</code> in a 36px column, <code>space-3</code> gap; where 15/20 <code>ink</code>; how 13/18 <code>ink-2</code> with its TrainMark. Picked: <code>surface-2</code> and a 2px <code>ink</code> ring, never <code>signal</code>.</td></tr>
+<tr><td>Picked card</td><td><code>surface-2</code>, <code>radius-card</code>, inset <code>hairline</code>; next stop over a <code>border</code> rule with TimeDisplay and DelayTag; Provenance; Button secondary “Ride the 522”, ghost “Stop following”.</td></tr>
+<tr><td>Station row</td><td>A link, at least <code>target</code>; 28px mark column on a 2px <code>ink</code> line; ConnectionMark 24; name 15/20, Express 800 with ServiceBadge express; note 12/16 <code>ink-3</code>.</td></tr>
+<tr><td>Change here row</td><td>40px, <code>hairline</code> under; line name 700 after a 10px dot in the line’s own colour on an <code>ink</code> casing; TimeDisplay; minutes 13 <code>ink-2</code>. Source line 12/16 <code>ink-3</code>, one per system.</td></tr>
+<tr><td>Roads</td><td>The kit Toggle; key strokes 2, 3, 5 and 5px (step 4 dashed) in <code>traffic-1…4</code>, M6’s planned tokens.</td></tr>
+<tr><td>Systems button</td><td>Phone only: 44px pill, <code>surface</code>, <code>shadow-float</code>, top 14px, right 12px; layers icon 20px, 1.8 stroke.</td></tr>
+</table>
+</section>
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px;">
+<div>
+<h2>What a screen reader hears</h2>
+<ul>
+<li>“Trains on the Bay now, region.” Every list is in the page at every sheet height.</li>
+<li>“Caltrain trains now, heading level 3. Southbound, heading level 4. List, 6 items. Southbound Local 152, Between San Francisco and 22nd Street, reported 12 seconds ago, toggle button, not pressed.”</li>
+<li>“Train key, region. List, 8 items. Express. Limited. Local. Reported by 511. Report getting old, over 90 seconds…”</li>
+<li>“On the map. Rail and ferries, group. Caltrain, 11 trains, positions from 511, switch, on.”</li>
+<li>“Stations, San Francisco to Gilroy, navigation. Link: Millbrae, Express, Change for BART.”</li>
+<li>Picking: a polite status, “Following the 522: Southbound Express, between Redwood City and Palo Alto.” Stopping: “Stopped following the 522.”</li>
+<li>Area: “Change here. BART, heading. Estimated from BART’s stop times, 30 seconds ago. Yellow to Antioch, 6:02 PM, in 5 min.”</li>
+</ul>
+</div>
+<div>
+<h2>Motion</h2>
+<ul>
+<li>Sheet heights are Doors: up is Arrive, its length by distance (<code>brake</code>: peek to half, 330px, about 374ms); down is Depart at three quarters. The map’s floating controls ride the sheet’s top.</li>
+<li>A picked train: its card Arrives at the top without a fade (figures never fade), 8px, 209ms, and the rows below Carry down by its height. Stop following: the card Departs in 165ms, the rows Glide up.</li>
+<li>Report ages and times swap in place: no fade, at most 8px.</li>
+<li>Switch knobs Roll, 180ms. Nothing in the pane loops: the picked train’s Signal ring stays on its chip on the map.</li>
+<li>Reduced motion: every height change, card and carry is instant.</li>
+</ul>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px;">
+<div>
+<h2>Data on this canvas</h2>
+<ul>
+<li><strong>From the timetable:</strong> Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125), worded as /map words them.</li>
+<li><strong>From the data:</strong> stations, Express stops, days, places to change, line names and colours, bus routes (511 regional GTFS and the network file, Nov 25).</li>
+<li><strong>Illustrative:</strong> which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA, ACE and Capitol Corridor time, traffic ages.</li>
+<li><strong>Backdrops:</strong> /map pages from main (f40c62f), built and shot at both sizes and themes with the dev tiles and the old sheet hidden.</li>
+</ul>
+</div>
+<div>
+<h2>For the build, and the kit</h2>
+<ul>
+<li><strong>Toggle:</strong> on is <code>signal</code>, so four red switches sit beside Express chips, and <code>signal</code> never means selected. Proposal: on in <code>ink</code> with its tick; a kit change, its own issue. The boards show today’s kit.</li>
+<li><strong>Icon:</strong> add <code>layers</code> for the Systems button (drawn inline here).</li>
+<li><strong>TrainChip:</strong> no <code>signal</code> ring in the pane; the map’s chip keeps it.</li>
+<li><strong>Change here:</strong> markup on tokens; if it repeats elsewhere it becomes a kit row.</li>
+<li><strong>Stanford:</strong> listed, muted, not a link: no Area page, event days only.</li>
+<li><strong>The chip row:</strong> removed at every width; the Area pane ends with the switches as chips.</li>
+</ul>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
