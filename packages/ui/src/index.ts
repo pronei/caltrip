@@ -79,6 +79,14 @@ export type { LineStripProps, LineStripStation, LineStripTrain, LineStripAlert, 
 export { LineStripKey } from "./components/LineStrip/LineStripKey";
 export type { LineStripKeyProps } from "./components/LineStrip/LineStripKey";
 export { LINE_STRIP_HEIGHT } from "./components/LineStrip/height";
+export { ConnectionMark, connectionMarkSvg, connectionArcs } from "./components/ConnectionMark/ConnectionMark";
+export type { ConnectionMarkProps, SystemKey } from "./components/ConnectionMark/ConnectionMark";
+export { TrainMark } from "./components/TrainMark/TrainMark";
+export type { TrainMarkProps, TrainMarkState } from "./components/TrainMark/TrainMark";
+export { MarkKey } from "./components/MarkKey/MarkKey";
+export type { MarkKeyProps, MarkKeyItem } from "./components/MarkKey/MarkKey";
+export { SystemRow } from "./components/SystemRow/SystemRow";
+export type { SystemRowProps } from "./components/SystemRow/SystemRow";
 export { PlatformPlan } from "./components/PlatformPlan/PlatformPlan";
 export type { PlatformPlanProps, PlatformPlanPlatform, PlatformPlanTrain, PlatformPlanLandmark } from "./components/PlatformPlan/PlatformPlan";
 export * from "./lib/motion";

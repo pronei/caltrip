@@ -1,0 +1,27 @@
+<!-- @dsCard group="Map" height=640 -->
+<div id="root" style="display:grid;gap:14px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:14px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { SystemRow } = window.Caltrain;
+  const BART_LINES = [{ name: "Blue", color: "#0099cc" }, { name: "Green", color: "#339933" }, { name: "Orange", color: "#ff9933" }, { name: "Red", color: "#ff0000" }, { name: "Yellow", color: "#ffff33" }];
+  function Demo() {
+    const [on, setOn] = useState({ caltrain: true, bart: true, vta: false, muni: true, ferry: false });
+    const set = (k) => (v) => setOn((o) => ({ ...o, [k]: v }));
+    return h(React.Fragment, null,
+      h("div", { style: { display: "grid", gap: 2 } },
+        h(SystemRow, { system: "caltrain", name: "Caltrain", on: on.caltrain, onChange: set("caltrain"), note: "11 trains · positions from 511 [ILLUSTRATIVE]" }),
+        h(SystemRow, { system: "bart", name: "BART", on: on.bart, onChange: set("bart"), note: "Trains appear when live data is connected", lines: on.caltrain || on.vta || on.muni || on.ferry ? undefined : BART_LINES }),
+        h(SystemRow, { system: "vta", name: "VTA light rail", on: on.vta, onChange: set("vta"), note: "Off" }),
+        h(SystemRow, { system: "ferry", name: "Ferries", on: on.ferry, onChange: set("ferry"), note: "Off" }),
+        h(SystemRow, { system: "rail", name: "Regional rail", on: false, onChange: () => {}, disabled: true, note: "Not in this week's data" })),
+      h(SystemRow, { system: "bart", name: "BART", on: true, onChange: () => {}, note: "The only system on: its lines in their own colours", lines: BART_LINES }),
+      h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } },
+        h(SystemRow, { variant: "chip", system: "caltrain", name: "Caltrain", on: on.caltrain, onChange: set("caltrain") }),
+        h(SystemRow, { variant: "chip", system: "bart", name: "BART", on: on.bart, onChange: set("bart") }),
+        h(SystemRow, { variant: "chip", system: "vta", name: "VTA", on: on.vta, onChange: set("vta") }),
+        h(SystemRow, { variant: "chip", system: "muni", name: "Muni", on: on.muni, onChange: set("muni") }),
+        h(SystemRow, { variant: "chip", system: "ferry", name: "Ferries", on: on.ferry, onChange: set("ferry") })));
+  }
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+</script>

@@ -1,0 +1,611 @@
+// The live map island (/map, /map/<station>, /map/<station>/platforms): a free map of the Bay with Caltrain at its
+// centre, Bay, Line, Area and Station as shortcuts, a snap to a station, and a train that can be picked. It renders
+// completely on the server (the SVG preview, the sheet with its lists and links); after hydration it reads the
+// switches and the pick, runs the trains from the timetable and the live service, and loads MapLibre, from here only.
+import type { Connection } from "@caltrip/data";
+import type { TripView, VehiclesView } from "@caltrip/data/live/browser";
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion } from "@caltrip/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import type { BayMapController } from "../baymap/controller";
+import { areaFraming, band, framing, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Shortcut, type Viewport } from "../baymap/camera";
+import { chipMode, markState } from "../baymap/chips";
+import { Preview } from "../baymap/Preview";
+import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
+import type { PageNetwork } from "../baymap/server";
+import { areaHeader, AreaSheet, BaySheet, bayHeader, type NextStop } from "../baymap/sheets";
+import { StationView } from "../baymap/station";
+import { defaults, load, save, solo, type SystemsOn } from "../baymap/systems";
+import { loadTimetable, type Timetable } from "../baymap/timetable";
+import { trainSaid } from "../baymap/words";
+import s from "../baymap/BayMap.module.css";
+import { createCorridor } from "../map/corridor";
+import { cx, formatClock } from "../map/format";
+import { distance, metersPerPixel } from "../map/geo";
+import { cardsFor } from "../map/connections";
+import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
+import { boardAt, delays, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
+import { ageSeconds, useLive, useNow } from "../lib/live";
+import { SCENARIO } from "../lib/mode";
+import { locate, type LocateError } from "../lib/places";
+import type { Theme } from "../baymap/style";
+
+type SheetHeight = "peek" | "half";
+/** The Compass and ScaleBar: drawn only once MapLibre has a camera, so they load with it. */
+type Chrome = typeof import("../baymap/chrome");
+
+export type BayMapProps = {
+  shortcut: "bay" | "area" | "station";
+  stationId?: string;
+  /** The Bay tiles: PMTILES_URL when set, otherwise the committed dev fixture. */
+  tiles: string;
+  /** The tiles are the dev fixture: read it whole, since a host may not serve byte ranges (#57). */
+  tilesWhole: boolean;
+  /** The 30 stations, from @caltrip/data, with their places on the line. */
+  stations: MapStation[];
+  interchanges: Record<string, SystemId[]>;
+  /** Each on-at-first system's lines, thinned, for the first-paint SVG. */
+  preview: { system: SystemId; d: LngLat[] }[];
+  /** Systems with no lines in this week's data. */
+  empty: SystemId[];
+  /** Each system's lines by name and colour, for the key while it is the only system on. */
+  systemLines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  first: MapFirstPaint;
+  notices: Record<string, string[]>;
+  connections: Record<string, Connection[]>;
+  /** The saved trip's origin: where Area and Station go when no station is in view. */
+  home: string;
+  timetableUrl: string;
+  networkUrl: string;
+  liveAgeSeconds?: number;
+};
+
+export function mapTitle(shortcut: Shortcut, name?: string): string {
+  if (shortcut === "bay" || shortcut === "line" || !name) return "Live map · Caltrip";
+  return shortcut === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
+}
+
+const MAP_FAILED = "The map couldn't load here. The lists below have everything it shows.";
+const LOCATE_SAID: Record<LocateError, string> = {
+  refused: "Location is turned off for this site. Allow it in your browser’s settings to see where you are.",
+  unavailable: "Your device couldn’t tell where you are. Try again in a moment.",
+  timeout: "Finding your location took too long. Try again.",
+  unsupported: "This browser can’t share your location.",
+  offline: "Your device couldn’t tell where you are. Try again in a moment.",
+};
+const CHIP_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferries", rail: "Rail" };
+
+function currentTheme(): Theme {
+  const forced = document.documentElement.dataset.theme;
+  if (forced === "light" || forced === "dark") return forced;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function storage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The station nearest a point, for the Area and Station shortcuts when nothing is snapped. */
+function nearest(stations: MapStation[], at: LngLat): string {
+  let best = stations[0];
+  for (const st of stations) if (distance(st.at, at) < distance(best.at, at)) best = st;
+  return best.id;
+}
+
+/** A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay). */
+function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, corridor: ReturnType<typeof createCorridor>): NextStop | null {
+  const train = t?.schedule.train(v.train);
+  if (!train) return null;
+  const i = train.stops.findIndex((x) => x.stationId === v.between[0]);
+  const nextId = v.between[0] !== v.between[1] ? v.between[1] : train.stops[i + 1]?.stationId;
+  const stop = nextId ? train.stops.find((x) => x.stationId === nextId) : undefined;
+  if (!stop || !nextId) return null;
+  const name = corridor.station(nextId)?.name ?? nextId;
+  const live = trip?.stops.find((x) => x.stationId === nextId);
+  if (live?.expectedAt) {
+    const at = new Date(live.expectedAt).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
+    return { station: name, at, delayMinutes: live.delayMinutes, source: trip?.source === "replay" ? "from a replayed 511 recording" : "live from 511" };
+  }
+  const scheduled = stop.arrives ?? stop.departs;
+  const late = t ? delays(t.realtime).get(v.train) : undefined;
+  if (late) {
+    const [h, m] = scheduled.split(":").map(Number);
+    const total = h * 60 + m + late;
+    return { station: name, at: formatClock(`${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`), delayMinutes: late, source: "illustrative delay" };
+  }
+  return { station: name, at: formatClock(scheduled), source: "from the timetable" };
+}
+
+export default function BayMap(p: BayMapProps) {
+  const { stations, interchanges, first, home } = p;
+  const corridor = useMemo(() => createCorridor(stations), [stations]);
+  const [mode, setMode] = useState<"map" | "station">(p.shortcut === "station" ? "station" : "map");
+  const [stationOf, setStationOf] = useState(p.stationId ?? home);
+  const [snapped, setSnapped] = useState<string | null>(p.shortcut === "area" ? (p.stationId ?? null) : null);
+  const [systems, setSystems] = useState<SystemsOn>(defaults);
+  const [pick, setPick] = useState<string | null>(null);
+  const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
+  const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
+  const [timetable, setTimetable] = useState<Timetable | null>(null);
+  const [feed, setFeed] = useState<TimetableFeed | null>(null);
+  const [chrome, setChrome] = useState<Chrome | null>(null);
+  const [sheet, setSheet] = useState<SheetHeight>("peek");
+  const [mapReady, setMapReady] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [basemapFailed, setBasemapFailed] = useState(false);
+  const [camera, setCamera] = useState<Camera | null>(null);
+  const [bandNow, setBandNow] = useState<Band | null>(null);
+  const [wide, setWide] = useState(true);
+  const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [startLine, setStartLine] = useState(false);
+  const [locateSaid, setLocateSaid] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  // Without the scenario: 511's positions from the live service, over the timetable's estimates.
+  const live = useLive<VehiclesView>(SCENARIO ? null : "vehicles");
+  const liveVehicles = live?.view && !live.cached ? live.view.vehicles : null;
+  const liveRef = useRef<typeof liveVehicles>(null);
+  liveRef.current = liveVehicles;
+  const offsetRef = useRef(0);
+  offsetRef.current = live?.offsetMs ?? 0;
+  const liveNow = useNow(live);
+
+  const shellEl = useRef<HTMLDivElement>(null);
+  const mapEl = useRef<HTMLDivElement>(null);
+  const frameEl = useRef<HTMLDivElement>(null);
+  const trainsEl = useRef<HTMLDivElement>(null);
+  const controller = useRef<BayMapController | null>(null);
+  const snappedRef = useRef(snapped);
+  snappedRef.current = snapped;
+  const systemsRef = useRef(systems);
+  systemsRef.current = systems;
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
+  /** The framing the map should open at when nothing is snapped: Line from #line or a Line tap before the map was up. */
+  const lineRef = useRef(false);
+  /** A map is being made: leaving for Station and coming back mustn't make a second one in the same container. */
+  const loadingRef = useRef(false);
+  const unmountedRef = useRef(false);
+
+  const measure = useCallback((): Viewport | null => {
+    const m = shellEl.current?.getBoundingClientRect(), f = frameEl.current?.getBoundingClientRect();
+    if (!m || !f) return null;
+    return { width: m.width, height: m.height, padding: { top: f.top - m.top, right: m.right - f.right, bottom: m.bottom - f.bottom, left: f.left - m.left } };
+  }, []);
+
+  /** The address, kept in step with the view: path, ?train and #line; replaced, so Back leaves the map. */
+  const address = useCallback((path: string) => {
+    const u = new URL(path, location.href);
+    u.search = location.search;
+    history.replaceState(history.state, "", `${u.pathname}${u.search}${u.hash}`);
+  }, []);
+
+  // After hydration: the switches from this device, the pick and the Line framing from the address, the window's width.
+  useEffect(() => {
+    setSystems(load(storage()));
+    setPick(readPick(location.search));
+    if (location.hash === "#line" && p.shortcut === "bay") (lineRef.current = true), setStartLine(true);
+    const mq = matchMedia(`(min-width: ${WIDE}px)`);
+    const onWide = () => setWide(mq.matches);
+    onWide();
+    mq.addEventListener("change", onWide);
+    return () => mq.removeEventListener("change", onWide);
+  }, [p.shortcut]);
+
+  // The trains: the timetable's positions every 15 s like a polled feed, from the rider's clock (a replay's, with
+  // the dev service), or the scenario's from 5:57 PM; 511's positions are laid over them as they arrive.
+  useEffect(() => {
+    const openedAt = performance.now();
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    loadTimetable(p.timetableUrl)
+      .then((t) => {
+        if (cancelled) return;
+        setTimetable(t);
+        const f = timetableFeed(t.payload, openedAt, undefined, () => new Date(Date.now() + offsetRef.current));
+        setFeed(f);
+        stop = f.subscribe((scheduled, at) => {
+          const drawn = withLiveVehicles(scheduled, liveRef.current, f.schedule);
+          setPositions(drawn);
+          setClock(at.getTime());
+          controller.current?.setTrains(drawn);
+        });
+      })
+      .catch((err) => console.warn("The map's timetable could not load:", err));
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [p.timetableUrl]);
+
+  // A live update between timetable ticks: 511's newest positions, and the timetable's at the service's clock.
+  useEffect(() => {
+    if (!feed || SCENARIO) return;
+    const at = new Date(Date.now() + offsetRef.current);
+    const drawn = withLiveVehicles(vehiclesAt(feed.schedule, feed.realtime, at), liveVehicles, feed.schedule);
+    setPositions(drawn);
+    setClock(at.getTime());
+    controller.current?.setTrains(drawn);
+  }, [liveVehicles, feed, live?.offsetMs]);
+
+  const onSnap = useCallback((id: string | null) => {
+    setSnapped(id);
+    address(id ? shortcutPath("area", id) : "/map/");
+    document.title = mapTitle(id ? "area" : "bay", id ? corridor.station(id)?.name : undefined);
+    controller.current?.setCorridors(id);
+  }, [address, corridor]);
+
+  // MapLibre, while the map is wanted (landing on Station, it waits until the rider leaves it).
+  useEffect(() => {
+    if (mode !== "map" || controller.current || loadingRef.current || mapFailed || !mapEl.current || !trainsEl.current) return;
+    const v = measure();
+    if (!v) return;
+    setViewport(v);
+    loadingRef.current = true;
+    // Read here, not from state: this runs in the same commit as the effect that reads #line.
+    if (location.hash === "#line" && !snappedRef.current) lineRef.current = true;
+    const station = snappedRef.current ? corridor.station(snappedRef.current) : undefined;
+    const start = station ? areaFraming(station, v, 0) : framing(lineRef.current ? "line" : "bay", stations, v);
+    const startedAt = station ? "area" : lineRef.current ? "line" : "bay";
+    const [container, trains] = [mapEl.current, trainsEl.current];
+    import("../baymap/chrome").then(setChrome, () => {});
+    Promise.all([
+      import("../baymap/controller"),
+      fetch(p.networkUrl).then((r) => (r.ok ? (r.json() as Promise<PageNetwork>) : Promise.reject(new Error(`${p.networkUrl}: HTTP ${r.status}`)))),
+    ])
+      .then(([{ createBayMap }, network]) =>
+        createBayMap({
+          container,
+          trains,
+          tiles: new URL(p.tiles, location.href).href,
+          tilesWhole: p.tilesWhole,
+          glyphs: `${location.origin}/map/fonts/{fontstack}/{range}.pbf`,
+          theme: currentTheme(),
+          reducedMotion: reducedMotion(),
+          start,
+          snapped: station?.id ?? null,
+          viewport: v,
+          network,
+          corridor,
+          stations,
+          interchanges,
+          systems: systemsRef.current,
+          onCamera: (c, byUser) => {
+            setCamera(c);
+            // Moved off the Line framing by hand: the address stops saying Line.
+            if (byUser && !snappedRef.current && location.hash === "#line") address("/map/");
+          },
+          onBand: setBandNow,
+          onSnap,
+          onPickStation: (id) => controller.current?.showStation(id),
+          onError: () => setBasemapFailed(true),
+        }),
+      )
+      .then((c) => {
+        loadingRef.current = false;
+        if (unmountedRef.current) return c.destroy();
+        controller.current = c;
+        if (import.meta.env.PUBLIC_E2E) (window as unknown as { __caltripMap?: unknown }).__caltripMap = c.map;
+        // What changed while it loaded: the theme, motion, a shortcut or station tapped in the sheet.
+        c.setTheme(currentTheme());
+        c.setReducedMotion(reducedMotion());
+        const want = snappedRef.current;
+        const now = measure() ?? v;
+        const wanted = want ? "area" : lineRef.current ? "line" : "bay";
+        if (want && want !== station?.id) c.showStation(want);
+        else if (!want && wanted !== startedAt) c.go(framing(wanted as "line" | "bay", stations, now), { instant: true });
+        c.setTrains(positionsRef.current);
+        c.setCorridors(snappedRef.current);
+        c.setSystems(systemsRef.current);
+        setMapReady(true);
+      })
+      .catch((err) => {
+        loadingRef.current = false;
+        console.warn("The live map could not start:", err);
+        if (!unmountedRef.current) setMapFailed(true);
+      });
+    // The map is made once; later changes reach it through the controller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, mapFailed]);
+
+  useEffect(() => () => {
+    unmountedRef.current = true;
+    controller.current?.destroy();
+  }, []);
+
+  // Theme, motion and size follow the system and the window.
+  useEffect(() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const onTheme = () => controller.current?.setTheme(currentTheme());
+    const onMotion = () => controller.current?.setReducedMotion(motion.matches);
+    let timer: ReturnType<typeof setTimeout>;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const v = measure();
+        if (!v) return;
+        setViewport(v);
+        controller.current?.setViewport(v);
+      }, 150);
+    };
+    const themeAttr = new MutationObserver(onTheme);
+    themeAttr.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    dark.addEventListener("change", onTheme);
+    motion.addEventListener("change", onMotion);
+    addEventListener("resize", onResize);
+    return () => {
+      themeAttr.disconnect();
+      dark.removeEventListener("change", onTheme);
+      motion.removeEventListener("change", onMotion);
+      removeEventListener("resize", onResize);
+      clearTimeout(timer);
+    };
+  }, [measure]);
+
+  // The sheet's height moves the camera's frame on a phone.
+  useEffect(() => {
+    if (!controller.current) return;
+    const v = measure();
+    if (v) controller.current.setViewport(v);
+  }, [sheet, measure]);
+
+  const onSystem = useCallback((id: SystemId, on: boolean) => {
+    const next = { ...systemsRef.current, [id]: on };
+    setSystems(next);
+    save(storage(), next);
+    controller.current?.setSystems(next);
+  }, []);
+
+  const onPick = useCallback((id: string | null) => {
+    setPick(id);
+    history.replaceState(history.state, "", withPick(new URL(location.href), id));
+  }, []);
+
+  /** A shortcut: a framing, never a filter. Station is the schematic; the others move the camera in place. */
+  const goTo = useCallback((to: Shortcut, id?: string) => {
+    const c = controller.current;
+    if (to === "station") {
+      const sid = id ?? snappedRef.current ?? home;
+      setMode("station");
+      setStationOf(sid);
+      address(shortcutPath("station", sid));
+      document.title = mapTitle("station", corridor.station(sid)?.name);
+      return;
+    }
+    setMode("map");
+    if (to === "area") {
+      const sid = id ?? home;
+      if (c) c.showStation(sid);
+      else onSnap(sid);
+      return;
+    }
+    setSnapped(null);
+    c?.setCorridors(null);
+    address(shortcutPath(to));
+    document.title = mapTitle(to);
+    const v = measure();
+    lineRef.current = to === "line";
+    if (c && v) c.go(framing(to, stations, v));
+    else setStartLine(to === "line");
+  }, [address, corridor, home, measure, onSnap, stations]);
+
+  /** Links to /map/… in the shortcuts and the sheet move the map in place on a plain click; anything else follows them. */
+  const onMapLink = useCallback((e: MouseEvent) => {
+    const a = (e.target as Element).closest("a");
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const url = new URL(a.href);
+    if (url.origin !== location.origin || !/^\/map(\/|$)/.test(url.pathname) || url.pathname.endsWith(".json")) return;
+    const to = parsePath(url.pathname, url.hash);
+    if (to.station && !corridor.station(to.station)) return;
+    e.preventDefault();
+    goTo(to.shortcut, to.station);
+  }, [corridor, goTo]);
+
+  const onLocate = useCallback(() => {
+    setLocating(true);
+    setLocateSaid(null);
+    locate()
+      .then(({ lat, lon }) => controller.current?.centerOn([lon, lat], 13))
+      .catch((err: LocateError) => setLocateSaid(LOCATE_SAID[err] ?? LOCATE_SAID.unavailable))
+      .finally(() => setLocating(false));
+  }, []);
+
+  // ── What the page shows ──────────────────────────────────────────────────────────────────────────────────────────
+
+  const now = clock ?? (liveNow ? liveNow.getTime() : 0);
+  const picked: Picked = pick && !feed && !first.vehicles.length ? { kind: "none" } : resolvePick(pick, positions);
+  const pickedTrain = picked.kind === "train" ? picked.train.train : null;
+  const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
+  const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor) : null;
+  const soloId = solo(systems);
+  const soloLines = soloId && soloId !== "caltrain" ? p.systemLines[soloId] : undefined;
+  const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
+  const selected: Shortcut | null = mode === "station" ? "station"
+    : camera && viewport ? shortcutAt(camera, stations, viewport, snapped)
+    : p.shortcut === "area" ? "area" : startLine ? "line" : p.shortcut === "bay" ? "bay" : null;
+  const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
+  const order: Shortcut[] = ["bay", "line", "area", "station"];
+  const snappedStation = snapped ? corridor.station(snapped) : undefined;
+  const header = snappedStation ? areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : bayHeader(clock);
+  const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
+  const age = ageSeconds(live, liveNow);
+  const note = SCENARIO
+    ? { source: positions.some((v) => v.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
+    : undefined;
+  const scale = camera && mode === "map" ? (() => {
+    const target = metersPerPixel(camera.center[1], camera.zoom) * 90;
+    const meters = [100, 200, 500, 1000, 2000, 5000, 10_000, 20_000].reduce((a, m) => (m <= target ? m : a), 100);
+    return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
+  })() : null;
+  const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
+  const chips = SYSTEMS.map((id) => (
+    <SystemRow key={id} variant="chip" system={id} name={CHIP_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
+  ));
+
+  return (
+    <div
+      ref={shellEl}
+      className={cx(s.shell, mode === "station" && s.stationMode, mapReady && s.ready, mapFailed && s.failed)}
+      data-sheet={sheet}
+      data-band={b}
+      data-shortcut={selected ?? ""}
+      data-zoom={camera ? camera.zoom.toFixed(1) : ""}
+      data-bearing={camera ? String(Math.round(camera.bearing)) : ""}
+      data-snapped={snapped ?? ""}
+    >
+      <div ref={frameEl} className={s.frame} aria-hidden="true">
+        {mode === "map" ? (
+          snapped && !mapReady ? (
+            <Preview corridor={corridor} lines={p.preview} bearing={0} trains={positions} focus={snapped} className={cx(s.preview, mapReady && s.previewHidden)} />
+          ) : (
+            <>
+              <Preview corridor={corridor} lines={p.preview} bearing={startBearing({ width: 390, height: 844 })} trains={positions} className={cx(s.preview, s.previewPortrait, mapReady && s.previewHidden)} />
+              <Preview corridor={corridor} lines={p.preview} bearing={0} trains={positions} className={cx(s.preview, s.previewLandscape, mapReady && s.previewHidden)} />
+            </>
+          )
+        ) : null}
+      </div>
+      <div ref={mapEl} className={s.map} />
+      <div ref={trainsEl} className={s.trainMarks} aria-hidden="true">
+        {mapReady && mode === "map" && systems.caltrain
+          ? positions.map((v) => {
+              const isPicked = v.train === pickedTrain;
+              return (
+                <button
+                  key={v.train}
+                  type="button"
+                  tabIndex={-1}
+                  data-train={v.train}
+                  data-state={markState(v, now, isPicked)}
+                  data-mode={chipMode(b, wide, isPicked)}
+                  data-service={chipService(v.service)}
+                  data-direction={v.direction}
+                  className={s.train}
+                  aria-label={trainSaid(corridor, v, now)}
+                  onClick={() => onPick(isPicked ? null : String(v.train))}
+                >
+                  <span className={s.trainDot} />
+                  <span className={s.trainLabel}><TrainChip number={v.train} service={chipService(v.service)} size="sm" signal={isPicked} /></span>
+                </button>
+              );
+            })
+          : null}
+      </div>
+
+      {/* The map's own header: back to Caltrip, the page's title and the real-time layer's age. */}
+      <header className={s.topbar}>
+        <a className={s.back} href="/" aria-label="Caltrip home">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+        </a>
+        <div className={s.title}>
+          <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
+          {SCENARIO && first.now && clock !== null
+            ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
+            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={live!.stale} /> : null}
+        </div>
+      </header>
+      {mapFailed && mode === "map" ? <p className={cx(s.failNote, "ct-text-small")} role="status">{MAP_FAILED}</p> : null}
+
+      {/* On a phone, the systems as chips over the map, so one can be switched without opening the sheet. */}
+      {mode === "map" && !mapFailed ? <div className={cx(s.chipRow, "ct-js-only")} role="group" aria-label="Systems on the map">{chips}</div> : null}
+
+      {/* The controls column: what gestures do, as buttons. */}
+      {mapReady && mode === "map" ? (
+        <div className={s.column}>
+          {chrome && camera ? <chrome.Compass className={s.compass} bearing={camera.bearing} onReset={() => viewport && controller.current?.resetBearing(startBearing(viewport))} /> : null}
+          <button type="button" className={s.control} aria-label="Show where I am" onClick={onLocate} disabled={locating}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" className={s.fill} /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+          </button>
+          <nav className={s.zoomNav} aria-label="Map zoom">
+            <button type="button" className={s.control} aria-label="Zoom in" onClick={() => controller.current?.zoomBy(1)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <button type="button" className={s.control} aria-label="Zoom out" onClick={() => controller.current?.zoomBy(-1)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+          </nav>
+        </div>
+      ) : null}
+
+      {mode === "station" ? (
+        <StationView
+          station={corridor.station(stationOf) ?? stations[0]}
+          corridor={corridor}
+          first={first}
+          notices={p.notices[stationOf] ?? []}
+          timetableUrl={p.timetableUrl}
+          trains={positions}
+          sheet={{ height: sheet, onHeightChange: setSheet, className: s.sheet }}
+          planClassName={s.planBox}
+          foot={foot}
+        />
+      ) : null}
+
+      {/* The bottom of the map, from the top down: notes, then the scale and attribution, then the shortcuts. */}
+      {locateSaid ? <p className={cx(s.floating, s.note, "ct-text-small")} role="status">{locateSaid}</p> : basemapFailed && mode === "map" ? (
+        <p className={cx(s.floating, s.note, "ct-text-small")} role="status">The background map couldn't load here. The lines, stations and trains still show.</p>
+      ) : null}
+      {chrome && scale ? <chrome.ScaleBar className={cx(s.floating, s.scale)} meters={scale.meters} pixels={scale.pixels} /> : null}
+      {mode === "map" ? (
+        <p className={cx(s.floating, s.attribution)}>
+          <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        </p>
+      ) : null}
+      <div className={cx(s.floating, s.shortcuts, !selected && s.noneSelected)} onClickCapture={onMapLink}>
+        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "line" ? "Line" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid) }))} />
+      </div>
+
+      {mode === "map" ? (
+        <div onClickCapture={onMapLink}>
+          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} side="auto" position="absolute" className={s.sheet}>
+            {snappedStation ? (
+              <AreaSheet
+                station={snappedStation}
+                systems={interchanges[snappedStation.id] ?? []}
+                trains={systems.caltrain ? positions : []}
+                picked={picked}
+                onPick={onPick}
+                board={areaBoard(timetable, clock, snappedStation.id, first, p.stationId)}
+                connections={cardsFor(snappedStation.id, p.connections)}
+                notices={p.notices[snappedStation.id] ?? []}
+                corridor={corridor}
+                now={now}
+                next={next}
+                switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
+              />
+            ) : (
+              <BaySheet
+                systems={systems}
+                onSystem={onSystem}
+                empty={p.empty}
+                soloLines={soloLines}
+                trains={positions}
+                picked={picked}
+                onPick={onPick}
+                stations={stations}
+                interchanges={interchanges}
+                corridor={corridor}
+                now={now}
+                source={live?.source}
+                note={note}
+                next={next}
+              />
+            )}
+            <p className={cx(s.sheetFoot, "ct-text-small")}>{foot}</p>
+          </Sheet>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The Area's Caltrain board at the clock's minute once the timetable is here; the page's own until then. */
+function areaBoard(t: Timetable | null, clock: number | null, id: string, first: MapFirstPaint, pageStation?: string): MapDeparture[] | null {
+  if (t && clock !== null) return boardAt(t.schedule, t.realtime, id, new Date(Math.floor(clock / 60_000) * 60_000));
+  return id === pageStation ? (first.board ?? null) : null;
+}

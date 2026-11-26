@@ -1,0 +1,8 @@
+.root { display: flex; flex-direction: column; gap: var(--ct-space-2); font-family: var(--ct-font-sans); }
+.title { margin: 0; color: var(--ct-ink-3); }
+.list { display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-4); margin: 0; padding: 0; list-style: none; }
+.item { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; }
+.text { display: flex; flex-direction: column; }
+.label { font-size: 14px; line-height: 18px; color: var(--ct-ink); }
+.detail { font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }

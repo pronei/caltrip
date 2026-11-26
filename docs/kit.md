@@ -127,13 +127,25 @@ The line drawn straight for "the line at a glance": San Francisco left, Gilroy r
 The dot on the line: 8–10px circle in `signal` / `limited-ink` / `ink-2` by service with a 1.8px `surface` ring; `heading?` draws a small direction notch. Props: `service`, `size`, `heading?`, `label` (hidden text "Express train 522 near Palo Alto"). Position is the map's job; the marker is a presentational element the map layer renders.
 
 ### Compass
-40px round `surface` button showing a two-tone north arrow (long solid `signal` north half, short hollow `ink-3` south half) rotated by `-bearing`, Doors turn with a reduced-motion twin; tapping resets to north-up. Props: `bearing`, `onReset`. `aria-label="North, map turned 40 degrees; reset"`.
+40px round `surface` button showing a two-tone north arrow (long solid `signal` north half, short hollow `ink-3` south half) rotated by `-bearing`, Doors turn with a reduced-motion twin; tapping resets the map (the live map returns to its starting bearing: north-up, or −40° on an upright phone). Props: `bearing`, `onReset`. `aria-label="North, map turned 40 degrees; reset"`.
 
 ### ScaleBar
 End-capped line with "10 km" / "500 m" label in 10px `ink-3`; `aria-hidden`.
 
+### ConnectionMark
+A station's mark: white with an `ink` ring, and one arc per rail or ferry system a rider can change to there, in that system's colour (a full ring for one; 16° gaps from 12 o'clock for several, in the order given). `express` makes the inner mark larger and heavier. Props: `systems?`, `express?`, `size?` (28), `label?` (hidden text when it stands alone; beside a name it is decorative). `connectionMarkSvg(systems, colors, { express, size })` returns the same drawing as markup with colours given outright, which the map turns into images per theme. Buses never add an arc.
+
+### TrainMark
+One train mark, still, for a key: `reported` (crisp dot), `ageing` (the dot in a still halo), `estimated` (smaller, no hard edge), `timetable` (hollow), `picked` (the dot in a ring); `moving` adds the tail; `system` colours it (Caltrain `ink`, others `system-*`). Each state is its own shape. `aria-hidden`; the key says the words. The moving versions are the map's (M4).
+
+### MarkKey
+A key: `<section aria-label={title}>` with an `h3` and a list of marks beside their meaning in words (`items: { mark, label, detail? }[]`). The map's sheet has two, kept apart: "Train key" and "Station key".
+
+### SystemRow
+A transit system in the map's sheet: a swatch in its colour (dashed for ferries), the name and a note on the kit's Toggle, and while it is the only system on a key of its lines in their own colours (`lines`). `disabled` when the week's data has no lines for it. `variant="chip"`: a 44px `<button aria-pressed>` for the phone's row over the map; off, it is outlined and its name struck through.
+
 ### PlatformPlan
-The Station tier plan as an SVG component: tracks as rows (north to the right), side + island platforms, tunnel band with ramp dots, depot/plaza/VTA labels, train pills on tracks, hatched closed platform. Props: `tracks: number`, `platforms`, `trains: { number, service, track, status: "boarding" | "arriving" | "departed" }[]`, `closed?: number[]`, `landmarks`. Labelled `role="img"` with a full text description. Layout is schematic; the README says so.
+The Station view's plan as an SVG component: tracks as rows (north to the right), side + island platforms, tunnel band with ramp dots, depot/plaza/VTA labels, train pills on tracks, hatched closed platform. Props: `tracks: number`, `platforms`, `trains: { number, service, track, status: "boarding" | "arriving" | "departed" }[]`, `closed?: number[]`, `landmarks`. Labelled `role="img"` with a full text description. Layout is schematic; the README says so.
 
 ## Definition of done, per component
 

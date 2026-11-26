@@ -1,0 +1,194 @@
+// The new map's MapLibre style, from tokens.json in both themes: land `canvas`, water `water`, roads `map-road`,
+// Caltrain `ink` on a `surface` casing, every other system in its `system-*` colour (one system on: each line its own
+// colour, `["get","color"]`). Layer order is fixed (ORDER) with two empty slots kept for later packages: traffic goes
+// under every transit layer, trains on top of everything.
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
+import tokens from "@caltrip/ui/tokens.json";
+import { BAND } from "./camera";
+
+export type Theme = "light" | "dark";
+export const FONT = { label: ["Archivo-SemiBold"], strong: ["Archivo-Bold"] };
+
+type PaletteKey = "canvas" | "water" | "road" | "ink" | "ink2" | "ink3" | "surface" | "bart" | "vta" | "muni" | "ferry" | "rail" | "casing";
+const TOKEN: Record<Exclude<PaletteKey, "casing">, string> = {
+  canvas: "canvas", water: "water", road: "map-road", ink: "ink", ink2: "ink-2", ink3: "ink-3", surface: "surface",
+  bart: "system-bart", vta: "system-vta", muni: "system-muni", ferry: "system-ferry", rail: "system-rail",
+};
+
+const tokenValue = (name: string, theme: Theme): string => {
+  const tok = tokens.color.tokens.find((t) => t.name === name);
+  if (!tok) throw new Error(`tokens.json has no colour ${name}`);
+  return typeof tok.value === "string" ? tok.value : (tok.value as Record<Theme, string>)[theme];
+};
+
+/** Every colour the style uses. `casing` is the dark edge under a solo line, so a pale one (BART's yellow) still reads. */
+export function palette(theme: Theme): Record<PaletteKey, string> {
+  const out = {} as Record<PaletteKey, string>;
+  for (const [k, name] of Object.entries(TOKEN)) out[k as PaletteKey] = tokenValue(name, theme);
+  out.casing = theme === "light" ? out.ink : out.canvas;
+  return out;
+}
+
+export const LAYER = {
+  land: "land",
+  water: "water",
+  waterLines: "water-lines",
+  roads: "roads",
+  trafficSlot: "slot-traffic", // empty; M6 adds its layers before this id
+  corridors: "bus-corridors",
+  corridorStops: "bus-stops",
+  corridorNames: "bus-corridor-names",
+  systemCasing: "system-casing",
+  systemLines: "system-lines",
+  systemNames: "system-names",
+  caltrainCasing: "caltrain-casing",
+  caltrain: "caltrain",
+  systemStops: "system-stops",
+  systemStopNames: "system-stop-names",
+  stations: "stations",
+  stationNames: "station-names",
+  vehicleSlot: "slot-vehicles", // empty; M4 adds its layers before this id
+} as const;
+
+/** Every layer id, bottom to top. */
+export const ORDER: string[] = Object.values(LAYER);
+
+const empty = { type: "FeatureCollection" as const, features: [] };
+const byZoom = (z0: number, a: number | ExpressionSpecification, z1: number, b: number | ExpressionSpecification): ExpressionSpecification => ["interpolate", ["linear"], ["zoom"], z0, a, z1, b];
+
+export interface StyleOptions {
+  theme: Theme;
+  /** pmtiles:// URL of the Bay archive. */
+  tiles: string;
+  /** Absolute glyph URL template ending in {fontstack}/{range}.pbf. */
+  glyphs: string;
+}
+
+/** The short names written along the lines and under stations. */
+const SYSTEM_LABEL: ExpressionSpecification = ["match", ["get", "system"], "bart", "BART", "vta", "VTA", "muni", "Muni", "ferry", "Ferry", "rail", "Rail", ""];
+
+export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecification {
+  const c = palette(theme);
+  const halo = { "text-halo-color": c.canvas, "text-halo-width": 1.6, "text-halo-blur": 0.4 };
+  const solo: ExpressionSpecification = ["boolean", ["get", "solo"], false];
+  const systemColor: ExpressionSpecification = ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, c.ink];
+  // Solo lines sit side by side (offset × 5 px); in the near band every line also steps off Caltrain's (side × 4 px).
+  const soloOffset: ExpressionSpecification = ["*", ["to-number", ["get", "offset"], 0], 5];
+  const lineOffset: ExpressionSpecification = ["step", ["zoom"], soloOffset, BAND.near, ["+", soloOffset, ["*", ["to-number", ["get", "side"], 0], 4]]];
+  const notCaltrain: ExpressionSpecification = ["!=", ["get", "system"], "caltrain"];
+  const bus: ExpressionSpecification = ["==", ["get", "kind"], "bus"];
+  const slot = (id: string): LayerSpecification => ({ id, type: "background", layout: { visibility: "none" }, paint: { "background-color": c.canvas } });
+
+  const layers: LayerSpecification[] = [
+    { id: LAYER.land, type: "background", paint: { "background-color": c.canvas } },
+    { id: LAYER.water, type: "fill", source: "basemap", "source-layer": "water", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": c.water } },
+    {
+      id: LAYER.waterLines, type: "line", source: "basemap", "source-layer": "water", minzoom: 11,
+      filter: ["==", ["geometry-type"], "LineString"],
+      paint: { "line-color": c.water, "line-width": byZoom(11, 0.8, 15, 2) },
+    },
+    // Highways faintly from the far band, so the Bay has its shape; every major road once zoomed in.
+    {
+      id: LAYER.roads, type: "line", source: "basemap", "source-layer": "roads", minzoom: 8,
+      filter: ["any", ["==", ["get", "kind"], "highway"], [">=", ["zoom"], 11]],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.road, "line-width": byZoom(8, ["match", ["get", "kind"], "highway", 0.8, 0.4], 15, ["match", ["get", "kind"], "highway", 3, 1.6]) },
+    },
+    slot(LAYER.trafficSlot),
+    // Bus corridors near one station, in the near band: dashed, with their stops and names (setCorridors).
+    {
+      id: LAYER.corridors, type: "line", source: "corridors", minzoom: BAND.near,
+      filter: ["all", bus, ["==", ["geometry-type"], "LineString"]],
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": c.ink3, "line-width": 2.5, "line-dasharray": [2.4, 1.6] },
+    },
+    {
+      id: LAYER.corridorStops, type: "circle", source: "corridors", minzoom: BAND.near,
+      filter: ["all", bus, ["==", ["get", "stop"], true]],
+      paint: { "circle-radius": 3.5, "circle-color": c.surface, "circle-stroke-width": 2, "circle-stroke-color": c.ink3 },
+    },
+    {
+      id: LAYER.corridorNames, type: "symbol", source: "corridors", minzoom: BAND.near,
+      filter: ["all", bus, ["==", ["geometry-type"], "LineString"]],
+      layout: { "symbol-placement": "line", "symbol-spacing": 280, "text-field": ["get", "label"], "text-font": FONT.strong, "text-size": 11, "text-max-angle": 28, "text-padding": 4 },
+      paint: { "text-color": c.ink2, ...halo },
+    },
+    // Other systems' lines: one colour per system, ferries dashed; solo, each line its own colour on a dark casing.
+    {
+      id: LAYER.systemCasing, type: "line", source: "lines", filter: notCaltrain,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["case", solo, c.casing, c.canvas], "line-width": ["case", solo, 6.5, 5], "line-offset": lineOffset, "line-opacity": ["case", solo, 0.85, 1] },
+    },
+    {
+      id: LAYER.systemLines, type: "line", source: "lines", filter: notCaltrain,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["case", solo, ["get", "color"], systemColor],
+        "line-width": ["case", solo, 4, 3],
+        "line-offset": lineOffset,
+        "line-dasharray": ["case", ["==", ["get", "system"], "ferry"], ["literal", [2, 2]], ["literal", [1, 0]]],
+      },
+    },
+    // The system's name along its lines (solo: each line's own name), in the far and middle bands.
+    {
+      id: LAYER.systemNames, type: "symbol", source: "lines", filter: notCaltrain, maxzoom: BAND.near,
+      layout: {
+        "symbol-placement": "line", "symbol-spacing": 420, "text-field": ["case", solo, ["upcase", ["get", "name"]], SYSTEM_LABEL],
+        "text-font": FONT.strong, "text-size": 11, "text-letter-spacing": 0.06, "text-max-angle": 30, "text-padding": 6,
+        "text-offset": [0, -1],
+      },
+      paint: { "text-color": c.ink2, ...halo },
+    },
+    // Caltrain: the thick ink line, cased in surface so crossing lines read as passing under it.
+    { id: LAYER.caltrainCasing, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.surface, "line-width": byZoom(8, 6, 14, 9) } },
+    { id: LAYER.caltrain, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.ink, "line-width": byZoom(8, 3.5, 14, 5.5) } },
+    {
+      id: LAYER.systemStops, type: "circle", source: "stops", minzoom: BAND.middle,
+      paint: { "circle-radius": byZoom(BAND.middle, 2.5, 15, 4.5), "circle-color": c.surface, "circle-stroke-width": byZoom(BAND.middle, 1.5, 15, 2.2), "circle-stroke-color": systemColor },
+    },
+    {
+      id: LAYER.systemStopNames, type: "symbol", source: "stops", minzoom: BAND.near,
+      layout: { "text-field": ["get", "name"], "text-font": FONT.label, "text-size": 11, "text-variable-anchor": ["right", "left", "top", "bottom"], "text-radial-offset": 0.7, "text-padding": 3, "text-max-width": 8 },
+      paint: { "text-color": c.ink2, ...halo },
+    },
+    // Caltrain's stations: the ConnectionMark as an image per station kind (`icon`, made by the controller per theme).
+    {
+      id: LAYER.stations, type: "symbol", source: "stations",
+      layout: {
+        // One image per kind of station and theme ("st-x-bart-light"), made by the controller from connectionMarkSvg.
+        "icon-image": ["concat", ["get", "icon"], `-${theme}`], "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "icon-size": byZoom(8, ["match", ["get", "rank"], 0, 0.62, 1, 0.62, 0.5], 14, ["match", ["get", "rank"], 0, 1, 1, 0.92, 0.82]),
+        "symbol-sort-key": ["get", "rank"],
+      },
+    },
+    {
+      id: LAYER.stationNames, type: "symbol", source: "stations", filter: ["boolean", ["get", "named"], false],
+      layout: {
+        "text-field": ["case", ["==", ["get", "sub"], ""], ["get", "name"], ["format", ["get", "name"], {}, "\n", {}, ["get", "sub"], { "font-scale": 0.82, "text-font": ["literal", FONT.label], "text-color": c.ink3 }]],
+        "text-font": ["case", [">", ["get", "rank"], 1], ["literal", FONT.label], ["literal", FONT.strong]],
+        "text-size": byZoom(8, 12, 14, 14),
+        "text-variable-anchor": ["left", "right", "top", "bottom"],
+        "text-radial-offset": byZoom(8, 0.7, 14, 1.15),
+        "text-justify": "auto",
+        "text-padding": 3,
+        "text-max-width": 9,
+        "symbol-sort-key": ["get", "rank"],
+      },
+      paint: { "text-color": c.ink, ...halo },
+    },
+    slot(LAYER.vehicleSlot),
+  ];
+  return {
+    version: 8,
+    glyphs,
+    sources: {
+      basemap: { type: "vector", url: tiles },
+      lines: { type: "geojson", data: empty },
+      stops: { type: "geojson", data: empty },
+      caltrain: { type: "geojson", data: empty },
+      stations: { type: "geojson", data: empty, promoteId: "id" },
+      corridors: { type: "geojson", data: empty },
+    },
+    layers,
+  };
+}

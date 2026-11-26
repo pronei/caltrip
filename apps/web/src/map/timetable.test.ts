@@ -4,7 +4,7 @@ import * as fx from "@caltrip/data/fixtures";
 import { describe, expect, it } from "vitest";
 import { lineStations, stripTrains } from "../lib/line";
 import { createCorridor } from "./corridor";
-import { describeTrain } from "./describe";
+import { trainSaid } from "../baymap/words";
 import { mapStations } from "./server";
 import { boardAt, formatWhen, minutesUntil, timetableSlice, vehiclesAt, withLiveVehicles } from "./timetable";
 
@@ -90,7 +90,8 @@ describe("a position the live service estimated from 511's stop times", () => {
   });
 
   it("says so in the map's list of trains", () => {
-    expect(describeTrain(corridor, v162)).toBe("Southbound Local 162, between San Bruno and Millbrae, estimated from 511's stop times");
-    expect(describeTrain(corridor, { ...v162, estimated: undefined })).toBe("Southbound Local 162, between San Bruno and Millbrae");
+    const asOf = Date.parse(est.asOf);
+    expect(trainSaid(corridor, v162, asOf)).toBe("Southbound Local 162, between San Bruno and Millbrae, estimated from 511's stop times");
+    expect(trainSaid(corridor, { ...v162, estimated: undefined }, asOf + 30_000)).toBe("Southbound Local 162, between San Bruno and Millbrae, reported 30 seconds ago");
   });
 });

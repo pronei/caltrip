@@ -39,7 +39,7 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 ## Glyphs
 
-`build-glyphs.mjs` renders Archivo SemiBold (station names) and Archivo Bold (connection labels) as MapLibre SDF glyphs with fontnik, from the static TTFs in the upstream repository (Omnibus-Type/Archivo) at a pinned commit, checked by SHA-256. Every 256-codepoint range the font covers is written; the stacks are named in `apps/web/src/map/style.ts`.
+`build-glyphs.mjs` renders Archivo SemiBold (station names) and Archivo Bold (connection labels) as MapLibre SDF glyphs with fontnik, from the static TTFs in the upstream repository (Omnibus-Type/Archivo) at a pinned commit, checked by SHA-256. Every 256-codepoint range the font covers is written; the stacks are named in `apps/web/src/baymap/style.ts`.
 
 ## Corridor and connections
 

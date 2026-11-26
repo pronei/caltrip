@@ -1,0 +1,21 @@
+<!-- @dsCard group="Map" height=330 -->
+<div id="root" style="padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { TrainMark } = window.Caltrain;
+  const row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 22px", minHeight: 40, font: "13px/16px var(--ct-font-sans)", color: "var(--ct-ink-2)" };
+  const item = (props, text) => h("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } }, h(TrainMark, props), text);
+  const states = ["reported", "ageing", "estimated", "timetable", "picked"];
+  const words = { reported: "Just reported", ageing: "Report getting old", estimated: "Estimated", timetable: "Timetable", picked: "Picked" };
+  const demo = () => h(React.Fragment, null,
+    h("div", { style: row }, states.map((s) => item({ key: s, state: s }, words[s]))),
+    h("div", { style: row }, states.map((s) => item({ key: s, state: s, system: "bart" }, "BART " + words[s].toLowerCase()))),
+    h("div", { style: row },
+      item({ state: "reported", moving: true }, "Moving"),
+      item({ state: "ageing", system: "vta", moving: true }, "VTA, moving, report ageing"),
+      item({ state: "estimated", system: "muni" }, "Muni Metro"),
+      item({ state: "timetable", system: "ferry" }, "Ferry"),
+      item({ state: "reported", system: "rail" }, "Regional rail")));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

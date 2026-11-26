@@ -1,0 +1,338 @@
+// The free map (WP17): pan, zoom and turn, never tilt; the compass; the keyboard; the snap to a station; the Bay and
+// Line shortcuts; the system switches and their memory; picking a train; and the map without WebGL or without
+// script. Each test reads the map root's data-* (band, shortcut, zoom, bearing, snapped) or window.__caltripMap, which
+// a PUBLIC_E2E=1 build sets. The clock is a weekday evening (EVENING), so a run at night still has trains on the line.
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { EVENING, routeLive } from "./live";
+
+type LngLat = [number, number];
+const corridor = JSON.parse(readFileSync(new URL("../src/map/data/corridor.json", import.meta.url), "utf8")) as { stations: { id: string; at: LngLat }[] };
+const at = (id: string) => corridor.stations.find((s) => s.id === id)!.at;
+const shell = '[class*="_shell_"]';
+const DESK = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+type MapApi = {
+  getCenter(): { lng: number; lat: number }; getZoom(): number; getBearing(): number; getPitch(): number; getMaxPitch(): number;
+  setPitch(p: number): void; setBearing(b: number): void; jumpTo(o: object): void; project(p: LngLat): { x: number; y: number };
+  getSource(id: string): { serialize(): { data: { features: { properties: Record<string, unknown> }[] } } };
+};
+const api = (page: Page) => page.evaluateHandle(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap);
+
+async function open(page: Page, path = "/map/") {
+  await page.clock.install({ time: EVENING });
+  await routeLive(page);
+  await page.goto(path);
+  await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+  await page.waitForSelector('button[aria-label^="North,"]');
+}
+const data = (page: Page, key: string) => page.locator(shell).getAttribute(`data-${key}`);
+const center = (page: Page) => page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.getCenter());
+const lines = (page: Page) => page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.getSource("lines").serialize().data.features.map((f) => f.properties));
+/** A gesture on the map: drag from the middle of the map area, with a key held if given. */
+async function drag(page: Page, dx: number, dy: number, key?: "Control") {
+  const x = 500, y = 450;
+  await page.mouse.move(x, y);
+  if (key) await page.keyboard.down(key);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + (dx * i) / 10, y + (dy * i) / 10);
+  await page.mouse.up();
+  if (key) await page.keyboard.up(key);
+}
+
+test.describe("on a wide screen", () => {
+  test.use({ viewport: DESK });
+
+  test("dragging pans and deselects the shortcut", async ({ page }) => {
+    await open(page);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    const before = await center(page);
+    await drag(page, -200, -120);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "");
+    const after = await center(page);
+    expect(Math.abs(after.lng - before.lng) + Math.abs(after.lat - before.lat)).toBeGreaterThan(0.05);
+  });
+
+  test("the wheel and the zoom buttons zoom; zoom stays within 8 and 15", async ({ page }) => {
+    await open(page);
+    const z0 = Number(await data(page, "zoom"));
+    await page.mouse.move(500, 450);
+    await page.mouse.wheel(0, -600);
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThan(z0);
+    for (let i = 0; i < 9; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBe(15);
+    for (let i = 0; i < 10; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThanOrEqual(8);
+    expect(Number(await data(page, "zoom"))).toBeLessThan(9);
+  });
+
+  test("the map turns but never tilts", async ({ page }) => {
+    await open(page);
+    await drag(page, 160, 0, "Control");
+    await expect.poll(async () => Number(await data(page, "bearing"))).not.toBe(0);
+    await drag(page, 0, -200, "Control");
+    const pitch = await page.evaluate(() => {
+      const m = (window as unknown as { __caltripMap: MapApi }).__caltripMap;
+      m.setPitch(45);
+      return [m.getPitch(), m.getMaxPitch()];
+    });
+    expect(pitch).toEqual([0, 0]);
+  });
+
+  test("the compass returns to the starting bearing: north-up", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.setBearing(35));
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "35");
+    await page.locator('button[aria-label^="North,"]').click();
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "0");
+  });
+
+  test("arrow keys move the focused map; plus zooms", async ({ page }) => {
+    await open(page);
+    const canvas = page.locator("canvas.maplibregl-canvas");
+    await expect(canvas).toHaveAttribute("aria-label", /Arrow keys move it/);
+    await canvas.focus();
+    const before = await center(page);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await center(page)).lng).toBeGreaterThan(before.lng);
+    const z0 = Number(await data(page, "zoom"));
+    await page.keyboard.press("+");
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThan(z0);
+  });
+
+  test("zooming in on Palo Alto snaps to it", async ({ page }) => {
+    await open(page);
+    const pa = at("palo-alto");
+    await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.004, c[1]], zoom: 11.7 }), pa);
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto");
+    await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
+    await expect(page.locator('section[class*="_sheet_"] h2').first()).toHaveText("Palo Alto");
+    await expect(page).toHaveTitle("Palo Alto · Live map · Caltrip");
+    // Settled on it: its Area framing, centred on the station.
+    await expect.poll(async () => Math.abs((await center(page)).lng - pa[0])).toBeLessThan(0.0005);
+  });
+
+  test("zooming back out releases the snap", async ({ page }) => {
+    await open(page, "/map/palo-alto/");
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "");
+    await expect(page).toHaveURL(/\/map\/$/);
+    await expect(page).toHaveTitle("Live map · Caltrip");
+  });
+
+  test("Line frames Gilroy; Bay does not", async ({ page }) => {
+    await open(page);
+    const gilroyOnMap = () => page.evaluate((g) => {
+      const p = (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g);
+      // The map area: left of the sheet, between the header and the shortcuts.
+      return p.x >= 0 && p.x <= innerWidth - 400 && p.y >= 0 && p.y <= innerHeight;
+    }, at("gilroy"));
+    expect(await gilroyOnMap()).toBe(false);
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Line" }).click();
+    await expect(page).toHaveURL(/\/map\/#line$/);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "line");
+    await expect.poll(gilroyOnMap).toBe(true);
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Bay" }).click();
+    await expect(page).toHaveURL(/\/map\/$/);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+  });
+
+  test("opening /map/#line frames the whole line", async ({ page }) => {
+    await open(page, "/map/#line");
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "line");
+    const p = await page.evaluate((g) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g), at("gilroy"));
+    expect(p.x).toBeLessThan(DESK.width - 400);
+    expect(p.y).toBeLessThan(DESK.height);
+  });
+
+  test("the Station view hides the trains drawn on the map, and the map has them again after", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("button[data-train]").first()).toBeAttached();
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Station" }).click();
+    await expect(page).toHaveURL(/\/platforms\/$/);
+    await expect(page.locator("button[data-train]")).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Bay" }).click();
+    await expect(page.locator("button[data-train]").first()).toBeAttached();
+    await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
+  });
+
+  test("ferries are off at first; switching them on draws them and survives a reload", async ({ page }) => {
+    await open(page);
+    const ferries = page.getByRole("switch", { name: /^Ferries/ });
+    await expect(ferries).toHaveAttribute("aria-checked", "false");
+    expect((await lines(page)).some((p) => p.system === "ferry")).toBe(false);
+    await ferries.click();
+    await expect(ferries).toHaveAttribute("aria-checked", "true");
+    await expect.poll(async () => (await lines(page)).some((p) => p.system === "ferry")).toBe(true);
+    await page.reload();
+    await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+    await expect(page.getByRole("switch", { name: /^Ferries/ })).toHaveAttribute("aria-checked", "true");
+    await expect.poll(async () => (await lines(page)).some((p) => p.system === "ferry")).toBe(true);
+    // Kept on the device, never in the address.
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => localStorage.getItem("caltrip.mapSystems"))).toContain('"ferry":true');
+  });
+
+  test("with only BART on, its line names are listed and its lines take their own colours", async ({ page }) => {
+    await open(page);
+    for (const name of [/^Caltrain/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
+    await expect(page.locator('ul[aria-label="BART lines"] li')).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
+    await expect.poll(async () => (await lines(page)).every((p) => p.system === "bart" && p.solo === true && /^#[0-9a-f]{6}$/.test(String(p.color)))).toBe(true);
+    // A second system on: one colour per system again.
+    await page.getByRole("switch", { name: /^VTA light rail/ }).click();
+    await expect(page.locator('ul[aria-label="BART lines"]')).toHaveCount(0);
+    await expect.poll(async () => (await lines(page)).every((p) => p.solo === false && p.color === "")).toBe(true);
+  });
+
+  test("picking a train from the list marks it, shows its card and puts it in the address", async ({ page }) => {
+    await open(page);
+    const first = page.locator("[data-trains] button").first();
+    const number = (await first.locator("[data-said]").textContent())!.match(/ (\d+),/)![1];
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: `Ride the ${number}` })).toHaveAttribute("href", `/ride/${number}`);
+    await expect(page.getByRole("button", { name: `Stop following the ${number}` })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`\\?train=${number}$`));
+    // Its mark on the map has the ring.
+    await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-state", "picked");
+  });
+
+  test("opening /map/?train=<first train> shows that train picked; closing clears the address", async ({ page }) => {
+    await open(page);
+    const number = (await page.locator("[data-trains] button [data-said]").first().textContent())!.match(/ (\d+),/)![1];
+    await page.goto(`/map/?train=${number}`);
+    await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+    await expect(page.locator("[data-trains] button[aria-pressed=true] [data-said]")).toContainText(` ${number},`);
+    await page.getByRole("button", { name: `Stop following the ${number}` }).click();
+    await expect(page).toHaveURL(/\/map\/$/);
+    await expect(page.locator("[data-trains] button[aria-pressed=true]")).toHaveCount(0);
+  });
+
+  test("/map/?train=9999 says the train isn't on the line", async ({ page }) => {
+    await open(page, "/map/?train=9999");
+    await expect(page.getByText("Train 9999 isn't on the line right now.")).toBeVisible();
+    await expect(page.locator("button[data-train][data-state=picked]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Stop following the 9999" }).click();
+    await expect(page).toHaveURL(/\/map\/$/);
+  });
+
+  test("?train that isn't a train is ignored", async ({ page }) => {
+    await open(page, "/map/?train=%3Cscript%3E");
+    await expect(page.getByText(/isn't on the line right now/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Stop following/ })).toHaveCount(0);
+  });
+
+  test("without WebGL the preview and lists stay, with a line saying why", async ({ page }) => {
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return /webgl/.test(type) ? null : (get as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof get;
+    });
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/");
+    await expect(page.getByText("The map couldn't load here. The lists below have everything it shows.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator("[data-stations] a")).toHaveCount(30);
+    await expect(page.locator("[data-trains] button").first()).toBeVisible();
+  });
+
+  test("switching the theme recolours the map and keeps its lines and stations", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await open(page);
+    const drawn = () => page.evaluate(() => {
+      const m = (window as unknown as { __caltripMap: MapApi & { queryRenderedFeatures(): { layer: { id: string } }[]; getPaintProperty(l: string, p: string): unknown } }).__caltripMap;
+      const ids = m.queryRenderedFeatures().map((f) => f.layer.id);
+      return { land: m.getPaintProperty("land", "background-color"), stations: ids.filter((i) => i === "stations").length, lines: ids.filter((i) => i === "system-lines").length };
+    });
+    const light = await drawn();
+    expect(light.stations).toBeGreaterThan(10);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(async () => (await drawn()).land).not.toBe(light.land);
+    await expect.poll(async () => (await drawn()).stations).toBe(light.stations);
+    expect((await drawn()).lines).toBeGreaterThan(0);
+  });
+
+  test("locate asks only on a tap", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __located: number };
+      w.__located = 0;
+      Object.defineProperty(navigator, "geolocation", {
+        value: { getCurrentPosition: (ok: (p: unknown) => void) => { w.__located++; ok({ coords: { latitude: 37.4434, longitude: -122.1645 } }); } },
+      });
+    });
+    await open(page);
+    expect(await page.evaluate(() => (window as unknown as { __located: number }).__located)).toBe(0);
+    await page.getByRole("button", { name: "Show where I am" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __located: number }).__located)).toBe(1);
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThanOrEqual(12.9);
+  });
+});
+
+test.describe("with motion", () => {
+  test.use({ viewport: DESK, reducedMotion: "no-preference" });
+
+  test("two quick zoom taps still settle on the station they end near", async ({ page }) => {
+    await open(page);
+    const pa = at("palo-alto");
+    await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.003, c[1]], zoom: 11 }), pa);
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    await zoomIn.click();
+    await zoomIn.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto", { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: PHONE });
+
+  test("opens turned so the line runs down the screen, and the compass returns there", async ({ page }) => {
+    await open(page);
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-40");
+    await page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.setBearing(10));
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "10");
+    await page.locator('button[aria-label^="North,"]').click();
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-40");
+  });
+
+  test("the system chips switch systems over the map", async ({ page }) => {
+    await open(page);
+    const chip = page.getByRole("group", { name: "Systems on the map" }).getByRole("button", { name: "Muni" });
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => (await lines(page)).some((p) => p.system === "muni")).toBe(false);
+  });
+
+  test("zoomed out, trains are dots; the picked train keeps its chip", async ({ page }) => {
+    await open(page);
+    const marks = page.locator("button[data-train]");
+    await expect(marks.first()).toHaveAttribute("data-mode", "dot");
+    await page.locator("[data-trains] button").first().evaluate((b: HTMLButtonElement) => b.click());
+    await expect(page.locator("button[data-train][data-state=picked]")).toHaveAttribute("data-mode", "chip");
+  });
+});
+
+test.describe("without script", () => {
+  test.use({ javaScriptEnabled: false, viewport: DESK });
+
+  test("the shortcuts are links and the lists are there", async ({ page }) => {
+    await page.goto("/map/");
+    const views = page.getByRole("navigation", { name: "Map views" });
+    await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");
+    await expect(views.getByRole("link", { name: "Line" })).toHaveAttribute("href", "/map/#line");
+    await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
+    await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
+    await expect(page.locator("[data-stations] a")).toHaveCount(30);
+    await expect(page.getByRole("region", { name: "Train key" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Station key" })).toBeVisible();
+    await expect(page.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1);
+    await page.goto("/map/palo-alto/");
+    await expect(page.locator('section[class*="_sheet_"] h2').first()).toHaveText("Palo Alto");
+  });
+});

@@ -1,0 +1,10 @@
+.root { display: inline-flex; flex: none; align-items: center; justify-content: center; vertical-align: middle; }
+.root svg { display: block; overflow: visible; }
+.ground { fill: var(--ct-surface); }
+.inner { fill: var(--ct-surface); stroke: var(--ct-ink); }
+.caltrain { stroke: var(--ct-ink); }
+.bart { stroke: var(--ct-system-bart); }
+.vta { stroke: var(--ct-system-vta); }
+.muni { stroke: var(--ct-system-muni); }
+.ferry { stroke: var(--ct-system-ferry); }
+.rail { stroke: var(--ct-system-rail); }

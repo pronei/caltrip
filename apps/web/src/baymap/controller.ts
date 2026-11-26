@@ -1,0 +1,453 @@
+// MapLibre for the new map: a free camera (drag, pinch or wheel, turn with two fingers or ctrl-drag; never tilt),
+// the network's lines and stops, Caltrain's stations as connection marks, the snap to a station, and Caltrain's
+// trains placed every frame. The only file that imports maplibre-gl; the island loads it with import(), after
+// hydration, with PMTiles, MapLibre's worker and its CSS.
+import type { GeoJSONSource, Map as MapLibreMap, MapLibreEvent } from "maplibre-gl";
+import type { SystemId } from "@caltrip/data/network";
+import { brake, brakeZoom, connectionMarkSvg, curveFn, type SystemKey } from "@caltrip/ui";
+import type { Corridor } from "../map/corridor";
+import { mercX, mercY } from "../map/geo";
+import type { LngLat, MapStation, MapVehicle } from "../map/model";
+import { VehicleAnimator } from "../map/vehicles";
+import { areaFraming, band, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
+import { stationFeatures } from "./labels";
+import { lineFeatures, stopFeatures } from "./network";
+import type { PageNetwork } from "./server";
+import { buildStyle, LAYER, palette, type Theme } from "./style";
+import { solo, type SystemsOn } from "./systems";
+
+export interface BayMapOptions {
+  container: HTMLElement;
+  /** Holds one element per Caltrain train with `data-train`; the controller places each over its train. */
+  trains: HTMLElement;
+  /** Absolute URL of the Bay's .pmtiles archive. */
+  tiles: string;
+  /** Read the archive in one request instead of by ranges: the dev fixture, on hosts without byte serving (#57). */
+  tilesWhole: boolean;
+  /** Absolute glyph URL template. */
+  glyphs: string;
+  theme: Theme;
+  reducedMotion: boolean;
+  start: Camera;
+  /** A station the map opens snapped to (/map/<station>/). */
+  snapped?: string | null;
+  viewport: Viewport;
+  network: PageNetwork;
+  corridor: Corridor;
+  stations: MapStation[];
+  interchanges: Record<string, SystemId[]>;
+  systems: SystemsOn;
+  /** On every moveend; `byUser` when a gesture, a key, a zoom button or locate moved it. */
+  onCamera(c: Camera, byUser: boolean): void;
+  /** The zoom crossed into another band (during a gesture too). */
+  onBand?(b: Band): void;
+  /** A station to settle on, or released. */
+  onSnap(station: string | null): void;
+  onPickStation(id: string): void;
+  /** The basemap failed after the map was up: the lines, stations and trains still show. */
+  onError(e: Error): void;
+}
+
+export interface BayMapController {
+  /** M4 and M6 add their layers through this. */
+  readonly map: MapLibreMap;
+  /** Glide to a camera, its length from the distance (brake); at once under reduced motion. */
+  go(c: Camera, o?: { instant?: boolean }): void;
+  /** Settle on a station: its Area framing at the current bearing, and the snap. */
+  showStation(id: string): void;
+  zoomBy(steps: 1 | -1): void;
+  resetBearing(to: number): void;
+  centerOn(at: LngLat, zoom?: number): void;
+  camera(): Camera;
+  setViewport(v: Viewport): void;
+  setTheme(t: Theme): void;
+  setReducedMotion(reduced: boolean): void;
+  setSystems(on: SystemsOn): void;
+  /** Caltrain's trains: each glides to its new place; the island draws them (and marks the picked one). */
+  setTrains(trains: MapVehicle[]): void;
+  /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
+  setCorridors(station: string | null): void;
+  destroy(): void;
+}
+
+let protocol: import("pmtiles").Protocol | null = null;
+const READY_TIMEOUT_MS = 30_000;
+const GLIDE_MS = 2000;
+const ICON_PX = 28;
+const ICON_RATIO = 2;
+
+/** Rejects when WebGL, MapLibre or the tiles can't be had: the island keeps its preview and says so. */
+export async function createBayMap(o: BayMapOptions): Promise<BayMapController> {
+  const [ml, { PMTiles, Protocol }, { WholeFileSource }, worker] = await Promise.all([
+    import("maplibre-gl"),
+    import("pmtiles"),
+    import("../map/tiles"),
+    // Start fetching the worker alongside MapLibre itself rather than after it (the HTTP cache serves it to the Worker).
+    import("maplibre-gl/dist/maplibre-gl-worker.mjs?url").then((w) => {
+      fetch(w.default).catch(() => {});
+      return w;
+    }),
+    // As a URL, so the stylesheet loads with the map instead of blocking the page's first paint.
+    import("maplibre-gl/dist/maplibre-gl.css?url").then((css) => stylesheet(css.default)),
+  ]);
+  ml.setWorkerUrl(worker.default);
+  if (!protocol) {
+    protocol = new Protocol();
+    ml.addProtocol("pmtiles", protocol.tile);
+  }
+  if (o.tilesWhole) protocol.add(new PMTiles(new WholeFileSource(o.tiles)));
+  const c = new Controller(ml, o);
+  try {
+    await c.ready;
+  } catch (err) {
+    c.destroy();
+    throw err;
+  }
+  return c;
+}
+
+function stylesheet(href: string): Promise<void> {
+  if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+  const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+  const loaded = new Promise<void>((done) => {
+    link.onload = link.onerror = () => done();
+  });
+  document.head.append(link);
+  return loaded;
+}
+
+class Controller implements BayMapController {
+  readonly map: MapLibreMap;
+  readonly ready: Promise<void>;
+  private animator: VehicleAnimator;
+  private viewport: Viewport;
+  private theme: Theme;
+  private reduced: boolean;
+  private systems: SystemsOn;
+  private band: Band;
+  private snapped: string | null;
+  /** The next move is the rider's (a zoom button, locate), though no input event started it. */
+  private intent = false;
+  private byUser = false;
+  private moving = false;
+  /** Counts moves, so a snap judged at the end of one is dropped when another has already started. */
+  private moves = 0;
+  private raf = 0;
+  private removed = false;
+  private up = false;
+  private corridorsFor: string | null = null;
+
+  constructor(
+    ml: typeof import("maplibre-gl"),
+    private o: BayMapOptions,
+  ) {
+    this.viewport = o.viewport;
+    this.theme = o.theme;
+    this.reduced = o.reducedMotion;
+    this.systems = o.systems;
+    this.snapped = o.snapped ?? null;
+    this.band = band(o.start.zoom);
+    this.animator = new VehicleAnimator(o.corridor, curveFn("glide"), o.reducedMotion ? 0 : GLIDE_MS);
+    // Throws without WebGL: createBayMap rejects and the island keeps its preview.
+    this.map = new ml.Map({
+      container: o.container,
+      style: buildStyle({ theme: o.theme, tiles: `pmtiles://${o.tiles}`, glyphs: o.glyphs }),
+      center: o.start.center,
+      zoom: o.start.zoom,
+      bearing: o.start.bearing,
+      minZoom: ZOOM.min,
+      maxZoom: ZOOM.max,
+      // Rotation, never tilt.
+      maxPitch: 0,
+      pitchWithRotate: false,
+      touchPitch: false,
+      dragRotate: true,
+      touchZoomRotate: true,
+      keyboard: true,
+      // The page draws its own attribution, always visible above the sheet.
+      attributionControl: false,
+      renderWorldCopies: false,
+      // The centre is held inside the Bay box (camera.ts BOUNDS), not the whole viewport.
+      transformConstrain: (lngLat, zoom) => {
+        const c = constrain(lngLat, zoom);
+        return { center: new ml.LngLat(c.center[0], c.center[1]), zoom: c.zoom };
+      },
+      fadeDuration: o.reducedMotion ? 0 : 180,
+    });
+    this.map.setPadding(o.viewport.padding);
+    this.map.jumpTo(o.start);
+    const canvas = this.map.getCanvas();
+    canvas.setAttribute("aria-label", "Map of Bay Area rail lines. Arrow keys move it, plus and minus zoom, shift with left and right turn it. Every train and station is also in the list after the map.");
+
+    this.ready = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("The map took too long to load")), READY_TIMEOUT_MS);
+      this.map.on("error", (e) => {
+        const { sourceId } = e as { sourceId?: string };
+        const err = e.error instanceof Error ? e.error : new Error(String(e.error ?? "map error"));
+        if (sourceId !== "basemap") return void console.warn("Map:", err.message);
+        if (!this.up) {
+          clearTimeout(timer);
+          reject(err);
+        } else this.o.onError(err);
+      });
+      this.map.once("load", async () => {
+        try {
+          await this.addIcons(this.theme);
+          this.pushAll();
+          this.map.once("idle", () => {
+            clearTimeout(timer);
+            this.up = true;
+            resolve();
+            this.o.onCamera(this.camera(), false);
+          });
+        } catch (err) {
+          clearTimeout(timer);
+          reject(err as Error);
+        }
+      });
+    });
+
+    this.map.on("movestart", (e: MapLibreEvent<unknown>) => {
+      this.moving = true;
+      this.moves++;
+      // The flag is taken here, not cleared at moveend: a zoom button pressed mid-move first ends the old move.
+      if (e.originalEvent || this.intent) this.byUser = true;
+      this.intent = false;
+      this.kick();
+    });
+    this.map.on("move", this.kick);
+    this.map.on("zoom", () => {
+      const b = band(this.map.getZoom());
+      if (b === this.band) return;
+      this.band = b;
+      this.pushStations();
+      this.o.onBand?.(b);
+    });
+    this.map.on("moveend", this.onMoveEnd);
+    this.map.on("click", (e) => {
+      const id = this.stationNear(e.point);
+      if (id) this.o.onPickStation(id);
+    });
+    this.map.on("mousemove", (e) => {
+      canvas.style.cursor = this.stationNear(e.point) ? "pointer" : "";
+    });
+    this.map.on("resize", this.kick);
+  }
+
+  // ── Camera ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  camera(): Camera {
+    const c = this.map.getCenter();
+    return { center: [c.lng, c.lat], zoom: this.map.getZoom(), bearing: this.map.getBearing() };
+  }
+
+  private onMoveEnd = () => {
+    const byUser = this.byUser;
+    this.byUser = this.moving = false;
+    this.kick();
+    this.o.onCamera(this.camera(), byUser);
+    if (!byUser) return;
+    // Judged once the move has really ended: a move interrupted by another (a second zoom tap, a shortcut over a
+    // pinch's inertia) ends here first, and the new one has started by the time this runs.
+    const move = this.moves;
+    queueMicrotask(() => {
+      if (this.removed || this.moves !== move || this.map.isMoving()) return;
+      // A move that ends close in on a Caltrain station settles on it; one that leaves the snap's range releases it.
+      const target = snapTarget(this.camera(), this.o.stations);
+      if (target && target !== this.snapped) this.showStation(target);
+      else if (!target && this.snapped) {
+        this.snapped = null;
+        this.o.onSnap(null);
+      }
+    });
+  };
+
+  /** How long a move takes: the braking distance for its zoom levels or its on-screen travel, whichever is longer. */
+  private durationTo(c: Camera): number {
+    if (this.reduced) return 0;
+    const from = this.camera();
+    const k = 512 * 2 ** Math.min(from.zoom, c.zoom);
+    const px = Math.hypot((mercX(c.center[0]) - mercX(from.center[0])) * k, (mercY(c.center[1]) - mercY(from.center[1])) * k);
+    return Math.max(brakeZoom(c.zoom - from.zoom), brake(px));
+  }
+
+  go(c: Camera, o: { instant?: boolean } = {}): void {
+    // Whatever a shortcut frames, the snap follows it: an Area framing is snapped, a Bay framing is not.
+    this.snapped = snapTarget(c, this.o.stations);
+    this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, duration: o.instant ? 0 : this.durationTo(c), easing: curveFn("glide"), essential: true });
+  }
+
+  showStation(id: string): void {
+    const st = this.o.stations.find((s) => s.id === id);
+    if (!st) return;
+    this.go(areaFraming(st, this.viewport, this.map.getBearing()));
+    this.snapped = id;
+    this.o.onSnap(id);
+  }
+
+  zoomBy(steps: 1 | -1): void {
+    this.intent = true;
+    this.map.easeTo({ zoom: this.map.getZoom() + steps, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+  }
+
+  resetBearing(to: number): void {
+    this.map.easeTo({ bearing: to, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+  }
+
+  centerOn(at: LngLat, zoom = 13): void {
+    this.intent = true;
+    const c = { center: at, zoom, bearing: this.map.getBearing() };
+    this.map.easeTo({ ...c, duration: this.durationTo(c), easing: curveFn("glide"), essential: true });
+  }
+
+  setViewport(v: Viewport): void {
+    this.viewport = v;
+    this.map.setPadding(v.padding);
+  }
+
+  setReducedMotion(reduced: boolean): void {
+    this.reduced = reduced;
+    this.animator.setDuration(reduced ? 0 : GLIDE_MS);
+  }
+
+  // ── Data ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  private source(id: string): GeoJSONSource | undefined {
+    return this.map.getSource(id) as GeoJSONSource | undefined;
+  }
+
+  private pushAll(): void {
+    this.pushNetwork();
+    this.pushStations();
+    this.source("caltrain")?.setData({ type: "FeatureCollection", features: this.systems.caltrain ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } }] : [] });
+    this.corridorsFor = null;
+    const id = this.corridorsWanted;
+    this.corridorsWanted = null;
+    this.setCorridors(id);
+  }
+
+  private pushNetwork(): void {
+    this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, solo(this.systems)));
+    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems));
+  }
+
+  private pushStations(): void {
+    const all = stationFeatures(this.o.stations, this.o.interchanges, this.band);
+    this.source("stations")?.setData(this.systems.caltrain ? all : { type: "FeatureCollection", features: [] });
+  }
+
+  setSystems(on: SystemsOn): void {
+    this.systems = on;
+    // Not isStyleLoaded(): that is false whenever tiles are loading, and the switch would be dropped. Before the
+    // map's load event there are no sources yet, and load pushes the current switches.
+    this.pushNetwork();
+    this.pushStations();
+    this.source("caltrain")?.setData({ type: "FeatureCollection", features: on.caltrain ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } }] : [] });
+    this.kick();
+  }
+
+  private corridorsWanted: string | null = null;
+  setCorridors(station: string | null): void {
+    this.corridorsWanted = station;
+    if (station === this.corridorsFor) return;
+    this.corridorsFor = station;
+    const put = (data: Parameters<GeoJSONSource["setData"]>[0]) => {
+      if (this.corridorsFor === station && !this.removed) this.source("corridors")?.setData(data);
+    };
+    if (!station) return put({ type: "FeatureCollection", features: [] });
+    fetch(`/map/connections/${station}.json`)
+      .then((res) => (res.ok ? res.json() : { type: "FeatureCollection", features: [] }))
+      .then(put, () => {
+        // Corridors are context; the map works without them.
+      });
+  }
+
+  /** The station marks, one image per kind and theme, drawn from the kit's ConnectionMark. */
+  private async addIcons(theme: Theme): Promise<void> {
+    const c = palette(theme);
+    const colors: Record<SystemKey | "surface" | "ink", string> = { caltrain: c.ink, bart: c.bart, vta: c.vta, muni: c.muni, ferry: c.ferry, rail: c.rail, surface: c.surface, ink: c.ink };
+    const icons = new Set(stationFeatures(this.o.stations, this.o.interchanges, "near").features.map((f) => f.properties.icon));
+    await Promise.all(
+      [...icons].map(async (icon) => {
+        const id = `${icon}-${theme}`;
+        if (this.map.hasImage(id)) return;
+        const m = /^st-(x?)-(.*)$/.exec(icon);
+        if (!m) return;
+        const systems = (m[2] ? m[2].split("-") : []) as SystemKey[];
+        const px = ICON_PX * ICON_RATIO;
+        const img = new Image(px, px);
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(connectionMarkSvg(systems, colors, { express: m[1] === "x", size: px }))}`;
+        await img.decode();
+        if (!this.map.hasImage(id) && !this.removed) this.map.addImage(id, img, { pixelRatio: ICON_RATIO });
+      }),
+    );
+  }
+
+  /**
+   * A new theme recolours the layers in place. Not setStyle: its diff resets every GeoJSON source to the new style's
+   * empty data, and the lines, stations and trains would vanish until something pushed them again.
+   */
+  setTheme(t: Theme): void {
+    if (t === this.theme) return;
+    this.theme = t;
+    this.addIcons(t)
+      .then(() => {
+        if (this.removed || this.theme !== t) return;
+        const next = buildStyle({ theme: t, tiles: `pmtiles://${this.o.tiles}`, glyphs: this.o.glyphs });
+        for (const layer of next.layers) {
+          if (!this.map.getLayer(layer.id)) continue;
+          const paint = (layer.paint ?? {}) as Record<string, unknown>, layout = (layer.layout ?? {}) as Record<string, unknown>;
+          for (const k of Object.keys(paint)) this.map.setPaintProperty(layer.id, k as never, paint[k] as never);
+          for (const k of Object.keys(layout)) if (k !== "visibility") this.map.setLayoutProperty(layer.id, k as never, layout[k] as never);
+        }
+      })
+      .catch(() => {});
+  }
+
+  private stationNear(p: { x: number; y: number }): string | null {
+    if (!this.up || !this.systems.caltrain) return null;
+    const r = 16;
+    const hits = this.map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [LAYER.stations, LAYER.stationNames] });
+    let best: string | null = null, bestD = Infinity;
+    for (const f of hits) {
+      const st = this.o.stations.find((s) => s.id === String(f.properties?.id));
+      if (!st) continue;
+      const q = this.map.project(st.at);
+      const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+      if (d < bestD) (best = st.id), (bestD = d);
+    }
+    return best;
+  }
+
+  // ── Caltrain's trains: DOM elements the island renders, placed here every frame ────────────────────────────────
+
+  setTrains(trains: MapVehicle[]): void {
+    this.animator.update(trains, performance.now());
+    this.kick();
+  }
+
+  private kick = () => {
+    if (!this.raf && !this.removed) this.raf = requestAnimationFrame(this.frame);
+  };
+
+  private frame = (now: number) => {
+    this.raf = 0;
+    const { trains, moving } = this.animator.frame(now);
+    const at = new Map(trains.map((t) => [String(t.position.train), t.at]));
+    const { clientWidth: w, clientHeight: h } = this.o.container;
+    for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
+      const p = at.get(el.dataset.train ?? "");
+      const q = p && this.systems.caltrain ? this.map.project(p) : null;
+      const shown = Boolean(q && q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40);
+      el.style.visibility = shown ? "" : "hidden";
+      if (q && shown) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+    }
+    if (moving || this.moving) this.kick();
+  };
+
+  destroy(): void {
+    this.removed = true;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.map.remove();
+  }
+}

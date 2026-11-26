@@ -1,0 +1,259 @@
+/* ── The sheet ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
+.section + .section, .picked + .section, .notice + .section { margin-top: var(--ct-space-5); }
+.sectionTitle { margin: 0; color: var(--ct-ink-3); }
+.subTitle { margin: var(--ct-space-2) 0 0; color: var(--ct-ink-3); }
+.empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+.late { color: var(--ct-late-ink); font-weight: 700; }
+.sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
+
+/* The picked train: a card at the top of the sheet. Its chip carries the one Signal ring (the train's own pulse). */
+.picked { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); }
+.pickedTitle { margin: 0; font-size: 17px; line-height: 22px; }
+.pickedWhere, .pickedNext { margin: 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
+.pickedKnown { color: var(--ct-ink-2); }
+.pickedActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.pickedClose {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control);
+  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.pickedClose:hover { background: var(--ct-surface); }
+.pickedClose:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+.systems { display: flex; flex-direction: column; gap: 2px; }
+
+/* Caltrain's trains now: each a button that picks it. */
+.trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.trainButton {
+  display: flex; align-items: flex-start; gap: var(--ct-space-3); width: 100%; min-height: var(--ct-target); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
+  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; text-align: left; cursor: pointer;
+}
+.trainButton:hover { background: var(--ct-surface-2); }
+.trainButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+/* Picked: a ring and a heavier line, with aria-pressed saying it; never signal red, which means Express. */
+.trainPicked { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); font-weight: 700; }
+.trainChip { flex: none; display: inline-flex; padding-top: 1px; }
+.trainWords { min-width: 0; }
+
+.keys { gap: var(--ct-space-4); }
+
+/* The 30 stations: each a link to its Area, with its mark, "Express" in words, and the systems it connects to. */
+.stations { margin: 0; padding: 0; list-style: none; columns: 2 170px; column-gap: var(--ct-space-4); }
+.stations li { break-inside: avoid; }
+.stationLink { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
+.stationText { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.stationName { font-size: 15px; line-height: 20px; }
+.stationExpress { font-weight: 700; }
+.stationLink:hover .stationName { text-decoration: underline; }
+.expressTag { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ct-signal-ink); }
+.stationSub { flex-basis: 100%; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+
+/* The Area: what a rider can change to here. */
+.connecting { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.connectingRow { display: flex; align-items: flex-start; gap: var(--ct-space-3); }
+.connectingRow > span:last-child { display: flex; flex-direction: column; }
+.connectingName { font-size: 15px; line-height: 20px; font-weight: 700; }
+.connectingNote { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.swatch { flex: none; width: 20px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--ct-ink); }
+.swatch_bart { background: var(--ct-system-bart); }
+.swatch_vta { background: var(--ct-system-vta); }
+.swatch_muni { background: var(--ct-system-muni); }
+.swatch_rail { background: var(--ct-system-rail); }
+.swatch_ferry { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-system-ferry) 0 5px, transparent 5px 8px); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.actionLink {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface);
+  color: var(--ct-ink); font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.actionLink:hover { background: var(--ct-surface-2); }
+.along { display: flex; justify-content: space-between; gap: var(--ct-space-2); }
+.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); font-size: 14px; font-weight: 700; text-decoration: none; }
+.along svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.rows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.notice { margin: var(--ct-space-2) 0 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
+
+/* ── The Station view: the platform plan where the map was ───────────────────────────────────────────────────────── */
+.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; }
+.plan .planSvg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; max-width: 720px; }
+.planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
+
+/* ── The shell: the map fills the screen; the frame's insets are the camera's padding ──────────────────────────────
+   Phone: the header (12 + 44), the system chips (8 + 44), and on the right the control column. The map fits the
+   framing inside the frame; JS reads the frame's box rather than repeating these numbers. */
+.shell {
+  --ct-sheet-peek: 92px;
+  --sheet-h: var(--ct-sheet-peek);
+  --pad-top: 124px;
+  --pad-right: 68px;
+  --pad-bottom: calc(var(--sheet-h) + 96px);
+  --pad-left: 16px;
+  /* Floating chrome, from the bottom: the shortcuts just above the sheet, the scale and attribution above them, a note above those. */
+  --dock-bottom: calc(var(--sheet-h) + 8px);
+  --row-bottom: calc(var(--dock-bottom) + 52px);
+  --note-bottom: calc(var(--row-bottom) + 30px);
+  --column-top: 116px;
+  --dock-left: 12px;
+  --dock-right: 12px;
+  /* Above anything positioned later in the page, which would otherwise paint over the map and take its clicks (#83). */
+  position: fixed; inset: 0; z-index: 1; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
+}
+.shell[data-sheet="half"] { --sheet-h: 50dvh; }
+/* The camera keeps the peek's framing while the half sheet is up. */
+.shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
+.sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+
+.frame { position: absolute; top: var(--pad-top); right: var(--pad-right); bottom: var(--pad-bottom); left: var(--pad-left); pointer-events: none; }
+/* MapLibre's stylesheet arrives later and makes its container `position: relative`; the shell's rule outranks it. */
+.shell .map { position: absolute; inset: 0; opacity: 0; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
+.ready .map { opacity: 1; }
+.stationMode .map, .failed .map { visibility: hidden; }
+/* The canvas takes focus: MapLibre's keys move, zoom and turn it. */
+.map :global(canvas):focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+/* The first paint: the same framing as the camera, turned on an upright phone (camera.ts startBearing), north-up elsewhere. */
+.preview { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
+.previewLandscape { display: none; }
+@media (min-width: 900px), (orientation: landscape) { .previewPortrait { display: none; } .previewLandscape { display: block; } }
+.previewHidden { opacity: 0; }
+.previewLine, .previewCasing, .previewCaltrain { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.previewLine { stroke: var(--ct-ink-3); stroke-width: 2.5; }
+.preview_bart { stroke: var(--ct-system-bart); }
+.preview_vta { stroke: var(--ct-system-vta); }
+.preview_muni { stroke: var(--ct-system-muni); }
+.preview_ferry { stroke: var(--ct-system-ferry); stroke-dasharray: 4 4; }
+.preview_rail { stroke: var(--ct-system-rail); }
+.previewCasing { stroke: var(--ct-surface); stroke-width: 7; }
+.previewCaltrain { stroke: var(--ct-ink); stroke-width: 4; }
+.previewRing, .previewHole, .previewTrain, .previewTrainRing { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.previewRing { stroke: var(--ct-ink); }
+.previewHole { stroke: var(--ct-surface); }
+.previewStation .previewRing { stroke-width: 8; } .previewStation .previewHole { stroke-width: 4.4; }
+.previewExpress .previewRing { stroke-width: 12; } .previewExpress .previewHole { stroke-width: 6.4; }
+.previewFocus .previewRing { stroke-width: 18; } .previewFocus .previewHole { stroke-width: 11; }
+.previewTrainRing { stroke: var(--ct-surface); stroke-width: 14; }
+.previewTrain { stroke-width: 10; }
+.preview_express { stroke: var(--ct-signal); }
+.preview_limited { stroke: var(--ct-limited-ink); }
+.preview_local { stroke: var(--ct-ink-2); }
+
+/* ── Caltrain's trains: one button each, placed by the controller every frame ─────────────────────────────────────
+   The dot's shape says how sure the map is of the place (the sheet's train key says it in words); its colour is the
+   service, which the chip beside it names. */
+.trainMarks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.train {
+  --dot: var(--ct-ink-2);
+  position: absolute; top: 0; left: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; will-change: transform;
+}
+.train[data-service="express"] { --dot: var(--ct-signal); }
+.train[data-service="limited"] { --dot: var(--ct-limited-ink); }
+.trainDot { position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: var(--ct-radius-pill); background: var(--dot); box-shadow: 0 0 0 2px var(--ct-surface); }
+.trainDot::after { content: ""; position: absolute; border-radius: inherit; }
+.train[data-state="ageing"] .trainDot::after { inset: -7px; background: var(--dot); opacity: 0.22; }
+.train[data-state="estimated"] .trainDot { left: 8px; top: 8px; width: 8px; height: 8px; box-shadow: none; }
+.train[data-state="estimated"] .trainDot::after { inset: -6px; background: var(--dot); opacity: 0.28; }
+.train[data-state="timetable"] .trainDot { background: var(--ct-surface); box-shadow: inset 0 0 0 2.5px var(--dot), 0 0 0 1.5px var(--ct-surface); }
+.train[data-state="picked"] .trainDot::after { inset: -6px; border: 2px solid var(--ct-ink); }
+.trainLabel { position: absolute; left: 24px; top: 2px; display: inline-flex; white-space: nowrap; filter: drop-shadow(0 1px 1px rgba(21, 23, 28, 0.14)); }
+/* Northbound chips sit left of their dot, southbound right, so two trains passing don't share a spot. */
+.train[data-direction="nb"] .trainLabel { left: auto; right: 24px; }
+.train[data-mode="dot"] .trainLabel { display: none; }
+.train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-pill); }
+
+/* ── Chrome over the map ─────────────────────────────────────────────────────────────────────────────────────────── */
+.topbar { position: absolute; top: 12px; left: 12px; right: calc(12px + var(--ct-target) + 8px); z-index: 3; display: flex; align-items: center; gap: var(--ct-space-2); }
+.back {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
+}
+.back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.title {
+  flex: none; display: flex; flex-direction: column; justify-content: center; min-height: var(--ct-target); padding: 2px 12px;
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
+}
+.titleText { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
+.age { font-size: 12px; line-height: 16px; white-space: nowrap; }
+.failNote {
+  position: absolute; z-index: 3; top: 64px; left: 12px; right: 12px; margin: 0; padding: var(--ct-space-2) var(--ct-space-3);
+  border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
+}
+
+/* The phone's systems over the map: chips in a row that scrolls sideways. */
+.chipRow { position: absolute; z-index: 3; top: 64px; left: 0; right: 0; display: flex; gap: var(--ct-space-2); padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.chipRow::-webkit-scrollbar { display: none; }
+.chipRow > * { flex: none; }
+/* The same chips in the Area sheet, for wide screens, where there is no row over the map. */
+.areaSwitches { display: none; }
+.chipWrap { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+
+/* The control column: compass, locate, zoom in and out. */
+.column { position: absolute; z-index: 3; top: var(--column-top); right: 12px; display: flex; flex-direction: column; align-items: center; gap: var(--ct-space-2); }
+.shell .compass { position: relative; margin: 2px 0; }
+.zoomNav { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.control {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target); padding: 0; border: 0;
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink); cursor: pointer;
+}
+.control:hover { background: var(--ct-surface-2); }
+.control:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.control:disabled { cursor: progress; opacity: 0.7; }
+.control svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.control svg .fill { fill: currentColor; stroke: none; }
+
+.floating { position: absolute; z-index: 3; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The ScaleBar loads after hydration, so its own stylesheet arrives after this one; the extra class keeps it floating. */
+.shell .scale { position: absolute; }
+.shortcuts {
+  left: calc(var(--dock-left) + (100% - var(--dock-left) - var(--dock-right)) / 2); width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
+  translate: -50% 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+}
+/* Once the rider moves the map no shortcut is selected: the kit's raised thumb has nothing to sit under. */
+.noneSelected :global([class*="_thumb_"]) { opacity: 0; }
+.scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
+.attribution { right: 8px; bottom: var(--row-bottom); margin: 0; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
+.attribution a { color: inherit; }
+.note {
+  left: 12px; right: 68px; bottom: var(--note-bottom); margin: 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control);
+  background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
+}
+
+/* The Station view's plan: where the map was, between the header and the shortcuts. */
+.planBox { top: 76px; left: 16px; right: 16px; bottom: calc(var(--dock-bottom) + 52px); }
+
+@media (min-width: 900px) {
+  /* The sheet beside the map (400px); the column just left of it; the shortcuts bottom centre of the map area. */
+  .shell {
+    --pad-top: 92px; --pad-right: calc(400px + 24px + 60px); --pad-bottom: 108px; --pad-left: 24px; --sheet-h: 0px;
+    --dock-bottom: 16px; --row-bottom: 68px; --note-bottom: 100px; --column-top: 16px; --dock-left: 24px; --dock-right: calc(400px + 24px);
+  }
+  .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
+  .chipRow { display: none; }
+  .areaSwitches { display: flex; }
+  /* The header pill: back and the page's name in one floating surface. */
+  .topbar {
+    right: auto; left: 24px; top: 16px; max-width: calc(100vw - 400px - 120px); padding: 6px;
+    border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
+  }
+  .back { background: var(--ct-surface-2); box-shadow: none; }
+  .title { min-height: 0; padding: 0 var(--ct-space-2); background: none; box-shadow: none; border-radius: 0; }
+  .titleText { font-size: inherit; line-height: inherit; }
+  .failNote { top: 84px; left: 24px; right: auto; max-width: 420px; }
+  .column { right: calc(400px + 16px); }
+  .scale { left: 24px; }
+  .attribution { right: calc(400px + 16px); }
+  .note { right: auto; left: 24px; max-width: 420px; }
+  .planBox { top: var(--pad-top); right: calc(400px + 24px); bottom: 76px; left: 24px; }
+}
+@media (min-width: 1200px) {
+  /* Wide enough for the scale and attribution beside the shortcuts. */
+  .shell { --pad-bottom: 76px; --row-bottom: 12px; --note-bottom: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map, .preview, .floating, .sheet { transition: none; }
+}

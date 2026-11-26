@@ -1,0 +1,26 @@
+<!-- @dsCard group="Map" height=300 -->
+<div id="root" style="padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { ConnectionMark } = window.Caltrain;
+  const row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 28px", minHeight: 52 };
+  const st = { display: "inline-flex", alignItems: "center", gap: 10, font: "700 15px/18px var(--ct-font-sans)", color: "var(--ct-ink)" };
+  const sub = { display: "block", font: "600 12px/16px var(--ct-font-sans)", color: "var(--ct-ink-3)" };
+  const one = (systems, name, under, express) => h("span", { style: st }, h(ConnectionMark, { systems, express, size: 32 }), h("span", null, name, under ? h("span", { style: sub }, under) : null));
+  const demo = () => h(React.Fragment, null,
+    h("div", { style: row },
+      one([], "Hayward Park", ""),
+      one([], "Palo Alto", "Express stop", true),
+      one(["bart"], "Millbrae", "BART", true)),
+    h("div", { style: row },
+      one(["muni", "ferry"], "San Francisco", "Muni Metro · Ferries", true),
+      one(["vta", "rail"], "San Jose Diridon", "VTA light rail · Regional rail", true),
+      one(["bart", "vta", "muni"], "Three systems", "[ILLUSTRATIVE]")),
+    h("div", { style: row },
+      h(ConnectionMark, { systems: ["bart"], size: 20, label: "Connects to BART" }),
+      h(ConnectionMark, { systems: ["bart"], size: 28, label: "Connects to BART" }),
+      h(ConnectionMark, { systems: ["bart"], size: 40, label: "Connects to BART" }),
+      h("span", { style: sub }, "20, 28, 40 px")));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

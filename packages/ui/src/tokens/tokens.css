@@ -25,6 +25,11 @@
   --ct-link: #1d4ed8;
   --ct-water: #d9e3e9;
   --ct-map-road: #e4e2dc;
+  --ct-system-bart: #1e6fd9;
+  --ct-system-vta: #6d4bc3;
+  --ct-system-muni: #a8650a;
+  --ct-system-ferry: #124e78;
+  --ct-system-rail: #2f7a52;
   --ct-past: #efede8;
 }
 
@@ -52,6 +57,11 @@
   --ct-link: #8ab4ff;
   --ct-water: #1b2430;
   --ct-map-road: #2a2f38;
+  --ct-system-bart: #6fa8ff;
+  --ct-system-vta: #a68bf0;
+  --ct-system-muni: #e0a040;
+  --ct-system-ferry: #8fc1e3;
+  --ct-system-rail: #7fc79a;
   --ct-past: #232830;
 }
 
@@ -80,6 +90,11 @@
     --ct-link: #8ab4ff;
     --ct-water: #1b2430;
     --ct-map-road: #2a2f38;
+    --ct-system-bart: #6fa8ff;
+    --ct-system-vta: #a68bf0;
+    --ct-system-muni: #e0a040;
+    --ct-system-ferry: #8fc1e3;
+    --ct-system-rail: #7fc79a;
     --ct-past: #232830;
   }
 }

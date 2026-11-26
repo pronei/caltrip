@@ -1,0 +1,15 @@
+/* Colour: Caltrain is ink; other systems take their system-* token. Every state is also its own shape. */
+.root { --ct-tmk: var(--ct-ink); display: inline-flex; flex: none; vertical-align: middle; }
+.root svg { display: block; overflow: visible; }
+.bart { --ct-tmk: var(--ct-system-bart); }
+.vta { --ct-tmk: var(--ct-system-vta); }
+.muni { --ct-tmk: var(--ct-system-muni); }
+.ferry { --ct-tmk: var(--ct-system-ferry); }
+.rail { --ct-tmk: var(--ct-system-rail); }
+.dot { fill: var(--ct-tmk); stroke: var(--ct-surface); stroke-width: 2; }
+.soft { fill: var(--ct-tmk); }
+.halo { fill: var(--ct-tmk); fill-opacity: 0.2; }
+.haloSoft { fill: var(--ct-tmk); fill-opacity: 0.24; }
+.hollow { fill: var(--ct-surface); stroke: var(--ct-tmk); stroke-width: 2.4; }
+.ring { fill: none; stroke: var(--ct-tmk); stroke-width: 2; }
+.tail { stroke: var(--ct-tmk); stroke-opacity: 0.45; stroke-width: 5; stroke-linecap: round; }
