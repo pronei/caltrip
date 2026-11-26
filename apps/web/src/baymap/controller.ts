@@ -3,6 +3,7 @@
 // trains placed every frame. The only file that imports maplibre-gl; the island loads it with import(), after
 // hydration, with PMTiles, MapLibre's worker and its CSS.
 import type { GeoJSONSource, Map as MapLibreMap, MapLibreEvent } from "maplibre-gl";
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
 import { brake, brakeZoom, connectionMarkSvg, curveFn, type SystemKey } from "@caltrip/ui";
 import type { Corridor } from "../map/corridor";
@@ -15,6 +16,7 @@ import { lineFeatures, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
 import { buildStyle, LAYER, palette, type Theme } from "./style";
 import { solo, type SystemsOn } from "./systems";
+import { addTrainLayers, measureLines, type DrawnVehicle, type TrainLayers } from "./trainLayers";
 
 export interface BayMapOptions {
   container: HTMLElement;
@@ -46,6 +48,10 @@ export interface BayMapOptions {
   onPickStation(id: string): void;
   /** The basemap failed after the map was up: the lines, stations and trains still show. */
   onError(e: Error): void;
+  /** The page's clock (ms), the service's: every system's trains are placed by it. Default the device's. */
+  clock?(): number;
+  /** A train of any system tapped on the map (Caltrain's chips are the island's own buttons). */
+  onPickVehicle?(id: string): void;
 }
 
 export interface BayMapController {
@@ -63,8 +69,12 @@ export interface BayMapController {
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
   setSystems(on: SystemsOn): void;
-  /** Caltrain's trains: each glides to its new place; the island draws them (and marks the picked one). */
+  /** Caltrain's trains: each glides to its new place; the island draws them (and marks the picked one). The fallback when the service has no network view. */
   setTrains(trains: MapVehicle[]): void;
+  /** Every system's trains from the network view, moving between reports; Caltrain's chips ride their dots. */
+  setVehicles(vehicles: NetworkVehicle[], picked: string | null): void;
+  /** Where each train was drawn on the last frame (the e2e tests read this). */
+  vehiclePositions(): DrawnVehicle[];
   /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
   setCorridors(station: string | null): void;
   destroy(): void;
@@ -136,6 +146,10 @@ class Controller implements BayMapController {
   private removed = false;
   private up = false;
   private corridorsFor: string | null = null;
+  private trainLayers: TrainLayers | null = null;
+  /** The network view's trains are drawn: Caltrain's chips follow the layers, not the animator. */
+  private fromNetwork = false;
+  private pendingVehicles: { vehicles: NetworkVehicle[]; picked: string | null } | null = null;
 
   constructor(
     ml: typeof import("maplibre-gl"),
@@ -194,6 +208,15 @@ class Controller implements BayMapController {
         try {
           await this.addIcons(this.theme);
           this.pushAll();
+          this.trainLayers = addTrainLayers(this.map, {
+            lines: measureLines(o.network.lines),
+            theme: this.theme,
+            reduced: this.reduced,
+            clock: o.clock ?? (() => Date.now()),
+            onPick: (id) => o.onPickVehicle?.(id),
+            onFrame: this.kick,
+          });
+          if (this.pendingVehicles) this.setVehicles(this.pendingVehicles.vehicles, this.pendingVehicles.picked);
           this.map.once("idle", () => {
             clearTimeout(timer);
             this.up = true;
@@ -225,6 +248,8 @@ class Controller implements BayMapController {
     });
     this.map.on("moveend", this.onMoveEnd);
     this.map.on("click", (e) => {
+      // A train's dot over a station's mark: the train (trainLayers picks it).
+      if (this.trainLayers?.hit(e.point)) return;
       const id = this.stationNear(e.point);
       if (id) this.o.onPickStation(id);
     });
@@ -308,6 +333,7 @@ class Controller implements BayMapController {
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
     this.animator.setDuration(reduced ? 0 : GLIDE_MS);
+    this.trainLayers?.setReducedMotion(reduced);
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -343,6 +369,7 @@ class Controller implements BayMapController {
     this.pushNetwork();
     this.pushStations();
     this.source("caltrain")?.setData({ type: "FeatureCollection", features: on.caltrain ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } }] : [] });
+    if (this.pendingVehicles) this.trainLayers?.set(this.pendingVehicles.vehicles, on, this.pendingVehicles.picked);
     this.kick();
   }
 
@@ -393,6 +420,7 @@ class Controller implements BayMapController {
     this.addIcons(t)
       .then(() => {
         if (this.removed || this.theme !== t) return;
+        this.trainLayers?.setTheme(t);
         const next = buildStyle({ theme: t, tiles: `pmtiles://${this.o.tiles}`, glyphs: this.o.glyphs });
         for (const layer of next.layers) {
           if (!this.map.getLayer(layer.id)) continue;
@@ -422,8 +450,24 @@ class Controller implements BayMapController {
   // ── Caltrain's trains: DOM elements the island renders, placed here every frame ────────────────────────────────
 
   setTrains(trains: MapVehicle[]): void {
+    // Back to the vehicles stream (a service older than the network view): its chips glide on their own.
+    if (this.fromNetwork) {
+      this.fromNetwork = false;
+      this.pendingVehicles = null;
+      this.trainLayers?.set([], this.systems, null);
+    }
     this.animator.update(trains, performance.now());
     this.kick();
+  }
+
+  setVehicles(vehicles: NetworkVehicle[], picked: string | null): void {
+    this.pendingVehicles = { vehicles, picked };
+    this.fromNetwork = true;
+    this.trainLayers?.set(vehicles, this.systems, picked);
+  }
+
+  vehiclePositions(): DrawnVehicle[] {
+    return this.trainLayers?.positions() ?? [];
   }
 
   private kick = () => {
@@ -433,7 +477,10 @@ class Controller implements BayMapController {
   private frame = (now: number) => {
     this.raf = 0;
     const { trains, moving } = this.animator.frame(now);
-    const at = new Map(trains.map((t) => [String(t.position.train), t.at]));
+    // From the network view, a chip rides its dot (the layers' last frame); otherwise the animator's glide.
+    const at = this.fromNetwork
+      ? new Map(this.vehiclePositions().filter((d) => d.system === "caltrain").map((d) => [d.id, d.at]))
+      : new Map(trains.map((t) => [String(t.position.train), t.at]));
     const { clientWidth: w, clientHeight: h } = this.o.container;
     for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
       const p = at.get(el.dataset.train ?? "");
@@ -448,6 +495,7 @@ class Controller implements BayMapController {
   destroy(): void {
     this.removed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
+    this.trainLayers?.remove();
     this.map.remove();
   }
 }
