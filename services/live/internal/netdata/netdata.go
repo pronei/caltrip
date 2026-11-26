@@ -69,6 +69,7 @@ type Network struct {
 // bartStops is BART's platform stop_id → stop_code from BART's own GTFS: the
 // code is the id 511's regional feed (and so the network file) uses for the
 // same platform. BART's own GTFS-RT feed names platforms by stop_id ("W40-3").
+// #189 moves these into network.json's stopIds; then this table goes.
 //
 //go:embed bart-stops.csv
 var bartStops string
