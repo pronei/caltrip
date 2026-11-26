@@ -1,7 +1,8 @@
 // The Station view, whole: the schematic (kit PlatformPlan, no basemap) and its sheet, with its own live
-// subscription, clock and board, so the island only mounts it. M5 rebuilds what is inside without touching the island.
-import type { StationView as LiveStationView } from "@caltrip/data/live/browser";
-import { DepartureRow, PlatformPlan, Provenance, Sheet, type PlatformPlanProps, type SheetProps } from "@caltrip/ui";
+// subscriptions, clock and board, so the island only mounts it. A train is drawn only while it is arriving, at the
+// platform or departing by 511's times or position (./platform.ts); the timetable alone outlines the next train.
+import type { LiveDeparture, NetworkView, StationView as LiveStationView } from "@caltrip/data/live/browser";
+import { DepartureRow, PlatformPlan, Provenance, Sheet, type PlatformPlanProps, type PlatformPlanTrain, type SheetProps } from "@caltrip/ui";
 import { useMemo, useState } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -13,39 +14,66 @@ import { useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import { shortcutPath } from "./camera";
 import { untilTimetable } from "./sheets";
+import { bannerText, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
 import { useTimetable } from "./timetable";
 import s from "./BayMap.module.css";
 
-export type StationPlan = PlatformPlanProps & { illustrative: boolean };
+export type StationPlan = Omit<PlatformPlanProps, "trains" | "banners"> & { illustrative: boolean };
 
-/** The platform plan for a station at a moment: trains standing at it, arriving, or just gone, on their tracks. */
-export function stationPlan(corridor: Corridor, stationId: string, vehicles: MapVehicle[], board: MapDeparture[] | null): StationPlan {
+/** The platform plan's layout for a station: Diridon's illustrative plan in the scenario, else a track per direction. */
+export function stationPlan(corridor: Corridor, stationId: string): StationPlan {
   const name = corridor.station(stationId)?.name ?? stationId;
   // Diridon's surveyed-looking plan is the scenario's (illustrative); without it every station is schematic.
   const plan = SCENARIO ? PLANS[stationId] : undefined;
-  const { arrivals, ...layout } = plan ?? BY_DIRECTION;
-  const trains = vehicles.flatMap((p) => {
-    const at = p.between[0] === p.between[1];
-    const status = at && p.between[0] === stationId ? (p.boarding ? "boarding" : "arriving")
-      : !at && p.between[1] === stationId && p.fraction >= 0.6 ? "arriving"
-      : !at && p.between[0] === stationId && p.fraction <= 0.2 ? "departed"
-      : null;
-    if (!status) return [];
-    // A plan's tracks come from the real-time layer (or the plan's illustrative arrivals); elsewhere, the direction's.
-    const track = plan ? Number(board?.find((d) => d.train === p.train)?.track ?? arrivals?.[p.train]) : p.direction === "nb" ? 1 : 2;
-    if (!track) return [];
-    return [{ number: p.train, service: chipService(p.service), track, status, direction: p.direction } as const];
-  });
-  return { station: name, ...layout, trains, illustrative: Boolean(plan) };
+  const { arrivals: _arrivals, ...layout } = plan ?? BY_DIRECTION;
+  return { station: name, ...layout, ends: { south: "San Jose", north: "San Francisco" }, illustrative: Boolean(plan) };
 }
 
-function StationSheet({ stationId, board, notices, from, clock }: { stationId: string; board: MapDeparture[] | null; notices: string[]; from: string; clock: number }) {
+/** The track a train is drawn on: the board's (or the plan's illustrative) track on a plan with numbered tracks, else its direction's. */
+function trackFor(stationId: string, train: string, direction: "nb" | "sb", board: MapDeparture[] | null): number | null {
+  const plan = SCENARIO ? PLANS[stationId] : undefined;
+  if (!plan) return BY_DIRECTION_TRACK[direction];
+  const t = Number(board?.find((d) => String(d.train) === train)?.track ?? plan.arrivals?.[Number(train)]);
+  return t || null;
+}
+const BY_DIRECTION_TRACK = { nb: 1, sb: 2 } as const;
+
+/** What a banner calls a track: its platform's label ("southbound platform") where the plan has one, else "track 2". */
+function platformName(layout: StationPlan, track: number): string {
+  const label = layout.platforms.find((p) => p.after === track)?.label ?? layout.platforms.find((p) => p.after === track - 1)?.label;
+  return label ? label.toLowerCase() : layout.trackLabels?.[track] ? `${layout.trackLabels[track].toLowerCase()} track` : `track ${track}`;
+}
+
+/** The timetable's departures as the plan's next-train candidates: scheduled, never drawn as a train. */
+function scheduledDepartures(board: MapDeparture[] | null, clock: number): LiveDeparture[] {
+  return (board ?? []).map((d) => ({ ...d, destination: d.destination, scheduledAt: new Date(clock + minutesUntil({ ...d, delayMinutes: undefined }, new Date(clock)) * 60_000).toISOString(), expectedAt: undefined, provenance: "schedule" as const }));
+}
+
+/** A drawn train's row: the board's row for it where there is one, else one made from 511's departure. */
+function rowFor(t: PlatformTrain, board: MapDeparture[] | null, departures: LiveDeparture[], corridor: Corridor): MapDeparture | null {
+  const fromBoard = board?.find((d) => String(d.train) === t.train);
+  if (fromBoard) return fromBoard;
+  const d = departures.find((x) => String(x.train) === t.train);
+  if (!d) return null;
+  return { ...d, destination: d.destination ? (corridor.station(d.destination)?.name ?? d.destination) : "" };
+}
+
+function StationSheet({ stationId, board, here, notices, from, clock, stale }: {
+  stationId: string;
+  board: MapDeparture[] | null;
+  /** The trains on the plan, each with its row and its state's words. */
+  here: { row: MapDeparture; words: string }[];
+  notices: string[];
+  from: string;
+  clock: number;
+  stale: boolean;
+}) {
   const rows = board ?? [];
-  const boarding = rows.filter((r) => r.status === "boarding");
-  const next = rows.filter((r) => r.status !== "boarding").slice(0, 6);
+  const drawn = new Set(here.map((h) => String(h.row.train)));
+  const next = rows.filter((r) => !drawn.has(String(r.train)) && r.status !== "boarding").slice(0, 6);
   const illustrative = rows.some((r) => r.provenance === "illustrative");
-  const row = (d: MapDeparture) => (
-    <li key={d.train}>
+  const row = (d: MapDeparture, words?: string) => (
+    <li key={d.train} data-row={d.train}>
       <DepartureRow
         train={d.train}
         service={chipService(d.service)}
@@ -53,26 +81,28 @@ function StationSheet({ stationId, board, notices, from, clock }: { stationId: s
         delayMinutes={d.delayMinutes}
         track={d.track}
         trackChangedFrom={d.trackChangedFrom}
-        boarding={d.status === "boarding"}
-        departed={d.status === "departed"}
+        departed={!words && d.status === "departed"}
         destination={d.destination}
-        minutesUntil={minutesUntil(d, new Date(clock))}
+        // A train on the plan says its state in words in place of the minutes.
+        minutesUntil={words ? undefined : minutesUntil(d, new Date(clock))}
       />
+      {words ? <p className={cx(s.rowState, "ct-text-small")}>{words}{SCENARIO ? null : " · live from 511"}</p> : null}
     </li>
   );
   return (
     <>
-      <section className={s.section} aria-labelledby="station-boarding">
-        <h3 id="station-boarding" className={cx(s.sectionTitle, "ct-text-label")}>Boarding now</h3>
-        {boarding.length ? <ul className={s.rows}>{boarding.map(row)}</ul> : <p className={s.empty}>{board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
+      <section className={s.section} aria-labelledby="station-here">
+        <h3 id="station-here" className={cx(s.sectionTitle, "ct-text-label")}>At the platforms</h3>
+        {here.length ? <ul className={s.rows}>{here.map((h) => row(h.row, h.words))}</ul>
+          : <p className={s.empty}>{stale ? "Live times are out of date, so no train is shown at the platforms." : board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
       </section>
       <section className={s.section} aria-labelledby="station-next">
         <h3 id="station-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
-        {next.length ? <ul className={s.rows}>{next.map(row)}</ul> : board ? <p className={s.empty}>No more departures in the next hour.</p> : null}
+        {next.length ? <ul className={s.rows}>{next.map((d) => row(d))}</ul> : board ? <p className={s.empty}>No more departures in the next hour.</p> : null}
         <Provenance
           source={illustrative || (SCENARIO && notices.length) ? "illustrative" : "schedule"}
           detail={SCENARIO && (illustrative || notices.length) ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values."
-            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are from ${from}` : "", illustrative ? "" : "the station page has live delays where 511 gives them"].filter(Boolean).join("; ")}.`}
+            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are from ${from}` : "", illustrative ? "" : "a train is shown at the platforms only from 511's live times"].filter(Boolean).join("; ")}.`}
         />
       </section>
       {/* Under the board, not over it: 511's notices arrive after the timetable, and here they move only the links below. */}
@@ -94,7 +124,7 @@ export function StationView(p: {
   /** The scenario's notices for this station (illustrative); outside it, 511's from the station's own stream. */
   notices: string[];
   timetableUrl: string;
-  /** Caltrain's trains as the map has them, for the plan. */
+  /** Caltrain's trains as the map has them. Only the scenario reads them (its illustrative trains standing here). */
   trains: MapVehicle[];
   sheet: Pick<SheetProps, "height" | "onHeightChange" | "className">;
   planClassName?: string;
@@ -102,7 +132,10 @@ export function StationView(p: {
 }) {
   const { station, corridor, first } = p;
   const live = useLive<LiveStationView>(SCENARIO ? null : station.id);
-  const wall = useNow(live);
+  // 511's position, for "stopped here" (the network view's `standing`). Without it the times alone decide.
+  const net = useLive<NetworkView>(SCENARIO ? null : "network");
+  // The passing states change on the second, so this view's clock ticks every second.
+  const wall = useNow(live, 1000);
   const [opened] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
   const timetable = useTimetable(p.timetableUrl);
   // The scenario's clock runs from its 5:57 PM, from when the page opened; otherwise the rider's (or a replay's).
@@ -114,13 +147,54 @@ export function StationView(p: {
   );
   const notices = SCENARIO ? p.notices : live?.view ? stationNotices(live.view.alerts, station.id).map((a) => a.title) : [];
   const from = live?.cached ? "this device's last copy from 511, not current" : live?.source === "replay" ? "a replayed 511 recording" : "511";
-  const { illustrative, ...plan } = stationPlan(corridor, station.id, p.trains, board);
+  const { illustrative, ...layout } = stationPlan(corridor, station.id);
+
+  const departures = live?.view?.departures ?? [];
+  // A stale view can't claim a train is there; nor can a stale position.
+  const stale = !SCENARIO && live !== null && live.stale;
+  const standing = new Set(net?.view && !net.stale ? net.view.vehicles.filter((v) => v.system === "caltrain" && v.standing === station.id).map((v) => v.id) : []);
+  const drawn: PlatformTrain[] = clock === null ? []
+    : SCENARIO
+      // The scenario's illustrative trains standing here, as the fixture has them.
+      ? p.trains.filter((v) => v.between[0] === station.id && v.between[1] === station.id).map((v) => ({ train: String(v.train), service: v.service, direction: v.direction, kind: "at-platform" as const, arrivesAt: clock, departsAt: clock, byPosition: true }))
+      : platformTrains(departures, clock, standing, stale);
+  const placed = drawn.flatMap((t) => {
+    const track = trackFor(station.id, t.train, t.direction, board);
+    return track ? [{ t, track }] : [];
+  });
+  const nextStop = (t: PlatformTrain) => {
+    const train = timetable?.schedule.train(Number(t.train));
+    const i = train?.stops.findIndex((x) => x.stationId === station.id) ?? -1;
+    const id = i >= 0 ? train?.stops[i + 1]?.stationId : undefined;
+    return id ? corridor.station(id)?.name : undefined;
+  };
+  const candidates = departures.length && !stale ? departures : clock === null ? [] : scheduledDepartures(board, clock);
+  const next = clock === null ? [] : nextTrains(candidates, clock, drawn).flatMap((n) => {
+    const track = trackFor(station.id, n.train, n.direction, board);
+    return track ? [{ n, track }] : [];
+  });
+  const trains: PlatformPlanTrain[] = [
+    ...placed.map(({ t, track }) => ({ number: t.train, service: chipService(t.service), track, direction: t.direction, status: t.kind })),
+    ...next.map(({ n, track }) => ({ number: n.train, service: chipService(n.service), track, direction: n.direction, status: "next" as const, note: `in ${n.inMinutes} min${n.live ? "" : ", scheduled"}` })),
+  ];
+  const banners = placed.map(({ t, track }) => ({ state: t.kind, text: bannerText(t, { platform: platformName({ ...layout, illustrative }, track), nextStop: nextStop(t), now: clock ?? undefined }) }));
+  const here = placed.flatMap(({ t }) => {
+    const row = rowFor(t, board, departures, corridor);
+    return row ? [{ row, words: rowStatus(t.train, drawn) ?? "" }] : [];
+  });
+
   return (
     <>
       <div className={cx(s.plan, p.planClassName)}>
-        <PlatformPlan {...plan} className={s.planSvg} />
+        <PlatformPlan {...layout} trains={trains} banners={banners} className={s.planBody} />
         <div className={s.planCaption}>
-          <Provenance source={illustrative ? "illustrative" : "schedule"} detail={illustrative ? "The track layout, closures and tracks are fixture values, drawn schematically." : "Schematic: one track and platform per direction, as the timetable lists them."} />
+          {stale ? <p className={cx(s.planStale, "ct-text-small")}>Live times are out of date, so no train is drawn.</p> : null}
+          <Provenance
+            source={illustrative || SCENARIO ? "illustrative" : drawn.length ? "live" : "schedule"}
+            detail={illustrative ? "The track layout, closures and tracks are fixture values, drawn schematically."
+              : SCENARIO ? "Schematic: one track and platform per direction. The trains are the fixture's."
+              : "Schematic: one track and platform per direction. A train is drawn only from 511's live times or position; a dashed outline is the next train."}
+          />
         </div>
       </div>
       <Sheet
@@ -134,7 +208,7 @@ export function StationView(p: {
         position="absolute"
         className={p.sheet.className}
       >
-        <StationSheet stationId={station.id} board={board} notices={notices} from={from} clock={clock ?? Date.now()} />
+        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} />
         {p.foot ? <p className={cx(s.sheetFoot, "ct-text-small")}>{p.foot}</p> : null}
       </Sheet>
     </>

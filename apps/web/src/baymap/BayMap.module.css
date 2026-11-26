@@ -78,9 +78,13 @@
 .notice { margin: var(--ct-space-2) 0 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
 
 /* ── The Station view: the platform plan where the map was ───────────────────────────────────────────────────────── */
-.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; }
-.plan .planSvg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; max-width: 720px; }
+/* The plan is drawn at its own size (it doesn't scale), so a tall one (Diridon's nine tracks) scrolls in its box. */
+.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; overflow-y: auto; overscroll-behavior: contain; }
+.plan .planBody { flex: none; width: 100%; max-width: 720px; --ct-plan-ground: var(--ct-canvas); }
 .planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
+.planStale { margin: 0 0 var(--ct-space-1); color: var(--ct-ink-2); }
+/* A drawn train's row in the sheet says its state in words, where the minutes would be. */
+.rowState { margin: 0 0 var(--ct-space-1); padding-left: 56px; color: var(--ct-ink); font-weight: 700; }
 
 /* ── The shell: the map fills the screen; the frame's insets are the camera's padding ──────────────────────────────
    Phone: the header (12 + 44), the system chips (8 + 44), and on the right the control column. The map fits the
