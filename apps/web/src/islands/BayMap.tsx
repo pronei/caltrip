@@ -165,6 +165,11 @@ export default function BayMap(p: BayMapProps) {
   systemsRef.current = systems;
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
+  /** The framing the map should open at when nothing is snapped: Line from #line or a Line tap before the map was up. */
+  const lineRef = useRef(false);
+  /** A map is being made: leaving for Station and coming back mustn't make a second one in the same container. */
+  const loadingRef = useRef(false);
+  const unmountedRef = useRef(false);
 
   const measure = useCallback((): Viewport | null => {
     const m = shellEl.current?.getBoundingClientRect(), f = frameEl.current?.getBoundingClientRect();
@@ -183,7 +188,7 @@ export default function BayMap(p: BayMapProps) {
   useEffect(() => {
     setSystems(load(storage()));
     setPick(readPick(location.search));
-    if (location.hash === "#line" && p.shortcut === "bay") setStartLine(true);
+    if (location.hash === "#line" && p.shortcut === "bay") (lineRef.current = true), setStartLine(true);
     const mq = matchMedia(`(min-width: ${WIDE}px)`);
     const onWide = () => setWide(mq.matches);
     onWide();
@@ -236,13 +241,16 @@ export default function BayMap(p: BayMapProps) {
 
   // MapLibre, while the map is wanted (landing on Station, it waits until the rider leaves it).
   useEffect(() => {
-    if (mode !== "map" || controller.current || mapFailed || !mapEl.current || !trainsEl.current) return;
+    if (mode !== "map" || controller.current || loadingRef.current || mapFailed || !mapEl.current || !trainsEl.current) return;
     const v = measure();
     if (!v) return;
     setViewport(v);
-    let cancelled = false;
+    loadingRef.current = true;
+    // Read here, not from state: this runs in the same commit as the effect that reads #line.
+    if (location.hash === "#line" && !snappedRef.current) lineRef.current = true;
     const station = snappedRef.current ? corridor.station(snappedRef.current) : undefined;
-    const start = station ? areaFraming(station, v, 0) : framing(startLine ? "line" : "bay", stations, v);
+    const start = station ? areaFraming(station, v, 0) : framing(lineRef.current ? "line" : "bay", stations, v);
+    const startedAt = station ? "area" : lineRef.current ? "line" : "bay";
     const [container, trains] = [mapEl.current, trainsEl.current];
     import("../baymap/chrome").then(setChrome, () => {});
     Promise.all([
@@ -278,26 +286,36 @@ export default function BayMap(p: BayMapProps) {
         }),
       )
       .then((c) => {
-        if (cancelled) return c.destroy();
+        loadingRef.current = false;
+        if (unmountedRef.current) return c.destroy();
         controller.current = c;
         if (import.meta.env.PUBLIC_E2E) (window as unknown as { __caltripMap?: unknown }).__caltripMap = c.map;
+        // What changed while it loaded: the theme, motion, a shortcut or station tapped in the sheet.
+        c.setTheme(currentTheme());
+        c.setReducedMotion(reducedMotion());
+        const want = snappedRef.current;
+        const now = measure() ?? v;
+        const wanted = want ? "area" : lineRef.current ? "line" : "bay";
+        if (want && want !== station?.id) c.showStation(want);
+        else if (!want && wanted !== startedAt) c.go(framing(wanted as "line" | "bay", stations, now), { instant: true });
         c.setTrains(positionsRef.current);
         c.setCorridors(snappedRef.current);
         c.setSystems(systemsRef.current);
         setMapReady(true);
       })
       .catch((err) => {
+        loadingRef.current = false;
         console.warn("The live map could not start:", err);
-        if (!cancelled) setMapFailed(true);
+        if (!unmountedRef.current) setMapFailed(true);
       });
-    return () => {
-      cancelled = true;
-    };
     // The map is made once; later changes reach it through the controller.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, mapFailed]);
 
-  useEffect(() => () => controller.current?.destroy(), []);
+  useEffect(() => () => {
+    unmountedRef.current = true;
+    controller.current?.destroy();
+  }, []);
 
   // Theme, motion and size follow the system and the window.
   useEffect(() => {
@@ -371,6 +389,7 @@ export default function BayMap(p: BayMapProps) {
     address(shortcutPath(to));
     document.title = mapTitle(to);
     const v = measure();
+    lineRef.current = to === "line";
     if (c && v) c.go(framing(to, stations, v));
     else setStartLine(to === "line");
   }, [address, corridor, home, measure, onSnap, stations]);
@@ -453,7 +472,7 @@ export default function BayMap(p: BayMapProps) {
       </div>
       <div ref={mapEl} className={s.map} />
       <div ref={trainsEl} className={s.trainMarks} aria-hidden="true">
-        {mapReady && systems.caltrain
+        {mapReady && mode === "map" && systems.caltrain
           ? positions.map((v) => {
               const isPicked = v.train === pickedTrain;
               return (

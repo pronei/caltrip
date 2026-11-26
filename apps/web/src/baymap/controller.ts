@@ -130,6 +130,8 @@ class Controller implements BayMapController {
   private intent = false;
   private byUser = false;
   private moving = false;
+  /** Counts moves, so a snap judged at the end of one is dropped when another has already started. */
+  private moves = 0;
   private raf = 0;
   private removed = false;
   private up = false;
@@ -207,7 +209,10 @@ class Controller implements BayMapController {
 
     this.map.on("movestart", (e: MapLibreEvent<unknown>) => {
       this.moving = true;
+      this.moves++;
+      // The flag is taken here, not cleared at moveend: a zoom button pressed mid-move first ends the old move.
       if (e.originalEvent || this.intent) this.byUser = true;
+      this.intent = false;
       this.kick();
     });
     this.map.on("move", this.kick);
@@ -238,18 +243,23 @@ class Controller implements BayMapController {
 
   private onMoveEnd = () => {
     const byUser = this.byUser;
-    this.byUser = this.intent = this.moving = false;
+    this.byUser = this.moving = false;
     this.kick();
-    const cam = this.camera();
-    this.o.onCamera(cam, byUser);
+    this.o.onCamera(this.camera(), byUser);
     if (!byUser) return;
-    // A gesture that ends close in on a Caltrain station settles on it; one that leaves the snap's range releases it.
-    const target = snapTarget(cam, this.o.stations);
-    if (target && target !== this.snapped) this.showStation(target);
-    else if (!target && this.snapped) {
-      this.snapped = null;
-      this.o.onSnap(null);
-    }
+    // Judged once the move has really ended: a move interrupted by another (a second zoom tap, a shortcut over a
+    // pinch's inertia) ends here first, and the new one has started by the time this runs.
+    const move = this.moves;
+    queueMicrotask(() => {
+      if (this.removed || this.moves !== move || this.map.isMoving()) return;
+      // A move that ends close in on a Caltrain station settles on it; one that leaves the snap's range releases it.
+      const target = snapTarget(this.camera(), this.o.stations);
+      if (target && target !== this.snapped) this.showStation(target);
+      else if (!target && this.snapped) {
+        this.snapped = null;
+        this.o.onSnap(null);
+      }
+    });
   };
 
   /** How long a move takes: the braking distance for its zoom levels or its on-screen travel, whichever is longer. */
@@ -328,7 +338,8 @@ class Controller implements BayMapController {
 
   setSystems(on: SystemsOn): void {
     this.systems = on;
-    if (!this.map.isStyleLoaded()) return;
+    // Not isStyleLoaded(): that is false whenever tiles are loading, and the switch would be dropped. Before the
+    // map's load event there are no sources yet, and load pushes the current switches.
     this.pushNetwork();
     this.pushStations();
     this.source("caltrain")?.setData({ type: "FeatureCollection", features: on.caltrain ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } }] : [] });
@@ -394,7 +405,7 @@ class Controller implements BayMapController {
   }
 
   private stationNear(p: { x: number; y: number }): string | null {
-    if (!this.map.isStyleLoaded() || !this.systems.caltrain) return null;
+    if (!this.up || !this.systems.caltrain) return null;
     const r = 16;
     const hits = this.map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [LAYER.stations, LAYER.stationNames] });
     let best: string | null = null, bestD = Infinity;

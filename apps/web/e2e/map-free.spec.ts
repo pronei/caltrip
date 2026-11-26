@@ -140,6 +140,25 @@ test.describe("on a wide screen", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
   });
 
+  test("opening /map/#line frames the whole line", async ({ page }) => {
+    await open(page, "/map/#line");
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "line");
+    const p = await page.evaluate((g) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g), at("gilroy"));
+    expect(p.x).toBeLessThan(DESK.width - 400);
+    expect(p.y).toBeLessThan(DESK.height);
+  });
+
+  test("the Station view hides the trains drawn on the map, and the map has them again after", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("button[data-train]").first()).toBeAttached();
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Station" }).click();
+    await expect(page).toHaveURL(/\/platforms\/$/);
+    await expect(page.locator("button[data-train]")).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Bay" }).click();
+    await expect(page.locator("button[data-train]").first()).toBeAttached();
+    await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
+  });
+
   test("ferries are off at first; switching them on draws them and survives a reload", async ({ page }) => {
     await open(page);
     const ferries = page.getByRole("switch", { name: /^Ferries/ });
@@ -251,6 +270,21 @@ test.describe("on a wide screen", () => {
     await page.getByRole("button", { name: "Show where I am" }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __located: number }).__located)).toBe(1);
     await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThanOrEqual(12.9);
+  });
+});
+
+test.describe("with motion", () => {
+  test.use({ viewport: DESK, reducedMotion: "no-preference" });
+
+  test("two quick zoom taps still settle on the station they end near", async ({ page }) => {
+    await open(page);
+    const pa = at("palo-alto");
+    await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.003, c[1]], zoom: 11 }), pa);
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    await zoomIn.click();
+    await zoomIn.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto", { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
   });
 });
 
