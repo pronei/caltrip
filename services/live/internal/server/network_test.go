@@ -87,13 +87,19 @@ func TestNetworkTopicPublished(t *testing.T) {
 			t.Errorf("%s: provenance %q in a replay", c.ID, c.Provenance)
 		}
 	}
-	for _, sys := range []string{"caltrain", "bart", "vta"} {
+	// Recorded Friday 2026-11-27, 2:14 PM, by day: ferries sail. Caltrain ran its holiday-modified timetable that
+	// day, and the merge places none of its 7 reported trains (#208), so Caltrain is pinned by
+	// internal/netview's tests, which build their feeds in code; here its row is published.
+	for _, sys := range []string{"bart", "vta", "muni", "ferry"} {
 		if systems[sys] == 0 {
 			t.Errorf("no %s vehicles: %v", sys, systems)
 		}
 	}
-	// Recorded Wednesday 23:17: the only BART trains at Millbrae end there, so it lists none
-	// leaving (internal/netview pins departures with feeds built in code). Its row is fresh.
+	if s := rowOf(v, "caltrain"); s.System != "caltrain" {
+		t.Errorf("no caltrain row: %+v", v.Systems)
+	}
+	// Millbrae lists BART, its one connecting system, and the row is fresh (internal/netview pins the departures
+	// themselves with feeds built in code).
 	var c netview.ConnectionsView
 	getJSON(t, srv.URL+"/now/connections/millbrae", &c)
 	if len(c.Systems) != 1 || c.Systems[0].System != "bart" || c.Systems[0].Stale || c.Systems[0].Note != "" {
