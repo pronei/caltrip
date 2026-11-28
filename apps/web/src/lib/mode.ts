@@ -1,7 +1,8 @@
 /**
  * Which clock and which real-time layer the app runs on. Safe in islands: two build-time constants.
  *
- * - By default (production, previews, `pnpm dev`) "now" is the rider's own clock, read in America/Los_Angeles, and
+ * - By default (production, previews, `pnpm dev`) "now" is the rider's clock as the live service corrects it (its
+ *   heartbeat measures the device's error; `lib/live.ts` › `useNow`), read in America/Los_Angeles, and
  *   the only real-time values are the live service's. Pages render what is true all day; islands pick the next
  *   trains after hydration.
  * - `PUBLIC_SCENARIO=1` (development, tests, screenshots only; the deploy workflow never sets it) runs the labelled

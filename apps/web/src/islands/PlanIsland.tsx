@@ -42,7 +42,7 @@ const fmt = (m: number, meridiem = true) => { const n = ((m % 1440) + 1440) % 14
 /**
  * Trip options for any pair of stations as duration bars on one shared time axis, from the origin's schedule file.
  * With the scenario on, the page renders the default pair at its moment; otherwise the options are worked out after
- * hydration at the rider's clock (or `?at=`), and again each minute.
+ * hydration at the service's clock (`useNow`; or `?at=`), and again each minute.
  */
 export default function PlanIsland({ options: initial, cadence, fixture, stations, now: scenarioNow, timeZone, fare, rides }: Props) {
   const scenario = SCENARIO && scenarioNow ? scenarioNow : null;

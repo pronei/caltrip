@@ -134,22 +134,45 @@ export function useLive<V extends LiveView = LiveView>(topic: string | number | 
 }
 
 /**
- * The clock, after hydration (null before it, so the server HTML never bakes in a moment), ticking every 15 s.
- * With a replay connected it follows the replay's virtual clock, so countdowns match the recording. On the rider's
- * own clock it also ticks on the shared wall-clock minute (`onMinute`). What lands on that tick depends on how a
- * figure counts: the Now hero's "Leaves in" (a minute index) and the Timetable's now line change on it; board and
- * desk countdowns round the time left to the nearest minute (WP4's convention, `lib/board.ts`), so they change at
- * the half minute, on the next 15 s tick, every row of one island in the same commit.
+ * The service's clock as an offset to add to the device's (ms), to the second so a heartbeat's latency doesn't move
+ * it: the heartbeat's measure with 511 too (a phone whose clock is wrong, #196), a replay's virtual evening, or 0
+ * (the device's) before the first heartbeat, with no service, or from the device's own old copy. The map's page
+ * clock is the same rule (`baymap/network.ts` › `pageOffsetMs`).
  */
-export function useNow(live?: Pick<Live, "offsetMs"> | null, everyMs = 15_000): Date | null {
+export function nowOffsetMs(live: Partial<Pick<Live, "offsetMs" | "clockOffsetMs">> | null | undefined): number {
+  const ms = live?.clockOffsetMs ?? live?.offsetMs ?? 0;
+  return Math.round(ms / 1000) * 1000 || 0;
+}
+
+/**
+ * The clock, after hydration (null before it, so the server HTML never bakes in a moment), ticking every 15 s. It is
+ * the service's clock (`nowOffsetMs`): a replay's virtual evening, or with 511 the device's corrected by the
+ * heartbeat, so a phone five minutes fast still counts down from the right moment. It also ticks on the minute: the
+ * shared wall-clock minute (`onMinute`) on the device's own clock, or its own timer on the service's minute when the
+ * two differ. What lands on that tick depends on how a figure counts: the Now hero's "Leaves in" (a minute index) and
+ * the Timetable's now line change on it; board and desk countdowns round the time left to the nearest minute (WP4's
+ * convention, `lib/board.ts`), so they change at the half minute, on the next 15 s tick, every row of one island in
+ * the same commit.
+ */
+export function useNow(live?: Partial<Pick<Live, "offsetMs" | "clockOffsetMs">> | null, everyMs = 15_000): Date | null {
   const [now, setNow] = useState<Date | null>(null);
-  const offset = live?.offsetMs ?? 0;
+  const offset = nowOffsetMs(live);
   useEffect(() => {
     const tick = () => setNow(new Date(Date.now() + offset));
     tick();
     const id = setInterval(tick, everyMs);
-    const off = offset || SCENARIO ? undefined : onMinute(tick);
-    return () => { clearInterval(id); off?.(); };
+    if (SCENARIO) return () => clearInterval(id);
+    if (!offset) {
+      const off = onMinute(tick);
+      return () => { clearInterval(id); off(); };
+    }
+    // The service's minute: the first at its next boundary, then every minute.
+    let minute: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      minute = setTimeout(() => { tick(); arm(); }, 60_000 - ((((Date.now() + offset) % 60_000) + 60_000) % 60_000) || 60_000);
+    };
+    arm();
+    return () => { clearInterval(id); clearTimeout(minute); };
   }, [offset, everyMs]);
   return now;
 }
