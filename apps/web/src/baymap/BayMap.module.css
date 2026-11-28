@@ -225,8 +225,6 @@
   left: calc(var(--dock-left) + (100% - var(--dock-left) - var(--dock-right)) / 2); width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
   translate: -50% 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
-/* Once the rider moves the map no shortcut is selected: the kit's raised thumb has nothing to sit under. */
-.noneSelected :global([class*="_thumb_"]) { opacity: 0; }
 .scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
 .attribution { right: 8px; bottom: var(--row-bottom); margin: 0; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
 .attribution a { color: inherit; }

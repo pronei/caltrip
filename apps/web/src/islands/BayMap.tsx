@@ -632,7 +632,7 @@ export default function BayMap(p: BayMapProps) {
           {traffic.attribution ? <> · Traffic {traffic.attribution}</> : null}
         </p>
       ) : null}
-      <div className={cx(s.floating, s.shortcuts, !selected && s.noneSelected)} onClickCapture={onMapLink}>
+      <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
         <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "line" ? "Line" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid) }))} />
       </div>
 
