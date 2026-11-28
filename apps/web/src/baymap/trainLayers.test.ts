@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { LngLat } from "../map/model";
 import { measure } from "./along";
 import { alongAt } from "./moving";
 import type { SystemsOn } from "./systems";
-import { frame, FRAME_MS, frameInterval, MAX_FRAME_MS, newFrameState, VEHICLE_LAYERS } from "./trainLayers";
+import { metersPerPixel } from "../map/geo";
+import { addTrainLayers, frame, FRAME_MS, frameInterval, GAP_MS, MAX_FRAME_MS, newFrameState, stepPx, TOP_SPEED, VEHICLE_LAYERS } from "./trainLayers";
 
 const MIN = 60_000;
 const T = Date.parse("2026-11-26T18:00:00Z");
@@ -141,16 +142,57 @@ describe("one frame of trains", () => {
     expect(frame([moved], LINES, ON, null, T + 200, st, false).animating).toBe(true);
     expect(frame([v("bart:2", { standing: "b" })], LINES, ON, null, T, newFrameState(), false).fastest).toBe(0);
   });
-  it("redraws only as often as a mark moves half a pixel, ten a second while anything eases or rings", () => {
-    // Bay zoom: ~120 m a pixel; a 17 m/s train moves half a pixel in 3.6 s, so once a second.
-    expect(frameInterval(120, 17, false, false)).toBe(MAX_FRAME_MS);
-    // Close in: 2 m a pixel: every 100 ms.
-    expect(frameInterval(2, 17, false, false)).toBe(FRAME_MS);
-    expect(frameInterval(10, 17, false, false)).toBeCloseTo(294, 0);
+  it("redraws only as often as a mark moves a pixel, ten a second while anything eases or rings", () => {
+    // ~120 m a pixel (the Bay on a phone): a 17 m/s train crosses a pixel in 7 s. Each redraw repaints the map, which
+    // without a GPU (a cheap phone, Lighthouse) is a long task; Lighthouse finds a page interactive only after 5 s
+    // without one.
+    expect(frameInterval(120, 17, false, false)).toBeCloseTo(7059, 0);
+    // Close in: 2 m a pixel: about every 100 ms.
+    expect(frameInterval(1, 17, false, false)).toBe(FRAME_MS);
+    expect(frameInterval(10, 17, false, false)).toBeCloseTo(588, 0);
     expect(frameInterval(120, 17, true, false)).toBe(FRAME_MS);
     // Nothing moving, or reduced motion (marks hold still): the slowest.
     expect(frameInterval(2, 0, false, false)).toBe(MAX_FRAME_MS);
     expect(frameInterval(2, 17, false, true)).toBe(MAX_FRAME_MS);
+    expect(frameInterval(1000, 1, false, false)).toBe(MAX_FRAME_MS);
+  });
+  it("steps two pixels in the far band: at a phone's Bay zoom even BART at full speed leaves Lighthouse its 5 quiet seconds", () => {
+    expect(stepPx(8.9)).toBe(2);
+    expect(stepPx(10.6)).toBe(1);
+    expect(stepPx(14)).toBe(1);
+    const bay = metersPerPixel(37.6, 8.9);
+    expect(frameInterval(bay, TOP_SPEED.bart, false, false, stepPx(8.9))).toBeGreaterThan(6000);
+  });
+  it("paces frames by each system's top speed, so a late train sprinting to its stop doesn't set the pace for all", () => {
+    // 1 km in 13 s (78 m/s): a light-rail train due at its next stop. It still arrives on time; it just isn't the pace.
+    const sprint = v("vta:1", { system: "vta", line: "vta:blue", next: { station: "b", alongM: 5011, at: iso(T + 13_000) } });
+    const f = frame([sprint, v("bart:1")], LINES, ON, null, T, newFrameState(), false);
+    expect(f.fastest).toBe(TOP_SPEED.vta);
+    expect(f.drawn.find((d) => d.id === "vta:1")!.alongM).toBe(4000);
+    expect(frame([sprint], LINES, ON, null, T + 6500, newFrameState(), false).drawn[0].alongM).toBeCloseTo(4505.5, 0);
+    for (const [id, top] of Object.entries(TOP_SPEED)) expect(top, id).toBeGreaterThanOrEqual(15), expect(top, id).toBeLessThanOrEqual(40);
+  });
+  it("snaps a correction smaller than snapM instead of gliding it, so a timetable re-set every 15 s doesn't animate", () => {
+    const st = newFrameState();
+    frame([v("bart:1", { source: "timetable" })], LINES, ON, null, T, st, false, 120);
+    // The mark runs on between estimates (about 4250 m by T + 15 s).
+    frame([v("bart:1", { source: "timetable" })], LINES, ON, null, T + 14_900, st, false, 120);
+    // A new estimate 50 m on (under half a pixel at Bay zoom): drawn there at once, nothing animating.
+    const small = frame([v("bart:1", { source: "timetable", asOf: iso(T + 15_000), alongM: 4300 })], LINES, ON, null, T + 15_000, st, false, 120);
+    expect(small.animating).toBe(false);
+    expect(small.drawn[0].alongM).toBeCloseTo(alongAt(v("bart:1", { asOf: iso(T + 15_000), alongM: 4300 }), T + 15_000), 3);
+    frame([v("bart:1", { source: "timetable", asOf: iso(T + 15_000), alongM: 4300 })], LINES, ON, null, T + 29_900, st, false, 120);
+    // 1 km off: that is seen, and it glides.
+    const big = frame([v("bart:1", { source: "timetable", asOf: iso(T + 30_000), alongM: 5300 })], LINES, ON, null, T + 30_000, st, false, 120);
+    expect(big.animating).toBe(true);
+  });
+  it("still rings and glides when the last frame was MAX_FRAME_MS ago: a quiet Bay's frames are not a jump", () => {
+    expect(GAP_MS).toBeGreaterThan(MAX_FRAME_MS);
+    const st = newFrameState();
+    frame([v("bart:1")], LINES, ON, null, T, st, false);
+    const next = frame([v("bart:1", { asOf: iso(T + MAX_FRAME_MS), alongM: 4800 })], LINES, ON, null, T + MAX_FRAME_MS, st, false);
+    expect(next.rings.map((r) => r.id)).toEqual(["bart:1"]);
+    expect(next.animating).toBe(true);
   });
   it("300 vehicles take under 4 ms a frame", () => {
     const many = Array.from({ length: 300 }, (_, i) => v(`bart:${i}`, { alongM: (i * 61) % 9000, asOf: iso(T + (i % 7) * 1000) }));
@@ -163,5 +205,53 @@ describe("one frame of trains", () => {
     }
     times.sort((a, b) => a - b);
     expect(times[25]).toBeLessThan(4);
+  });
+});
+
+describe("the layers' timer", () => {
+  /** A map with just what addTrainLayers calls, at the Bay's zoom; records paint changes. */
+  function stubMap() {
+    const paint: { layer: string; prop: string; at: number }[] = [];
+    const sources = new Map<string, { setData(d: unknown): void }>();
+    const layers = new Set<string>();
+    const map = {
+      addSource: (id: string) => sources.set(id, { setData: () => {} }),
+      getSource: (id: string) => sources.get(id),
+      addLayer: (l: { id: string }) => layers.add(l.id),
+      getLayer: (id: string) => (layers.has(id) ? { id } : undefined),
+      removeLayer: (id: string) => layers.delete(id),
+      removeSource: (id: string) => sources.delete(id),
+      setPaintProperty: (layer: string, prop: string) => paint.push({ layer, prop, at: performance.now() }),
+      getCenter: () => ({ lat: 37.6, lng: -122.3 }),
+      getZoom: () => 8.9,
+      on: () => {},
+      off: () => {},
+      getCanvas: () => ({ style: {} }),
+    };
+    return { map, paint };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
+    vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 16));
+    vi.stubGlobal("cancelAnimationFrame", (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {} });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("starts the picked train's pulse on the next animation frame, not when a quiet Bay's next redraw is due (#199)", () => {
+    const { map, paint } = stubMap();
+    const layers = addTrainLayers(map as never, { lines: LINES, theme: "light", reduced: false, clock: () => T, onPick: () => {} });
+    layers.set([v("bart:1")], ON, null);
+    vi.advanceTimersByTime(100);
+    // Zoomed out to the Bay, the next redraw is seconds away.
+    layers.set([v("bart:1")], ON, "bart:1");
+    vi.advanceTimersByTime(100);
+    const pulses = paint.filter((p) => p.layer === "vehicle-picked" && p.prop === "circle-radius");
+    expect(pulses.length).toBeGreaterThan(2);
+    layers.remove();
   });
 });

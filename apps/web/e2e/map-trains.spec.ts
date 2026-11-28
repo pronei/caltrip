@@ -94,7 +94,8 @@ for (const vp of VIEWPORTS) {
       test("marks move between reports without a new report, and wait at their next stop", async ({ page }) => {
         await open(page, "/map/");
         const a = new Map((await marks(page, 50)).map((d) => [d.id, d]));
-        await run(page, 3000);
+        // Zoomed out to the Bay a mark is redrawn once it has moved two pixels, up to MAX_FRAME_MS (10 s) apart.
+        await run(page, 11_000);
         const b = new Map((await drawn(page)).map((d) => [d.id, d]));
         const moving = NETWORK.vehicles.find((v) => !v.standing && v.next && Date.parse(v.next.at) > AS_OF + 60_000 && Math.abs(v.next.alongM - v.alongM) > 500 && b.has(v.id))!;
         expect(moving, "a moving train in the fixture").toBeTruthy();

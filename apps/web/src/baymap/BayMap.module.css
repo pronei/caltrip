@@ -115,6 +115,10 @@
 /* The camera keeps the peek's framing while the half sheet is up. */
 .shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
 .sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The pane is part of the page, there at first paint and never opened later, so it doesn't Arrive: the kit's Sheet
+   fades in from nothing, which held the pane's title (the page's largest text) back from LCP until the island's
+   scripts had been asked for, and Lighthouse's simulation counts every one of them against LCP. */
+.shell .sheet:global(.ct-arrive) { animation: none; }
 
 .frame { position: absolute; top: var(--pad-top); right: var(--pad-right); bottom: var(--pad-bottom); left: var(--pad-left); pointer-events: none; }
 /* MapLibre's stylesheet arrives later and makes its container `position: relative`; the shell's rule outranks it. */
