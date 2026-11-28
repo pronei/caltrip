@@ -118,7 +118,7 @@ Design: part of the handoff below.
 - This needs one small thing from the service: each system's own interval in the `network` view (today it carries one number for all).
 - The station key folds into Caltrain's card. So the pane ends with one general key (freshness) and six cards.
 
-**Design: Claude Design, on the existing canvas** (call). The owner offered either a handoff or designing it here. The pane already has a canvas with every part as a component and an export pipeline into the repo (#190); adding states to it keeps one source for the pane and gets the fidelity asked for. The handoff is `docs/design/map-pane-brief-2.md`.
+**Design: Claude Design, on the existing canvas** (call). The owner offered either a handoff or designing it here. The pane already has a canvas with every part as a component and an export pipeline into the repo (#190); adding states to it keeps one source for the pane and gets the fidelity asked for. The handoff is `docs/design/map-pane-brief.md`, which is now the one brief for the pane: the first brief's asks and these.
 
 ## 7. Retire Line; Bay is the ring of the Bay
 
@@ -158,7 +158,7 @@ Each is one thread and one PR; the brief is the issue.
 | --- | --- | --- | --- |
 | **WP21, A.** The Bay ring, ferries, trains on their own lines | 7, 4, 2, and #200 first | `apps/web/src/baymap`, one service setting, the replay recording | nothing |
 | **WP22, B.** Stops by rank | 1 | `tools/map`, `network.json`, `baymap/style.ts`, `labels.ts` | nothing |
-| **WP23, C.** The pane | 5, 6, 8, and building #190's design | `baymap/sheets.tsx`, the island, kit, each system's interval from the service | WP21; Claude Design's answer to the second brief |
+| **WP23, C.** The pane | 5, 6, 8, and building #190's design | `baymap/sheets.tsx`, the island, kit, each system's interval from the service | WP21; Claude Design's answer to the brief |
 | **WP24, D.** Train card and timeliness | 3 | `services/live` (history in R2), `baymap` (the card) | WP21; the R2 bucket and token |
 
 ## Decisions
@@ -172,4 +172,4 @@ Settled by the owner on 2026-11-27:
 Still the owner's to do:
 
 1. **Note 3:** create the `caltrip-history` bucket and its token, and set the Fly secrets WP24 names.
-2. **Note 6:** WP23 is written to one general freshness key plus six system cards; say on its issue if that is wrong before the second brief goes to Claude Design.
+2. **Note 6:** WP23 is written to one general freshness key plus six system cards; say on its issue if that is wrong before the brief goes to Claude Design.
