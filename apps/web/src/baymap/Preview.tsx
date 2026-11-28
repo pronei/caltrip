@@ -1,7 +1,7 @@
 // The map's first paint, before MapLibre arrives (and all there is without script, WebGL or tiles): the lines of
 // every system that is on at first, Caltrain on top, its 30 stations and its trains, as SVG in the Bay framing's
-// projection. It fills the same padded frame the camera fits San Francisco to San Jose Diridon into (camera.ts
-// `framing`), so when the map fades in over it the lines land where they already were.
+// projection. It fits the points Bay frames (camera.ts `bayPoints`, the ring of the Bay for the systems on) into the
+// same padded frame the camera fits them into, so when the map fades in over it the lines land where they already were.
 import type { SystemId } from "@caltrip/data/network";
 import type { Corridor } from "../map/corridor";
 import { mercX, mercY, pointAt } from "../map/geo";
@@ -19,9 +19,11 @@ function projector(bearing: number) {
   };
 }
 
-export function Preview({ corridor, lines, bearing, trains, focus, className }: {
+export function Preview({ corridor, lines, frame: bay, bearing, trains, focus, className }: {
   corridor: Corridor;
   lines: { system: SystemId; d: LngLat[] }[];
+  /** What Bay frames (camera.ts `bayPoints`); without it, San Francisco to San Jose Diridon. */
+  frame?: LngLat[];
   bearing: number;
   trains: MapVehicle[];
   /** A station: frame about 1.5 km round it (the Area), instead of San Francisco to San Jose Diridon. */
@@ -35,7 +37,7 @@ export function Preview({ corridor, lines, bearing, trains, focus, className }: 
   if (f) {
     const dLat = AREA_METRES / 111_195, dLon = dLat / Math.cos((f.at[1] * Math.PI) / 180);
     frame = [[f.at[0] - dLon, f.at[1] - dLat], [f.at[0] + dLon, f.at[1] + dLat], [f.at[0] - dLon, f.at[1] + dLat], [f.at[0] + dLon, f.at[1] - dLat]].map((p) => project(p as LngLat));
-  } else frame = corridor.stations.slice(0, end + 1).map((st) => project(st.at));
+  } else frame = (bay?.length ? bay : corridor.stations.slice(0, end + 1).map((st) => st.at)).map((p) => project(p));
   const xs = frame.map((p) => p[0]), ys = frame.map((p) => p[1]);
   const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const path = (pts: LngLat[]) => pts.map((p, i) => {
@@ -49,7 +51,7 @@ export function Preview({ corridor, lines, bearing, trains, focus, className }: 
   const caltrain = path(corridor.line.coords);
   return (
     <svg className={className} viewBox={`0 0 ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" role="img" focusable="false">
-      <title>Caltrain, BART, VTA light rail and Muni Metro lines{f ? ` round ${f.name}` : ", San Francisco to San Jose"}</title>
+      <title>Caltrain, BART, VTA light rail and Muni Metro lines{f ? ` round ${f.name}` : " round the Bay"}</title>
       {lines.map((l, i) => <path key={i} data-system={l.system} d={path(l.d)} className={`${s.previewLine} ${s[`preview_${l.system}`] ?? ""}`} />)}
       <path d={caltrain} className={s.previewCasing} />
       <path d={caltrain} data-system="caltrain" className={s.previewCaltrain} />

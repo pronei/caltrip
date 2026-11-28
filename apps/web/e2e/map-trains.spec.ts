@@ -138,6 +138,15 @@ for (const vp of VIEWPORTS) {
       test("tapping another system's train picks it: the address, one line in the sheet, a close button", async ({ page }) => {
         await open(page, "/map/");
         await marks(page, 50);
+        // The whole ring on a phone has no BART or VTA train 30 px clear of the rest: centre, close in, on the one with
+        // the most room round it.
+        await page.evaluate(() => {
+          const w = window as unknown as W & { __caltripMap: { jumpTo(o: object): void } };
+          const all = w.__caltripTrains();
+          const room = (d: Drawn) => Math.min(...all.filter((o) => o.id !== d.id).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1])));
+          const best = all.filter((d) => d.system === "bart" || d.system === "vta").sort((a, b) => room(b) - room(a))[0];
+          w.__caltripMap.jumpTo({ center: best.at, zoom: 12 });
+        });
         await run(page, 300);
         const target = await page.evaluate(() => {
           const w = window as unknown as W;

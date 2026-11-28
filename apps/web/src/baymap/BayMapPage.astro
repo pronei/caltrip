@@ -5,7 +5,7 @@
 import Base from "../layouts/Base.astro";
 import BayMap, { mapTitle } from "../islands/BayMap";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
-import { emptySystems, interchanges, pageNetwork, previewLines } from "./server";
+import { emptySystems, interchanges, pageNetwork, previewLines, ringExtents } from "./server";
 import { SCENARIO } from "../lib/mode";
 import type { SystemId } from "@caltrip/data/network";
 
@@ -39,6 +39,7 @@ const description =
     stations={stations}
     interchanges={interchanges()}
     preview={previewLines()}
+    extents={ringExtents()}
     empty={emptySystems()}
     systemLines={systemLines}
     first={firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION))}

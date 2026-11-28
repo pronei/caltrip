@@ -1,5 +1,5 @@
-// The free map (WP17): pan, zoom and turn, never tilt; the compass; the keyboard; the snap to a station; the Bay and
-// Line shortcuts; the system switches and their memory; picking a train; and the map without WebGL or without
+// The free map (WP17, WP21): pan, zoom and turn, never tilt; the compass; the keyboard; the snap to a station; Bay as
+// the ring of the Bay; the system switches and their memory; picking a train; and the map without WebGL or without
 // script. Each test reads the map root's data-* (band, shortcut, zoom, bearing, snapped) or window.__caltripMap, which
 // a PUBLIC_E2E=1 build sets. The clock is a weekday evening (EVENING), so a run at night still has trains on the line.
 import { readFileSync } from "node:fs";
@@ -9,6 +9,9 @@ import { EVENING, routeLive } from "./live";
 type LngLat = [number, number];
 const corridor = JSON.parse(readFileSync(new URL("../src/map/data/corridor.json", import.meta.url), "utf8")) as { stations: { id: string; at: LngLat }[] };
 const at = (id: string) => corridor.stations.find((s) => s.id === id)!.at;
+// BART stations, from the network file.
+const OAKLAND: LngLat = [-122.27205, 37.80295], HAYWARD: LngLat = [-122.08696, 37.6697];
+const ANTIOCH: LngLat = [-121.78035, 37.99537], RICHMOND: LngLat = [-122.35314, 37.93684];
 const shell = '[class*="_shell_"]';
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -123,29 +126,43 @@ test.describe("on a wide screen", () => {
     await expect(page).toHaveTitle("Live map · Caltrip");
   });
 
-  test("Line frames Gilroy; Bay does not", async ({ page }) => {
+  test("Bay is the ring of the Bay: Oakland and Hayward in frame, Gilroy, Antioch and Richmond not", async ({ page }) => {
     await open(page);
-    const gilroyOnMap = () => page.evaluate((g) => {
-      const p = (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g);
-      // The map area: left of the sheet, between the header and the shortcuts.
-      return p.x >= 0 && p.x <= innerWidth - 400 && p.y >= 0 && p.y <= innerHeight;
-    }, at("gilroy"));
-    expect(await gilroyOnMap()).toBe(false);
-    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Line" }).click();
-    await expect(page).toHaveURL(/\/map\/#line$/);
-    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "line");
-    await expect.poll(gilroyOnMap).toBe(true);
-    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Bay" }).click();
-    await expect(page).toHaveURL(/\/map\/$/);
-    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    const onMap = (p: LngLat) => page.evaluate((g) => {
+      const q = (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g);
+      // The map area: left of the sheet, anywhere top to bottom.
+      return q.x >= 0 && q.x <= innerWidth - 400 && q.y >= 0 && q.y <= innerHeight;
+    }, p);
+    for (const p of [at("san-francisco"), at("san-jose-diridon"), OAKLAND, HAYWARD]) expect(await onMap(p)).toBe(true);
+    for (const p of [at("gilroy"), ANTIOCH, RICHMOND]) expect(await onMap(p)).toBe(false);
+    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Area", "Station"]);
   });
 
-  test("opening /map/#line frames the whole line", async ({ page }) => {
+  test("at Bay, switching a system re-frames; once the map is dragged, switches leave it alone", async ({ page }) => {
+    await open(page);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    const z0 = Number(await data(page, "zoom"));
+    // Caltrain alone: San Francisco to San Jose, closer in than with the East Bay.
+    for (const name of [/^BART/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
+    await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThan(z0 + 0.1);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    await drag(page, -150, -80);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "");
+    const moved = await center(page);
+    await page.getByRole("switch", { name: /^BART/ }).click();
+    await page.waitForTimeout(800);
+    const after = await center(page);
+    expect(Math.abs(after.lng - moved.lng) + Math.abs(after.lat - moved.lat)).toBeLessThan(1e-6);
+    // Bay again: the ring for what is on now.
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Bay" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    await expect(page).toHaveURL(/\/map\/$/);
+  });
+
+  test("the retired /map/#line opens Bay, and the address stops saying #line", async ({ page }) => {
     await open(page, "/map/#line");
-    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "line");
-    const p = await page.evaluate((g) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.project(g), at("gilroy"));
-    expect(p.x).toBeLessThan(DESK.width - 400);
-    expect(p.y).toBeLessThan(DESK.height);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    await expect(page).toHaveURL(/\/map\/$/);
   });
 
   test("the Station view hides the trains drawn on the map, and the map has them again after", async ({ page }) => {
@@ -291,13 +308,13 @@ test.describe("with motion", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE });
 
-  test("opens turned so the line runs down the screen, and the compass returns there", async ({ page }) => {
+  test("opens turned 20° so the Peninsula runs down the screen, and the compass returns there", async ({ page }) => {
     await open(page);
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-40");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
     await page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.setBearing(10));
     await expect(page.locator(shell)).toHaveAttribute("data-bearing", "10");
     await page.locator('button[aria-label^="North,"]').click();
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-40");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
   });
 
   test("the system chips switch systems over the map", async ({ page }) => {
@@ -325,7 +342,7 @@ test.describe("without script", () => {
     await page.goto("/map/");
     const views = page.getByRole("navigation", { name: "Map views" });
     await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");
-    await expect(views.getByRole("link", { name: "Line" })).toHaveAttribute("href", "/map/#line");
+    await expect(views.getByRole("link")).toHaveCount(3);
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);
