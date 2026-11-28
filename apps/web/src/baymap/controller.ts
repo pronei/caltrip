@@ -14,9 +14,9 @@ import { areaFraming, band, constrain, snapTarget, ZOOM, type Band, type Camera,
 import { stationFeatures } from "./labels";
 import { lineFeatures, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
-import { buildStyle, LAYER, palette, type Theme } from "./style";
+import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, type Theme } from "./style";
 import { solo, type SystemsOn } from "./systems";
-import { addTrainLayers, measureLines, type DrawnVehicle, type TrainLayers } from "./trainLayers";
+import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
 
 export interface BayMapOptions {
   container: HTMLElement;
@@ -150,6 +150,11 @@ class Controller implements BayMapController {
   /** The network view's trains are drawn: Caltrain's chips follow the layers, not the animator. */
   private fromNetwork = false;
   private pendingVehicles: { vehicles: NetworkVehicle[]; picked: string | null } | null = null;
+  /** The system whose lines are parted side by side (or parting, or closing back up), and how far apart (0 to 1). */
+  private soloOf: SystemId | null = null;
+  private partK = 0;
+  private partRaf = 0;
+  private partLines = new Map<SystemId, PartedLines["lines"]>();
 
   constructor(
     ml: typeof import("maplibre-gl"),
@@ -207,6 +212,8 @@ class Controller implements BayMapController {
       this.map.once("load", async () => {
         try {
           await this.addIcons(this.theme);
+          this.soloOf = solo(this.systems);
+          this.partK = this.soloOf ? 1 : 0;
           this.pushAll();
           this.trainLayers = addTrainLayers(this.map, {
             lines: measureLines(o.network.lines),
@@ -216,6 +223,7 @@ class Controller implements BayMapController {
             onPick: (id) => o.onPickVehicle?.(id),
             onFrame: this.kick,
           });
+          this.applyPart();
           if (this.pendingVehicles) this.setVehicles(this.pendingVehicles.vehicles, this.pendingVehicles.picked);
           this.map.once("idle", () => {
             clearTimeout(timer);
@@ -332,6 +340,7 @@ class Controller implements BayMapController {
 
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
+    if (reduced && this.partRaf) this.glidePart(this.soloOf && solo(this.systems) ? 1 : 0);
     this.animator.setDuration(reduced ? 0 : GLIDE_MS);
     this.trainLayers?.setReducedMotion(reduced);
   }
@@ -353,7 +362,7 @@ class Controller implements BayMapController {
   }
 
   private pushNetwork(): void {
-    this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, solo(this.systems)));
+    this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, this.soloOf));
     this.source("stops")?.setData(stopFeatures(this.o.network, this.systems));
   }
 
@@ -362,8 +371,72 @@ class Controller implements BayMapController {
     this.source("stations")?.setData(this.systems.caltrain ? all : { type: "FeatureCollection", features: [] });
   }
 
+  /** A system's lines as they sit side by side when it is the one on (lineFeatures' offsets and colours). */
+  private partedLines(system: SystemId): PartedLines["lines"] {
+    let lines = this.partLines.get(system);
+    if (!lines) {
+      const only = Object.fromEntries(Object.keys(this.systems).map((k) => [k, k === system])) as SystemsOn;
+      lines = new Map(lineFeatures(this.o.network, only, system).features.map((f) => [f.properties.id, { offset: f.properties.offset, side: f.properties.side, color: f.properties.color }]));
+      this.partLines.set(system, lines);
+    }
+    return lines;
+  }
+
+  /** The lines' offset and the trains' places for partK. */
+  private applyPart(): void {
+    for (const id of [LAYER.systemCasing, LAYER.systemLines]) if (this.map.getLayer(id)) this.map.setPaintProperty(id, "line-offset", lineOffsetAt(this.partK));
+    this.trainLayers?.setParted(this.soloOf ? { lines: this.partedLines(this.soloOf), k: this.partK } : null);
+  }
+
+  /**
+   * The lines part (to 1) or close up (to 0) and the trains ride with them: one Glide, its length following the
+   * widest line's distance (brake); at once under reduced motion.
+   */
+  private glidePart(to: 0 | 1, done?: () => void): void {
+    if (this.partRaf) cancelAnimationFrame(this.partRaf);
+    this.partRaf = 0;
+    const from = this.partK;
+    const lines = this.soloOf ? [...this.partedLines(this.soloOf).values()] : [];
+    const widest = Math.max(0, ...lines.map((l) => Math.abs(l.offset) * SOLO_GAP_PX));
+    const ms = this.reduced || from === to ? 0 : brake(widest * Math.abs(to - from));
+    if (!ms) {
+      this.partK = to;
+      this.applyPart();
+      return done?.();
+    }
+    const ease = curveFn("glide"), t0 = performance.now();
+    const tick = (t: number) => {
+      if (this.removed) return;
+      const x = Math.min(1, Math.max(0, (t - t0) / ms));
+      this.partK = from + (to - from) * ease(x);
+      this.applyPart();
+      if (x < 1) this.partRaf = requestAnimationFrame(tick);
+      else (this.partRaf = 0), done?.();
+    };
+    this.partRaf = requestAnimationFrame(tick);
+  }
+
   setSystems(on: SystemsOn): void {
     this.systems = on;
+    // One system on: its lines part and its trains ride out to them. Back to several: they close up first, then
+    // the lines take their system's colour again. From one system straight to another: the new one's, parted.
+    const now = solo(on), was = this.soloOf;
+    if (now && now !== was) {
+      this.soloOf = now;
+      this.partK = was ? 1 : 0;
+      this.applyPart();
+      if (!was) this.glidePart(1);
+    } else if (now && now === was && this.partK < 1) {
+      // Back to the one system while its lines were closing up: they part again from where they are.
+      this.glidePart(1);
+    } else if (!now && was) {
+      this.glidePart(0, () => {
+        if (solo(this.systems)) return;
+        this.soloOf = null;
+        this.pushNetwork();
+        this.applyPart();
+      });
+    }
     // Not isStyleLoaded(): that is false whenever tiles are loading, and the switch would be dropped. Before the
     // map's load event there are no sources yet, and load pushes the current switches.
     this.pushNetwork();
@@ -428,6 +501,8 @@ class Controller implements BayMapController {
           for (const k of Object.keys(paint)) this.map.setPaintProperty(layer.id, k as never, paint[k] as never);
           for (const k of Object.keys(layout)) if (k !== "visibility") this.map.setLayoutProperty(layer.id, k as never, layout[k] as never);
         }
+        // The new style's offsets are the parted ones: put the lines back where they are now.
+        this.applyPart();
       })
       .catch(() => {});
   }
@@ -495,6 +570,7 @@ class Controller implements BayMapController {
   destroy(): void {
     this.removed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.partRaf) cancelAnimationFrame(this.partRaf);
     this.trainLayers?.remove();
     this.map.remove();
   }

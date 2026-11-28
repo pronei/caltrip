@@ -9,9 +9,9 @@ import { curveFn, DUR } from "@caltrip/ui";
 import { metersPerPixel } from "../map/geo";
 import type { LngLat } from "../map/model";
 import { measure, pointAt, slice, type Measured } from "./along";
-import { band } from "./camera";
 import { alongAt, corrected, CORRECT_MS, haloAt, HALO_CAP_S, isFresh, speedAt, tailAt } from "./moving";
-import { LAYER, MARK, VEHICLE_LAYER, VEHICLE_SOURCE, vehiclePaint, type Theme } from "./style";
+import { BAND, band } from "./camera";
+import { LAYER, MARK, NEAR_SIDE_PX, SOLO_GAP_PX, VEHICLE_LAYER, VEHICLE_SOURCE, vehiclePaint, type Theme } from "./style";
 import type { SystemsOn } from "./systems";
 
 /** Bottom to top, all before LAYER.vehicleSlot. */
@@ -52,6 +52,10 @@ const TAIL_PIECES = 5;
 export interface DrawnVehicle {
   id: string;
   system: SystemId;
+  /** The line it runs on (the network file's id). */
+  line: string;
+  /** With one system on, its line's own colour; otherwise absent (the system's). */
+  color?: string;
   at: LngLat;
   /** Degrees clockwise from north, the way it is travelling. */
   bearing: number;
@@ -92,10 +96,29 @@ export function newFrameState(): FrameState {
   return { per: new Map(), jump: false };
 }
 
+/**
+ * With one system on, where its marks sit: each line's offset to the right of its direction (metres now, for the
+ * dots, which are placed here; px for the tails, which the tails layer offsets itself) and each line's colour.
+ */
+export interface Parted {
+  shiftM: Map<string, number>;
+  colors: Map<string, string>;
+  tailPx?: Map<string, number>;
+}
+
+/** `at` moved `metres` to the right of the direction `bearing` (degrees clockwise from north). */
+export function offsetPoint(at: LngLat, bearing: number, metres: number): LngLat {
+  if (!metres) return at;
+  const r = ((bearing + 90) * Math.PI) / 180;
+  const dLat = (metres * Math.cos(r)) / 111_195;
+  const dLon = (metres * Math.sin(r)) / (111_195 * Math.cos((at[1] * Math.PI) / 180));
+  return [at[0] + dLon, at[1] + dLat];
+}
+
 export interface Frame {
   drawn: DrawnVehicle[];
-  tails: { id: string; system: SystemId; line: LngLat[] }[];
-  rings: { id: string; at: LngLat; system: SystemId; t: number }[];
+  tails: { id: string; system: SystemId; line: LngLat[]; off?: number; color?: string }[];
+  rings: { id: string; at: LngLat; system: SystemId; t: number; color?: string }[];
   /** A ring is going out or a correction gliding: frames want to come ten a second. */
   animating: boolean;
   /** The fastest drawn mark's speed, m/s (0 under reduced motion: marks hold still). */
@@ -114,7 +137,7 @@ export function frameInterval(metersPerPx: number, fastest: number, animating: b
  * doesn't have, or of a system that is off, are left out. A new report that moves a mark less than `snapM` metres
  * (under STEP_PX on screen) puts it there at once: a Glide nobody can see would only cost frames.
  */
-export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, on: SystemsOn, picked: string | null, now: number, state: FrameState, reduced: boolean, snapM = 0): Frame {
+export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, on: SystemsOn, picked: string | null, now: number, state: FrameState, reduced: boolean, snapM = 0, parted?: Parted): Frame {
   const jump = state.jump || state.last === undefined || now - state.last > GAP_MS || now < state.last - GAP_MS || (state.quietUntil !== undefined && now < state.quietUntil);
   const out: Frame = { drawn: [], tails: [], rings: [], animating: false, fastest: 0 };
   const present = new Set<string>();
@@ -146,12 +169,16 @@ export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, 
     }
     p.drawnM = drawnM;
     const point = pointAt(m, drawnM);
+    const color = parted?.colors.get(v.line);
+    point.at = offsetPoint(point.at, point.bearing, parted?.shiftM.get(v.line) ?? 0);
     const backward = v.next ? v.next.alongM < v.alongM : Boolean(v.reverse);
     const age = haloAt(v, now);
     const halo = reduced && v.source === "reported" ? Math.min(1, Math.floor((age * HALO_CAP_S) / HALO_STEP_S) * (HALO_STEP_S / HALO_CAP_S)) : age;
     out.drawn.push({
       id: v.id,
       system: v.system,
+      line: v.line,
+      ...(color && { color }),
       at: point.at,
       bearing: backward ? (point.bearing + 180) % 360 : point.bearing,
       alongM: drawnM,
@@ -163,12 +190,13 @@ export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, 
     const tail = tailAt(v, when);
     if (tail) {
       const shift = drawnM - target;
-      out.tails.push({ id: v.id, system: v.system, line: slice(m, tail[0] + shift, drawnM) });
+      const off = parted?.tailPx?.get(v.line);
+      out.tails.push({ id: v.id, system: v.system, line: slice(m, tail[0] + shift, drawnM), ...(off !== undefined && { off }), ...(color && { color }) });
     }
     if (p.ring !== undefined) {
       const t = (now - p.ring) / RING_MS;
       if (t >= 0 && t < 1 && !reduced) {
-        out.rings.push({ id: v.id, at: point.at, system: v.system, t });
+        out.rings.push({ id: v.id, at: point.at, system: v.system, t, ...(color && { color }) });
         out.animating = true;
       }
       else p.ring = undefined;
@@ -187,22 +215,43 @@ type Geo = { type: "FeatureCollection"; features: { type: "Feature"; properties:
 /** The marks and rings as one point collection, and each tail as pieces that fade toward its far end. */
 export function features(f: Frame): { marks: Geo; tails: Geo } {
   const marks: Geo = { type: "FeatureCollection", features: [] };
-  for (const d of f.drawn) marks.features.push({ type: "Feature", properties: { kind: "mark", id: d.id, system: d.system, source: d.source, halo: d.halo, picked: d.picked }, geometry: { type: "Point", coordinates: d.at } });
-  for (const r of f.rings) marks.features.push({ type: "Feature", properties: { kind: "ring", id: r.id, system: r.system, t: r.t }, geometry: { type: "Point", coordinates: r.at } });
+  for (const d of f.drawn) marks.features.push({ type: "Feature", properties: { kind: "mark", id: d.id, system: d.system, source: d.source, halo: d.halo, picked: d.picked, ...(d.color && { color: d.color }) }, geometry: { type: "Point", coordinates: d.at } });
+  for (const r of f.rings) marks.features.push({ type: "Feature", properties: { kind: "ring", id: r.id, system: r.system, t: r.t, ...(r.color && { color: r.color }) }, geometry: { type: "Point", coordinates: r.at } });
   const tails: Geo = { type: "FeatureCollection", features: [] };
   for (const t of f.tails) {
     const m = measure(t.line);
     if (!(m.lengthM > 0)) continue;
     for (let k = 0; k < TAIL_PIECES; k++) {
       const piece = slice(m, (m.lengthM * k) / TAIL_PIECES, (m.lengthM * (k + 1)) / TAIL_PIECES);
-      tails.features.push({ type: "Feature", properties: { id: t.id, system: t.system, o: (MARK.tailOpacity * (k + 1)) / TAIL_PIECES }, geometry: { type: "LineString", coordinates: piece } });
+      tails.features.push({ type: "Feature", properties: { id: t.id, system: t.system, o: (MARK.tailOpacity * (k + 1)) / TAIL_PIECES, ...(t.off !== undefined && { off: t.off }), ...(t.color && { color: t.color }) }, geometry: { type: "LineString", coordinates: piece } });
     }
   }
   return { marks, tails };
 }
 
+/** The one system that is on: each of its lines' place side by side (`offset`, `side`, as lineFeatures gives them) and colour, and how far apart they are (0 to 1). */
+export interface PartedLines {
+  lines: Map<string, { offset: number; side: number; color: string }>;
+  k: number;
+}
+
+/** Where `parted` puts each line's marks at this zoom: metres to the right for the dots, px for the tails, and colours. */
+export function partedAt(parted: PartedLines, zoom: number, metersPerPx: number): Parted {
+  const shiftM = new Map<string, number>(), tailPx = new Map<string, number>(), colors = new Map<string, string>();
+  const near = zoom >= BAND.near;
+  for (const [id, l] of parted.lines) {
+    const px = (l.offset * SOLO_GAP_PX + (near ? l.side * NEAR_SIDE_PX : 0)) * parted.k;
+    shiftM.set(id, px * metersPerPx);
+    tailPx.set(id, px);
+    colors.set(id, l.color);
+  }
+  return { shiftM, tailPx, colors };
+}
+
 export interface TrainLayers {
   set(vehicles: NetworkVehicle[], on: SystemsOn, picked: string | null): void;
+  /** One system on: its marks ride its lines, `k` of the way out from the centreline; null with several on. */
+  setParted(p: PartedLines | null): void;
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
   positions(): DrawnVehicle[];
@@ -244,13 +293,15 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   let lastAt = -Infinity;
   let interval: number = FRAME_MS;
   let removed = false;
+  let parted: PartedLines | null = null;
+  let zoomRaf = 0;
   const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
   const draw = () => {
     if (!on) return;
     const zoom = map.getZoom(), step = stepPx(zoom);
     const mpp = metersPerPixel(map.getCenter().lat, zoom);
-    const f = frame(vehicles, o.lines, on, picked, o.clock(), state, reduced, step * mpp);
+    const f = frame(vehicles, o.lines, on, picked, o.clock(), state, reduced, step * mpp, parted ? partedAt(parted, zoom, mpp) : undefined);
     drawn = f.drawn;
     interval = frameInterval(mpp, f.fastest, f.animating, reduced, step);
     const { marks, tails } = features(f);
@@ -317,8 +368,17 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   const onMove = (e: MapMouseEvent) => {
     if (layers.hit(e.point)) map.getCanvas().style.cursor = "pointer";
   };
+  // Parted, a dot's offset is in pixels, so a zoom moves it in metres: redraw with the map, once a frame.
+  const onZoom = () => {
+    if (!parted || zoomRaf) return;
+    zoomRaf = requestAnimationFrame(() => {
+      zoomRaf = 0;
+      if (!removed) draw();
+    });
+  };
   map.on("click", onClick);
   map.on("mousemove", onMove);
+  map.on("zoom", onZoom);
 
   const layers: TrainLayers = {
     set(v, systems, p) {
@@ -332,6 +392,10 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       clearTimeout(timer);
       timer = undefined;
       start();
+    },
+    setParted(p) {
+      parted = p && p.lines.size ? p : null;
+      draw();
     },
     setTheme(t) {
       for (const layer of vehiclePaint(t)) {
@@ -368,6 +432,8 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       document.removeEventListener("visibilitychange", onVisible);
       map.off("click", onClick);
       map.off("mousemove", onMove);
+      map.off("zoom", onZoom);
+      if (zoomRaf) cancelAnimationFrame(zoomRaf);
       for (const id of [...VEHICLE_LAYERS].reverse()) if (map.getLayer(id)) map.removeLayer(id);
       for (const id of Object.values(VEHICLE_SOURCE)) if (map.getSource(id)) map.removeSource(id);
     },

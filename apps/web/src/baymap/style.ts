@@ -93,9 +93,23 @@ export const MARK = {
  * `system`, `source`, `halo` (0–1), `picked`; a ring has `kind: "ring"` and `t` (0–1); a tail piece has `o`, its
  * opacity. Caltrain's dot and pick are its DOM chip's: its marks here draw only the halo-less tail and ring.
  */
+/** Solo lines sit side by side (offset × SOLO_GAP_PX); in the near band every line also steps off Caltrain's (side × NEAR_SIDE_PX). */
+export const SOLO_GAP_PX = 5;
+export const NEAR_SIDE_PX = 4;
+
+/**
+ * The system lines' line-offset with the solo lines `parted` of the way apart (0 on the centreline, 1 side by side):
+ * the controller glides it when one system is switched on alone, while the trains ride out to their lines.
+ */
+export function lineOffsetAt(parted: number): ExpressionSpecification {
+  const soloOffset: ExpressionSpecification = ["*", ["to-number", ["get", "offset"], 0], SOLO_GAP_PX * parted];
+  return ["step", ["zoom"], soloOffset, BAND.near, ["+", soloOffset, ["*", ["to-number", ["get", "side"], 0], NEAR_SIDE_PX]]];
+}
+
 export function vehiclePaint(theme: Theme): LayerSpecification[] {
   const c = palette(theme);
-  const sys = colorOfSystem(c);
+  // A mark's own line's colour while one system is on (trainLayers sets `color`), else its system's.
+  const sys: ExpressionSpecification = ["case", ["has", "color"], ["to-color", ["get", "color"]], colorOfSystem(c)];
   const src = (k: string): ExpressionSpecification => ["==", ["get", "source"], k];
   const mark: ExpressionSpecification = ["==", ["get", "kind"], "mark"];
   const other: ExpressionSpecification = ["!=", ["get", "system"], "caltrain"];
@@ -104,7 +118,7 @@ export function vehiclePaint(theme: Theme): LayerSpecification[] {
     {
       id: VEHICLE_LAYER.tails, type: "line", source: VEHICLE_SOURCE.tails,
       layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": sys, "line-width": MARK.tailWidth, "line-opacity": ["get", "o"] },
+      paint: { "line-color": sys, "line-width": MARK.tailWidth, "line-opacity": ["get", "o"], "line-offset": ["to-number", ["get", "off"], 0] },
     },
     {
       id: VEHICLE_LAYER.halos, type: "circle", source: VEHICLE_SOURCE.marks, filter: ["all", mark, other],
@@ -139,9 +153,7 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
   const halo = { "text-halo-color": c.canvas, "text-halo-width": 1.6, "text-halo-blur": 0.4 };
   const solo: ExpressionSpecification = ["boolean", ["get", "solo"], false];
   const systemColor: ExpressionSpecification = ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, c.ink];
-  // Solo lines sit side by side (offset × 5 px); in the near band every line also steps off Caltrain's (side × 4 px).
-  const soloOffset: ExpressionSpecification = ["*", ["to-number", ["get", "offset"], 0], 5];
-  const lineOffset: ExpressionSpecification = ["step", ["zoom"], soloOffset, BAND.near, ["+", soloOffset, ["*", ["to-number", ["get", "side"], 0], 4]]];
+  const lineOffset = lineOffsetAt(1);
   const notCaltrain: ExpressionSpecification = ["!=", ["get", "system"], "caltrain"];
   const bus: ExpressionSpecification = ["==", ["get", "kind"], "bus"];
   const slot = (id: string): LayerSpecification => ({ id, type: "background", layout: { visibility: "none" }, paint: { "background-color": c.canvas } });

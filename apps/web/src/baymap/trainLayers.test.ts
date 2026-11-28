@@ -5,7 +5,7 @@ import { measure } from "./along";
 import { alongAt } from "./moving";
 import type { SystemsOn } from "./systems";
 import { metersPerPixel } from "../map/geo";
-import { addTrainLayers, frame, FRAME_MS, frameInterval, GAP_MS, MAX_FRAME_MS, newFrameState, stepPx, TOP_SPEED, VEHICLE_LAYERS } from "./trainLayers";
+import { addTrainLayers, features, frame, FRAME_MS, frameInterval, GAP_MS, MAX_FRAME_MS, newFrameState, stepPx, TOP_SPEED, VEHICLE_LAYERS } from "./trainLayers";
 
 const MIN = 60_000;
 const T = Date.parse("2026-11-26T18:00:00Z");
@@ -193,6 +193,26 @@ describe("one frame of trains", () => {
     const next = frame([v("bart:1", { asOf: iso(T + MAX_FRAME_MS), alongM: 4800 })], LINES, ON, null, T + MAX_FRAME_MS, st, false);
     expect(next.rings.map((r) => r.id)).toEqual(["bart:1"]);
     expect(next.animating).toBe(true);
+  });
+  it("with one system on, draws each mark to the right of its own line by that line's offset, and in its colour", () => {
+    // The line runs north, so its right is east: 120 m east of the centreline, the way MapLibre's line-offset goes.
+    const shift = new Map([["bart:red", 120]]);
+    const colors = new Map([["bart:red", "#ed1c24"]]);
+    const f = frame([v("bart:1")], LINES, ON, null, T, newFrameState(), false, 0, { shiftM: shift, colors });
+    const d = f.drawn[0];
+    expect(d.line).toBe("bart:red");
+    expect(d.color).toBe("#ed1c24");
+    expect(d.at[1]).toBeCloseTo(37.5 + 4000 / 111_195, 3);
+    const eastM = (d.at[0] - -122.4) * 111_195 * Math.cos((d.at[1] * Math.PI) / 180);
+    expect(eastM).toBeCloseTo(120, 0);
+    // The tail rides the same offset, as a property the tails layer reads.
+    const tail = frame([v("bart:1")], LINES, ON, null, T + MIN, newFrameState(), false, 0, { shiftM: shift, colors, tailPx: new Map([["bart:red", 7.5]]) });
+    expect(features(tail).tails.features.every((x) => x.properties.off === 7.5 && x.properties.color === "#ed1c24")).toBe(true);
+    // Several systems on: no shift, no colour of its own.
+    const plain = frame([v("bart:1")], LINES, ON, null, T, newFrameState(), false);
+    expect(plain.drawn[0].at[0]).toBeCloseTo(-122.4, 9);
+    expect(plain.drawn[0].color).toBeUndefined();
+    expect(features(plain).marks.features[0].properties.color).toBeUndefined();
   });
   it("300 vehicles take under 4 ms a frame", () => {
     const many = Array.from({ length: 300 }, (_, i) => v(`bart:${i}`, { alongM: (i * 61) % 9000, asOf: iso(T + (i % 7) * 1000) }));
