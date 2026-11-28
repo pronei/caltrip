@@ -16,7 +16,7 @@ export type SegmentedTabsProps = Common & {
 export type SegmentedLinksProps = Common & {
   /** Links in a nav; the active one gets aria-current="page". */
   items: { label: string; href: string }[];
-  /** Index of the current page's item. */
+  /** Index of the current page's item, or -1 when none is (the live map, once the rider has moved it). */
   active: number;
 };
 export type SegmentedControlProps = SegmentedTabsProps | SegmentedLinksProps;
@@ -27,8 +27,10 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const n = props.items.length;
   const isTabs = "value" in props;
   const index = isTabs ? Math.max(0, props.items.findIndex((i) => (i as { id: string }).id === props.value)) : props.active;
-  const style = { "--ct-seg-n": n, "--ct-seg-i": index } as CSSProperties;
-  const thumb = <span className={cx(s.thumb, "ct-motion")} aria-hidden="true" />;
+  // Links can have no current item: no thumb, and no aria-current. Tabs always have one.
+  const selected = index >= 0 && index < n;
+  const style = { "--ct-seg-n": n, ...(selected && { "--ct-seg-i": index }) } as CSSProperties;
+  const thumb = selected ? <span className={cx(s.thumb, "ct-motion")} aria-hidden="true" /> : null;
 
   if (isTabs) {
     const { items, value, onChange, label, className } = props;

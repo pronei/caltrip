@@ -5,7 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
 import { LIVE } from "./live";
-import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withMarks } from "./fixtures/marks";
+import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
 type Drawn = { id: string; system: string; at: [number, number]; alongM: number; standing: boolean; picked: boolean; source: string };
 type W = Window & { __caltripTrains(): Drawn[]; __caltripMap: { project(p: [number, number]): { x: number; y: number }; getContainer(): HTMLElement; getPaintProperty(l: string, p: string): unknown; queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
@@ -59,6 +59,55 @@ async function marks(page: Page, n = 1) {
 /** The page's clock, which follows the fake one: moved on by `ms`, every timer and frame on the way run. */
 const run = (page: Page, ms: number) => page.clock.runFor(ms);
 
+/** Switches systems off: the chips over the map on a phone, the switches in the sheet on a wide screen. */
+async function switchOff(page: Page, phone: boolean, names: string[]) {
+  for (const name of names) {
+    if (phone) await page.locator('[aria-label="Systems on the map"] button', { hasText: name }).click();
+    else await page.getByRole("switch", { name: new RegExp(`^${name}`) }).click();
+  }
+}
+
+/**
+ * Each BART mark on screen against its line as BART alone draws it (offset × 5 px to the right of the line's
+ * direction, lines sorted by id as lineFeatures sorts them): `off`, its distance (px) to that drawn offset line;
+ * `signed`, how far right of the centreline it sits by the nearest stretch; and its drawn colour.
+ */
+async function bartOffsets(page: Page) {
+  return page.evaluate(async () => {
+    const w = window as unknown as W & { __caltripMap: { queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
+    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; shape: [number, number][] }[] };
+    const bart = net.lines.filter((l) => l.system === "bart").sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const colors = new Map(w.__caltripMap.queryRenderedFeatures({ layers: ["vehicle-dots"] }).map((f) => [String(f.properties.id), f.properties.color as string | undefined]));
+    const out: { id: string; off: number; signed: number; want: number; color?: string; lineColor: string }[] = [];
+    for (const d of w.__caltripTrains()) {
+      if (d.system !== "bart") continue;
+      const i = bart.findIndex((l) => l.id === (d as unknown as { line: string }).line);
+      if (i < 0) continue;
+      const want = (i - (bart.length - 1) / 2) * 5;
+      const p = w.__caltripMap.project(d.at);
+      let near = Infinity, signed = 0, off = Infinity;
+      const pts = bart[i].shape.map((c) => w.__caltripMap.project(c));
+      for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+        if (!len) continue;
+        // Right of the direction on screen (y down) is the direction turned a quarter clockwise: (-dy, dx).
+        const nx = -dy / len, ny = dx / len;
+        const seg = (ox: number) => {
+          const ax = a.x + nx * ox, ay = a.y + ny * ox;
+          const t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (len * len)));
+          return { qx: ax + dx * t, qy: ay + dy * t };
+        };
+        const c = seg(0), dist = Math.hypot(p.x - c.qx, p.y - c.qy);
+        if (dist < near) (near = dist), (signed = (p.x - c.qx) * nx + (p.y - c.qy) * ny);
+        const o = seg(want);
+        off = Math.min(off, Math.hypot(p.x - o.qx, p.y - o.qy));
+      }
+      out.push({ id: d.id, off, signed, want, color: colors.get(d.id), lineColor: bart[i].color });
+    }
+    return out;
+  });
+}
+
 for (const vp of VIEWPORTS) {
   test.describe(`${vp.name} ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
@@ -80,6 +129,20 @@ for (const vp of VIEWPORTS) {
       expect((await drawn(page)).filter((d) => d.system === "muni").length).toBeGreaterThan(0);
     });
 
+    test("ferries reported: off at first, on the map once switched on", async ({ page }) => {
+      await open(page, "/map/", { views: { network: withFerries() } });
+      await marks(page, 50);
+      expect((await drawn(page)).filter((d) => d.system === "ferry")).toHaveLength(0);
+      await expect(page.getByRole("switch", { name: /^Ferries/ })).toHaveAttribute("aria-checked", "false");
+      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "Ferries" }).click();
+      else await page.getByRole("switch", { name: /^Ferries/ }).click();
+      await run(page, 300);
+      const boats = (await drawn(page)).filter((d) => d.system === "ferry");
+      expect(boats.length).toBeGreaterThan(0);
+      for (const b of boats) expect(b.line, b.id).toMatch(/^ferry:/);
+      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("positions from 511");
+    });
+
     test("each system's row says where its places come from", async ({ page }) => {
       await open(page, "/map/");
       await marks(page);
@@ -88,13 +151,72 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("No live data right now");
     });
 
+    test("with only BART on, every dot lies on its own line, in its line's colour", async ({ page }) => {
+      await open(page, "/map/");
+      await marks(page, 50);
+      await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
+      await run(page, 1500);
+      const offs = await bartOffsets(page);
+      expect(offs.length).toBeGreaterThan(10);
+      for (const o of offs) expect(o.off, `${o.id}: ${o.off.toFixed(1)} px from its line drawn at ${o.want} px`).toBeLessThan(1.5);
+      const coloured = offs.filter((o) => o.color !== undefined);
+      expect(coloured.length).toBeGreaterThan(0);
+      for (const o of coloured) expect(o.color, o.id).toBe(o.lineColor);
+      // Several on again: back on the shared centreline, in BART's colour.
+      await switchOff(page, vp.name === "phone", ["VTA"]);
+      await run(page, 1500);
+      for (const o of await bartOffsets(page)) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
+    });
+
+    test("under reduced motion the dots are on their lines at once, with no frames between", async ({ page }) => {
+      await open(page, "/map/");
+      await marks(page, 50);
+      await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
+      await run(page, 16);
+      for (const o of await bartOffsets(page)) expect(o.off, o.id).toBeLessThan(1.5);
+    });
+
     test.describe("with motion", () => {
       test.use({ reducedMotion: "no-preference" });
+
+      test("going to one system is one Glide: the dots ride out with the lines, and back", async ({ page }) => {
+        await open(page, "/map/");
+        await marks(page, 50);
+        await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
+        await run(page, 1500);
+        // A dot on a straight stretch of one of the outer lines, so its distance from the centreline is its line's.
+        const pick = (await bartOffsets(page)).filter((o) => Math.abs(o.want) >= 5 && Math.abs(o.signed - o.want) < 0.3).sort((a, b) => Math.abs(b.want) - Math.abs(a.want))[0];
+        expect(pick, "a BART dot on a straight stretch").toBeTruthy();
+        // Frame by frame from the switch: the clock held, so nothing moves but what the frames move.
+        const sample = async () => {
+          const out: number[] = [];
+          for (let f = 0; f < 30; f++) {
+            await run(page, 16);
+            const o = (await bartOffsets(page)).find((x) => x.id === pick.id)!;
+            out.push(o.signed / o.want);
+          }
+          return out;
+        };
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
+        await switchOff(page, vp.name === "phone", ["VTA"]);
+        const back = await sample();
+        await switchOff(page, vp.name === "phone", ["VTA"]);
+        const out = await sample();
+        const said = (xs: number[]) => xs.map((k) => k.toFixed(2)).join(" ");
+        // Back to the centreline and out to the line again: frames on the way, never overshooting, there at the end.
+        expect(back.some((k) => k > 0.1 && k < 0.9), said(back)).toBe(true);
+        expect(back.at(-1)!, said(back)).toBeLessThan(0.03);
+        expect(out.some((k) => k > 0.1 && k < 0.9), said(out)).toBe(true);
+        for (let i = 1; i < out.length; i++) expect(out[i], said(out)).toBeGreaterThanOrEqual(out[i - 1] - 0.02);
+        expect(out.at(-1)!, said(out)).toBeGreaterThan(0.97);
+        expect(Math.max(...out), said(out)).toBeLessThan(1.03);
+      });
 
       test("marks move between reports without a new report, and wait at their next stop", async ({ page }) => {
         await open(page, "/map/");
         const a = new Map((await marks(page, 50)).map((d) => [d.id, d]));
-        await run(page, 3000);
+        // Zoomed out to the Bay a mark is redrawn once it has moved two pixels, up to MAX_FRAME_MS (10 s) apart.
+        await run(page, 11_000);
         const b = new Map((await drawn(page)).map((d) => [d.id, d]));
         const moving = NETWORK.vehicles.find((v) => !v.standing && v.next && Date.parse(v.next.at) > AS_OF + 60_000 && Math.abs(v.next.alongM - v.alongM) > 500 && b.has(v.id))!;
         expect(moving, "a moving train in the fixture").toBeTruthy();
@@ -137,6 +259,15 @@ for (const vp of VIEWPORTS) {
       test("tapping another system's train picks it: the address, one line in the sheet, a close button", async ({ page }) => {
         await open(page, "/map/");
         await marks(page, 50);
+        // The whole ring on a phone has no BART or VTA train 30 px clear of the rest: centre, close in, on the one with
+        // the most room round it.
+        await page.evaluate(() => {
+          const w = window as unknown as W & { __caltripMap: { jumpTo(o: object): void } };
+          const all = w.__caltripTrains();
+          const room = (d: Drawn) => Math.min(...all.filter((o) => o.id !== d.id).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1])));
+          const best = all.filter((d) => d.system === "bart" || d.system === "vta").sort((a, b) => room(b) - room(a))[0];
+          w.__caltripMap.jumpTo({ center: best.at, zoom: 12 });
+        });
         await run(page, 300);
         const target = await page.evaluate(() => {
           const w = window as unknown as W;
@@ -243,15 +374,18 @@ for (const vp of VIEWPORTS) {
 }
 
 // Accessibility (WCAG 2.2 A/AA) and screenshots with marks drawn, in both themes and at both sizes. Set
-// SHOTS=<dir> to keep the screenshots (docs/handoff/trains-that-move/ for the PR).
+// SHOTS=<dir> to keep the screenshots (docs/handoff/map-tidy/ for WP21's PR).
 for (const vp of VIEWPORTS) {
   for (const theme of ["light", "dark"] as const) {
-    for (const path of ["/map/", "/map/millbrae/"]) {
-      test(`axe, Archivo and a screenshot with marks: ${path} ${vp.width} ${theme}`, async ({ page }) => {
+    // The defaults, Caltrain alone and BART alone (WP21: the ring, and trains on their own lines), and an Area.
+    const ONLY = (id: string) => ({ caltrain: id === "caltrain", bart: id === "bart", vta: false, muni: false, ferry: false, rail: false });
+    for (const [path, name, systems] of [["/map/", "map", null], ["/map/", "map-caltrain", ONLY("caltrain")], ["/map/", "map-bart", ONLY("bart")], ["/map/millbrae/", "map-millbrae", null]] as const) {
+      test(`axe, Archivo and a screenshot with marks: ${name} ${vp.width} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.emulateMedia({ colorScheme: theme });
+        if (systems) await page.addInitScript((s) => localStorage.setItem("caltrip.mapSystems", JSON.stringify(s)), systems);
         await open(page, path, { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
-        await marks(page, 50);
+        await marks(page, systems ? 5 : 50);
         if (path === "/map/millbrae/") await expect(page.locator('section[aria-label="BART departures"] [data-conn-row]').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await run(page, 1000);
@@ -259,7 +393,7 @@ for (const vp of VIEWPORTS) {
         const { default: AxeBuilder } = await import("@axe-core/playwright");
         const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
         expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target?.join(" ")}`)).toEqual([]);
-        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${path.replace(/^\/|\/$/g, "").replace(/\//g, "-")}-${vp.width}-${theme}.png` });
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${vp.width}-${theme}.png` });
       });
     }
   }

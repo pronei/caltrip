@@ -4,6 +4,7 @@
 import raw from "@caltrip/data/generated/network.json";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type SystemId } from "@caltrip/data/network";
 import type { LngLat } from "../map/model";
+import { RING, type Extents } from "./camera";
 
 export interface PageLine {
   id: string;
@@ -105,4 +106,60 @@ export function previewLines(): { system: SystemId; d: LngLat[] }[] {
       const keep = n <= MAX_PREVIEW_POINTS ? l.shape : Array.from({ length: MAX_PREVIEW_POINTS }, (_, i) => l.shape[Math.round((i * (n - 1)) / (MAX_PREVIEW_POINTS - 1))]);
       return { system: l.system, d: keep.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4] as LngLat) };
     });
+}
+
+/** The part of segment a→b inside RING (Liang–Barsky), or null. */
+function clipToRing(a: LngLat, b: LngLat): [LngLat, LngLat] | null {
+  const [[w, sth], [e, n]] = RING;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, a[0] - w], [dx, e - a[0]], [-dy, a[1] - sth], [dy, n - a[1]]] as const) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return null;
+  }
+  return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]];
+}
+
+/** The convex hull of points (Andrew's monotone chain), anticlockwise, no repeats. */
+export function hull(points: LngLat[]): LngLat[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o: LngLat, a: LngLat, b: LngLat) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: LngLat[] = [], upper: LngLat[] = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  for (const q of [...p].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+
+/**
+ * Each system's lines inside the ring of the Bay, as the convex hull of their clipped shapes (a few dozen points,
+ * rounded to about 10 m): what Bay frames for that system, at build time, so the first paint and the map agree
+ * before the network file loads. A hull, not a box, so a phone's turned framing fits the lines, not a box's corners.
+ */
+export function ringExtents(n: PageNetwork = pageNetwork()): Extents {
+  const pts: Partial<Record<SystemId, LngLat[]>> = {};
+  for (const l of n.lines) {
+    for (let i = 1; i < l.shape.length; i++) {
+      const seg = clipToRing(l.shape[i - 1], l.shape[i]);
+      if (seg) (pts[l.system] ??= []).push(...seg);
+    }
+  }
+  const out: Extents = {};
+  for (const id of SYSTEMS) {
+    const p = pts[id];
+    if (p?.length) out[id] = hull(p).map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4] as LngLat);
+  }
+  return out;
 }

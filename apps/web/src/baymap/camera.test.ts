@@ -2,9 +2,23 @@ import { describe, expect, it } from "vitest";
 import { mapStations } from "../map/server";
 import { mercX, mercY } from "../map/geo";
 import type { LngLat } from "../map/model";
-import { areaFraming, band, BAND, constrain, framing, parsePath, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
+import { SYSTEM_DEFAULT_ON, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { areaFraming, band, BAND, bayFraming, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
+import { ringExtents } from "./server";
 
 const STATIONS = mapStations();
+const EXTENTS = ringExtents();
+const only = (...ids: SystemId[]) => Object.fromEntries(SYSTEMS.map((id) => [id, ids.includes(id)])) as Record<SystemId, boolean>;
+/** Every switch setting a rider can have: each system alone, the defaults, all, and none. */
+const SETTINGS = [...SYSTEMS.map((id) => only(id)), { ...SYSTEM_DEFAULT_ON }, only(...SYSTEMS), only()];
+const PLACES: Record<string, LngLat> = {
+  gilroy: [-121.56659, 37.0045],
+  antioch: [-121.78035, 37.99537],
+  pittsburg: [-121.94424, 38.01891],
+  richmond: [-122.35314, 37.93684],
+  oakland: [-122.27205, 37.80295],
+  hayward: [-122.08696, 37.6697],
+};
 const PHONE: Viewport = { width: 390, height: 844, padding: { top: 132, right: 16, bottom: 188, left: 16 } };
 const DESK: Viewport = { width: 1440, height: 900, padding: { top: 92, right: 424, bottom: 108, left: 24 } };
 const at = (id: string) => STATIONS.find((s) => s.id === id)!.at;
@@ -24,6 +38,11 @@ const inside = (c: Camera, v: Viewport, p: LngLat) => {
   const q = project(c, v, p);
   return q.x >= v.padding.left - 0.5 && q.x <= v.width - v.padding.right + 0.5 && q.y >= v.padding.top - 0.5 && q.y <= v.height - v.padding.bottom + 0.5;
 };
+/** Anywhere on screen, under the header and sheet too. */
+const onScreen = (c: Camera, v: Viewport, p: LngLat) => {
+  const q = project(c, v, p);
+  return q.x >= 0 && q.x <= v.width && q.y >= 0 && q.y <= v.height;
+};
 
 describe("bands", () => {
   it("splits at 10.6 and 12.5", () => {
@@ -39,38 +58,75 @@ describe("bounds", () => {
     expect(constrain({ lng: -122.2, lat: 37.5 }, 11)).toEqual({ center: [-122.2, 37.5], zoom: 11 });
   });
   it("every framing's centre is already inside it", () => {
-    for (const v of [PHONE, DESK]) for (const s of ["bay", "line"] as const) {
-      const c = framing(s, STATIONS, v);
+    for (const v of [PHONE, DESK]) for (const on of SETTINGS) {
+      const c = bayFraming(EXTENTS, on, v);
       expect(constrain({ lng: c.center[0], lat: c.center[1] }, c.zoom)).toEqual({ center: c.center, zoom: c.zoom });
     }
   });
 });
 
-describe("framings", () => {
-  it("Bay holds San Francisco and Diridon but not Gilroy; Line holds Gilroy", () => {
-    for (const v of [PHONE, DESK]) {
-      const bay = framing("bay", STATIONS, v), line = framing("line", STATIONS, v);
-      expect(inside(bay, v, at("san-francisco"))).toBe(true);
-      expect(inside(bay, v, at("san-jose-diridon"))).toBe(true);
-      expect(inside(bay, v, at("gilroy"))).toBe(false);
-      expect(inside(line, v, at("san-francisco"))).toBe(true);
-      expect(inside(line, v, at("gilroy"))).toBe(true);
+describe("the ring of the Bay", () => {
+  it("each system's extent lies inside the ring, and every system with lines has one", () => {
+    const [[w, sth], [e, n]] = RING;
+    for (const id of SYSTEMS) {
+      expect(EXTENTS[id]?.length ?? 0, id).toBeGreaterThan(2);
+      for (const [lon, lat] of EXTENTS[id]!) {
+        expect(lon, id).toBeGreaterThanOrEqual(w - 1e-4), expect(lon, id).toBeLessThanOrEqual(e + 1e-4);
+        expect(lat, id).toBeGreaterThanOrEqual(sth - 1e-4), expect(lat, id).toBeLessThanOrEqual(n + 1e-4);
+      }
     }
   });
-  it("phones start turned 40 degrees, desktops north-up", () => {
-    expect(startBearing(PHONE)).toBe(-40);
+  it("Gilroy, Antioch, Pittsburg and Richmond are outside every Bay framing, at zoom 8 or closer", () => {
+    for (const v of [PHONE, DESK]) for (const on of SETTINGS) {
+      const c = bayFraming(EXTENTS, on, v);
+      for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) {
+        const where = `${place}, ${v.width}px, ${SYSTEMS.filter((id) => on[id]).join("+") || "none"}`;
+        expect(inside(c, v, PLACES[place]), where).toBe(false);
+        // On a desktop they are off screen altogether; on a phone Richmond can sit under the header's chips.
+        if (v === DESK) expect(onScreen(c, v, PLACES[place]), where).toBe(false);
+      }
+      expect(c.zoom).toBeGreaterThanOrEqual(8);
+    }
+  });
+  it("Caltrain alone frames San Francisco to San Jose Diridon", () => {
+    for (const v of [PHONE, DESK]) {
+      const c = bayFraming(EXTENTS, only("caltrain"), v);
+      expect(inside(c, v, at("san-francisco"))).toBe(true);
+      expect(inside(c, v, at("san-jose-diridon"))).toBe(true);
+    }
+  });
+  it("with BART on it takes in Oakland and Hayward, and San Francisco and Diridon still", () => {
+    for (const v of [PHONE, DESK]) for (const on of [only("caltrain", "bart"), { ...SYSTEM_DEFAULT_ON }, only("bart")]) {
+      const c = bayFraming(EXTENTS, on, v);
+      expect(inside(c, v, PLACES.oakland)).toBe(true);
+      expect(inside(c, v, PLACES.hayward)).toBe(true);
+      if (on.caltrain) expect(inside(c, v, at("san-francisco"))).toBe(true), expect(inside(c, v, at("san-jose-diridon"))).toBe(true);
+    }
+  });
+  it("VTA alone frames San Jose, closer in than the defaults; nothing on frames the whole ring", () => {
+    for (const v of [PHONE, DESK]) {
+      const vta = bayFraming(EXTENTS, only("vta"), v), all = bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, v);
+      expect(inside(vta, v, at("san-jose-diridon"))).toBe(true);
+      expect(inside(vta, v, at("san-francisco"))).toBe(false);
+      expect(vta.zoom).toBeGreaterThan(all.zoom);
+      // Nothing on: the whole ring, meaning every system's lines in it.
+      const none = bayFraming(EXTENTS, only(), v);
+      for (const id of SYSTEMS) for (const p of EXTENTS[id]!) expect(inside(none, v, p), id).toBe(true);
+    }
+  });
+});
+
+describe("framings", () => {
+  it("phones start turned 20 degrees, desktops north-up", () => {
+    expect(startBearing(PHONE)).toBe(-20);
     expect(startBearing(DESK)).toBe(0);
-    expect(framing("bay", STATIONS, PHONE).bearing).toBe(-40);
-    expect(framing("bay", STATIONS, DESK).bearing).toBe(0);
+    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE).bearing).toBe(-20);
+    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, DESK).bearing).toBe(0);
     // A phone on its side is wide, not tall: north-up.
     expect(startBearing({ ...PHONE, width: 844, height: 390 })).toBe(0);
   });
-  it("both fall in the far band and inside the zoom limits", () => {
-    for (const v of [PHONE, DESK]) for (const s of ["bay", "line"] as const) {
-      const z = framing(s, STATIONS, v).zoom;
-      expect(band(z)).toBe("far");
-      expect(z).toBeGreaterThanOrEqual(ZOOM.min);
-    }
+  it("the defaults' Bay falls in the far band", () => {
+    for (const v of [PHONE, DESK]) expect(band(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, v).zoom)).toBe("far");
   });
   it("Area holds about 1.5 km round the station, keeps the bearing, and is close enough to stay snapped", () => {
     for (const v of [PHONE, DESK]) {
@@ -82,16 +138,17 @@ describe("framings", () => {
       expect(snapTarget(c, STATIONS)).toBe("millbrae");
     }
   });
-  it("a shortcut is selected only at its framing", () => {
-    const c = framing("bay", STATIONS, DESK);
-    expect(shortcutAt(c, STATIONS, DESK, null)).toBe("bay");
-    expect(shortcutAt(framing("line", STATIONS, DESK), STATIONS, DESK, null)).toBe("line");
-    expect(shortcutAt({ ...c, zoom: c.zoom + 0.5 }, STATIONS, DESK, null)).toBeNull();
-    expect(shortcutAt({ ...c, bearing: 20 }, STATIONS, DESK, null)).toBeNull();
-    expect(shortcutAt({ ...c, center: [c.center[0] + 0.2, c.center[1]] }, STATIONS, DESK, null)).toBeNull();
+  it("a shortcut is selected only at its framing, and Bay only at the framing for the systems on now", () => {
+    const bay = bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, DESK);
+    expect(shortcutAt(bay, STATIONS, DESK, null, bay)).toBe("bay");
+    expect(shortcutAt(bay, STATIONS, DESK, null, bayFraming(EXTENTS, only("vta"), DESK))).toBeNull();
+    expect(shortcutAt({ ...bay, zoom: bay.zoom + 0.5 }, STATIONS, DESK, null, bay)).toBeNull();
+    expect(shortcutAt({ ...bay, bearing: 20 }, STATIONS, DESK, null, bay)).toBeNull();
+    expect(shortcutAt({ ...bay, center: [bay.center[0] + 0.2, bay.center[1]] }, STATIONS, DESK, null, bay)).toBeNull();
     const pa = STATIONS.find((s) => s.id === "palo-alto")!;
-    expect(shortcutAt(areaFraming(pa, PHONE, 33), STATIONS, PHONE, "palo-alto")).toBe("area");
-    expect(shortcutAt(areaFraming(pa, PHONE, 33), STATIONS, PHONE, null)).toBeNull();
+    const phoneBay = bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE);
+    expect(shortcutAt(areaFraming(pa, PHONE, 33), STATIONS, PHONE, "palo-alto", phoneBay)).toBe("area");
+    expect(shortcutAt(areaFraming(pa, PHONE, 33), STATIONS, PHONE, null, phoneBay)).toBeNull();
   });
 });
 
@@ -113,15 +170,16 @@ describe("snap", () => {
 
 describe("paths", () => {
   it("round-trips", () => {
-    expect(parsePath("/map/", "#line")).toEqual({ shortcut: "line" });
-    expect(parsePath("/map/", "")).toEqual({ shortcut: "bay" });
-    expect(parsePath("/map", "")).toEqual({ shortcut: "bay" });
-    expect(parsePath("/map/palo-alto/platforms/", "")).toEqual({ shortcut: "station", station: "palo-alto" });
-    expect(parsePath("/map/millbrae/", "#line")).toEqual({ shortcut: "area", station: "millbrae" });
+    expect(parsePath("/map/")).toEqual({ shortcut: "bay" });
+    expect(parsePath("/map")).toEqual({ shortcut: "bay" });
+    expect(parsePath("/map/palo-alto/platforms/")).toEqual({ shortcut: "station", station: "palo-alto" });
+    expect(parsePath("/map/millbrae/")).toEqual({ shortcut: "area", station: "millbrae" });
     expect(shortcutPath("area", "millbrae")).toBe("/map/millbrae/");
     expect(shortcutPath("station", "millbrae")).toBe("/map/millbrae/platforms/");
     expect(shortcutPath("bay")).toBe("/map/");
-    expect(shortcutPath("line")).toBe("/map/#line");
-    for (const s of ["bay", "line"] as const) expect(parsePath(...(shortcutPath(s).split(/(?=#)/) as [string, string]))).toEqual({ shortcut: s });
+    expect(parsePath(shortcutPath("bay"))).toEqual({ shortcut: "bay" });
+  });
+  it("the retired Line view's address, /map/#line, is Bay", () => {
+    expect(parsePath(new URL("https://x/map/#line").pathname)).toEqual({ shortcut: "bay" });
   });
 });

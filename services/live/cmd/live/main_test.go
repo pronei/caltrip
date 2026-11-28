@@ -59,7 +59,8 @@ func TestQuotaFor(t *testing.T) {
 func TestSystemPositions(t *testing.T) {
 	t.Setenv("SYSTEM_POSITIONS", "bart=none, vta=sideways")
 	got := systemPositions(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if got["bart"] != "none" || got["vta"] != "reported" || got["muni"] != "reported" || got["ferry"] != "none" {
+	// Ferries are reported by default since the daytime recording (WP21): up to 6 with positions in one poll.
+	if got["bart"] != "none" || got["vta"] != "reported" || got["muni"] != "reported" || got["ferry"] != "reported" {
 		t.Errorf("positions %v", got)
 	}
 }

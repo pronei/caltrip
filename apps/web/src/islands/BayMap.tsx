@@ -1,5 +1,5 @@
 // The live map island (/map, /map/<station>, /map/<station>/platforms): a free map of the Bay with Caltrain at its
-// centre, Bay, Line, Area and Station as shortcuts, a snap to a station, and a train that can be picked. It renders
+// centre, Bay, Area and Station as shortcuts, a snap to a station, and a train that can be picked. It renders
 // completely on the server (the SVG preview, the sheet with its lists and links); after hydration it reads the
 // switches and the pick, runs the trains from the timetable and the live service, and loads MapLibre, from here only.
 import type { Connection } from "@caltrip/data";
@@ -8,7 +8,7 @@ import { SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
-import { areaFraming, band, framing, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Shortcut, type Viewport } from "../baymap/camera";
+import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
 import { ConnectionsLive } from "../baymap/ConnectionsLive";
 import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network";
@@ -49,6 +49,8 @@ export type BayMapProps = {
   interchanges: Record<string, SystemId[]>;
   /** Each on-at-first system's lines, thinned, for the first-paint SVG. */
   preview: { system: SystemId; d: LngLat[] }[];
+  /** Each system's lines inside the ring of the Bay, as a hull: what Bay frames, before the network file loads. */
+  extents: Extents;
   /** Systems with no lines in this week's data. */
   empty: SystemId[];
   /** Each system's lines by name and colour, for the key while it is the only system on. */
@@ -64,7 +66,7 @@ export type BayMapProps = {
 };
 
 export function mapTitle(shortcut: Shortcut, name?: string): string {
-  if (shortcut === "bay" || shortcut === "line" || !name) return "Live map · Caltrip";
+  if (shortcut === "bay" || !name) return "Live map · Caltrip";
   return shortcut === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
 }
 
@@ -144,7 +146,6 @@ export default function BayMap(p: BayMapProps) {
   const [bandNow, setBandNow] = useState<Band | null>(null);
   const [wide, setWide] = useState(true);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const [startLine, setStartLine] = useState(false);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -188,8 +189,11 @@ export default function BayMap(p: BayMapProps) {
   systemsRef.current = systems;
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
-  /** The framing the map should open at when nothing is snapped: Line from #line or a Line tap before the map was up. */
-  const lineRef = useRef(false);
+  /**
+   * The camera is at Bay's framing, or on its way there: from opening on Bay or tapping it until the rider moves the
+   * map. While it is, switching a system re-frames Bay for the systems on.
+   */
+  const followBayRef = useRef(p.shortcut === "bay");
   /** A map is being made: leaving for Station and coming back mustn't make a second one in the same container. */
   const loadingRef = useRef(false);
   const unmountedRef = useRef(false);
@@ -200,18 +204,19 @@ export default function BayMap(p: BayMapProps) {
     return { width: m.width, height: m.height, padding: { top: f.top - m.top, right: m.right - f.right, bottom: m.bottom - f.bottom, left: f.left - m.left } };
   }, []);
 
-  /** The address, kept in step with the view: path, ?train and #line; replaced, so Back leaves the map. */
+  /** The address, kept in step with the view: path and ?train; replaced, so Back leaves the map. */
   const address = useCallback((path: string) => {
     const u = new URL(path, location.href);
     u.search = location.search;
     history.replaceState(history.state, "", `${u.pathname}${u.search}${u.hash}`);
   }, []);
 
-  // After hydration: the switches from this device, the pick and the Line framing from the address, the window's width.
+  // After hydration: the switches from this device, the pick from the address, the window's width.
   useEffect(() => {
     setSystems(load(storage()));
     setPick(readPick(location.search));
-    if (location.hash === "#line" && p.shortcut === "bay") (lineRef.current = true), setStartLine(true);
+    // The retired Line view's address opens Bay; the address stops saying Line.
+    if (location.hash === "#line") address(location.pathname);
     const mq = matchMedia(`(min-width: ${WIDE}px)`);
     const onWide = () => setWide(mq.matches);
     onWide();
@@ -301,11 +306,8 @@ export default function BayMap(p: BayMapProps) {
     if (!v) return;
     setViewport(v);
     loadingRef.current = true;
-    // Read here, not from state: this runs in the same commit as the effect that reads #line.
-    if (location.hash === "#line" && !snappedRef.current) lineRef.current = true;
     const station = snappedRef.current ? corridor.station(snappedRef.current) : undefined;
-    const start = station ? areaFraming(station, v, 0) : framing(lineRef.current ? "line" : "bay", stations, v);
-    const startedAt = station ? "area" : lineRef.current ? "line" : "bay";
+    const start = station ? areaFraming(station, v, 0) : bayFraming(p.extents, systemsRef.current, v);
     const [container, trains] = [mapEl.current, trainsEl.current];
     import("../baymap/chrome").then(setChrome, () => {});
     Promise.all([
@@ -331,9 +333,9 @@ export default function BayMap(p: BayMapProps) {
           interchanges,
           systems: systemsRef.current,
           onCamera: (c, byUser) => {
+            // Moved by hand: switches leave the camera alone from here.
+            if (byUser) followBayRef.current = false;
             setCamera(c);
-            // Moved off the Line framing by hand: the address stops saying Line.
-            if (byUser && !snappedRef.current && location.hash === "#line") address("/map/");
           },
           onBand: setBandNow,
           onSnap,
@@ -353,9 +355,9 @@ export default function BayMap(p: BayMapProps) {
         c.setReducedMotion(reducedMotion());
         const want = snappedRef.current;
         const now = measure() ?? v;
-        const wanted = want ? "area" : lineRef.current ? "line" : "bay";
         if (want && want !== station?.id) c.showStation(want);
-        else if (!want && wanted !== startedAt) c.go(framing(wanted as "line" | "bay", stations, now), { instant: true });
+        // Bay for the switches as they are now: this device's, read after the map began (or a Bay tap meanwhile).
+        else if (!want && followBayRef.current) c.go(bayFraming(p.extents, systemsRef.current, now), { instant: true });
         if (vehiclesRef.current) c.setVehicles(vehiclesRef.current, pickRef.current);
         else c.setTrains(positionsRef.current);
         c.setCorridors(snappedRef.current);
@@ -421,8 +423,12 @@ export default function BayMap(p: BayMapProps) {
     const next = { ...systemsRef.current, [id]: on };
     setSystems(next);
     save(storage(), next);
-    controller.current?.setSystems(next);
-  }, []);
+    const c = controller.current;
+    c?.setSystems(next);
+    // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put.
+    const v = followBayRef.current && !snappedRef.current ? measure() : null;
+    if (c && v) c.go(bayFraming(p.extents, next, v));
+  }, [measure, p.extents]);
 
   const onPick = useCallback((id: string | null) => {
     setPick(id);
@@ -434,6 +440,7 @@ export default function BayMap(p: BayMapProps) {
   /** A shortcut: a framing, never a filter. Station is the schematic; the others move the camera in place. */
   const goTo = useCallback((to: Shortcut, id?: string) => {
     const c = controller.current;
+    if (to !== "bay") followBayRef.current = false;
     if (to === "station") {
       const sid = id ?? snappedRef.current ?? home;
       setMode("station");
@@ -454,10 +461,9 @@ export default function BayMap(p: BayMapProps) {
     address(shortcutPath(to));
     document.title = mapTitle(to);
     const v = measure();
-    lineRef.current = to === "line";
-    if (c && v) c.go(framing(to, stations, v));
-    else setStartLine(to === "line");
-  }, [address, corridor, home, measure, onSnap, stations]);
+    followBayRef.current = true;
+    if (c && v) c.go(bayFraming(p.extents, systemsRef.current, v));
+  }, [address, corridor, home, measure, onSnap, p.extents]);
 
   /** Links to /map/… in the shortcuts and the sheet move the map in place on a plain click; anything else follows them. */
   const onMapLink = useCallback((e: MouseEvent) => {
@@ -465,7 +471,7 @@ export default function BayMap(p: BayMapProps) {
     if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const url = new URL(a.href);
     if (url.origin !== location.origin || !/^\/map(\/|$)/.test(url.pathname) || url.pathname.endsWith(".json")) return;
-    const to = parsePath(url.pathname, url.hash);
+    const to = parsePath(url.pathname);
     if (to.station && !corridor.station(to.station)) return;
     e.preventDefault();
     goTo(to.shortcut, to.station);
@@ -493,11 +499,15 @@ export default function BayMap(p: BayMapProps) {
   const soloId = solo(systems);
   const soloLines = soloId && soloId !== "caltrain" ? p.systemLines[soloId] : undefined;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
+  // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
   const selected: Shortcut | null = mode === "station" ? "station"
-    : camera && viewport ? shortcutAt(camera, stations, viewport, snapped)
-    : p.shortcut === "area" ? "area" : startLine ? "line" : p.shortcut === "bay" ? "bay" : null;
+    : !snapped && followBayRef.current ? "bay"
+    : camera && viewport ? shortcutAt(camera, stations, viewport, snapped, bayFraming(p.extents, systems, viewport))
+    : p.shortcut === "area" ? "area" : null;
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
-  const order: Shortcut[] = ["bay", "line", "area", "station"];
+  const order: Shortcut[] = ["bay", "area", "station"];
+  // The first paint frames what Bay frames: the same points, so the map lands where the preview's lines already were.
+  const bayFrame = useMemo(() => bayPoints(p.extents, systems), [p.extents, systems]);
   const snappedStation = snapped ? corridor.station(snapped) : undefined;
   // The connecting systems' next departures, while a station that has any is the Area.
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
@@ -539,8 +549,8 @@ export default function BayMap(p: BayMapProps) {
             <Preview corridor={corridor} lines={p.preview} bearing={0} trains={positions} focus={snapped} className={cx(s.preview, mapReady && s.previewHidden)} />
           ) : (
             <>
-              <Preview corridor={corridor} lines={p.preview} bearing={startBearing({ width: 390, height: 844 })} trains={positions} className={cx(s.preview, s.previewPortrait, mapReady && s.previewHidden)} />
-              <Preview corridor={corridor} lines={p.preview} bearing={0} trains={positions} className={cx(s.preview, s.previewLandscape, mapReady && s.previewHidden)} />
+              <Preview corridor={corridor} lines={p.preview} frame={bayFrame} bearing={startBearing({ width: 390, height: 844 })} trains={positions} className={cx(s.preview, s.previewPortrait, mapReady && s.previewHidden)} />
+              <Preview corridor={corridor} lines={p.preview} frame={bayFrame} bearing={0} trains={positions} className={cx(s.preview, s.previewLandscape, mapReady && s.previewHidden)} />
             </>
           )
         ) : null}
@@ -632,8 +642,8 @@ export default function BayMap(p: BayMapProps) {
           {traffic.attribution ? <> · Traffic {traffic.attribution}</> : null}
         </p>
       ) : null}
-      <div className={cx(s.floating, s.shortcuts, !selected && s.noneSelected)} onClickCapture={onMapLink}>
-        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "line" ? "Line" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid) }))} />
+      <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
+        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid) }))} />
       </div>
 
       {mode === "map" ? (

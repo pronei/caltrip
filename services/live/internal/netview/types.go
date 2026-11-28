@@ -106,6 +106,6 @@ var DefaultPositions = map[string]string{
 	"vta":   PositionsReported,
 	"muni":  PositionsReported,
 	"bart":  PositionsEstimated,
-	"ferry": PositionsNone,
+	"ferry": PositionsReported,
 	"rail":  PositionsReported,
 }

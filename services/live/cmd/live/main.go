@@ -308,7 +308,7 @@ func describe(iv server.Intervals) string {
 
 // systemPositions is what each system's feed gives for placing its trains,
 // from the measurement (docs/handoff/live-systems-measurement.md), or
-// SYSTEM_POSITIONS ("vta=reported,muni=reported,bart=estimated,ferry=none").
+// SYSTEM_POSITIONS ("vta=reported,muni=reported,bart=estimated,ferry=reported").
 func systemPositions(log *slog.Logger) map[string]string {
 	out := map[string]string{}
 	for k, v := range netview.DefaultPositions {

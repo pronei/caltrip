@@ -1,14 +1,16 @@
-<!-- @dsCard group="Navigation" height=380 -->
+<!-- @dsCard group="Navigation" height=500 -->
 <div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h, useState } = window.React;
   const { SegmentedControl } = window.Caltrain;
   function Demo() {
-    const [tier, setTier] = useState("line");
+    const [tier, setTier] = useState("bay");
+    const shortcuts = [{ label: "Bay", href: "#bay" }, { label: "Area", href: "#area" }, { label: "Station", href: "#station" }];
     return h(React.Fragment, null,
-      h(SegmentedControl, { label: "Map tier", items: [{ id: "line", label: "Line" }, { id: "area", label: "Area" }, { id: "station", label: "Station" }], value: tier, onChange: setTier }),
-      h(SegmentedControl, { label: "Schedule", items: [{ label: "Weekday", href: "#weekday" }, { label: "Weekend", href: "#weekend" }], active: 0 })
+      h(SegmentedControl, { label: "Map tier", items: [{ id: "bay", label: "Bay" }, { id: "area", label: "Area" }, { id: "station", label: "Station" }], value: tier, onChange: setTier }),
+      h(SegmentedControl, { label: "Schedule", items: [{ label: "Weekday", href: "#weekday" }, { label: "Weekend", href: "#weekend" }], active: 0 }),
+      h(SegmentedControl, { label: "Map view, moved away from every shortcut", items: shortcuts, active: -1 })
     );
   }
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
