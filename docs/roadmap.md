@@ -119,6 +119,25 @@ Owner steps:
 - **Any time before WP17 reaches its sheet:** send [`docs/design/map-pane-brief.md`](design/map-pane-brief.md) to Claude Design and put the answer on WP17's issue. Without it the mockup's pane is built and the answer becomes a follow-up.
 - **After WP16 merges:** if its PR says the Fly machine needs 512 MB, that is a small monthly cost you accept by merging.
 
+## Map rework, second pass, 2026-11-27: four packages
+
+The six map packages are merged. The owner's notes from using the result are in [`docs/superpowers/specs/2026-11-27-map-second-pass-notes.md`](superpowers/specs/2026-11-27-map-second-pass-notes.md), each set against what `main` does, with what was decided. Each package's brief is its issue; the notes are the design.
+
+| id | package | notes | closes on the way | starts after |
+| --- | --- | --- | --- | --- |
+| WP21 | [A: the Bay ring, ferries, trains on their own lines](roadmap/wp21-map-tidy.md): `/map/` back in budget first; Line retired and Bay as the ring of the Bay; ferries live; dots on their lines with one system on | 2, 4, 7 | #200 #186 #199 | now |
+| WP22 | [B: stops that read at every zoom](roadmap/wp22-stops-by-rank.md): a rank for every station from the data; marks and names by rank | 1 | | now |
+| WP23 | [C: the pane](roadmap/wp23-map-pane.md): the designed pane, a pane that folds away, system cards with their legends, a picked train as a glyph of its kind | 5, 6, 8 | #190 | WP21, and the second design answer exported |
+| WP24 | [D: a card for any train, and how it has run lately](roadmap/wp24-train-card.md): a hover card; Caltrain timeliness over 7 and 30 days, kept in R2 | 3 | | WP21, and the R2 bucket and token |
+
+WP21 and WP22 run side by side (one owns the camera and the train layers, the other the stop layers). WP23 and WP24 run side by side after WP21; both touch `apps/web/src/baymap/sheets.tsx`, so the second to finish rebases.
+
+Owner steps:
+
+- **For WP23:** send [`docs/design/map-pane-brief-2.md`](design/map-pane-brief-2.md) to Claude Design on the Map pane canvas, then export the canvas into `docs/design/map-pane/` as `docs/design/README.md` describes. WP23 doesn't start without it.
+- **For WP24:** create a private R2 bucket (`caltrip-history`) and an API token scoped to it (object read and write), and set the four Fly secrets the brief names on `caltrip-live`.
+- **After WP21 merges:** ferries appear on production by day, with their switch off at first.
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.
