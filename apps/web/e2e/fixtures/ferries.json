@@ -1,0 +1,78 @@
+{
+ "row": {
+  "system": "ferry",
+  "feed": "511",
+  "positions": "reported",
+  "asOf": "2026-11-26T19:43:05Z",
+  "stale": false,
+  "vehicles": 4,
+  "unplaced": 2,
+  "everySeconds": 150
+ },
+ "vehicles": [
+  {
+   "id": "ferry:SB:20261102_20270228_oa_wknd1_oa_8",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "alongM": 0,
+   "asOf": "2026-11-26T19:42:56Z",
+   "source": "reported",
+   "standing": "ferry:san-francisco-ferry-terminal",
+   "next": {
+    "station": "ferry:san-francisco-ferry-terminal",
+    "alongM": 0,
+    "at": "2026-11-26T19:55:00Z"
+   },
+   "destination": "Main Street Alameda Ferry Terminal",
+   "provenance": "live"
+  },
+  {
+   "id": "ferry:SB:20261102_20270228_oa_wknd2_oa_5",
+   "system": "ferry",
+   "line": "ferry:oa",
+   "alongM": 10054,
+   "asOf": "2026-11-26T19:42:56Z",
+   "source": "reported",
+   "standing": "ferry:7209",
+   "next": {
+    "station": "ferry:7209",
+    "alongM": 10054,
+    "at": "2026-11-26T19:55:00Z"
+   },
+   "destination": "San Francisco Ferry Terminal",
+   "provenance": "live"
+  },
+  {
+   "id": "ferry:SB:20261102_20270228_oas_fss_oas_33",
+   "system": "ferry",
+   "line": "ferry:oas",
+   "alongM": 0,
+   "asOf": "2026-11-26T19:42:56Z",
+   "source": "reported",
+   "standing": "ferry:7216",
+   "next": {
+    "station": "ferry:7216",
+    "alongM": 0,
+    "at": "2026-11-26T19:43:11Z"
+   },
+   "destination": "Oakland Jack London Square Water Shuttle Dock",
+   "provenance": "live"
+  },
+  {
+   "id": "ferry:SB:20261102_20270228_vjo_wknd2_vjo_4",
+   "system": "ferry",
+   "line": "ferry:vjo",
+   "alongM": 0,
+   "asOf": "2026-11-26T19:42:56Z",
+   "source": "reported",
+   "standing": "ferry:san-francisco-ferry-terminal",
+   "next": {
+    "station": "ferry:san-francisco-ferry-terminal",
+    "alongM": 0,
+    "at": "2026-11-26T20:15:00Z"
+   },
+   "destination": "San Francisco Ferry Terminal",
+   "provenance": "live"
+  }
+ ]
+}

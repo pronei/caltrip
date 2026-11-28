@@ -5,7 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
 import { LIVE } from "./live";
-import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withMarks } from "./fixtures/marks";
+import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
 type Drawn = { id: string; system: string; at: [number, number]; alongM: number; standing: boolean; picked: boolean; source: string };
 type W = Window & { __caltripTrains(): Drawn[]; __caltripMap: { project(p: [number, number]): { x: number; y: number }; getContainer(): HTMLElement; getPaintProperty(l: string, p: string): unknown; queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
@@ -127,6 +127,20 @@ for (const vp of VIEWPORTS) {
       await run(page, 300);
       expect((await drawn(page)).filter((d) => d.system === "bart")).toHaveLength(0);
       expect((await drawn(page)).filter((d) => d.system === "muni").length).toBeGreaterThan(0);
+    });
+
+    test("ferries reported: off at first, on the map once switched on", async ({ page }) => {
+      await open(page, "/map/", { views: { network: withFerries() } });
+      await marks(page, 50);
+      expect((await drawn(page)).filter((d) => d.system === "ferry")).toHaveLength(0);
+      await expect(page.getByRole("switch", { name: /^Ferries/ })).toHaveAttribute("aria-checked", "false");
+      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "Ferries" }).click();
+      else await page.getByRole("switch", { name: /^Ferries/ }).click();
+      await run(page, 300);
+      const boats = (await drawn(page)).filter((d) => d.system === "ferry");
+      expect(boats.length).toBeGreaterThan(0);
+      for (const b of boats) expect(b.line, b.id).toMatch(/^ferry:/);
+      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("positions from 511");
     });
 
     test("each system's row says where its places come from", async ({ page }) => {
@@ -360,15 +374,18 @@ for (const vp of VIEWPORTS) {
 }
 
 // Accessibility (WCAG 2.2 A/AA) and screenshots with marks drawn, in both themes and at both sizes. Set
-// SHOTS=<dir> to keep the screenshots (docs/handoff/trains-that-move/ for the PR).
+// SHOTS=<dir> to keep the screenshots (docs/handoff/map-tidy/ for WP21's PR).
 for (const vp of VIEWPORTS) {
   for (const theme of ["light", "dark"] as const) {
-    for (const path of ["/map/", "/map/millbrae/"]) {
-      test(`axe, Archivo and a screenshot with marks: ${path} ${vp.width} ${theme}`, async ({ page }) => {
+    // The defaults, Caltrain alone and BART alone (WP21: the ring, and trains on their own lines), and an Area.
+    const ONLY = (id: string) => ({ caltrain: id === "caltrain", bart: id === "bart", vta: false, muni: false, ferry: false, rail: false });
+    for (const [path, name, systems] of [["/map/", "map", null], ["/map/", "map-caltrain", ONLY("caltrain")], ["/map/", "map-bart", ONLY("bart")], ["/map/millbrae/", "map-millbrae", null]] as const) {
+      test(`axe, Archivo and a screenshot with marks: ${name} ${vp.width} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.emulateMedia({ colorScheme: theme });
+        if (systems) await page.addInitScript((s) => localStorage.setItem("caltrip.mapSystems", JSON.stringify(s)), systems);
         await open(page, path, { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
-        await marks(page, 50);
+        await marks(page, systems ? 5 : 50);
         if (path === "/map/millbrae/") await expect(page.locator('section[aria-label="BART departures"] [data-conn-row]').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await run(page, 1000);
@@ -376,7 +393,7 @@ for (const vp of VIEWPORTS) {
         const { default: AxeBuilder } = await import("@axe-core/playwright");
         const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
         expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target?.join(" ")}`)).toEqual([]);
-        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${path.replace(/^\/|\/$/g, "").replace(/\//g, "-")}-${vp.width}-${theme}.png` });
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${vp.width}-${theme}.png` });
       });
     }
   }
