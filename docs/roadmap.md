@@ -138,6 +138,16 @@ Owner steps:
 - **For WP24:** create a private R2 bucket (`caltrip-history`) and an API token scoped to it (object read and write), and set the four Fly secrets the brief names on `caltrip-live`.
 - **After WP21 merges:** ferries appear on production by day, with their switch off at first.
 
+### Next, not yet cut (owner, 2026-11-27)
+
+Three more asks, recorded so they aren't lost. None belongs inside WP21 to WP24: they are on other screens. Each becomes a package once its open question is answered.
+
+| Ask | Shape (a proposal) | Couples with | Open |
+| --- | --- | --- | --- |
+| **Alerts: filter when there are many.** "Filter per service if there are multiple alerts (more than 5, perhaps)." | When the page holds more than 5 alerts, a row of filter chips appears above the groups; 5 or fewer, no chips. The groups (On your trips, Across the line, Planned) stay. | The open alerts issues, as one "Alerts, second pass" package: #131 (blank without script), #157 and #158 (hours-old copies labelled as 511's) | What "service" means here: what an alert is about (trains, a station, an elevator, planned work), or Local / Limited / Express, or, later, the system (Caltrain, BART). Today every alert is Caltrain's. |
+| **Stations: every system, filtered by system.** "Filter by System but show all the stations with the appropriate System tag (logo if permitted), since the default view will be all stations." | The Stations page lists every drawn system's stations, each with a tag for its system, and chips to filter by system; all shown at first. The data is already in `network.json`. | After WP22 (every station gets a rank, which can order the list) and WP23 (the four vehicle glyphs and the system colours, which are the tag) | **Logos are not permitted**: the repo's rule is no agency logo or wordmark, and they are trademarks. The tag is the system's colour, its vehicle glyph and its name. Also open: what a BART or Muni station's row links to, since only Caltrain stations have pages (a proposal: the map, centred on it). |
+| **Timetable: reversing direction moves.** "Motion grammar for reversing the directions." | When the swap button is pressed, the two station names Carry past each other to their new places and the timetable's rows Depart and Arrive in the new direction; figures swap at once and never fade; a reduced-motion twin. The same bar is on Plan, so it gets it too. | #169 (the StationPicker on Now), as one small "station bar" package: both are the From / To bar | Nothing. |
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.
