@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A card for any train</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="display: inline-block;">
+<div class="{{cls}}" role="group" aria-label="{{t.label}}">
+<div class="mp-hc-head">
+<span class="mp-gtile" aria-hidden="true"><dc-import name="Kind" system="{{t.system}}" size="17px" hint-size="17px,17px"></dc-import></span>
+<sc-if value="{{t.isCaltrain}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="Caltrain.TrainChip" number="{{t.number}}" service="{{t.service}}" size="sm"></x-import></sc-if>
+<sc-if value="{{t.hasLine}}" hint-placeholder-val="{{false}}"><span class="mp-lineswatch" style="background: {{t.lineColor}};" aria-hidden="true"></span></sc-if>
+<p class="mp-hc-title">{{t.title}}</p>
+</div>
+<p class="mp-hc-where">{{t.where}}</p>
+<div class="mp-hc-next">
+<span class="ct-text-label">Next</span>
+<span class="mp-hc-stop">{{t.next}}</span>
+<sc-if value="{{t.hasTime}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{t.nextTime}}"></x-import></sc-if>
+<sc-if value="{{t.about}}" hint-placeholder-val="{{false}}"><span style="color: var(--ct-ink-2);">about</span><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{t.nextTime}}"></x-import></sc-if>
+<sc-if value="{{t.onTime}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="Caltrain.DelayTag" on-time="{{yes}}" compact="{{yes}}"></x-import></sc-if>
+<sc-if value="{{t.isLate}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="Caltrain.DelayTag" minutes="{{t.delay}}" compact="{{yes}}"></x-import></sc-if>
+<sc-if value="{{t.byTimetable}}" hint-placeholder-val="{{false}}"><span style="color: var(--ct-ink-2);">by the timetable</span></sc-if>
+</div>
+<p class="mp-hc-how"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="{{t.mark}}" system="{{t.markSystem}}"></x-import></span>{{t.how}}</p>
+<sc-if value="{{t.isCaltrain}}" hint-placeholder-val="{{true}}">
+<dc-import name="Timeliness" theme="{{theme}}" kind="{{t.history}}" span="{{span}}" uid="{{uid}}" hint-size="268px,140px"></dc-import>
+</sc-if>
+<sc-if value="{{t.noHistory}}" hint-placeholder-val="{{false}}">
+<p class="mp-hc-quiet">{{t.noHistoryWords}}</p>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"train":{"editor":"enum","options":["522","150","153","424","148","151","bart","vta","muni"],"default":"522"},"span":{"editor":"enum","options":["7","30"],"default":"7"},"$preview":{"width":296,"height":330}}'>
+// Places and next stops: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026. Report ages, the 150's delay,
+// the BART, VTA and Muni trains, and every timeliness figure are illustrative.
+const C = (number, service, dir, where, next, nextTime, how, mark, history, delay) => ({ system: 'caltrain', isCaltrain: true, number, service,
+  title: dir + ' ' + { express: 'Express', limited: 'Limited', local: 'Local' }[service], where, next, nextTime, how, mark, markSystem: undefined,
+  history, delay: delay || 0, label: dir + ' ' + service + ' ' + number });
+const T = {
+  '522': C('522', 'express', 'Southbound', 'Between Redwood City and Palo Alto', 'Palo Alto', '17:59', 'Reported 40 seconds ago', 'reported', 'ontime'),
+  '150': C('150', 'local', 'Southbound', 'At Hillsdale', 'Belmont', '18:04', 'Reported 8 seconds ago', 'reported', 'late', 3),
+  '153': C('153', 'local', 'Northbound', 'Between Tamien and San Jose Diridon', 'San Jose Diridon', '17:58', 'Reported 26 seconds ago', 'reported', 'cancelled'),
+  '424': C('424', 'limited', 'Southbound', 'Between 22nd Street and South San Francisco', 'South San Francisco', '18:01', 'Reported 31 seconds ago', 'reported', 'few'),
+  '148': C('148', 'local', 'Southbound', 'Between Mountain View and Sunnyvale', 'Sunnyvale', '17:58', 'Report getting old: 2 minutes', 'ageing', 'since'),
+  '151': Object.assign(C('151', 'local', 'Northbound', 'Between Palo Alto and Menlo Park', 'Menlo Park', '17:58', 'No report from this train: placed by the timetable', 'timetable', 'ontime'), { byTimetable: true }),
+  bart: { system: 'bart', title: 'BART · Yellow line to Antioch', lineColor: '#ffff33', where: 'Between SFO and San Bruno', next: 'San Bruno', nextTime: '18:00', about: true, how: 'Estimated from BART’s stop times, 20 seconds ago', mark: 'estimated', markSystem: 'bart', noHistory: true, noHistoryWords: 'How a train has run is kept for Caltrain only: BART’s trains don’t keep a number from day to day.', label: 'BART Yellow line train to Antioch' },
+  vta: { system: 'vta', title: 'VTA · Orange Line to Alum Rock', lineColor: '#cc6600', where: 'Between Great America and Lick Mill', next: 'Lick Mill', nextTime: '17:59', about: true, how: 'Reported 15 seconds ago', mark: 'reported', markSystem: 'vta', noHistory: true, noHistoryWords: 'How a train has run is kept for Caltrain only.', label: 'VTA Orange Line train to Alum Rock' },
+  muni: { system: 'muni', title: 'Muni · N to Ocean Beach', lineColor: '#005b95', where: 'On Judah Street, between 28th and 31st Avenues', next: 'Judah St & 31st Ave', nextTime: '17:58', about: true, how: 'Reported 10 seconds ago', mark: 'reported', markSystem: 'muni', noHistory: true, noHistoryWords: 'How a train has run is kept for Caltrain only.', label: 'Muni N train to Ocean Beach' }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const key = this.props.train || '522';
+    const base = T[key] || T['522'];
+    const t = Object.assign({ hasLine: !!base.lineColor, hasTime: !base.about && !base.byTimetable, about: !!base.about,
+      onTime: base.isCaltrain && !base.byTimetable && !base.delay, isLate: base.delay > 0, byTimetable: !!base.byTimetable,
+      noHistory: !!base.noHistory, isCaltrain: !!base.isCaltrain, number: '', service: 'local', lineColor: 'transparent', delay: 0, noHistoryWords: '', history: 'ontime' }, base);
+    if (base.byTimetable) t.hasTime = true;
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      cls: 'mp-hc mp-sys-' + t.system, t, yes: true,
+      span: String(this.props.span || '7'), uid: 'hc-' + key
+    };
+  }
+}
+</script>
+</body>
+</html>

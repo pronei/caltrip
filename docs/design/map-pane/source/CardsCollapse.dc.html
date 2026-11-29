@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: putting the pane away</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="flex-direction: column;">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 2480px;">
+<h2 class="mp-col-h">Putting the pane away · {{th.label}}</h2>
+<div class="mp-row" style="gap: 40px;">
+<sc-for list="{{buttons}}" as="b" hint-placeholder-count="4">
+<div class="mp-cell" style="width: 220px;">
+<p class="ct-text-label mp-cap">{{b.cap}}</p>
+<div style="position: relative; height: 64px; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; border-radius: 14px; background: var(--ct-canvas); box-shadow: inset 0 0 0 1px var(--ct-border);">
+<button type="button" class="mp-ctl mp-ctl-pane" style="margin: 0;" data-hover="{{b.hover}}" data-focus="{{b.focus}}" aria-expanded="{{b.expanded}}" aria-controls="map-pane" aria-label="{{b.label}}">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"></rect><path d="M14.5 5v14"></path><path d="{{b.chevron}}"></path></svg>
+<sc-if value="{{b.tip}}" hint-placeholder-val="{{false}}"><span class="mp-tip" aria-hidden="true">{{b.label}}</span></sc-if>
+</button>
+</div>
+<p class="mp-note">{{b.note}}</p>
+</div>
+</sc-for>
+<div class="mp-cell" style="width: 640px;">
+<p class="ct-text-label mp-cap">Put away: nothing but the column</p>
+<p class="mp-note">No rail. The pane Departs off the right edge and the column rides its edge to the screen’s, the pane’s own button on top. The map gets the width back; the shortcuts and attribution re-centre on it. A picked train keeps its glance, floating at the top right beside the column (see the put-away boards); the glance opens the pane at the train’s card. The choice is kept on the device (caltrip.mapPane) and the page opens as it was left; under 900px there is no pane to put away.</p>
+</div>
+</div>
+<p class="ct-text-label mp-cap" style="margin-top: 8px;">The move, frame by frame (shown at 40%): the pane Departs, 300 ms; the camera Glides, 318 ms; the column and shortcuts travel with the edge</p>
+<div class="mp-row" style="gap: 24px; flex-wrap: nowrap;">
+<sc-for list="{{th.frames}}" as="f" hint-placeholder-count="4">
+<div class="mp-cell">
+<div class="mp-frame" style="width: 576px; height: 360px;">
+<div style="position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform: scale(0.4); transform-origin: 0 0;">
+<img src="{{f.img}}" alt="" style="position: absolute; inset: 0; width: 1440px; height: 900px;">
+<dc-import name="MapChrome" theme="{{th.theme}}" device="desk" pane="{{f.pane}}" edge="{{f.edge}}" shortcut="bay" hint-size="1440px,900px"></dc-import>
+<div class="mp-side" style="transform: translateX({{f.shift}});">
+<dc-import name="Pane" theme="{{th.theme}}" layout="side" scene="bay" hint-size="400px,900px"></dc-import>
+</div>
+</div>
+</div>
+<p class="mp-ms">{{f.ms}}</p>
+<p class="mp-note" style="max-width: 560px;">{{f.note}}</p>
+</div>
+</sc-for>
+</div>
+<p class="mp-note" style="max-width: 1200px;"><strong>Bringing it back</strong> is the same in reverse: the pane Arrives in 400 ms (it brakes to its place) while the camera Glides back in 318 ms. <strong>If the rider had moved the map</strong> (no shortcut selected), the camera keeps the same place in the middle of what is visible: same zoom, the centre Glides by half the pane’s width. <strong>At a shortcut’s framing</strong> it re-fits that framing to the new width (the Bay ring here fills its height either way, so only the centre moves). <strong>Reduced motion</strong>: the pane and camera are at their new places on the next frame.</p>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2480,"height":1960}}'>
+// Frames: /map from main at the Bay framing, the camera rendered at each frame's place along the Glide; the pane's
+// place along the Depart curve: 0, 10.5%, 36.7%, 100% of 400px.
+const FRAMES = [
+  { ms: '0 ms', key: '0', p: 0, note: 'The click on Hide panel.' },
+  { ms: '100 ms', key: '100', p: 0.105, note: 'The pane is slow off the mark (Depart); the camera is half way (Glide starts fast and brakes). What it uncovers is already drawn.' },
+  { ms: '200 ms', key: '200', p: 0.367, note: 'The pane gathers speed toward the edge; the camera is braking.' },
+  { ms: '318 ms', key: '318', p: 1, note: 'At rest: the pane left at 300 ms, the camera settles at 318. The column is at the screen’s edge with Show panel on top.' }
+];
+const IMG = {
+  '0': ['/_blob/096ef5557c8ad6d0e7afe78e1149b545', '/_blob/53e6131de7609b48860dc905a91f87a4'],
+  '100': ['/_blob/93a2a78ef624b64963419dd397570cca', '/_blob/1a29f07623bab8e5c14437ca40628929'],
+  '200': ['/_blob/6271a2645aa87af200f983739d009268', '/_blob/0b7c0f33e4cb8cac13c88f9289f02261'],
+  '318': ['/_blob/2a71dd266c7be41183a9c5db6c91d07d', '/_blob/45e37d72484262af332d8dc780ba5288']
+};
+const OPEN = 'M7.5 9.5 10 12l-2.5 2.5', SHUT = 'M10 9.5 7.5 12l2.5 2.5';
+class Component extends DCLogic {
+  renderVals() {
+    const frames = (dark) => FRAMES.map((f) => ({ ms: f.ms, note: f.note, img: IMG[f.key][dark ? 1 : 0], pane: f.p === 0 ? 'open' : 'closed', edge: Math.round(400 * (1 - f.p) * 10) / 10, shift: Math.round(400 * f.p * 10) / 10 + 'px' }));
+    return {
+      themes: [{ theme: 'light', label: 'Daylight', frames: frames(false) }, { theme: 'dark', label: 'Railroad Earth', frames: frames(true) }],
+      buttons: [
+        { cap: 'Pane open', label: 'Hide panel', expanded: 'true', chevron: OPEN, hover: 'false', focus: 'false', tip: false, note: 'A 44px rounded square on top of the column, 16px off the pane’s edge, 8px further from the map’s round controls.' },
+        { cap: 'Put away', label: 'Show panel', expanded: 'false', chevron: SHUT, hover: 'false', focus: 'false', tip: false, note: 'At the screen’s top right. The chevron turns with Roll.' },
+        { cap: 'Pointer on it', label: 'Hide panel', expanded: 'true', chevron: OPEN, hover: 'true', focus: 'false', tip: true, note: 'Its name shows beside it after the same 150 ms rest. The name is the button’s name, with aria-expanded.' },
+        { cap: 'Keyboard focus', label: 'Hide panel', expanded: 'true', chevron: OPEN, hover: 'false', focus: 'true', tip: false, note: 'It sits just before the pane in the tab order and controls it (aria-controls).' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

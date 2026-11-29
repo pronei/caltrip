@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The map's chrome</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-chrome" data-theme="{{theme}}" style="width: {{w}}; height: {{h}};">
+<sc-if value="{{showColumn}}" hint-placeholder-val="{{true}}">
+<div class="mp-column2" style="top: {{colTop}}; right: {{colRight}};">
+<sc-if value="{{isDesk}}" hint-placeholder-val="{{true}}">
+<button type="button" class="mp-ctl mp-ctl-pane" data-hover="{{tip}}" data-focus="{{focusPane}}" aria-expanded="{{expanded}}" aria-controls="map-pane" aria-label="{{paneLabel}}" onClick="{{togglePane}}">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"></rect><path d="M14.5 5v14"></path><path d="{{chevron}}"></path></svg>
+<sc-if value="{{tip}}" hint-placeholder-val="{{false}}"><span class="mp-tip" aria-hidden="true">{{paneLabel}}</span></sc-if>
+</button>
+</sc-if>
+<x-import component-from-global-scope="Caltrain.Compass" bearing="{{bearing}}" on-reset="{{noop}}"></x-import>
+<button type="button" class="mp-ctl" aria-label="Show where I am"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5" class="mp-fill"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg></button>
+<nav aria-label="Map zoom" style="display: flex; flex-direction: column; gap: 8px;">
+<button type="button" class="mp-ctl" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="mp-ctl" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+</nav>
+</div>
+<sc-if value="{{showShort}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: {{shortLeft}}; top: {{shortTop}}; width: 264px; height: 44px;">
+<dc-import name="Shortcuts" theme="{{theme}}" selected="{{shortcut}}" disabled="{{disabled}}" hint="{{hint}}" hint-bottom="{{hintBottom}}" hint-size="264px,44px"></dc-import>
+</div>
+</sc-if>
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{false}}">
+<div class="mp-scale" style="left: 12px; top: {{scaleTop}};"><x-import component-from-global-scope="Caltrain.ScaleBar" meters="{{meters}}" pixels="{{pixels}}"></x-import></div>
+</sc-if>
+<p class="mp-attr" style="right: {{attrRight}}; top: {{attrTop}};"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"device":{"editor":"enum","options":["desk","phone"],"default":"desk"},"pane":{"editor":"enum","options":["open","closed"],"default":"open"},"edge":{"editor":null},"shortcut":{"editor":"enum","options":["bay","area","station","none"],"default":"bay"},"disabled":{"editor":"boolean","default":false},"hint":{"editor":"boolean","default":false},"sheet":{"editor":"enum","options":["peek","half","full"],"default":"peek"},"bearing":{"editor":null},"meters":{"editor":null},"pixels":{"editor":null},"tip":{"editor":"boolean","default":false},"focusPane":{"editor":"boolean","default":false},"onPane":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+// Desktop: the column sits at the pane's edge (16px off it) with the pane's own button on top, 8px further from the
+// map's controls; it travels with the edge. The shortcuts sit bottom centre of what the pane leaves; the attribution
+// bottom right of it. Phone: the column under the header, the shortcuts, scale and attribution ride above the sheet.
+const SHEET = { peek: 92, half: 422, full: 772 };
+const OPEN_CHEV = 'M7.5 9.5 10 12l-2.5 2.5';
+const SHUT_CHEV = 'M10 9.5 7.5 12l2.5 2.5';
+class Component extends DCLogic {
+  renderVals() {
+    const desk = (this.props.device || 'desk') === 'desk';
+    const open = (this.props.pane || 'open') === 'open';
+    const px = (n) => Math.round(n * 10) / 10 + 'px';
+    if (desk) {
+      // edge: the pane's left edge from the screen's right edge (400 open, 0 put away), for the frames in between.
+      const edge = this.props.edge !== undefined && this.props.edge !== null ? Number(this.props.edge) : (open ? 400 : 0);
+      const centre = 24 + (1440 - 24 - (edge + 24)) / 2;
+      return {
+        theme: this.props.theme === 'dark' ? 'dark' : 'light', w: '1440px', h: '900px',
+        isDesk: true, isPhone: false, showColumn: true, showShort: true,
+        colTop: '16px', colRight: px(edge + 16),
+        expanded: open ? 'true' : 'false', paneLabel: open ? 'Hide panel' : 'Show panel', chevron: open ? OPEN_CHEV : SHUT_CHEV,
+        tip: !!this.props.tip, focusPane: this.props.focusPane ? 'true' : 'false',
+        togglePane: () => this.props.onPane && this.props.onPane(open ? 'closed' : 'open'),
+        bearing: 0, noop: () => {},
+        shortcut: this.props.shortcut || 'bay', disabled: !!this.props.disabled, hint: !!this.props.hint,
+        shortLeft: px(centre - 132), shortTop: '840px', hintBottom: 52,
+        attrRight: px(edge + 16), attrTop: '872px',
+        meters: 0, pixels: 0, scaleTop: '0px'
+      };
+    }
+    const sheet = this.props.sheet || 'peek';
+    const s = SHEET[sheet];
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light', w: '390px', h: '844px',
+      isDesk: false, isPhone: true, showColumn: sheet !== 'full', showShort: true,
+      colTop: '68px', colRight: '12px',
+      expanded: 'true', paneLabel: '', chevron: OPEN_CHEV, tip: false, focusPane: 'false', togglePane: () => {},
+      bearing: this.props.bearing !== undefined ? Number(this.props.bearing) : -30, noop: () => {},
+      shortcut: this.props.shortcut || 'bay', disabled: !!this.props.disabled, hint: !!this.props.hint,
+      shortLeft: '63px', shortTop: px(844 - s - 8 - 44), hintBottom: 84,
+      meters: Number(this.props.meters) || 10000, pixels: Number(this.props.pixels) || 69,
+      scaleTop: px(844 - s - 76),
+      attrRight: '8px', attrTop: px(844 - s - 8 - 52 - 16)
+    };
+  }
+}
+</script>
+</body>
+</html>

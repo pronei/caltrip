@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map shortcuts: Bay, Area, Station</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="position: relative; width: 264px; height: 44px;">
+<div class="mp-short" data-none="{{none}}" data-off="{{off}}" style="left: 0; top: 0; width: 264px;">
+<x-import component-from-global-scope="Caltrain.SegmentedControl" label="Map views" items="{{items}}" active="{{active}}"></x-import>
+</div>
+<sc-if value="{{hint}}" hint-placeholder-val="{{false}}">
+<p class="mp-short-hint" id="short-hint" style="left: 132px; bottom: {{hintBottom}};">No Caltrain station near the middle of the map</p>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"selected":{"editor":"enum","options":["bay","area","station","none"],"default":"bay"},"disabled":{"editor":"boolean","default":false},"hint":{"editor":"boolean","default":false},"station":{"editor":null},"hintBottom":{"editor":null},"$preview":{"width":264,"height":44}}'>
+// Three shortcuts: Bay frames the ring of the Bay round what is switched on; Area and Station go to the Caltrain
+// station nearest the middle of the map. /map/#line lands on Bay. With no station near, Area and Station can't go
+// anywhere: they say so (the hint above the control) and do nothing.
+const ORDER = ['bay', 'area', 'station'];
+class Component extends DCLogic {
+  renderVals() {
+    const sel = this.props.selected || 'bay';
+    const st = this.props.station || 'millbrae';
+    const off = !!this.props.disabled;
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      items: [{ label: 'Bay', href: '#bay' }, { label: 'Area', href: off ? '#none' : '#area-' + st }, { label: 'Station', href: off ? '#none-station' : '#station-' + st }],
+      active: ORDER.indexOf(sel),
+      none: sel === 'none' ? 'true' : 'false', off: off ? 'true' : 'false',
+      hint: off && !!this.props.hint,
+      hintBottom: (Number(this.props.hintBottom) || 52) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

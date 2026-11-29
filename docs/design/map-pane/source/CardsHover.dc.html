@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: a card for any train</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 1080px;">
+<h2 class="mp-col-h">A card for any train · {{th.label}}</h2>
+<div class="mp-row">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="8">
+<div class="mp-cell" style="width: 296px;">
+<p class="ct-text-label mp-cap">{{c.cap}}</p>
+<dc-import name="HoverCard" theme="{{th.theme}}" train="{{c.train}}" span="{{c.span}}" hint-size="296px,280px"></dc-import>
+<p class="mp-note">{{c.note}}</p>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2160,"height":1300}}'>
+// Every figure is illustrative: the record starts the day this ships.
+const CARDS = [
+  { train: '522', cap: 'On time nearly every day', note: 'Words and figures, no drawing: the service keeps per train the days seen, how many on time and the median minutes late, which a sentence says whole.' },
+  { train: '150', cap: 'Usually late, and late now', note: 'Lateness now (+3, the kit’s DelayTag) and how it usually runs are two facts in two places. Late is late-ink, never signal.' },
+  { train: '153', cap: 'A cancellation in the span', note: 'Cancelled days are left out of the count and said on their own line.' },
+  { train: '424', cap: 'Fewer than 3 days recorded', note: 'Below 3 days there is no figure to give: it says so and how many days it has.' },
+  { train: '148', span: '30', cap: 'History only since a date (30 days)', note: 'Until 30 days have passed, the 30-day view starts with the date its record starts.' },
+  { train: '151', cap: 'Placed by the timetable alone', note: 'No live details: the next stop is the timetable’s, and there is no lateness to give. Its history still shows.' },
+  { train: 'bart', cap: 'BART: live details, no history', note: 'BART trains keep no number from day to day, so there is nothing to compare a run with; the card says why in a line.' }
+];
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ theme: 'light', label: 'Daylight' }, { theme: 'dark', label: 'Railroad Earth' }],
+      cards: CARDS.map((c) => ({ span: '7', ...c }))
+    };
+  }
+}
+</script>
+</body>
+</html>

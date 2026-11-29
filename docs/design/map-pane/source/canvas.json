@@ -15,7 +15,7 @@
    "y": 0,
    "w": 1440,
    "h": 900,
-   "title": "Desktop 1440 · Bay · nothing picked · Daylight",
+   "title": "Desktop 1440 · Bay (the ring) · nothing picked · Daylight",
    "is_interactive": true
   },
   "DeskBayDark.dc.html": {
@@ -23,7 +23,7 @@
    "y": 0,
    "w": 1440,
    "h": 900,
-   "title": "Desktop 1440 · Bay · nothing picked · Railroad Earth",
+   "title": "Desktop 1440 · Bay (the ring) · nothing picked · Railroad Earth",
    "is_interactive": true
   },
   "DeskPicked.dc.html": {
@@ -245,14 +245,14 @@
    "x": 0,
    "y": 9100,
    "w": 940,
-   "h": 1040,
-   "title": "Parts · the sheet at peek"
+   "h": 1300,
+   "title": "Parts · the sheet at peek, and the desktop’s floating glance"
   },
   "CardsPicked.dc.html": {
    "x": 1020,
    "y": 9100,
    "w": 960,
-   "h": 1260,
+   "h": 1720,
    "title": "Parts · the picked train",
    "is_interactive": true
   },
@@ -264,11 +264,11 @@
    "title": "Parts · stations"
   },
   "CardsLayers.dc.html": {
-   "x": 0,
-   "y": 11180,
-   "w": 2240,
-   "h": 1560,
-   "title": "Parts · on the map: systems and roads",
+   "x": 6000,
+   "y": 9260,
+   "w": 2680,
+   "h": 2900,
+   "title": "Parts · system cards, every state",
    "is_interactive": true
   },
   "CardsChange.dc.html": {
@@ -313,7 +313,7 @@
    "x": 950,
    "y": 20400,
    "w": 400,
-   "h": 300,
+   "h": 460,
    "title": "Component · Picked",
    "is_interactive": true
   },
@@ -327,8 +327,8 @@
   "Layers.dc.html": {
    "x": 1910,
    "y": 20400,
-   "w": 400,
-   "h": 560,
+   "w": 368,
+   "h": 620,
    "title": "Component · Layers",
    "is_interactive": true
   },
@@ -369,6 +369,254 @@
    "w": 390,
    "h": 844,
    "title": "Component · PhoneScreen",
+   "is_interactive": true
+  },
+  "DeskClosed.dc.html": {
+   "x": 6000,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · pane put away · Daylight",
+   "is_interactive": true
+  },
+  "DeskClosedDark.dc.html": {
+   "x": 7520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · pane put away · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskClosedPicked.dc.html": {
+   "x": 6000,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · pane put away, the 522 picked · Daylight",
+   "is_interactive": true
+  },
+  "DeskClosedPickedDark.dc.html": {
+   "x": 7520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · pane put away, the 522 picked · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskSystems.dc.html": {
+   "x": 6000,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · system cards: Caltrain pinned, pointing at BART · Daylight",
+   "is_interactive": true
+  },
+  "DeskSystemsDark.dc.html": {
+   "x": 7520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · system cards: Caltrain pinned, pointing at BART · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskHover.dc.html": {
+   "x": 6000,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card for the 150 · Daylight",
+   "is_interactive": true
+  },
+  "DeskHoverDark.dc.html": {
+   "x": 7520,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card for the 150 · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskHoverEdge.dc.html": {
+   "x": 6000,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card near the pane and the foot of the map · Daylight",
+   "is_interactive": true
+  },
+  "DeskHoverEdgeDark.dc.html": {
+   "x": 7520,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card near the pane and the foot of the map · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskHoverBusy.dc.html": {
+   "x": 6000,
+   "y": 5100,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card for a BART train in a busy stretch · Daylight",
+   "is_interactive": true
+  },
+  "DeskHoverBusyDark.dc.html": {
+   "x": 7520,
+   "y": 5100,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · a card for a BART train in a busy stretch · Railroad Earth",
+   "is_interactive": true
+  },
+  "DeskNoStation.dc.html": {
+   "x": 6000,
+   "y": 6120,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · moved away: no Caltrain station near, Area and Station disabled · Daylight",
+   "is_interactive": true
+  },
+  "DeskNoStationDark.dc.html": {
+   "x": 7520,
+   "y": 6120,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · moved away: no Caltrain station near, Area and Station disabled · Railroad Earth",
+   "is_interactive": true
+  },
+  "SpecPane2.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "Spec · second pass: decisions, measurements, motion, keyboard, screen readers"
+  },
+  "PhoneSystems.dc.html": {
+   "x": 6000,
+   "y": 7480,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · system cards in the sheet, BART opened · half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneSystemsDark.dc.html": {
+   "x": 6470,
+   "y": 7480,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · system cards in the sheet, BART opened · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneNoStation.dc.html": {
+   "x": 6940,
+   "y": 7480,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · moved away: no Caltrain station near · peek · Daylight",
+   "is_interactive": true
+  },
+  "PhoneNoStationDark.dc.html": {
+   "x": 7410,
+   "y": 7480,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · moved away: no Caltrain station near · peek · Railroad Earth",
+   "is_interactive": true
+  },
+  "CardsSweep.dc.html": {
+   "x": 6000,
+   "y": 12280,
+   "w": 2600,
+   "h": 1720,
+   "title": "Parts · the pointer down all six, nothing moving"
+  },
+  "CardsKeys.dc.html": {
+   "x": 6000,
+   "y": 14120,
+   "w": 1808,
+   "h": 1560,
+   "title": "Parts · each system’s key",
+   "is_interactive": true
+  },
+  "CardsHover.dc.html": {
+   "x": 7888,
+   "y": 14120,
+   "w": 2160,
+   "h": 1300,
+   "title": "Parts · a card for any train, every state",
+   "is_interactive": true
+  },
+  "CardsBadge.dc.html": {
+   "x": 6000,
+   "y": 15800,
+   "w": 3200,
+   "h": 2460,
+   "title": "Parts · a picked train becomes its kind"
+  },
+  "CardsShortcuts.dc.html": {
+   "x": 9280,
+   "y": 15800,
+   "w": 1520,
+   "h": 600,
+   "title": "Parts · Bay · Area · Station"
+  },
+  "CardsCollapse.dc.html": {
+   "x": 6000,
+   "y": 18380,
+   "w": 2480,
+   "h": 1960,
+   "title": "Parts · putting the pane away, frame by frame"
+  },
+  "Kind.dc.html": {
+   "x": 6000,
+   "y": 20760,
+   "w": 40,
+   "h": 40,
+   "title": "Component · Kind"
+  },
+  "Badge.dc.html": {
+   "x": 6120,
+   "y": 20760,
+   "w": 40,
+   "h": 40,
+   "title": "Component · Badge"
+  },
+  "Timeliness.dc.html": {
+   "x": 6240,
+   "y": 20760,
+   "w": 268,
+   "h": 150,
+   "title": "Component · Timeliness",
+   "is_interactive": true
+  },
+  "HoverCard.dc.html": {
+   "x": 6588,
+   "y": 20760,
+   "w": 296,
+   "h": 330,
+   "title": "Component · HoverCard",
+   "is_interactive": true
+  },
+  "SystemCard.dc.html": {
+   "x": 6964,
+   "y": 20760,
+   "w": 368,
+   "h": 300,
+   "title": "Component · SystemCard",
+   "is_interactive": true
+  },
+  "Shortcuts.dc.html": {
+   "x": 7412,
+   "y": 20760,
+   "w": 264,
+   "h": 44,
+   "title": "Component · Shortcuts"
+  },
+  "MapChrome.dc.html": {
+   "x": 7756,
+   "y": 20760,
+   "w": 1440,
+   "h": 900,
+   "title": "Component · MapChrome",
    "is_interactive": true
   }
  },
@@ -418,7 +666,39 @@
   "Stations.dc.html",
   "AreaBody.dc.html",
   "DeskScreen.dc.html",
-  "PhoneScreen.dc.html"
+  "PhoneScreen.dc.html",
+  "DeskClosed.dc.html",
+  "DeskClosedDark.dc.html",
+  "DeskClosedPicked.dc.html",
+  "DeskClosedPickedDark.dc.html",
+  "DeskSystems.dc.html",
+  "DeskSystemsDark.dc.html",
+  "DeskHover.dc.html",
+  "DeskHoverDark.dc.html",
+  "DeskHoverEdge.dc.html",
+  "DeskHoverEdgeDark.dc.html",
+  "DeskHoverBusy.dc.html",
+  "DeskHoverBusyDark.dc.html",
+  "DeskNoStation.dc.html",
+  "DeskNoStationDark.dc.html",
+  "SpecPane2.dc.html",
+  "PhoneSystems.dc.html",
+  "PhoneSystemsDark.dc.html",
+  "PhoneNoStation.dc.html",
+  "PhoneNoStationDark.dc.html",
+  "CardsSweep.dc.html",
+  "CardsKeys.dc.html",
+  "CardsHover.dc.html",
+  "CardsBadge.dc.html",
+  "CardsShortcuts.dc.html",
+  "CardsCollapse.dc.html",
+  "Kind.dc.html",
+  "Badge.dc.html",
+  "Timeliness.dc.html",
+  "HoverCard.dc.html",
+  "SystemCard.dc.html",
+  "Shortcuts.dc.html",
+  "MapChrome.dc.html"
  ],
  "notes": {
   "t-desk": {
@@ -453,13 +733,53 @@
    "x": 4480,
    "y": 0,
    "w": 360,
-   "text": "Data on this canvas. From the timetable: Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125). From the data: stations, Express stops, days, places to change, line names and colours, bus routes (511 regional GTFS, Nov 25). Illustrative: which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA, ACE and Capitol Corridor time, traffic ages. Backdrops: /map from main (f40c62f), built and shot with the dev tiles, the old sheet hidden."
+   "text": "Data on this canvas. From the timetable: Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125); the ferry and Capitol Corridor 544 in the badge crops. From the data: stations, Express stops, places to change, line and route names and colours, bus routes (511 regional GTFS, Nov 25). Illustrative: which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA and Muni train and time, every timeliness figure, traffic ages. Backdrops: /map from main (7b85967, PUBLIC_E2E build), dev tiles, Bay framed on the ring, the map’s chrome hidden and drawn on the canvas."
   },
   "n-brief": {
    "x": 4480,
    "y": 560,
    "w": 360,
    "text": "Answers docs/design/map-pane-brief.md and the notes in #190. The seven decisions and the spec are on the board to the left. Every board is interactive: pick a train, switch systems, tap the sheet’s handle."
+  },
+  "t-second": {
+   "x": 6000,
+   "y": -300,
+   "text": "Second pass · the pane put away, system cards, a card for any train, a picked train’s kind, three shortcuts",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "t-second-phone": {
+   "x": 6000,
+   "y": 7180,
+   "text": "Second pass · phone",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "t-second-parts": {
+   "x": 6000,
+   "y": 8960,
+   "text": "Second pass · parts, every state",
+   "kind": "title1",
+   "maxW": 4320
+  },
+  "t-second-comp": {
+   "x": 6000,
+   "y": 20460,
+   "text": "Second pass · components",
+   "kind": "title1",
+   "maxW": 3600
+  },
+  "n-second": {
+   "x": 10640,
+   "y": 0,
+   "w": 380,
+   "text": "Answers docs/design/map-pane-brief.md asks 3 to 7 (WP23, #204). Decisions, measurements, motion, keyboard and screen-reader lines are on the spec board to the left. Every Bay board on this canvas now opens on the ring of the Bay, with the new chrome drawn: the pane’s own button on the column, Bay · Area · Station. Boards are live: put the pane away and back, point at a system card or click it, switch 7 / 30 in a train’s card."
+  },
+  "n-superseded": {
+   "x": 4480,
+   "y": 1120,
+   "w": 360,
+   "text": "Superseded by the second pass (spec board at the far right, x 9120): the station key now lives in Caltrain’s system card; the shortcuts are Bay · Area · Station (Line retired, /map/#line lands on Bay); Bay frames the ring of the Bay; a picked train is drawn as a badge of its kind, not a ringed dot, and its chip loses the signal ring; the systems list is six cards that open to their own keys."
   }
  },
  "designSystems": [
@@ -467,8 +787,8 @@
    "title": "Caltrip",
    "namespace": "caltrain",
    "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
-   "version": "1795686505-23aa",
-   "copiedAt": "2026-11-26T10:26:26Z"
+   "version": "1795828445-f76c",
+   "copiedAt": "2026-11-28T01:24:29Z"
   }
  ]
 }
