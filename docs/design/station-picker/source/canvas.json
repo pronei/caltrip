@@ -1,49 +1,272 @@
 {
-  "v": 3,
-  "createdOnFiles": { "v": 1, "at": "2026-11-21T07:34:02Z" },
-  "title": "StationPicker",
-  "launch": { "view": "canvas" },
-  "pages": [],
-  "boards": {
-    "Main.dc.html": { "x": 0, "y": 0, "w": 1760, "h": 2200, "title": "StationPicker · component card" },
-    "SheetStates.dc.html": { "x": 1840, "y": 0, "w": 1330, "h": 2240, "title": "Open on a phone: nothing typed, filtered, no match" },
-    "Bar.dc.html": { "x": 3250, "y": 0, "w": 390, "h": 160, "title": "Part · the bar (try it)", "is_interactive": true },
-    "List.dc.html": { "x": 3250, "y": 280, "w": 390, "h": 760, "title": "Part · the open list (try it)", "is_interactive": true },
-    "PlanPhone.dc.html": { "x": 0, "y": 2600, "w": 390, "h": 844, "title": "Plan · 390 · closed · Daylight", "is_interactive": true },
-    "PlanPhoneOpen.dc.html": { "x": 470, "y": 2600, "w": 390, "h": 844, "title": "Plan · 390 · To open · Daylight", "is_interactive": true },
-    "PlanPhoneDark.dc.html": { "x": 940, "y": 2600, "w": 390, "h": 844, "title": "Plan · 390 · closed · Railroad Earth", "is_interactive": true },
-    "PlanPhoneOpenDark.dc.html": { "x": 1410, "y": 2600, "w": 390, "h": 844, "title": "Plan · 390 · To open · Railroad Earth", "is_interactive": true },
-    "PlanDesk.dc.html": { "x": 0, "y": 3844, "w": 1440, "h": 900, "title": "Plan · 1440 · closed · Daylight", "is_interactive": true },
-    "PlanDeskOpen.dc.html": { "x": 1520, "y": 3844, "w": 1440, "h": 900, "title": "Plan · 1440 · From open · Daylight", "is_interactive": true },
-    "PlanDeskDark.dc.html": { "x": 0, "y": 4864, "w": 1440, "h": 900, "title": "Plan · 1440 · closed · Railroad Earth", "is_interactive": true },
-    "PlanDeskOpenDark.dc.html": { "x": 1520, "y": 4864, "w": 1440, "h": 900, "title": "Plan · 1440 · From open · Railroad Earth", "is_interactive": true },
-    "Places.dc.html": { "x": 0, "y": 6164, "w": 1360, "h": 1600, "title": "The three places it lives", "is_interactive": true },
-    "Spec.dc.html": { "x": 1440, "y": 6164, "w": 1280, "h": 2300, "title": "Spec and decisions" }
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-21T07:34:02Z"
+ },
+ "title": "StationPicker",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1760,
+   "h": 2200,
+   "title": "StationPicker · component card"
   },
-  "order": [
-    "Main.dc.html",
-    "SheetStates.dc.html",
-    "Bar.dc.html",
-    "List.dc.html",
-    "PlanPhone.dc.html",
-    "PlanPhoneOpen.dc.html",
-    "PlanPhoneDark.dc.html",
-    "PlanPhoneOpenDark.dc.html",
-    "PlanDesk.dc.html",
-    "PlanDeskOpen.dc.html",
-    "PlanDeskDark.dc.html",
-    "PlanDeskOpenDark.dc.html",
-    "Places.dc.html",
-    "Spec.dc.html"
-  ],
-  "notes": {
-    "t-picker": { "x": 0, "y": -300, "text": "StationPicker", "kind": "title1", "maxW": 3640 },
-    "t-phone": { "x": 0, "y": 2300, "text": "Plan · 390 × 844", "kind": "title1", "maxW": 1800 },
-    "t-desk": { "x": 0, "y": 3544, "text": "Plan · 1440 × 900", "kind": "title1", "maxW": 2960 },
-    "t-context": { "x": 0, "y": 5864, "text": "In context · Spec", "kind": "title1", "maxW": 2720 },
-    "n-data": { "x": 1880, "y": 2600, "w": 320, "text": "Data on this canvas: stations, order, zones, Express stops and short names are the 511 GTFS feed (20261113). Plan's times and fare are the published weekday timetable for Thu Oct 22, 2026, 5:57 PM. Illustrative: the Near you location (a point by Mountain View station) and the saved trip (the app's fixture, San Francisco ↔ Palo Alto)." }
+  "SheetStates.dc.html": {
+   "x": 1840,
+   "y": 0,
+   "w": 1330,
+   "h": 2240,
+   "title": "Open on a phone: nothing typed, filtered, no match"
   },
-  "designSystems": [
-    { "title": "Caltrip", "namespace": "caltrain", "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd", "version": "1795245498-3b71", "copiedAt": "2026-11-21T07:34:02Z" }
-  ]
+  "Bar.dc.html": {
+   "x": 3250,
+   "y": 0,
+   "w": 390,
+   "h": 160,
+   "title": "Part · the bar (try it)",
+   "is_interactive": true
+  },
+  "List.dc.html": {
+   "x": 3250,
+   "y": 280,
+   "w": 390,
+   "h": 760,
+   "title": "Part · the open list (try it)",
+   "is_interactive": true
+  },
+  "PlanPhone.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · closed · Daylight",
+   "is_interactive": true
+  },
+  "PlanPhoneOpen.dc.html": {
+   "x": 470,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · To open · Daylight",
+   "is_interactive": true
+  },
+  "PlanPhoneDark.dc.html": {
+   "x": 940,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · closed · Railroad Earth",
+   "is_interactive": true
+  },
+  "PlanPhoneOpenDark.dc.html": {
+   "x": 1410,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · To open · Railroad Earth",
+   "is_interactive": true
+  },
+  "PlanDesk.dc.html": {
+   "x": 0,
+   "y": 3844,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · closed · Daylight",
+   "is_interactive": true
+  },
+  "PlanDeskOpen.dc.html": {
+   "x": 1520,
+   "y": 3844,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · From open · Daylight",
+   "is_interactive": true
+  },
+  "PlanDeskDark.dc.html": {
+   "x": 0,
+   "y": 4864,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · closed · Railroad Earth",
+   "is_interactive": true
+  },
+  "PlanDeskOpenDark.dc.html": {
+   "x": 1520,
+   "y": 4864,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · From open · Railroad Earth",
+   "is_interactive": true
+  },
+  "Places.dc.html": {
+   "x": 0,
+   "y": 6164,
+   "w": 1360,
+   "h": 1600,
+   "title": "The three places it lives",
+   "is_interactive": true
+  },
+  "Spec.dc.html": {
+   "x": 1440,
+   "y": 6164,
+   "w": 1280,
+   "h": 2300,
+   "title": "Spec and decisions"
+  },
+  "Swap.dc.html": {
+   "x": 0,
+   "y": 9000,
+   "w": 1040,
+   "h": 760,
+   "title": "Swap · the move (try it)",
+   "is_interactive": true
+  },
+  "SwapFrames.dc.html": {
+   "x": 1120,
+   "y": 9000,
+   "w": 2480,
+   "h": 2820,
+   "title": "Swap · frame by frame"
+  },
+  "SwapSpec.dc.html": {
+   "x": 3680,
+   "y": 9000,
+   "w": 1280,
+   "h": 2500,
+   "title": "Reversing direction · spec and decisions"
+  },
+  "TimetablePhone.dc.html": {
+   "x": 0,
+   "y": 10140,
+   "w": 390,
+   "h": 844,
+   "title": "Timetable · 390 · Daylight",
+   "is_interactive": true
+  },
+  "TimetablePhoneDark.dc.html": {
+   "x": 470,
+   "y": 10140,
+   "w": 390,
+   "h": 844,
+   "title": "Timetable · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "TimetableDesk.dc.html": {
+   "x": 0,
+   "y": 12240,
+   "w": 1440,
+   "h": 900,
+   "title": "Timetable · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "TimetableDeskDark.dc.html": {
+   "x": 1520,
+   "y": 12240,
+   "w": 1440,
+   "h": 900,
+   "title": "Timetable · 1440 · Railroad Earth",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "SheetStates.dc.html",
+  "Bar.dc.html",
+  "List.dc.html",
+  "PlanPhone.dc.html",
+  "PlanPhoneOpen.dc.html",
+  "PlanPhoneDark.dc.html",
+  "PlanPhoneOpenDark.dc.html",
+  "PlanDesk.dc.html",
+  "PlanDeskOpen.dc.html",
+  "PlanDeskDark.dc.html",
+  "PlanDeskOpenDark.dc.html",
+  "Places.dc.html",
+  "Spec.dc.html",
+  "Swap.dc.html",
+  "SwapFrames.dc.html",
+  "SwapSpec.dc.html",
+  "TimetablePhone.dc.html",
+  "TimetablePhoneDark.dc.html",
+  "TimetableDesk.dc.html",
+  "TimetableDeskDark.dc.html"
+ ],
+ "notes": {
+  "t-picker": {
+   "x": 0,
+   "y": -300,
+   "text": "StationPicker",
+   "kind": "title1",
+   "maxW": 3640
+  },
+  "t-phone": {
+   "x": 0,
+   "y": 2300,
+   "text": "Plan · 390 × 844",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "t-desk": {
+   "x": 0,
+   "y": 3544,
+   "text": "Plan · 1440 × 900",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "t-context": {
+   "x": 0,
+   "y": 5864,
+   "text": "In context · Spec",
+   "kind": "title1",
+   "maxW": 2720
+  },
+  "n-data": {
+   "x": 1880,
+   "y": 2600,
+   "w": 320,
+   "text": "Data on this canvas: stations, order, zones, Express stops and short names are the 511 GTFS feed (20261113). Plan's times and fare are the published weekday timetable for Thu Oct 22, 2026, 5:57 PM. Illustrative: the Near you location (a point by Mountain View station) and the saved trip (the app's fixture, San Francisco ↔ Palo Alto)."
+  },
+  "t-reverse": {
+   "x": 0,
+   "y": 8700,
+   "text": "Reversing direction · second pass",
+   "kind": "title1",
+   "maxW": 4960
+  },
+  "t-tt-phone": {
+   "x": 0,
+   "y": 9840,
+   "text": "Timetable · 390 × 844",
+   "kind": "title1",
+   "maxW": 860
+  },
+  "t-tt-desk": {
+   "x": 0,
+   "y": 11940,
+   "text": "Timetable · 1440 × 900",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "n-reverse": {
+   "x": 0,
+   "y": 11100,
+   "w": 860,
+   "text": "Press Swap on any bar on this canvas: the Plan boards above, The three places it lives and these Timetables all run the move. Tweaks on the Swap, Timetable and Plan boards: Slow (×4, ×10), Reduced motion, and Ready, where 600ms shows what happens when the new rows aren't there yet (illustrative).\n\nData: the Timetable rows, both ways, are the published timetable (511 GTFS 20261113) at 5:57 PM on Thursday, October 22, 2026, from 40 minutes back to three hours ahead, as the island shows them. The weekend tab is Saturday, October 24. Plan now carries Palo Alto to San Francisco too: four trains after 5:57 PM and the same $8.50 fare."
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Caltrip",
+   "namespace": "caltrain",
+   "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
+   "version": "1795828445-f76c",
+   "copiedAt": "2026-11-28T11:06:56Z"
+  }
+ ]
 }

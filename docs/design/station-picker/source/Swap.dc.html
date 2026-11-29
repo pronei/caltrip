@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swap, the move</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="{{theme}}" style="width: 1040px; min-height: 760px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 900px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">Reversing direction · the move</p>
+<h1 class="ct-text-title">Swap: the two ends trade places</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">Press the swap button. Each field glides to the other's place with its name in it. The one becoming From passes in front; both pass under the button, whose arrows turn half a turn with them. Press again mid-move and everything turns back from where it is.</p>
+</header>
+<div class="sw-demos">
+<div class="sw-demo">
+<p class="ct-text-label sp-spec-label">390 · the Timetable's bar</p>
+<div class="sw-stage"><div style="width: 358px"><dc-import name="Bar" from="san-francisco" to="palo-alto" show-when="{{no}}" action="/timetable" slow="{{slow}}" reduced="{{reduced}}" hint-size="358px,90px"></dc-import></div></div>
+<p class="sp-spec-note">Each field travels <b>197px</b> on Glide: brake(197) = <b>316 ms</b>. The arrows turn in the same 316 ms.</p>
+</div>
+<div class="sw-demo">
+<p class="ct-text-label sp-spec-label">1440 · Plan's bar</p>
+<div class="sw-stage"><div style="width: 800px"><dc-import name="Bar" from="san-francisco" to="palo-alto" layout="popover" slow="{{slow}}" reduced="{{reduced}}" hint-size="800px,111px"></dc-import></div></div>
+<p class="sp-spec-note">Each field travels <b>418px</b>: brake(418) = <b>406 ms</b>. Length follows distance, so the wider bar takes a little longer.</p>
+</div>
+</div>
+<p class="sp-spec-note">Tweaks: Slow (×4, ×10) to watch it, and Reduced motion for its twin, where the names change places at once and the arrows don't turn.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"slow":{"editor":"enum","options":["1","4","10"],"default":"1","section":"Motion"},"reduced":{"editor":"boolean","default":false,"section":"Motion"},"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme === 'dark' ? 'dark' : 'light', slow: this.props.slow || '1', reduced: !!this.props.reduced, no: false };
+  }
+}
+</script>
+</body>
+</html>

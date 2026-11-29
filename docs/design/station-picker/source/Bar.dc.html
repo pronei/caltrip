@@ -30,7 +30,7 @@ body{margin:0}
 </sc-if>
 
 <sc-if value="{{js}}" hint-placeholder-val="{{true}}">
-<div class="sp-anchor sp-c-from">
+<div class="sp-anchor sp-c-from {{fromAnchorCls}}" id="{{fa}}" ref="{{setFrom}}" style="transform: {{fromPose}}">
 <button type="button" id="{{fc}}" class="sp-pick {{fromCls}}" aria-haspopup="dialog" aria-expanded="{{fromOpen}}" aria-labelledby="{{fl}} {{fv}}" onClick="{{openFrom}}" onKeyDown="{{keyFrom}}">
 <span class="sp-val" id="{{fv}}">{{fromName}}</span>
 <span class="sp-chev"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{n16}}"></x-import></span>
@@ -41,8 +41,8 @@ body{margin:0}
 </div>
 </sc-if>
 </div>
-<button type="button" class="sp-swap sp-c-swap" aria-label="Swap From and To" onClick="{{swap}}"><span class="sp-swap-ico"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{n20}}"></x-import></span></button>
-<div class="sp-anchor sp-c-to">
+<button type="button" class="sp-swap sp-c-swap" aria-label="Swap From and To" onClick="{{swap}}"><span class="sp-swap-turn" id="{{tu}}" ref="{{setTurn}}" style="transform: rotate({{turn}}deg)"><span class="sp-swap-ico"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{n20}}"></x-import></span></span></button>
+<div class="sp-anchor sp-c-to {{toAnchorCls}}" id="{{ta}}" ref="{{setTo}}" style="transform: {{toPose}}">
 <button type="button" id="{{tc}}" class="sp-pick {{toCls}}" aria-haspopup="dialog" aria-expanded="{{toOpen}}" aria-labelledby="{{tl}} {{tv}}" onClick="{{openTo}}" onKeyDown="{{keyTo}}">
 <span class="sp-val" id="{{tv}}">{{toName}}</span>
 <span class="sp-chev"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{n16}}"></x-import></span>
@@ -64,7 +64,7 @@ body{margin:0}
 <p class="ct-sr" aria-live="polite">{{said}}</p>
 </form>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"from":{"editor":"text","default":"san-francisco","section":"State"},"to":{"editor":"text","default":"palo-alto","section":"State"},"open":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"focus":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"nojs":{"editor":"boolean","default":false,"section":"State"},"layout":{"editor":"enum","options":["sheet","popover"],"default":"sheet","section":"Layout"},"card":{"editor":"boolean","default":true,"section":"Layout"},"showWhen":{"editor":"boolean","default":true,"section":"Layout"},"theme":{"editor":"enum","options":["","light","dark"],"default":"","section":"Layout"},"when":{"editor":null},"whenLabel":{"editor":null},"submit":{"editor":null},"submitVariant":{"editor":null},"action":{"editor":null},"saved":{"editor":null},"near":{"editor":null},"query":{"editor":null},"listActive":{"editor":null},"onOpen":{"editor":null},"onChange":{"editor":null},"$preview":{"width":390,"height":160}}'>
+<script type="text/x-dc" data-dc-script data-props='{"from":{"editor":"text","default":"san-francisco","section":"State"},"to":{"editor":"text","default":"palo-alto","section":"State"},"open":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"focus":{"editor":"enum","options":["","from","to"],"default":"","section":"State"},"nojs":{"editor":"boolean","default":false,"section":"State"},"layout":{"editor":"enum","options":["sheet","popover"],"default":"sheet","section":"Layout"},"card":{"editor":"boolean","default":true,"section":"Layout"},"showWhen":{"editor":"boolean","default":true,"section":"Layout"},"theme":{"editor":"enum","options":["","light","dark"],"default":"","section":"Layout"},"when":{"editor":null},"whenLabel":{"editor":null},"submit":{"editor":null},"submitVariant":{"editor":null},"action":{"editor":null},"saved":{"editor":null},"near":{"editor":null},"query":{"editor":null},"listActive":{"editor":null},"onOpen":{"editor":null},"onChange":{"editor":null},"slow":{"editor":"enum","options":["1","4","10"],"default":"1","section":"Motion"},"reduced":{"editor":"boolean","default":false,"section":"Motion"},"pose":{"editor":null},"poseDx":{"editor":null},"$preview":{"width":390,"height":160}}'>
 // Station names in line order, from the 511 GTFS feed (20261113).
 const OPTS = [
   ['san-francisco', 'San Francisco'], ['22nd-street', '22nd Street'], ['bayshore', 'Bayshore'], ['south-san-francisco', 'South San Francisco'],
@@ -78,15 +78,79 @@ const OPTS = [
 const NAME = {};
 OPTS.forEach((o) => { NAME[o.id] = o.name; });
 
+// The kit's own motion runtime (window.Caltrain from bundle.js): brake(), easing(), curveFn(), reducedMotion().
+const K = () => window.Caltrain || null;
+const matrixOf = (el) => {
+  const m = /matrix\(([^)]+)\)/.exec(String(getComputedStyle(el).transform || ''));
+  const v = m ? m[1].split(',').map(Number) : [];
+  return v.length === 6 && v.every(Number.isFinite) ? v : [1, 0, 0, 1, 0, 0];
+};
+// Where an element visibly is along x, in layout px: its place plus any glide still in flight.
+const shownX = (el) => el.offsetLeft + matrixOf(el)[4];
+const angleOf = (el) => { const v = matrixOf(el); return Math.round((Math.atan2(v[1], v[0]) * 180) / Math.PI * 100) / 100; };
+
 class Component extends DCLogic {
-  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', open: this.props.open || '', seed: '', said: '' };
+  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', open: this.props.open || '', seed: '', said: '', turn: 0, carrying: false, poseDx: 0 };
   uid = 'sb' + Math.random().toString(36).slice(2, 7);
+  setFrom = (el) => { this.fromEl = el; };
+  setTo = (el) => { this.toEl = el; };
+  setTurn = (el) => { this.turnEl = el; };
+
+  componentDidMount() { this.measurePose(); }
 
   componentDidUpdate(prev) {
-    const p = this.props;
+    const p = this.props, s = this.state;
     if (prev.from !== p.from || prev.to !== p.to || prev.open !== p.open) {
-      this.setState({ from: p.from || this.state.from, to: p.to || this.state.to, open: p.open || '' });
+      const from = p.from || s.from, to = p.to || s.to;
+      // A pair set from outside that reverses this one (the phone sheet's row that swaps) moves like the button.
+      if (from === s.to && to === s.from && from !== to) this.reverse({ from, to, open: p.open || '' });
+      else this.setState({ from, to, open: p.open || '' });
     }
+    this.measurePose();
+  }
+
+  // The three moving parts: by ref, else by id inside this bar's form, else in the document.
+  els() {
+    const find = (id) => (this.rootEl && this.rootEl.querySelector('#' + id)) || (typeof document !== 'undefined' ? document.getElementById(id) : null);
+    return { f: this.fromEl || find(this.uid + '-fa'), t: this.toEl || find(this.uid + '-ta'), icon: this.turnEl || find(this.uid + '-tu') };
+  }
+
+  quiet() { const k = K(); return !!this.props.reduced || !k || k.reducedMotion(); }
+  slow() { const n = Number(this.props.slow); return n > 0 ? n : 1; }
+  posed() { return this.props.pose !== undefined && this.props.pose !== null && this.props.pose !== ''; }
+
+  // Frames: the distance between the two fields, measured once they are laid out.
+  measurePose() {
+    if (!this.posed() || Number(this.props.poseDx)) return;
+    const { f, t } = this.els();
+    if (!f || !t) return;
+    const dx = t.offsetLeft - f.offsetLeft;
+    if (dx !== this.state.poseDx) this.setState({ poseDx: dx });
+  }
+
+  // Reversing: the names change fields and the two fields trade places, each gliding from where the other one is now.
+  reverse(next, said) {
+    const { f, t, icon } = this.els();
+    const seen = f && t ? { a: shownX(f), b: shownX(t) } : null;
+    this.iconAt = icon ? angleOf(icon) : this.state.turn;
+    const turn = this.state.turn ? 0 : 180;
+    this.setState({ ...next, turn, said: said || 'From is ' + NAME[next.from] + '. To is ' + NAME[next.to] + '.' }, () => this.carry(seen));
+  }
+
+  carry(seen) {
+    const { f, t, icon } = this.els();
+    [f, t, icon].forEach((el) => { if (el && el.getAnimations) el.getAnimations().forEach((a) => a.cancel()); });
+    if (!seen || !f || !t || this.quiet()) { if (this.state.carrying) this.setState({ carrying: false }); return; }
+    const k = K();
+    const dF = seen.b - f.offsetLeft, dT = seen.a - t.offsetLeft;
+    // Braking distance: clamp(180, 120 + 14 x sqrt(px), 640) ms. 197px at 390 is 316ms; 418px at 1440 is 406ms.
+    const ms = Math.round(k.brake(Math.max(Math.abs(dF), Math.abs(dT))) * this.slow());
+    const ease = k.easing('glide');
+    const run = f.animate([{ transform: 'translateX(' + dF + 'px)' }, { transform: 'translateX(0px)' }], { duration: ms, easing: ease });
+    t.animate([{ transform: 'translateX(' + dT + 'px)' }, { transform: 'translateX(0px)' }], { duration: ms, easing: ease });
+    if (icon) icon.animate([{ transform: 'rotate(' + this.iconAt + 'deg)' }, { transform: 'rotate(' + this.state.turn + 'deg)' }], { duration: ms, easing: ease });
+    this.setState({ carrying: true });
+    run.onfinish = () => this.setState({ carrying: false });
   }
 
   setOpen(f, seed) {
@@ -95,22 +159,24 @@ class Component extends DCLogic {
     if (this.props.onOpen) this.props.onOpen(open);
   }
 
-  // Choosing the other field's station swaps the two, so origin and destination never match.
+  // Choosing the other field's station swaps the two, so origin and destination never match: the same move as Swap.
   choose(id) {
     let { from, to, open } = this.state;
     if (open === 'from') { if (id === to) { to = from; } from = id; }
     else if (open === 'to') { if (id === from) { from = to; } to = id; }
     const swapped = from === this.state.to && to === this.state.from;
-    const said = swapped ? 'From is ' + NAME[from] + '. To is ' + NAME[to] + '.' : open === 'from' ? 'From is ' + NAME[from] + '.' : 'To is ' + NAME[to] + '.';
-    this.setState({ from, to, open: '', seed: '', said });
+    if (swapped) this.reverse({ from, to, open: '', seed: '' });
+    else this.setState({ from, to, open: '', seed: '', said: open === 'from' ? 'From is ' + NAME[from] + '.' : 'To is ' + NAME[to] + '.' });
     if (this.props.onChange) this.props.onChange({ from, to });
     if (this.props.onOpen) this.props.onOpen('');
   }
 
-  swap() {
+  swap(e) {
+    if (e && e.currentTarget && e.currentTarget.closest) this.rootEl = e.currentTarget.closest('form');
     const from = this.state.to, to = this.state.from;
-    this.setState({ from, to, said: 'From is ' + NAME[from] + '. To is ' + NAME[to] + '.' });
-    if (this.props.onChange) this.props.onChange({ from, to });
+    this.reverse({ from, to });
+    // The click goes along so a screen can find its own rows if it has no ref.
+    if (this.props.onChange) this.props.onChange({ from, to }, e);
   }
 
   keyOn(f, e) {
@@ -123,14 +189,29 @@ class Component extends DCLogic {
     const p = this.props, s = this.state, uid = this.uid;
     const pop = p.layout === 'popover';
     const submit = p.nojs ? 'Show trains' : (p.submit || '');
+    // A frame of the swap (pose 0 to 1): the pair as it ends, each field still on its way from the other's place.
+    let fromPose = 'none', toPose = 'none', turn = s.turn, front = s.carrying;
+    if (this.posed()) {
+      const k = K();
+      const pr = Math.max(0, Math.min(1, Number(p.pose) || 0));
+      const g = k ? k.curveFn('glide')(pr) : pr;
+      const dx = (Number(p.poseDx) || s.poseDx) * (1 - g);
+      fromPose = 'translateX(' + dx.toFixed(1) + 'px)';
+      toPose = 'translateX(' + (-dx).toFixed(1) + 'px)';
+      turn = Math.round(180 * g);
+      front = pr > 0 && pr < 1;
+    }
     return {
       theme: p.theme ?? '',
       action: p.action || '/plan',
       barCls: p.card === false ? '' : 'is-card',
-      fl: uid + '-fl', tl: uid + '-tl', fc: uid + '-fc', tc: uid + '-tc', fv: uid + '-fv', tv: uid + '-tv',
+      fl: uid + '-fl', tl: uid + '-tl', fc: uid + '-fc', tc: uid + '-tc', fv: uid + '-fv', tv: uid + '-tv', fa: uid + '-fa', ta: uid + '-ta', tu: uid + '-tu',
       from: s.from, to: s.to, fromName: NAME[s.from] || '', toName: NAME[s.to] || '',
       fromOpen: s.open === 'from', toOpen: s.open === 'to',
       fromCls: p.focus === 'from' ? 'is-focus' : '', toCls: p.focus === 'to' ? 'is-focus' : '',
+      fromAnchorCls: front ? 'is-front' : '', toAnchorCls: front ? 'is-back' : '',
+      fromPose, toPose, turn,
+      setFrom: this.setFrom, setTo: this.setTo, setTurn: this.setTurn,
       nojs: !!p.nojs, js: !p.nojs,
       popFrom: pop && s.open === 'from', popTo: pop && s.open === 'to',
       showWhen: p.showWhen !== false && !p.nojs,
@@ -146,7 +227,7 @@ class Component extends DCLogic {
       keyFrom: (e) => this.keyOn('from', e), keyTo: (e) => this.keyOn('to', e),
       choose: (id) => this.choose(id),
       close: () => this.setOpen(''),
-      swap: () => this.swap(),
+      swap: (e) => this.swap(e),
       n16: 16, n20: 20
     };
   }
