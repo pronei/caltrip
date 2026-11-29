@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A system card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<div class="{{cls}}" data-state="{{state}}" data-on="{{on}}" data-missing="{{missing}}" data-up="{{up}}" data-focus="{{focus}}" data-fading="{{fading}}">
+<div class="mp-sc-box">
+<div class="mp-sc-head" onMouseEnter="{{enter}}" onMouseLeave="{{leave}}">
+<button type="button" class="mp-sc-open" aria-expanded="{{expanded}}" aria-controls="{{keyId}}" onClick="{{toggle}}">
+<span class="mp-sc-tile" aria-hidden="true"><dc-import name="Kind" system="{{system}}" size="20px" hint-size="20px,20px"></dc-import></span>
+<span class="mp-sc-text"><span class="mp-sc-name">{{d.name}}</span><span class="mp-sc-note">{{note}}</span></span>
+<span class="mp-sc-chev" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"></path></svg></span>
+</button>
+<span class="mp-sc-rule" aria-hidden="true"></span>
+<button type="button" role="switch" class="mp-switch" aria-checked="{{checked}}" aria-label="{{switchLabel}}" disabled="{{isMissing}}" onClick="{{flip}}"><span class="mp-track"><span class="mp-knob"></span></span></button>
+<sc-if value="{{pointer}}" hint-placeholder-val="{{false}}">
+<svg class="mp-cursor" style="left: {{pointerX}}; top: 28px;" viewBox="0 0 18 24" aria-hidden="true"><path d="M1.5 1.5v18.2l4.6-4.3 3 6.9 3.2-1.4-3-6.8h6.4z" fill="#15171c" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+</sc-if>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+<div class="mp-sc-key" id="{{keyId}}" role="region" aria-label="{{keyLabel}}">
+<sc-if value="{{isCaltrain}}" hint-placeholder-val="{{true}}">
+<div class="mp-sc-sec">
+<h5 class="ct-text-label mp-sc-h">Service</h5>
+<ul class="mp-keyrow">
+<li><x-import component-from-global-scope="Caltrain.TrainChip" number="522" service="express" size="sm"></x-import>Express</li>
+<li><x-import component-from-global-scope="Caltrain.TrainChip" number="424" service="limited" size="sm"></x-import>Limited</li>
+<li><x-import component-from-global-scope="Caltrain.TrainChip" number="152" service="local" size="sm"></x-import>Local</li>
+</ul>
+</div>
+</sc-if>
+<sc-if value="{{hasLines}}" hint-placeholder-val="{{false}}">
+<div class="mp-sc-sec">
+<h5 class="ct-text-label mp-sc-h">{{linesHead}}</h5>
+<ul class="mp-lines">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="4">
+<li><span class="mp-lsw" style="background: {{l.color}};" aria-hidden="true"></span>{{l.name}}</li>
+</sc-for>
+</ul>
+<p class="mp-sc-note-key">{{linesNote}}</p>
+</div>
+</sc-if>
+<div class="mp-sc-sec">
+<h5 class="ct-text-label mp-sc-h">{{marksHead}}</h5>
+<ul class="mp-keyrow">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="2">
+<li class="{{m.cls}}"><span class="mp-mark" aria-hidden="true"><x-import component-from-global-scope="Caltrain.TrainMark" state="{{m.state}}" system="{{m.system}}"></x-import></span>{{m.label}}</li>
+</sc-for>
+</ul>
+<sc-if value="{{noLive}}" hint-placeholder-val="{{false}}"><p class="mp-sc-note-key">No live data right now: its lines and stations show, and no trains.</p></sc-if>
+</div>
+<div class="mp-sc-sec">
+<h5 class="ct-text-label mp-sc-h">{{stopsHead}}</h5>
+<sc-if value="{{isCaltrain}}" hint-placeholder-val="{{true}}">
+<ul class="mp-keyrow">
+<li><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{n20}}"></x-import>Stop</li>
+<li><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{n20}}" express="{{yes}}"></x-import>Express stop</li>
+<li><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{n20}}" systems="{{oneSys}}"></x-import>Change here</li>
+<li><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{n20}}" systems="{{twoSys}}"></x-import>Change here, to several</li>
+</ul>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<ul class="mp-keyrow">
+<li><span class="mp-stopmk" aria-hidden="true"></span>{{d.stop}}</li>
+<sc-if value="{{hasChange}}" hint-placeholder-val="{{true}}"><li class="mp-wide"><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{n20}}" systems="{{mySys}}"></x-import>{{d.change}}</li></sc-if>
+</ul>
+</sc-if>
+</div>
+<p class="mp-sc-how"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>{{d.how}}</p>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"bart"},"state":{"editor":"enum","options":["rest","hover","peek","pinned"],"default":"rest"},"mode":{"editor":"enum","options":["on","off","nolive","missing","solo"],"default":"on"},"up":{"editor":"boolean","default":false},"focus":{"editor":"boolean","default":false},"pointer":{"editor":"boolean","default":false},"onEnter":{"editor":null},"onLeave":{"editor":null},"onToggle":{"editor":null},"onSwitch":{"editor":null},"pointerAt":{"editor":null},"fading":{"editor":"boolean","default":false},"$preview":{"width":368,"height":300}}'>
+// Names, lines and their colours: the weekly network file (511 regional GTFS, 2026-11-25). Train counts are
+// illustrative. Rates are the service's: positions every 60 s, BART's stop times every 30 s (they stretch when keys
+// are short, which the general key's halo says in time).
+const D = {
+  caltrain: { name: 'Caltrain', on: '11 trains · positions from 511', off: 'Off', how: 'Positions from 511, about every minute' },
+  bart: { name: 'BART', on: '38 trains · estimated from BART’s stop times', off: 'Off', stop: 'BART station', change: 'Change for Caltrain at Millbrae', how: 'BART’s stop times, every 30 seconds',
+    lines: [['Yellow', '#ffff33'], ['Orange', '#ff9933'], ['Green', '#339933'], ['Red', '#ff0000'], ['Blue', '#0099cc'], ['Grey · Oakland Airport', '#b0bec7']] },
+  vta: { name: 'VTA light rail', on: '21 trains · positions from 511', off: 'Off', stop: 'VTA station', change: 'Change for Caltrain at Mountain View, Tamien and San Jose Diridon', how: 'Positions from 511, about every minute',
+    lines: [['Orange Line', '#cc6600'], ['Green Line', '#379400'], ['Blue Line', '#007acc']] },
+  muni: { name: 'Muni Metro', on: '29 trains · positions from 511', off: 'Off', stop: 'Muni Metro stop', change: 'Change for Caltrain at San Francisco, 22nd Street and Bayshore', how: 'Positions from 511, about every minute',
+    lines: [['J', '#a96614'], ['K', '#437c93'], ['L', '#942d83'], ['M', '#008547'], ['N', '#005b95'], ['T', '#bf2b45']] },
+  ferry: { name: 'Ferries', on: '6 boats · positions from 511', off: 'Off · San Francisco Bay Ferry, Golden Gate Ferry', stop: 'Ferry terminal', how: 'Positions from 511, about every minute; the timetable when it has none',
+    lines: [['Alameda Seaplane', '#df7a1c'], ['Angel Island', '#cc3333'], ['Harbor Bay', '#c74a5d'], ['Larkspur', '#cc3333'], ['Oakland & Alameda', '#4fab47'], ['Oakland Alameda Water Shuttle', '#ffd400'], ['Richmond', '#004576'], ['Sausalito', '#cc3333'], ['South San Francisco', '#851f83'], ['Tiburon', '#cc3333'], ['Triangle', '#cc3333'], ['Vallejo', '#008c99']] },
+  rail: { name: 'Regional rail', on: '4 trains · from the timetable', off: 'Off · ACE, Capitol Corridor', stop: 'Station', change: 'Change for Caltrain at Santa Clara and San Jose Diridon', how: 'Positions from 511 for a few trains; the rest from the timetable',
+    lines: [['Altamont Commuter Express', '#77297d'], ['Capitol Corridor', '#15171c']] }
+};
+const MARKS = {
+  caltrain: [['reported', 'Reported'], ['ageing', 'Getting old'], ['estimated', 'Estimated'], ['timetable', 'From the timetable']],
+  bart: [['estimated', 'Estimated: BART publishes stop times, not positions']],
+  vta: [['reported', 'Reported'], ['ageing', 'Getting old']],
+  muni: [['reported', 'Reported'], ['ageing', 'Getting old']],
+  ferry: [['reported', 'Reported'], ['ageing', 'Getting old'], ['timetable', 'From the timetable']],
+  rail: [['reported', 'Reported'], ['timetable', 'From the timetable']]
+};
+const REST_MS = 150;
+
+class Component extends DCLogic {
+  state = { st: null, on: null };
+  componentWillUnmount() { clearTimeout(this.timer); }
+  renderVals() {
+    const sys = D[this.props.system] ? this.props.system : 'bart';
+    const d = D[sys];
+    const mode = this.props.mode || 'on';
+    const st = this.state.st || this.props.state || 'rest';
+    const missing = mode === 'missing';
+    const on = this.state.on !== null ? this.state.on : !(mode === 'off' || missing);
+    const own = !this.props.onToggle;
+    const note = missing ? 'Not in this week’s data' : !on ? d.off : mode === 'nolive' ? 'No live data right now' : d.on;
+    const open = st === 'peek' || st === 'pinned';
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      system: sys, d, cls: 'mp-sc mp-sys-' + sys, state: st,
+      on: on ? 'true' : 'false', missing: missing ? 'true' : 'false', isMissing: missing,
+      up: this.props.up ? 'true' : 'false', focus: this.props.focus ? 'true' : 'false', fading: this.props.fading ? 'true' : 'false',
+      pointer: !!this.props.pointer, pointerX: (this.props.pointerAt || 150) + 'px',
+      note, open, expanded: st === 'pinned' ? 'true' : 'false',
+      keyId: 'key-' + sys, keyLabel: d.name + ' on the map',
+      checked: on ? 'true' : 'false', switchLabel: d.name + ' on the map',
+      isCaltrain: sys === 'caltrain', isOther: sys !== 'caltrain',
+      hasLines: !!d.lines, linesHead: sys === 'ferry' ? 'Routes' : 'Lines', lines: (d.lines || []).map(([n, c]) => ({ name: n, color: c })),
+      linesNote: mode === 'solo' ? 'Each in its own colour now: ' + d.name + ' is the only system on.' : 'Each in its own colour while ' + d.name + ' is the only system on.',
+      marksHead: sys === 'ferry' ? 'Boats' : 'Trains', stopsHead: sys === 'caltrain' ? 'Stations' : sys === 'muni' ? 'Stops' : 'Stations',
+      marks: MARKS[sys].map(([state, label]) => ({ state, label, system: sys === 'caltrain' ? undefined : sys, cls: label.length > 24 ? 'mp-wide' : '' })),
+      noLive: mode === 'nolive', hasChange: !!d.change,
+      n20: 20, yes: true, oneSys: ['bart'], twoSys: ['vta', 'rail'], mySys: [sys],
+      enter: () => {
+        if (this.props.onEnter) return this.props.onEnter(sys);
+        if (!own || st !== 'rest') return;
+        this.setState({ st: 'hover' });
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => { if (this.state.st === 'hover') this.setState({ st: 'peek' }); }, REST_MS);
+      },
+      leave: () => {
+        if (this.props.onLeave) return this.props.onLeave(sys);
+        clearTimeout(this.timer);
+        if (this.state.st === 'hover' || this.state.st === 'peek') this.setState({ st: 'rest' });
+      },
+      toggle: () => {
+        if (this.props.onToggle) return this.props.onToggle(sys);
+        clearTimeout(this.timer);
+        this.setState({ st: st === 'pinned' ? 'hover' : 'pinned' });
+      },
+      flip: () => {
+        if (missing) return;
+        if (this.props.onSwitch) return this.props.onSwitch(sys, !on);
+        this.setState({ on: !on });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

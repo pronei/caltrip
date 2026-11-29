@@ -19,7 +19,7 @@ body{margin:0}
 <div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
 <nav class="mp-sec" aria-labelledby="st-h">
 <h3 id="st-h" class="ct-text-label mp-label">Stations, San Francisco to Gilroy</h3>
-<x-import component-from-global-scope="Caltrain.MarkKey" title="Station key" items="{{key}}"></x-import>
+<p class="mp-empty" style="font-size: 13px; line-height: 18px;">What each station mark means is in Caltrain’s card, under On the map.</p>
 <ol class="mp-stations">
 <sc-for list="{{stations}}" as="s" hint-placeholder-count="31">
 <li>
@@ -83,12 +83,6 @@ class Component extends DCLogic {
     return {
       theme: this.props.theme === 'dark' ? 'dark' : 'light',
       n18: 18,
-      key: [
-        { mark: h(C.ConnectionMark, { size: 24 }), label: 'Stop' },
-        { mark: h(C.ConnectionMark, { size: 24, express: true }), label: 'Express stop', detail: 'the word Express beside its name' },
-        { mark: h(C.ConnectionMark, { size: 24, systems: ['bart'] }), label: 'Change here', detail: 'one other system' },
-        { mark: h(C.ConnectionMark, { size: 24, systems: ['vta', 'rail'] }), label: 'Change here', detail: 'several systems' }
-      ],
       stations: S.map(([name, x, systems, sub, kind]) => ({
         name, systems, sub, express: !!x, size: 24,
         hasSub: !!sub, link: kind !== 'plain', plain: kind === 'plain',

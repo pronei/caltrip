@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: three shortcuts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 760px;">
+<h2 class="mp-col-h">Bay · Area · Station · {{th.label}}</h2>
+<sc-for list="{{states}}" as="s" hint-placeholder-count="5">
+<div class="mp-row" style="align-items: center; flex-wrap: nowrap;">
+<div style="position: relative; width: 264px; height: {{s.h}}; flex: none;">
+<div style="position: absolute; left: 0; bottom: 0; width: 264px; height: 44px;">
+<dc-import name="Shortcuts" theme="{{th.theme}}" selected="{{s.selected}}" disabled="{{s.disabled}}" hint="{{s.hint}}" hint-size="264px,44px"></dc-import>
+</div>
+</div>
+<div class="mp-cell" style="max-width: 380px;">
+<p class="ct-text-label mp-cap" style="margin: 0;">{{s.cap}}</p>
+<p class="mp-note">{{s.note}}</p>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1520,"height":600}}'>
+const STATES = [
+  { selected: 'bay', cap: 'Bay', note: 'The ring of the Bay: San Francisco, the Peninsula to San Jose, the East Bay through Hayward to Oakland, fitted to what is switched on. Never Gilroy or Antioch. The page opens here.' },
+  { selected: 'area', cap: 'Area', note: 'About 1.5 km round the Caltrain station nearest the middle of the map.' },
+  { selected: 'station', cap: 'Station', note: 'That station’s platforms.' },
+  { selected: 'none', cap: 'None: the rider has moved the map', note: 'No raised thumb. Switching systems no longer re-frames the camera until Bay is chosen again.' },
+  { selected: 'none', disabled: true, hint: true, h: '100px', cap: 'No station near: Area and Station can’t go anywhere', note: 'In ink-3 and doing nothing. They stay in the tab order with aria-disabled and the hint as their description, so a screen reader hears why; the hint shows above the control while the pointer or focus is on one. Bay always works.' }
+];
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ theme: 'light', label: 'Daylight' }, { theme: 'dark', label: 'Railroad Earth' }],
+      states: STATES.map((s) => ({ disabled: false, hint: false, h: '44px', ...s }))
+    };
+  }
+}
+</script>
+</body>
+</html>

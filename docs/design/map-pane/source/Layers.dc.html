@@ -20,10 +20,10 @@ body{margin:0}
 <section class="mp-sec" aria-labelledby="ly-h">
 <h3 id="ly-h" class="ct-text-label mp-label">On the map</h3>
 <div class="mp-group" role="group" aria-labelledby="ly-rail">
-<h4 id="ly-rail" class="mp-group-h">Rail and ferries</h4>
-<div class="mp-systems">
-<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
-<x-import component-from-global-scope="Caltrain.SystemRow" system="{{r.system}}" name="{{r.name}}" on="{{r.on}}" on-change="{{r.toggle}}" note="{{r.note}}" disabled="{{r.disabled}}" lines="{{r.lines}}"></x-import>
+<h4 id="ly-rail" class="mp-group-h">Rail and ferries <span>· point at one, or open it, for its key</span></h4>
+<div class="mp-cards">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<dc-import name="SystemCard" theme="{{theme}}" system="{{c.system}}" state="{{c.state}}" mode="{{c.mode}}" up="{{c.up}}" pointer="{{c.pointer}}" pointer-at="{{c.pointerAt}}" fading="{{c.fading}}" on-enter="{{enter}}" on-leave="{{leave}}" on-toggle="{{toggle}}" on-switch="{{flip}}" hint-size="100%,60px"></dc-import>
 </sc-for>
 </div>
 <sc-if value="{{allOff}}" hint-placeholder-val="{{false}}">
@@ -48,22 +48,11 @@ body{margin:0}
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","one","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"$preview":{"width":400,"height":560}}'>
-// Systems, names and line colours: the weekly network file (511 regional GTFS, 2026-11-25). Counts are illustrative.
-const SYSTEMS = [
-  ['caltrain', 'Caltrain', '11 trains · positions from 511', 'Off'],
-  ['bart', 'BART', '38 trains · estimated from BART’s stop times', 'Off'],
-  ['vta', 'VTA light rail', '21 trains · positions from 511', 'Off'],
-  ['muni', 'Muni Metro', '29 trains · positions from 511', 'Off'],
-  ['ferry', 'Ferries', '6 boats · positions from 511', 'Off · San Francisco Bay Ferry, Golden Gate Ferry'],
-  ['rail', 'Regional rail', '4 trains · from the timetable', 'Off · ACE, Capitol Corridor']
-];
-const LINES = {
-  bart: [['Blue', '#0099cc'], ['Green', '#339933'], ['Grey', '#b0bec7'], ['Orange', '#ff9933'], ['Red', '#ff0000'], ['Yellow', '#ffff33']],
-  vta: [['Blue Line', '#007acc'], ['Green Line', '#379400'], ['Orange Line', '#cc6600']],
-  muni: [['J', '#a96614'], ['K', '#437c93'], ['L', '#942d83'], ['M', '#008547'], ['N', '#005b95'], ['T', '#bf2b45']],
-  rail: [['Altamont Commuter Express', '#77297d'], ['Capitol Corridor', '#15171c']]
-};
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","one","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"peek":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pinned":{"editor":"text","default":""},"hover":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pointer":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"up":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"fading":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"$preview":{"width":368,"height":620}}'>
+// The six systems as cards. Pointing at a card's head for 150 ms opens its key over the cards below (they never move);
+// leaving the head closes it. A click (or Enter, Space, a tap) pins it open in place: the cards below make room.
+// The switch is its own control and neither opens nor pins.
+const ORDER = ['caltrain', 'bart', 'vta', 'muni', 'ferry', 'rail'];
 const START = {
   default: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
   one: { caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false },
@@ -72,33 +61,48 @@ const START = {
   off: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false }
 };
 const TRAFFIC = { off: 'From TomTom', fresh: 'From TomTom, 2 min ago', old: 'From TomTom, 14 min ago · may be out of date', unavailable: 'Not available right now' };
+const REST_MS = 150;
 
 class Component extends DCLogic {
-  state = { on: null, traffic: null };
+  state = { on: null, traffic: null, peek: null, hover: null, pinned: null, quiet: null };
+  componentWillUnmount() { clearTimeout(this.timer); }
   renderVals() {
     const mode = this.props.systems || 'default';
     const on = this.state.on || START[mode] || START.default;
+    const pinned = this.state.pinned || String(this.props.pinned || '').split(',').filter(Boolean);
+    const peek = this.state.peek !== null ? this.state.peek : (this.props.peek || '');
+    const hover = this.state.hover !== null ? this.state.hover : (this.props.hover || this.props.pointer || '');
     const t = this.props.traffic || 'off';
     const trafficOn = this.state.traffic !== null ? this.state.traffic : (t === 'fresh' || t === 'old');
     const count = Object.values(on).filter(Boolean).length;
-    const rows = SYSTEMS.map(([system, name, onNote, offNote]) => {
+    const cards = ORDER.map((system) => {
       const missing = mode === 'missing' && system === 'ferry';
-      const isOn = !!on[system] && !missing;
-      let note = isOn ? onNote : offNote;
-      if (missing) note = 'Not in this week’s data';
-      else if (isOn && mode === 'nolive' && system === 'muni') note = 'No live data right now';
-      const lines = isOn && count === 1 && LINES[system] ? LINES[system].map(([n, color]) => ({ name: n, color })) : undefined;
-      return {
-        system, name, on: isOn, note, disabled: missing, lines,
-        toggle: (v) => this.setState({ on: { ...on, [system]: !!v } })
-      };
+      let m = missing ? 'missing' : !on[system] ? 'off' : (mode === 'nolive' && system === 'muni') ? 'nolive' : count === 1 ? 'solo' : 'on';
+      const state = pinned.includes(system) ? 'pinned' : peek === system ? 'peek' : hover === system ? 'hover' : 'rest';
+      return { system, mode: m, state: this.props.fading === system ? 'peek' : state, fading: this.props.fading === system, up: this.props.up === system, pointer: this.props.pointer === system, pointerAt: system === 'caltrain' ? 170 : 150 };
     });
     return {
       theme: this.props.theme === 'dark' ? 'dark' : 'light',
-      rows, allOff: count === 0,
+      cards, allOff: count === 0,
       trafficOn, trafficOff: t === 'unavailable',
       trafficNote: trafficOn && t === 'off' ? TRAFFIC.fresh : TRAFFIC[t],
-      toggleTraffic: (v) => this.setState({ traffic: !!v })
+      toggleTraffic: (v) => this.setState({ traffic: !!v }),
+      enter: (sys) => {
+        clearTimeout(this.timer);
+        this.setState({ hover: sys, peek: peek === sys ? sys : '' });
+        if (pinned.includes(sys) || this.state.quiet === sys) return;
+        this.timer = setTimeout(() => { if (this.state.hover === sys) this.setState({ peek: sys }); }, REST_MS);
+      },
+      leave: (sys) => {
+        clearTimeout(this.timer);
+        this.setState({ hover: '', peek: '', quiet: null });
+      },
+      toggle: (sys) => {
+        clearTimeout(this.timer);
+        const next = pinned.includes(sys) ? pinned.filter((x) => x !== sys) : [...pinned, sys];
+        this.setState({ pinned: next, peek: '', quiet: sys });
+      },
+      flip: (sys, v) => this.setState({ on: { ...on, [sys]: !!v } })
     };
   }
 }

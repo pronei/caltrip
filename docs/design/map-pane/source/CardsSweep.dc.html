@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: the pointer down all six cards</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board" style="flex-direction: column;">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 2600px;">
+<h2 class="mp-col-h">The pointer down all six, nothing moving under it · {{th.label}}</h2>
+<div class="mp-row" style="flex-wrap: nowrap;">
+<sc-for list="{{frames}}" as="f" hint-placeholder-count="6">
+<div class="mp-cell" style="width: 400px;">
+<p class="mp-ms">{{f.when}}</p>
+<p class="ct-text-label mp-cap">{{f.what}}</p>
+<div class="mp-card" style="min-height: 600px;"><dc-import name="Layers" theme="{{th.theme}}" peek="{{f.peek}}" hover="{{f.hover}}" pointer="{{f.pointer}}" fading="{{f.fading}}" up="{{f.up}}" hint-size="368px,520px"></dc-import></div>
+<p class="mp-note">{{f.note}}</p>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2600,"height":1720}}'>
+// The rule that keeps it still: a key opened by pointing is drawn over the cards below and lets the pointer through;
+// it closes the moment the pointer leaves its card's head. Only a click puts a key in the list.
+const FRAMES = [
+  { when: '0 ms', what: 'The pointer reaches Caltrain', hover: 'caltrain', pointer: 'caltrain', note: 'The head takes the hover colour (Roll). No key yet: a quick sweep never opens one.' },
+  { when: '150 ms', what: 'It rests: Caltrain’s key opens', peek: 'caltrain', pointer: 'caltrain', note: 'Over BART, VTA and Muni, lifted (Arrive, 220 ms, 8px down). None of them moved.' },
+  { when: '+0 ms', what: 'Down onto BART’s head', fading: 'caltrain', hover: 'bart', pointer: 'bart', note: 'BART’s head was under the key all along; the key lets the pointer through, so BART takes the hover. Caltrain’s key Departs (165 ms).' },
+  { when: '+150 ms', what: 'It rests on BART', peek: 'bart', pointer: 'bart', note: 'BART’s key opens over VTA and Muni. Each card can be reached in turn, and nothing jumps.' },
+  { when: 'Near the bottom', what: 'Regional rail, with no room below', peek: 'rail', pointer: 'rail', up: 'rail', note: 'Where the key would pass the pane’s visible bottom it opens upward, over the cards above, keeping clear of the pointer.' },
+  { when: 'Leaving', what: 'The pointer leaves the list', note: 'Every key opened by pointing has closed; nothing in the list moved at any point. A pinned key would still be open.' }
+];
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ theme: 'light', label: 'Daylight' }, { theme: 'dark', label: 'Railroad Earth' }],
+      frames: FRAMES.map((f) => ({ peek: '', hover: '', pointer: '', fading: '', up: '', ...f }))
+    };
+  }
+}
+</script>
+</body>
+</html>

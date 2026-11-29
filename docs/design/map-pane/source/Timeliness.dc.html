@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a train has run</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="{{secClass}}" aria-labelledby="{{hid}}">
+<div class="mp-tl-head">
+<h4 id="{{hid}}" class="ct-text-label mp-tl-h">How it has run</h4>
+<x-import class="mp-tl-seg" component-from-global-scope="Caltrain.SegmentedControl" label="How far back" items="{{spans}}" value="{{span}}" on-change="{{setSpan}}"></x-import>
+</div>
+<div id="{{pid}}" role="tabpanel" aria-labelledby="{{hid}}">
+<sc-if value="{{hasFigures}}" hint-placeholder-val="{{true}}">
+<p class="mp-tl-line">{{s.lead}}On time <span class="mp-mono">{{s.k}}</span> of <span class="mp-mono">{{s.n}}</span> days<span aria-hidden="true"> · </span><span class="ct-sr">, </span>{{s.typPre}}<span class="mp-mono">{{s.typFig}}</span>{{s.typPost}}</p>
+</sc-if>
+<sc-if value="{{isFew}}" hint-placeholder-val="{{false}}">
+<p class="mp-tl-line"><strong>Not enough history yet</strong></p>
+</sc-if>
+<sc-if value="{{hasExtra}}" hint-placeholder-val="{{false}}">
+<p class="mp-tl-extra">{{s.extra}}</p>
+</sc-if>
+</div>
+<p class="mp-tl-src">From 511’s predictions as Caltrip recorded them</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"kind":{"editor":"enum","options":["ontime","late","cancelled","few","since"],"default":"ontime"},"span":{"editor":"enum","options":["7","30"],"default":"7"},"flush":{"editor":"boolean","default":false},"uid":{"editor":null},"$preview":{"width":268,"height":150}}'>
+// Illustrative figures: Caltrip starts recording on the day this ships, so nothing here is real yet. "On time" is
+// within 5 minutes at the last stop (start value); "typically" is the median minutes late over the days it ran.
+const F = {
+  ontime: { 7: { k: 7, n: 7, typ: ['typically on time', '', ''] }, 30: { k: 28, n: 30, typ: ['typically on time', '', ''] } },
+  late: { 7: { k: 1, n: 7, typ: ['typically ', '6', ' min late'] }, 30: { k: 9, n: 30, typ: ['typically ', '5', ' min late'] } },
+  cancelled: { 7: { k: 5, n: 6, typ: ['typically ', '1', ' min late'], extra: 'Cancelled once in these 7 days' }, 30: { k: 24, n: 29, typ: ['typically ', '1', ' min late'], extra: 'Cancelled once in these 30 days' } },
+  few: { 7: { few: true, extra: 'Recorded on 2 days so far' }, 30: { few: true, extra: 'Recorded on 2 days so far' } },
+  since: { 7: { k: 6, n: 7, typ: ['typically ', '2', ' min late'] }, 30: { lead: 'Since Nov 19: ', k: 10, n: 12, typ: ['typically ', '2', ' min late'] } }
+};
+class Component extends DCLogic {
+  state = { span: null };
+  renderVals() {
+    const kind = this.props.kind || 'ontime';
+    const span = this.state.span || String(this.props.span || '7');
+    const f = (F[kind] || F.ontime)[span];
+    const uid = this.props.uid || 'tl-' + kind;
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      hid: uid + '-h', pid: uid + '-p',
+      secClass: this.props.flush ? 'mp-tl mp-tl-flush' : 'mp-tl',
+      span,
+      spans: [{ id: '7', label: '7 days', controls: uid + '-p' }, { id: '30', label: '30 days', controls: uid + '-p' }],
+      setSpan: (id) => this.setState({ span: String(id) }),
+      hasFigures: !f.few, isFew: !!f.few, hasExtra: !!f.extra,
+      s: { lead: f.lead || '', k: f.k || '', n: f.n || '', typPre: f.typ ? f.typ[0] : '', typFig: f.typ ? f.typ[1] : '', typPost: f.typ ? f.typ[2] : '', extra: f.extra || '' }
+    };
+  }
+}
+</script>
+</body>
+</html>

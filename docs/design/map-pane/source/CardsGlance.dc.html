@@ -16,8 +16,8 @@
 body{margin:0}
 </style>
 </helmet>
-<div class="mp-board" style="width: 940px; height: 1040px;">
-<div class="mp-col" data-theme="light" style="width: 470px; min-height: 1040px;">
+<div class="mp-board" style="width: 940px; height: 1300px;">
+<div class="mp-col" data-theme="light" style="width: 470px; min-height: 1300px;">
 <h2 class="mp-col-h">Daylight</h2>
 <div>
 <p class="ct-text-label mp-cap">Bay, nothing picked</p>
@@ -55,8 +55,20 @@ body{margin:0}
 <dc-import name="Glance" theme="light" kind="diridon" hint-size="390px,92px"></dc-import>
 </div>
 </div>
+<div>
+<p class="ct-text-label mp-cap">Desktop, pane put away: the 522’s glance floats</p>
+<div class="mp-float" style="position: relative; top: 0;">
+<dc-import name="Glance" theme="light" kind="picked" float="{{yes}}" hint-size="360px,76px"></dc-import>
 </div>
-<div class="mp-col" data-theme="dark" style="width: 470px; min-height: 1040px;">
+</div>
+<div>
+<p class="ct-text-label mp-cap">Desktop, pane put away: a BART train’s glance</p>
+<div class="mp-float" style="position: relative; top: 0;">
+<dc-import name="Glance" theme="light" kind="other" float="{{yes}}" hint-size="360px,76px"></dc-import>
+</div>
+</div>
+</div>
+<div class="mp-col" data-theme="dark" style="width: 470px; min-height: 1300px;">
 <h2 class="mp-col-h">Railroad Earth</h2>
 <div>
 <p class="ct-text-label mp-cap">Bay, nothing picked</p>
@@ -94,12 +106,24 @@ body{margin:0}
 <dc-import name="Glance" theme="dark" kind="diridon" hint-size="390px,92px"></dc-import>
 </div>
 </div>
+<div>
+<p class="ct-text-label mp-cap">Desktop, pane put away: the 522’s glance floats</p>
+<div class="mp-float" style="position: relative; top: 0;">
+<dc-import name="Glance" theme="dark" kind="picked" float="{{yes}}" hint-size="360px,76px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp-cap">Desktop, pane put away: a BART train’s glance</p>
+<div class="mp-float" style="position: relative; top: 0;">
+<dc-import name="Glance" theme="dark" kind="other" float="{{yes}}" hint-size="360px,76px"></dc-import>
+</div>
+</div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":1040}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":1300}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() { return { yes: true }; }
 }
 </script>
 </body>
