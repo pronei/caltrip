@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A train's kind</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<span class="mp-kind" style="width: {{px}}; height: {{px}};" aria-hidden="true">
+<sc-if value="{{isCommuter}}" hint-placeholder-val="{{true}}">
+<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="15.5" rx="3"></rect><path d="M8.5 5.5h7V8h-7zM8.5 10.3h7v2.5h-7z"></path><path d="M9 15.4h.01M15 15.4h.01M8.6 18.2 6.6 21.5M15.4 18.2l2 3.3"></path></svg>
+</sc-if>
+<sc-if value="{{isMetro}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24"><path d="M4.5 17V9.6A4.6 4.6 0 0 1 9.1 5h5.8a4.6 4.6 0 0 1 4.6 4.6V17a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"></path><path d="M7.5 9h9v3.6h-9z"></path><path d="M8.2 15.3h.01M15.8 15.3h.01M7.6 18.2l-2 3.3M16.4 18.2l2 3.3"></path></svg>
+</sc-if>
+<sc-if value="{{isLightRail}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24"><path d="M6.5 2.5h11M12 2.5V5M9.6 9 12 5l2.4 4"></path><rect x="6" y="9" width="12" height="10" rx="2.6"></rect><path d="M8.5 11.4h7v2.8h-7z"></path><path d="M9 16.7h.01M15 16.7h.01M8.6 19.1l-1.6 2.4M15.4 19.1l1.6 2.4"></path></svg>
+</sc-if>
+<sc-if value="{{isBoat}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24"><path d="M2 12.5h20l-3 5.5H5z"></path><path d="M5.8 12.5V8.6a1 1 0 0 1 1-1h8.3a1 1 0 0 1 .9.5l2.3 4.4"></path><path d="M9.3 7.6V4.8h3.6v2.8M9 10.1h.01M12.2 10.1h.01M15.2 10.1h.01"></path><path d="M2.5 21c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2"></path></svg>
+</sc-if>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["commuter","metro","lightrail","boat"],"default":"commuter"},"system":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"size":{"editor":"enum","options":["16px","20px","24px","28px","40px"],"default":"28px"},"$preview":{"width":40,"height":40}}'>
+// Four kinds, drawn for Caltrip: told apart by shape (a two-deck commuter train, a wide metro car, a light-rail car
+// under its wire, a ferry on the water), never by colour, and like no agency's logo.
+const OF = { caltrain: 'commuter', rail: 'commuter', bart: 'metro', vta: 'lightrail', muni: 'lightrail', ferry: 'boat' };
+class Component extends DCLogic {
+  renderVals() {
+    const kind = (this.props.system && OF[this.props.system]) || this.props.kind || 'commuter';
+    return {
+      px: this.props.size || '28px',
+      isCommuter: kind === 'commuter', isMetro: kind === 'metro', isLightRail: kind === 'lightrail', isBoat: kind === 'boat'
+    };
+  }
+}
+</script>
+</body>
+</html>

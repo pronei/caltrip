@@ -18,12 +18,12 @@ body{margin:0}
 </helmet>
 <div class="mp-root" data-theme="{{theme}}" style="width: 100%; height: 100%;">
 <sc-if value="{{isPeek}}" hint-placeholder-val="{{false}}">
-<div class="mp-pane mp-pane-sheet" role="region" aria-label="{{title}}">
+<div class="mp-pane mp-pane-sheet" role="region" aria-label="{{title}}" id="map-pane">
 <dc-import name="Glance" theme="{{theme}}" kind="{{glance}}" on-open="{{grow}}" hint-size="100%,92px"></dc-import>
 </div>
 </sc-if>
 <sc-if value="{{isOpen}}" hint-placeholder-val="{{true}}">
-<div class="{{paneClass}}" role="region" aria-labelledby="pane-title">
+<div class="{{paneClass}}" role="region" aria-labelledby="pane-title" id="map-pane">
 <sc-if value="{{isSheet}}" hint-placeholder-val="{{false}}">
 <button type="button" class="mp-handle" aria-expanded="true" aria-label="{{handleLabel}}" onClick="{{cycle}}"><span class="mp-bar"></span></button>
 </sc-if>
@@ -31,20 +31,21 @@ body{margin:0}
 <h2 id="pane-title" class="ct-text-title mp-title">{{title}}</h2>
 <p class="mp-sub">{{sub}}<sc-if value="{{isBay}}" hint-placeholder-val="{{true}}"> · <span class="mp-mono" style="color: var(--ct-ink);">5:57 PM</span></sc-if></p>
 </header>
-<div class="mp-body mp-stack">
+<div class="mp-body">
+<div class="mp-stack" style="transform: translateY({{shift}});">
 <sc-if value="{{hasPick}}" hint-placeholder-val="{{false}}">
-<dc-import name="Picked" theme="{{theme}}" kind="caltrain" train="{{pickedTrain}}" on-close="{{unpick}}" hint-size="100%,300px"></dc-import>
+<dc-import name="Picked" theme="{{theme}}" kind="caltrain" train="{{pickedTrain}}" on-close="{{unpick}}" hint-size="100%,440px"></dc-import>
 </sc-if>
 <sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
-<dc-import name="Picked" theme="{{theme}}" kind="other" on-close="{{unpick}}" hint-size="100%,150px"></dc-import>
+<dc-import name="Picked" theme="{{theme}}" kind="other" on-close="{{unpick}}" hint-size="100%,220px"></dc-import>
 </sc-if>
 <sc-if value="{{isMissing}}" hint-placeholder-val="{{false}}">
 <dc-import name="Picked" theme="{{theme}}" kind="missing" on-close="{{unpick}}" hint-size="100%,110px"></dc-import>
 </sc-if>
 <sc-if value="{{isBay}}" hint-placeholder-val="{{true}}">
 <dc-import name="TrainsNow" theme="{{theme}}" state="live" picked="{{picked}}" on-pick="{{pick}}" hint-size="100%,1120px"></dc-import>
-<dc-import name="Layers" theme="{{theme}}" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
-<dc-import name="Stations" theme="{{theme}}" hint-size="100%,1640px"></dc-import>
+<dc-import name="Layers" theme="{{theme}}" systems="default" traffic="off" peek="{{peek}}" pinned="{{pinned}}" pointer="{{pointer}}" hint-size="100%,620px"></dc-import>
+<dc-import name="Stations" theme="{{theme}}" hint-size="100%,1560px"></dc-import>
 </sc-if>
 <sc-if value="{{isArea}}" hint-placeholder-val="{{false}}">
 <dc-import name="AreaBody" theme="{{theme}}" station="{{station}}" hint-size="100%,1500px"></dc-import>
@@ -55,29 +56,31 @@ body{margin:0}
 </footer>
 </div>
 </div>
+</div>
 </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"layout":{"editor":"enum","options":["side","peek","half","full"],"default":"side"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading"],"default":"bay"},"onHeight":{"editor":null},"$preview":{"width":400,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"layout":{"editor":"enum","options":["side","peek","half","full"],"default":"side"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading"],"default":"bay"},"scroll":{"editor":"int","default":0,"min":0,"max":3000},"peek":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pinned":{"editor":"text","default":""},"pointer":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"onHeight":{"editor":null},"$preview":{"width":400,"height":900}}'>
 // Positions and next stops: the published timetable at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125).
-// Which trains 511 reported, and when, is illustrative.
+// Which trains 511 reported, and when, is illustrative. `scroll` shows the pane scrolled down that far (px).
 const NOW = new Date('2026-12-01T17:57:00-08:00');
 const ago = (s) => new Date(NOW.getTime() - s * 1000);
-const T = (number, service, dirWord, where, how, next, nextTime, secs, source) => ({ number, service, dirWord, where, how, next, nextTime, delay: 0, asOf: ago(secs), source: source || 'live',
+const T = (number, service, dirWord, where, how, next, nextTime, secs, source, history) => ({ number, service, dirWord, where, how, next, nextTime, delay: 0, asOf: ago(secs), source: source || 'live',
+  mark: source === 'schedule' ? 'timetable' : 'reported', history: history || 'ontime',
   serviceWord: { express: 'Express', limited: 'Limited', local: 'Local' }[service],
   detail: source === 'schedule' ? 'No report from this train yet.' : 'Expected time from the train’s own report.' });
 const TRAINS = {
   '152': T('152', 'local', 'Southbound', 'Between San Francisco and 22nd Street', 'Reported 12 seconds ago', '22nd Street', '18:00', 12),
-  '424': T('424', 'limited', 'Southbound', 'Between 22nd Street and South San Francisco', 'Reported 31 seconds ago', 'South San Francisco', '18:01', 31),
-  '150': T('150', 'local', 'Southbound', 'At Hillsdale', 'Reported 8 seconds ago', 'Belmont', '18:01', 8),
+  '424': T('424', 'limited', 'Southbound', 'Between 22nd Street and South San Francisco', 'Reported 31 seconds ago', 'South San Francisco', '18:01', 31, 'live', 'few'),
+  '150': T('150', 'local', 'Southbound', 'At Hillsdale', 'Reported 8 seconds ago', 'Belmont', '18:01', 8, 'live', 'late'),
   '522': T('522', 'express', 'Southbound', 'Between Redwood City and Palo Alto', 'Reported 40 seconds ago', 'Palo Alto', '17:59', 40),
-  '148': T('148', 'local', 'Southbound', 'Between Mountain View and Sunnyvale', 'Reported 2 minutes ago', 'Sunnyvale', '17:58', 120),
+  '148': T('148', 'local', 'Southbound', 'Between Mountain View and Sunnyvale', 'Reported 2 minutes ago', 'Sunnyvale', '17:58', 120, 'live', 'since'),
   '420': T('420', 'limited', 'Southbound', 'Approaching San Jose Diridon', 'Estimated from 511’s stop times', 'San Jose Diridon', '17:58', 30),
   '149': T('149', 'local', 'Northbound', 'At San Bruno', 'Reported 20 seconds ago', 'South San Francisco', '18:00', 20),
   '523': T('523', 'express', 'Northbound', 'Between Hillsdale and San Mateo', 'Reported just now', 'San Mateo', '17:59', 3),
   '151': T('151', 'local', 'Northbound', 'Between Palo Alto and Menlo Park', 'From the timetable', 'Menlo Park', '17:58', 0, 'schedule'),
   '425': T('425', 'limited', 'Northbound', 'At Sunnyvale', 'Reported 44 seconds ago', 'Mountain View', '18:01', 44),
-  '153': T('153', 'local', 'Northbound', 'Between Tamien and San Jose Diridon', 'Reported 26 seconds ago', 'San Jose Diridon', '17:58', 26)
+  '153': T('153', 'local', 'Northbound', 'Between Tamien and San Jose Diridon', 'Reported 26 seconds ago', 'San Jose Diridon', '17:58', 26, 'live', 'cancelled')
 };
 const AREA = {
   millbrae: ['Millbrae', 'Zone 2 · Express stop · Change for BART'],
@@ -108,6 +111,8 @@ class Component extends DCLogic {
       isBay: !area, isArea: !!area, station: scene,
       picked, pickedTrain: picked ? TRAINS[picked] : null, hasPick: !!picked,
       isOther: scene === 'other' && !this.state.gone, isMissing: scene === 'missing' && !this.state.gone,
+      shift: (-(Number(this.props.scroll) || 0)) + 'px',
+      peek: this.props.peek || '', pinned: this.props.pinned || '', pointer: this.props.pointer || '',
       pick: (id) => this.setState({ picked: id }),
       unpick: () => this.setState({ picked: null, gone: true })
     };

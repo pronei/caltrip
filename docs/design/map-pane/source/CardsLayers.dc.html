@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>On the map: systems and roads, every state</title>
+<title>Parts: system cards, every state</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/caltrain/tokens.css">
 <link rel="stylesheet" href="ds/caltrain/components/bundle.css">
@@ -16,82 +16,74 @@
 body{margin:0}
 </style>
 </helmet>
-<div class="mp-board" style="width: 2240px; height: 1560px; flex-direction: column;">
-<div class="mp-col" data-theme="light" style="width: 2240px;">
-<h2 class="mp-col-h">Daylight</h2>
-<div style="display: flex; align-items: flex-start; gap: 40px;">
-<div>
-<p class="ct-text-label mp-cap">Default · four on, two off · traffic off</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="light" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
+<div class="mp-board">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 1340px;">
+<h2 class="mp-col-h">System cards · {{th.label}}</h2>
+<div class="mp-row">
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">At rest: all six, as the page opens</p>
+<div class="mp-card"><dc-import name="Layers" theme="{{th.theme}}" hint-size="368px,520px"></dc-import></div>
+</div>
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">Pointing at BART, 150 ms on: its key over the cards below</p>
+<div class="mp-card" style="min-height: 560px;"><dc-import name="Layers" theme="{{th.theme}}" peek="bart" pointer="bart" hint-size="368px,520px"></dc-import></div>
+<p class="mp-note">Nothing below moved: VTA, Muni and the rest are where they were, under the key. The key lets the pointer through, so moving down lands on VTA’s head.</p>
+</div>
+<div class="mp-cell" style="width: 220px;">
+<p class="ct-text-label mp-cap">Its parts</p>
+<p class="mp-note"><strong>Head</strong>: one button, the system’s kind on a 32px tile in its colour, its name, its count and source, a chevron. It opens the key.</p>
+<p class="mp-note"><strong>Switch</strong>: its own control, 64×44, apart by a rule. It never opens or pins.</p>
+<p class="mp-note"><strong>Key</strong>: lines (or service), the train marks this system can show, its stops, how often it is asked. Train marks and stop marks are never one list.</p>
 </div>
 </div>
-<div>
-<p class="ct-text-label mp-cap">One system on, its lines listed · traffic on</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="light" systems="one" traffic="fresh" hint-size="100%,560px"></dc-import>
+<div class="mp-row">
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">Caltrain pinned open: a click, Enter, Space or a tap</p>
+<div class="mp-card"><dc-import name="Layers" theme="{{th.theme}}" pinned="caltrain" hint-size="368px,780px"></dc-import></div>
+<p class="mp-note">Pinned, the key is in the list: the cards below make room (Carry). The pointer is on the head it clicked, which doesn’t move.</p>
+</div>
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">Pinned, and another pointed at</p>
+<div class="mp-card" style="min-height: 840px;"><dc-import name="Layers" theme="{{th.theme}}" pinned="caltrain" peek="muni" pointer="muni" hint-size="368px,780px"></dc-import></div>
+<p class="mp-note">Caltrain stays open in place; Muni’s key lifts over Ferries, Regional rail and Roads.</p>
+</div>
+<div class="mp-cell" style="width: 220px;">
+<p class="ct-text-label mp-cap">Keyboard focus on a head</p>
+<div class="mp-card" style="width: 220px; padding: 8px;"><dc-import name="SystemCard" theme="{{th.theme}}" system="vta" focus="{{yes}}" hint-size="204px,60px"></dc-import></div>
+<p class="mp-note">Focus shows no key: Enter or Space opens it (pinned). Tab goes head, switch, next head.</p>
 </div>
 </div>
-<div>
-<p class="ct-text-label mp-cap">A system with no live data · traffic 14 min old</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="light" systems="nolive" traffic="old" hint-size="100%,560px"></dc-import>
+<div class="mp-row">
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">On, off, no live data, missing from this week’s data</p>
+<div class="mp-card" style="display: grid; gap: 4px;">
+<dc-import name="SystemCard" theme="{{th.theme}}" system="bart" hint-size="368px,60px"></dc-import>
+<dc-import name="SystemCard" theme="{{th.theme}}" system="rail" mode="off" hint-size="368px,60px"></dc-import>
+<dc-import name="SystemCard" theme="{{th.theme}}" system="muni" mode="nolive" hint-size="368px,60px"></dc-import>
+<dc-import name="SystemCard" theme="{{th.theme}}" system="ferry" mode="missing" hint-size="368px,60px"></dc-import>
 </div>
+<p class="mp-note">Off: the tile hollow, the switch off, the word Off. No live data: the switch stays on, its lines and stations still show. Missing: greyed, the switch can’t be used; the key still opens.</p>
 </div>
-<div>
-<p class="ct-text-label mp-cap">Missing from this week’s data · traffic unavailable</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="light" systems="missing" traffic="unavailable" hint-size="100%,560px"></dc-import>
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">No live data, open</p>
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="muni" mode="nolive" state="pinned" hint-size="368px,300px"></dc-import></div>
 </div>
-</div>
-<div>
-<p class="ct-text-label mp-cap">Everything off</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="light" systems="off" traffic="off" hint-size="100%,560px"></dc-import>
-</div>
-</div>
-</div>
-</div>
-<div class="mp-col" data-theme="dark" style="width: 2240px;">
-<h2 class="mp-col-h">Railroad Earth</h2>
-<div style="display: flex; align-items: flex-start; gap: 40px;">
-<div>
-<p class="ct-text-label mp-cap">Default · four on, two off · traffic off</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="dark" systems="default" traffic="off" hint-size="100%,560px"></dc-import>
-</div>
-</div>
-<div>
-<p class="ct-text-label mp-cap">One system on, its lines listed · traffic on</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="dark" systems="one" traffic="fresh" hint-size="100%,560px"></dc-import>
-</div>
-</div>
-<div>
-<p class="ct-text-label mp-cap">A system with no live data · traffic 14 min old</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="dark" systems="nolive" traffic="old" hint-size="100%,560px"></dc-import>
-</div>
-</div>
-<div>
-<p class="ct-text-label mp-cap">Missing from this week’s data · traffic unavailable</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="dark" systems="missing" traffic="unavailable" hint-size="100%,560px"></dc-import>
-</div>
-</div>
-<div>
-<p class="ct-text-label mp-cap">Everything off</p>
-<div class="mp-card">
-<dc-import name="Layers" theme="dark" systems="off" traffic="off" hint-size="100%,560px"></dc-import>
+<div class="mp-cell" style="width: 400px;">
+<p class="ct-text-label mp-cap">One system on: BART alone, open</p>
+<div class="mp-card"><dc-import name="Layers" theme="{{th.theme}}" systems="one" pinned="bart" hint-size="368px,760px"></dc-import></div>
+<p class="mp-note">Alone, BART’s lines are drawn side by side in their own colours, and its key says so.</p>
 </div>
 </div>
 </div>
-</div>
+</sc-for>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2240,"height":1560}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2680,"height":2900}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() {
+    return { themes: [{ theme: 'light', label: 'Daylight' }, { theme: 'dark', label: 'Railroad Earth' }], yes: true };
+  }
 }
 </script>
 </body>

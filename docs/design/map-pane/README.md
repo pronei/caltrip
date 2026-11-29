@@ -1,15 +1,15 @@
 # Map pane
 
-Pictures of the Claude Design canvas **Map pane** (https://claude.ai/artifact/Ahi3UngVgHKz2qP4Yq5krJ), exported 2026-11-26 with `pnpm design:shots`. Each board is rendered from the canvas's own files at its own size, so it is what the canvas shows; an interactive board shows its first state. `source/` holds each board's markup (`*.dc.html`), the canvas index (`canvas.json`) and the canvas's stylesheets: read them for exact copy, data and the states a picture doesn't show.
+Pictures of the Claude Design canvas **Map pane** (https://claude.ai/artifact/Ahi3UngVgHKz2qP4Yq5krJ), exported 2026-11-29 with `pnpm design:shots`. Each board is rendered from the canvas's own files at its own size, so it is what the canvas shows; an interactive board shows its first state. `source/` holds each board's markup (`*.dc.html`), the canvas index (`canvas.json`) and the canvas's stylesheets: read them for exact copy, data and the states a picture doesn't show.
 
-Design system on the canvas: Caltrip (https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd, version 1795686505-23aa, copied 2026-11-26T10:26:26Z).
+Design system on the canvas: Caltrip (https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd, version 1795828445-f76c, copied 2026-11-28T01:24:29Z).
 
 ## Boards
 
 | # | Board | Size | Picture |
 | --- | --- | --- | --- |
-| 1 | Desktop 1440 · Bay · nothing picked · Daylight (interactive) | 1440 × 900 | [01-Main.png](01-Main.png) |
-| 2 | Desktop 1440 · Bay · nothing picked · Railroad Earth (interactive) | 1440 × 900 | [02-DeskBayDark.png](02-DeskBayDark.png) |
+| 1 | Desktop 1440 · Bay (the ring) · nothing picked · Daylight (interactive) | 1440 × 900 | [01-Main.png](01-Main.png) |
+| 2 | Desktop 1440 · Bay (the ring) · nothing picked · Railroad Earth (interactive) | 1440 × 900 | [02-DeskBayDark.png](02-DeskBayDark.png) |
 | 3 | Desktop 1440 · Bay · the 522 picked · Daylight (interactive) | 1440 × 900 | [03-DeskPicked.png](03-DeskPicked.png) |
 | 4 | Desktop 1440 · Bay · the 522 picked · Railroad Earth (interactive) | 1440 × 900 | [04-DeskPickedDark.png](04-DeskPickedDark.png) |
 | 5 | Desktop 1440 · Area · Millbrae (BART) · Daylight (interactive) | 1440 × 900 | [05-DeskMillbrae.png](05-DeskMillbrae.png) |
@@ -37,29 +37,67 @@ Design system on the canvas: Caltrip (https://claude.ai/artifact/WS6jHvPxkWhoULN
 | 27 | Phone 390 · Bay, a BART train picked · half · Daylight (interactive) | 390 × 844 | [27-PhoneOtherHalf.png](27-PhoneOtherHalf.png) |
 | 28 | Phone 390 · Bay, a BART train picked · half · Railroad Earth (interactive) | 390 × 844 | [28-PhoneOtherHalfDark.png](28-PhoneOtherHalfDark.png) |
 | 29 | Spec and decisions | 1280 × 2500 | [29-Spec.png](29-Spec.png) |
-| 30 | Parts · the sheet at peek | 940 × 1040 | [30-CardsGlance.png](30-CardsGlance.png) |
-| 31 | Parts · the picked train (interactive) | 960 × 1260 | [31-CardsPicked.png](31-CardsPicked.png) |
+| 30 | Parts · the sheet at peek, and the desktop’s floating glance | 940 × 1300 | [30-CardsGlance.png](30-CardsGlance.png) |
+| 31 | Parts · the picked train (interactive) | 960 × 1720 | [31-CardsPicked.png](31-CardsPicked.png) |
 | 32 | Parts · stations | 960 × 1960 | [32-CardsStations.png](32-CardsStations.png) |
-| 33 | Parts · on the map: systems and roads (interactive) | 2240 × 1560 | [33-CardsLayers.png](33-CardsLayers.png) |
+| 33 | Parts · system cards, every state (interactive) | 2680 × 2900 | [33-CardsLayers.png](33-CardsLayers.png) |
 | 34 | Parts · change here | 2240 × 860 | [34-CardsChange.png](34-CardsChange.png) |
 | 35 | Parts · Caltrain trains now (interactive) | 1800 × 2480 | [35-CardsTrains.png](35-CardsTrains.png) |
 | 36 | Parts · the Area pane (interactive) | 1800 × 3360 | [36-CardsArea.png](36-CardsArea.png) |
 | 37 | Component · Pane (interactive) | 400 × 900 | [37-Pane.png](37-Pane.png) |
 | 38 | Component · Glance | 390 × 92 | [38-Glance.png](38-Glance.png) |
-| 39 | Component · Picked (interactive) | 400 × 300 | [39-Picked.png](39-Picked.png) |
+| 39 | Component · Picked (interactive) | 400 × 460 | [39-Picked.png](39-Picked.png) |
 | 40 | Component · ChangeHere | 400 × 220 | [40-ChangeHere.png](40-ChangeHere.png) |
-| 41 | Component · Layers (interactive) | 400 × 560 | [41-Layers.png](41-Layers.png) |
+| 41 | Component · Layers (interactive) | 368 × 620 | [41-Layers.png](41-Layers.png) |
 | 42 | Component · TrainsNow (interactive) | 400 × 1120 | [42-TrainsNow.png](42-TrainsNow.png) |
 | 43 | Component · Stations | 400 × 1640 | [43-Stations.png](43-Stations.png) |
 | 44 | Component · AreaBody (interactive) | 400 × 1500 | [44-AreaBody.png](44-AreaBody.png) |
 | 45 | Component · DeskScreen (interactive) | 1440 × 900 | [45-DeskScreen.png](45-DeskScreen.png) |
 | 46 | Component · PhoneScreen (interactive) | 390 × 844 | [46-PhoneScreen.png](46-PhoneScreen.png) |
+| 47 | Desktop 1440 · pane put away · Daylight (interactive) | 1440 × 900 | [47-DeskClosed.png](47-DeskClosed.png) |
+| 48 | Desktop 1440 · pane put away · Railroad Earth (interactive) | 1440 × 900 | [48-DeskClosedDark.png](48-DeskClosedDark.png) |
+| 49 | Desktop 1440 · pane put away, the 522 picked · Daylight (interactive) | 1440 × 900 | [49-DeskClosedPicked.png](49-DeskClosedPicked.png) |
+| 50 | Desktop 1440 · pane put away, the 522 picked · Railroad Earth (interactive) | 1440 × 900 | [50-DeskClosedPickedDark.png](50-DeskClosedPickedDark.png) |
+| 51 | Desktop 1440 · system cards: Caltrain pinned, pointing at BART · Daylight (interactive) | 1440 × 900 | [51-DeskSystems.png](51-DeskSystems.png) |
+| 52 | Desktop 1440 · system cards: Caltrain pinned, pointing at BART · Railroad Earth (interactive) | 1440 × 900 | [52-DeskSystemsDark.png](52-DeskSystemsDark.png) |
+| 53 | Desktop 1440 · a card for the 150 · Daylight (interactive) | 1440 × 900 | [53-DeskHover.png](53-DeskHover.png) |
+| 54 | Desktop 1440 · a card for the 150 · Railroad Earth (interactive) | 1440 × 900 | [54-DeskHoverDark.png](54-DeskHoverDark.png) |
+| 55 | Desktop 1440 · a card near the pane and the foot of the map · Daylight (interactive) | 1440 × 900 | [55-DeskHoverEdge.png](55-DeskHoverEdge.png) |
+| 56 | Desktop 1440 · a card near the pane and the foot of the map · Railroad Earth (interactive) | 1440 × 900 | [56-DeskHoverEdgeDark.png](56-DeskHoverEdgeDark.png) |
+| 57 | Desktop 1440 · a card for a BART train in a busy stretch · Daylight (interactive) | 1440 × 900 | [57-DeskHoverBusy.png](57-DeskHoverBusy.png) |
+| 58 | Desktop 1440 · a card for a BART train in a busy stretch · Railroad Earth (interactive) | 1440 × 900 | [58-DeskHoverBusyDark.png](58-DeskHoverBusyDark.png) |
+| 59 | Desktop 1440 · moved away: no Caltrain station near, Area and Station disabled · Daylight (interactive) | 1440 × 900 | [59-DeskNoStation.png](59-DeskNoStation.png) |
+| 60 | Desktop 1440 · moved away: no Caltrain station near, Area and Station disabled · Railroad Earth (interactive) | 1440 × 900 | [60-DeskNoStationDark.png](60-DeskNoStationDark.png) |
+| 61 | Spec · second pass: decisions, measurements, motion, keyboard, screen readers | 1440 × 1500 | [61-SpecPane2.png](61-SpecPane2.png) |
+| 62 | Phone 390 · system cards in the sheet, BART opened · half · Daylight (interactive) | 390 × 844 | [62-PhoneSystems.png](62-PhoneSystems.png) |
+| 63 | Phone 390 · system cards in the sheet, BART opened · half · Railroad Earth (interactive) | 390 × 844 | [63-PhoneSystemsDark.png](63-PhoneSystemsDark.png) |
+| 64 | Phone 390 · moved away: no Caltrain station near · peek · Daylight (interactive) | 390 × 844 | [64-PhoneNoStation.png](64-PhoneNoStation.png) |
+| 65 | Phone 390 · moved away: no Caltrain station near · peek · Railroad Earth (interactive) | 390 × 844 | [65-PhoneNoStationDark.png](65-PhoneNoStationDark.png) |
+| 66 | Parts · the pointer down all six, nothing moving | 2600 × 1720 | [66-CardsSweep.png](66-CardsSweep.png) |
+| 67 | Parts · each system’s key (interactive) | 1808 × 1560 | [67-CardsKeys.png](67-CardsKeys.png) |
+| 68 | Parts · a card for any train, every state (interactive) | 2160 × 1300 | [68-CardsHover.png](68-CardsHover.png) |
+| 69 | Parts · a picked train becomes its kind | 3200 × 2460 | [69-CardsBadge.png](69-CardsBadge.png) |
+| 70 | Parts · Bay · Area · Station | 1520 × 600 | [70-CardsShortcuts.png](70-CardsShortcuts.png) |
+| 71 | Parts · putting the pane away, frame by frame | 2480 × 1960 | [71-CardsCollapse.png](71-CardsCollapse.png) |
+| 72 | Component · Kind | 40 × 40 | [72-Kind.png](72-Kind.png) |
+| 73 | Component · Badge | 40 × 40 | [73-Badge.png](73-Badge.png) |
+| 74 | Component · Timeliness (interactive) | 268 × 150 | [74-Timeliness.png](74-Timeliness.png) |
+| 75 | Component · HoverCard (interactive) | 296 × 330 | [75-HoverCard.png](75-HoverCard.png) |
+| 76 | Component · SystemCard (interactive) | 368 × 300 | [76-SystemCard.png](76-SystemCard.png) |
+| 77 | Component · Shortcuts | 264 × 44 | [77-Shortcuts.png](77-Shortcuts.png) |
+| 78 | Component · MapChrome (interactive) | 1440 × 900 | [78-MapChrome.png](78-MapChrome.png) |
 
 ## Notes on the canvas
 
 - **Desktop · 1440 × 900**
-- Data on this canvas. From the timetable: Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125). From the data: stations, Express stops, days, places to change, line names and colours, bus routes (511 regional GTFS, Nov 25). Illustrative: which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA, ACE and Capitol Corridor time, traffic ages. Backdrops: /map from main (f40c62f), built and shot with the dev tiles, the old sheet hidden.
+- **Second pass · the pane put away, system cards, a card for any train, a picked train’s kind, three shortcuts**
+- Data on this canvas. From the timetable: Caltrain positions, next stops and departures at 5:57 PM on Tuesday, Dec 1, 2026 (511 GTFS 20261125); the ferry and Capitol Corridor 544 in the badge crops. From the data: stations, Express stops, places to change, line and route names and colours, bus routes (511 regional GTFS, Nov 25). Illustrative: which trains 511 reported and when, the 150’s delay, system counts, every BART, VTA and Muni train and time, every timeliness figure, traffic ages. Backdrops: /map from main (7b85967, PUBLIC_E2E build), dev tiles, Bay framed on the ring, the map’s chrome hidden and drawn on the canvas.
+- Answers docs/design/map-pane-brief.md asks 3 to 7 (WP23, #204). Decisions, measurements, motion, keyboard and screen-reader lines are on the spec board to the left. Every Bay board on this canvas now opens on the ring of the Bay, with the new chrome drawn: the pane’s own button on the column, Bay · Area · Station. Boards are live: put the pane away and back, point at a system card or click it, switch 7 / 30 in a train’s card.
 - Answers docs/design/map-pane-brief.md and the notes in #190. The seven decisions and the spec are on the board to the left. Every board is interactive: pick a train, switch systems, tap the sheet’s handle.
+- Superseded by the second pass (spec board at the far right, x 9120): the station key now lives in Caltrain’s system card; the shortcuts are Bay · Area · Station (Line retired, /map/#line lands on Bay); Bay frames the ring of the Bay; a picked train is drawn as a badge of its kind, not a ringed dot, and its chip loses the signal ring; the systems list is six cards that open to their own keys.
 - **Phone · 390 × 844**
+- **Second pass · phone**
 - **The pane’s parts, every state**
+- **Second pass · parts, every state**
 - **Components the boards mount**
+- **Second pass · components**

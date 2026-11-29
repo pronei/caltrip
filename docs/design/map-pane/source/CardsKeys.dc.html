@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: each system's key</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 904px;">
+<h2 class="mp-col-h">Each system’s key, open · {{th.label}}</h2>
+<p class="mp-note" style="max-width: 820px;">The general train key (how old a report is, in time) stays by the trains list. Each card says what is particular to its system: its lines by name and colour, which of the marks it can ever show, its stop marks and where they meet Caltrain, and how often it is asked. Caltrain’s card carries the station key.</p>
+<div class="mp-row">
+<div class="mp-cell" style="width: 400px; gap: 16px;">
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="caltrain" state="pinned" hint-size="368px,330px"></dc-import></div>
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="vta" state="pinned" hint-size="368px,250px"></dc-import></div>
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="rail" mode="off" state="pinned" hint-size="368px,230px"></dc-import></div>
+</div>
+<div class="mp-cell" style="width: 400px; gap: 16px;">
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="bart" state="pinned" hint-size="368px,280px"></dc-import></div>
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="muni" state="pinned" hint-size="368px,280px"></dc-import></div>
+<div class="mp-card"><dc-import name="SystemCard" theme="{{th.theme}}" system="ferry" mode="off" state="pinned" hint-size="368px,380px"></dc-import></div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1808,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { themes: [{ theme: 'light', label: 'Daylight' }, { theme: 'dark', label: 'Railroad Earth' }] };
+  }
+}
+</script>
+</body>
+</html>

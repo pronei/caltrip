@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec: the pane's second pass</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-col mp-sp2" data-theme="light" style="width: 1440px; gap: 28px;">
+<div>
+<p class="ct-text-label mp-cap">Map pane · second pass (WP23, #204) · answers to docs/design/map-pane-brief.md asks 3 to 7</p>
+<h2>The pane put away, system cards, a card for any train, a picked train’s kind, three shortcuts</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px;">
+<section>
+<h3>The six open questions</h3>
+<ol>
+<li><strong>Put away: nothing or a rail?</strong> Nothing but the column. A rail would be a second way into six sections, more script on a page already over its budget, and width the map wants back. The pane’s own button stays on top of the column, now at the screen’s edge. A picked train keeps its glance, floating at the top right beside the column; it opens the pane at the train’s card.</li>
+<li><strong>How does a card open without moving the ones below?</strong> Peek over, pin in place. Pointing at a head for 150 ms lifts the card and draws its key <em>over</em> the cards below; the key lets the pointer through, and leaving the head closes it. So moving down lands on the next head, which never moved. A click, Enter, Space or a tap pins the key in the list, and only then do the cards below make room: the rider asked. Near the pane’s visible bottom a peek opens upward.</li>
+<li><strong>The station key</strong> folds into Caltrain’s card (#204). The Stations list keeps one line saying where it went.</li>
+<li><strong>Timeliness: a drawing or words?</strong> Words and figures. The service keeps, per train and span, the days seen, the days on time and the median minutes late; one sentence says all of it (“On time 18 of 21 days · typically 1 min late”). A drawing would need a per-day series the service doesn’t keep, and script on an over-budget page.</li>
+<li><strong>Where the train’s card sits.</strong> Right of the train, 16px off its mark and its chip, centred on it. Flipped left where it would come within 12px of the column, the pane or the screen’s edge; slid up or down to stay between the header (92) and the shortcuts (824). In a busy stretch the side over fewer marks wins; ties go right. It never covers its own train, follows it frame by frame, and flips only after 24px of overlap, with a Glide.</li>
+<li><strong>When the glyph appears.</strong> The frame the disc reaches 22px, about 50 ms into the 180 ms Arrive: whole, never scaled or faded. Before that the disc is plain colour. The same rule on the way back: under 22px it goes.</li>
+</ol>
+<h3>The other hard parts</h3>
+<ul>
+<li><strong>Pinned and pointed at once:</strong> pinned keys stay in the list; a peek lifts over whatever is below, pinned keys too.</li>
+<li><strong>Off, no live data, missing:</strong> off is a hollow tile, the word Off and the switch off; no live data keeps the switch on and says so (lines and stations still show); missing greys the card and stops the switch, and its key still opens.</li>
+<li><strong>The ring:</strong> Bay fits the stations of what is on inside lon −122.52 to −121.85, lat 37.30 to 37.86. On the desktop the ring fills its height either way, so putting the pane away moves only the centre. The phone turns −30° (was −40°): with the East Bay in frame, −40° pushed the Peninsula’s names off the left edge and −20° left the ring small.</li>
+<li><strong>Signal keeps its three jobs.</strong> Picked is the badge’s ink pulse; the picked chip on the map loses its <code>signal</code> ring. Hover is an ink ring. Late is late-ink.</li>
+</ul>
+</section>
+<section>
+<h3>Measurements</h3>
+<table>
+<tr><th>Part</th><th>Values</th></tr>
+<tr><td>Column</td><td>Right 416 (pane open) or 16 (put away), top 16. Pane button on top: 44, radius 14, then 8px more before the round controls. Its name as a tip 8px to its left after a 150 ms rest.</td></tr>
+<tr><td>Floating glance</td><td>360 wide, top 16, right 72 (beside the column), radius 18, the Glance without its handle.</td></tr>
+<tr><td>Shortcuts</td><td>264 × 44 (three of 88), bottom 16, centred on the map left of the pane (x 520 open, 720 put away at 1440). Phone: 264, above the sheet.</td></tr>
+<tr><td>System card</td><td>Head at least 60. Tile 32, radius 9, glyph 20. Switch 64 × 44 (the kit track 44 × 26). A 1px rule between. Key indented 52, lines two to a row. 4 between cards.</td></tr>
+<tr><td>Train’s card</td><td>296 wide, padding 12 × 14, radius 18. Tile 24, radius 7, glyph 17. The 7 / 30 control on its own row under its label, up to 220 wide.</td></tr>
+<tr><td>Badge</td><td>Disc 28, glyph 19 (0.68 × disc), 2px surface ring, shadow 0 1 3 at 0.28. Pulse: a 2px ink ring 6px out, Signal to 1.7×. The chip 7px off the disc (southbound right, northbound left).</td></tr>
+<tr><td>Hover ring</td><td>24, 2px ink outside 2px surface.</td></tr>
+<tr><td>Glyphs</td><td>24 grid, 1.8 stroke, round caps and joins, currentColor. 16 inline, 20 on a card’s tile, 28 standalone.</td></tr>
+</table>
+<h3 style="margin-top: 16px;">Motion</h3>
+<table>
+<tr><th>What</th><th>How</th></tr>
+<tr><td>Card peek</td><td>Rest 150 ms. The key Arrives 220 ms from 8px above; Departs 165 ms. Chevron Roll 180 ms.</td></tr>
+<tr><td>Pin</td><td>The cards below Carry by braking distance (≈ 300 ms for a 180px key); the lift’s shadow Rolls away.</td></tr>
+<tr><td>Train’s card</td><td>Rest 150 ms; Doors 220 in, 165 out, 8px toward the train. Stays 300 ms after the pointer leaves train and card. Train to train: no rest, it Glides to the new train and its figures swap at once.</td></tr>
+<tr><td>Pane</td><td>Departs 300 ms, Arrives 400 ms (braking distance for 400px). Camera Glides 318 ms (200px). Column, shortcuts and attribution ride the edge.</td></tr>
+<tr><td>Badge</td><td>Arrive 180 ms, 12 → 28. Glyph at 22px. Caltrain’s service colour Rolls to ink, 180 ms. Close: Depart 135 ms. Pulse: Signal, 1.6 s, the one clock.</td></tr>
+<tr><td>Shortcut, systems</td><td>A re-frame Glides by braking distance (220–640 ms by zoom), only while the camera sits at a shortcut’s framing.</td></tr>
+<tr><td>Reduced motion</td><td>Keys appear and go, cards below jump, the pane and camera jump, the badge replaces the dot, the pulse is a still ring.</td></tr>
+</table>
+</section>
+<section>
+<h3>Keyboard</h3>
+<ul>
+<li><strong>Pane button:</strong> just before the pane in the tab order; Enter or Space; <code>aria-expanded</code>, <code>aria-controls="map-pane"</code>. Put away, the pane is <code>inert</code> and focus stays on the button.</li>
+<li><strong>System card:</strong> Tab goes head, switch, next head. Enter or Space on a head pins or unpins; focus opens nothing by itself. The switch is <code>role="switch"</code>.</li>
+<li><strong>7 / 30:</strong> the kit’s SegmentedControl as tabs: Left, Right, Home, End.</li>
+<li><strong>Trains:</strong> focusing a row in the trains list shows that train’s card beside it on the map, for sighted keyboard riders; Escape hides it. Enter picks. The card is <code>aria-hidden</code>: the row and the picked card carry the same words, and the picked card has the 7 / 30 tabs.</li>
+<li><strong>Shortcuts:</strong> links. Disabled ones stay focusable with <code>aria-disabled</code> and the hint as their description.</li>
+</ul>
+<h3>Screen readers</h3>
+<ul>
+<li>Card head: “BART, 38 trains, estimated from BART’s stop times, button, collapsed” (expanded once pinned). Its key: a region named “BART on the map”.</li>
+<li>Switch: “BART on the map, switch, on”.</li>
+<li>Pane button: “Hide panel, button, expanded”; put away, “Show panel, button, collapsed”.</li>
+<li>Focused row with its card: the row, then its description: “Next stop Belmont, 6:04 PM, 3 minutes late. On time 1 of 7 days, typically 6 minutes late.”</li>
+<li>Picking: the pane’s live region says “Following southbound Local 150”, as now; Caltrain’s map button is <code>aria-pressed</code>.</li>
+<li>Shortcut disabled: “Area, link, dimmed. No Caltrain station near the middle of the map.”</li>
+</ul>
+</section>
+<section>
+<h3>For the build (WP23)</h3>
+<ul>
+<li><strong>Kit, Icon:</strong> four glyphs, <code>commuter-train</code>, <code>metro-train</code>, <code>light-rail</code>, <code>ferry</code>, from the Kind component’s paths.</li>
+<li><strong>Kit, Toggle:</strong> <code>hideLabel</code>, the label kept as its name, for the card’s switch.</li>
+<li><strong>Kit, SegmentedControl:</strong> links take <code>disabled</code> and <code>describedBy</code> per item.</li>
+<li><strong>Map:</strong> the badge is one DOM element over the map for the one picked train; the other marks stay GPU dots. The hover card loads with the map’s lazy code.</li>
+<li><strong>Service:</strong> <code>everySeconds</code> per system in the network view (the cards’ last line). Timeliness comes from WP24’s file; until then the card and the picked card leave the block out.</li>
+<li><strong>Exported boards:</strong> the system card, the put-away pane and the picked badge are on this canvas (CardsLayers, CardsKeys, CardsSweep, DeskClosed, DeskClosedPicked, CardsBadge).</li>
+</ul>
+<h3>What is illustrative</h3>
+<p>Every timeliness figure (nothing is recorded yet). BART, VTA and Muni trains and their places. Report ages and the 150’s delay. Caltrain’s places and next stops are the published timetable at 5:57 PM on Tuesday, Dec 1, 2026; the ferry and Capitol Corridor 544 are placed by their published timetables; lines, stations and colours are the weekly network file.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

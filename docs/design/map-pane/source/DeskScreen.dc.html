@@ -18,33 +18,88 @@ body{margin:0}
 </helmet>
 <div class="mp-root mp-screen" data-theme="{{theme}}" style="width: 1440px; height: 900px;">
 <img class="mp-map" src="{{map}}" alt="{{mapAlt}}">
-<p class="mp-tag ct-text-badge" style="left: 520px; top: 24px; transform: translateX(-50%); margin: 0; white-space: nowrap;">Illustrative: report ages, delays and connecting times</p>
-<div class="mp-side">
-<dc-import name="Pane" theme="{{theme}}" layout="side" scene="{{scene}}" hint-size="400px,900px"></dc-import>
+<p class="mp-tag ct-text-badge" style="left: {{tagX}}; top: 24px; transform: translateX(-50%); margin: 0; white-space: nowrap;">{{tag}}</p>
+<sc-if value="{{hasHover}}" hint-placeholder-val="{{false}}">
+<span class="mp-hover-ring" style="left: {{hv.x}}; top: {{hv.y}};" aria-hidden="true"></span>
+<svg class="mp-cursor" style="left: {{hv.cx}}; top: {{hv.cy}};" viewBox="0 0 18 24" aria-hidden="true"><path d="M1.5 1.5v18.2l4.6-4.3 3 6.9 3.2-1.4-3-6.8h6.4z" fill="#15171c" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+<div style="position: absolute; left: {{hv.left}}; top: {{hv.top}};">
+<dc-import name="HoverCard" theme="{{theme}}" train="{{hover}}" hint-size="296px,260px"></dc-import>
 </div>
+</sc-if>
+<sc-if value="{{hasBadge}}" hint-placeholder-val="{{false}}">
+<span class="mp-onmap" style="left: {{bd.x}}; top: {{bd.y}};">
+<dc-import name="Badge" theme="{{theme}}" system="{{bd.system}}" size="{{n28}}" pulse="signal" pad="0" hint-size="28px,28px"></dc-import>
+<sc-if value="{{bd.chip}}" hint-placeholder-val="{{true}}"><span class="mp-onmap-chip" data-dir="sb"><x-import component-from-global-scope="Caltrain.TrainChip" number="522" service="express" size="sm"></x-import></span></sc-if>
+</span>
+</sc-if>
+<dc-import name="MapChrome" theme="{{theme}}" device="desk" pane="{{pane}}" shortcut="{{shortcut}}" disabled="{{disabled}}" hint="{{hint}}" tip="{{tip}}" on-pane="{{setPane}}" hint-size="1440px,900px"></dc-import>
+<sc-if value="{{floatGlance}}" hint-placeholder-val="{{false}}">
+<div class="mp-float" style="left: 1008px;">
+<dc-import name="Glance" theme="{{theme}}" kind="{{glanceKind}}" float="{{yes}}" on-open="{{openPane}}" hint-size="360px,76px"></dc-import>
+</div>
+</sc-if>
+<sc-if value="{{paneOpen}}" hint-placeholder-val="{{true}}">
+<div class="mp-side">
+<dc-import name="Pane" theme="{{theme}}" layout="side" scene="{{paneScene}}" scroll="{{scroll}}" peek="{{peek}}" pinned="{{pinned}}" pointer="{{pointer}}" hint-size="400px,900px"></dc-import>
+</div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading"],"default":"bay"},"$preview":{"width":1440,"height":900}}'>
-// Backdrops: /map, /map/?train=522 and three Area pages from main (f40c62f), built and shot at 1440×900 on
-// Tuesday, Dec 1, 2026, 5:57 PM with the committed dev tiles, the old sheet hidden.
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"scene":{"editor":"enum","options":["bay","picked","other","missing","millbrae","diridon","paloalto","loading","nostation"],"default":"bay"},"pane":{"editor":"enum","options":["open","closed"],"default":"open"},"hover":{"editor":"enum","options":["","522","150","153","424","148","151","bart"],"default":""},"tip":{"editor":"boolean","default":false},"shortcut":{"editor":"enum","options":["","bay","area","station","none"],"default":""},"disabled":{"editor":"boolean","default":false},"hint":{"editor":"boolean","default":false},"scroll":{"editor":"int","default":0},"peek":{"editor":null},"pinned":{"editor":null},"pointer":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+// Backdrops: /map and three Area pages from main (7b85967, PUBLIC_E2E build) at 1440×900, Tuesday, Dec 1, 2026,
+// 5:57 PM, dev tiles. Bay is framed on the ring of the Bay (the second pass's framing, by camera.ts's fit()), pane
+// open (padding right 484) or put away (84). The map's own chrome is hidden: this screen draws the new one. Caltrain's
+// marks are the timetable's places with the canvas's illustrative report states; BART, VTA and Muni trains are
+// illustrative. `nostation` is /map moved to the Berkeley hills (zoom 12.3), no Caltrain station on screen. Positions below are from those renders (CSS px, pane open; put away is 200px to the right).
 const MAPS = {
-  bay: ['/_blob/222d3eda867350e73b36a1cae7e5f205', '/_blob/5893ded4fa8ef91a78bf800b43301bb8'],
-  picked: ['/_blob/e91fd64082ac31074e4fd9aa371ad3b3', '/_blob/a6b08c9236d20eff7f46f90a7f912ec6'],
-  millbrae: ['/_blob/79bae63e5384d3036b1cd308c530048d', '/_blob/5bb253a7157af323341de4455c8aa639'],
-  diridon: ['/_blob/337a715723b2bc5d5e39b3da9d7a2208', '/_blob/a02f3b945087f406b5b1edb7bff482f0'],
-  paloalto: ['/_blob/569150bd8824d730c0b3337e9ed129e3', '/_blob/19966d4a5c399cca8a3b38691fdc6ac8']
+  open: ['/_blob/e65440240accd69dc85652590b1a0720', '/_blob/90128e39a6493fe1009710627ff5d33e'],
+  closed: ['/_blob/ab2a23195f141aed8dbf0c7291d41996', '/_blob/02f9db5a8f0c896fa6747727b1f34f27'],
+  millbrae: ['/_blob/fde2cea5f72d5f62cc739312318bc419', '/_blob/8c8c90bc64de08c5a74e71fc0a773338'],
+  diridon: ['/_blob/dfe784f4b9f92d931489a2ee90758816', '/_blob/abfb9580482a81310f2592197352bc2b'],
+  paloalto: ['/_blob/146fad543144d155a6d784b9245b68a2', '/_blob/62bac35f88ae3de1cc330141e58513b7'],
+  nostation: ['/_blob/fd2aacbb38cb0e9a16adf5f2e54fbf15', '/_blob/3773d690f7bce81d7b1f65172fd30b42']
 };
-const BACKDROP = { bay: 'bay', other: 'bay', missing: 'bay', picked: 'picked', millbrae: 'millbrae', loading: 'millbrae', diridon: 'diridon', paloalto: 'paloalto' };
+const AREA = { millbrae: 'millbrae', loading: 'millbrae', diridon: 'diridon', paloalto: 'paloalto' };
+const AT = { '522': [484.9, 626.2], '150': [362, 511.7], '153': [788.3, 803.8], '424': [254.8, 294.2], '148': [638.3, 726.8], '151': [495.9, 634.9], bart: [248.5, 402] };
+// Hover cards: right of the train, 16px off its mark and chip, centred on it; flipped left where they would reach the column,
+// slid up or down to stay between the header (92) and the shortcuts (824).
+const CARD = { '522': [513, 501], '150': [390, 387], '153': [432, 554], '424': [283, 164], '148': [666, 572], '151': [524, 510], bart: [276.5, 307] };
+const PICK = { picked: { system: 'caltrain', at: [484.9, 626.2], chip: true }, other: { system: 'bart', at: [625.5, 391.4], chip: false } };
 
 class Component extends DCLogic {
+  state = { pane: null };
   renderVals() {
     const dark = this.props.theme === 'dark';
     const scene = this.props.scene || 'bay';
-    const key = BACKDROP[scene] || 'bay';
+    const area = AREA[scene];
+    const pane = area ? 'open' : (this.state.pane || this.props.pane || 'open');
+    const open = pane === 'open';
+    const dx = open ? 0 : 200;
+    const px = (n) => Math.round(n * 10) / 10 + 'px';
+    const away = scene === 'nostation';
+    const key = area || (away ? 'nostation' : open ? 'open' : 'closed');
+    const hover = !area && this.props.hover ? String(this.props.hover) : '';
+    const at = AT[hover];
+    const card = CARD[hover];
+    const pick = PICK[scene];
     return {
-      theme: dark ? 'dark' : 'light', scene,
+      theme: dark ? 'dark' : 'light', pane, paneOpen: open,
+      paneScene: away ? 'bay' : scene,
       map: MAPS[key][dark ? 1 : 0],
-      mapAlt: key === 'bay' || key === 'picked' ? 'Map of the Bay with Caltrain, BART, VTA and Muni lines and the trains on Caltrain' : 'Map of the area round the station'
+      mapAlt: area ? 'Map of the area round the station' : away ? 'Map of the Berkeley and Oakland hills, with BART and no Caltrain station' : 'Map of the Bay, San Francisco round to San Jose and up to Oakland, with Caltrain, BART, VTA and Muni and their trains',
+      tag: area ? 'Illustrative: report ages, delays and connecting times' : 'Illustrative: BART, VTA and Muni trains, report ages, delays and how trains have run',
+      tagX: px(!open && pick ? 470 : open ? 520 : 720),
+      hasHover: !!at, hover,
+      hv: at ? { x: px(at[0] + dx), y: px(at[1]), cx: px(at[0] + dx + 5), cy: px(at[1] + 4), left: px(card[0] + dx), top: px(card[1]) } : { x: '0px', y: '0px', cx: '0px', cy: '0px', left: '0px', top: '0px' },
+      hasBadge: !!pick, n28: 28,
+      bd: pick ? { system: pick.system, x: px(pick.at[0] + dx), y: px(pick.at[1]), chip: pick.chip } : { system: 'caltrain', x: '0px', y: '0px', chip: false },
+      shortcut: this.props.shortcut || (area ? 'area' : away ? 'none' : 'bay'),
+      disabled: away || !!this.props.disabled, hint: away || !!this.props.hint, tip: !!this.props.tip,
+      setPane: (p) => this.setState({ pane: p }),
+      openPane: () => this.setState({ pane: 'open' }),
+      floatGlance: !open && !!pick, glanceKind: scene === 'other' ? 'other' : 'picked', yes: true,
+      scroll: Number(this.props.scroll) || 0,
+      peek: this.props.peek || '', pinned: this.props.pinned || '', pointer: this.props.pointer || ''
     };
   }
 }

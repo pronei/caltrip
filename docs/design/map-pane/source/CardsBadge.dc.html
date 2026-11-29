@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts: a picked train becomes its kind</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-board">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="mp-root mp-col" data-theme="{{th.theme}}" style="width: 1600px;">
+<h2 class="mp-col-h">A picked train becomes its kind · {{th.label}}</h2>
+<div class="mp-row" style="gap: 48px;">
+<div class="mp-cell">
+<p class="ct-text-label mp-cap">Four kinds, by shape: 16, 20 and 28 px</p>
+<div class="mp-glyphs">
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="4">
+<span><strong style="color: var(--ct-ink);">{{k.name}}</strong><br>{{k.who}}</span>
+<dc-import name="Kind" kind="{{k.kind}}" size="16px" hint-size="16px,16px"></dc-import>
+<dc-import name="Kind" kind="{{k.kind}}" size="20px" hint-size="20px,20px"></dc-import>
+<dc-import name="Kind" kind="{{k.kind}}" size="28px" hint-size="28px,28px"></dc-import>
+</sc-for>
+</div>
+</div>
+<div class="mp-cell" style="max-width: 520px;">
+<p class="ct-text-label mp-cap">The badge, one per system, at rest</p>
+<div style="display: flex; gap: 28px; align-items: center; padding: 16px 12px;">
+<sc-for list="{{systems}}" as="s" hint-placeholder-count="6">
+<span style="display: inline-flex; flex-direction: column; align-items: center; gap: 10px; font-size: 12px; line-height: 16px; color: var(--ct-ink-2);">
+<dc-import name="Badge" theme="{{th.theme}}" system="{{s.system}}" size="{{n28}}" pulse="still" hint-size="52px,52px"></dc-import>{{s.name}}</span>
+</sc-for>
+</div>
+<p class="mp-note">A 28px disc in the system’s colour (Caltrain’s is ink), the kind in surface at 19px, a 2px surface ring and a small shadow to lift it off the map. The glyphs are Caltrip’s own drawings of vehicles, like no agency’s logo. The same glyph heads the system’s card (32px tile) and the train’s card (24px tile).</p>
+</div>
+</div>
+<p class="ct-text-label mp-cap" style="margin-top: 8px;">On the map: each kind picked, with the picked pulse (Signal, ink, on the one clock)</p>
+<div class="mp-row" style="gap: 16px;">
+<sc-for list="{{th.rests}}" as="r" hint-placeholder-count="6">
+<div class="mp-cell">
+<div class="mp-frame" style="width: 240px; height: 160px;"><img src="{{r.img}}" alt="{{r.alt}}">
+<span class="mp-onmap" style="left: 120px; top: 80px;"><dc-import name="Badge" theme="{{th.theme}}" system="{{r.system}}" size="{{n28}}" pulse="signal" pad="0" hint-size="28px,28px"></dc-import>
+<sc-if value="{{r.chip}}" hint-placeholder-val="{{false}}"><span class="mp-onmap-chip" data-dir="sb"><x-import component-from-global-scope="Caltrain.TrainChip" number="{{r.number}}" service="{{r.service}}" size="sm"></x-import></span></sc-if></span>
+</div>
+<p class="mp-note" style="max-width: 240px;">{{r.cap}}</p>
+</div>
+</sc-for>
+</div>
+<sc-for list="{{th.runs}}" as="run" hint-placeholder-count="4">
+<p class="ct-text-label mp-cap" style="margin-top: 8px;">{{run.title}}</p>
+<div class="mp-row" style="gap: 16px; flex-wrap: nowrap;">
+<sc-for list="{{run.frames}}" as="f" hint-placeholder-count="5">
+<div class="mp-cell">
+<div class="mp-frame" style="width: 240px; height: 160px;"><img src="{{f.img}}" alt="">
+<span class="mp-onmap" style="left: {{f.x}}; top: {{f.y}};"><dc-import name="Badge" theme="{{th.theme}}" system="{{f.system}}" size="{{f.d}}" glyph="{{f.glyph}}" dot="{{f.dot}}" est="{{f.est}}" service="{{f.service}}" mix="{{f.mix}}" pulse="{{f.pulse}}" pad="0" hint-size="28px,28px"></dc-import>
+<sc-if value="{{f.chip}}" hint-placeholder-val="{{false}}"><span class="mp-onmap-chip" data-dir="sb"><x-import component-from-global-scope="Caltrain.TrainChip" number="522" service="express" size="sm"></x-import></span></sc-if></span>
+</div>
+<p class="mp-ms">{{f.ms}}</p>
+<p class="mp-note" style="max-width: 240px;">{{f.note}}</p>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3200,"height":2460}}'>
+// Map crops: /map from main (7b85967) at the Bay framing, 5:57 PM Tue Dec 1, with the picked train's own mark taken
+// out so the canvas can draw it. BART, VTA and Muni positions are illustrative; the ferry (Sausalito, left San
+// Francisco 5:45 PM) and Capitol Corridor 544 are placed by their published timetables.
+const CROPS = {
+  caltrain: ['/_blob/3f8f1c87433766514f5e696723c105b3', '/_blob/4e83bc32639be46987d60c0a198f1d39'],
+  bart: ['/_blob/617287b55d26c3486b9c88d0a3b4fba0', '/_blob/845c7a24a7429f311a32f2f26f175d41'],
+  vta: ['/_blob/3d2f0c47fb42e4acd3d1d824a2acc20c', '/_blob/fe2eb5722cf8799a298f069616f07ed0'],
+  muni: ['/_blob/06854fcb7ec506758eaabf83cdd5d96e', '/_blob/41ad759a35acfb1e4de5279ce18c8e85'],
+  ferry: ['/_blob/49785e20605379c771b3c96edcec669f', '/_blob/486e5bd7badc7130f30d3d8bf78861e1'],
+  rail: ['/_blob/f7616289b0916325f9190a86b4cc13d7', '/_blob/21c721ddfe5f544a4fea8d0428864be6']
+};
+const KINDS = [
+  { kind: 'commuter', name: 'Commuter train', who: 'Caltrain, regional rail' },
+  { kind: 'metro', name: 'Metro train', who: 'BART' },
+  { kind: 'lightrail', name: 'Light-rail car', who: 'VTA, Muni Metro' },
+  { kind: 'boat', name: 'Boat', who: 'Ferries' }
+];
+const SYSTEMS = [['caltrain', 'Caltrain'], ['bart', 'BART'], ['vta', 'VTA'], ['muni', 'Muni'], ['ferry', 'Ferries'], ['rail', 'Regional']];
+const RESTS = [
+  { system: 'caltrain', chip: true, number: '522', service: 'express', cap: 'Caltrain 522: the badge, and its numbered chip beside it.' },
+  { system: 'bart', cap: 'BART, Green line to Daly City (illustrative place).' },
+  { system: 'vta', cap: 'VTA, Orange Line (illustrative place).' },
+  { system: 'muni', cap: 'Muni N in the Sunset (illustrative place).' },
+  { system: 'ferry', cap: 'The Sausalito ferry, placed by its timetable.' },
+  { system: 'rail', cap: 'Capitol Corridor 544, placed by its timetable.' }
+];
+// Pick: Arrive, 180 ms (the disc grows 12 → 28 px; braking distance floors at 180). The glyph is drawn while the disc
+// is 22px or more (about 50 ms in), at full size, never scaled or faded. Caltrain's dot Rolls from its service
+// colour to ink over the same 180 ms. Close: Depart, 135 ms, the same rule backwards.
+const PICK = [
+  { ms: '0 ms', d: 12, dot: true, note: 'The dot: Express, in its service colour.' },
+  { ms: '30 ms', d: 19, mix: '70', glyph: false, note: 'The disc grows (Arrive) and Rolls toward ink; too small yet for the glyph.' },
+  { ms: '60 ms', d: 23, mix: '35', note: 'Past 22px: the glyph is there, whole.' },
+  { ms: '120 ms', d: 27, note: 'Braking.' },
+  { ms: '180 ms', d: 28, pulse: 'signal', note: 'At rest; the pulse starts on the next beat of the one clock. The chip Carried out with the edge.' }
+];
+const CLOSE = [
+  { ms: '0 ms', d: 28, note: 'Stop following: the pulse stops at once.' },
+  { ms: '45 ms', d: 26, mix: '35', note: 'Depart: slow off the mark.' },
+  { ms: '90 ms', d: 21, mix: '70', glyph: false, note: 'Under 22px the glyph goes, whole.' },
+  { ms: '135 ms', d: 12, dot: true, note: 'The dot again, in its service colour.' }
+];
+const MOVE = [0, 8, 14, 18, 24];
+class Component extends DCLogic {
+  renderVals() {
+    const dir = [0.784, 0.62];
+    const runsFor = (dark) => {
+      const img = (k) => CROPS[k][dark ? 1 : 0];
+      const frame = (system, f, i, opts) => ({ img: img(system), system, d: f.d, glyph: f.glyph !== false, dot: !!f.dot, est: !!f.est, service: system === 'caltrain' ? 'express' : '', mix: system === 'caltrain' ? (f.mix || '') : '', pulse: f.pulse || 'none', ms: f.ms, note: f.note, chip: system === 'caltrain', x: '120px', y: '80px', ...(opts || {}) });
+      return [
+        { title: 'Picking Caltrain 522: the dot grows into the badge', frames: PICK.map((f, i) => frame('caltrain', f, i)) },
+        { title: 'Picking a BART train: no chip, no colour change', frames: PICK.map((f, i) => frame('bart', { ...f, d: i === 0 ? 8 : f.d, est: i === 0, note: i === 0 ? 'The dot: BART blue, estimated (small, soft, no edge).' : i === 4 ? 'At rest, pulsing.' : f.note.replace(' and Rolls toward ink', '') }, i)) },
+        { title: 'Closing the pick: the badge back to the dot', frames: CLOSE.map((f, i) => frame('caltrain', f, i)) },
+        { title: 'A moving train picked: it keeps gliding while it grows (here a fresh report moves it 24px over 2 s)', frames: PICK.map((f, i) => frame('caltrain', { ...f, ms: i === 4 ? '180 ms … 2 s' : f.ms, note: i === 0 ? 'Picked mid-glide.' : i === 4 ? 'The badge rides the glide to the reported place; the chip with it.' : 'Growing and moving are one movement: the badge is drawn where the train is, each frame.' }, i, { x: (120 + MOVE[i] * dir[0]) + 'px', y: (80 + MOVE[i] * dir[1]) + 'px' })) },
+        { title: 'Reduced motion: the badge replaces the dot at once; a still ring for the pulse', frames: [frame('caltrain', PICK[0], 0), frame('caltrain', { ms: 'next frame', d: 28, pulse: 'still', note: 'No growth, no Roll, no pulse: the badge and a still 2px ring.' }, 1)] }
+      ];
+    };
+    const rests = (dark) => RESTS.map((r) => ({ chip: false, number: '', service: 'local', alt: 'The map round the picked train', ...r, img: CROPS[r.system][dark ? 1 : 0] }));
+    return {
+      themes: [{ theme: 'light', label: 'Daylight', rests: rests(false), runs: runsFor(false) }, { theme: 'dark', label: 'Railroad Earth', rests: rests(true), runs: runsFor(true) }],
+      kinds: KINDS, n28: 28,
+      systems: SYSTEMS.map(([system, name]) => ({ system, name }))
+    };
+  }
+}
+</script>
+</body>
+</html>
