@@ -5,7 +5,7 @@ The screens are designed on Claude Design canvases, which are Design artifacts o
 | Folder | Canvas | What's on it |
 | --- | --- | --- |
 | [`caltrain-com-revamp/`](caltrain-com-revamp/README.md) | [Caltrain.com Revamp](https://claude.ai/artifact/AiS1Ci6jBqSaaQJFq7FR6X) | The October concept: phone screens and the desktop home, the live map's three levels, architecture, budgets, motion, the components quick look, the type options |
-| [`station-picker/`](station-picker/README.md) | [StationPicker](https://claude.ai/artifact/QJu2j8LeK11HL5UP7nDyqX) | The proposed StationPicker: its parts and states, Plan with it closed and open at 390 and 1440 in both themes, the places it lives, its spec |
+| [`station-picker/`](station-picker/README.md) | [StationPicker](https://claude.ai/artifact/QJu2j8LeK11HL5UP7nDyqX) | The proposed StationPicker: its parts and states, Plan with it closed and open at 390 and 1440 in both themes, the places it lives, its spec; and reversing direction: the swap move, frame by frame, its spec, and Timetable at 390 and 1440 in both themes |
 | [`map-pane/`](map-pane/README.md) | [Map pane](https://claude.ai/artifact/Ahi3UngVgHKz2qP4Yq5krJ) | The live map's side pane and bottom sheet at desktop 1440 and phone 390 (peek, half, full) in both themes, every state of each part, and the spec and decisions for #190 |
 | `map-rework/` | none: a prototype (#173) | `mock/` and the pictures of it in `shots/` |
 
