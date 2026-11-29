@@ -27,20 +27,23 @@ body{margin:0}
 </header>
 <main class="sp-main">
 <h1 class="ct-text-display sp-h1">Plan a trip</h1>
-<sc-if value="{{isDefault}}" hint-placeholder-val="{{true}}">
-<section class="sp-card sp-cadence" aria-label="Trains to Palo Alto, next hour">
-<h2 class="ct-text-label">Trains to Palo Alto, next hour</h2>
+<div class="pl-cad" id="{{cadId}}" ref="{{setCad}}" style="min-height: {{cadH}}">
+<sc-if value="{{hasData}}" hint-placeholder-val="{{true}}">
+<section class="sp-card sp-cadence" aria-label="Trains to {{shownToName}}, next hour">
+<h2 class="ct-text-label">Trains to {{shownToName}}, next hour</h2>
 <x-import component-from-global-scope="Caltrain.Cadence" now="{{now}}" time-zone="America/Los_Angeles" departures="{{cad}}"></x-import>
 </section>
 </sc-if>
-<dc-import name="Bar" from="{{from}}" to="{{to}}" open="{{open}}" layout="sheet" on-open="{{onOpen}}" on-change="{{onChange}}" hint-size="358px,111px"></dc-import>
-<sc-if value="{{isDefault}}" hint-placeholder-val="{{true}}">
+</div>
+<dc-import name="Bar" from="{{from}}" to="{{to}}" open="{{open}}" layout="sheet" on-open="{{onOpen}}" slow="{{slow}}" reduced="{{reduced}}" on-change="{{onChange}}" hint-size="358px,111px"></dc-import>
+<div class="pl-rows" id="{{rowsId}}" ref="{{setRows}}" style="min-height: {{holdH}}">
+<sc-if value="{{hasData}}" hint-placeholder-val="{{true}}">
 <section class="sp-results" aria-labelledby="pp-trains">
 <div class="sp-res-head">
-<h2 id="pp-trains" class="ct-text-heading">Trains to Palo Alto</h2>
+<h2 id="pp-trains" class="ct-text-heading">Trains to {{shownToName}}</h2>
 <x-import component-from-global-scope="Caltrain.Checkbox" label="Fastest only" checked="{{fast}}" on-change="{{toggleFast}}"></x-import>
 </div>
-<p class="sp-fare"><span class="sp-mono">$8.50</span> with Clipper · tap on at San Francisco, tap off at Palo Alto</p>
+<p class="sp-fare"><span class="sp-mono">$8.50</span> with Clipper · tap on at {{shownFromName}}, tap off at {{shownToName}}</p>
 <ol class="sp-opts">
 <sc-for list="{{opts}}" as="o" hint-placeholder-count="4">
 <li class="sp-opt">
@@ -53,9 +56,13 @@ body{margin:0}
 <x-import component-from-global-scope="Caltrain.Provenance" source="schedule" detail="Weekday timetable for Thursday, October 22, 2026."></x-import>
 </section>
 </sc-if>
-<sc-if value="{{notDefault}}" hint-placeholder-val="{{false}}">
-<div class="sp-proto"><strong>{{fromName}} → {{toName}}</strong>This prototype carries one pair's times, San Francisco to Palo Alto. In the app the trains for the new pair load here.</div>
+<sc-if value="{{showProto}}" hint-placeholder-val="{{false}}">
+<div class="sp-proto"><strong>{{fromName}} → {{toName}}</strong>This prototype carries one pair's times, San Francisco and Palo Alto both ways. In the app the trains for the new pair load here.</div>
 </sc-if>
+<sc-if value="{{showLine}}" hint-placeholder-val="{{false}}">
+<p class="tt-status" role="status">Loading trains to {{wantToName}}…</p>
+</sc-if>
+</div>
 </main>
 <div class="sp-tabs"><x-import component-from-global-scope="Caltrain.TabBar" orientation="bottom" active="plan" fixed="{{no}}"></x-import></div>
 <sc-if value="{{isOpen}}" hint-placeholder-val="{{false}}">
@@ -65,53 +72,156 @@ body{margin:0}
 </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"open":{"editor":"enum","options":["","from","to"],"default":""},"near":{"editor":"enum","options":["idle","asking","found","refused"],"default":"idle"},"query":{"editor":null},"from":{"editor":null},"to":{"editor":null},"$preview":{"width":390,"height":844}}'>
-// Published weekday timetable (511 GTFS 20261113), San Francisco to Palo Alto after 5:57 PM on Thursday, October 22, 2026.
-const OPTIONS = [
-  { train: 526, service: 'express', dep: '6:20 PM', arr: '6:59 PM', dur: 39 },
-  { train: 154, service: 'local', dep: '6:25 PM', arr: '7:14 PM', dur: 49 },
-  { train: 428, service: 'limited', dep: '6:48 PM', arr: '7:29 PM', dur: 41 },
-  { train: 156, service: 'local', dep: '6:55 PM', arr: '7:44 PM', dur: 49 }
-];
-const CADENCE = [
-  { time: '18:20', service: 'express' }, { time: '18:25', service: 'local' },
-  { time: '18:48', service: 'limited' }, { time: '18:55', service: 'local' }
-];
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"open":{"editor":"enum","options":["","from","to"],"default":""},"near":{"editor":"enum","options":["idle","asking","found","refused"],"default":"idle"},"query":{"editor":null},"from":{"editor":null},"to":{"editor":null},"slow":{"editor":"enum","options":["1","4","10"],"default":"1","section":"Motion"},"reduced":{"editor":"boolean","default":false,"section":"Motion"},"ready":{"editor":"enum","options":["preloaded","600ms"],"default":"preloaded","section":"Motion"},"$preview":{"width":390,"height":844}}'>
+// Published weekday timetable (511 GTFS 20261113) after 5:57 PM on Thursday, October 22, 2026, both ways. The fare is
+// the published Clipper fare for the pair, the same each way.
+const PLAN = {
+  'san-francisco>palo-alto': {
+    options: [
+      { train: 526, service: 'express', dep: '6:20 PM', arr: '6:59 PM', dur: 39 },
+      { train: 154, service: 'local', dep: '6:25 PM', arr: '7:14 PM', dur: 49 },
+      { train: 428, service: 'limited', dep: '6:48 PM', arr: '7:29 PM', dur: 41 },
+      { train: 156, service: 'local', dep: '6:55 PM', arr: '7:44 PM', dur: 49 }
+    ],
+    cadence: [{ time: '18:20', service: 'express' }, { time: '18:25', service: 'local' }, { time: '18:48', service: 'limited' }, { time: '18:55', service: 'local' }]
+  },
+  'palo-alto>san-francisco': {
+    options: [
+      { train: 425, service: 'limited', dep: '6:10 PM', arr: '6:53 PM', dur: 43 },
+      { train: 153, service: 'local', dep: '6:25 PM', arr: '7:16 PM', dur: 51 },
+      { train: 527, service: 'express', dep: '6:43 PM', arr: '7:22 PM', dur: 39 },
+      { train: 155, service: 'local', dep: '6:55 PM', arr: '7:46 PM', dur: 51 }
+    ],
+    cadence: [{ time: '18:10', service: 'limited' }, { time: '18:25', service: 'local' }, { time: '18:43', service: 'express' }, { time: '18:55', service: 'local' }]
+  }
+};
 const NAME = { 'san-francisco': 'San Francisco', '22nd-street': '22nd Street', 'bayshore': 'Bayshore', 'south-san-francisco': 'South San Francisco', 'san-bruno': 'San Bruno', 'millbrae': 'Millbrae', 'broadway': 'Broadway', 'burlingame': 'Burlingame', 'san-mateo': 'San Mateo', 'hayward-park': 'Hayward Park', 'hillsdale': 'Hillsdale', 'belmont': 'Belmont', 'san-carlos': 'San Carlos', 'redwood-city': 'Redwood City', 'menlo-park': 'Menlo Park', 'palo-alto': 'Palo Alto', 'stanford': 'Stanford', 'california-avenue': 'California Avenue', 'san-antonio': 'San Antonio', 'mountain-view': 'Mountain View', 'sunnyvale': 'Sunnyvale', 'lawrence': 'Lawrence', 'santa-clara': 'Santa Clara', 'college-park': 'College Park', 'san-jose-diridon': 'San Jose Diridon', 'tamien': 'Tamien', 'capitol': 'Capitol', 'blossom-hill': 'Blossom Hill', 'morgan-hill': 'Morgan Hill', 'san-martin': 'San Martin', 'gilroy': 'Gilroy' };
 
+const ORDER = Object.keys(NAME);
+const K = () => window.Caltrain || null;
+const tx = (x) => 'translateX(' + x + 'px)';
+const shiftOf = (el) => {
+  const m = /matrix\(([^)]+)\)/.exec(String(getComputedStyle(el).transform || ''));
+  const v = m ? m[1].split(',').map(Number) : [];
+  return v.length === 6 && Number.isFinite(v[4]) ? v[4] : 0;
+};
+const keyOf = (p) => p.from + '>' + p.to;
+const same = (a, b) => a.from === b.from && a.to === b.to;
+// Southbound is rightward and northbound leftward, as on the line at a glance.
+const southbound = (p) => ORDER.indexOf(p.from) < ORDER.indexOf(p.to);
+const SPOT = 8;
+
 class Component extends DCLogic {
-  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', open: this.props.open || '', fast: false };
+  state = { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto', shown: { from: this.props.from || 'san-francisco', to: this.props.to || 'palo-alto' }, open: this.props.open || '', fast: false, holding: false, line: false, holdH: '', cadH: '' };
+  uid = 'pl' + Math.random().toString(36).slice(2, 7);
+  setCad = (el) => { this.cadEl = el; };
+  // The two boxes: by ref, else up from the swap button that was pressed, else by id.
+  findRows(e) {
+    const screen = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.sp-screen') : null;
+    const doc = typeof document !== 'undefined' ? document : null;
+    if (!this.rowsEl) this.rowsEl = (screen && screen.querySelector('.pl-rows')) || (doc && doc.getElementById(this.uid + '-rows'));
+    if (!this.cadEl) this.cadEl = (screen && screen.querySelector('.pl-cad')) || (doc && doc.getElementById(this.uid + '-cad'));
+  }
+  setRows = (el) => { this.rowsEl = el; };
+  componentWillUnmount() { clearTimeout(this.tLine); clearTimeout(this.tReady); }
+  quiet() { const k = K(); return !!this.props.reduced || !k || k.reducedMotion(); }
+  slow() { const n = Number(this.props.slow); return n > 0 ? n : 1; }
+  loadMs() { return this.props.ready === '600ms' ? 600 : 0; }
+  boxes() { return [this.cadEl, this.rowsEl].filter(Boolean); }
+  each(fn) { this.boxes().forEach(fn); }
+
+  // The bar changed the pair. A reversal moves the trains (the swap's second half); any other pair is in place at once.
+  change(pair) {
+    const was = { from: this.state.from, to: this.state.to };
+    this.setState({ from: pair.from, to: pair.to, open: '' });
+    if (pair.from === was.to && pair.to === was.from) return this.reverse(pair);
+    clearTimeout(this.tLine); clearTimeout(this.tReady);
+    this.each((b) => b.getAnimations().forEach((a) => a.cancel()));
+    this.setState({ shown: pair, holding: false, line: false, holdH: '', cadH: '' });
+  }
+
+  // What's shown leaves 8px in its direction (Depart); the new pair's trains are there from the next frame and arrive
+  // 8px in theirs (Arrive). Pressed back before they changed, they come home from where they are.
+  reverse(want) {
+    const k = K(), slow = this.slow();
+    this.want = want;
+    this.readyAt = Date.now() + this.loadMs() * slow;
+    clearTimeout(this.tLine); clearTimeout(this.tReady);
+    const lead = this.rowsEl;
+    if (!lead || !k || this.quiet()) {
+      this.each((b) => b.getAnimations().forEach((a) => a.cancel()));
+      if (Date.now() >= this.readyAt) return this.setState({ shown: want, holding: false, line: false, holdH: '', cadH: '' });
+      return this.hold(() => this.setState({ shown: this.want, holding: false, line: false, holdH: '', cadH: '' }));
+    }
+    const x = shiftOf(lead);
+    this.each((b) => b.getAnimations().forEach((a) => a.cancel()));
+    if (same(want, this.state.shown)) {
+      if (this.state.holding) this.setState({ holding: false, line: false, holdH: '', cadH: '' });
+      if (Math.abs(x) > 0.5) this.each((b) => b.animate([{ transform: tx(x) }, { transform: tx(0) }], { duration: Math.round(k.brake(Math.abs(x)) * slow), easing: k.easing('arrive') }));
+      return;
+    }
+    const d = southbound(this.state.shown) ? SPOT : -SPOT;
+    const ms = Math.round(k.brake(Math.abs(d - x)) * 0.75 * slow);
+    let out = null;
+    this.each((b) => { out = b.animate([{ transform: tx(x) }, { transform: tx(d) }], { duration: ms, easing: k.easing('depart'), fill: 'forwards' }); });
+    if (out) out.onfinish = () => (Date.now() < this.readyAt ? this.hold(() => this.arrive(d)) : this.arrive(d));
+  }
+
+  // Not there yet: both places are kept, empty, at their heights; after 300ms the loading line; then they arrive.
+  hold(then) {
+    this.setState({ holding: true, holdH: (this.rowsEl ? this.rowsEl.offsetHeight : 0) + 'px', cadH: (this.cadEl ? this.cadEl.offsetHeight : 0) + 'px' });
+    this.tLine = setTimeout(() => this.setState({ line: true }), 300 * this.slow());
+    this.tReady = setTimeout(() => { clearTimeout(this.tLine); then(); }, Math.max(0, this.readyAt - Date.now()));
+  }
+
+  arrive(d) {
+    const k = K(), slow = this.slow();
+    this.setState({ shown: this.want, holding: false, line: false, holdH: '', cadH: '' }, () => {
+      if (!k) return;
+      this.each((b) => {
+        b.getAnimations().forEach((a) => a.cancel());
+        b.animate([{ transform: tx(d) }, { transform: tx(0) }], { duration: Math.round(k.brake(Math.abs(d)) * slow), easing: k.easing('arrive') });
+      });
+    });
+  }
+
   now = new Date('2026-10-22T17:57:00-07:00');
 
   componentDidUpdate(prev) {
     if (prev.open !== this.props.open) this.setState({ open: this.props.open || '' });
   }
 
-  // Choosing the other field's station swaps the two.
+  // Choosing the other field's station swaps the two, like the button.
   choose(id) {
     let { from, to, open } = this.state;
     if (open === 'from') { if (id === to) { to = from; } from = id; }
     else if (open === 'to') { if (id === from) { from = to; } to = id; }
-    this.setState({ from, to, open: '' });
+    this.change({ from, to });
   }
+
 
   renderVals() {
     const s = this.state;
     const theme = this.props.theme === 'dark' ? 'dark' : 'light';
-    const isDefault = s.from === 'san-francisco' && s.to === 'palo-alto';
+    const data = PLAN[keyOf(s.shown)];
+    const hasData = !!data && !s.holding;
     return {
       theme, isLight: theme === 'light', isDark: theme === 'dark',
       from: s.from, to: s.to, open: s.open, isOpen: !!s.open,
       fromName: NAME[s.from], toName: NAME[s.to],
       sheetTitle: s.open === 'from' ? 'From' : 'To',
-      isDefault, notDefault: !isDefault,
-      opts: s.fast ? OPTIONS.filter((o) => o.service !== 'local') : OPTIONS,
+      hasData, showProto: !data && !s.holding, showLine: s.holding && s.line,
+      shownFromName: NAME[s.shown.from], shownToName: NAME[s.shown.to], wantToName: NAME[(this.want || s).to],
+      holdH: s.holdH || 'auto', cadH: s.cadH || 'auto', setCad: this.setCad, setRows: this.setRows,
+      slow: this.props.slow || '1', reduced: !!this.props.reduced,
+      opts: data ? (s.fast ? data.options.filter((o) => o.service !== 'local') : data.options) : [],
       fast: s.fast,
       toggleFast: (v) => this.setState({ fast: !!v }),
-      now: this.now, cad: CADENCE,
+      now: this.now, cad: data ? data.cadence : [],
       near: this.props.near || 'idle', query: this.props.query || '',
       onOpen: (f) => this.setState({ open: f || '' }),
-      onChange: (pair) => this.setState({ from: pair.from, to: pair.to }),
+      onChange: (pair, e) => { this.findRows(e); this.change(pair); },
+      cadId: this.uid + '-cad', rowsId: this.uid + '-rows',
       choose: (id) => this.choose(id),
       close: () => this.setState({ open: '' }),
       yes: true, no: false, n20: 20

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swap, frame by frame</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="light" style="width: 2480px; min-height: 2820px; display: flex; flex-direction: column; gap: 48px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 1200px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">Reversing direction · frames</p>
+<h1 class="ct-text-display">The swap, frame by frame</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">San Francisco to Palo Alto, reversed at 5:57 PM. Every part on one clock, counted from the press. Southbound runs rightward and northbound leftward, as on the line at a glance, so the southbound rows leave to the right and the northbound rows arrive moving left.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 class="ct-text-heading sp-sec">1 · One clock</h2>
+<div>
+<div class="sw-axis">
+<sc-for list="{{ticks}}" as="k" hint-placeholder-count="12"><span class="sw-tick" style="left: {{k.left}}px">{{k.ms}}</span></sc-for>
+</div>
+<sc-for list="{{tracks}}" as="tr" hint-placeholder-count="9">
+<div class="sw-track">
+<span>{{tr.label}}</span>
+<div class="sw-lane">
+<sc-for list="{{tr.spans}}" as="sp" hint-placeholder-count="1"><span class="sw-span {{sp.cls}}" style="left: {{sp.left}}px; width: {{sp.width}}px">{{sp.text}}</span></sc-for>
+<sc-for list="{{tr.pins}}" as="pn" hint-placeholder-count="1"><span class="sw-pin" style="left: {{pn.left}}px"></span><span class="sw-pin-label" style="left: {{pn.at}}px">{{pn.text}}</span></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<p class="sp-spec-note">Milliseconds from the press, at 1×. Braking distance sets each length: clamp(180, 120 + 14 × √px, 640). The rows' 8px gives 180 ms, and leaving takes three quarters of that.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">2 · The bar: the two fields trade places</h2>
+<div style="display: flex; gap: 80px; align-items: start">
+<div class="sw-strip">
+<sc-for list="{{bar390}}" as="f" hint-placeholder-count="5">
+<span class="sw-t">{{f.ms}} ms<small>{{f.note}}</small></span>
+<div style="width: 358px"><dc-import name="Bar" from="palo-alto" to="san-francisco" show-when="{{no}}" action="/timetable" pose="{{f.p}}" pose-dx="197" hint-size="358px,90px"></dc-import></div>
+</sc-for>
+</div>
+<div class="sw-strip">
+<sc-for list="{{bar1440}}" as="f" hint-placeholder-count="5">
+<span class="sw-t">{{f.ms}} ms<small>{{f.note}}</small></span>
+<div style="width: 800px"><dc-import name="Bar" from="palo-alto" to="san-francisco" layout="popover" pose="{{f.p}}" pose-dx="418" hint-size="800px,111px"></dc-import></div>
+</sc-for>
+</div>
+</div>
+<p class="sp-spec-note">Left, 390 (197px, 316 ms); right, 1440 (418px, 406 ms). Glide starts briskly and brakes into place: at half time a field is four fifths of the way there. The field becoming From is in front, with the float shadow, from the first frame to the last; both pass under the button.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">3 · The rows: they leave in their direction, the new ones arrive in theirs</h2>
+<div class="sw-frames">
+<sc-for list="{{rowFrames}}" as="f" hint-placeholder-count="5">
+<div class="sw-frame">
+<p class="sw-cap"><b class="sp-mono">{{f.ms}} ms</b> · {{f.cap}}</p>
+<div class="sw-cut {{f.nowCls}}">
+<div style="transform: translateX({{f.x}}px)">
+<x-import component-from-global-scope="Caltrain.Timetable" rows="{{f.rows}}" now="{{now}}" time-zone="America/Los_Angeles" from="{{f.from}}" to="{{f.to}}" caption="{{f.caption}}"></x-import>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+<p class="sp-spec-note">The dashed line is where the rows rest. Every cell in a row is a figure (train numbers, times, minutes), so nothing fades: the old rows are there until the frame the new ones replace them, and both travel only 8px. The now line keeps its time and glides 36px up to its row in the new table; it doesn't draw in again.</p>
+</section>
+
+<div style="display: grid; grid-template-columns: 820px 820px; gap: 80px; align-items: start">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">4 · If the new rows aren't there yet</h2>
+<div class="sw-frames">
+<div class="sw-frame">
+<p class="sw-cap"><b class="sp-mono">135 ms</b> · the old rows have left; their place is kept, empty, at its height</p>
+<div class="sw-cut is-empty"></div>
+</div>
+<div class="sw-frame">
+<p class="sw-cap"><b class="sp-mono">435 ms</b> · still not here after 300 ms: the loading line</p>
+<div class="sw-cut is-empty"><p class="tt-status" role="status" style="transform: translateX(8px)">Loading the timetable from Palo Alto…</p></div>
+</div>
+</div>
+<p class="sp-spec-note">Rare: the island loads the reverse pair's rows when it's idle, so a swap doesn't wait. When it does (a cold cache), nothing collapses and the page doesn't jump; the rows arrive from 8px as usual when they come. Offline, today's offline line takes the place instead.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="ct-text-heading sp-sec">5 · Reduced motion</h2>
+<div class="sw-frames">
+<sc-for list="{{twin}}" as="f" hint-placeholder-count="2">
+<div class="sw-frame">
+<p class="sw-cap"><b>{{f.cap}}</b></p>
+<div class="sw-cut" style="display: flex; flex-direction: column; gap: 12px">
+<dc-import name="Bar" from="{{f.barFrom}}" to="{{f.barTo}}" show-when="{{no}}" action="/timetable" reduced="{{yes}}" hint-size="358px,90px"></dc-import>
+<x-import component-from-global-scope="Caltrain.Timetable" rows="{{f.rows}}" now="{{now}}" time-zone="America/Los_Angeles" from="{{f.from}}" to="{{f.to}}" caption="{{f.caption}}"></x-import>
+</div>
+</div>
+</sc-for>
+</div>
+<p class="sp-spec-note">One frame to the next: the names change places, the rows are the new direction's and the now line is on its row. The arrows don't turn. The screen reader hears the same sentence.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2480,"height":2820}}'>
+// Published weekday timetable (511 GTFS 20261113) at 5:57 PM on Thursday, October 22, 2026: the top of each table.
+const TODAY = {
+  'san-francisco>palo-alto': [[522,'x','17:20','17:59'],[150,'l','17:25','18:14'],[424,'m','17:48','18:29'],[152,'l','17:55','18:44'],[526,'x','18:20','18:59'],[154,'l','18:25','19:14'],[428,'m','18:48','19:29'],[156,'l','18:55','19:44'],[158,'l','19:25','20:14'],[160,'l','19:55','20:44'],[162,'l','20:25','21:14'],[164,'l','20:55','21:44']],
+  'palo-alto>san-francisco': [[149,'l','17:25','18:16'],[523,'x','17:43','18:22'],[151,'l','17:55','18:46'],[425,'m','18:10','18:53'],[153,'l','18:25','19:16'],[527,'x','18:43','19:22'],[155,'l','18:55','19:46'],[429,'m','19:10','19:53'],[157,'l','19:25','20:16'],[159,'l','19:55','20:46'],[161,'l','20:25','21:16'],[163,'l','20:55','21:46']]
+};
+const WEEKEND = {
+  'san-francisco>palo-alto': [[602,'l','07:55','08:46'],[604,'l','08:25','09:16'],[606,'l','08:55','09:46'],[608,'l','09:25','10:16'],[610,'l','09:55','10:46'],[612,'l','10:25','11:16'],[614,'l','10:55','11:46'],[616,'l','11:25','12:16'],[618,'l','11:55','12:46'],[620,'l','12:25','13:16'],[622,'l','12:55','13:46'],[624,'l','13:25','14:16'],[626,'l','13:55','14:46'],[628,'l','14:25','15:16'],[630,'l','14:55','15:46'],[632,'l','15:25','16:16'],[634,'l','15:55','16:46'],[636,'l','16:25','17:16'],[638,'l','16:55','17:46'],[640,'l','17:25','18:16'],[642,'l','17:55','18:46'],[644,'l','18:25','19:16'],[646,'l','18:55','19:46'],[648,'l','19:25','20:16'],[650,'l','19:55','20:46'],[652,'l','20:25','21:16'],[654,'l','20:55','21:46'],[656,'l','21:25','22:16'],[658,'l','21:55','22:46'],[660,'l','22:25','23:16'],[662,'l','22:55','23:46'],[664,'l','23:25','24:16'],[668,'l','24:05','24:56']],
+  'palo-alto>san-francisco': [[601,'l','07:24','08:16'],[603,'l','07:54','08:46'],[605,'l','08:24','09:16'],[607,'l','08:54','09:46'],[609,'l','09:24','10:16'],[611,'l','09:54','10:46'],[613,'l','10:24','11:16'],[615,'l','10:54','11:46'],[617,'l','11:24','12:16'],[619,'l','11:54','12:46'],[621,'l','12:24','13:16'],[623,'l','12:54','13:46'],[625,'l','13:24','14:16'],[627,'l','13:54','14:46'],[629,'l','14:24','15:16'],[631,'l','14:54','15:46'],[633,'l','15:24','16:16'],[635,'l','15:54','16:46'],[637,'l','16:24','17:16'],[639,'l','16:54','17:46'],[641,'l','17:24','18:16'],[643,'l','17:54','18:46'],[645,'l','18:24','19:16'],[647,'l','18:54','19:46'],[649,'l','19:24','20:16'],[651,'l','19:54','20:46'],[653,'l','20:24','21:16'],[655,'l','20:54','21:46'],[657,'l','21:24','22:16'],[659,'l','21:54','22:46'],[661,'l','22:24','23:16'],[663,'l','22:58','23:50'],[665,'l','23:58','24:50']]
+};
+
+const SVC = { x: 'express', m: 'limited', l: 'local' };
+const rowsOf = (list) => list.map(([train, sv, departs, arrives]) => ({ train, service: SVC[sv], departs, arrives }));
+const SB = rowsOf(TODAY['san-francisco>palo-alto'].slice(0, 8));
+const NB = rowsOf(TODAY['palo-alto>san-francisco'].slice(0, 8));
+const NOW = new Date('2026-10-22T17:57:00-07:00');
+const SCALE = 4.5;
+const brake = (px) => Math.round(Math.min(640, Math.max(180, 120 + 14 * Math.sqrt(Math.abs(px)))));
+
+class Component extends DCLogic {
+  renderVals() {
+    const at = (ms) => Math.round(ms * SCALE);
+    const span = (a, b, text, cls) => ({ left: at(a), width: Math.max(at(b) - at(a), 2), text, cls: cls || '' });
+    const pin = (t, text) => ({ left: at(t), at: at(t) + 8, text });
+    const phone = brake(197), desk = brake(418), out = Math.round(brake(8) * 0.75), inn = brake(8), now = brake(36);
+    const tracks = [
+      { label: 'The fields · 390', spans: [span(0, phone, 'Glide · 197px · ' + phone + ' ms')], pins: [] },
+      { label: 'The fields · 1440', spans: [span(0, desk, 'Glide · 418px · ' + desk + ' ms')], pins: [] },
+      { label: 'The arrows', spans: [span(0, phone, 'Glide · half a turn, with the fields', 'is-quiet')], pins: [] },
+      { label: 'The rows leave', spans: [span(0, out, 'Depart · 8px · ' + out + ' ms')], pins: [] },
+      { label: 'The rows arrive', spans: [span(out, out + inn, 'Arrive · 8px · ' + inn + ' ms')], pins: [] },
+      { label: 'The now line', spans: [span(out, out + now, 'Glide · 36px up · ' + now + ' ms', 'is-quiet')], pins: [] },
+      { label: 'Words that name the pair', spans: [], pins: [pin(out, 'caption, "Trains to …", the fare line: with the rows, at once')] },
+      { label: 'Screen reader', spans: [], pins: [pin(0, '"From is Palo Alto. To is San Francisco."')] },
+      { label: 'Haptic tick (Android)', spans: [], pins: [pin(phone, 'the fields land: 390'), pin(desk, '1440')] }
+    ];
+    const ticks = [];
+    for (let ms = 0; ms <= 440; ms += 40) ticks.push({ ms, left: at(ms) });
+    const frames = (total, notes) => [0, 0.25, 0.5, 0.75, 1].map((p, i) => ({ p, ms: Math.round(p * total), note: notes[i] }));
+    const bar390 = frames(phone, ['pressed', '', 'passing', '', 'landed']);
+    const bar1440 = frames(desk, ['pressed', '', 'passing', '', 'landed']);
+    const k = window.Caltrain;
+    const depart = k ? k.curveFn('depart') : (t) => t, arrive = k ? k.curveFn('arrive') : (t) => t;
+    const sb = { from: 'San Francisco', to: 'Palo Alto', caption: 'San Francisco to Palo Alto, today', rows: SB };
+    const nb = { from: 'Palo Alto', to: 'San Francisco', caption: 'Palo Alto to San Francisco, today', rows: NB };
+    const r = (v) => Math.round(v * 100) / 100;
+    const rowFrames = [
+      { ...sb, ms: 0, cap: 'as it was', x: 0, nowCls: '' },
+      { ...sb, ms: out, cap: 'gone 8px right, the last frame of the old rows', x: 8, nowCls: '' },
+      { ...nb, ms: out + 1, cap: 'the new rows, from 8px right; the now line 36px below its row', x: 8, nowCls: 'sw-now-36' },
+      { ...nb, ms: out + 90, cap: 'arriving, braking; the now line gliding up', x: r(8 * (1 - arrive(0.5))), nowCls: 'sw-now-10' },
+      { ...nb, ms: out + now, cap: 'in place', x: 0, nowCls: '' }
+    ];
+    const twin = [
+      { ...sb, cap: 'Before', barFrom: 'san-francisco', barTo: 'palo-alto', rows: SB.slice(0, 6) },
+      { ...nb, cap: 'The next frame', barFrom: 'palo-alto', barTo: 'san-francisco', rows: NB.slice(0, 6) }
+    ];
+    return { ticks, tracks, bar390, bar1440, rowFrames, twin, now: NOW, no: false, yes: true, d1: r(8 * depart(0.5)) };
+  }
+}
+</script>
+</body>
+</html>

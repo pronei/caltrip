@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timetable, desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px">
+<dc-import name="TimetablePhone" size="desk" theme="light" slow="{{slow}}" reduced="{{reduced}}" ready="{{ready}}" hint-size="1440px,900px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"slow":{"editor":"enum","options":["1","4","10"],"default":"1","section":"Motion"},"reduced":{"editor":"boolean","default":false,"section":"Motion"},"ready":{"editor":"enum","options":["preloaded","600ms"],"default":"preloaded","section":"Motion"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { slow: this.props.slow || '1', reduced: !!this.props.reduced, ready: this.props.ready || 'preloaded' }; }
+}
+</script>
+</body>
+</html>

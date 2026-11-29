@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reversing direction, spec</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-board sp-root" data-theme="light" style="width: 1280px; min-height: 2500px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 1000px">
+<p class="ct-text-label" style="color: var(--ct-ink-3)">Reversing direction · spec for the build</p>
+<h1 class="ct-text-display">Spec and decisions</h1>
+<p class="ct-text-body" style="color: var(--ct-ink-2)">The owner's ask of 2026-11-27: a motion grammar for reversing direction. Press Swap and the two station names carry past each other to their new places while the trains reverse. It is one move wherever the From / To bar is: on Timetable and Plan, and on Now's Plan a trip card and saved-trip form (#169), where only the bar moves. Built from the kit's motion values, with no new tokens.</p>
+</header>
+
+<div class="sp-doc">
+
+<section style="grid-column: 1 / -1">
+<h2>Decisions</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div class="sp-decision"><b>1 · The fields trade places, each with its name.</b><p>Each field glides to the other's place on Glide, its length set by braking distance: 197px takes 316 ms at 390 and 418px takes 406 ms at 1440. Two bare names sliding along one row would overlap halfway and read as neither. Whole fields are opaque, so the one in front simply hides the other as they pass. The field becoming From goes in front with <code>shadow-float</code>. Both pass under the swap button, which keeps its focus ring on top. This replaces the first pass's "a swap Rolls both names in place".</p></div>
+<div class="sp-decision"><b>2 · The arrows turn half a turn with them.</b><p>They turn on the same Glide, in the same length, and the next swap turns them back. It's a switch thrown and thrown back, never a spin.</p></div>
+<div class="sp-decision"><b>3 · The trains reverse.</b><p>What's shown leaves 8px in its own direction (Depart, 135 ms). The other direction's trains are there from the next frame and arrive 8px moving in theirs (Arrive, 180 ms). Southbound is rightward and northbound leftward, as on the line at a glance. Nothing fades, because every cell of a timetable row is a figure. This covers Timetable's table and Plan's next-hour card and trains.</p></div>
+<div class="sp-decision"><b>4 · The now line carries.</b><p>It glides to its row in the new table (Glide, braking distance: 36px takes 204 ms here) and doesn't draw in again, because the time hasn't changed.</p></div>
+<div class="sp-decision"><b>5 · Words that name the pair change with the trains.</b><p>Timetable's caption, Plan's "Trains to …" and "…, next hour", and the fare line all change at once, in the frame the new trains appear. The bar's names have moved already.</p></div>
+<div class="sp-decision"><b>6 · A swap doesn't wait.</b><p>The island loads the reverse pair's rows when it's idle (after hydration and after each change), the way the picker loads its open list. If the rows still aren't there when the old ones have left (a cold cache), their place is kept, empty, at its height. After 300 ms the line "Loading the timetable from Palo Alto…" appears there, and the rows arrive when they come. Today the panel blanks to that line at once and the page collapses and grows again: that goes. There's no Skeleton, because the kit keeps it off the schedule.</p></div>
+<div class="sp-decision"><b>7 · A second press turns everything back from where it is.</b><p>The fields glide back, the arrows turn back, and the rows come home, or leave the other way if they had already changed. Nothing snaps back or queues.</p></div>
+<div class="sp-decision"><b>8 · The row that swaps moves the same way.</b><p>Choosing the other end's station in the open list reverses the pair, so the same move runs once the list has closed. Any other change of station changes in place, as it does today.</p></div>
+</div>
+</section>
+
+<section>
+<h2>Where it lives</h2>
+<table>
+<thead><tr><th>Place</th><th>What moves</th></tr></thead>
+<tbody>
+<tr><td>Timetable</td><td>The bar, the table (Today or Weekend; Fastest only kept), the now line.</td></tr>
+<tr><td>Plan</td><td>The bar, the next-hour card, the trains with their heading and fare line. An open row closes, and its trip stream with it (#149).</td></tr>
+<tr><td>Now, desktop: Plan a trip (#169)</td><td>The bar only. Show trains still GETs /plan with the pair.</td></tr>
+<tr><td>Now: save the trip you ride most (#169)</td><td>The bar only.</td></tr>
+<tr><td>Now: the hero's reverse button</td><td>Not in this package (see Open).</td></tr>
+</tbody>
+</table>
+
+<h2>Measurements and timings</h2>
+<table>
+<thead><tr><th>Part</th><th>Travel</th><th>Verb and length</th></tr></thead>
+<tbody>
+<tr><td>Fields, 390 (bar 358 wide)</td><td class="sp-mono">197px</td><td>Glide, 316 ms</td></tr>
+<tr><td>Fields, 1440 (bar 800 wide)</td><td class="sp-mono">418px</td><td>Glide, 406 ms</td></tr>
+<tr><td>Arrows</td><td class="sp-mono">180°</td><td>Glide, as the fields</td></tr>
+<tr><td>Rows leave</td><td class="sp-mono">8px</td><td>Depart, 135 ms</td></tr>
+<tr><td>Rows arrive</td><td class="sp-mono">8px</td><td>Arrive, 180 ms</td></tr>
+<tr><td>Now line</td><td class="sp-mono">36px a row</td><td>Glide, brake(px)</td></tr>
+<tr><td>Front field's shadow</td><td>none ↔ <code>shadow-float</code></td><td>Roll, 180 ms, press to landing</td></tr>
+<tr><td>Loading line</td><td>none</td><td>After 300 ms of waiting, at once</td></tr>
+<tr><td>Haptic</td><td>none</td><td><code>tick("land")</code> as the fields land, Android Chrome only</td></tr>
+</tbody>
+</table>
+<p>Stacking while they move: the swap button over the field becoming From, over the other one. The labels From and To stay put.</p>
+</section>
+
+<section>
+<h2>Keyboard and screen reader</h2>
+<p>Focus stays on the swap button throughout, and <kbd>Enter</kbd> or <kbd>Space</kbd> swaps again from wherever things are. Nothing moves focus. The bar's live region says <span class="sp-quote">From is Palo Alto. To is San Francisco.</span> as it does today, and the table's caption changes with the rows. The motion itself isn't announced. Without script there's no swap button, as today.</p>
+<h2>Reduced motion</h2>
+<p>The names change places at once, the arrows don't turn, and the rows and the now line are in place in the next frame. No shadow, no tick. A wait still keeps its place, with the loading line after 300 ms.</p>
+<h2>Open, for the owner</h2>
+<ul>
+<li>Now's hero has its own reverse button (⇅ on Your evening trip). It could take the same grammar: its two names change places and its trip leaves and arrives. Inline names would need lanes, one passing above the other, rather than fields. It's not drawn here and not in this package unless you say so.</li>
+<li>Keep the arrows' half turn? The move reads without it.</li>
+<li>#169's budget call (about 1.6 KB more first script on Now) still stands.</li>
+</ul>
+</section>
+
+<section>
+<h2>Build</h2>
+<ul>
+<li><code>apps/web/src/components/StationBar.tsx</code>: on a swap, read where both fields are (their rects, a move in flight included) and render the new pair. Then cancel any move on each field and glide it from the other's place with <code>move(field, {transform: "none"}, {from: {transform: translateX(dx)}, curve: "glide", px: |dx|})</code>. Add the front and back stacking, the arrows' turn, and <code>tick("land")</code> when the move finishes.</li>
+<li>Kit <code>StationPicker</code>: a prop that turns off the name's Roll for a change the bar carries (for example <code>roll={false}</code>), and a way for the bar to reach the field (a ref or a class). It's a kit prop addition, so it gets its own commit, README and preview.html.</li>
+<li>Kit <code>Timetable</code>: keep the now row mounted across a change of rows (a stable key), so it carries with <code>move()</code>; it draws in only on first render.</li>
+<li><code>TimetableIsland.tsx</code> and <code>PlanIsland.tsx</code>: keep the old rows until they have left, then render the new ones and run the Arrive. No "loading" state meanwhile. Load the reverse pair when idle.</li>
+<li>Values: <code>motion.json</code> already has them (<code>travel</code> 8, <code>ease</code>, <code>brake</code>, <code>departRatio</code>).</li>
+<li>Weight: about 0.5 KB of first script on Timetable and Plan. Now's share is #169's budget question.</li>
+</ul>
+</section>
+
+<section>
+<h2>Where the facts come from</h2>
+<ul>
+<li>Both directions' rows, today and the weekend tab: the published timetable, 511 GTFS feed 20261113. The weekday is shown at 5:57 PM on Thursday, October 22, 2026 (40 minutes back to three hours ahead, as the island shows it). The weekend tab is Saturday, October 24.</li>
+<li>Plan's four trains each way and the $8.50 Clipper fare come from the same timetable and fares.</li>
+<li>Distances were measured on the built site (main at 31fd410): at 390 the bar is 358 wide and its fields 137, at 1440 it is 800 and 358. Lengths are the kit's <code>brake()</code>.</li>
+<li><b>Illustrative:</b> the 600 ms load (the "ready" tweak), which only exists to show the wait.</li>
+</ul>
+</section>
+
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

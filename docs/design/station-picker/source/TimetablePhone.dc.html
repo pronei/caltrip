@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timetable</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-screen {{screenCls}}" data-theme="{{theme}}">
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{true}}">
+<header class="sp-head">
+<a href="#" class="sp-brand" aria-label="Caltrip, home">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{true}}"><img src="/_blob/9b92e7c9fb4494700bfed799d8c79f79" width="28" height="28" alt=""></sc-if>
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><img src="/_blob/aa2e5c8b8abf5bc53092b705a192670f" width="28" height="28" alt=""></sc-if>
+<span class="ct-text-title">Caltrip</span>
+</a>
+<a class="sp-round" href="#" aria-label="Search stations and places"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{n20}}"></x-import></a>
+</header>
+</sc-if>
+<sc-if value="{{isDesk}}" hint-placeholder-val="{{false}}">
+<header class="sp-dhead">
+<a href="#" class="sp-brand" aria-label="Caltrip, home">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{true}}"><img src="/_blob/9b92e7c9fb4494700bfed799d8c79f79" width="28" height="28" alt=""></sc-if>
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><img src="/_blob/aa2e5c8b8abf5bc53092b705a192670f" width="28" height="28" alt=""></sc-if>
+<span class="ct-text-title">Caltrip</span>
+</a>
+<x-import component-from-global-scope="Caltrain.TabBar" orientation="top" active="timetable" fixed="{{no}}"></x-import>
+<a class="sp-round" href="#" aria-label="Search stations and places"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{n20}}"></x-import></a>
+</header>
+</sc-if>
+<main class="{{mainCls}}">
+<div class="tt-head">
+<h1 class="ct-text-title">Timetable</h1>
+<div class="tt-actions">
+<span class="tt-saved"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{n16}}"></x-import>Saved offline</span>
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary" size="sm" icon="{{pdfIcon}}" aria-label="Download PDF">PDF</x-import>
+</div>
+</div>
+<dc-import name="Bar" from="{{from}}" to="{{to}}" open="{{open}}" layout="{{layout}}" show-when="{{no}}" action="/timetable" slow="{{slow}}" reduced="{{reduced}}" on-open="{{onOpen}}" on-change="{{onChange}}" hint-size="{{barHint}}"></dc-import>
+<div class="tt-bar">
+<x-import component-from-global-scope="Caltrain.SegmentedControl" label="Schedule" value="{{day}}" items="{{days}}" on-change="{{pickDay}}"></x-import>
+<x-import component-from-global-scope="Caltrain.Checkbox" label="Fastest only" checked="{{fast}}" on-change="{{toggleFast}}"></x-import>
+</div>
+<div class="tt-rows {{rowsCls}}" id="{{rowsId}}" ref="{{setRows}}" style="min-height: {{holdH}}">
+<sc-if value="{{showTable}}" hint-placeholder-val="{{true}}">
+<div role="tabpanel" id="{{panelId}}" aria-label="{{dayLabel}}">
+<x-import component-from-global-scope="Caltrain.Timetable" rows="{{rows}}" now="{{now}}" time-zone="America/Los_Angeles" from="{{shownFrom}}" to="{{shownTo}}" caption="{{caption}}"></x-import>
+</div>
+</sc-if>
+<sc-if value="{{showLine}}" hint-placeholder-val="{{false}}">
+<p class="tt-status" role="status">Loading the timetable from {{wantFrom}}…</p>
+</sc-if>
+<sc-if value="{{showProto}}" hint-placeholder-val="{{false}}">
+<div class="sp-proto"><strong>{{shownFrom}} → {{shownTo}}</strong>This prototype carries one pair's times, San Francisco and Palo Alto both ways. In the app the trains for the new pair load here.</div>
+</sc-if>
+</div>
+</main>
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{true}}">
+<div class="sp-tabs"><x-import component-from-global-scope="Caltrain.TabBar" orientation="bottom" active="timetable" fixed="{{no}}"></x-import></div>
+</sc-if>
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{false}}">
+<x-import component-from-global-scope="Caltrain.Sheet" open="{{yes}}" height="full" side="bottom" position="absolute" title="{{sheetTitle}}" on-close="{{close}}">
+<dc-import name="List" field="{{open}}" from="{{from}}" to="{{to}}" saved="san-francisco|palo-alto" near="idle" query="" mode="sheet" on-choose="{{choose}}" on-close="{{close}}" hint-size="358px,720px"></dc-import>
+</x-import>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"enum","options":["phone","desk"],"default":"phone"},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"slow":{"editor":"enum","options":["1","4","10"],"default":"1","section":"Motion"},"reduced":{"editor":"boolean","default":false,"section":"Motion"},"ready":{"editor":"enum","options":["preloaded","600ms"],"default":"preloaded","section":"Motion"},"$preview":{"width":390,"height":844}}'>
+// Published weekday timetable (511 GTFS 20261113): today's rows run from 40 minutes back to three hours ahead of
+// 5:57 PM on Thursday, October 22, 2026, as the island shows them; the weekend tab is Saturday, October 24.
+// [train, service (x Express, m Limited, l Local; weekend trains stop like locals), leaves, arrives]
+const TODAY = {
+  'san-francisco>palo-alto': [[522,'x','17:20','17:59'],[150,'l','17:25','18:14'],[424,'m','17:48','18:29'],[152,'l','17:55','18:44'],[526,'x','18:20','18:59'],[154,'l','18:25','19:14'],[428,'m','18:48','19:29'],[156,'l','18:55','19:44'],[158,'l','19:25','20:14'],[160,'l','19:55','20:44'],[162,'l','20:25','21:14'],[164,'l','20:55','21:44']],
+  'palo-alto>san-francisco': [[149,'l','17:25','18:16'],[523,'x','17:43','18:22'],[151,'l','17:55','18:46'],[425,'m','18:10','18:53'],[153,'l','18:25','19:16'],[527,'x','18:43','19:22'],[155,'l','18:55','19:46'],[429,'m','19:10','19:53'],[157,'l','19:25','20:16'],[159,'l','19:55','20:46'],[161,'l','20:25','21:16'],[163,'l','20:55','21:46']]
+};
+const WEEKEND = {
+  'san-francisco>palo-alto': [[602,'l','07:55','08:46'],[604,'l','08:25','09:16'],[606,'l','08:55','09:46'],[608,'l','09:25','10:16'],[610,'l','09:55','10:46'],[612,'l','10:25','11:16'],[614,'l','10:55','11:46'],[616,'l','11:25','12:16'],[618,'l','11:55','12:46'],[620,'l','12:25','13:16'],[622,'l','12:55','13:46'],[624,'l','13:25','14:16'],[626,'l','13:55','14:46'],[628,'l','14:25','15:16'],[630,'l','14:55','15:46'],[632,'l','15:25','16:16'],[634,'l','15:55','16:46'],[636,'l','16:25','17:16'],[638,'l','16:55','17:46'],[640,'l','17:25','18:16'],[642,'l','17:55','18:46'],[644,'l','18:25','19:16'],[646,'l','18:55','19:46'],[648,'l','19:25','20:16'],[650,'l','19:55','20:46'],[652,'l','20:25','21:16'],[654,'l','20:55','21:46'],[656,'l','21:25','22:16'],[658,'l','21:55','22:46'],[660,'l','22:25','23:16'],[662,'l','22:55','23:46'],[664,'l','23:25','24:16'],[668,'l','24:05','24:56']],
+  'palo-alto>san-francisco': [[601,'l','07:24','08:16'],[603,'l','07:54','08:46'],[605,'l','08:24','09:16'],[607,'l','08:54','09:46'],[609,'l','09:24','10:16'],[611,'l','09:54','10:46'],[613,'l','10:24','11:16'],[615,'l','10:54','11:46'],[617,'l','11:24','12:16'],[619,'l','11:54','12:46'],[621,'l','12:24','13:16'],[623,'l','12:54','13:46'],[625,'l','13:24','14:16'],[627,'l','13:54','14:46'],[629,'l','14:24','15:16'],[631,'l','14:54','15:46'],[633,'l','15:24','16:16'],[635,'l','15:54','16:46'],[637,'l','16:24','17:16'],[639,'l','16:54','17:46'],[641,'l','17:24','18:16'],[643,'l','17:54','18:46'],[645,'l','18:24','19:16'],[647,'l','18:54','19:46'],[649,'l','19:24','20:16'],[651,'l','19:54','20:46'],[653,'l','20:24','21:16'],[655,'l','20:54','21:46'],[657,'l','21:24','22:16'],[659,'l','21:54','22:46'],[661,'l','22:24','23:16'],[663,'l','22:58','23:50'],[665,'l','23:58','24:50']]
+};
+
+const SVC = { x: 'express', m: 'limited', l: 'local' };
+const rowsOf = (list) => list.map(([train, sv, departs, arrives]) => ({ train, service: SVC[sv], departs, arrives }));
+const NAME = { 'san-francisco': 'San Francisco', '22nd-street': '22nd Street', 'bayshore': 'Bayshore', 'south-san-francisco': 'South San Francisco', 'san-bruno': 'San Bruno', 'millbrae': 'Millbrae', 'broadway': 'Broadway', 'burlingame': 'Burlingame', 'san-mateo': 'San Mateo', 'hayward-park': 'Hayward Park', 'hillsdale': 'Hillsdale', 'belmont': 'Belmont', 'san-carlos': 'San Carlos', 'redwood-city': 'Redwood City', 'menlo-park': 'Menlo Park', 'palo-alto': 'Palo Alto', 'stanford': 'Stanford', 'california-avenue': 'California Avenue', 'san-antonio': 'San Antonio', 'mountain-view': 'Mountain View', 'sunnyvale': 'Sunnyvale', 'lawrence': 'Lawrence', 'santa-clara': 'Santa Clara', 'college-park': 'College Park', 'san-jose-diridon': 'San Jose Diridon', 'tamien': 'Tamien', 'capitol': 'Capitol', 'blossom-hill': 'Blossom Hill', 'morgan-hill': 'Morgan Hill', 'san-martin': 'San Martin', 'gilroy': 'Gilroy' };
+const ORDER = Object.keys(NAME);
+const NOW = new Date('2026-10-22T17:57:00-07:00');
+const K = () => window.Caltrain || null;
+const tx = (x) => 'translateX(' + x + 'px)';
+const shiftOf = (el) => {
+  const m = /matrix\(([^)]+)\)/.exec(String(getComputedStyle(el).transform || ''));
+  const v = m ? m[1].split(',').map(Number) : [];
+  return v.length === 6 && Number.isFinite(v[4]) ? v[4] : 0;
+};
+const keyOf = (p) => p.from + '>' + p.to;
+const same = (a, b) => a.from === b.from && a.to === b.to;
+// Southbound is rightward and northbound leftward, as on the line at a glance.
+const southbound = (p) => ORDER.indexOf(p.from) < ORDER.indexOf(p.to);
+// Rows travel 8px (travel-2): they are all figures, so nothing in them fades.
+const SPOT = 8;
+
+class Component extends DCLogic {
+  state = { pair: { from: 'san-francisco', to: 'palo-alto' }, shown: { from: 'san-francisco', to: 'palo-alto' }, open: '', day: 'weekday', fast: false, holding: false, line: false, holdH: '', swapped: false };
+  uid = 'tt' + Math.random().toString(36).slice(2, 7);
+  setRows = (el) => { this.rowsEl = el; };
+
+  componentWillUnmount() { clearTimeout(this.tLine); clearTimeout(this.tReady); }
+
+  // The rows box: by ref, else up from the swap button that was pressed, else by id.
+  findRows(e) {
+    if (this.rowsEl) return;
+    const screen = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.sp-screen') : null;
+    this.rowsEl = (screen && screen.querySelector('.tt-rows')) || (typeof document !== 'undefined' ? document.getElementById(this.uid + '-rows') : null);
+  }
+
+  quiet() { const k = K(); return !!this.props.reduced || !k || k.reducedMotion(); }
+  slow() { const n = Number(this.props.slow); return n > 0 ? n : 1; }
+  loadMs() { return this.props.ready === '600ms' ? 600 : 0; }
+
+  // The bar changed the pair. A reversal moves the rows; any other pair is in its place at once.
+  change(pair) {
+    const was = this.state.pair;
+    this.setState({ pair, open: '' });
+    if (pair.from === was.to && pair.to === was.from) this.reverse(pair);
+    else { this.stop(); this.setState({ shown: pair, holding: false, line: false, holdH: '' }); }
+  }
+
+  stop() {
+    clearTimeout(this.tLine); clearTimeout(this.tReady);
+    if (this.rowsEl) this.rowsEl.getAnimations().forEach((a) => a.cancel());
+  }
+
+  // What's shown leaves 8px in its direction (Depart, 135ms). The new pair's rows are there from the next frame and
+  // arrive 8px in theirs (Arrive, 180ms). Pressed back before the rows changed, they come home from where they are.
+  reverse(want) {
+    const k = K(), box = this.rowsEl, slow = this.slow();
+    this.want = want;
+    this.readyAt = Date.now() + this.loadMs() * slow;
+    clearTimeout(this.tLine); clearTimeout(this.tReady);
+    if (!box || !k || this.quiet()) {
+      if (box) box.getAnimations().forEach((a) => a.cancel());
+      return this.whenReady(() => this.setState({ shown: this.want, holding: false, line: false, holdH: '' }));
+    }
+    const x = shiftOf(box);
+    box.getAnimations().forEach((a) => a.cancel());
+    if (same(want, this.state.shown)) {
+      if (this.state.holding) this.setState({ holding: false, line: false, holdH: '' });
+      if (Math.abs(x) > 0.5) box.animate([{ transform: tx(x) }, { transform: tx(0) }], { duration: Math.round(k.brake(Math.abs(x)) * slow), easing: k.easing('arrive') });
+      return;
+    }
+    const d = southbound(this.state.shown) ? SPOT : -SPOT;
+    const out = box.animate([{ transform: tx(x) }, { transform: tx(d) }], { duration: Math.round(k.brake(Math.abs(d - x)) * 0.75 * slow), easing: k.easing('depart'), fill: 'forwards' });
+    out.onfinish = () => this.land(d);
+  }
+
+  whenReady(fn) {
+    const wait = this.readyAt - Date.now();
+    if (wait <= 0) return fn();
+    const h = this.rowsEl ? this.rowsEl.offsetHeight : 0;
+    this.setState({ holding: true, holdH: h + 'px' });
+    this.tLine = setTimeout(() => this.setState({ line: true }), 300 * this.slow());
+    this.tReady = setTimeout(() => { clearTimeout(this.tLine); fn(); }, wait);
+  }
+
+  // The old rows have left. If the new ones aren't here yet, their place is kept, empty, at its height; after 300ms
+  // the loading line appears in it; the rows arrive when they come.
+  land(d) {
+    this.nowBefore = this.nowTop();
+    if (Date.now() < this.readyAt) {
+      const h = this.rowsEl ? this.rowsEl.offsetHeight : 0;
+      this.setState({ holding: true, holdH: h + 'px' });
+      this.tLine = setTimeout(() => this.setState({ line: true }), 300 * this.slow());
+      this.tReady = setTimeout(() => this.arrive(d), this.readyAt - Date.now());
+      return;
+    }
+    this.arrive(d);
+  }
+
+  arrive(d) {
+    clearTimeout(this.tLine);
+    const k = K(), slow = this.slow();
+    this.setState({ shown: this.want, holding: false, line: false, holdH: '', swapped: true }, () => {
+      const box = this.rowsEl;
+      if (!box || !k) return;
+      box.getAnimations().forEach((a) => a.cancel());
+      box.animate([{ transform: tx(d) }, { transform: tx(0) }], { duration: Math.round(k.brake(Math.abs(d)) * slow), easing: k.easing('arrive') });
+      this.carryNow(this.nowBefore);
+    });
+  }
+
+  nowTop() {
+    const r = this.rowsEl && this.rowsEl.querySelector('tbody tr:not([data-service])');
+    return r ? r.offsetTop : null;
+  }
+
+  // The now line carries to its row in the new direction (Glide, braking distance). The time hasn't changed.
+  carryNow(before) {
+    const k = K();
+    const r = this.rowsEl && this.rowsEl.querySelector('tbody tr:not([data-service])');
+    if (!k || !r || before === null || before === undefined) return;
+    const dy = before - r.offsetTop;
+    if (Math.abs(dy) < 1) return;
+    r.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0px)' }], { duration: Math.round(k.brake(Math.abs(dy)) * this.slow()), easing: k.easing('glide') });
+  }
+
+  // The phone's sheet: choosing the other end swaps the two, like the button.
+  choose(id) {
+    let { from, to } = this.state.pair;
+    const open = this.state.open;
+    if (open === 'from') { if (id === to) { to = from; } from = id; }
+    else if (open === 'to') { if (id === from) { from = to; } to = id; }
+    this.change({ from, to });
+  }
+
+  renderVals() {
+    const p = this.props, s = this.state, uid = this.uid;
+    const desk = p.size === 'desk';
+    const theme = p.theme === 'dark' ? 'dark' : 'light';
+    const h = window.React && window.React.createElement;
+    const k = K();
+    if (!this.pdf && h && k) this.pdf = h(k.Icon, { name: 'download', size: 20 });
+    const weekend = s.day === 'weekend';
+    const data = (weekend ? WEEKEND : TODAY)[keyOf(s.shown)];
+    const all = data ? rowsOf(data) : [];
+    const rows = s.fast ? all.filter((r) => r.service !== 'local') : all;
+    const shownFrom = NAME[s.shown.from], shownTo = NAME[s.shown.to];
+    return {
+      theme, isLight: theme === 'light', isDark: theme === 'dark',
+      isPhone: !desk, isDesk: desk,
+      screenCls: desk ? 'sp-desk' : 'sp-phone',
+      mainCls: desk ? 'sp-dmain tt-dmain' : 'sp-main tt-main',
+      layout: desk ? 'popover' : 'sheet',
+      barHint: desk ? '800px,90px' : '358px,90px',
+      from: s.pair.from, to: s.pair.to, open: s.open,
+      sheetOpen: !desk && !!s.open, sheetTitle: s.open === 'from' ? 'From' : 'To',
+      slow: p.slow || '1', reduced: !!p.reduced,
+      day: s.day, dayLabel: weekend ? 'Weekend' : 'Today', panelId: uid + (weekend ? '-weekend' : '-weekday'),
+      days: [{ id: 'weekday', label: 'Today', controls: uid + '-weekday' }, { id: 'weekend', label: 'Weekend', controls: uid + '-weekend' }],
+      fast: s.fast,
+      rows, now: weekend ? null : NOW,
+      shownFrom, shownTo, wantFrom: NAME[(this.want || s.pair).from],
+      caption: shownFrom + ' to ' + shownTo + (weekend ? ', Saturday, Oct 24' : ', today'),
+      showTable: !s.holding && !!data, showProto: !s.holding && !data, showLine: s.holding && s.line,
+      holdH: s.holdH || 'auto',
+      rowsCls: s.swapped ? 'tt-swapped' : '',
+      pdfIcon: this.pdf || null,
+      setRows: this.setRows, rowsId: uid + '-rows',
+      onChange: (pair, e) => { this.findRows(e); this.change(pair); },
+      onOpen: (f) => this.setState({ open: f || '' }),
+      choose: (id) => this.choose(id),
+      close: () => this.setState({ open: '' }),
+      pickDay: (id) => this.setState({ day: id }),
+      toggleFast: (v) => this.setState({ fast: !!v }),
+      yes: true, no: false, n16: 16, n20: 20
+    };
+  }
+}
+</script>
+</body>
+</html>
