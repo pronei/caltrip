@@ -41,6 +41,12 @@ test("BART's two directions are one line per colour, with stops in order", async
   assert.deepEqual(along, [...along].sort((a, b) => a - b));
   assert.ok(Math.abs(bart.lines[0].lengthM - 5660) < 60); // the fixture's diagonal
 });
+test("a route that publishes no colour leaves its line's empty, for the map to draw in its system's", async () => {
+  const { network, notes } = await readNetwork(zip, opts);
+  const ferry = network.systems.find((s) => s.id === "ferry");
+  assert.deepEqual(ferry.lines.map((l) => [l.id, l.color]), [["ferry:lssf", ""]]);
+  assert.ok(notes.includes("ferry: Larkspur Ferry publishes no route_color; drawn in its system's colour"), notes.join("\n"));
+});
 test("a shape that doubles back keeps travel order", async () => {
   const n = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni").lines[0];
   assert.deepEqual(n.stops.map((s) => s.station), ["muni:a", "muni:b", "muni:c"]);

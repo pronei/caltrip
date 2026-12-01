@@ -35,7 +35,10 @@ export interface NetworkLine {
   /** `"<system>:<slug>"`; Caltrain's one line is `"caltrain"`. */
   id: string;
   name: string;
-  /** The agency's own line colour, `"#rrggbb"` in lower case. */
+  /**
+   * The agency's own line colour, `"#rrggbb"` in lower case, or `""` where its routes publish none (Capitol Corridor):
+   * the map then draws the line in its system's token.
+   */
   color: string;
   /** The regional feed's route ids exactly as it writes them, operator prefix included (`"BA:Red-N"`). */
   routeIds: string[];

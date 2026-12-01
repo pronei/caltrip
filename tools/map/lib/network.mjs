@@ -30,8 +30,11 @@ export const SIMPLIFY_METRES = 15;
 /** Placing a stop on its line: the first pass of the shape within this much of the nearest one, so a line that doubles back keeps travel order. */
 const PLACE_SLACK_METRES = 25;
 const CALTRAIN = { operators: ["CT"], color: "#15171c" };
-/** A line whose route publishes no colour is drawn in ink; the map colours by system anyway while more than one is on. */
-const NO_COLOUR = "#15171c";
+/**
+ * A line whose route publishes no colour has none (""): the map draws it in its system's token, which reads in both
+ * themes. A hex here would be one theme's ink, and with that system alone it was drawn dark on the dark canvas.
+ */
+const NO_COLOUR = "";
 
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
 const at5 = ([lon, lat]) => [r5(lon), r5(lat)];
@@ -250,7 +253,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
 
       const name = lineName(routes, src.groupBy, src.name === "long");
       const color = routes.find((r) => /^[0-9a-f]{6}$/i.test(r.route_color ?? ""))?.route_color;
-      if (!color) notes.push(`${src.system}: ${name} publishes no route_color; drawn in ink`);
+      if (!color) notes.push(`${src.system}: ${name} publishes no route_color; drawn in its system's colour`);
       lines.push({ name, slug: slug(lineName(routes, src.groupBy, false)), color: color ? `#${color.toLowerCase()}` : NO_COLOUR, routeIds: routes.map((r) => r.route_id), shape, lengthM, stops, key: routes[0].route_id });
     }
     // Ids from short names; where two lines share one, the route id tells them apart.

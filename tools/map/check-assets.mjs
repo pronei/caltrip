@@ -130,7 +130,8 @@ if (existsSync(networkFile)) {
     for (const l of s.lines) {
       const where = `network.json: ${l.id}`;
       expect(l.id === "caltrain" ? s.id === "caltrain" : l.id.startsWith(`${s.id}:`), `${where} is not named for its system`);
-      expect(/^#[0-9a-f]{6}$/.test(l.color), `${where} colour ${l.color} is not #rrggbb in lower case`);
+      // Empty where the route publishes no colour (the map draws it in its system's); Caltrain's is always set.
+      expect(/^#[0-9a-f]{6}$/.test(l.color) || (l.color === "" && s.id !== "caltrain"), `${where} colour "${l.color}" is not #rrggbb in lower case, or empty for a route with none`);
       expect(l.routeIds.length > 0 || s.id === "caltrain", `${where} has no route ids`);
       expect(l.shape.length >= 2 && l.shape.every(inBay), `${where} has a shape point outside the Bay box, or fewer than 2`);
       expect(l.stops.length >= 2, `${where} has fewer than 2 stops`);
