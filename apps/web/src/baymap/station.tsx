@@ -140,7 +140,8 @@ export function StationView(p: {
   const wall = useNow(live, 1000);
   const [opened] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
   const timetable = useTimetable(p.timetableUrl);
-  // The scenario's clock runs from its 5:57 PM, from when the page opened; otherwise the rider's (or a replay's).
+  // The scenario's clock runs from its 5:57 PM, from when the page opened; otherwise the service's (useNow: 511's
+  // real time, or a replay's), so a device whose clock is wrong still sees trains pass when they do.
   const clock = wall === null ? (first.now ? Date.parse(first.now) : null) : SCENARIO && first.now ? Date.parse(first.now) + (performance.now() - opened) : wall.getTime();
   const minute = clock === null ? null : Math.floor(clock / 60_000);
   const board = useMemo(

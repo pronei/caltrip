@@ -27,7 +27,7 @@ const fmt12 = (t: string) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.s
 /**
  * The Now hero: the rider's one saved trip, kept in localStorage. With the scenario on, the server HTML shows the
  * default pair at the fixture moment. Otherwise the HTML holds no moment (the page's <noscript> lists the day's
- * trains) and after hydration the hero is worked out from the origin's schedule file at the rider's clock, with the
+ * trains) and after hydration the hero is worked out from the origin's schedule file at the service's clock (`useNow`), with the
  * live service's delays where it has them. `?at=<ISO>` sets the moment (schedule only) for late-night checks.
  */
 export default function SavedTripIsland({ trip, saved, stations, rides, below }: Props) {

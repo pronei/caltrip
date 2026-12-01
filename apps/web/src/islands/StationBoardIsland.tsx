@@ -33,7 +33,7 @@ const svc = (x: string) => (x === "express" || x === "limited" ? x : "local") as
 /**
  * Departures for one station, one direction at a time: the last 10 minutes and the next 90. With the scenario on,
  * the page renders them at the fixture moment. Otherwise the HTML has no moment (the page's <noscript> lists the
- * day); after hydration the board comes from the station's schedule file at the rider's clock, with the live
+ * day); after hydration the board comes from the station's schedule file at the service's clock (`useNow`), with the live
  * service's delays and boarding laid over it, and says how fresh they are.
  */
 export default function StationBoardIsland({ stationId, panels, initial, names }: Props) {

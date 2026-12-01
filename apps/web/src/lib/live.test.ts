@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nowOffsetMs, useNow, type Live } from "./live";
+
+/** The service's real time in the test: a weekday evening. */
+const SERVICE = Date.parse("2026-12-01T17:51:50-08:00");
+const FIVE_MIN = 5 * 60_000;
+type L = Pick<Live, "offsetMs" | "clockOffsetMs">;
+
+describe("nowOffsetMs: the service's clock, as an offset to add to the device's", () => {
+  it("with 511, the heartbeat's measure, to the second", () => {
+    expect(nowOffsetMs({ offsetMs: 0, clockOffsetMs: -300_400 })).toBe(-300_000);
+    expect(nowOffsetMs({ offsetMs: 0, clockOffsetMs: 1_600 })).toBe(2_000);
+  });
+  it("a replay's virtual clock; the device's before a heartbeat, with no service, or from a device's old copy", () => {
+    expect(nowOffsetMs({ offsetMs: -86_400_000, clockOffsetMs: -86_400_000 })).toBe(-86_400_000);
+    expect(nowOffsetMs({ offsetMs: -86_400_000, clockOffsetMs: null })).toBe(-86_400_000);
+    expect(nowOffsetMs({ offsetMs: 0, clockOffsetMs: null })).toBe(0);
+    expect(nowOffsetMs(null)).toBe(0);
+    expect(nowOffsetMs(undefined)).toBe(0);
+    expect(Object.is(nowOffsetMs({ offsetMs: 0, clockOffsetMs: -200 }), 0)).toBe(true);
+  });
+});
+
+describe("useNow", () => {
+  let seen: (Date | null)[];
+  let host: HTMLElement;
+  let root: ReturnType<typeof createRoot>;
+  function Probe({ live }: { live: L | null }) {
+    seen.push(useNow(live));
+    return null;
+  }
+  const show = (live: L | null) => act(() => root.render(createElement(Probe, { live })));
+  const last = () => seen.at(-1)!;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    seen = [];
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+  });
+
+  it("a phone five minutes fast counts from the service's clock, not its own (#196)", () => {
+    vi.setSystemTime(SERVICE + FIVE_MIN);
+    show({ offsetMs: 0, clockOffsetMs: -FIVE_MIN - 120 });
+    expect(last().getTime()).toBe(SERVICE);
+  });
+
+  it("before the first heartbeat, the device's clock; then the service's once it is measured", () => {
+    vi.setSystemTime(SERVICE + FIVE_MIN);
+    show({ offsetMs: 0, clockOffsetMs: null });
+    expect(last().getTime()).toBe(SERVICE + FIVE_MIN);
+    show({ offsetMs: 0, clockOffsetMs: -FIVE_MIN });
+    expect(last().getTime()).toBe(SERVICE);
+  });
+
+  it("ticks on the service's minute, not the device's, so 'Leaves in' changes when the service's minute does", () => {
+    vi.setSystemTime(SERVICE + FIVE_MIN);
+    show({ offsetMs: 0, clockOffsetMs: -FIVE_MIN });
+    // 17:51:50 on the service's clock: its next minute is 10 s away, before the 15 s tick.
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(last().getTime()).toBe(Date.parse("2026-12-01T17:52:00-08:00"));
+    // And every service minute after.
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(seen.some((d) => d?.getTime() === Date.parse("2026-12-01T17:53:00-08:00"))).toBe(true);
+  });
+
+  it("a heartbeat's jitter under half a second doesn't move the clock", () => {
+    vi.setSystemTime(SERVICE + FIVE_MIN);
+    show({ offsetMs: 0, clockOffsetMs: -FIVE_MIN + 300 });
+    const before = last().getTime();
+    show({ offsetMs: 0, clockOffsetMs: -FIVE_MIN - 300 });
+    expect(last().getTime()).toBe(before);
+  });
+});
