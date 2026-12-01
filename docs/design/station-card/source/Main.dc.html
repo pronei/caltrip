@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The station card, every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-sheet" data-theme="light" style="width: 2760px; height: 900px;">
+<div class="sp-sheet-head">
+<h1>A card for another system’s station, every state</h1>
+<x-import component-from-global-scope="Caltrain.Provenance" source="illustrative" detail="Every departure time and its age, except the ferries’: those four are the published weekday timetable’s."></x-import>
+</div>
+<div class="sp-cols" style="grid-template-columns: 96px repeat(7, minmax(0, 1fr)); gap: 16px;">
+<span></span>
+<p class="sp-colh">BART, three lines<span>MacArthur. A long name wraps.</span></p>
+<p class="sp-colh">BART, one line<span>Rockridge. Both ways, twice.</span></p>
+<p class="sp-colh">VTA, live from 511<span>Convention Center.</span></p>
+<p class="sp-colh">Muni, five lines<span>Embarcadero. The next four of them.</span></p>
+<p class="sp-colh">Ferries, from the timetable<span>San Francisco Ferry Terminal, its feed silent.</span></p>
+<p class="sp-colh">The feed is silent<span>No timetable to fall back on, so nothing is guessed.</span></p>
+<p class="sp-colh">Nothing expected<span>The feed is live and has no train for here.</span></p>
+
+<p class="sp-rowh ct-text-label">Daylight</p>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="macarthur" hint-size="296px,320px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="rockridge" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="convention" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="embarcadero" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="ferry" hint-size="296px,320px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="macarthur" state="silent" hint-size="296px,160px"></dc-import></div>
+<div class="sp-cell" data-theme="light" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="light" variant="a" station="rockridge" state="quiet" hint-size="296px,160px"></dc-import></div>
+
+<p class="sp-rowh ct-text-label">Railroad Earth</p>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="macarthur" hint-size="296px,320px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="rockridge" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="convention" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="embarcadero" hint-size="296px,300px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="ferry" hint-size="296px,320px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="macarthur" state="silent" hint-size="296px,160px"></dc-import></div>
+<div class="sp-cell" data-theme="dark" style="padding: 24px 28px 28px;"><dc-import name="StationCard" theme="dark" variant="a" station="rockridge" state="quiet" hint-size="296px,160px"></dc-import></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2760,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

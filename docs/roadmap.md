@@ -148,6 +148,19 @@ Three more asks, recorded so they aren't lost. None belongs inside WP21 to WP24:
 | **Stations: every system, filtered by system.** "Filter by System but show all the stations with the appropriate System tag (logo if permitted), since the default view will be all stations." | The Stations page lists every drawn system's stations, each with a tag for its system, and chips to filter by system; all shown at first. The data is already in `network.json`. | After WP22 (every station gets a rank, which can order the list) and WP23 (the four vehicle glyphs and the system colours, which are the tag) | **Logos are not permitted**: the repo's rule is no agency logo or wordmark, and they are trademarks. The tag is the system's colour, its vehicle glyph and its name. Also open: what a BART or Muni station's row links to, since only Caltrain stations have pages (a proposal: the map, centred on it). |
 | **Timetable: reversing direction moves.** "Motion grammar for reversing the directions." | When the swap button is pressed, the two station names Carry past each other to their new places and the timetable's rows Depart and Arrive in the new direction; figures swap at once and never fade; a reduced-motion twin. The same bar is on Plan, so it gets it too. | #169 (the StationPicker on Now), as one small "station bar" package: both are the From / To bar | Designed: [`docs/design/station-picker/`](design/station-picker/README.md) boards 15 to 21, spec on board 17. Its three questions for the owner: Now's hero reverse button, the arrows' half turn, #169's budget call. |
 
+## Map: any station can be picked, 2026-12-01: one package
+
+The owner's ask on 2026-12-01: stations of the other systems (BART, VTA, Muni, ferries, regional rail) get a card on the map, by zoom depth, and a double tap goes to the closest station. It was settled in a design session and drawn on the canvas exported to [`docs/design/station-card/`](design/station-card/README.md); board 5 is the spec and says what the owner decided and what the design proposes.
+
+| id | package | design | starts after |
+| --- | --- | --- | --- |
+| WP25 | [A card for any station, by tap, snap or double tap](roadmap/wp25-station-cards.md): a view of any station's next departures in the live service; the pick, its mark and its card; snap and double tap; a stations list in each system's card for the keyboard | `docs/design/station-card/` | WP22 (the ranks that say what is drawn); WP23 for the keyboard's list only |
+
+Owner steps:
+
+- **Before WP25 starts:** confirm the six lines the spec board marks "proposed" (one pick at a time; `?stop=` in the address; the phone's placement; the sheet lowering to its peek; the stations list in each system's card; the new view in the service). The brief has no issue yet: create it from the brief once those are settled.
+- It needs no new secret and no new 511 requests: the feeds it reads are already polled.
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The station card, the three looks considered</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-sheet" data-theme="light" style="width: 1260px; min-height: 1120px;">
+<div class="sp-sheet-head">
+<h1>Three looks were drawn. A was chosen on Dec 1, 2026.</h1>
+<x-import component-from-global-scope="Caltrain.Provenance" source="illustrative" detail="Every departure time and its age."></x-import>
+</div>
+<div class="sp-cols" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+<p class="sp-colh">A · Board (chosen)<span>Time order. The clock time and the minutes.</span></p>
+<p class="sp-colh">B · By line<span>A block a line, both ways. The clock time only.</span></p>
+<p class="sp-colh">C · Countdown<span>The minutes lead. A tail ties it to the mark.</span></p>
+
+<div class="sp-cell" data-theme="light">
+<p class="ct-text-label">Daylight</p>
+<dc-import name="StationCard" theme="light" variant="a" station="macarthur" hint-size="296px,300px"></dc-import>
+</div>
+<div class="sp-cell" data-theme="light">
+<p class="ct-text-label">Daylight</p>
+<dc-import name="StationCard" theme="light" variant="b" station="macarthur" hint-size="296px,300px"></dc-import>
+</div>
+<div class="sp-cell" data-theme="light">
+<p class="ct-text-label">Daylight</p>
+<dc-import name="StationCard" theme="light" variant="c" station="macarthur" tail="left" hint-size="296px,300px"></dc-import>
+</div>
+
+<div class="sp-cell" data-theme="dark">
+<p class="ct-text-label">Railroad Earth</p>
+<dc-import name="StationCard" theme="dark" variant="a" station="macarthur" hint-size="296px,300px"></dc-import>
+</div>
+<div class="sp-cell" data-theme="dark">
+<p class="ct-text-label">Railroad Earth</p>
+<dc-import name="StationCard" theme="dark" variant="b" station="macarthur" hint-size="296px,300px"></dc-import>
+</div>
+<div class="sp-cell" data-theme="dark">
+<p class="ct-text-label">Railroad Earth</p>
+<dc-import name="StationCard" theme="dark" variant="c" station="macarthur" tail="left" hint-size="296px,300px"></dc-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1260,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live map, phone, a BART station picked</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-screen sp-sys-bart" data-theme="{{theme}}" style="width: 390px; height: 844px;">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{true}}"><img class="sp-backdrop" src="/_blob/c95d04dfaca1aaef9036f340fc021112" alt="The live map on a phone, moved to the Berkeley and Oakland hills, with BART’s line and stations, the map’s controls and the sheet at its peek"></sc-if>
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><img class="sp-backdrop" src="/_blob/de76f93cb0c299d0ebc35ce6294cd01a" alt="The live map on a phone, moved to the Berkeley and Oakland hills, with BART’s line and stations, the map’s controls and the sheet at its peek"></sc-if>
+<p class="sp-pinname" style="left: 48px; top: 281px;">Rockridge</p>
+<span class="sp-pin" style="left: 30px; top: 311px;" aria-hidden="true"></span>
+<div class="sp-anchor" style="left: 12px; top: 334px;">
+<p class="sp-tag ct-text-badge" style="right: 0px; top: -30px;">Illustrative times</p>
+<dc-import name="StationCard" theme="{{theme}}" variant="{{variant}}" station="rockridge" rows="3" tail="top" tail-at="11px" hint-size="296px,280px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["a","b","c"],"default":"a"},"$preview":{"width":390,"height":844}}'>
+// Backdrop: the Map pane canvas's phone board "moved away: no Caltrain station near" (peek), as exported 2026-11-29.
+// Rockridge's mark is at 30, 311 on it. On a phone the card sits under the mark, held 12px inside the screen's edge,
+// and shows the next three so it stays clear of the map's hint, the shortcuts and the sheet's peek; a real pick would
+// bring the station toward the middle.
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    return { theme: dark ? 'dark' : 'light', isLight: !dark, isDark: dark, variant: this.props.variant || 'a' };
+  }
+}
+</script>
+</body>
+</html>

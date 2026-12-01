@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a station gets picked</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-sheet sp-sys-bart" data-theme="light" style="width: 1400px; height: 480px;">
+<div class="sp-sheet-head">
+<h1>Three ways to pick a station, and when it can be picked</h1>
+</div>
+<div class="sp-cols" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<div class="sp-mini" role="img" aria-label="A tap on a station’s mark: the mark fills and a card opens beside it">
+<span class="sp-mini-line" style="left: 20px; top: 170px; width: 300px; transform: rotate(-24deg);"></span>
+<span class="sp-dot" style="left: 75px; top: 146px;"></span>
+<span class="sp-dot" style="left: 239px; top: 72px;"></span>
+<span class="sp-pin" style="left: 157px; top: 109px;"></span>
+<span class="sp-tap" style="left: 157px; top: 109px; width: 40px; height: 40px;"></span>
+<span class="sp-ghost" style="left: 184px; top: 122px;"><i></i><i></i><i></i></span>
+</div>
+<p class="sp-step">Tap its mark<span>The mark fills, its name shows and the card opens beside it. A tap on the map, the close button or Escape puts it away.</span></p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<div class="sp-mini" role="img" aria-label="The map stopped with a station inside a ring round its centre: the station is picked">
+<span class="sp-mini-line" style="left: 20px; top: 170px; width: 300px; transform: rotate(-24deg);"></span>
+<span class="sp-dot" style="left: 75px; top: 146px;"></span>
+<span class="sp-dot" style="left: 239px; top: 72px;"></span>
+<span style="position: absolute; left: 168px; top: 120px; width: 96px; height: 96px; border-radius: 50%; border: 1.5px dashed var(--ct-ink-3); transform: translate(-50%, -50%);"></span>
+<span class="sp-cross" style="left: 168px; top: 120px;"></span>
+<span class="sp-pin" style="left: 157px; top: 109px;"></span>
+<span class="sp-ghost" style="left: 196px; top: 150px;"><i></i><i></i><i></i></span>
+</div>
+<p class="sp-step">Close in, the map settles on it<span>At zoom 12.5 or closer, a move that ends with a station within 600 m of the centre picks it, as a Caltrain station is snapped to today. Moving away lets it go.</span></p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<div class="sp-mini" role="img" aria-label="A double tap away from the line: the map goes to the closest station and picks it">
+<span class="sp-mini-line" style="left: 20px; top: 170px; width: 300px; transform: rotate(-24deg);"></span>
+<span class="sp-dot" style="left: 157px; top: 109px;"></span>
+<span class="sp-dot" style="left: 239px; top: 72px;"></span>
+<span style="position: absolute; left: 120px; top: 190px; width: 63px; height: 0; border-top: 1.5px dashed var(--ct-ink-3); transform-origin: left center; transform: rotate(-135.6deg);"></span>
+<span class="sp-tap" style="left: 120px; top: 190px; width: 16px; height: 16px;"></span>
+<span class="sp-tap" style="left: 120px; top: 190px; width: 30px; height: 30px;"></span>
+<span class="sp-pin" style="left: 75px; top: 146px;"></span>
+<span class="sp-ghost" style="left: 14px; top: 66px;"><i></i><i></i><i></i></span>
+</div>
+<p class="sp-step">Double tap<span>The map Glides to the closest drawn station of a system that is switched on, to at least zoom 13, and picks it. Its length follows the distance; reduced motion goes there at once.</span></p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<div class="sp-mini" style="display: flex; flex-direction: column; justify-content: center; padding: 20px;">
+<div class="sp-ladder">
+<span>Places to change, ends of lines</span><span class="sp-track"><b style="left: 21.4%;"></b></span>
+<span>Busy and two-line stations</span><span class="sp-track"><b style="left: 42.9%;"></b></span>
+<span>Every other stop</span><span class="sp-track"><b style="left: 57.1%;"></b></span>
+<span style="color: var(--ct-ink-3);">Zoom</span><span class="sp-axis"><span>8</span><span>9.5</span><span>11</span><span>12</span><span>15</span></span>
+</div>
+</div>
+<p class="sp-step">Picked from the zoom its mark is drawn<span>From 9.5, 11 and 12 by how prominent the station is, the same table that draws the marks. A stop not yet drawn can’t be tapped or double-tapped to.</span></p>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

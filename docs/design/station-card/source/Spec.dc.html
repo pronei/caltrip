@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec and decisions: a card for another system’s station</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-sheet" data-theme="light" style="width: 1280px; min-height: 1320px;">
+<div class="sp-sheet-head">
+<h1>Spec and decisions</h1>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">Lines marked <span class="sp-open" style="background: var(--ct-sand); color: var(--ct-sand-ink); padding: 0 5px; border-radius: 6px; font-weight: 700;">proposed</span> are the design’s and still the owner’s to confirm.</p>
+</div>
+<div class="sp-spec">
+
+<section>
+<h2>Decided by the owner, Dec 1, 2026</h2>
+<ul>
+<li><b>Where:</b> a card beside the station’s mark. The pane and the sheet stay as they are.</li>
+<li><b>What it says:</b> the station, its system, and the next departures. No route to Caltrain.</li>
+<li><b>How it is picked:</b> a tap on the mark, or the map settling on it when close in.</li>
+<li><b>Double tap:</b> the map goes to the closest station and picks it.</li>
+<li><b>Look:</b> A, the board: time order, the clock time and the minutes.</li>
+</ul>
+</section>
+
+<section>
+<h2>The card</h2>
+<ul>
+<li>The train card’s shell: 296px wide, <code>radius-card</code>, <code>surface</code>, <code>shadow-card</code> and a 1px <code>border</code> ring, padding <code>space-3</code> by 14px.</li>
+<li><b>Head:</b> a 24px tile in the system’s colour with its kind’s glyph (metro, light rail, boat, commuter train); the name at 15/20, 800; under it the system and how many lines, 13/18 <code>ink-2</code>; a close button drawn at 32px with a 44px target.</li>
+<li><b>Rows:</b> the next four departures within the hour, in time order; the next three on a phone. Destination 14/20, 800, wrapping when long. Under it a 16 by 5 swatch in the line’s own colour and the line’s name, 13/18 <code>ink-2</code>: the name always travels with the colour. Right: TimeDisplay <code>md</code>, and under it “in 4 min”. A hairline between rows.</li>
+<li><b>Source line:</b> 12/16 <code>ink-3</code>, the source at 600, always present when times are.</li>
+<li>Rows are not controls. Nothing in the card links out.</li>
+</ul>
+</section>
+
+<section>
+<h2>The picked mark</h2>
+<ul>
+<li>22px: a <code>surface</code> disc, a 4px ring and a 6px centre in the system’s colour, a 2px <code>surface</code> halo. Picked is told by shape, the filled centre, not by colour.</li>
+<li>Its name shows at 13/18, 800 with a <code>canvas</code> halo while it is picked, whatever the zoom.</li>
+<li>It does not pulse: Signal stays with the picked train and the station banners.</li>
+<li><span class="sp-open">proposed</span> One pick at a time: picking a station lets a picked train go, and the other way round.</li>
+<li><span class="sp-open">proposed</span> The pick lives in the address as <code>?stop=bart:macarthur-bart</code>, so it survives a reload and can be shared; it is never stored.</li>
+</ul>
+</section>
+
+<section>
+<h2>Where the card sits</h2>
+<ul>
+<li><b>From 900px:</b> right of the mark, 32px from its centre and centred on it, as the train card is. It flips left where it would reach the column of controls or the pane, and slides to stay between the header and the shortcuts.</li>
+<li><span class="sp-open">proposed</span> <b>Phone:</b> under the mark with a 22px gap, held 12px inside the screen’s edges; above the mark when the mark is in the lower half of the visible map. Never under the controls or the sheet.</li>
+<li><span class="sp-open">proposed</span> Picking a station with the sheet at half or full lowers the sheet to its peek.</li>
+<li>After a snap or a double tap the camera lands with the mark and its card inside the visible map. A plain tap does not move the map unless the card would not fit.</li>
+</ul>
+</section>
+
+<section>
+<h2>Picking</h2>
+<ul>
+<li><b>Tap:</b> a 44px target round the mark. A train over a station’s mark wins the tap, as now. A Caltrain station’s mark still goes to its Area.</li>
+<li><b>Snap:</b> at zoom 12.5 or closer, a move that ends with a station within 600 m of the centre picks the nearest. A Caltrain station inside its own 600 m wins and snaps to its Area as today.</li>
+<li><b>Double tap:</b> the closest drawn station of a system that is switched on; the camera goes to at least zoom 13. On a Caltrain station it does what a tap does. It replaces the plain double-tap zoom; pinch, the wheel and the zoom buttons are unchanged.</li>
+<li><b>By zoom:</b> a station can be picked from the zoom its mark is drawn: 9.5, 11 and 12 by rank (issue #203’s table, not yet merged).</li>
+<li><b>Closing:</b> the close button, Escape, a tap on the empty map, picking something else, or switching the station’s system off.</li>
+</ul>
+</section>
+
+<section>
+<h2>Keyboard and screen readers</h2>
+<ul>
+<li>Marks on the map stay pointer-only, as trains are. <span class="sp-open">proposed</span> The keyboard’s way in is a “Stations” list in each system’s card in the pane: real buttons in line order, <code>aria-pressed</code> on the picked one. This touches the system card of issue #204.</li>
+<li>Picking from the list moves focus to the card. Escape closes it and returns focus to the station’s button. Inside the card Tab reaches the close button only.</li>
+<li>The card is a group labelled “MacArthur, BART station”. Rows are a list; each time is a <code>time</code> element.</li>
+<li>On opening, one polite status: “MacArthur, BART station. Next: Yellow line to Antioch, 5:59 PM, in 2 minutes. Estimated from BART’s stop times.” Later updates to the times are not announced.</li>
+</ul>
+</section>
+
+<section>
+<h2>Motion</h2>
+<ul>
+<li>The card Arrives from the mark’s side: 8px and opacity over 220ms; it Departs in 165ms.</li>
+<li>The mark grows to its picked size with Roll, 180ms.</li>
+<li>Times and minutes never fade: a new value is there from the first frame and travels at most 8px.</li>
+<li>The camera Glides to a snapped or double-tapped station, its length from the distance (<code>brakeZoom</code>).</li>
+<li>Reduced motion: the card and the mark are simply there, and the camera goes at once.</li>
+</ul>
+</section>
+
+<section>
+<h2>Data and its words</h2>
+<ul>
+<li><b>BART:</b> “Estimated from BART’s stop times”, with the age. <b>VTA and Muni:</b> “Live from 511”, with the age.</li>
+<li><b>Ferries and regional rail:</b> live when their feed speaks; otherwise the published timetable, “From the timetable. No live times right now.”</li>
+<li><b>Silent feed, BART, VTA or Muni:</b> “No live times right now”. They have no timetable in Caltrip, so nothing is guessed.</li>
+<li><b>Live and empty:</b> “Nothing expected in the next hour”. A stale view shows no times and says “Live times are out of date”.</li>
+<li>Names are the feed’s, without a trailing “BART” or “Station”.</li>
+<li><span class="sp-open">proposed</span> This needs a new view in the live service: departures for any station in the network file. The feeds it reads are already polled, so it costs 511 no extra requests. Today the service serves these only at the eight places to change with Caltrain.</li>
+</ul>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

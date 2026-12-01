@@ -1,0 +1,101 @@
+/* Station card canvas: a card for another system's station on /map, on the Caltrip system's tokens. */
+@font-face { font-family: "Archivo"; src: url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Overpass Mono"; src: url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+.sp-root { font-family: var(--ct-font-sans); color: var(--ct-ink); -webkit-font-smoothing: antialiased; }
+.sp-root *, .sp-root *::before, .sp-root *::after { box-sizing: border-box; }
+.sp-sys-bart { --sys: var(--ct-system-bart); }
+.sp-sys-vta { --sys: var(--ct-system-vta); }
+.sp-sys-muni { --sys: var(--ct-system-muni); }
+.sp-sys-ferry { --sys: var(--ct-system-ferry); }
+.sp-sys-rail { --sys: var(--ct-system-rail); }
+
+/* ── The card: the train card's sibling (296px, radius-card, surface, the same ring and shadow) ── */
+.sp-card { position: relative; width: 296px; padding: var(--ct-space-3) 14px; border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border); color: var(--ct-ink); }
+.sp-head { display: flex; align-items: flex-start; gap: var(--ct-space-2); }
+.sp-tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 7px; background: var(--sys); color: var(--ct-surface); }
+.sp-tile svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sp-names { flex: 1; min-width: 0; }
+.sp-name { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; }
+.sp-sub { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.sp-eyebrow { margin: 0 0 2px; color: var(--ct-ink-3); }
+.sp-name-lg { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.sp-close { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin: -5px -7px 0 0; border: 0; border-radius: var(--ct-radius-pill); background: transparent; color: var(--ct-ink-2); cursor: pointer; }
+.sp-close::after { content: ""; position: absolute; inset: -6px; }
+.sp-close:hover { background: var(--ct-surface-2); color: var(--ct-ink); }
+.sp-close:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 1px; }
+.sp-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--ct-hairline); }
+.sp-swatch { display: inline-block; flex: none; width: 16px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.85); }
+.sp-src { margin: 10px 0 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.sp-src b { font-weight: 600; }
+.sp-empty { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--ct-hairline); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.sp-empty b { display: block; font-weight: 800; color: var(--ct-ink); }
+
+/* A · Board: time order, the clock time and the minutes */
+.sp-a-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--ct-space-3); align-items: center; padding: 7px 0; border-bottom: 1px solid var(--ct-hairline); }
+.sp-dest { font-size: 14px; line-height: 20px; font-weight: 800; }
+.sp-linewords { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.sp-in { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); text-align: right; }
+.sp-a-time { text-align: right; }
+
+/* B · By line: one block a line, both ways, the clock time only */
+.sp-b-group { padding: 8px 0 6px; border-bottom: 1px solid var(--ct-hairline); }
+.sp-b-h { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font-size: 13px; line-height: 18px; font-weight: 800; }
+.sp-b-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-3); min-height: 24px; font-size: 14px; line-height: 20px; }
+.sp-b-row span:first-child { min-width: 0; color: var(--ct-ink-2); }
+
+/* C · Countdown: the minutes lead, the clock time follows, and a tail ties the card to its mark */
+.sp-c-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--ct-hairline); }
+.sp-mins { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 22px; line-height: 22px; font-weight: 700; letter-spacing: -0.03em; }
+.sp-mins small { display: block; margin-top: 2px; font-family: var(--ct-font-sans); font-size: 11px; line-height: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ct-ink-3); }
+.sp-clock { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; color: var(--ct-ink-2); white-space: nowrap; }
+.sp-tail { position: absolute; width: 14px; height: 14px; background: var(--ct-surface); transform: rotate(45deg); }
+.sp-tail[data-side="left"] { left: -7px; top: calc(50% - 7px); border-left: 1px solid var(--ct-border); border-bottom: 1px solid var(--ct-border); }
+.sp-tail[data-side="top"] { top: -7px; border-left: 1px solid var(--ct-border); border-top: 1px solid var(--ct-border); }
+
+/* ── On the map: the picked station's mark, its name, and where the card sits ─────────────────── */
+.sp-screen { position: relative; overflow: hidden; background: var(--ct-canvas); }
+.sp-backdrop { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.sp-pin { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--ct-surface); box-shadow: inset 0 0 0 4px var(--sys), 0 0 0 2px var(--ct-surface), 0 1px 3px rgba(21, 23, 28, 0.35); transform: translate(-50%, -50%); }
+.sp-pin::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--sys); }
+.sp-pinname { position: absolute; margin: 0; font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink); white-space: nowrap; text-shadow: 0 0 2px var(--ct-canvas), 0 0 2px var(--ct-canvas), 0 0 3px var(--ct-canvas), 0 0 3px var(--ct-canvas); }
+.sp-anchor { position: absolute; }
+.sp-tag { position: absolute; margin: 0; padding: 5px 8px; border-radius: var(--ct-radius-badge); background: var(--ct-sand); color: var(--ct-sand-ink); white-space: nowrap; }
+
+/* ── Parts boards ─────────────────────────────────────────────────────────────────────────────── */
+.sp-sheet { display: flex; flex-direction: column; gap: var(--ct-space-5); padding: 40px; background: var(--ct-surface); }
+.sp-sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ct-space-6); }
+.sp-sheet h1 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.sp-cols { display: grid; gap: var(--ct-space-5); }
+.sp-colh { margin: 0; font-size: 16px; line-height: 22px; font-weight: 800; }
+.sp-colh span { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ct-ink-2); }
+.sp-cell { display: flex; flex-direction: column; gap: var(--ct-space-4); padding: var(--ct-space-6) 32px 32px; border-radius: var(--ct-radius-card); background: var(--ct-canvas); color: var(--ct-ink); }
+.sp-cell .ct-text-label { margin: 0; color: var(--ct-ink-3); }
+
+.sp-rowh { margin: 0; padding-top: var(--ct-space-6); color: var(--ct-ink-3); }
+
+/* ── Spec board ───────────────────────────────────────────────────────────────────────────────── */
+.sp-spec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ct-space-8) var(--ct-space-10); }
+.sp-spec section { min-width: 0; }
+.sp-spec h2 { margin: 0 0 var(--ct-space-2); padding-bottom: var(--ct-space-2); border-bottom: 1px solid var(--ct-border); font-size: 16px; line-height: 22px; font-weight: 800; }
+.sp-spec ul { margin: 0; padding: 0 0 0 18px; }
+.sp-spec li { margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.sp-spec li b { font-weight: 700; color: var(--ct-ink); }
+.sp-spec code { padding: 1px 5px; border-radius: var(--ct-radius-badge); background: var(--ct-surface-2); font-family: var(--ct-font-mono); font-size: 12px; color: var(--ct-ink); }
+.sp-spec .sp-open { color: var(--ct-sand-ink); background: var(--ct-sand); padding: 0 5px; border-radius: var(--ct-radius-badge); font-weight: 700; }
+
+/* ── Picking: small schematic maps ────────────────────────────────────────────────────────────── */
+.sp-mini { position: relative; height: 230px; overflow: hidden; border-radius: var(--ct-radius-control); background: var(--ct-canvas); box-shadow: inset 0 0 0 1px var(--ct-border); }
+.sp-mini-line { position: absolute; height: 3px; border-radius: 2px; background: var(--sys); transform-origin: left center; }
+.sp-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--sys); transform: translate(-50%, -50%); }
+.sp-tap { position: absolute; border-radius: 50%; box-shadow: 0 0 0 2px var(--ct-ink); transform: translate(-50%, -50%); }
+.sp-ghost { position: absolute; display: flex; flex-direction: column; gap: 6px; width: 96px; padding: 8px; border-radius: 10px; background: var(--ct-surface); box-shadow: 0 0 0 1px var(--ct-border), var(--ct-shadow-card); }
+.sp-ghost i { display: block; height: 4px; border-radius: 2px; background: var(--ct-border); }
+.sp-ghost i:first-child { width: 60%; background: var(--ct-ink); }
+.sp-cross { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); background: linear-gradient(var(--ct-ink-3), var(--ct-ink-3)) center / 100% 1px no-repeat, linear-gradient(var(--ct-ink-3), var(--ct-ink-3)) center / 1px 100% no-repeat; }
+.sp-step { margin: 0; font-size: 15px; line-height: 21px; font-weight: 700; }
+.sp-step span { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ct-ink-2); }
+.sp-ladder { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px var(--ct-space-3); align-items: center; font-size: 13px; line-height: 18px; }
+.sp-track { position: relative; height: 14px; border-radius: 7px; background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.sp-track b { position: absolute; top: 0; right: 0; bottom: 0; border-radius: 7px; background: var(--sys); }
+.sp-axis { display: flex; justify-content: space-between; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
