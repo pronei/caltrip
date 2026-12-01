@@ -4,10 +4,14 @@ name: deploy
 # owner sets them up) the job still builds and lists what it would upload, then skips the deploy.
 # PMTILES_URL is a Pages environment variable (preview and production), read from the Pages project at build time.
 # Setup: README.md › Deploy.
+# paths-ignore: docs/ and the root's Markdown are not in the site, so a push or PR that changes only those deploys
+# nothing: no preview, no production deploy, and so no Lighthouse run. The same filter as ci.yml.
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
 
 permissions:

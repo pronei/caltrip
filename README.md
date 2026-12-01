@@ -26,7 +26,7 @@ Local settings live in `apps/web/.env` (see `.env.example`). On boxes.dev the pr
 
 ## Deploy
 
-Cloudflare Pages hosts the static build of `apps/web`. `.github/workflows/deploy.yml` builds it with Node 26 and corepack, then uploads `apps/web/dist` with wrangler. Every pull request gets a preview URL in a comment, and every push to `main` deploys production. The build takes no secrets of its own, and nothing is configured in the repo beyond the project name (`caltrip`, `PAGES_PROJECT` in the workflow).
+Cloudflare Pages hosts the static build of `apps/web`. `.github/workflows/deploy.yml` builds it with Node 26 and corepack, then uploads `apps/web/dist` with wrangler. Every pull request gets a preview URL in a comment, and every push to `main` deploys production, except those that change only `docs/` and the root's Markdown: they skip this workflow and `ci.yml` alike (`paths-ignore`), since none of it is in the site. The build takes no secrets of its own, and nothing is configured in the repo beyond the project name (`caltrip`, `PAGES_PROJECT` in the workflow).
 
 What the owner sets up by hand, once:
 
