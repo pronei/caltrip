@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live map, desktop, a BART station picked</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root sp-screen sp-sys-bart" data-theme="{{theme}}" style="width: 1440px; height: 900px;">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{true}}"><img class="sp-backdrop" src="/_blob/d4a9f001d952d379470855a1902120d1" alt="The live map moved to the Berkeley and Oakland hills, with BART’s lines and stations, the map’s controls and the pane on the right"></sc-if>
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><img class="sp-backdrop" src="/_blob/eeb607b1d625b7ed1406ec5f3ccd657d" alt="The live map moved to the Berkeley and Oakland hills, with BART’s lines and stations, the map’s controls and the pane on the right"></sc-if>
+<p class="sp-pinname" style="left: 0px; top: 593px; width: 96px; text-align: right;">MacArthur</p>
+<span class="sp-pin" style="left: 116px; top: 602px;" aria-hidden="true"></span>
+<div class="sp-anchor" style="left: 148px; top: 602px; transform: translateY(-50%);">
+<dc-import name="StationCard" theme="{{theme}}" variant="{{variant}}" station="macarthur" tail="left" hint-size="296px,300px"></dc-import>
+<p class="sp-tag ct-text-badge" style="left: 0px; top: calc(100% + 10px);">Illustrative: these departure times</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["a","b","c"],"default":"a"},"$preview":{"width":1440,"height":900}}'>
+// Backdrop: the Map pane canvas's board "moved away: no Caltrain station near" (zoom 12.3, pane open), as exported
+// 2026-11-29. MacArthur's mark is at 116, 602 on it. The card sits right of the mark, 32px off its centre and centred
+// on it, as the train card does; a real pick would also bring the station toward the middle of the visible map.
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    return { theme: dark ? 'dark' : 'light', isLight: !dark, isDark: dark, variant: this.props.variant || 'a' };
+  }
+}
+</script>
+</body>
+</html>

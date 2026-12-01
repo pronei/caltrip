@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A card for another system's station</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="station.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="sp-root" data-theme="{{theme}}" style="display: inline-block;">
+<div class="{{cls}}" role="group" aria-label="{{s.label}}">
+<sc-if value="{{tailLeft}}" hint-placeholder-val="{{false}}"><span class="sp-tail" data-side="left" aria-hidden="true"></span></sc-if>
+<sc-if value="{{tailTop}}" hint-placeholder-val="{{false}}"><span class="sp-tail" data-side="top" style="left: {{tailAt}};" aria-hidden="true"></span></sc-if>
+<div class="sp-head">
+<sc-if value="{{showTile}}" hint-placeholder-val="{{true}}">
+<span class="sp-tile" aria-hidden="true">
+<sc-if value="{{s.isMetro}}" hint-placeholder-val="{{true}}"><svg viewBox="0 0 24 24"><path d="M4.5 17V9.6A4.6 4.6 0 0 1 9.1 5h5.8a4.6 4.6 0 0 1 4.6 4.6V17a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"></path><path d="M7.5 9h9v3.6h-9z"></path><path d="M8.2 15.3h.01M15.8 15.3h.01M7.6 18.2l-2 3.3M16.4 18.2l2 3.3"></path></svg></sc-if>
+<sc-if value="{{s.isLightRail}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24"><path d="M6.5 2.5h11M12 2.5V5M9.6 9 12 5l2.4 4"></path><rect x="6" y="9" width="12" height="10" rx="2.6"></rect><path d="M8.5 11.4h7v2.8h-7z"></path><path d="M9 16.7h.01M15 16.7h.01M8.6 19.1l-1.6 2.4M15.4 19.1l1.6 2.4"></path></svg></sc-if>
+<sc-if value="{{s.isBoat}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24"><path d="M2 12.5h20l-3 5.5H5z"></path><path d="M5.8 12.5V8.6a1 1 0 0 1 1-1h8.3a1 1 0 0 1 .9.5l2.3 4.4"></path><path d="M9.3 7.6V4.8h3.6v2.8M9 10.1h.01M12.2 10.1h.01M15.2 10.1h.01"></path><path d="M2.5 21c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2"></path></svg></sc-if>
+</span>
+</sc-if>
+<div class="sp-names">
+<sc-if value="{{isC}}" hint-placeholder-val="{{false}}"><p class="sp-eyebrow ct-text-label">{{s.eyebrow}}</p><p class="sp-name-lg">{{s.name}}</p></sc-if>
+<sc-if value="{{notC}}" hint-placeholder-val="{{true}}"><p class="sp-name">{{s.name}}</p><p class="sp-sub">{{sub}}</p></sc-if>
+</div>
+<button type="button" class="sp-close" aria-label="{{s.closeLabel}}"><x-import component-from-global-scope="Caltrain.Icon" name="close" size="{{n20}}"></x-import></button>
+</div>
+
+<sc-if value="{{showA}}" hint-placeholder-val="{{true}}">
+<ul class="sp-list">
+<sc-for list="{{rowsA}}" as="r" hint-placeholder-count="4">
+<li class="sp-a-row">
+<span class="sp-dest">{{r.dest}}</span>
+<span class="sp-a-time"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{ r.time }}"></x-import></span>
+<span class="sp-linewords"><span class="sp-swatch" style="background: {{r.color}};" aria-hidden="true"></span>{{r.line}}</span>
+<span class="sp-in">{{r.inWords}}</span>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+
+<sc-if value="{{showB}}" hint-placeholder-val="{{false}}">
+<div class="sp-list">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div class="sp-b-group" role="group" aria-label="{{g.line}}">
+<p class="sp-b-h"><span class="sp-swatch" style="background: {{g.color}};" aria-hidden="true"></span>{{g.line}}</p>
+<div class="sp-b-row"><span>{{g.d1}}</span><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{ g.t1 }}"></x-import></div>
+<div class="sp-b-row"><span>{{g.d2}}</span><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{ g.t2 }}"></x-import></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{showC}}" hint-placeholder-val="{{false}}">
+<ul class="sp-list">
+<sc-for list="{{rowsC}}" as="r" hint-placeholder-count="3">
+<li class="sp-c-row">
+<span class="sp-mins">{{r.mins}}<small>min</small></span>
+<span><span class="sp-dest" style="display: block;">{{r.dest}}</span><span class="sp-linewords"><span class="sp-swatch" style="background: {{r.color}};" aria-hidden="true"></span>{{r.line}}</span></span>
+<span class="sp-clock">{{r.clock}}</span>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+
+<sc-if value="{{isSilent}}" hint-placeholder-val="{{false}}">
+<p class="sp-empty"><b>No live times right now</b>{{s.silentWords}}</p>
+</sc-if>
+<sc-if value="{{isQuiet}}" hint-placeholder-val="{{false}}">
+<p class="sp-empty"><b>Nothing expected in the next hour</b>{{s.quietWords}}</p>
+</sc-if>
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}">
+<p class="sp-src"><b>{{s.srcLead}}</b>{{s.srcRest}}</p>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["a","b","c"],"default":"a"},"station":{"editor":"enum","options":["macarthur","rockridge","convention","embarcadero","ferry"],"default":"macarthur"},"state":{"editor":"enum","options":["live","silent","quiet"],"default":"live"},"tail":{"editor":"enum","options":["","left","top"],"default":""},"tailAt":{"editor":"text","default":""},"rows":{"editor":"int","default":4,"min":1,"max":4},"$preview":{"width":296,"height":340}}'>
+// From the data (511 regional GTFS, built 2026-11-25): each station, the lines that stop there, their names, colours
+// and where they end. Every departure time and its age is illustrative, as if it were 5:57 PM: BART, VTA and Muni have
+// no timetable in Caltrip, so a real card can only fill these from the live feeds. The feed's "MacArthur BART" and
+// "Convention Center Station" are shown without the trailing system word. The ferries are the exception: the San
+// Francisco Ferry Terminal's four 6:00 PM sailings are the published weekday timetable's (network-timetables.json).
+const YELLOW = ['Yellow line', '#ffff33'], ORANGE = ['Orange line', '#ff9933'], RED = ['Red line', '#ff0000'];
+const VBLUE = ['Blue Line', '#007acc'], VGREEN = ['Green Line', '#379400'];
+const MN = ['N line', '#005b95'], ML = ['L line', '#942d83'], MK = ['K line', '#437c93'], MM = ['M line', '#008547'];
+const FL = ['Larkspur - San Francisco Ferry', '#cc3333'], FO = ['Oakland & Alameda', '#4fab47'], FR = ['Richmond', '#004576'], FV = ['Vallejo', '#008c99'];
+const D = (line, dest, time, mins) => ({ line: line[0], color: line[1], dest, time, mins });
+const S = {
+  macarthur: { system: 'bart', sysName: 'BART', name: 'MacArthur', lines: 3,
+    src: ['Estimated', ' from BART’s stop times, 20 seconds ago'],
+    deps: [D(YELLOW, 'Antioch', '17:59', 2), D(RED, 'Richmond', '18:01', 4), D(ORANGE, 'Berryessa / North San Jose', '18:03', 6), D(YELLOW, 'Millbrae', '18:04', 7), D(ORANGE, 'Richmond', '18:08', 11), D(RED, 'Millbrae', '18:10', 13)] },
+  rockridge: { system: 'bart', sysName: 'BART', name: 'Rockridge', lines: 1,
+    src: ['Estimated', ' from BART’s stop times, 20 seconds ago'],
+    deps: [D(YELLOW, 'Millbrae', '17:59', 2), D(YELLOW, 'Antioch', '18:02', 5), D(YELLOW, 'Millbrae', '18:14', 17), D(YELLOW, 'Antioch', '18:17', 20)] },
+  convention: { system: 'vta', sysName: 'VTA light rail', name: 'Convention Center', lines: 2,
+    src: ['Live from 511', ', updated 15 seconds ago'],
+    deps: [D(VGREEN, 'Old Ironsides', '18:00', 3), D(VBLUE, 'Santa Teresa', '18:02', 5), D(VBLUE, 'Baypointe', '18:06', 9), D(VGREEN, 'Winchester', '18:09', 12)] },
+  embarcadero: { system: 'muni', sysName: 'Muni Metro', name: 'Embarcadero', lines: 5,
+    src: ['Live from 511', ', updated 10 seconds ago'],
+    deps: [D(MN, 'King St & 4th St', '17:58', 1), D(ML, '47th Ave & Cutler Ave', '17:59', 2), D(MK, 'Balboa Park', '18:01', 4), D(MM, 'San Jose Ave & Niagra Ave', '18:02', 5)] },
+  ferry: { system: 'ferry', sysName: 'Ferries', name: 'San Francisco Ferry Terminal', lines: 10, linesWord: 'routes',
+    src: ['From the timetable', '. No live times right now.'],
+    deps: [D(FL, 'Larkspur', '18:00', 3), D(FO, 'Oakland', '18:00', 3), D(FR, 'Richmond', '18:00', 3), D(FV, 'Vallejo', '18:00', 3)] }
+};
+const clock = (t) => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+class Component extends DCLogic {
+  renderVals() {
+    const v = ['a', 'b', 'c'].includes(this.props.variant) ? this.props.variant : 'a';
+    const base = S[this.props.station] || S.macarthur;
+    const state = this.props.state || 'live';
+    const live = state === 'live';
+    const tail = v === 'c' ? (this.props.tail || '') : '';
+    const byLine = [];
+    base.deps.forEach((d) => { let g = byLine.find((x) => x.line === d.line); if (!g) { g = { line: d.line, color: d.color, rows: [] }; byLine.push(g); } if (g.rows.length < 2) g.rows.push(d); });
+    const s = {
+      system: base.system, name: base.name, isMetro: base.system === 'bart', isLightRail: base.system === 'vta' || base.system === 'muni', isBoat: base.system === 'ferry',
+      eyebrow: base.sysName + ' station', label: base.name + ', ' + base.sysName + ' station', closeLabel: 'Close ' + base.name,
+      srcLead: base.src[0], srcRest: base.src[1],
+      silentWords: base.sysName + ' has no timetable in Caltrip, so nothing is guessed.',
+      quietWords: 'No train is expected at ' + base.name + ' in the feed.'
+    };
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light', s, n20: 20,
+      cls: 'sp-card sp-sys-' + base.system,
+      isC: v === 'c', notC: v !== 'c', showTile: v !== 'c',
+      sub: v === 'b' ? base.sysName : base.sysName + ' · ' + (base.lines === 1 ? '1 line' : base.lines + ' ' + (base.linesWord || 'lines')),
+      showA: live && v === 'a', showB: live && v === 'b', showC: live && v === 'c',
+      hasRows: live, isSilent: state === 'silent', isQuiet: state === 'quiet',
+      rowsA: base.deps.slice(0, Math.min(4, Math.max(1, Number(this.props.rows) || 4))).map((d) => Object.assign({ inWords: 'in ' + d.mins + ' min' }, d)),
+      groups: byLine.map((g) => { const b = g.rows[1] || g.rows[0]; return { line: g.line, color: g.color, d1: g.rows[0].dest, t1: g.rows[0].time, d2: b.dest, t2: b.time }; }),
+      rowsC: base.deps.slice(0, 3).map((d) => Object.assign({ clock: clock(d.time) }, d)),
+      tailLeft: tail === 'left', tailTop: tail === 'top', tailAt: this.props.tailAt || '24px'
+    };
+  }
+}
+</script>
+</body>
+</html>
