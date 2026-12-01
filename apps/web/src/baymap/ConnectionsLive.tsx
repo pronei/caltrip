@@ -6,6 +6,7 @@ import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { Skeleton, TimeDisplay } from "@caltrip/ui";
 import type { ReactElement } from "react";
 import { cx } from "../map/format";
+import { swatchColor } from "./network";
 import { feedOwner } from "./words";
 import s from "./BayMap.module.css";
 
@@ -77,7 +78,7 @@ export function ConnectionsLive(p: { view: ConnectionsView | null; status: LiveS
                     return (
                       <li key={`${d.line}-${d.at}-${d.destination ?? ""}`} className={s.connRow} data-conn-row="">
                         <span className={s.connLine}>
-                          <span className={s.connSwatch} style={{ background: d.color }} aria-hidden="true" />
+                          <span className={s.connSwatch} style={{ background: swatchColor(sys.system, d.color) }} aria-hidden="true" />
                           <span className={s.connLineName}>{d.lineName}</span>
                         </span>
                         <span className={s.connDest}>

@@ -10,9 +10,12 @@ export interface PageLine {
   id: string;
   system: SystemId;
   name: string;
+  /** `"#rrggbb"`, or `""` where the agency publishes none: drawn in its system's token. */
   color: string;
   shape: LngLat[];
   side: -1 | 0 | 1;
+  /** Which hand its place goes on with its system alone: 1, or -1 to keep off a line it shares track with (`facings`). */
+  facing: 1 | -1;
   /** The network file's length of `shape` (the live service's `alongM` is measured on the same shape). */
   lengthM: number;
 }
@@ -61,9 +64,68 @@ export function sideOf(line: LngLat[], ref: LngLat[]): -1 | 0 | 1 {
   return votes > 0 ? 1 : votes < 0 ? -1 : 0;
 }
 
+/** Lines this close are on the same track: two agencies' shapes of one track can lie a few tens of metres apart. */
+const SAME_TRACK_METRES = 60;
+/** ...and running within about 25° of each other, either way round: lines that cross (the T under the J) are not. */
+const PARALLEL_COS = 0.9;
+
+/**
+ * Metres of `line` on the same track as `other`, by whether `other` runs the same way there or the other way round.
+ * Points every 25 m along `line` vote, each for the 25 m around it.
+ */
+export function sharedTrack(line: LngLat[], other: LngLat[]): { same: number; opposite: number } {
+  let same = 0, opposite = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], [dx, dy] = local(a, line[i]);
+    if (!dx && !dy) continue;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / SAMPLE_METRES)), piece = Math.hypot(dx, dy) / steps;
+    for (let k = 0; k < steps; k++) {
+      const p: LngLat = [a[0] + ((line[i][0] - a[0]) * (k + 0.5)) / steps, a[1] + ((line[i][1] - a[1]) * (k + 0.5)) / steps];
+      let best = Infinity, cos = 0;
+      for (let j = 1; j < other.length; j++) {
+        const [bx, by] = local(other[j - 1], other[j]), [px, py] = local(other[j - 1], p);
+        const len2 = bx * bx + by * by;
+        const t = len2 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
+        const d = Math.hypot(px - bx * t, py - by * t);
+        if (d < best) (best = d), (cos = len2 ? (dx * bx + dy * by) / Math.sqrt(len2 * (dx * dx + dy * dy)) : 0);
+      }
+      if (best > SAME_TRACK_METRES || Math.abs(cos) < PARALLEL_COS) continue;
+      if (cos > 0) same += piece;
+      else opposite += piece;
+    }
+  }
+  return { same, opposite };
+}
+
+/**
+ * Each line's `facing`. With one system on, its lines sit side by side (lineFeatures: by id, offset × 5 px to the
+ * right of each line's own direction), so two that share track the opposite way round mirror onto one place: ACE runs
+ * Stockton to San José and the Capitol Corridor San José north, and between San José and Fremont one was drawn over the
+ * other. System by system, in id order, each line faces 1 unless that puts it on top of a line already placed and
+ * facing -1 puts it on top of less. Lines that never land on another keep facing 1, so their places don't move.
+ */
+export function facings(lines: { id: string; system: SystemId; shape: LngLat[] }[]): Map<string, 1 | -1> {
+  const out = new Map<string, 1 | -1>();
+  for (const system of new Set(lines.map((l) => l.system))) {
+    const mine = lines.filter((l) => l.system === system).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const placed: { place: number; shape: LngLat[] }[] = [];
+    mine.forEach((l, i) => {
+      const slot = i - (mine.length - 1) / 2;
+      const shared = placed.map((p) => ({ place: p.place, ...sharedTrack(l.shape, p.shape) }));
+      // Metres on top of a placed line: the same place where they run the same way, the mirrored one where they don't.
+      const onTop = (f: 1 | -1) => shared.reduce((m, s) => m + (slot * f === s.place ? s.same : 0) + (slot * f === -s.place ? s.opposite : 0), 0);
+      const facing = onTop(-1) < onTop(1) ? -1 : 1;
+      out.set(l.id, facing);
+      placed.push({ place: slot * facing, shape: l.shape });
+    });
+  }
+  return out;
+}
+
 /** The page's network from the weekly file: no route or stop ids, no stop lists. */
 export function pageNetworkFrom(n: Network): PageNetwork {
   const caltrain = n.systems.find((s) => s.id === "caltrain")?.lines[0]?.shape as LngLat[] | undefined;
+  const facing = facings(n.systems.flatMap((s) => s.lines.map((l) => ({ id: l.id, system: s.id, shape: l.shape as LngLat[] }))));
   const lines: PageLine[] = [];
   const stations: PageStation[] = [];
   for (const s of n.systems) {
@@ -72,7 +134,7 @@ export function pageNetworkFrom(n: Network): PageNetwork {
       // `side` is where to nudge the line in its own direction: away from Caltrain, so the opposite of the side
       // Caltrain lies on, seen from this line.
       const side = s.id === "caltrain" || !caltrain ? 0 : ((-sideOf(caltrain, shape) || 0) as -1 | 0 | 1);
-      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, lengthM: l.lengthM });
+      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, facing: facing.get(l.id) ?? 1, lengthM: l.lengthM });
     }
     for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat] });
   }

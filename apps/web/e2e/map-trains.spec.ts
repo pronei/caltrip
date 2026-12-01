@@ -68,25 +68,26 @@ async function switchOff(page: Page, phone: boolean, names: string[]) {
 }
 
 /**
- * Each BART mark on screen against its line as BART alone draws it (offset × 5 px to the right of the line's
- * direction, lines sorted by id as lineFeatures sorts them): `off`, its distance (px) to that drawn offset line;
- * `signed`, how far right of the centreline it sits by the nearest stretch; and its drawn colour.
+ * Each mark of `system` on screen against its line as that system alone draws it (offset × 5 px to the right of the
+ * line's direction, lines sorted by id as lineFeatures sorts them, on the hand the line's `facing` gives): `off`, its
+ * distance (px) to that drawn offset line; `signed`, how far right of the centreline it sits by the nearest stretch;
+ * and its drawn colour.
  */
-async function bartOffsets(page: Page) {
-  return page.evaluate(async () => {
+async function soloOffsets(page: Page, system: string) {
+  return page.evaluate(async (system) => {
     const w = window as unknown as W & { __caltripMap: { queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
-    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; shape: [number, number][] }[] };
-    const bart = net.lines.filter((l) => l.system === "bart").sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; facing: 1 | -1; shape: [number, number][] }[] };
+    const lines = net.lines.filter((l) => l.system === system).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const colors = new Map(w.__caltripMap.queryRenderedFeatures({ layers: ["vehicle-dots"] }).map((f) => [String(f.properties.id), f.properties.color as string | undefined]));
     const out: { id: string; off: number; signed: number; want: number; color?: string; lineColor: string }[] = [];
     for (const d of w.__caltripTrains()) {
-      if (d.system !== "bart") continue;
-      const i = bart.findIndex((l) => l.id === (d as unknown as { line: string }).line);
+      if (d.system !== system) continue;
+      const i = lines.findIndex((l) => l.id === (d as unknown as { line: string }).line);
       if (i < 0) continue;
-      const want = (i - (bart.length - 1) / 2) * 5;
+      const want = (i - (lines.length - 1) / 2) * 5 * lines[i].facing;
       const p = w.__caltripMap.project(d.at);
       let near = Infinity, signed = 0, off = Infinity;
-      const pts = bart[i].shape.map((c) => w.__caltripMap.project(c));
+      const pts = lines[i].shape.map((c) => w.__caltripMap.project(c));
       for (let k = 1; k < pts.length; k++) {
         const a = pts[k - 1], b = pts[k], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
         if (!len) continue;
@@ -102,10 +103,10 @@ async function bartOffsets(page: Page) {
         const o = seg(want);
         off = Math.min(off, Math.hypot(p.x - o.qx, p.y - o.qy));
       }
-      out.push({ id: d.id, off, signed, want, color: colors.get(d.id), lineColor: bart[i].color });
+      out.push({ id: d.id, off, signed, want, color: colors.get(d.id), lineColor: lines[i].color });
     }
     return out;
-  });
+  }, system);
 }
 
 for (const vp of VIEWPORTS) {
@@ -156,7 +157,7 @@ for (const vp of VIEWPORTS) {
       await marks(page, 50);
       await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
       await run(page, 1500);
-      const offs = await bartOffsets(page);
+      const offs = await soloOffsets(page, "bart");
       expect(offs.length).toBeGreaterThan(10);
       for (const o of offs) expect(o.off, `${o.id}: ${o.off.toFixed(1)} px from its line drawn at ${o.want} px`).toBeLessThan(1.5);
       const coloured = offs.filter((o) => o.color !== undefined);
@@ -165,7 +166,19 @@ for (const vp of VIEWPORTS) {
       // Several on again: back on the shared centreline, in BART's colour.
       await switchOff(page, vp.name === "phone", ["VTA"]);
       await run(page, 1500);
-      for (const o of await bartOffsets(page)) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
+      for (const o of await soloOffsets(page, "bart")) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
+    });
+
+    test("with only Regional rail on, its train lies on its own line, in Regional rail's colour", async ({ page }) => {
+      // The fixture's one is a Capitol Corridor train. That line publishes no colour (so it takes the system's), and
+      // its shape runs the other way round from ACE's where they share track (so its place is on the other hand).
+      await open(page, "/map/");
+      await marks(page, 50);
+      await switchOff(page, vp.name === "phone", ["Caltrain", "BART", "VTA", "Muni", vp.name === "phone" ? "Rail" : "Regional rail"]);
+      await run(page, 1500);
+      const offs = await soloOffsets(page, "rail");
+      expect(offs.map((o) => [o.id, o.lineColor])).toEqual([["rail:AM:545", ""]]);
+      for (const o of offs) expect(o.off, `${o.id}: ${o.off.toFixed(1)} px from its line drawn at ${o.want} px`).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
     });
 
     test("under reduced motion the dots are on their lines at once, with no frames between", async ({ page }) => {
@@ -173,7 +186,7 @@ for (const vp of VIEWPORTS) {
       await marks(page, 50);
       await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
       await run(page, 16);
-      for (const o of await bartOffsets(page)) expect(o.off, o.id).toBeLessThan(1.5);
+      for (const o of await soloOffsets(page, "bart")) expect(o.off, o.id).toBeLessThan(1.5);
     });
 
     test.describe("with motion", () => {
@@ -185,14 +198,14 @@ for (const vp of VIEWPORTS) {
         await switchOff(page, vp.name === "phone", ["Caltrain", "VTA", "Muni"]);
         await run(page, 1500);
         // A dot on a straight stretch of one of the outer lines, so its distance from the centreline is its line's.
-        const pick = (await bartOffsets(page)).filter((o) => Math.abs(o.want) >= 5 && Math.abs(o.signed - o.want) < 0.3).sort((a, b) => Math.abs(b.want) - Math.abs(a.want))[0];
+        const pick = (await soloOffsets(page, "bart")).filter((o) => Math.abs(o.want) >= 5 && Math.abs(o.signed - o.want) < 0.3).sort((a, b) => Math.abs(b.want) - Math.abs(a.want))[0];
         expect(pick, "a BART dot on a straight stretch").toBeTruthy();
         // Frame by frame from the switch: the clock held, so nothing moves but what the frames move.
         const sample = async () => {
           const out: number[] = [];
           for (let f = 0; f < 30; f++) {
             await run(page, 16);
-            const o = (await bartOffsets(page)).find((x) => x.id === pick.id)!;
+            const o = (await soloOffsets(page, "bart")).find((x) => x.id === pick.id)!;
             out.push(o.signed / o.want);
           }
           return out;

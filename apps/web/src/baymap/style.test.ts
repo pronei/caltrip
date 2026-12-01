@@ -1,4 +1,4 @@
-import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import { Color, createExpression, latest, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import tokens from "@caltrip/ui/tokens.json";
 import { describe, expect, it } from "vitest";
 import { BAND } from "./camera";
@@ -49,6 +49,17 @@ describe("the new map's style", () => {
       const lines = JSON.stringify(layer(LAYER.systemLines));
       expect(lines).toContain('["get","color"]');
       expect(JSON.stringify(style.layers.find((l) => l.id === LAYER.systemLines + "-ferry") ?? layer(LAYER.systemLines))).toContain("line-dasharray");
+    });
+    it(`draws a solo line with no colour of its own in its system's, and several systems each in theirs (${theme})`, () => {
+      const e = createExpression(layer(LAYER.systemLines).paint?.["line-color"], latest.paint_line["line-color"] as never);
+      if (e.result !== "success") throw new Error(JSON.stringify(e.value));
+      // The evaluator hands back a literal or a `get` as written: read either as a colour (an empty one is none).
+      const colour = (v: unknown) => String(v instanceof Color ? v : Color.parse(String(v)));
+      const drawn = (properties: Record<string, unknown>) => colour(e.value.evaluate({ zoom: 10 }, { type: 2, properties } as never));
+      const rail = colour(palette(theme).rail);
+      expect(drawn({ system: "rail", solo: true, color: "#77297d" })).toBe(colour("#77297d"));
+      expect(drawn({ system: "rail", solo: true, color: "" })).toBe(rail);
+      expect(drawn({ system: "rail", solo: false, color: "" })).toBe(rail);
     });
     it(`names stations only where they are \`named\`, with a sort key from rank (${theme})`, () => {
       expect(JSON.stringify(layer(LAYER.stationNames).filter)).toContain("named");
