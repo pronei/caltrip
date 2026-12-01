@@ -1,10 +1,15 @@
 name: ci
 # workflow_dispatch: gtfs-refresh.yml starts this on data/gtfs-refresh after it pushes. Its PR is opened with
 # GITHUB_TOKEN, which triggers no pull_request runs, and a dispatched run's checks land on the same head commit.
+# paths-ignore: a push or PR that changes only docs/ and the root's Markdown (README.md, CLAUDE.md, AGENTS.md) builds
+# and tests nothing, so it runs none of this. One file anywhere else and it all runs. `*` stops at `/`, so the kit's
+# component READMEs, which the design system build reads, still count. deploy.yml skips the same changes.
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
 jobs:
   build:
