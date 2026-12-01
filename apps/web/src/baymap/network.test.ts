@@ -1,10 +1,10 @@
-import type { Network } from "@caltrip/data/network";
+import { SYSTEMS, type Network } from "@caltrip/data/network";
 import { describe, expect, it } from "vitest";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import { createCorridor } from "../map/corridor";
 import { mapStations } from "../map/server";
 import type { TimetableFeed } from "../map/timetable";
-import { caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, timetableVehicles } from "./network";
+import { caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, swatchColor, timetableVehicles } from "./network";
 import { pageNetwork, pageNetworkFrom, previewLines, sideOf, type PageNetwork } from "./server";
 import { defaults, type SystemsOn } from "./systems";
 import type { LngLat, MapVehicle } from "../map/model";
@@ -13,10 +13,10 @@ const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: fals
 const N: PageNetwork = {
   about: { feed: "RG", version: "test", built: "2026-11-25", weekday: "20261125", saturday: "20261128" },
   lines: [
-    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, lengthM: 37_000 },
-    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, lengthM: 37_000 },
-    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, lengthM: 37_000 },
-    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, lengthM: 14_000 },
+    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, facing: 1, lengthM: 37_000 },
+    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, facing: 1, lengthM: 37_000 },
+    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, facing: 1, lengthM: 37_000 },
+    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, facing: 1, lengthM: 14_000 },
   ],
   stations: [
     { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6] },
@@ -28,6 +28,30 @@ const N: PageNetwork = {
 };
 /** A line `m` metres east of every point of `line`. */
 const east = (line: LngLat[], m: number): LngLat[] => line.map(([x, y]) => [x + m / (111_195 * Math.cos((y * Math.PI) / 180)), y]);
+
+/**
+ * Metres of line `a` drawn on top of line `b` with only their system on: stretches of `a` within 60 m of `b` where
+ * the two solo offsets (each to the right of its own line's direction) land on the same side at the same distance.
+ * Worked out here from the shapes, apart from server.ts, so it checks the offsets rather than repeating them.
+ */
+function onTop(a: { shape: LngLat[]; offset: number }, b: { shape: LngLat[]; offset: number }): number {
+  const m = ([x, y]: LngLat): [number, number] => [x * 111_195 * Math.cos((37.7 * Math.PI) / 180), y * 111_195];
+  const pa = a.shape.map(m), pb = b.shape.map(m);
+  let metres = 0;
+  for (let k = 1; k < pa.length; k++) {
+    const [ax, ay] = pa[k - 1], dx = pa[k][0] - ax, dy = pa[k][1] - ay, mid: [number, number] = [ax + dx / 2, ay + dy / 2];
+    let best = Infinity, dir: [number, number] = [0, 0];
+    for (let j = 1; j < pb.length; j++) {
+      const [bx, by] = pb[j - 1], ex = pb[j][0] - bx, ey = pb[j][1] - by, l2 = ex * ex + ey * ey || 1;
+      const t = Math.max(0, Math.min(1, ((mid[0] - bx) * ex + (mid[1] - by) * ey) / l2));
+      const d = Math.hypot(mid[0] - bx - t * ex, mid[1] - by - t * ey);
+      if (d < best) (best = d), (dir = [ex, ey]);
+    }
+    const way = dx * dir[0] + dy * dir[1] >= 0 ? 1 : -1;
+    if (best <= 60 && a.offset === b.offset * way) metres += Math.hypot(dx, dy);
+  }
+  return metres;
+}
 
 describe("lineFeatures", () => {
   it("leaves out systems that are off", () => {
@@ -44,6 +68,44 @@ describe("lineFeatures", () => {
   });
   it("carries each line's side for the near band", () => {
     expect(lineFeatures(N, defaults(), null).features.find((f) => f.properties.id === "bart:red")!.properties.side).toBe(1);
+  });
+  it("one system on: a line whose agency publishes no colour keeps none, for the style to draw in its system's", () => {
+    const net: PageNetwork = { ...N, lines: N.lines.map((l) => (l.id === "bart:red" ? { ...l, color: "" } : l)) };
+    expect(lineFeatures(net, { ...allOff, bart: true }, "bart").features.map((f) => f.properties.color)).toEqual(["", "#ffe800"]);
+  });
+  it("one system on: two lines sharing track the opposite way round sit side by side, not one on top of the other", () => {
+    // ACE's shape runs Stockton to San José and the Capitol Corridor's San José north: on the track they share, one's
+    // right is the other's left, so the same pair of offsets would put both lines in one place.
+    const north: LngLat[] = [[-121.9, 37.33], [-121.95, 37.4], [-122.0, 37.5]];
+    const line = (id: string, shape: LngLat[]) => ({ id, name: id, color: "#77297d", routeIds: [], shape, lengthM: 20_000, stops: [] });
+    const raw: Network = {
+      about: N.about,
+      systems: [{ id: "rail", operators: ["CE", "AM"], lines: [line("rail:ace", east(north, 15).reverse()), line("rail:cc", north)], stations: [] }],
+      interchanges: {},
+    };
+    const net = pageNetworkFrom(raw);
+    const fs = lineFeatures(net, { ...allOff, rail: true }, "rail").features;
+    const drawn = (id: string) => ({ shape: net.lines.find((l) => l.id === id)!.shape, offset: fs.find((f) => f.properties.id === id)!.properties.offset });
+    expect(onTop(drawn("rail:ace"), drawn("rail:cc"))).toBe(0);
+    expect(onTop(drawn("rail:cc"), drawn("rail:ace"))).toBe(0);
+  });
+  it("lines that only cross keep their places: a crossing isn't shared track", () => {
+    // The T's Central Subway passes under the J's Market Street at an angle: near the crossing the two are close
+    // but not side by side, and neither should move to the other hand for it.
+    const line = (id: string, shape: LngLat[]) => ({ id, name: id, color: "#bf2b45", routeIds: [], shape, lengthM: 2_000, stops: [] });
+    const raw: Network = {
+      about: N.about,
+      systems: [{ id: "muni", operators: ["SF"], lines: [line("muni:j", [[-122.42, 37.78], [-122.4, 37.78]]), line("muni:t", [[-122.4, 37.79], [-122.42, 37.77]])], stations: [] }],
+      interchanges: {},
+    };
+    expect(pageNetworkFrom(raw).lines.map((l) => [l.id, l.facing])).toEqual([["muni:j", 1], ["muni:t", 1]]);
+  });
+});
+
+describe("a line's swatch in the sheet", () => {
+  it("is the agency's colour, or its system's token where the agency publishes none", () => {
+    expect(swatchColor("bart", "#ff0000")).toBe("#ff0000");
+    expect(swatchColor("rail", "")).toBe("var(--ct-system-rail)");
   });
 });
 
@@ -79,6 +141,18 @@ describe("the page network", () => {
     for (const s of ["caltrain", "bart", "vta", "muni"]) expect(net.lines.some((l) => l.system === s)).toBe(true);
     expect(net.stations.find((s) => s.id === "millbrae")?.system).toBe("caltrain");
     expect(net.interchanges.millbrae).toEqual(["bart"]);
+  });
+  it("Capitol Corridor publishes no route colour: its line has none, so it is drawn in Regional rail's", () => {
+    expect(net.lines.find((l) => l.id === "rail:cc")!.color).toBe("");
+    for (const l of net.lines) expect(l.color, l.id).toMatch(/^(#[0-9a-f]{6})?$/);
+  });
+  it("with any one system on, no line is drawn on top of another where they share track", () => {
+    for (const system of SYSTEMS.filter((id) => id !== "caltrain")) {
+      const fs = lineFeatures(net, { ...allOff, [system]: true }, system).features;
+      const drawn = fs.map((f) => ({ id: f.properties.id, offset: f.properties.offset, shape: net.lines.find((l) => l.id === f.properties.id)!.shape }));
+      // A few hundred metres where shapes turn into a terminus can't be helped by one offset per line.
+      for (const a of drawn) for (const b of drawn) if (a !== b) expect(onTop(a, b), `${a.id} on ${b.id}`).toBeLessThan(1000);
+    }
   });
   it("puts BART beside Caltrain at Millbrae on one side, and VTA's far lines on neither", () => {
     expect(Math.abs(net.lines.find((l) => l.id === "bart:red")!.side)).toBe(1);

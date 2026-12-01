@@ -192,7 +192,8 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       layout: { "symbol-placement": "line", "symbol-spacing": 280, "text-field": ["get", "label"], "text-font": FONT.strong, "text-size": 11, "text-max-angle": 28, "text-padding": 4 },
       paint: { "text-color": c.ink2, ...halo },
     },
-    // Other systems' lines: one colour per system, ferries dashed; solo, each line its own colour on a dark casing.
+    // Other systems' lines: one colour per system, ferries dashed; solo, each line its own colour on a dark casing (its
+    // system's where the agency publishes none: Capitol Corridor).
     {
       id: LAYER.systemCasing, type: "line", source: "lines", filter: notCaltrain,
       layout: { "line-cap": "round", "line-join": "round" },
@@ -202,7 +203,7 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       id: LAYER.systemLines, type: "line", source: "lines", filter: notCaltrain,
       layout: { "line-cap": "round", "line-join": "round" },
       paint: {
-        "line-color": ["case", solo, ["get", "color"], systemColor],
+        "line-color": ["case", ["all", solo, ["!=", ["get", "color"], ""]], ["get", "color"], systemColor],
         "line-width": ["case", solo, 4, 3],
         "line-offset": lineOffset,
         "line-dasharray": ["case", ["==", ["get", "system"], "ferry"], ["literal", [2, 2]], ["literal", [1, 0]]],
