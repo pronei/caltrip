@@ -93,3 +93,23 @@ test("a slow schedule file for a pair the rider has left doesn't replace the row
   expect(trains.length).toBeGreaterThan(0);
   expect(trains.every((n) => n % 2 === 0), `trains ${trains.join(", ")}`).toBe(true);
 });
+
+test("the foot counts the open row's 511 trip view: it never says live data isn't there under 511's word of where the train is (#145)", async ({ page, browser }) => {
+  const path = "/plan/?from=millbrae&to=san-jose-diridon";
+  const [first] = await rowsAt(browser, path);
+  // 511 matches none of Millbrae's departures, but the first train's own trip says it has left San Francisco.
+  const trip = {
+    ...header, train: first!.train, service: "local", direction: "sb", serviceDate: "2026-12-01", runsToday: true, status: "running", position: null, alerts: [],
+    stops: [
+      { stationId: "san-francisco", departs: "", scheduledAt: new Date(Date.parse(first!.scheduledAt) - 25 * 60_000).toISOString(), status: "departed", provenance: "live" },
+      { stationId: "millbrae", departs: "", scheduledAt: first!.scheduledAt, status: "upcoming", provenance: "live" },
+      { stationId: "san-jose-diridon", departs: "", scheduledAt: new Date(Date.parse(first!.scheduledAt) + 50 * 60_000).toISOString(), status: "upcoming", provenance: "live" },
+    ],
+  };
+  await open(page, path, { "station/millbrae": stationView("millbrae"), [`trip/${first!.train}`]: trip });
+  await expect(foot(page)).toHaveText(/aren't available/);
+  await list(page).first().locator("summary").click();
+  await expect(list(page).first().getByText("1 stop away")).toBeVisible();
+  await expect(foot(page)).toHaveText(new RegExp(`^Live from 511, updated .* ago\\. Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
+  await expect(page.locator("main").getByText(/Live · /)).toBeVisible();
+});

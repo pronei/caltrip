@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
-import type { StationView } from "@caltrip/data/live/browser";
+import type { StationView, TripView } from "@caltrip/data/live/browser";
 import { StationBar, type BarStation } from "../components/StationBar";
 import { noDirect } from "../lib/no-direct";
 import { planPair } from "../lib/places";
@@ -8,6 +8,7 @@ import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
 import { alertsFor, cadenceNote, departureFor, overlay } from "../lib/plan";
+import { whereNow } from "../lib/where";
 import type { Contender } from "../lib/compare";
 import type PlanDetail from "./PlanDetail";
 import { ageSeconds, useLive, useNow } from "../lib/live";
@@ -57,6 +58,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [hydrated, setHydrated] = useState(false);
   // The row that is open (a <details name> keeps one): its train's own trip is followed while it is.
   const [openTrain, setOpenTrain] = useState<number | null>(null);
+  // That train's own trip view: the stream the open row follows (one per topic per page, so this is the same one).
+  const trip = useLive<TripView>(SCENARIO ? null : openTrain);
   const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
   const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);
@@ -131,8 +134,20 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     </p>
   );
   const alertsOf = (o: PlanOption) => alertsFor(o, pair, live?.view);
-  const anyLive = rows.some((x) => x.live) || rows.some((x) => alertsOf(x.o).length);
-  const age = ageSeconds(live, clock);
+  const stationLive = rows.some((x) => x.live) || rows.some((x) => alertsOf(x.o).length);
+  // What the open row says of where its train is, as the row works it out (a stale view says nothing): 511's too, so
+  // the foot counts it, and doesn't say live data isn't there under it, or that every time is the timetable's (#145).
+  const opened = rows.find((x) => x.o.train === openTrain)?.o;
+  const where = opened && trip && !trip.stale ? whereNow(trip.view, opened, pair, name, timeZone) : null;
+  const anyLive = stationLive || where !== null;
+  // The feed the foot's dot and time are for: the station's when it has something, else the open row's trip.
+  const feed = stationLive ? live : where ? trip : null;
+  const age = ageSeconds(feed, clock);
+  const from511 = feed?.cached ? "this device's last copy from 511, not current" : feed?.source === "replay" ? "a replayed 511 recording, on its clock" : "from 511";
+  const detail = !anyLive ? (r ? "Live delays and alerts aren't available for these trains right now." : undefined)
+    : !where ? `Times are the published timetable; delays and alerts are ${from511}.`
+    : stationLive ? `Times are the published timetable, except where the ${opened!.train} is now; that, delays and alerts are ${from511}.`
+    : `Times are the published timetable, except where the ${opened!.train} is now, which is ${from511}.`;
   // The open row's code comes once there are rows to open, a moment after the options.
   const hasRows = rows.length > 0;
   useEffect(() => { if (!SCENARIO && hasRows) import("./PlanDetail").then((m) => setLazy(() => m.default)); }, [hasRows]);
@@ -244,16 +259,12 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       {/* Where the times come from, once for the whole list: the published timetable, with 511's delays and alerts when it has them. */}
       {SCENARIO ? null : (
         <div className={s.foot}>
-          {anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+          {feed && age !== null ? <LiveDot ageSeconds={age} stale={feed.stale} /> : null}
           <Provenance
-            source={anyLive ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
-            asOf={anyLive && live!.asOf ? new Date(live!.asOf) : undefined}
+            source={feed ? (feed.source === "replay" ? "illustrative" : "live") : "schedule"}
+            asOf={feed?.asOf ? new Date(feed.asOf) : undefined}
             now={clock ?? undefined}
-            detail={anyLive
-              ? live!.cached ? "Times are the published timetable; delays and alerts are this device's last copy from 511, not current."
-                : live!.source === "replay" ? "Times are the published timetable; delays and alerts are a replayed 511 recording, on its clock."
-                : "Times are the published timetable; delays and alerts are from 511."
-              : r ? "Live delays and alerts aren't available for these trains right now." : undefined}
+            detail={detail}
           />
         </div>
       )}
