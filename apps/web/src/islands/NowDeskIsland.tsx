@@ -70,8 +70,10 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
     return loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180).filter((r) => r.direction === direction && r.status !== "departed").slice(0, 4);
   }, [loaded, minute, live?.view, pair.from, direction]);
-  // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it (they move only
-  // when 511 reports again, about every minute), and 511's delays for the trains it has at the rider's station.
+  // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
+  // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
+  // service asks depends on its keys (`everySeconds`, on the network view; this island holds only the vehicles view,
+  // so its words are true for any key count, #191).
   const fleetVehicles = fleet?.view && !fleet.cached ? fleet.view.vehicles : null;
   const trains: LineStripTrain[] | undefined = useMemo(() => {
     if (!glance || glance === "offline" || !lineModule || !now) return undefined;
@@ -152,7 +154,7 @@ export function GlanceTip({ illustrative = false }: { illustrative?: boolean }) 
       <p>Each mark is a train where it is now: southbound trains above the line, northbound below, each with its number in its service's colour. A +N after the number is how many minutes late 511 says the train is.</p>
       {illustrative
         ? <p>Solid marks are the fixture scenario's trains, whose positions and delays are illustrative; hollow marks are estimated from the published timetable.</p>
-        : <p>Solid marks are where 511 last placed the train. 511 reports positions about every minute, so a train may be a little further on. Hollow marks are estimated: from the published timetable, or from 511's expected stop times when the position 511 reported contradicts them.</p>}
+        : <p>Solid marks are where 511 last placed the train. 511 reports positions every minute or so, and sometimes less often, so a train may be a little further on. Hollow marks are estimated: from the published timetable, or from 511's expected stop times when the position 511 reported contradicts them.</p>}
       <p>The thick stretch is your saved trip.</p>
     </InfoTip>
   );
