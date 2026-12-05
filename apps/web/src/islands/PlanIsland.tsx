@@ -63,6 +63,9 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [openTrain, setOpenTrain] = useState<number | null>(null);
   // That train's own trip view: the stream the open row follows (one per topic per page, so this is the same one).
   const trip = useLive<TripView>(SCENARIO ? null : openTrain);
+  // Another pair's list opens with every row closed: no row is open, so no train's trip is followed. Without this the
+  // same train in the next list (swap and swap back) followed its trip with its row closed (#149).
+  useEffect(() => setOpenTrain(null), [pair.from, pair.to]);
   const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
   const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);

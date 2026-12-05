@@ -176,3 +176,32 @@ test.describe("a pair that isn't the default (#148)", () => {
     expect(other.cls).toBeLessThan(0.01);
   });
 });
+
+test("a pair change closes the open row's trip stream (#149)", async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __es: { url: string; closed: boolean }[]; EventSource: typeof EventSource };
+    w.__es = [];
+    const Base = w.EventSource;
+    w.EventSource = class extends Base {
+      rec: { url: string; closed: boolean };
+      constructor(url: string | URL, init?: EventSourceInit) { super(url, init); this.rec = { url: String(url), closed: false }; w.__es.push(this.rec); }
+      close() { this.rec.closed = true; super.close(); }
+    };
+  });
+  const [first] = await rowsAt(browser, "/plan/");
+  const trip = { ...header, train: first!.train, service: "local", direction: "sb", runsToday: true, status: "scheduled", position: null, alerts: [], stops: [] };
+  await open(page, "/plan/", { [`trip/${first!.train}`]: trip });
+  const openTrips = () => page.evaluate(() => (window as unknown as { __es: { url: string; closed: boolean }[] }).__es.filter((e) => e.url.includes("/sse/trip/") && !e.closed).map((e) => e.url));
+  await list(page).first().locator("summary").click();
+  await expect.poll(openTrips).toHaveLength(1);
+  // There and back: the same trains again, every row closed, and no stream for any of them.
+  const swap = page.getByRole("button", { name: "Swap origin and destination" });
+  await swap.click();
+  await expect(page.getByRole("heading", { name: "Trains to San Francisco", exact: true })).toBeVisible();
+  await swap.click();
+  await expect(page.getByRole("heading", { name: "Trains to Palo Alto", exact: true })).toBeVisible();
+  await expect(list(page).first()).toBeVisible();
+  expect(await list(page).locator("details[open]").count()).toBe(0);
+  await page.waitForTimeout(500);
+  expect(await openTrips()).toEqual([]);
+});
