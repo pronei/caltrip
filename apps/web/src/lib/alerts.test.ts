@@ -53,7 +53,7 @@ describe("on your trips", () => {
     // The evening recording's one alert, San Mateo's northbound elevator, with San Francisco → San Mateo saved: the
     // origin's station stream never carries it; the line-wide alerts do.
     const sfToSM = { from: "san-francisco", to: "san-mateo" };
-    expect(routeStatus([elevator], sfToSM, [])).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511", elsewhere: undefined });
+    expect(routeStatus([elevator], sfToSM, [])).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511", elsewhere: "Across the line: nothing right now" });
     // The destination's own alert counts as a delay when it is one, and colours the strip by its severity.
     expect(routeStatus([atPA, t999], pair, [154])).toMatchObject({ status: "major", headline: "Your route: 1 alert from 511", elsewhere: "Across the line: t999" });
     expect(routeStatus([t999, planned], pair, [154])).toMatchObject({ status: "ok", headline: "Your route: no alerts from 511" });
@@ -73,19 +73,26 @@ describe("Now's strip from an old copy of the alerts (#157)", () => {
   const now = new Date("2026-10-29T18:00:00Z");
   const ago = (min: number) => now.getTime() - min * 60_000;
   it("never shows the OK mark, and says how old before anything else", () => {
-    expect(routeStatus([], pair, [154], { asOf: ago(12), cached: false, now })).toEqual({ status: "unknown", headline: "Your route: no alerts from 511", elsewhere: "Stale · 12 min" });
+    expect(routeStatus([], pair, [154], { asOf: ago(12), cached: false, now })).toEqual({ status: "unknown", headline: "Your route: no alerts from 511", elsewhere: "Stale · 12 min · Across the line: nothing right now" });
     expect(routeStatus([t999], pair, [154], { asOf: ago(125), cached: true, now })).toMatchObject({
       status: "unknown", elsewhere: "Stale · 125 min · this device's last copy · Across the line: t999",
     });
   });
   it("keeps the colour of the alerts it does hold", () => {
-    expect(routeStatus([atPA], pair, [], { asOf: ago(3), cached: false, now })).toMatchObject({ status: "major", headline: "Your route: 1 alert from 511", elsewhere: "Stale · 3 min" });
+    expect(routeStatus([atPA], pair, [], { asOf: ago(3), cached: false, now })).toMatchObject({ status: "major", headline: "Your route: 1 alert from 511", elsewhere: "Stale · 3 min · Across the line: nothing right now" });
   });
   it("says only \"Stale\" when the copy's age isn't known", () => {
-    expect(routeStatus([], pair, [154], { asOf: null, cached: false, now })).toMatchObject({ status: "unknown", elsewhere: "Stale" });
+    expect(routeStatus([], pair, [154], { asOf: null, cached: false, now })).toMatchObject({ status: "unknown", elsewhere: "Stale · Across the line: nothing right now" });
   });
   it("is unchanged while the alerts are current", () => {
-    expect(routeStatus([], pair, [154])).toMatchObject({ status: "ok", elsewhere: undefined });
+    expect(routeStatus([], pair, [154])).toMatchObject({ status: "ok", elsewhere: "Across the line: nothing right now" });
+  });
+});
+
+describe("Now's strip keeps its height (#135)", () => {
+  it("always has its second line, so it is the height Now holds for it", () => {
+    for (const alerts of [[], [t999], [atPA], [elevator], [planned]]) expect(routeStatus(alerts, pair, [154]).elsewhere).toMatch(/^Across the line: /);
+    expect(routeStatus([planned], pair, [154]).elsewhere).toBe("Across the line: nothing right now");
   });
 });
 

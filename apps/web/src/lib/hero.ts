@@ -151,7 +151,9 @@ const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:$
  * matching with `onTrip`): either station, the rider's trains, or the whole line. Planned work isn't news. Pass the
  * line-wide alerts (the live service's alerts topic, an `AlertsView`), not a station view's: the origin's stream
  * carries only alerts touching the origin, its trains, their routes and the whole line, so one naming only the
- * destination station would be missed (#113). "Across the line" is the most severe current alert not on the trip.
+ * destination station would be missed (#113). "Across the line" is the most severe current alert not on the trip, or
+ * "nothing right now" (the Alerts page's words for an empty group): the strip always has its second line, so it is the
+ * same height whatever 511 sends, and the height Now holds for it while the alerts load (#135).
  * `old`, when the alerts are an old copy (the service says the feed is late, the connection is lost, or it is this
  * device's copy): when that copy was published (epoch ms), whether it is the device's, and the clock. The second line
  * then starts with how old, in the hero's words for stale times ("Stale · 12 min", `lib/alerts.ts` `staleWords`;
@@ -174,6 +176,6 @@ export function routeStatus(alerts: readonly LiveAlert[], pair: Pair, trains: nu
     headline: !n ? "Your route: no alerts from 511"
       : service.length || topics.length !== 1 ? `Your route: ${n} ${word} from 511`
       : `Your route: ${n} ${topics[0]!.toLowerCase()} ${word} from 511`,
-    elsewhere: [old && `${staleWords(old.asOf, old.now)}${old.cached ? " · this device's last copy" : ""}`, elsewhere ? `Across the line: ${elsewhere.title}` : undefined].filter(Boolean).join(" · ") || undefined,
+    elsewhere: [old && `${staleWords(old.asOf, old.now)}${old.cached ? " · this device's last copy" : ""}`, `Across the line: ${elsewhere ? elsewhere.title : "nothing right now"}`].filter(Boolean).join(" · "),
   };
 }

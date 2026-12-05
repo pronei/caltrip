@@ -137,3 +137,57 @@ test.describe("Now's strip from an old copy of the alerts (#157)", () => {
     await close();
   });
 });
+
+/** Records every layout shift on the page, as a `layout-shift` PerformanceObserver sees it: how much, and what moved. */
+async function observeShifts(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shifts: { v: number; what: string[] }[] };
+    w.__shifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Element }[] }[]) {
+        if (!e.hadRecentInput) w.__shifts.push({ v: e.value, what: (e.sources ?? []).map((x) => x.node?.outerHTML?.slice(0, 80) ?? "?") });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+type Shift = { v: number; what: string[] };
+const recorded = (page: Page) => page.evaluate(() => (window as unknown as { __shifts: Shift[] }).__shifts);
+const forget = (page: Page) => page.evaluate(() => { (window as unknown as { __shifts: Shift[] }).__shifts = []; });
+
+/** The hero's 6:20 five minutes late, so the tip sits under the strip and would move if the strip grew. */
+const late526 = {
+  train: "526", service: "express", direction: "sb", destination: "san-jose-diridon", departs: "18:20",
+  scheduledAt: "2026-12-01T18:20:00-08:00", expectedAt: "2026-12-01T18:25:00-08:00", delayMinutes: 5, status: "scheduled", provenance: "live",
+};
+
+for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  for (const [what, alerts] of [["a long alert across the line", [elevator]], ["no alerts at all", []]] as const) {
+    test(`Now at ${size.width}, ${what}: nothing moves when 511's alerts arrive (#135)`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: size });
+      const page = await ctx.newPage();
+      await page.clock.install({ time: T });
+      await observeShifts(page);
+      // The alerts answer 3 s after the rest, as on a slow first connection.
+      await serve(page, { "station/san-francisco": station("san-francisco", { departures: [late526] }), alerts: { ...header(T - MIN), alerts } }, { alerts: 3000 });
+      await page.goto("/");
+      const held = page.getByRole("status").filter({ hasText: "Checking 511 for alerts…" });
+      await expect(held).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("complementary", { name: "Tip" })).toContainText("5 min late");
+      // Layout shifts count only what is on screen: bring the held line and the tip into view (a rider scrolling to
+      // them), then record from there. page.clock fakes performance.now, so the record is cleared rather than timed.
+      await held.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 160));
+      await page.waitForTimeout(300);
+      await forget(page);
+      const heldBox = await held.boundingBox();
+      await expect(strip(page)).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(1000);
+      const box = await strip(page).boundingBox();
+      const shifts = await recorded(page);
+      const cls = shifts.reduce((n, x) => n + x.v, 0);
+      console.log(`#135 ${size.width}, ${what}: held ${heldBox?.height}px → strip ${box?.height}px; layout shift as the alerts arrive ${cls.toFixed(4)}`, shifts.length ? JSON.stringify(shifts) : "");
+      expect(box!.height).toBe(heldBox!.height);
+      expect(cls).toBe(0);
+      await ctx.close();
+    });
+  }
+}
