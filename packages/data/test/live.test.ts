@@ -271,6 +271,32 @@ describe("browser client", () => {
     expect(live.getSnapshot()).toMatchObject({ stale: true, lastEventId: "4" });
   });
 
+  it("keeps the alerts' own freshness on station and trip views, through patches and freshness events (#158)", () => {
+    const old = "2026-10-23T20:40:00-07:00";
+    const live = subscribe("palo-alto", opts);
+    FakeEventSource.last.emit("snapshot", "1", { ...stationSnap, alertsAsOf: old, alertsStale: false });
+    expect(live.getSnapshot().view).toMatchObject({ stale: false, alertsAsOf: old, alertsStale: false });
+    // The board's header moves on; the alerts' copy doesn't, and goes stale.
+    FakeEventSource.last.emit("patch", "2", { ...H, station: "palo-alto", departures: { remove: ["169"] }, alertsAsOf: old, alertsStale: true });
+    expect(live.getSnapshot().view).toMatchObject({ stale: false, alertsAsOf: old, alertsStale: true });
+    FakeEventSource.last.emit("freshness", "3", { ...H, alertsAsOf: H.asOf, alertsStale: false });
+    expect(live.getSnapshot().view).toMatchObject({ alertsAsOf: H.asOf, alertsStale: false });
+
+    const trip = subscribe(526, opts);
+    FakeEventSource.last.emit("snapshot", "1", { ...H, train: "526", service: "express", direction: "sb", runsToday: true, status: "scheduled", stops: [], position: null, alerts: [], alertsAsOf: null, alertsStale: true });
+    expect(trip.getSnapshot().view).toMatchObject({ alertsAsOf: null, alertsStale: true });
+    FakeEventSource.last.emit("freshness", "2", { ...H, alertsAsOf: old, alertsStale: false });
+    expect(trip.getSnapshot().view).toMatchObject({ alertsAsOf: old, alertsStale: false });
+  });
+
+  it("leaves the alerts' age unknown when the service doesn't send it (an older service)", () => {
+    const live = subscribe("palo-alto", opts);
+    FakeEventSource.last.emit("snapshot", "1", stationSnap);
+    FakeEventSource.last.emit("freshness", "2", { ...H, stale: true });
+    const v = live.getSnapshot().view as StationView;
+    expect("alertsAsOf" in v || "alertsStale" in v).toBe(false);
+  });
+
   it("resumes from the last event id when the stream drops, keeping the view, stale meanwhile", async () => {
     const live = subscribe("palo-alto", { ...opts, reconnectMs: 1000 });
     const first = FakeEventSource.last;

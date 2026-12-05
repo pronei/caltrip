@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveAlert } from "@caltrip/data/live/browser";
-import { alertTopic, groupAlerts, onTrip, stationNotices, trainsAhead, whereLabel } from "./alerts";
+import { alertsFrom, alertTopic, groupAlerts, onTrip, staleWords, stationNotices, trainsAhead, whereLabel } from "./alerts";
 import { routeStatus } from "./hero";
 
 // Alert shapes as the live service sends them; the text is made up for the tests. The elevator is the evening
@@ -84,5 +84,25 @@ describe("where an alert applies", () => {
     const atSM = [elevator, alert("t-at-sm", { stationIds: ["san-mateo"], trainNumbers: [154] }), alert("later", { stationIds: ["san-mateo"] }, "planned")];
     expect(stationNotices(atSM, "san-mateo").map((a) => a.id)).toEqual(["smt"]);
     expect(stationNotices(atSM, "hillsdale")).toEqual([]);
+  });
+});
+
+describe("how old a view's alerts are (#158)", () => {
+  const now = new Date("2026-10-29T18:00:00Z");
+  const live = { cached: false, status: "live" as const, source: "511" as const };
+  it("says nothing more than the source while the service says they're current", () => {
+    expect(alertsFrom({ ...live, view: { alertsAsOf: "2026-10-29T17:57:00Z", alertsStale: false } }, now)).toBe("From 511");
+  });
+  it("words an old copy as the hero words stale times, from the alerts' own asOf", () => {
+    expect(alertsFrom({ ...live, view: { alertsAsOf: "2026-10-29T15:55:00Z", alertsStale: true } }, now)).toBe("From 511 · Stale · 125 min");
+    expect(alertsFrom({ ...live, view: { alertsAsOf: null, alertsStale: true } }, now)).toBe("From 511 · Stale");
+    expect(alertsFrom({ ...live, cached: true, status: "fallback", view: { alertsAsOf: "2026-10-29T17:48:00Z", alertsStale: false } }, now)).toBe("This device's last copy from 511 · Stale · 12 min");
+    expect(alertsFrom({ ...live, status: "reconnecting", view: { alertsAsOf: "2026-10-29T17:59:30Z", alertsStale: false } }, now)).toBe("From 511 · Stale · 30 s");
+    expect(alertsFrom({ ...live, source: "replay", view: { alertsAsOf: "2026-10-29T17:50:00Z", alertsStale: true } }, now)).toBe("From a replayed 511 recording · Stale · 10 min");
+  });
+  it("claims no age from a service that doesn't send one, unless the connection is lost", () => {
+    expect(alertsFrom({ ...live, view: {} }, now)).toBe("From 511");
+    expect(alertsFrom({ ...live, status: "reconnecting", view: {} }, now)).toBe("From 511 · Stale");
+    expect(staleWords(undefined, now)).toBe("Stale");
   });
 });

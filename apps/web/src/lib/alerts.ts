@@ -4,7 +4,7 @@
  * header's count (whose inline script in `components/SiteHeader.astro` repeats `onTrip` in a few lines; keep the two
  * the same).
  */
-import type { LiveAlert } from "@caltrip/data/live/browser";
+import type { AlertsFreshness, LiveAlert, LiveStatus } from "@caltrip/data/live/browser";
 import type { Pair } from "./trips";
 
 /** How far ahead a train counts as serving the rider's pair: an alert about it is "on your trip". */
@@ -94,6 +94,32 @@ export function rememberedPairTrains(pair: Pair): number[] {
   } catch {
     return [];
   }
+}
+
+/** An age as LiveDot words it: "8 s", "12 min" (the kit's `formatAge`). */
+const age = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
+
+/**
+ * An old copy in the hero's words for stale times (LiveDot's "Stale · 12 min"): the copy published at `asOf`, at `now`;
+ * "Stale" alone when its age isn't known.
+ */
+export function staleWords(asOf: string | number | null | undefined, now: Date | null): string {
+  const at = typeof asOf === "string" ? Date.parse(asOf) : (asOf ?? NaN);
+  return now && !Number.isNaN(at) ? `Stale · ${age(Math.max(0, Math.round((now.getTime() - at) / 1000)))}` : "Stale";
+}
+
+/**
+ * Where a station or trip view's alerts came from, and how old they are when they aren't current, for the line under a
+ * Station notice or a Ride alert: "From 511", "From 511 · Stale · 12 min", "This device's last copy from 511 · Stale ·
+ * 2 h". The view's header follows trip updates, but its alerts come from 511's service-alerts copy, which can be hours
+ * older: the service says how old (`alertsAsOf`, `alertsStale`, #158). A service older than those fields doesn't, and
+ * then only a lost connection or this device's copy makes them stale; nothing is claimed about their age otherwise.
+ */
+export function alertsFrom(live: { view: AlertsFreshness | null; cached: boolean; status: LiveStatus; source: "511" | "replay" | null }, now: Date | null): string {
+  const from = live.source === "replay" ? "a replayed 511 recording" : "511";
+  const base = live.cached ? `This device's last copy from ${from}` : `From ${from}`;
+  const stale = live.cached || live.status !== "live" || live.view?.alertsStale === true;
+  return stale ? `${base} · ${staleWords(live.view?.alertsAsOf, now)}` : base;
 }
 
 /** Tell the header's count what this page worked out (the Alerts page knows the trains; the header may not). */

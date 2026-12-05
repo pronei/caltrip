@@ -103,10 +103,13 @@ func Merge(s *schedule.Schedule, in Input) *State {
 	// Staleness is judged per feed: station and trip times come from trip
 	// updates, so their header follows that feed; the map's follows vehicle
 	// positions, and the line's alerts follow service alerts. Alerts (polled
-	// least often) don't hold a board back; /healthz reports every feed.
+	// least often) don't hold a board back; /healthz reports every feed. The
+	// alerts a station or trip view carries say how fresh they are on their
+	// own (#158).
 	st := &State{Header: m.header(in.Trips), Stations: map[string]*StationView{}, Trips: map[string]*TripView{}}
 	st.Alerts = m.alerts()
 	st.Line = &AlertsView{Header: m.header(in.Alerts), Alerts: append([]Alert{}, st.Alerts...)}
+	af := AlertsFreshness{AlertsAsOf: st.Line.AsOf, AlertsStale: st.Line.Stale}
 
 	// Runs on yesterday, today and tomorrow cover every departure in the
 	// window, including trains that run past midnight.
@@ -130,10 +133,10 @@ func Merge(s *schedule.Schedule, in Input) *State {
 	st.Vehicles = &VehiclesView{Header: m.header(in.Vehicles), Vehicles: append([]VehiclePosition{}, st.Positions...)}
 
 	for _, station := range s.Stations {
-		st.Stations[station.ID] = m.stationView(station.ID, runs, st.Alerts, st.Header)
+		st.Stations[station.ID] = m.stationView(station.ID, runs, st.Alerts, st.Header, af)
 	}
 	for _, n := range s.Numbers() {
-		st.Trips[n] = m.tripView(m.pick(s.TrainsByNumber(n), runs), runs, st.Alerts, st.Header)
+		st.Trips[n] = m.tripView(m.pick(s.TrainsByNumber(n), runs), runs, st.Alerts, st.Header, af)
 	}
 	return st
 }
@@ -356,8 +359,8 @@ func (m *merger) prov(live bool) Provenance {
 	return FromSchedule
 }
 
-func (m *merger) stationView(id string, runs []*run, alerts []Alert, h Header) *StationView {
-	v := &StationView{Header: h, Station: id, Departures: []Departure{}}
+func (m *merger) stationView(id string, runs []*run, alerts []Alert, h Header, af AlertsFreshness) *StationView {
+	v := &StationView{Header: h, Station: id, Departures: []Departure{}, AlertsFreshness: af}
 	lo, hi := m.in.Now.Add(-WindowBack), m.in.Now.Add(WindowAhead)
 	trains, routes := map[string]bool{}, map[string]bool{}
 	for _, r := range runs {
@@ -481,8 +484,8 @@ func (m *merger) pick(ts []*schedule.Train, runs []*run) *schedule.Train {
 	return best
 }
 
-func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Header) *TripView {
-	v := &TripView{Header: h, Train: string(t.Number), Service: t.Service, Direction: t.Direction, Status: "not-running", Stops: []TripStop{}}
+func (m *merger) tripView(t *schedule.Train, runs []*run, alerts []Alert, h Header, af AlertsFreshness) *TripView {
+	v := &TripView{Header: h, Train: string(t.Number), Service: t.Service, Direction: t.Direction, Status: "not-running", Stops: []TripStop{}, AlertsFreshness: af}
 	stations := map[string]bool{}
 	for _, s := range t.Stops {
 		stations[s.StationID] = true

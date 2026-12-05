@@ -177,3 +177,99 @@ func applyAlerts(t *testing.T, old *AlertsView, ev Event) *AlertsView {
 	}
 	return &v
 }
+
+// A station or trip view's header follows trip updates, but its alerts come
+// from the last good service-alerts copy. When that feed's polls keep failing
+// while trip updates work, the alerts say so themselves: their own asOf and
+// stale (#158), on the snapshot, on patches and on freshness events.
+func TestViewAlertsCarryTheirOwnFreshness(t *testing.T) {
+	s := loadSchedule(t)
+	frames := recordedIn(t, "evening")
+	in := frames[0]
+	in.Trips.Every, in.Alerts.Every = 45*time.Second, 5*time.Minute
+
+	// Both feeds current: the alerts' asOf is the service-alerts copy's.
+	fresh := Merge(s, in)
+	smt, ride := fresh.Stations["san-mateo"], fresh.Trips["151"]
+	for name, v := range map[string]struct {
+		h  Header
+		af AlertsFreshness
+		n  int
+	}{"san-mateo": {smt.Header, smt.AlertsFreshness, len(smt.Alerts)}, "151": {ride.Header, ride.AlertsFreshness, len(ride.Alerts)}} {
+		if v.n == 0 {
+			t.Fatalf("%s: the evening recording's elevator alert is missing", name)
+		}
+		if v.h.Stale || v.af.AlertsStale || v.af.AlertsAsOf == nil || !v.af.AlertsAsOf.Equal(in.Alerts.AsOf) {
+			t.Errorf("%s fresh: header %+v, alerts %+v (alerts feed %s)", name, v.h, v.af, in.Alerts.AsOf)
+		}
+	}
+	if b := string(mustJSON(smt)); !strings.Contains(b, `"alertsAsOf":"`+in.Alerts.AsOf.UTC().Format(time.RFC3339)) || !strings.Contains(b, `"alertsStale":false`) {
+		t.Errorf("station JSON lacks the alerts' freshness: %s", b)
+	}
+
+	// Two hours on, trip updates still arrive every 45 s but every alerts poll
+	// since has failed: the board is current, its alerts are not.
+	later := in
+	later.Now = in.Now.Add(2 * time.Hour)
+	trips := *in.Trips
+	trips.AsOf = later.Now.Add(-20 * time.Second)
+	later.Trips = &trips
+	old := Merge(s, later)
+	v := old.Stations["san-mateo"]
+	if v.Stale {
+		t.Error("trip updates 20 s old: board stale")
+	}
+	if len(v.Alerts) == 0 || !v.AlertsStale || v.AlertsAsOf == nil || !v.AlertsAsOf.Equal(in.Alerts.AsOf) {
+		t.Errorf("alerts copy 2 h old: %d alerts, %+v, want stale with asOf %s", len(v.Alerts), v.AlertsFreshness, in.Alerts.AsOf)
+	}
+	if tv := old.Trips["151"]; tv.Stale || !tv.AlertsStale || tv.AlertsAsOf == nil || !tv.AlertsAsOf.Equal(in.Alerts.AsOf) {
+		t.Errorf("trip 151: header %+v, alerts %+v", tv.Header, tv.AlertsFreshness)
+	}
+	rejected := *in.Alerts
+	rejected.Rejected = true
+	rej := in
+	rej.Alerts = &rejected
+	if v := Merge(s, rej).Stations["san-mateo"]; !v.AlertsStale {
+		t.Error("last alerts poll rejected: station alerts not stale")
+	}
+	// No alerts copy yet: none, stale, no asOf.
+	none := in
+	none.Alerts = nil
+	if v := Merge(s, none).Stations["san-mateo"]; len(v.Alerts) != 0 || !v.AlertsStale || v.AlertsAsOf != nil {
+		t.Errorf("no alerts feed yet: %s", mustJSON(v.AlertsFreshness))
+	}
+
+	// The alerts going stale while nothing else changed is a freshness event
+	// that carries it, and the client's algorithm gets the next snapshot.
+	same := in
+	same.Now = in.Now.Add(in.Alerts.Every + StaleAfter + time.Second)
+	trips2 := *in.Trips
+	trips2.AsOf = same.Now.Add(-time.Second)
+	same.Trips = &trips2
+	a, b := Merge(s, in), Merge(s, same)
+	ev, ok := DiffStation(a.Stations["san-mateo"], b.Stations["san-mateo"])
+	if !ok {
+		t.Fatal("san-mateo: alerts went stale, no event")
+	}
+	if got := applyStation(t, a.Stations["san-mateo"], ev); !jsonEqual(t, got, b.Stations["san-mateo"]) || !got.AlertsStale {
+		t.Errorf("san-mateo: %s did not carry the alerts going stale\n got %s\nwant %s", ev.Type, mustJSON(got), mustJSON(b.Stations["san-mateo"]))
+	}
+	ev, ok = DiffTrip(a.Trips["151"], b.Trips["151"])
+	if !ok {
+		t.Fatal("trip 151: alerts went stale, no event")
+	}
+	if got := applyTrip(t, a.Trips["151"], ev); !jsonEqual(t, got, b.Trips["151"]) || !got.AlertsStale {
+		t.Errorf("trip 151: %s did not carry the alerts going stale", ev.Type)
+	}
+	// Only the alerts' freshness changed: a freshness event, not a patch.
+	onlyAlerts := in
+	onlyAlerts.Now = in.Now.Add(time.Second)
+	c := Merge(s, onlyAlerts)
+	c2 := *c.Stations["san-mateo"]
+	c2.AlertsStale = true
+	if ev, ok := DiffStation(c.Stations["san-mateo"], &c2); !ok || ev.Type != EventFreshness {
+		t.Errorf("only alertsStale changed: %v %v, want a freshness event", ev.Type, ok)
+	} else if f := roundTrip[ViewFreshness](t, ev.Data); !f.AlertsStale || f.AlertsAsOf == nil {
+		t.Errorf("freshness event %s lacks the alerts part", mustJSON(ev.Data))
+	}
+}

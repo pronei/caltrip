@@ -132,8 +132,8 @@ Every event except `heartbeat` and `not-found` has an `id:`. Ids are `<process e
 | event | data | client does |
 | --- | --- | --- |
 | `snapshot` | the full view (below) | replace what it holds. Also sent mid-stream when a train's run changes day, or when a replay loops |
-| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` (the alerts topic: `alerts` only) as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported). Network: `everySeconds`, `vehicles` as changes, `systems` whole when any row changed. Connections: `systems` whole | upsert by key (departures and Caltrain vehicles: `train`, network vehicles: `id`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train (network: by id) |
-| `freshness` | header only | update `asOf` / `stale` |
+| `patch` | header + `departures` / `alerts` / `stops` / `vehicles` (the alerts topic: `alerts` only) as `{upsert: [...], remove: [keys]}`; trip `status` and `position` when they changed (`position: null` = no longer reported); station and trip: `alertsAsOf` and `alertsStale` always. Network: `everySeconds`, `vehicles` as changes, `systems` whole when any row changed. Connections: `systems` whole | upsert by key (departures and Caltrain vehicles: `train`, network vehicles: `id`, alerts: `id`, stops: `stationId`), remove keys, take the header, re-sort departures by `scheduledAt` then train, vehicles by train (network: by id) |
+| `freshness` | header only; station and trip streams add `alertsAsOf` and `alertsStale` | update `asOf` / `stale` (and `alertsAsOf` / `alertsStale`) |
 | `heartbeat` | `{"now": "…Z"}`, the service's clock (a replay's virtual one); no `id` | note the stream is alive; line countdowns up with `now` |
 | `not-found` | `{"status": 404, "error": "unknown station atlantis"}`; no `id`, then the stream ends | stop; don't retry |
 
@@ -147,6 +147,8 @@ Every payload carries the header `{ asOf, stale, source }`:
 - `stale` is that feed's staleness (above): more than 90 s past its next poll, its last poll rejected, or not arrived yet. So the alerts view, polled every 5 min, is current until 6.5 min after its last poll; alerts never hold a board back. `/healthz` reports every feed.
 - `source` is `"511"` or `"replay"`.
 
+Station and trip views also say how fresh their `alerts` are, because those come from the last good service-alerts copy, which can be hours older than the trip updates the header follows (#158): `alertsAsOf` (that copy's publish time, `null` before it has arrived) and `alertsStale` (that feed's staleness, as in the alerts view's header).
+
 Station view:
 
 ```jsonc
@@ -155,12 +157,12 @@ Station view:
                    "departs": "22:55", "scheduledAt": "2026-10-23T22:55:00-07:00",
                    "expectedAt": "2026-10-23T22:55:00-07:00", "delayMinutes": 0,
                    "status": "scheduled", "provenance": "live" }],
-  "alerts": [] }
+  "alerts": [], "alertsAsOf": "2026-10-24T05:44:10Z", "alertsStale": false }
 ```
 
 `departures` covers 45 minutes back to 4 hours ahead, without a terminus's arrivals. `status` is `scheduled | boarding | departed | cancelled`. `expectedAt` and `delayMinutes` are present only when 511 says something about the train. Departure fields follow `Departure` in `docs/data.md`, plus `direction`, `destination`, `scheduledAt` and `expectedAt`, and `arrivesAt` and `leavesAt`: 511's own arrival and departure events for the stop, exactly as sent (never the timetable's or a delay carried from another stop; no `arrivesAt` at a train's first stop). At a stop with no published dwell `expectedAt` is 511's arrival, which is what the delay is measured against; the Station view uses `arrivesAt` and `leavesAt` to tell arriving, at the platform and departing apart. There is no `track`: GTFS-RT doesn't carry it.
 
-Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts`. When the train doesn't run today it shows the next day it runs, within a week.
+Trip view: `train, service, direction, serviceDate, runsToday, status (scheduled | running | finished | cancelled | not-running), stops[{stationId, departs, arrives?, scheduledAt, expectedAt?, delayMinutes?, status (upcoming | departed | skipped | cancelled), provenance}], position, alerts, alertsAsOf, alertsStale`. When the train doesn't run today it shows the next day it runs, within a week.
 
 `position` is `VehiclePosition` from `docs/data.md`: `train, service, direction, lat, lon, bearing?, between: [stationId, stationId], fraction, asOf, provenance, estimated?` (`service` and `direction` added so the map can draw a train without the schedule).
 

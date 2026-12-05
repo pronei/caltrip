@@ -667,12 +667,13 @@ func applyStation(t *testing.T, old *StationView, ev Event) *StationView {
 		return &v
 	case EventFreshness:
 		v := roundTrip[StationView](t, old)
-		v.Header = roundTrip[Header](t, ev.Data)
+		f := roundTrip[ViewFreshness](t, ev.Data)
+		v.Header, v.AlertsFreshness = f.Header, f.AlertsFreshness
 		return &v
 	}
 	p := roundTrip[StationPatch](t, ev.Data)
 	v := roundTrip[StationView](t, old)
-	v.Header = p.Header
+	v.Header, v.AlertsFreshness = p.Header, p.AlertsFreshness
 	if p.Departures != nil {
 		v.Departures = applyChanges(v.Departures, p.Departures, func(d Departure) string { return d.Train })
 		sort.SliceStable(v.Departures, func(i, j int) bool {
@@ -719,12 +720,13 @@ func applyTrip(t *testing.T, old *TripView, ev Event) *TripView {
 		return &v
 	case EventFreshness:
 		v := roundTrip[TripView](t, old)
-		v.Header = roundTrip[Header](t, ev.Data)
+		f := roundTrip[ViewFreshness](t, ev.Data)
+		v.Header, v.AlertsFreshness = f.Header, f.AlertsFreshness
 		return &v
 	}
 	p := roundTrip[TripPatch](t, ev.Data)
 	v := roundTrip[TripView](t, old)
-	v.Header = p.Header
+	v.Header, v.AlertsFreshness = p.Header, p.AlertsFreshness
 	if p.Status != "" {
 		v.Status = p.Status
 	}
