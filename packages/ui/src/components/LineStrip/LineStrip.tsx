@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Service } from "../ServiceBadge/ServiceBadge";
 import { TrainChip } from "../TrainChip/TrainChip";
 import { DelayTag } from "../DelayTag/DelayTag";
+import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
 import s from "./LineStrip.module.css";
 import { LINE_STRIP_HEIGHT } from "./height";
@@ -168,15 +169,17 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
   const alertsAt = new Map<string, string[]>();
   for (const a of alerts) if (byId.has(a.stationId)) alertsAt.set(a.stationId, [...(alertsAt.get(a.stationId) ?? []), a.label]);
 
-  // Labels in priority order: the rider's stations, alerts, the terminals, then "Your trip".
+  // Labels in priority order: alerts, the rider's stations, the terminals, then "Your trip". An alert's words win their place
+  // over a station's name (colour alone can't say it); a stop whose alert still has no room gets a glyph on the line.
   const anchor = (st: LineStripStation): Label["anchor"] => (st === first ? "start" : st === last ? "end" : "middle");
   const name = (st: LineStripStation) => ({ key: `n-${st.id}`, text: st.name, at: st.offset, anchor: anchor(st), kind: "name" as const });
   const labels = placeLabels([
-    ...[from, to].filter((st): st is LineStripStation => Boolean(st)).filter((st, i, all) => all.indexOf(st) === i).map(name),
     ...[...alertsAt].map(([id, words]) => ({ key: `a-${id}`, text: words.join(", "), at: byId.get(id)!.offset, anchor: anchor(byId.get(id)!), kind: "alert" as const })),
+    ...[from, to].filter((st): st is LineStripStation => Boolean(st)).filter((st, i, all) => all.indexOf(st) === i).map(name),
     ...[first, last].filter((st) => st !== from && st !== to).map(name),
     ...(tripSpan ? [{ key: "trip", text: "Your trip", at: (tripSpan[0] + tripSpan[1]) / 2, anchor: "middle" as const, kind: "trip" as const }] : []),
   ], w);
+  const labelled = new Set(labels.map((l) => l.key));
   const chips = trains ? placeChips(trains, w) : [];
 
   return (
@@ -188,7 +191,9 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
         <span className={s.line} style={{ top: ROW.line, left: x(0), right: `${PAD}px` }} />
         {tripSpan ? <span className={s.tripLine} style={{ top: ROW.line, left: x(tripSpan[0]), width: `calc(${tripSpan[1] - tripSpan[0]} * (100% - ${2 * PAD}px))` }} /> : null}
         {sorted.map((st) => (
-          <span key={st.id} className={cx(s.stop, st.express && s.express, (st === from || st === to) && s.yours, alertsAt.has(st.id) && s.alerted)} style={{ top: ROW.line, left: x(st.offset) }} />
+          <span key={st.id} className={cx(s.stop, st.express && s.express, (st === from || st === to) && s.yours, alertsAt.has(st.id) && s.alerted)} style={{ top: ROW.line, left: x(st.offset) }}>
+            {alertsAt.has(st.id) && !labelled.has(`a-${st.id}`) ? <Icon name="alert" size={16} className={s.stopGlyph} /> : null}
+          </span>
         ))}
 
         {/* Hairlines from each named stop down to its name, under everything else. */}

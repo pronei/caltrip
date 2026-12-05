@@ -157,4 +157,47 @@ describe("LineStrip", () => {
       expect(bubbleLeft("Gilroy")).toBe("calc(100% - 10px)");
     });
   });
+
+  describe("an alert is never shown by colour alone (#165)", () => {
+    const crowd: LineStripStation[] = [
+      { id: "san-francisco", name: "San Francisco", offset: 0, express: true },
+      { id: "a", name: "Alpha", offset: 0.5 },
+      { id: "b", name: "Bravo", offset: 0.51 },
+      { id: "c", name: "Charlie", offset: 0.52 },
+      { id: "d", name: "Delta", offset: 0.53 },
+      { id: "gilroy", name: "Gilroy", offset: 1 },
+    ];
+    const alerts = [{ stationId: "a", label: "Delays" }, { stationId: "b", label: "Elevator out" }, { stationId: "c", label: "Closed" }];
+    const stops = () => [...host.querySelectorAll<HTMLElement>("[class*='stop']:not([class*='stopGlyph']):not(a)")].filter((el) => el.tagName === "SPAN" && el.style.top);
+    const labelTexts = () => [...host.querySelectorAll("[class*='label']")].map((el) => el.textContent);
+
+    it("the alert's label takes its place before the rider's station name", () => {
+      render({ stations: crowd, trains: [], trip: { from: "a", to: "gilroy" }, alerts: [{ stationId: "a", label: "Delays" }] });
+      const texts = labelTexts();
+      expect(texts).toContain("Delays");
+      // Alpha's name wants the same spot; the alert holds row 1, so Alpha's name has the second row or is left off.
+      const row = (t: string) => (host.querySelectorAll<HTMLElement>("[class*='label']") && [...host.querySelectorAll<HTMLElement>("[class*='label']")].find((el) => el.textContent === t)!.style.top);
+      expect(row("Delays")).toBe("178px");
+    });
+
+    it("a stop whose alert label has no room gets the kit's alert glyph on the line, and a labelled one does not", () => {
+      render({ stations: crowd, trains: [], trip: undefined, alerts: [...alerts, { stationId: "d", label: "Suspended" }] });
+      const placed = alerts.concat({ stationId: "d", label: "Suspended" }).filter((a) => labelTexts().includes(a.label));
+      const dropped = alerts.concat({ stationId: "d", label: "Suspended" }).filter((a) => !labelTexts().includes(a.label));
+      expect(dropped.length).toBeGreaterThan(0);
+      const glyphOn = (id: string) => {
+        const st = crowd.findIndex((c) => c.id === id);
+        return stops()[st]?.querySelector("svg") !== null;
+      };
+      for (const a of dropped) expect(glyphOn(a.stationId), `${a.stationId} lost its label and needs a glyph`).toBe(true);
+      for (const a of placed) expect(glyphOn(a.stationId), `${a.stationId} has its label`).toBe(false);
+      // The words are still in the hidden station list.
+      for (const a of dropped) expect(host.querySelector(".ct-sr")!.parentElement!.textContent).toContain(a.label);
+    });
+
+    it("a stop with no alert never gets the glyph", () => {
+      render({ stations: crowd, trains: [], trip: undefined, alerts: [] });
+      expect(host.querySelectorAll("svg[class*='stopGlyph']").length).toBe(0);
+    });
+  });
 });

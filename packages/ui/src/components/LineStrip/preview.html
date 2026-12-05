@@ -1,4 +1,4 @@
-<!-- @dsCard group="Map" height=720 -->
+<!-- @dsCard group="Map" height=980 -->
 <div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div></div>
 <script>
@@ -22,6 +22,12 @@
   const demo = () => h(React.Fragment, null,
     h(LineStrip, { stations, trains, trip: { from: "san-francisco", to: "palo-alto" }, alerts: [{ stationId: "sunnyvale", label: "Delays" }] }),
     h(LineStripKey, { hollowLabel: "Estimated" }),
+    // A crowded stretch: five alerts in a row of close stations, more than the two rows of names can hold. The ones
+    // without room get the alert glyph on the line; the words stay in the hidden list.
+    h("p", { style: { margin: "8px 0 0", font: "700 12px var(--ct-font-sans)", color: "var(--ct-ink-3)" } }, "Crowded stretch ([ILLUSTRATIVE] alerts)"),
+    h(LineStrip, { stations, trains: [], trip: { from: "belmont", to: "redwood-city" }, alerts: [
+      { stationId: "hillsdale", label: "Delays" }, { stationId: "belmont", label: "Elevator out" }, { stationId: "san-carlos", label: "Closed" },
+      { stationId: "redwood-city", label: "Bus bridge" }, { stationId: "menlo-park", label: "Delays" } ] }),
     h(Provenance, { source: "illustrative", detail: "The trains, their positions and delays are [ILLUSTRATIVE]; the stations and their spacing are from the GTFS shapes." })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
