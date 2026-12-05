@@ -247,12 +247,14 @@ describe("where a train is now", () => {
   const names: Record<string, string> = Object.fromEntries(caltrainData.stations.map((x) => [x.id, x.name]));
   const name = (id: string) => names[id] ?? id;
   const BASE = Date.parse("2026-11-12T17:30:00-08:00");
-  // The 425 Limited from San Jose Diridon to San Francisco, the way 511's trip view lists it, with the first `gone` stops departed.
-  const trip = (gone: number, extra: Partial<TripView> = {}, live: Record<string, Partial<TripStopView>> = {}): TripView => {
+  // The 425 Limited from San Jose Diridon to San Francisco, the way 511's trip view lists it, with the first `gone` stops
+  // departed. `said` is whether 511 reported those departures (`provenance: "live"`); with no trip update from 511 the
+  // live service marks stops departed from the timetable alone once their time passes (`provenance: "schedule"`, #141).
+  const trip = (gone: number, extra: Partial<TripView> = {}, live: Record<string, Partial<TripStopView>> = {}, said = true): TripView => {
     const t = train(425);
     return {
       asOf: iso(BASE), stale: false, source: "511", train: 425, service: "limited", direction: "nb", serviceDate: "2026-11-12", runsToday: true, status: gone ? "running" : "scheduled", position: null, alerts: [],
-      stops: t.stops.map((s, i) => ({ stationId: s.stationId, departs: s.departs, scheduledAt: iso(Date.parse(`2026-11-12T${s.departs}:00-08:00`)), status: i < gone ? "departed" : "upcoming", provenance: i < gone ? "schedule" : "live", ...live[s.stationId] })),
+      stops: t.stops.map((s, i) => ({ stationId: s.stationId, departs: s.departs, scheduledAt: iso(Date.parse(`2026-11-12T${s.departs}:00-08:00`)), status: i < gone ? "departed" : "upcoming", provenance: i < gone && !said ? "schedule" : "live", ...live[s.stationId] })),
       ...extra,
     } as TripView;
   };
@@ -269,6 +271,26 @@ describe("where a train is now", () => {
     expect(whereNow(trip(1), o, PAIR, name, TZ)).toBe(`${between.length + 1} stops away`);
     expect(whereNow(trip(palo - 1), o, PAIR, name, TZ)).toBe("2 stops away");
     expect(whereNow(trip(palo), o, PAIR, name, TZ)).toBe("1 stop away");
+  });
+
+  it("counts only what 511 says: a departure the timetable alone marked says nothing, a 511 position counts (#141)", () => {
+    // No trip update from 511: the service marks the stops departed as their times pass, and the trip "running".
+    expect(whereNow(trip(1, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(palo - 1, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(palo + 3, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    // 511 reported the first departure; the timetable alone marked the rest: only Diridon counts.
+    const first = { [stopIds[0]!]: { provenance: "live" as const } };
+    expect(whereNow(trip(palo - 1, {}, first, false), o, PAIR, name, TZ)).toBe(`${palo} stops away`);
+    // 511's position between two stops: it has left the first of them.
+    const at = (between: [string, string], provenance: "live" | "schedule" = "live") =>
+      ({ position: { train: 425, lat: 0, lon: 0, between, fraction: 0.5, asOf: iso(BASE), provenance } }) as Partial<TripView>;
+    expect(whereNow(trip(2, at([stopIds[palo - 2]!, stopIds[palo - 1]!]), {}, false), o, PAIR, name, TZ)).toBe("2 stops away");
+    // At a station: it has reached it, so that stop is still one to make.
+    expect(whereNow(trip(2, at([stopIds[palo - 1]!, stopIds[palo - 1]!]), {}, false), o, PAIR, name, TZ)).toBe("2 stops away");
+    // The timetable's own estimate of a position is not 511's.
+    expect(whereNow(trip(2, at([stopIds[palo - 2]!, stopIds[palo - 1]!], "schedule"), {}, false), o, PAIR, name, TZ)).toBeNull();
+    // Past the rider's stop by 511's position: where it left last, without a time 511 didn't give.
+    expect(whereNow(trip(palo + 3, at([stopIds[palo + 1]!, stopIds[palo + 2]!]), {}, false), o, PAIR, name, TZ)).toBe(`Left ${name(stopIds[palo + 1]!)}`);
   });
 
   it("does not count a stop the train skips", () => {
