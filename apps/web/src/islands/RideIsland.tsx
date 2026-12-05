@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
 import { AlertCard, Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
-import { alertTopic, isCurrent, whereLabel } from "../lib/alerts";
+import { alertsFrom, alertTopic, isCurrent, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import s from "./RideIsland.module.css";
@@ -120,7 +120,8 @@ export default function RideIsland(p: Props) {
   // 511's current alerts for this train, its route, its stations or the whole line (the trip stream's own targeting).
   const alerts = !SCENARIO && live?.view ? live.view.alerts.filter(isCurrent) : [];
   const stationName = (id: string) => p.stations.find((x) => x.id === id)?.name ?? titled(id);
-  const alertsFrom = live?.cached ? "This device's last copy from 511, not current" : live?.source === "replay" ? "From a replayed 511 recording" : "From 511";
+  // The alerts' own age, not the trip's: their copy can be hours older than the trip updates (#158).
+  const from = live ? alertsFrom(live, now) : "From 511";
 
   return (
     <div className={s.root}>
@@ -224,7 +225,7 @@ export default function RideIsland(p: Props) {
             {alerts.map((a) => (
               <li key={a.id} className="ct-arrive">
                 <AlertCard severity={a.severity} label={alertTopic(a)} title={a.title} body={firstSentence(a.body)} href="/alerts"
-                  when={`${whereLabel(a, stationName)} · ${alertsFrom}`} />
+                  when={`${whereLabel(a, stationName)} · ${from}`} />
               </li>
             ))}
           </ul>

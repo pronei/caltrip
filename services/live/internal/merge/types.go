@@ -100,6 +100,16 @@ type Alert struct {
 	Provenance Provenance `json:"provenance"`
 }
 
+// AlertsFreshness is the alerts part of a station or trip view (#158). The
+// header follows trip updates, but the alerts come from the last good
+// service-alerts copy, which can be much older when that feed's polls fail:
+// these say when that copy was published (null before it has arrived) and
+// whether that feed is stale (Feed.Stale), as the alerts view's header does.
+type AlertsFreshness struct {
+	AlertsAsOf  *time.Time `json:"alertsAsOf"`
+	AlertsStale bool       `json:"alertsStale"`
+}
+
 // StationView is the payload of /now/station/{id} and the snapshot event of
 // /sse/station/{id}.
 type StationView struct {
@@ -107,6 +117,7 @@ type StationView struct {
 	Station    string      `json:"station"`
 	Departures []Departure `json:"departures"`
 	Alerts     []Alert     `json:"alerts"`
+	AlertsFreshness
 }
 
 type TripStop struct {
@@ -132,6 +143,7 @@ type TripView struct {
 	Stops       []TripStop       `json:"stops"`
 	Position    *VehiclePosition `json:"position"`
 	Alerts      []Alert          `json:"alerts"`
+	AlertsFreshness
 }
 
 // VehiclesView is the payload of /now/vehicles and the snapshot event of

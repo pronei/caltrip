@@ -51,7 +51,19 @@ export interface LiveVehicle extends VehiclePosition {
   direction?: Direction;
 }
 
-export interface StationView extends LiveHeader {
+/**
+ * The alerts part of a station or trip view (#158). The header follows trip updates, but the alerts come from 511's
+ * service-alerts feed (polled every 5 min), whose last good copy can be much older: when it was published and whether
+ * that feed is stale. Both absent from a service older than these fields: then the alerts' age is unknown, which is
+ * not the same as current or stale.
+ */
+export interface AlertsFreshness {
+  /** ISO 8601: the service-alerts copy's publish time; `null` before it has arrived. */
+  alertsAsOf?: string | null;
+  alertsStale?: boolean;
+}
+
+export interface StationView extends LiveHeader, AlertsFreshness {
   station: string;
   /** 45 minutes back to 4 hours ahead, by `scheduledAt` then train. */
   departures: LiveDeparture[];
@@ -69,7 +81,7 @@ export interface TripStopView {
   provenance: Provenance;
 }
 
-export interface TripView extends LiveHeader {
+export interface TripView extends LiveHeader, AlertsFreshness {
   train: number;
   service: Service;
   direction: Direction;
@@ -256,6 +268,13 @@ const num = (v: unknown): number => (typeof v === "number" ? v : Number(String(v
 /* An alert can name a trip the schedule doesn't have (a special); it can't match a train number, so it is dropped. */
 const nums = (vs: unknown[]): number[] => vs.map(num).filter((n) => Number.isFinite(n));
 const header = (w: Wire): LiveHeader => ({ asOf: (w.asOf as string | null) ?? null, stale: Boolean(w.stale), source: w.source as LiveHeader["source"] });
+/* Only what the service sent: an older service sends neither, and the alerts' age stays unknown. */
+const alertsFreshness = (w: Wire): AlertsFreshness => {
+  const out: AlertsFreshness = {};
+  if ("alertsAsOf" in w) out.alertsAsOf = (w.alertsAsOf as string | null) ?? null;
+  if ("alertsStale" in w) out.alertsStale = Boolean(w.alertsStale);
+  return out;
+};
 
 export function normalizeAlert(a: Wire): LiveAlert {
   const affects = a.affects as Wire;
@@ -272,11 +291,12 @@ export function normalizeView(t: ResolvedTopic, w: Wire): LiveView {
   const alerts = ((w.alerts as Wire[] | undefined) ?? []).map(normalizeAlert);
   switch (t.kind) {
     case "station":
-      return { ...header(w), station: w.station as string, departures: ((w.departures as Wire[]) ?? []).map(normalizeDeparture), alerts };
+      return { ...header(w), ...alertsFreshness(w), station: w.station as string, departures: ((w.departures as Wire[]) ?? []).map(normalizeDeparture), alerts };
     case "trip":
       return {
         ...(w as unknown as TripView),
         ...header(w),
+        ...alertsFreshness(w),
         train: num(w.train),
         stops: (w.stops as TripStopView[]) ?? [],
         position: w.position ? normalizeVehicle(w.position as Wire) : null,
@@ -327,7 +347,7 @@ export function applyPatch<V extends LiveView>(t: ResolvedTopic, view: V, patch:
       const departures = applyChanges(v.departures, patch.departures as Changes | undefined, (d) => String(d.train), normalizeDeparture).sort(
         (a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt) || a.train - b.train,
       );
-      return { ...v, ...h, departures, alerts: patch.alerts ? alerts(v) : v.alerts } as V;
+      return { ...v, ...h, ...alertsFreshness(patch), departures, alerts: patch.alerts ? alerts(v) : v.alerts } as V;
     }
     case "trip": {
       const v = view as TripView;
@@ -335,6 +355,7 @@ export function applyPatch<V extends LiveView>(t: ResolvedTopic, view: V, patch:
       const next: TripView = {
         ...v,
         ...h,
+        ...alertsFreshness(patch),
         // Stops keep their order; a patch replaces them in place.
         stops: upserts.size ? v.stops.map((s) => upserts.get(s.stationId) ?? s) : v.stops,
         alerts: patch.alerts ? alerts(v) : v.alerts,
@@ -368,7 +389,7 @@ export function applyPatch<V extends LiveView>(t: ResolvedTopic, view: V, patch:
   }
 }
 
-/** Apply a `freshness` event: only the header changes. */
+/** Apply a `freshness` event: only the header changes, and on station and trip streams the alerts' own freshness. */
 export function applyFreshness<V extends LiveView>(view: V, data: Wire): V {
-  return { ...view, ...header(data) };
+  return { ...view, ...header(data), ...alertsFreshness(data) };
 }

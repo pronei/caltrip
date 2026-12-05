@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DepartureRow, EmptyState, Icon, LiveDot, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
-import { stationNotices, whereLabel } from "../lib/alerts";
+import { alertsFrom, stationNotices, whereLabel } from "../lib/alerts";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
 import { Row } from "./Row";
@@ -76,7 +76,8 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
   const age = ageSeconds(live, now);
   // 511's notices about the station itself (not a train, not planned), from the stream the board already follows.
   const notices = rows && live?.view ? stationNotices(live.view.alerts, stationId) : [];
-  const from = live?.cached ? "This device's last copy from 511, not current" : live?.source === "replay" ? "From a replayed 511 recording" : live?.stale ? "From 511, not updated lately" : "From 511";
+  // The alerts' own age, not the board's: their copy can be hours older than the trip updates (#158).
+  const from = live ? alertsFrom(live, now) : "From 511";
 
   return (
     <div className={`${s.root} ct-first-screen`}>

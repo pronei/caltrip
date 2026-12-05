@@ -19,7 +19,15 @@ const when = (a: (typeof alerts)[number]["alert"]) => a.severity === "planned" ?
     <h1 class="ct-text-display page-title">Alerts</h1>
     {!SCENARIO ? (
       LIVE_URL ? (
-        <AlertsIsland client:load saved={SAVED_TRIP} names={Object.fromEntries(STATIONS.map((x) => [x.id, x.name]))} />
+        <>
+          <AlertsIsland client:load saved={SAVED_TRIP} names={Object.fromEntries(STATIONS.map((x) => [x.id, x.name]))} />
+          {/* The island's HTML is only its loading line, hidden without script, so a reader without script gets this
+              instead (#131). `ct-nojs-only` (styles/app.css) hides it wherever script runs, from the first paint. */}
+          <div class="ct-nojs-only">
+            <p class="none-live">Without script Caltrip can't show 511's live alerts. Caltrain posts current alerts on <a href="https://www.caltrain.com" rel="external">caltrain.com</a>.</p>
+            <Provenance source="schedule" detail="No alerts are shown without script rather than old ones." />
+          </div>
+        </>
       ) : (
         <>
           <p class="none-live">This site runs on the published timetable alone, without 511's live feeds, so it has no alerts to show. Caltrain posts current alerts on <a href="https://www.caltrain.com" rel="external">caltrain.com</a>.</p>

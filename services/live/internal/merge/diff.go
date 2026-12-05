@@ -9,7 +9,7 @@ import (
 const (
 	EventSnapshot  = "snapshot"  // full view; replaces whatever the client holds
 	EventPatch     = "patch"     // upserts and removals by key, plus the header
-	EventFreshness = "freshness" // only asOf / stale changed
+	EventFreshness = "freshness" // only asOf / stale changed (and, on station and trip streams, alertsAsOf / alertsStale)
 )
 
 // Changes lists items added or changed (whole) and keys removed.
@@ -27,6 +27,14 @@ type StationPatch struct {
 	Station    string              `json:"station"`
 	Departures *Changes[Departure] `json:"departures,omitempty"`
 	Alerts     *Changes[Alert]     `json:"alerts,omitempty"`
+	AlertsFreshness
+}
+
+// ViewFreshness is the freshness event of a station or trip stream: the
+// header and the alerts part's own freshness (#158).
+type ViewFreshness struct {
+	Header
+	AlertsFreshness
 }
 
 // TripPatch: stops are keyed by station id. Position is present when it
@@ -38,6 +46,7 @@ type TripPatch struct {
 	Stops    *Changes[TripStop] `json:"stops,omitempty"`
 	Position json.RawMessage    `json:"position,omitempty"`
 	Alerts   *Changes[Alert]    `json:"alerts,omitempty"`
+	AlertsFreshness
 }
 
 // VehiclesPatch: vehicles are keyed by train number. A train that stops
@@ -65,10 +74,10 @@ func DiffStation(old, new *StationView) (Event, bool) {
 	if old == nil {
 		return Event{EventSnapshot, new}, true
 	}
-	p := StationPatch{Header: new.Header, Station: new.Station}
+	p := StationPatch{Header: new.Header, Station: new.Station, AlertsFreshness: new.AlertsFreshness}
 	p.Departures = diffKeyed(old.Departures, new.Departures, func(d Departure) string { return d.Train })
 	p.Alerts = diffKeyed(old.Alerts, new.Alerts, func(a Alert) string { return a.ID })
-	return finish(old.Header, new.Header, p, p.Departures.empty() && p.Alerts.empty())
+	return finishView(old.Header, new.Header, old.AlertsFreshness, new.AlertsFreshness, p, p.Departures.empty() && p.Alerts.empty())
 }
 
 // DiffTrip is DiffStation for trips. A change of run (service date) is a
@@ -77,7 +86,7 @@ func DiffTrip(old, new *TripView) (Event, bool) {
 	if old == nil || old.ServiceDate != new.ServiceDate || old.RunsToday != new.RunsToday || len(old.Stops) != len(new.Stops) {
 		return Event{EventSnapshot, new}, true
 	}
-	p := TripPatch{Header: new.Header, Train: new.Train}
+	p := TripPatch{Header: new.Header, Train: new.Train, AlertsFreshness: new.AlertsFreshness}
 	if old.Status != new.Status {
 		p.Status = new.Status
 	}
@@ -86,7 +95,7 @@ func DiffTrip(old, new *TripView) (Event, bool) {
 	if ob, nb := mustJSON(old.Position), mustJSON(new.Position); !bytes.Equal(ob, nb) {
 		p.Position = nb
 	}
-	return finish(old.Header, new.Header, p, p.Status == "" && p.Stops.empty() && p.Alerts.empty() && p.Position == nil)
+	return finishView(old.Header, new.Header, old.AlertsFreshness, new.AlertsFreshness, p, p.Status == "" && p.Stops.empty() && p.Alerts.empty() && p.Position == nil)
 }
 
 // DiffVehicles is DiffStation for the map's vehicles stream.
@@ -117,6 +126,26 @@ func finish(oldH, newH Header, patch any, unchanged bool) (Event, bool) {
 		return Event{}, false
 	}
 	return Event{EventFreshness, newH}, true
+}
+
+// finishView is finish for station and trip streams, whose alerts carry their
+// own freshness: when neither the header nor the alerts' freshness changed
+// there is no event, else a freshness event with both.
+func finishView(oldH, newH Header, oldA, newA AlertsFreshness, patch any, unchanged bool) (Event, bool) {
+	if !unchanged {
+		return Event{EventPatch, patch}, true
+	}
+	if headerEqual(oldH, newH) && alertsFreshnessEqual(oldA, newA) {
+		return Event{}, false
+	}
+	return Event{EventFreshness, ViewFreshness{newH, newA}}, true
+}
+
+func alertsFreshnessEqual(a, b AlertsFreshness) bool {
+	if a.AlertsStale != b.AlertsStale || (a.AlertsAsOf == nil) != (b.AlertsAsOf == nil) {
+		return false
+	}
+	return a.AlertsAsOf == nil || a.AlertsAsOf.Equal(*b.AlertsAsOf)
 }
 
 func headerEqual(a, b Header) bool {

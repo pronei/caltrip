@@ -97,8 +97,12 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     const showLive = view.kind === "ready" && live?.view && t.source === "live" && age !== null;
     const tip = view.kind === "ready" ? view.loaded.m.tipFor(hero!.trip, hero!.cancelled, hero!.alsoCancelled) : null;
     const followsAlerts = view.kind === "ready" && !moment && Boolean(LIVE_URL);
-    const status = followsAlerts && lineAlerts?.view ? view.loaded.m.routeStatus(lineAlerts.view.alerts, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))]) : null;
-    // The strip's line is held from the hero's first paint, so the tip under it never moves: "Checking…" until the
+    // An old copy of the alerts (the service says the feed is late, the connection is lost, or it is this device's) says
+    // how old, as the hero's eyebrow says it of its times, and can't show the OK mark (#157).
+    const alertsOld = lineAlerts?.view && lineAlerts.stale ? { asOf: lineAlerts.asOf, cached: lineAlerts.cached, now: clock } : undefined;
+    const status = followsAlerts && lineAlerts?.view ? view.loaded.m.routeStatus(lineAlerts.view.alerts, view.loaded.pair, [Number(t.train), ...(t.alsoLeaving ?? []).map((r) => Number(r.train))], alertsOld) : null;
+    // The strip's two lines are held from the hero's first paint, so the tip under it never moves (#135; StatusStrip's
+    // lines are one line each and routeStatus always fills the second, so the strip is always that height): "Checking…" until the
     // alerts arrive, and if the service can't be reached and the device has no copy, a line saying so (the strip
     // replaces it if the service answers later). A div, not a p: Preact would reuse the "Finding the next train…"
     // paragraph for it and move that from the top of the page, a layout shift.
