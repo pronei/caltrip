@@ -69,6 +69,26 @@ describe("on your trips", () => {
   });
 });
 
+describe("Now's strip from an old copy of the alerts (#157)", () => {
+  const now = new Date("2026-10-29T18:00:00Z");
+  const ago = (min: number) => now.getTime() - min * 60_000;
+  it("never shows the OK mark, and says how old before anything else", () => {
+    expect(routeStatus([], pair, [154], { asOf: ago(12), cached: false, now })).toEqual({ status: "unknown", headline: "Your route: no alerts from 511", elsewhere: "Stale · 12 min" });
+    expect(routeStatus([t999], pair, [154], { asOf: ago(125), cached: true, now })).toMatchObject({
+      status: "unknown", elsewhere: "Stale · 125 min · this device's last copy · Across the line: t999",
+    });
+  });
+  it("keeps the colour of the alerts it does hold", () => {
+    expect(routeStatus([atPA], pair, [], { asOf: ago(3), cached: false, now })).toMatchObject({ status: "major", headline: "Your route: 1 alert from 511", elsewhere: "Stale · 3 min" });
+  });
+  it("says only \"Stale\" when the copy's age isn't known", () => {
+    expect(routeStatus([], pair, [154], { asOf: null, cached: false, now })).toMatchObject({ status: "unknown", elsewhere: "Stale" });
+  });
+  it("is unchanged while the alerts are current", () => {
+    expect(routeStatus([], pair, [154])).toMatchObject({ status: "ok", elsewhere: undefined });
+  });
+});
+
 describe("where an alert applies", () => {
   it("names the elevator, stations, trains, routes or the whole line", () => {
     expect(whereLabel(elevator, name)).toBe("Elevator at San Mateo, northbound");

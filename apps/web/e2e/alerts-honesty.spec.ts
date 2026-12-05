@@ -107,3 +107,33 @@ test.describe("a view's alerts say how old they are (#158)", () => {
   });
 });
 
+const strip = (page: Page) => page.locator('a[href="/alerts"]', { hasText: "Your route" });
+
+test.describe("Now's strip from an old copy of the alerts (#157)", () => {
+  const sf = { "station/san-francisco": station("san-francisco") };
+  const mark = (page: Page) => strip(page).locator("span").first();
+
+  test("the service says the alerts feed is late: no OK mark, and how old", async ({ browser }) => {
+    const { page, close } = await open(browser, "/", { ...sf, alerts: { ...header(T - 125 * MIN, true), alerts: [] } });
+    await expect(strip(page)).toContainText("Your route: no alerts from 511", { timeout: 20_000 });
+    await expect(strip(page)).toContainText("Stale · 125 min");
+    await expect(mark(page)).toHaveClass(/_unknown_/);
+    await close();
+  });
+
+  test("the service can't be reached: this device's copy, with its age", async ({ browser }) => {
+    const copy = { view: { ...header(T - 125 * MIN), alerts: [] }, savedAt: T - 120 * MIN, offsetMs: null };
+    const { page, close } = await open(browser, "/", sf, new Function(`localStorage.setItem("caltrip.live.alerts", ${JSON.stringify(JSON.stringify(copy))})`) as () => void);
+    await expect(strip(page)).toContainText("Stale · 125 min · this device's last copy", { timeout: 20_000 });
+    await expect(mark(page)).toHaveClass(/_unknown_/);
+    await close();
+  });
+
+  test("current alerts keep the OK mark and say nothing about age", async ({ browser }) => {
+    const { page, close } = await open(browser, "/", { ...sf, alerts: { ...header(T - MIN), alerts: [] } });
+    await expect(strip(page)).toContainText("Your route: no alerts from 511", { timeout: 20_000 });
+    await expect(strip(page)).not.toContainText("Stale");
+    await expect(mark(page)).toHaveClass(/_ok_/);
+    await close();
+  });
+});

@@ -2,7 +2,7 @@
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
 import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
-import { alertTopic, groupAlerts, rememberedPairTrains, rememberPairTrains, trainsAhead } from "./alerts";
+import { alertTopic, groupAlerts, rememberedPairTrains, rememberPairTrains, staleWords, trainsAhead } from "./alerts";
 import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 
 const at12 = (t: string) => formatTime(t, { meridiem: true });
@@ -152,8 +152,14 @@ const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:$
  * line-wide alerts (the live service's alerts topic, an `AlertsView`), not a station view's: the origin's stream
  * carries only alerts touching the origin, its trains, their routes and the whole line, so one naming only the
  * destination station would be missed (#113). "Across the line" is the most severe current alert not on the trip.
+ * `old`, when the alerts are an old copy (the service says the feed is late, the connection is lost, or it is this
+ * device's copy): when that copy was published (epoch ms), whether it is the device's, and the clock. The second line
+ * then starts with how old, in the hero's words for stale times ("Stale · 12 min", `lib/alerts.ts` `staleWords`;
+ * "· this device's last copy"), and the strip never shows the OK mark, since an old copy can't say the route is clear
+ * (#157). Alerts it does hold keep their colour, with the age beside them.
  */
-export function routeStatus(alerts: readonly LiveAlert[], pair: Pair, trains: number[]): Omit<StatusStripProps, "href"> {
+export type OldCopy = { asOf: number | null; cached: boolean; now: Date | null };
+export function routeStatus(alerts: readonly LiveAlert[], pair: Pair, trains: number[], old?: OldCopy): Omit<StatusStripProps, "href"> {
   // The card's trains and the rest of the next three hours' (remembered by loadHero), as the Alerts page counts them.
   const { mine, line } = groupAlerts(alerts, pair, [...trains, ...rememberedPairTrains(pair)]);
   const elsewhere = line[0];
@@ -162,11 +168,12 @@ export function routeStatus(alerts: readonly LiveAlert[], pair: Pair, trains: nu
   const service = mine.filter((a) => !alertTopic(a));
   const topics = [...new Set(mine.map(alertTopic).filter(Boolean))];
   const n = mine.length, word = n === 1 ? "alert" : "alerts";
+  const status = service.some((a) => a.severity === "major") ? "major" : service.length ? "minor" : "ok";
   return {
-    status: service.some((a) => a.severity === "major") ? "major" : service.length ? "minor" : "ok",
+    status: old && status === "ok" ? "unknown" : status,
     headline: !n ? "Your route: no alerts from 511"
       : service.length || topics.length !== 1 ? `Your route: ${n} ${word} from 511`
       : `Your route: ${n} ${topics[0]!.toLowerCase()} ${word} from 511`,
-    elsewhere: elsewhere ? `Across the line: ${elsewhere.title}` : undefined,
+    elsewhere: [old && `${staleWords(old.asOf, old.now)}${old.cached ? " · this device's last copy" : ""}`, elsewhere ? `Across the line: ${elsewhere.title}` : undefined].filter(Boolean).join(" · ") || undefined,
   };
 }
