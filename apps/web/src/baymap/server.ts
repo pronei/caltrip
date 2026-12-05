@@ -1,8 +1,8 @@
-// The network as the map page needs it, at build time: the lines and stations of every system without the feed's
-// ids and stop lists, which side of Caltrain each line runs on, and a thinned copy for the first-paint SVG.
+// The network as the map page needs it, at build time: the lines and stations (with their rank) of every system
+// without the feed's ids and stop lists, which side of Caltrain each line runs on, and a thinned copy for the first-paint SVG.
 // Server-only: it imports the whole network file, so only Astro frontmatter and /map/network.json may import it.
 import raw from "@caltrip/data/generated/network.json";
-import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type StationRank, type SystemId } from "@caltrip/data/network";
 import type { LngLat } from "../map/model";
 import { RING, type Extents } from "./camera";
 
@@ -19,7 +19,14 @@ export interface PageLine {
   /** The network file's length of `shape` (the live service's `alongM` is measured on the same shape). */
   lengthM: number;
 }
-export interface PageStation { id: string; system: SystemId; name: string; at: LngLat }
+export interface PageStation {
+  id: string;
+  system: SystemId;
+  name: string;
+  at: LngLat;
+  /** The network file's rank (0 most prominent): the map shows marks and names by it as a rider zooms in (labels.ts). */
+  rank: StationRank;
+}
 export interface PageNetwork {
   about: Network["about"];
   lines: PageLine[];
@@ -136,7 +143,7 @@ export function pageNetworkFrom(n: Network): PageNetwork {
       const side = s.id === "caltrain" || !caltrain ? 0 : ((-sideOf(caltrain, shape) || 0) as -1 | 0 | 1);
       lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, facing: facing.get(l.id) ?? 1, lengthM: l.lengthM });
     }
-    for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat] });
+    for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat], rank: st.rank });
   }
   const withLines = new Set(lines.map((l) => l.system));
   return { about: n.about, lines, stations, interchanges: n.interchanges, empty: SYSTEMS.filter((id) => !withLines.has(id)) };

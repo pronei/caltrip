@@ -6,16 +6,17 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { distance } from "../lib/geo.mjs";
 import { openZip } from "../lib/gtfs.mjs";
-import { readNetwork, searchStops } from "../lib/network.mjs";
+import { partings, ranks, readNetwork, searchStops } from "../lib/network.mjs";
 import { BAY_BBOX, BBOX } from "../lib/paths.mjs";
 import { regional } from "./fixture-zip.mjs";
 
-// Three invented Caltrain stations; Millbrae is 60 m north of the fixture's BART parent station.
-const at = { "san-francisco": [-122.3942, 37.7766], millbrae: [-122.4, 37.60054], "palo-alto": [-122.1649, 37.4436] };
+// Five invented Caltrain stations; Millbrae is 60 m north of the fixture's BART parent station; Hillsdale is an Express stop.
+const at = { "san-francisco": [-122.3942, 37.7766], millbrae: [-122.4, 37.60054], belmont: [-122.2766, 37.5203], hillsdale: [-122.2975, 37.5375], "palo-alto": [-122.1649, 37.4436] };
 const ids = Object.keys(at);
+const express = new Set(["san-francisco", "millbrae", "hillsdale", "palo-alto"]);
 const caltrain = {
   line: ids.map((id) => at[id]),
-  stations: ids.map((id, i) => ({ id, name: id, at: at[id], measure: ids.slice(0, i).reduce((m, x, j) => m + distance(at[x], at[ids[j + 1]]), 0) })),
+  stations: ids.map((id, i) => ({ id, name: id, at: at[id], measure: ids.slice(0, i).reduce((m, x, j) => m + distance(at[x], at[ids[j + 1]]), 0), express: express.has(id) })),
 };
 const opts = { caltrain, weekday: "20261125", saturday: "20261128", sunday: "20261129", built: "2026-11-24T00:00:00Z", bbox: BAY_BBOX };
 
@@ -71,6 +72,11 @@ test("platforms of one name within 250 m are one station", async () => {
   const muni = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni");
   assert.deepEqual(muni.stations.find((s) => s.id === "muni:a").stopIds, ["SF:A", "SF:A1"]);
 });
+test("stops 4 m apart named with and without \"Station\" are one station", async () => {
+  const rail = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "rail");
+  assert.deepEqual(rail.stations.find((s) => s.id === "rail:r3")?.stopIds, ["AM:R3", "CE:R3"]);
+  assert.equal(rail.stations.length, 6);
+});
 test("Caltrain is the corridor's line, with the feed's own ids beside it", async () => {
   const ct = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "caltrain");
   assert.deepEqual(ct.lines.map((l) => [l.id, l.color, l.routeIds]), [["caltrain", "#15171c", ["CT:L1"]]]);
@@ -84,7 +90,7 @@ test("interchanges: within 450 m, then the overrides", async () => {
 });
 test("timetables only for ferries and regional rail", async () => {
   const { timetables } = await readNetwork(zip, opts);
-  assert.deepEqual([...new Set(timetables.trips.map((t) => t.system))], ["ferry"]);
+  assert.deepEqual([...new Set(timetables.trips.map((t) => t.system))], ["ferry", "rail"]);
   assert.deepEqual(timetables.trips[0].days, ["saturday"]);
   assert.deepEqual(timetables.trips[0].stops.map(([, time]) => time), ["09:00", "24:30"]);
 });
@@ -150,4 +156,78 @@ test("a stop nobody may board or alight at is left out, and VTA's event services
 test("ferries are named in words, with ids from their codes", async () => {
   const ferry = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "ferry");
   assert.deepEqual(ferry.lines.map((l) => [l.id, l.name]), [["ferry:lssf", "Larkspur Ferry"]]);
+});
+
+// Rank (docs/data.md › Network › Rank), on the fixture feed.
+const rankIn = (network) => Object.fromEntries(network.systems.flatMap((s) => s.stations.map((x) => [x.id, x.rank])));
+test("rank 0: a place to change, a line's first or last stop, and where two lines part", async () => {
+  const r = rankIn((await readNetwork(zip, opts)).network);
+  assert.equal(r.millbrae, 0, "Caltrain's Millbrae changes to BART");
+  assert.equal(r["bart:mlbr"], 0, "BART's Millbrae is within 450 m of Caltrain's");
+  assert.equal(r["san-francisco"], 0, "Caltrain's first stop");
+  assert.equal(r["palo-alto"], 0, "Caltrain's last stop, Express or not");
+  assert.equal(r["bart:ssan"], 0, "the Red line's other end");
+  assert.equal(r["rail:r3"], 0, "ACE and the Capitol Corridor part at the fork");
+  assert.equal(r["rail:r1"], 0, "both lines' first stop");
+});
+test("rank 1: a Caltrain Express stop; elsewhere two lines, or the busiest third", async () => {
+  const r = rankIn((await readNetwork(zip, opts)).network);
+  assert.equal(r.hillsdale, 1, "Express");
+  assert.equal(r["rail:r2"], 1, "on two lines, one trip each");
+  assert.equal(r["muni:b"], 1, "one line, but three of its stops' seven weekday calls");
+});
+test("rank 2: a quiet stop on one line", async () => {
+  const r = rankIn((await readNetwork(zip, opts)).network);
+  assert.equal(r.belmont, 2);
+  assert.equal(r["bart:sbrn"], 2);
+  assert.equal(r["rail:r5"], 2);
+});
+test("every station has a rank, and a rebuild from the rows in reverse gives each the same one", async () => {
+  const a = (await readNetwork(zip, opts)).network, b = (await readNetwork(shuffledZip, opts)).network;
+  for (const s of a.systems) for (const x of s.stations) assert.ok([0, 1, 2].includes(x.rank), x.id);
+  assert.deepEqual(rankIn(a), rankIn(b));
+  assert.deepEqual(Object.keys(a.systems[1].stations[0]), ["id", "name", "lon", "lat", "rank", "stopIds"]);
+});
+test("an override that removes an interchange takes its rank 0 from both sides; one that adds it gives it to the nearest", async () => {
+  const removed = rankIn((await readNetwork(zip, { ...opts, overrides: { add: {}, remove: { millbrae: ["bart"] } } })).network);
+  assert.equal(removed.millbrae, 1, "no longer a change, still Express");
+  assert.equal(removed["bart:mlbr"], 0, "still the Red line's end");
+  const added = rankIn((await readNetwork(zip, { ...opts, overrides: { add: { belmont: ["rail"] }, remove: {} } })).network);
+  assert.equal(added.belmont, 0);
+  assert.equal(added["rail:r5"], 0, "the nearest regional-rail station to Belmont, rank 2 without it");
+});
+
+// The rule on its own, with stations and lines in any order.
+const st = (id, lon, lat, extra = {}) => ({ id, name: id, lon, lat, stopIds: [id], ...extra });
+const line = (...stations) => ({ stops: stations.map((station, i) => ({ station, alongM: i * 1000 })) });
+const sample = () => [
+  { id: "caltrain", lines: [line("ct:a", "ct:x", "ct:b")], stations: [st("ct:a", -122.4, 37.7, { express: true }), st("ct:x", -122.3, 37.6, { express: true }), st("ct:b", -122.2, 37.5)], trips: new Map() },
+  {
+    id: "bart",
+    // Two lines on a trunk p–q–r that part at r for s and t; u is a stop one of them skips; v is 300 m from a Muni stop.
+    lines: [line("b:p", "b:u", "b:q", "b:r", "b:s"), line("b:p", "b:q", "b:r", "b:t", "b:v")],
+    stations: [st("b:p", -122.0, 37.0), st("b:u", -122.0, 37.05), st("b:q", -122.0, 37.1), st("b:r", -122.0, 37.2), st("b:s", -121.9, 37.3), st("b:t", -122.1, 37.3), st("b:v", -122.1, 37.4)],
+    trips: new Map([["b:p", 20], ["b:u", 10], ["b:q", 20], ["b:r", 20], ["b:s", 10], ["b:t", 10], ["b:v", 10]]),
+  },
+  { id: "muni", lines: [line("m:1", "m:2", "m:3", "m:4")], stations: [st("m:1", -122.6, 37.9), st("m:2", -122.1, 37.4027), st("m:3", -122.62, 37.92), st("m:4", -122.64, 37.94)], trips: new Map([["m:1", 5], ["m:2", 5], ["m:3", 9], ["m:4", 5]]) },
+];
+test("ranks: interchange, terminus, junction 0; Express, two lines, busiest third 1; the rest 2", () => {
+  const r = Object.fromEntries(ranks(sample(), { "ct:x": ["bart"] }));
+  assert.deepEqual(r, {
+    "ct:a": 0, "ct:x": 0, "ct:b": 0, // first stop, a change, last stop
+    "b:p": 0, "b:r": 0, "b:s": 0, "b:v": 0, // the shared first stop; where the lines part; the two other ends (v is also near Muni's m:2)
+    "b:q": 1, "b:u": 2, "b:t": 2, // q on both lines; u on one, skipped by the other; t on one; neither among the busiest
+    "m:1": 0, "m:2": 0, "m:4": 0, "m:3": 1, // m:3 on one line but the busiest (one station of four)
+  });
+});
+test("ranks don't depend on the order of stations, lines or systems", () => {
+  const a = Object.fromEntries(ranks(sample(), { "ct:x": ["bart"] }));
+  const flipped = sample().reverse().map((s) => ({ ...s, lines: [...s.lines].reverse(), stations: [...s.stations].reverse() }));
+  assert.deepEqual(Object.fromEntries([...ranks(flipped, { "ct:x": ["bart"] })].sort()), Object.fromEntries(Object.entries(a).sort()));
+});
+test("partings: a skipped stop doesn't end a shared stretch; lines that rejoin part twice; a crossing is one", () => {
+  assert.deepEqual([...partings([line("a", "b", "c", "d"), line("a", "b", "d")])].sort(), ["a", "d"]);
+  assert.deepEqual([...partings([line("a", "b", "x", "c", "d"), line("a", "b", "y", "c", "d")])].sort(), ["a", "b", "c", "d"]);
+  assert.deepEqual([...partings([line("n", "x", "s"), line("w", "x", "e")])], ["x"]);
+  assert.deepEqual([...partings([line("a", "b", "c"), line("c", "b", "a")])].sort(), ["a", "c"], "the same track the other way round");
 });

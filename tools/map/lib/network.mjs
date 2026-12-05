@@ -27,6 +27,12 @@ export const INTERCHANGE_METRES = 450;
 /** Stops of one system sharing a name this close are one station (a platform per direction). */
 export const SAME_STATION_METRES = 250;
 export const SIMPLIFY_METRES = 15;
+/**
+ * Rank (docs/data.md › Network › Rank): 0 a place to change between systems, a line's first or last stop, or where two
+ * of a system's lines part; 1 a Caltrain Express stop, or, for the other systems, a station on two or more lines or in
+ * the busiest third of its system by weekday trips; 2 the rest. The map shows stations by it as a rider zooms in.
+ */
+export const BUSIEST_SHARE = 1 / 3;
 /** Placing a stop on its line: the first pass of the shape within this much of the nearest one, so a line that doubles back keeps travel order. */
 const PLACE_SLACK_METRES = 25;
 const CALTRAIN = { operators: ["CT"], color: "#15171c" };
@@ -42,6 +48,8 @@ const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const unprefix = (id) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : id);
 const fold = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Names that are one station's: folded, without a last word "station" ("Fremont Station" and "Fremont", ACE's and the Capitol Corridor's stops 4 m apart). */
+const sameName = (a, b) => fold(a).replace(/ station$/, "") === fold(b).replace(/ station$/, "");
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
 const stationName = (s) => titleCase(s.trim()).replace(/ \((northbound|southbound|eastbound|westbound|inbound|outbound)\)$/i, "");
 const inside = (bbox, [lon, lat]) => lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3];
@@ -96,7 +104,7 @@ function drawn(coords, bbox, proj) {
 
 /**
  * Stations of one system from the stops its trips serve: a stop's top parent station where it has one; parents and
- * parentless stops sharing a name within SAME_STATION_METRES are one station. Ids and positions never depend on row order.
+ * parentless stops sharing a name (`sameName`) within SAME_STATION_METRES are one station. Ids and positions never depend on row order.
  */
 function stationsOf(system, served, stopById, bbox) {
   const rootOf = (s) => {
@@ -115,7 +123,7 @@ function stationsOf(system, served, stopById, bbox) {
   for (const id of [...members.keys()].sort(byCode)) {
     const s = stopById.get(id);
     const p = [+s.stop_lon, +s.stop_lat];
-    const twin = groups.find((g) => fold(g.name) === fold(stationName(s.stop_name)) && distance(g.at, p) < SAME_STATION_METRES);
+    const twin = groups.find((g) => sameName(g.name, stationName(s.stop_name)) && distance(g.at, p) < SAME_STATION_METRES);
     if (twin) twin.roots.push(s);
     else groups.push({ name: stationName(s.stop_name), at: p, roots: [s] });
   }
@@ -151,7 +159,90 @@ function lineName(routes, groupBy, long) {
 }
 
 /**
- * `zip` from openZip. `caltrain` is `{ line: LngLat[], stations: { id, name, at, measure }[] }`. Dates are "YYYYMMDD".
+ * Stations where two of a system's lines part (or meet): for each pair of lines, the ends of every stretch they share.
+ * A stretch is the stations both serve, in order along one line and next to each other along the other; it breaks
+ * where both lines go somewhere of their own in between, so a stop one of them skips doesn't end it. A single shared
+ * station (two lines crossing) is a stretch of one, both ends.
+ */
+export function partings(lines) {
+  const seqs = lines.map((l) => {
+    const pos = new Map();
+    for (const { station } of l.stops) if (!pos.has(station)) pos.set(station, pos.size);
+    return pos;
+  });
+  const out = new Set();
+  for (let i = 0; i < seqs.length; i++) {
+    for (let j = i + 1; j < seqs.length; j++) {
+      const a = seqs[i], b = seqs[j];
+      const shared = [...a.keys()].filter((s) => b.has(s));
+      if (!shared.length) continue;
+      const inB = new Map([...shared].sort((x, y) => b.get(x) - b.get(y)).map((s, k) => [s, k]));
+      let start = shared[0];
+      for (let k = 0; k < shared.length; k++) {
+        const here = shared[k], next = shared[k + 1];
+        const breaks = next === undefined
+          || Math.abs(inB.get(next) - inB.get(here)) !== 1
+          || (a.get(next) - a.get(here) > 1 && Math.abs(b.get(next) - b.get(here)) > 1);
+        if (!breaks) continue;
+        out.add(start).add(here);
+        start = next;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Every station's rank, by id (BUSIEST_SHARE above has the rule). `systems` carry `trips` (station id → weekday
+ * trips) and Caltrain's stations `express`. A Caltrain station changes where `interchanges` (450 m, then the hand
+ * list) says; another system's station where another system's station is within 450 m (not counting a Caltrain
+ * station the hand list removes that system from), or where it is its system's nearest to a Caltrain station the hand
+ * list adds it to. Nothing depends on row order: every test is a property of the station, not of its neighbours' order.
+ */
+export function ranks(systems, interchanges) {
+  const rank = new Map();
+  const ct = systems.find((s) => s.id === "caltrain");
+  const others = systems.filter((s) => s.id !== "caltrain");
+  const changes = new Set();
+  for (const s of others) {
+    for (const x of s.stations) {
+      const p = [x.lon, x.lat];
+      const nearOther = others.some((o) => o !== s && o.stations.some((y) => distance(p, [y.lon, y.lat]) <= INTERCHANGE_METRES));
+      const nearCaltrain = (ct?.stations ?? []).some((c) => (interchanges[c.id] ?? []).includes(s.id) && distance(p, [c.lon, c.lat]) <= INTERCHANGE_METRES);
+      if (nearOther || nearCaltrain) changes.add(x.id);
+    }
+  }
+  // The hand list's additions: that system's nearest station to the Caltrain station changes there too.
+  for (const c of ct?.stations ?? []) {
+    for (const id of interchanges[c.id] ?? []) {
+      const near = (others.find((s) => s.id === id)?.stations ?? [])
+        .map((x) => [x.id, distance([c.lon, c.lat], [x.lon, x.lat])])
+        .sort((a, b) => a[1] - b[1] || byCode(a[0], b[0]))[0];
+      if (near) changes.add(near[0]);
+    }
+  }
+  for (const s of systems) {
+    const ends = new Set(s.lines.flatMap((l) => (l.stops.length ? [l.stops[0].station, l.stops.at(-1).station] : [])));
+    const parts = partings(s.lines);
+    const lines = new Map();
+    for (const l of s.lines) for (const st of new Set(l.stops.map((x) => x.station))) lines.set(st, (lines.get(st) ?? 0) + 1);
+    // The busiest third, placed as in a competition (stations with the same trips share a place, 1 + those with more):
+    // a place in the first third of the system's stations, with some station having fewer, so where all tie none is.
+    const counts = s.stations.map((x) => s.trips?.get(x.id) ?? 0);
+    const fewest = Math.min(...counts);
+    const busiest = (n) => n > fewest && 1 + counts.filter((m) => m > n).length <= s.stations.length * BUSIEST_SHARE;
+    for (const x of s.stations) {
+      const change = s.id === "caltrain" ? Boolean(interchanges[x.id]?.length) : changes.has(x.id);
+      const first = change || ends.has(x.id) || parts.has(x.id);
+      const second = s.id === "caltrain" ? Boolean(x.express) : (lines.get(x.id) ?? 0) >= 2 || busiest(s.trips?.get(x.id) ?? 0);
+      rank.set(x.id, first ? 0 : second ? 1 : 2);
+    }
+  }
+  return rank;
+}
+
+/**
+ * `zip` from openZip. `caltrain` is `{ line: LngLat[], stations: { id, name, at, measure, express }[] }`. Dates are "YYYYMMDD".
  * `overrides` is tools/map/interchanges.json: `{ add, remove }`, each `{ [caltrainStationId]: SystemId[] }`.
  * `version` names the feed where its feed_info.txt has no feed_version (build-network.mjs passes the zip's fingerprint).
  * Returns `{ network, timetables, notes }`; `notes` are things worth printing (a line with no colour of its own).
@@ -218,6 +309,12 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     const stations = stationsOf(src.system, new Set(sysTrips.flatMap((t) => t.stops.map((s) => s[1]))), stopById, bbox);
     const stationOf = new Map();
     for (const st of stations) for (const id of st.stopIds) stationOf.set(id, st.id);
+    // Weekday trips calling at each station (a trip counted once however often it passes), for rank's busiest third.
+    const weekdayTrips = new Map(stations.map((st) => [st.id, 0]));
+    for (const t of sysTrips) {
+      if (!days.weekday.has(t.service)) continue;
+      for (const id of new Set(t.stops.map((s) => stationOf.get(s[1])).filter(Boolean))) weekdayTrips.set(id, weekdayTrips.get(id) + 1);
+    }
 
     // Lines: one per route, or per colour (BART publishes a route per direction).
     const groups = new Map();
@@ -264,7 +361,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
       for (const r of l.routeIds) lineOfRoute.set(r, l.id);
     }
     const out = lines.map(({ id, name, color, routeIds, shape, lengthM, stops }) => ({ id, name, color, routeIds, shape, lengthM, stops })).sort((a, b) => byCode(a.id, b.id));
-    systems.push({ id: src.system, operators: src.operators, lines: out, stations });
+    systems.push({ id: src.system, operators: src.operators, lines: out, stations, trips: weekdayTrips });
 
     if (!src.timetable) continue;
     for (const t of sysTrips) {
@@ -306,7 +403,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     }],
     stations: caltrain.stations.map((s) => {
       const [lon, lat] = at5(s.at);
-      return { id: s.id, name: s.name, lon, lat, stopIds: [...ctStops.get(s.id)].sort(byCode) };
+      return { id: s.id, name: s.name, lon, lat, stopIds: [...ctStops.get(s.id)].sort(byCode), express: Boolean(s.express) };
     }).sort((a, b) => byCode(a.id, b.id)),
   });
 
@@ -317,6 +414,12 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     for (const s of overrides.add?.[st.id] ?? []) set.add(s);
     for (const s of overrides.remove?.[st.id] ?? []) set.delete(s);
     if (set.size) interchanges[st.id] = SYSTEM_ORDER.filter((s) => set.has(s));
+  }
+
+  const rankOf = ranks(systems, interchanges);
+  for (const sys of systems) {
+    sys.stations = sys.stations.map(({ id, name, lon, lat, stopIds }) => ({ id, name, lon, lat, rank: rankOf.get(id), stopIds }));
+    delete sys.trips;
   }
 
   const about = { feed: "RG", version, built, weekday, saturday };

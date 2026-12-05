@@ -31,4 +31,20 @@ describe("the committed network", () => {
     expect(interchangesOf(n, "mountain-view")).toContain("vta");
     expect(lineById(n, "caltrain")!.stops).toHaveLength(30);
   });
+  it("ranks every station, the prominent Caltrain ones first, and every system at each rank it can have", () => {
+    const n = network as unknown as Network;
+    const ct = n.systems.find((s) => s.id === "caltrain")!;
+    const rank = (id: string) => ct.stations.find((s) => s.id === id)!.rank;
+    for (const id of ["millbrae", "san-francisco", "san-jose-diridon"]) expect(rank(id), id).toBe(0);
+    expect([0, 1]).toContain(rank("palo-alto"));
+    for (const s of n.systems) for (const x of s.stations) expect([0, 1, 2], x.id).toContain(x.rank);
+    // Caltrain, BART, VTA and Muni have places to change, stops on two lines (or Express) and quiet ones, whatever the
+    // week. Ferries and regional rail always have their ends at 0; whether they have a 1 or a 2 is the week's data
+    // (this week's busiest ferry terminals are all ends already, so ferries have no 1), so a refresh can't fail on it.
+    for (const s of n.systems) {
+      const has = new Set(s.stations.map((x) => x.rank));
+      expect(has.has(0), s.id).toBe(true);
+      if (["caltrain", "bart", "vta", "muni"].includes(s.id)) expect([...has].sort(), s.id).toEqual([0, 1, 2]);
+    }
+  });
 });

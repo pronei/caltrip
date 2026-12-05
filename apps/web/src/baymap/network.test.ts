@@ -19,9 +19,10 @@ const N: PageNetwork = {
     { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, facing: 1, lengthM: 14_000 },
   ],
   stations: [
-    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6] },
-    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6] },
-    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4] },
+    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0 },
+    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6], rank: 0 },
+    { id: "bart:san-bruno", system: "bart", name: "San Bruno", at: [-122.416, 37.638], rank: 1 },
+    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4], rank: 0 },
   ],
   interchanges: { millbrae: ["bart"] },
   empty: ["rail"],
@@ -109,14 +110,34 @@ describe("a line's swatch in the sheet", () => {
   });
 });
 
+describe("the page network's ranks", () => {
+  it("carries every station's rank from the network file, Caltrain's too", () => {
+    const n = pageNetwork();
+    expect(n.stations.every((s) => [0, 1, 2].includes(s.rank))).toBe(true);
+    expect(n.stations.find((s) => s.id === "millbrae")?.rank).toBe(0);
+    expect(n.stations.find((s) => s.id === "bart:mlbr" || (s.system === "bart" && s.name.startsWith("Millbrae")))?.rank).toBe(0);
+  });
+});
+
 describe("stopFeatures", () => {
   it("Caltrain's stops are not in stopFeatures: they are drawn as station marks", () => {
-    const fs = stopFeatures(N, defaults()).features;
+    const fs = stopFeatures(N, defaults(), 15).features;
     expect(fs.some((f) => f.properties.system === "caltrain")).toBe(false);
-    expect(fs.map((f) => f.properties.id)).toEqual(["bart:millbrae", "vta:baypointe"]);
+    expect(fs.map((f) => f.properties.id)).toEqual(["bart:millbrae", "bart:san-bruno", "vta:baypointe"]);
   });
   it("leaves out systems that are off", () => {
-    expect(stopFeatures(N, { ...defaults(), vta: false }).features.map((f) => f.properties.id)).toEqual(["bart:millbrae"]);
+    expect(stopFeatures(N, { ...defaults(), vta: false }, 15).features.map((f) => f.properties.id)).toEqual(["bart:millbrae", "bart:san-bruno"]);
+  });
+  it("draws by rank as the zoom grows, and names one step later", () => {
+    const ids = (z: number, on: SystemsOn = defaults()) => stopFeatures(N, on, z).features.map((f) => `${f.properties.id}${f.properties.named ? "*" : ""}`);
+    expect(ids(9)).toEqual([]);
+    expect(ids(10)).toEqual(["bart:millbrae", "vta:baypointe"]);
+    expect(ids(11)).toEqual(["bart:millbrae*", "bart:san-bruno", "vta:baypointe*"]);
+    expect(ids(12)).toEqual(["bart:millbrae*", "bart:san-bruno*", "vta:baypointe*"]);
+  });
+  it("with one system on, its ranks 0 and 1 show from the start, as Caltrain's do", () => {
+    const bartOnly = { ...allOff, bart: true };
+    expect(stopFeatures(N, bartOnly, 8).features.map((f) => [f.properties.id, f.properties.named])).toEqual([["bart:millbrae", true], ["bart:san-bruno", false]]);
   });
 });
 

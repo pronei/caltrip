@@ -29,9 +29,15 @@ describe("the new map's style", () => {
       for (const id of TRANSIT) expect(ids.indexOf(id)).toBeGreaterThan(slot);
       expect(ids.at(-1)).toBe(LAYER.vehicleSlot);
     });
-    it(`draws other systems' stops from the middle band and their names from the near band (${theme})`, () => {
-      expect(layer(LAYER.systemStops).minzoom).toBe(BAND.middle);
-      expect(layer(LAYER.systemStopNames).minzoom).toBe(BAND.near);
+    it(`draws other systems' stops and names at every zoom the controller pushes them, as symbols that fade in (${theme})`, () => {
+      // What shows is by rank (labels.ts › SHOW_FROM), pushed as features: no layer of the stops waits on a zoom.
+      for (const id of [LAYER.systemStops, LAYER.systemStopNames, LAYER.stations, LAYER.stationNames]) {
+        expect(layer(id).minzoom, id).toBeUndefined();
+        expect((style.layers.find((l) => l.id === id) as { type: string }).type, id).toBe("symbol");
+      }
+      expect(JSON.stringify(layer(LAYER.systemStops).layout?.["icon-image"])).toContain(`-${theme}`);
+      expect(JSON.stringify(layer(LAYER.systemStopNames).filter)).toContain("named");
+      expect(JSON.stringify(layer(LAYER.systemStopNames).layout?.["symbol-sort-key"])).toContain("rank");
     });
     it(`names systems along their lines in the far and middle bands only (${theme})`, () => {
       expect(layer(LAYER.systemNames).maxzoom).toBe(BAND.near);
