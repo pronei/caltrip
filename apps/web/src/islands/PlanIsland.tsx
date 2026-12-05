@@ -56,6 +56,9 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [result, setResult] = useState<Result>(scenario ? { options: initial, cadence, fare, source: "illustrative", at: Date.parse(scenario) } : "loading");
   const [fastest, setFastest] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  // The pair is known after hydration (it may come from the address): until then nothing on the page names a station
+  // of it outside the station bar, since the HTML is the default pair's whatever the address asks for (#148).
+  const known = Boolean(scenario) || hydrated;
   // The row that is open (a <details name> keeps one): its train's own trip is followed while it is.
   const [openTrain, setOpenTrain] = useState<number | null>(null);
   // That train's own trip view: the stream the open row follows (one per topic per page, so this is the same one).
@@ -183,7 +186,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       {/* The next hour needs the rider's clock: without script (and no scenario moment) the card would be an empty box. */}
       <section className={`card ${s.cadence} ${scenario ? "" : "ct-js-only"}`} aria-labelledby="cadence-title">
         <div className={s.cadenceHead}>
-          <h2 id="cadence-title" className="ct-text-label">Trains to {name(pair.to)}, next hour</h2>
+          <h2 id="cadence-title" className="ct-text-label">{known ? `Trains to ${name(pair.to)}, next hour` : "Trains in the next hour"}</h2>
           <InfoTip label="What the ticks mean" align="end" className="ct-js-only">
             <p>The strip runs from now, at the left, to an hour from now. The words beside it say how many trains go in that hour and how far apart they are; the rows below have the times.</p>
             <CadenceKey announce />
@@ -198,9 +201,12 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       {result === "loading" ? (
         // About as tall as the five options that replace it, so what follows doesn't move when they arrive (#95).
         <div className={`${s.pending} ct-js-only`}>
-          {/* The default pair's fare is in the page already: the largest text is painted with the page, not after the options. */}
-          {pair.from === fixture.from && pair.to === fixture.to ? rate(fare) : null}
-          <p className={s.count} role="status">Loading trains from {name(pair.from)}…</p>
+          {/* A line as long as the fare line, in the page already, so the largest text is painted with the page and not after
+              the options (#95). It names no fare and no station: the page's HTML is the same for every pair, and the
+              pair is known only after hydration, so the default pair's fare would be the wrong one on any other (#148). */}
+          <p className={s.rate}>One Clipper fare for every train · tap on where you board, tap off where you get off</p>
+          {/* No station either: the line would change at hydration, and a status line's new words count as a shift. */}
+          <p className={s.count} role="status">Loading trains…</p>
           <Skeleton variant="card" count={5} />
         </div>
       ) : result === "offline" || !options.length ? (

@@ -128,3 +128,51 @@ test("the late stub on the last train is as long as its delay, whatever time it 
   expect(stub, `bar ${bar}px, stub ${stub}px`).toBeGreaterThan(0);
   expect(stub! / bar!).toBeCloseTo(35 / last.minutes, 1);
 });
+
+test.describe("a pair that isn't the default (#148)", () => {
+  const path = "/plan/?from=millbrae&to=san-jose-diridon";
+
+  test("the page names no fare and no station of the default pair before it knows the pair", async ({ page }) => {
+    // The HTML is the same for every address; outside the station bar it says nothing that belongs to one pair.
+    const html = await (await page.request.get(path)).text();
+    expect(html).not.toMatch(/tap on at San Francisco|tap off at Palo Alto|Loading trains from|Trains to Palo Alto/);
+  });
+
+  /** Layout shift while the page loads at 390x844, CPU six times slower, until its rows are there and a moment after. */
+  async function shifts(page: Page, at: string) {
+    await page.clock.install({ time: EVENING.getTime() });
+    await routeLive(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: { value: number; nodes: string[] }[] };
+      w.__shifts = [];
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node }[] }[]) {
+          if (!e.hadRecentInput) w.__shifts.push({ value: e.value, nodes: e.sources.map((x) => (x.node as Element | undefined)?.outerHTML?.slice(0, 80) ?? "?") });
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.goto(at);
+    await expect(list(page).first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    const all = await page.evaluate(() => (window as unknown as { __shifts: { value: number; nodes: string[] }[] }).__shifts);
+    return { cls: all.reduce((a, s) => a + s.value, 0), all };
+  }
+
+  test("nothing moves that doesn't move for the default pair, with the CPU six times slower", async ({ browser }) => {
+    const run = async (at: string) => {
+      const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+      const out = await shifts(await ctx.newPage(), at);
+      await ctx.close();
+      return out;
+    };
+    const other = await run(path), usual = await run("/plan/");
+    test.info().annotations.push({ type: "cls", description: `${path}: ${other.cls.toFixed(4)}; /plan/: ${usual.cls.toFixed(4)}` });
+    // The station bar grows when its pickers hydrate, on every pair (another package's, and about to change): the
+    // default pair's run measures it. A pair from the address adds nothing of its own (the Cadence heading's second
+    // line, when the destination's name is long, is 0.0004).
+    expect(other.cls - usual.cls, JSON.stringify(other.all, null, 1)).toBeLessThan(0.001);
+    expect(other.cls).toBeLessThan(0.01);
+  });
+});
