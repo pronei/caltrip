@@ -120,4 +120,41 @@ describe("LineStrip", () => {
     expect(host.textContent).toContain("Your trip");
     expect(host.firstElementChild!.getAttribute("aria-hidden")).toBe("true");
   });
+
+  describe("the hover name sits over its station (#162)", () => {
+    const line: LineStripStation[] = [
+      { id: "san-francisco", name: "San Francisco", offset: 0, express: true },
+      { id: "broadway", name: "Broadway", offset: 0.1973 },
+      { id: "burlingame", name: "Burlingame", offset: 0.2117 },
+      { id: "san-mateo", name: "San Mateo", offset: 0.2298, express: true },
+      { id: "morgan-hill", name: "Morgan Hill", offset: 0.8711 },
+      { id: "san-martin", name: "San Martin", offset: 0.9201 },
+      { id: "gilroy", name: "Gilroy", offset: 1 },
+    ];
+    // A bubble's `left` is read against its pointer cell, so it must be a share of that cell, never a calc() of strip terms.
+    const bubbleLeft = (name: string) => {
+      const cell = [...host.querySelectorAll<HTMLElement>("a[tabindex='-1']")].find((a) => a.textContent === name)!;
+      return (cell.firstElementChild as HTMLElement).style.left;
+    };
+    const share = (a: number, o: number, b: number) => `${Math.round(((o - a) / (b - a)) * 100000) / 1000}%`;
+
+    it("a sparse stretch: San Martin sits 38% along its cell, not at the strip's 92%", () => {
+      render({ stations: line, trains: [], trip: undefined });
+      expect(bubbleLeft("San Martin")).toBe(share((0.8711 + 0.9201) / 2, 0.9201, (0.9201 + 1) / 2));
+      expect(bubbleLeft("San Martin")).toBe("38.014%");
+      expect(bubbleLeft("Morgan Hill")).toMatch(/^[\d.]+%$/);
+    });
+
+    it("a dense stretch: Burlingame between Broadway and San Mateo", () => {
+      render({ stations: line, trains: [], trip: undefined });
+      expect(bubbleLeft("Burlingame")).toBe(share((0.1973 + 0.2117) / 2, 0.2117, (0.2117 + 0.2298) / 2));
+      expect(bubbleLeft("Burlingame")).toMatch(/^[\d.]+%$/);
+    });
+
+    it("the terminals sit PAD in from the strip's edge, which is the cell's edge", () => {
+      render({ stations: line, trains: [], trip: undefined });
+      expect(bubbleLeft("San Francisco")).toBe("10px");
+      expect(bubbleLeft("Gilroy")).toBe("calc(100% - 10px)");
+    });
+  });
 });

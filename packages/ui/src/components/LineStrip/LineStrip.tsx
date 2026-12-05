@@ -81,6 +81,11 @@ const px = (offset: number, w: number) => PAD + offset * (w - 2 * PAD);
 const textWidth = (text: string) => Math.ceil(text.length * 6.9);
 const chipWidth = (t: LineStripTrain) => Math.max(32, String(t.train).length * 6.7 + 10) + (t.delayMinutes && t.delayMinutes > 0 ? 6 + String(Math.round(t.delayMinutes)).length * 7.5 + 8 : 0);
 
+/** Where a station sits in its pointer cell (which spans `a`..`b` of the line), as a share of the cell: `(offset − a) / (b − a)`. */
+function bubbleShare(a: number, offset: number, b: number): string {
+  return `${Math.round(((offset - a) / (b - a)) * 100000) / 1000}%`;
+}
+
 /** "at Palo Alto" or "between Millbrae and San Mateo" (in the order the train meets them), from an offset. */
 export function lineWhere(stations: LineStripStation[], offset: number, direction: "sb" | "nb"): string {
   const sorted = [...stations].sort((a, b) => a.offset - b.offset);
@@ -211,14 +216,18 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
         {/* Pointer targets: each station's stretch of the line, 44px tall, named on hover. The keyboard uses the list below. */}
         <span className={s.cells} style={{ top: ROW.line - 22 }}>
           {sorted.map((st, i) => {
-            const a = i === 0 ? 0 : (sorted[i - 1].offset + st.offset) / 2;
-            const b = i === sorted.length - 1 ? 1 : (st.offset + sorted[i + 1].offset) / 2;
-            const left = i === 0 ? "0px" : x(a);
-            const right = i === sorted.length - 1 ? "100%" : x(b);
+            const first = i === 0, lastCell = i === sorted.length - 1;
+            const a = first ? 0 : (sorted[i - 1].offset + st.offset) / 2;
+            const b = lastCell ? 1 : (st.offset + sorted[i + 1].offset) / 2;
+            // The ends reach PAD past the terminal, so its edge is the strip's edge.
+            const left = first ? `calc(${x(st.offset)} - ${PAD}px)` : x(a);
+            const right = lastCell ? `calc(${x(st.offset)} + ${PAD}px)` : x(b);
+            // Percentages inside the cell mean the cell's width, so place the bubble by its share of the cell's stretch.
+            const bubbleLeft = first ? `${PAD}px` : lastCell ? `calc(100% - ${PAD}px)` : bubbleShare(a, st.offset, b);
             return (
               <a key={st.id} tabIndex={-1} href={st.href ?? `/stations/${st.id}`} className={s.cell} style={{ left, width: `calc(${right} - ${left})` }}>
                 <span className={cx(s.bubble, st.offset < 0.12 ? s.bubbleStart : st.offset > 0.88 ? s.bubbleEnd : undefined)}
-                  style={{ left: `calc(${x(st.offset)} - ${left})` }}>{st.name}</span>
+                  style={{ left: bubbleLeft }}>{st.name}</span>
               </a>
             );
           })}
