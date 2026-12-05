@@ -87,7 +87,7 @@ body{margin:0}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"bart"},"state":{"editor":"enum","options":["rest","hover","peek","pinned"],"default":"rest"},"mode":{"editor":"enum","options":["on","off","nolive","missing","solo"],"default":"on"},"up":{"editor":"boolean","default":false},"focus":{"editor":"boolean","default":false},"pointer":{"editor":"boolean","default":false},"onEnter":{"editor":null},"onLeave":{"editor":null},"onToggle":{"editor":null},"onSwitch":{"editor":null},"pointerAt":{"editor":null},"fading":{"editor":"boolean","default":false},"$preview":{"width":368,"height":300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"bart"},"state":{"editor":"enum","options":["rest","hover","peek","pinned"],"default":"rest"},"mode":{"editor":"enum","options":["on","off","nolive","missing","solo","quiet"],"default":"on"},"up":{"editor":"boolean","default":false},"focus":{"editor":"boolean","default":false},"pointer":{"editor":"boolean","default":false},"onEnter":{"editor":null},"onLeave":{"editor":null},"onToggle":{"editor":null},"onSwitch":{"editor":null},"pointerAt":{"editor":null},"fading":{"editor":"boolean","default":false},"$preview":{"width":368,"height":300}}'>
 // Names, lines and their colours: the weekly network file (511 regional GTFS, 2026-11-25). Train counts are
 // illustrative. Rates are the service's: positions every 60 s, BART's stop times every 30 s (they stretch when keys
 // are short, which the general key's halo says in time).
@@ -99,9 +99,9 @@ const D = {
     lines: [['Orange Line', '#cc6600'], ['Green Line', '#379400'], ['Blue Line', '#007acc']] },
   muni: { name: 'Muni Metro', on: '29 trains · positions from 511', off: 'Off', stop: 'Muni Metro stop', change: 'Change for Caltrain at San Francisco, 22nd Street and Bayshore', how: 'Positions from 511, about every minute',
     lines: [['J', '#a96614'], ['K', '#437c93'], ['L', '#942d83'], ['M', '#008547'], ['N', '#005b95'], ['T', '#bf2b45']] },
-  ferry: { name: 'Ferries', on: '6 boats · positions from 511', off: 'Off · San Francisco Bay Ferry, Golden Gate Ferry', stop: 'Ferry terminal', how: 'Positions from 511, about every minute; the timetable when it has none',
+  ferry: { name: 'Ferries', on: '6 boats · positions from 511', off: 'Off · San Francisco Bay Ferry, Golden Gate Ferry', quiet: 'On · no boats running right now. Next sailing 6:25 AM, by the timetable', stop: 'Ferry terminal', how: 'Positions from 511, about every minute; the timetable when it has none',
     lines: [['Alameda Seaplane', '#df7a1c'], ['Angel Island', '#cc3333'], ['Harbor Bay', '#c74a5d'], ['Larkspur', '#cc3333'], ['Oakland & Alameda', '#4fab47'], ['Oakland Alameda Water Shuttle', '#ffd400'], ['Richmond', '#004576'], ['Sausalito', '#cc3333'], ['South San Francisco', '#851f83'], ['Tiburon', '#cc3333'], ['Triangle', '#cc3333'], ['Vallejo', '#008c99']] },
-  rail: { name: 'Regional rail', on: '4 trains · from the timetable', off: 'Off · ACE, Capitol Corridor', stop: 'Station', change: 'Change for Caltrain at Santa Clara and San Jose Diridon', how: 'Positions from 511 for a few trains; the rest from the timetable',
+  rail: { name: 'Regional rail', on: '4 trains · from the timetable', off: 'Off · ACE, Capitol Corridor', quiet: 'On · no trains running right now. Next 5:42 AM, by the timetable', stop: 'Station', change: 'Change for Caltrain at Santa Clara and San Jose Diridon', how: 'Positions from 511 for a few trains; the rest from the timetable',
     lines: [['Altamont Commuter Express', '#77297d'], ['Capitol Corridor', '#15171c']] }
 };
 const MARKS = {
@@ -125,7 +125,7 @@ class Component extends DCLogic {
     const missing = mode === 'missing';
     const on = this.state.on !== null ? this.state.on : !(mode === 'off' || missing);
     const own = !this.props.onToggle;
-    const note = missing ? 'Not in this week’s data' : !on ? d.off : mode === 'nolive' ? 'No live data right now' : d.on;
+    const note = missing ? 'Not in this week’s data' : !on ? d.off : mode === 'nolive' ? 'No live data right now' : mode === 'quiet' ? (d.quiet || 'On · nothing running right now') : d.on;
     const open = st === 'peek' || st === 'pinned';
     return {
       theme: this.props.theme === 'dark' ? 'dark' : 'light',

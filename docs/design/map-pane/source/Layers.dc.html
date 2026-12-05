@@ -26,8 +26,14 @@ body{margin:0}
 <dc-import name="SystemCard" theme="{{theme}}" system="{{c.system}}" state="{{c.state}}" mode="{{c.mode}}" up="{{c.up}}" pointer="{{c.pointer}}" pointer-at="{{c.pointerAt}}" fading="{{c.fading}}" on-enter="{{enter}}" on-leave="{{leave}}" on-toggle="{{toggle}}" on-switch="{{flip}}" hint-size="100%,60px"></dc-import>
 </sc-for>
 </div>
+<sc-if value="{{isSolo}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty mp-after" role="status">Only {{soloName}} is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.</p>
+</sc-if>
 <sc-if value="{{allOff}}" hint-placeholder-val="{{false}}">
-<p class="mp-empty mp-after">Every system is off. The map shows streets and water only.</p>
+<p class="mp-empty mp-after" role="status">Every system is off. The map shows streets and water only.</p>
+</sc-if>
+<sc-if value="{{changed}}" hint-placeholder-val="{{false}}">
+<button type="button" class="mp-usual" onClick="{{usual}}">Show the usual systems</button>
 </sc-if>
 </div>
 <div class="mp-group" role="group" aria-labelledby="ly-roads">
@@ -48,7 +54,7 @@ body{margin:0}
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","one","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"peek":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pinned":{"editor":"text","default":""},"hover":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pointer":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"up":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"fading":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"$preview":{"width":368,"height":620}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","all","one","rail","quiet","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"peek":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pinned":{"editor":"text","default":""},"hover":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pointer":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"up":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"fading":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"$preview":{"width":368,"height":620}}'>
 // The six systems as cards. Pointing at a card's head for 150 ms opens its key over the cards below (they never move);
 // leaving the head closes it. A click (or Enter, Space, a tap) pins it open in place: the cards below make room.
 // The switch is its own control and neither opens nor pins.
@@ -58,9 +64,13 @@ const START = {
   one: { caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false },
   nolive: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
   missing: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  all: { caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: true },
+  rail: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: true },
+  quiet: { caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: false },
   off: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false }
 };
 const TRAFFIC = { off: 'From TomTom', fresh: 'From TomTom, 2 min ago', old: 'From TomTom, 14 min ago · may be out of date', unavailable: 'Not available right now' };
+const NAMES = { caltrain: 'Caltrain', bart: 'BART', vta: 'VTA light rail', muni: 'Muni Metro', ferry: 'Ferries', rail: 'Regional rail' };
 const REST_MS = 150;
 
 class Component extends DCLogic {
@@ -77,13 +87,16 @@ class Component extends DCLogic {
     const count = Object.values(on).filter(Boolean).length;
     const cards = ORDER.map((system) => {
       const missing = mode === 'missing' && system === 'ferry';
-      let m = missing ? 'missing' : !on[system] ? 'off' : (mode === 'nolive' && system === 'muni') ? 'nolive' : count === 1 ? 'solo' : 'on';
+      let m = missing ? 'missing' : !on[system] ? 'off' : (mode === 'nolive' && system === 'muni') ? 'nolive' : (mode === 'quiet' && system === 'ferry' && !this.state.on) ? 'quiet' : count === 1 ? 'solo' : 'on';
       const state = pinned.includes(system) ? 'pinned' : peek === system ? 'peek' : hover === system ? 'hover' : 'rest';
       return { system, mode: m, state: this.props.fading === system ? 'peek' : state, fading: this.props.fading === system, up: this.props.up === system, pointer: this.props.pointer === system, pointerAt: system === 'caltrain' ? 170 : 150 };
     });
     return {
       theme: this.props.theme === 'dark' ? 'dark' : 'light',
       cards, allOff: count === 0,
+      isSolo: count === 1, soloName: NAMES[ORDER.find((s) => on[s])] || '',
+      changed: ORDER.some((s) => !!on[s] !== START.default[s]),
+      usual: () => this.setState({ on: START.default }),
       trafficOn, trafficOff: t === 'unavailable',
       trafficNote: trafficOn && t === 'off' ? TRAFFIC.fresh : TRAFFIC[t],
       toggleTraffic: (v) => this.setState({ traffic: !!v }),
