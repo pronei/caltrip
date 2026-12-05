@@ -124,7 +124,12 @@ if (existsSync(networkFile)) {
     for (const x of s.stations) {
       if (!ownId(x.id) || !x.name || !x.stopIds?.length && s.id !== "caltrain") { expect(false, `network.json: station ${x.id} of ${s.id} is malformed`); break; }
       if (!inBay([x.lon, x.lat])) { expect(false, `network.json: station ${x.id} is outside the Bay box`); break; }
+      // Rank (lib/network.mjs › ranks): the map shows stations by it as a rider zooms in.
+      if (![0, 1, 2].includes(x.rank)) { expect(false, `network.json: station ${x.id} has no rank 0, 1 or 2; rebuild it with build-network.mjs`); break; }
     }
+    const ends = new Set(s.lines.flatMap((l) => [l.stops[0]?.station, l.stops.at(-1)?.station]));
+    const wrongEnd = s.stations.find((x) => ends.has(x.id) && x.rank !== 0);
+    expect(!wrongEnd, `network.json: ${wrongEnd?.id} ends a line but is not rank 0`);
     expect(s.stations.every((x, i, a) => !i || a[i - 1].id < x.id), `network.json: ${s.id} stations are not sorted by id`);
     expect(s.lines.every((l, i, a) => !i || a[i - 1].id < l.id), `network.json: ${s.id} lines are not sorted by id`);
     for (const l of s.lines) {
@@ -144,6 +149,7 @@ if (existsSync(networkFile)) {
   expect(JSON.stringify(ct?.lines[0]?.stops.map((x) => x.station)) === JSON.stringify(corridor.stations.map((x) => x.id)), "network.json: Caltrain's stops are not corridor.json's stations in order");
   for (const [k, v] of Object.entries(n.interchanges)) {
     expect(stationIds.get("caltrain").has(k), `network.json: interchanges names ${k}, not a Caltrain station`);
+    expect(ct?.stations.find((x) => x.id === k)?.rank === 0, `network.json: ${k} is a place to change but not rank 0`);
     expect(v.length && v.every((x, i) => x !== "caltrain" && SYSTEM_ORDER.includes(x) && (!i || SYSTEM_ORDER.indexOf(v[i - 1]) < SYSTEM_ORDER.indexOf(x))), `network.json: ${k}'s interchanges ${v.join(",")} are not systems in order`);
   }
   const counts = n.systems.map((s) => `${s.id} ${s.lines.length}/${s.stations.length}`).join(", ");

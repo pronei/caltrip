@@ -8,7 +8,7 @@
 //   --today=YYYY-MM-DD the day the service dates are counted from (default: today in California)
 //
 // The rules are in lib/network.mjs and docs/data.md › Network. Caltrain's line and stations come from
-// apps/web/src/map/data/corridor.json (build-corridor.mjs) with names from @caltrip/data; the hand-kept exceptions
+// apps/web/src/map/data/corridor.json (build-corridor.mjs) with names and Express stops from @caltrip/data; the hand-kept exceptions
 // to the 450 m interchange rule from interchanges.json. Nothing else is typed by hand. A rebuild from the same feed
 // on the same day writes the same bytes: `about.built` is that day, not the clock.
 import { createHash } from "node:crypto";
@@ -31,8 +31,8 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error(`--today=${today}: expec
 
 const json = (file) => JSON.parse(readFileSync(file, "utf8"));
 const corridor = json(join(MAP_DATA, "corridor.json"));
-const names = new Map(json(join(REPO, "packages/data/generated/caltrain.json")).stations.map((s) => [s.id, s.name]));
-const caltrain = { line: corridor.line, stations: corridor.stations.map((s) => ({ id: s.id, name: names.get(s.id) ?? s.id, at: s.at, measure: s.measure })) };
+const timetable = new Map(json(join(REPO, "packages/data/generated/caltrain.json")).stations.map((s) => [s.id, s]));
+const caltrain = { line: corridor.line, stations: corridor.stations.map((s) => ({ id: s.id, name: timetable.get(s.id)?.name ?? s.id, at: s.at, measure: s.measure, express: Boolean(timetable.get(s.id)?.express) })) };
 const overrides = json(join(TOOLS, "interchanges.json"));
 
 const file = await feed("RG");

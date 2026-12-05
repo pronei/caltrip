@@ -50,12 +50,21 @@ export interface NetworkLine {
   stops: { station: string; alongM: number }[];
 }
 
+export type StationRank = 0 | 1 | 2;
+
 export interface NetworkStation {
   /** `"<system>:<slug>"`; Caltrain's keep the app's ids (`"millbrae"`). */
   id: string;
   name: string;
   lon: number;
   lat: number;
+  /**
+   * How prominent it is, from the data (tools/map/lib/network.mjs › ranks; docs/data.md › Network › Rank): 0 a place to
+   * change between systems, a line's first or last stop, or where two of its system's lines part; 1 a Caltrain Express
+   * stop, or another system's station on two or more lines or in its system's busiest third by weekday trips; 2 the
+   * rest. The map draws and names stations by it as a rider zooms in.
+   */
+  rank: StationRank;
   /** The regional feed's stop ids (platforms and parent), exactly as it writes them. */
   stopIds: string[];
 }
