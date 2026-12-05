@@ -6,7 +6,7 @@
 import { localParts, nextTrips, pairSource, shiftDate, tripsOn, type OriginFile, type PairSource, type PairTrip } from "@caltrip/data";
 import type { DepartureRowProps, Service, TimetableRow } from "@caltrip/ui";
 import { clockMinutes } from "./clock";
-import { LATE_SLACK } from "./plan";
+import { LATE_SLACK } from "./board";
 
 export type Pair = { from: string; to: string };
 export type Origin = { src: PairSource; fares: Record<string, number>; feed: OriginFile["feed"] };
@@ -94,7 +94,11 @@ export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: strin
   };
 }
 
-/** Plan's options for a pair at `at`, from the origin's `/schedule/<id>.json`. */
+/**
+ * Plan's options for a pair at `at`, from the origin's `/schedule/<id>.json`. They reach back as far as the station
+ * board does (`LATE_SLACK`, an hour) for trains 511 may still expect: a train 40 minutes late stays a row until it
+ * leaves, as it stays on the board (#143). 511's station view itself reaches 45 minutes back.
+ */
 export async function planFor(p: Pair, at: string, timeZone: string) {
   const o = await loadOrigin(p.from);
   return optionsFor(o.src, p, at, timeZone, o.fares, LATE_SLACK);

@@ -1,10 +1,11 @@
 // WP10 (#90): Plan's options carry what is true of each train: its stops with times, what it skips, where it runs.
 // Worked out from one origin's schedule file (what the island fetches) and checked against the whole-schedule queries
 // in @caltrip/data, for San Francisco → Palo Alto on a weekday evening and a Saturday, and for pairs an Express skips.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { originFile, pairSource } from "@caltrip/data";
 import { caltrain, caltrainData } from "@caltrip/data/caltrain";
-import { optionsFor } from "../src/lib/trips";
+import { optionsFor, planFor } from "../src/lib/trips";
+import { LATE_SLACK } from "../src/lib/board";
 
 const TZ = caltrainData.timezone;
 const src = (id: string) => pairSource(originFile(caltrainData, id));
@@ -147,7 +148,7 @@ describe("how a row compares with the others", () => {
 // WP10 milestone 3: 511's values over the schedule. Matched to the run by train and scheduled instant; a late train
 // stays until it leaves; a cancelled one stays in the list; nothing is re-sorted.
 import type { StationView } from "@caltrip/data/live/browser";
-import { alertsFor, cadenceNote, LATE_SLACK, overlay } from "../src/lib/plan";
+import { alertsFor, cadenceNote, overlay } from "../src/lib/plan";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const pool = (at: string, from = SF, to = PA) => optionsFor(src(from), { from, to }, at, TZ, {}, LATE_SLACK);
@@ -195,6 +196,22 @@ describe("511's values over Plan's rows", () => {
     const later = "2026-11-12T18:25:00-08:00", laterPool = pool(later).options;
     expect(trains(overlay(laterPool, viewOf(laterPool, { 526: four }), Date.parse(later)))).toEqual([154, 428, 156, 158, 160]);
     expect(trains(overlay(options, viewOf(options, { 526: { ...four, status: "departed" } }), Date.parse(at)))).toEqual([154, 428, 156, 158, 160]);
+  });
+
+  it("keeps a train that is more than 30 minutes late while 511 still expects it, as the station board does (#143)", async () => {
+    // The page's own path: planFor over the origin's file (here the committed schedule's), with its own look-back.
+    vi.stubGlobal("fetch", async (url: string) => ({ ok: true, json: async () => originFile(caltrainData, /\/schedule\/(.+)\.json$/.exec(url)![1]!) }));
+    try {
+      // 6:51 PM: the 6:20 PM 526 is 40 minutes late, so 511 expects it at 7:00.
+      const at = "2026-11-12T18:51:00-08:00";
+      const { options } = await planFor({ from: SF, to: PA }, at, TZ);
+      const sched = Date.parse("2026-11-12T18:20:00-08:00");
+      const forty = viewOf(options, { 526: { delayMinutes: 40, expectedAt: iso(sched + 40 * 60_000) } });
+      const rows = overlay(options, forty, Date.parse(at));
+      expect(rows[0]).toMatchObject({ o: { train: 526, departsAt: sched }, status: "scheduled", delay: 40 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("without a live view, the schedule alone drops a train once its time has passed", () => {

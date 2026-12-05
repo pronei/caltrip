@@ -1,14 +1,12 @@
 /**
  * 511's values over Plan's options, and which of them show. Pure and tiny: it is in the page's first script, so
  * everything that needs the schedule stays in `lib/trips.ts`, loaded after hydration, and what only an open row needs
- * (`lib/compare.ts`) is loaded with it.
+ * (`lib/compare.ts`) is loaded with it. How far back the options reach for late trains is the station board's
+ * `LATE_SLACK` (`lib/board.ts`), used by `lib/trips.ts`.
  */
 
 import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { Pair, PlanOption } from "./trips";
-
-/** How far back (minutes) a train that was due may still be at the platform, running late. */
-export const LATE_SLACK = 30;
 
 export type Status = "scheduled" | "boarding" | "departed" | "cancelled";
 /** An option with what 511 says of it: `live` is whether it said anything; `delay` is minutes late (scenario: the fixture's). */
