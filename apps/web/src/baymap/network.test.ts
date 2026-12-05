@@ -19,9 +19,9 @@ const N: PageNetwork = {
     { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, facing: 1, lengthM: 14_000 },
   ],
   stations: [
-    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6] },
-    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6] },
-    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4] },
+    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0 },
+    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6], rank: 0 },
+    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4], rank: 0 },
   ],
   interchanges: { millbrae: ["bart"] },
   empty: ["rail"],
@@ -106,6 +106,15 @@ describe("a line's swatch in the sheet", () => {
   it("is the agency's colour, or its system's token where the agency publishes none", () => {
     expect(swatchColor("bart", "#ff0000")).toBe("#ff0000");
     expect(swatchColor("rail", "")).toBe("var(--ct-system-rail)");
+  });
+});
+
+describe("the page network's ranks", () => {
+  it("carries every station's rank from the network file, Caltrain's too", () => {
+    const n = pageNetwork();
+    expect(n.stations.every((s) => [0, 1, 2].includes(s.rank))).toBe(true);
+    expect(n.stations.find((s) => s.id === "millbrae")?.rank).toBe(0);
+    expect(n.stations.find((s) => s.id === "bart:mlbr" || (s.system === "bart" && s.name.startsWith("Millbrae")))?.rank).toBe(0);
   });
 });
 

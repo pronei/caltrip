@@ -1,10 +1,41 @@
-// What a Caltrain station is called on the map: its name, the systems it connects to in small type under it, the
-// mark that says how well connected it is, and whether its name shows at this zoom. Where a station connects is a
-// fact about the station, so none of this follows the system switches.
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+// What a station is called on the map and when it shows: Caltrain's name, the systems it connects to in small type
+// under it and the mark that says how well connected it is; and, for every system's stations, the zoom from which
+// each rank's mark and name are drawn (SHOW_FROM, the one table). Where a station connects is a fact about the
+// station, so its mark and words don't follow the system switches; only when it shows does (one system on, below).
+import { SYSTEM_NAME, type StationRank, type SystemId } from "@caltrip/data/network";
 import type { MapStation } from "../map/model";
-import type { Band } from "./camera";
+import { ZOOM, type Band } from "./camera";
 import type { FeatureCollection, Point } from "./network";
+
+/** Shown at every zoom the map allows. */
+export const ALWAYS = ZOOM.min;
+
+/**
+ * From which zoom each rank's marks and names show (WP22's start values; docs/map.md › What shows at each zoom).
+ * Rank comes from the network file (tools/map ranks): 0 a place to change, a line's end, or where two lines part;
+ * 1 a Caltrain Express stop, or another system's station on two lines or in its busiest third; 2 the rest. Every
+ * name shows no earlier than its mark, and zooming in only ever adds (labels.test.ts walks it).
+ */
+export const SHOW_FROM = {
+  caltrain: { mark: [ALWAYS, ALWAYS, 9.5], name: [ALWAYS, 9.5, 11] },
+  other: { mark: [9.5, 11, 12], name: [10.6, 12, 13] },
+} as const satisfies Record<string, Record<"mark" | "name", readonly [number, number, number]>>;
+
+export type Shows = "mark" | "name";
+
+/** Caltrain's row for Caltrain, and for a system that is the only one on (it is treated as Caltrain is); else the others'. */
+export const rowOf = (system: SystemId, solo: SystemId | null) => (system === "caltrain" || system === solo ? SHOW_FROM.caltrain : SHOW_FROM.other);
+
+/** Whether a station of `system` and `rank` shows its mark or name at `zoom`, with `solo` the one system on (or null). */
+export function showsAt(what: Shows, system: SystemId, rank: StationRank, zoom: number, solo: SystemId | null): boolean {
+  return zoom >= rowOf(system, solo)[what][rank];
+}
+
+/** Every zoom at which something starts to show, ascending: the controller pushes the stations again as it crosses one. */
+export const THRESHOLDS: number[] = [...new Set(Object.values(SHOW_FROM).flatMap((r) => [...r.mark, ...r.name]))].filter((z) => z > ALWAYS).sort((a, b) => a - b);
+
+/** How many thresholds `zoom` has passed: what's shown changes only when this does. */
+export const stageOf = (zoom: number) => THRESHOLDS.filter((z) => zoom >= z).length;
 
 export const SHORT_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferry", rail: "Rail" };
 
