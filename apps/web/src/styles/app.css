@@ -15,6 +15,9 @@
 
 /* Below 960px the TabBar is fixed to the bottom: everything scrolls clear of it and the home indicator (#29). */
 body { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(var(--ct-tab-bar) + 1px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+/* Focus and anchors scroll clear of the bar too: without this the browser brings a focused control just into view, which is
+   behind the bar (WCAG 2.2 · 2.4.11 Focus Not Obscured, #130). The bar's height, the home indicator and a gap for the focus ring. */
+@media (max-width: 959px) { html { scroll-padding-bottom: calc(var(--ct-tab-bar) + 1px + env(safe-area-inset-bottom, 0px) + var(--ct-space-1)); } }
 h1, h2, h3, p { margin: 0; }
 
 .skip { position: absolute; left: var(--ct-space-2); top: -60px; z-index: 20; padding: var(--ct-space-2) var(--ct-space-3); background: var(--ct-surface); color: var(--ct-link); border-radius: var(--ct-radius-control); box-shadow: var(--ct-shadow-card); font-weight: 800; }
