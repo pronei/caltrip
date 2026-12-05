@@ -26,6 +26,7 @@ Static where it can be, live where it matters. One Go binary: poll 511 (and BART
 - **No track.** GTFS-RT doesn't carry one, so no payload has `track`. Tracks shown anywhere in the app are illustrative until a source exists.
 - **Schedule contract.** The service reads `packages/data/generated/caltrain.json`, the same file the web app builds from, so station ids, train numbers and times agree. It needs `tripId`, `calendarId`, `routeId` and station `platforms` (the GTFS child stops that GTFS-RT names) and the `calendars`; the README lists the keys. The Docker image bakes in that file (`SCHEDULE` build arg).
 - **Trip streams.** Holiday trips (`M143`) are their regular train's number. A trip stream shows whichever trip with that number runs soonest, up to a week ahead.
+- **511 names a holiday trip by its regular id** (#208). On a holiday-modified day (Nov 27, Dec 24 and Jan 27 in the current schedule) the trips that run are on a calendar with only added dates (`M137`), while the weekday calendar removes the day, but 511 still sends `trip_id` `137` with no `start_date`. So 511's realtime for a trip id goes to the run nearest now among that trip and its same-number twins (the named trip wins a tie, and a twin 511 reports under its own id keeps its own). On an ordinary day that is the trip 511 named, as before.
 
 ## Shape
 

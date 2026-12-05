@@ -88,15 +88,14 @@ func TestNetworkTopicPublished(t *testing.T) {
 		}
 	}
 	// Recorded Friday 2026-11-27, 2:14 PM, by day: ferries sail. Caltrain ran its holiday-modified timetable that
-	// day, and the merge places none of its 7 reported trains (#208), so Caltrain is pinned by
-	// internal/netview's tests, which build their feeds in code; here its row is published.
-	for _, sys := range []string{"bart", "vta", "muni", "ferry"} {
+	// day, and its 7 reported trains are placed all the same (#208).
+	for _, sys := range []string{"caltrain", "bart", "vta", "muni", "ferry"} {
 		if systems[sys] == 0 {
 			t.Errorf("no %s vehicles: %v", sys, systems)
 		}
 	}
-	if s := rowOf(v, "caltrain"); s.System != "caltrain" {
-		t.Errorf("no caltrain row: %+v", v.Systems)
+	if s := rowOf(v, "caltrain"); s.System != "caltrain" || s.Vehicles != 7 || systems["caltrain"] != 7 {
+		t.Errorf("caltrain row %+v, %d vehicles: want 7 placed", s, systems["caltrain"])
 	}
 	// Millbrae lists BART, its one connecting system, and the row is fresh (internal/netview pins the departures
 	// themselves with feeds built in code).
