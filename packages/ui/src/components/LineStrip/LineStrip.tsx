@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Service } from "../ServiceBadge/ServiceBadge";
 import { TrainChip } from "../TrainChip/TrainChip";
 import { DelayTag } from "../DelayTag/DelayTag";
+import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
 import s from "./LineStrip.module.css";
 import { LINE_STRIP_HEIGHT } from "./height";
@@ -80,6 +81,11 @@ const px = (offset: number, w: number) => PAD + offset * (w - 2 * PAD);
 /** Archivo at 12px/700 averages about 6.9px a character; mono 11px/800 6.7px. Enough to keep labels apart. */
 const textWidth = (text: string) => Math.ceil(text.length * 6.9);
 const chipWidth = (t: LineStripTrain) => Math.max(32, String(t.train).length * 6.7 + 10) + (t.delayMinutes && t.delayMinutes > 0 ? 6 + String(Math.round(t.delayMinutes)).length * 7.5 + 8 : 0);
+
+/** Where a station sits in its pointer cell (which spans `a`..`b` of the line), as a share of the cell: `(offset − a) / (b − a)`. */
+function bubbleShare(a: number, offset: number, b: number): string {
+  return `${Math.round(((offset - a) / (b - a)) * 100000) / 1000}%`;
+}
 
 /** "at Palo Alto" or "between Millbrae and San Mateo" (in the order the train meets them), from an offset. */
 export function lineWhere(stations: LineStripStation[], offset: number, direction: "sb" | "nb"): string {
@@ -163,15 +169,17 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
   const alertsAt = new Map<string, string[]>();
   for (const a of alerts) if (byId.has(a.stationId)) alertsAt.set(a.stationId, [...(alertsAt.get(a.stationId) ?? []), a.label]);
 
-  // Labels in priority order: the rider's stations, alerts, the terminals, then "Your trip".
+  // Labels in priority order: alerts, the rider's stations, the terminals, then "Your trip". An alert's words win their place
+  // over a station's name (colour alone can't say it); a stop whose alert still has no room gets a glyph on the line.
   const anchor = (st: LineStripStation): Label["anchor"] => (st === first ? "start" : st === last ? "end" : "middle");
   const name = (st: LineStripStation) => ({ key: `n-${st.id}`, text: st.name, at: st.offset, anchor: anchor(st), kind: "name" as const });
   const labels = placeLabels([
-    ...[from, to].filter((st): st is LineStripStation => Boolean(st)).filter((st, i, all) => all.indexOf(st) === i).map(name),
     ...[...alertsAt].map(([id, words]) => ({ key: `a-${id}`, text: words.join(", "), at: byId.get(id)!.offset, anchor: anchor(byId.get(id)!), kind: "alert" as const })),
+    ...[from, to].filter((st): st is LineStripStation => Boolean(st)).filter((st, i, all) => all.indexOf(st) === i).map(name),
     ...[first, last].filter((st) => st !== from && st !== to).map(name),
     ...(tripSpan ? [{ key: "trip", text: "Your trip", at: (tripSpan[0] + tripSpan[1]) / 2, anchor: "middle" as const, kind: "trip" as const }] : []),
   ], w);
+  const labelled = new Set(labels.map((l) => l.key));
   const chips = trains ? placeChips(trains, w) : [];
 
   return (
@@ -183,7 +191,9 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
         <span className={s.line} style={{ top: ROW.line, left: x(0), right: `${PAD}px` }} />
         {tripSpan ? <span className={s.tripLine} style={{ top: ROW.line, left: x(tripSpan[0]), width: `calc(${tripSpan[1] - tripSpan[0]} * (100% - ${2 * PAD}px))` }} /> : null}
         {sorted.map((st) => (
-          <span key={st.id} className={cx(s.stop, st.express && s.express, (st === from || st === to) && s.yours, alertsAt.has(st.id) && s.alerted)} style={{ top: ROW.line, left: x(st.offset) }} />
+          <span key={st.id} className={cx(s.stop, st.express && s.express, (st === from || st === to) && s.yours, alertsAt.has(st.id) && s.alerted)} style={{ top: ROW.line, left: x(st.offset) }}>
+            {alertsAt.has(st.id) && !labelled.has(`a-${st.id}`) ? <Icon name="alert" size={16} className={s.stopGlyph} /> : null}
+          </span>
         ))}
 
         {/* Hairlines from each named stop down to its name, under everything else. */}
@@ -211,14 +221,18 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
         {/* Pointer targets: each station's stretch of the line, 44px tall, named on hover. The keyboard uses the list below. */}
         <span className={s.cells} style={{ top: ROW.line - 22 }}>
           {sorted.map((st, i) => {
-            const a = i === 0 ? 0 : (sorted[i - 1].offset + st.offset) / 2;
-            const b = i === sorted.length - 1 ? 1 : (st.offset + sorted[i + 1].offset) / 2;
-            const left = i === 0 ? "0px" : x(a);
-            const right = i === sorted.length - 1 ? "100%" : x(b);
+            const first = i === 0, lastCell = i === sorted.length - 1;
+            const a = first ? 0 : (sorted[i - 1].offset + st.offset) / 2;
+            const b = lastCell ? 1 : (st.offset + sorted[i + 1].offset) / 2;
+            // The ends reach PAD past the terminal, so its edge is the strip's edge.
+            const left = first ? `calc(${x(st.offset)} - ${PAD}px)` : x(a);
+            const right = lastCell ? `calc(${x(st.offset)} + ${PAD}px)` : x(b);
+            // Percentages inside the cell mean the cell's width, so place the bubble by its share of the cell's stretch.
+            const bubbleLeft = first ? `${PAD}px` : lastCell ? `calc(100% - ${PAD}px)` : bubbleShare(a, st.offset, b);
             return (
               <a key={st.id} tabIndex={-1} href={st.href ?? `/stations/${st.id}`} className={s.cell} style={{ left, width: `calc(${right} - ${left})` }}>
                 <span className={cx(s.bubble, st.offset < 0.12 ? s.bubbleStart : st.offset > 0.88 ? s.bubbleEnd : undefined)}
-                  style={{ left: `calc(${x(st.offset)} - ${left})` }}>{st.name}</span>
+                  style={{ left: bubbleLeft }}>{st.name}</span>
               </a>
             );
           })}

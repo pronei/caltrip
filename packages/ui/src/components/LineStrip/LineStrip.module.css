@@ -16,6 +16,8 @@
 .stop.express { width: 10px; height: 10px; margin: -5px 0 0 -5px; box-shadow: inset 0 0 0 2.5px var(--ct-ink); }
 .stop.yours { width: 12px; height: 12px; margin: -6px 0 0 -6px; box-shadow: inset 0 0 0 3px var(--ct-ink); }
 .stop.alerted { box-shadow: inset 0 0 0 2.5px var(--ct-late-ink); }
+/* An alerted stop whose label had no room: the kit's alert triangle on the stop, in place of the bare ring. */
+.stopGlyph { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; translate: -50% -50%; z-index: 1; padding: 1px; box-sizing: content-box; stroke-width: 2.6; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-late-ink); }
 
 /* Trains: a 10px mark in the service's colour with a notch the way it runs. Solid: a position from 511 (or a
    labelled fixture); hollow: estimated from the timetable. A new position glides there; the number jumps (figures
