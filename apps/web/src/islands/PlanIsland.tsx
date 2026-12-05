@@ -121,7 +121,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   // How each row compares with the others, counting a delay where there is one (the origin's: 511's station view
   // carries no arrival time, so the delay is taken to the arrival as the bar does).
   const contenders: Contender[] = rows.map(({ o, status, delay = 0 }) => ({
-    train: o.train, late: delay > 0, out: status === "cancelled" || status === "departed",
+    train: o.train, delay: Math.max(0, delay), out: status === "cancelled" || status === "departed",
     leavesAt: o.departsAt + Math.max(0, delay) * 60_000,
     arrivesAt: o.departsAt + (mins(o.arrives) - mins(o.departs) + Math.max(0, delay)) * 60_000,
   }));

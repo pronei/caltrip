@@ -125,17 +125,27 @@ describe("how a row compares with the others", () => {
     expect(compare(faster, 2)).toBe("First to arrive · leaves 23 min later than the 154, arrives 11 min earlier");
   });
 
-  it("counts a delay where there is one, and says so when it counted the delay of a train it names", () => {
+  it("counts a delay where there is one, and says so whenever a delay from 511 decided the line (#146)", () => {
     // The 526 is 12 minutes late, so the on-time 154 behind it gets in first. It leaves earlier than the late 526 now, so it
-    // is not "overtaking" anything: it is simply first.
-    const rows = [c(526, "18:32", "19:11", { late: true }), c(154, "18:25", "19:00"), c(428, "18:48", "19:29")];
-    expect(rows.map((_, i) => compare(rows, i))).toEqual([null, "First to arrive", null]);
+    // is not "overtaking" anything: it is simply first, and only because of the 526's delay.
+    const rows = [c(526, "18:32", "19:11", { delay: 12 }), c(154, "18:25", "19:00"), c(428, "18:48", "19:29")];
+    expect(rows.map((_, i) => compare(rows, i))).toEqual([null, "First to arrive (with delays from 511)", null]);
     // A late train that still gets in ahead of the one before it names that train, and says it counted 511's delay.
-    const ahead = [c(513, "18:14", "19:30"), c(526, "18:32", "19:11", { late: true })];
+    const ahead = [c(513, "18:14", "19:30"), c(526, "18:32", "19:11", { delay: 12 })];
     expect(compare(ahead, 1)).toBe("First to arrive · leaves 18 min later than the 513, arrives 19 min earlier (with delays from 511)");
     // The train it is compared with is the late one: that counts too.
-    const behind = [c(526, "18:32", "19:11", { late: true }), c(154, "18:40", "19:05")];
+    const behind = [c(526, "18:32", "19:11", { delay: 12 }), c(154, "18:40", "19:05")];
     expect(compare(behind, 1)).toBe("First to arrive · leaves 8 min later than the 526, arrives 6 min earlier (with delays from 511)");
+  });
+
+  it("says nothing of 511 when a delay elsewhere didn't change the line", () => {
+    // The 428 is 5 minutes late and still last: the 526 is first with or without it.
+    const rows = [c(526, "18:20", "18:59"), c(154, "18:25", "19:14"), c(428, "18:53", "19:34", { delay: 5 })];
+    expect(compare(rows, 0)).toBe("First to arrive");
+    // A train that overtook the one before it on the timetable, and no longer does because that one's delay moved it,
+    // says only what is left (first to arrive), and that was so on the timetable too.
+    const moved = [c(150, "18:12", "19:30", { delay: 12 }), c(152, "18:10", "19:00")];
+    expect(compare(moved, 1)).toBe("First to arrive");
   });
 
   it("leaving together is not overtaking, and a lone train is simply first", () => {
