@@ -63,12 +63,17 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const axis = useRef<HTMLDivElement>(null);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
+  // Each request for options gets a number; only the latest one's answer is shown. A slower file for a pair the rider
+  // has already left (swap, then swap back while it loads) would otherwise land last, under the wrong heading (#142).
+  const asked = useRef(0);
   const show = (p: Pair, when: string, quiet = false) => {
     setPair(p);
+    const n = ++asked.current;
     if (scenario && when === scenario && p.from === fixture.from && p.to === fixture.to) return setResult({ options: initial, cadence, fare, source: "illustrative", at: Date.parse(scenario) });
     if (!quiet) setResult("loading");
+    const latest = (r: Result) => { if (n === asked.current) setResult(r); };
     // Loaded after hydration (and only then): the page's first script carries none of it.
-    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => setResult({ ...r, source: "schedule", at: new Date(when).getTime() }), () => setResult("offline"));
+    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => latest({ ...r, source: "schedule", at: new Date(when).getTime() }), () => latest("offline"));
   };
   useEffect(() => {
     const q = new URLSearchParams(location.search), a = q.get("at");

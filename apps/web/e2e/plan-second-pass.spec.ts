@@ -1,0 +1,95 @@
+// Plan's second pass (#142, #145, #147, #148, #149, #150): what the island does, in a production build, with the clock
+// set to a weekday evening and 511's views answered by Playwright (`routeLive`). Build with PUBLIC_E2E=1
+// PUBLIC_LIVE_URL=http://live.test (CI's e2e job). The pure parts (#141, #143, #146, and #150's sentence) are in
+// `test/plan.test.ts`.
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, test, type Page } from "@playwright/test";
+import { EVENING, LIVE, routeLive } from "./live";
+
+// The service worker would answer the schedule files itself, out of `page.route`'s reach.
+test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+
+const list = (page: Page) => page.locator('section[aria-labelledby="plan-options"] > ol > li');
+const foot = (page: Page) => page.locator("main").getByText(/Times are the published timetable|aren't available for these trains/);
+
+type Shown = { train: number; departs: string; scheduledAt: string; minutes: number };
+/** "6:20 PM" on EVENING's day to the ISO instant 511's views carry (December is Pacific Standard Time). */
+const instant = (clock: string) => {
+  const [, h, m, ap] = /(\d+):(\d\d) ([AP]M)/.exec(clock)!;
+  const hh = (Number(h) % 12) + (ap === "PM" ? 12 : 0);
+  return `2026-12-01T${String(hh).padStart(2, "0")}:${m}:00-08:00`;
+};
+/** The rows as the page shows them: train, departure, its scheduled instant, and the ride in minutes. */
+async function shown(page: Page): Promise<Shown[]> {
+  const texts = await list(page).locator(":scope > details > summary").allTextContents();
+  return texts.map((t) => {
+    const [, train, departs] = /Train (\d+)Departs (\d+:\d\d [AP]M)/.exec(t)!;
+    return { train: Number(train), departs: departs!, scheduledAt: instant(departs!), minutes: Number(/(\d+) min/.exec(t)![1]) };
+  });
+}
+/**
+ * 511's views on streams that stay open (`routeLive` answers one snapshot and ends the response, which the client takes
+ * as a dropped stream and marks stale; a stale trip view says nothing of where the train is). A server on a free port
+ * of this machine; Playwright sends the page's requests for the live service to it.
+ */
+const servers: Server[] = [];
+test.afterEach(() => { for (const s of servers.splice(0)) { s.closeAllConnections(); s.close(); } });
+async function serveLive(page: Page, views: Record<string, unknown>) {
+  const server = createServer((req, res) => {
+    const m = /^\/(sse|now)\/(.+)$/.exec(new URL(req.url!, "http://x").pathname);
+    const view = m ? views[decodeURIComponent(m[2]!)] : undefined;
+    const cors = { "access-control-allow-origin": "*", "x-last-event-id": "1" };
+    if (!m || !view) return res.writeHead(503, cors).end("test: no live view");
+    if (m[1] === "now") return res.writeHead(200, { ...cors, "content-type": "application/json" }).end(JSON.stringify(view));
+    res.writeHead(200, { ...cors, "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write(`id: 1\nevent: snapshot\ndata: ${JSON.stringify(view)}\n\n`);
+    // A heartbeat without a clock: the stream is alive, and the page keeps its own (installed) clock.
+    const beat = setInterval(() => res.write("event: heartbeat\ndata: {}\n\n"), 10_000);
+    req.on("close", () => clearInterval(beat));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  servers.push(server);
+  const port = (server.address() as AddressInfo).port;
+  await page.route(`${LIVE}/**`, (route) => {
+    const u = new URL(route.request().url());
+    return route.continue({ url: `http://127.0.0.1:${port}${u.pathname}${u.search}` });
+  });
+}
+/** The page at EVENING (or `at`) with 511's views as given (none: no live service), once its rows are there. */
+async function open(page: Page, path = "/plan/", views: Record<string, unknown> = {}, at = EVENING.getTime()) {
+  await page.clock.install({ time: at });
+  if (Object.keys(views).length) await serveLive(page, views);
+  else await routeLive(page);
+  await page.goto(path);
+  await expect(list(page).first()).toBeVisible({ timeout: 20_000 });
+}
+/** The same page's rows with no live service: what a test builds its 511 views from. */
+async function rowsAt(browser: import("@playwright/test").Browser, path: string, at = EVENING.getTime()) {
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await open(page, path, {}, at);
+  const out = await shown(page);
+  await ctx.close();
+  return out;
+}
+const header = { source: "511", stale: false, asOf: EVENING.toISOString() };
+const stationView = (station: string, departures: object[] = []) => ({ ...header, station, departures, alerts: [] });
+const departure = (r: Shown, more: object = {}) => ({ train: r.train, service: "local", direction: "sb", departs: "", scheduledAt: r.scheduledAt, status: "scheduled", provenance: "live", ...more });
+
+test("a slow schedule file for a pair the rider has left doesn't replace the rows of the pair they're on (#142)", async ({ page }) => {
+  await open(page);
+  // Palo Alto's file takes three seconds; San Francisco's is already here.
+  await page.route("**/schedule/palo-alto.json", async (route) => { await new Promise((r) => setTimeout(r, 3_000)); await route.continue(); });
+  const swap = page.getByRole("button", { name: "Swap origin and destination" });
+  await swap.click();
+  await swap.click();
+  await expect(page.getByRole("heading", { name: "Trains to Palo Alto", exact: true })).toBeVisible();
+  await page.waitForResponse("**/schedule/palo-alto.json");
+  await page.waitForTimeout(500);
+  // Still San Francisco's southbound trains (even numbers), not Palo Alto's northbound ones.
+  await expect(page.getByRole("heading", { name: "Trains to Palo Alto", exact: true })).toBeVisible();
+  const trains = (await shown(page)).map((r) => r.train);
+  expect(trains.length).toBeGreaterThan(0);
+  expect(trains.every((n) => n % 2 === 0), `trains ${trains.join(", ")}`).toBe(true);
+});
