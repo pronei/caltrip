@@ -48,6 +48,8 @@ const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const unprefix = (id) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : id);
 const fold = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Names that are one station's: folded, without a last word "station" ("Fremont Station" and "Fremont", ACE's and the Capitol Corridor's stops 4 m apart). */
+const sameName = (a, b) => fold(a).replace(/ station$/, "") === fold(b).replace(/ station$/, "");
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
 const stationName = (s) => titleCase(s.trim()).replace(/ \((northbound|southbound|eastbound|westbound|inbound|outbound)\)$/i, "");
 const inside = (bbox, [lon, lat]) => lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3];
@@ -102,7 +104,7 @@ function drawn(coords, bbox, proj) {
 
 /**
  * Stations of one system from the stops its trips serve: a stop's top parent station where it has one; parents and
- * parentless stops sharing a name within SAME_STATION_METRES are one station. Ids and positions never depend on row order.
+ * parentless stops sharing a name (`sameName`) within SAME_STATION_METRES are one station. Ids and positions never depend on row order.
  */
 function stationsOf(system, served, stopById, bbox) {
   const rootOf = (s) => {
@@ -121,7 +123,7 @@ function stationsOf(system, served, stopById, bbox) {
   for (const id of [...members.keys()].sort(byCode)) {
     const s = stopById.get(id);
     const p = [+s.stop_lon, +s.stop_lat];
-    const twin = groups.find((g) => fold(g.name) === fold(stationName(s.stop_name)) && distance(g.at, p) < SAME_STATION_METRES);
+    const twin = groups.find((g) => sameName(g.name, stationName(s.stop_name)) && distance(g.at, p) < SAME_STATION_METRES);
     if (twin) twin.roots.push(s);
     else groups.push({ name: stationName(s.stop_name), at: p, roots: [s] });
   }
@@ -224,9 +226,11 @@ export function ranks(systems, interchanges) {
     const parts = partings(s.lines);
     const lines = new Map();
     for (const l of s.lines) for (const st of new Set(l.stops.map((x) => x.station))) lines.set(st, (lines.get(st) ?? 0) + 1);
-    // The busiest third: at most a third of the system's stations (itself among them) have as many weekday trips or more.
+    // The busiest third, placed as in a competition (stations with the same trips share a place, 1 + those with more):
+    // a place in the first third of the system's stations, with some station having fewer, so where all tie none is.
     const counts = s.stations.map((x) => s.trips?.get(x.id) ?? 0);
-    const busiest = (n) => n > 0 && counts.filter((m) => m >= n).length <= s.stations.length * BUSIEST_SHARE;
+    const fewest = Math.min(...counts);
+    const busiest = (n) => n > fewest && 1 + counts.filter((m) => m > n).length <= s.stations.length * BUSIEST_SHARE;
     for (const x of s.stations) {
       const change = s.id === "caltrain" ? Boolean(interchanges[x.id]?.length) : changes.has(x.id);
       const first = change || ends.has(x.id) || parts.has(x.id);

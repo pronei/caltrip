@@ -32,7 +32,7 @@ const csv = (header, lines) => `${header}\n${lines.join("\n")}\n`;
  * bus is to be ignored; a Golden Gate ferry has no shape and runs only on Saturdays; VTA (SC) runs buses only, no light
  * rail. Near Palo Alto, a SamTrans route runs every day and a shuttle only at weekends; at San Jose Diridon, eight VTA
  * bus routes stop (for the connection cards). Regional rail's two lines (ACE and Capitol Corridor, no colours) share three
- * stations and part at the third; a third Muni N trip makes its middle stop the busiest (for rank).
+ * stations and part at the third, which each calls by its own stop and name ("Rail Fork", "Rail Fork Station"); a third Muni N trip makes its middle stop the busiest (for rank).
  * `reverse` writes every table's rows in reverse order, to show nothing depends on row order.
  */
 export const regional = ({ reverse = false } = {}) => {
@@ -87,6 +87,7 @@ export const regional = ({ reverse = false } = {}) => {
       "CE:R2,Rail Middle,37.45,-122.00,0,",
       "CE:R3,Rail Fork,37.50,-122.00,0,",
       "CE:R4,Ace End,37.55,-121.95,0,",
+      "AM:R3,Rail Fork Station,37.50003,-122.00002,0,",
       "AM:R5,Corridor Quiet,37.55,-122.05,0,",
       "AM:R6,Corridor End,37.60,-122.05,0,",
     ]),
@@ -114,7 +115,7 @@ export const regional = ({ reverse = false } = {}) => {
       "SF:n2,11:00:00,11:00:00,SF:B,1,,", "SF:n2,11:06:00,11:06:00,SF:A1,2,,",
       "SF:n3,12:00:00,12:00:00,SF:B,1,,", "SF:n3,12:03:00,12:03:00,SF:C,2,,",
       "CE:a1,06:00:00,06:00:00,CE:R1,1,,", "CE:a1,06:10:00,06:10:00,CE:R2,2,,", "CE:a1,06:20:00,06:20:00,CE:R3,3,,", "CE:a1,06:30:00,06:30:00,CE:R4,4,,",
-      "AM:c1,07:00:00,07:00:00,CE:R1,1,,", "AM:c1,07:10:00,07:10:00,CE:R2,2,,", "AM:c1,07:20:00,07:20:00,CE:R3,3,,", "AM:c1,07:30:00,07:30:00,AM:R5,4,,", "AM:c1,07:40:00,07:40:00,AM:R6,5,,",
+      "AM:c1,07:00:00,07:00:00,CE:R1,1,,", "AM:c1,07:10:00,07:10:00,CE:R2,2,,", "AM:c1,07:20:00,07:20:00,AM:R3,3,,", "AM:c1,07:30:00,07:30:00,AM:R5,4,,", "AM:c1,07:40:00,07:40:00,AM:R6,5,,",
       "SF:b1,12:00:00,12:00:00,SF:BUS,1,,", "SF:b1,12:10:00,12:10:00,SF:A,2,,",
       "GF:f1,09:00:00,09:00:00,GF:LARK,1,,", "GF:f1,24:30:00,24:30:00,GF:SFFB,2,,",
       "CT:c1,07:00:00,07:00:00,CT:70011,1,,", "SC:ev1,18:00:00,18:00:00,SC:SJ1,1,,", "SC:ev1,18:20:00,18:20:00,SM:PA1,2,,",

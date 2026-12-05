@@ -1,4 +1,4 @@
-{"about":{"bbox":[-122.6,36.95,-121.45,37.85],"sources":[{"agency":"bart","name":"BART","operator":"BA","feed":"RG","version":"sha256:4c9cca2833f0","stations":35},{"agency":"vta","name":"VTA light rail","operator":"SC","feed":"RG","version":"sha256:4c9cca2833f0","stations":59}]},
+{"about":{"bbox":[-122.6,36.95,-121.45,37.85],"sources":[{"agency":"bart","name":"BART","operator":"BA","feed":"RG","version":"sha256:7555233b6ac7","stations":35},{"agency":"vta","name":"VTA light rail","operator":"SC","feed":"RG","version":"sha256:7555233b6ac7","stations":59}]},
 "stops":[
 {"id":"bart:12th-st-oakland-city-center-bart","name":"12th St Oakland City Center BART","agency":"bart","lat":37.80295,"lon":-122.27205},
 {"id":"bart:901509","name":"16th Street / Mission","agency":"bart","lat":37.76517,"lon":-122.4197},

@@ -72,6 +72,11 @@ test("platforms of one name within 250 m are one station", async () => {
   const muni = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni");
   assert.deepEqual(muni.stations.find((s) => s.id === "muni:a").stopIds, ["SF:A", "SF:A1"]);
 });
+test("stops 4 m apart named with and without \"Station\" are one station", async () => {
+  const rail = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "rail");
+  assert.deepEqual(rail.stations.find((s) => s.id === "rail:r3")?.stopIds, ["AM:R3", "CE:R3"]);
+  assert.equal(rail.stations.length, 6);
+});
 test("Caltrain is the corridor's line, with the feed's own ids beside it", async () => {
   const ct = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "caltrain");
   assert.deepEqual(ct.lines.map((l) => [l.id, l.color, l.routeIds]), [["caltrain", "#15171c", ["CT:L1"]]]);
