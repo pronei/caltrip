@@ -2,13 +2,13 @@ import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
 import s from "./StatusStrip.module.css";
 
-export type RouteStatus = "ok" | "minor" | "major" | "planned";
+export type RouteStatus = "ok" | "minor" | "major" | "planned" | "unknown";
 export type StatusStripProps = {
-  /** Colours the square; the headline carries the words. */
+  /** Colours the square; the headline carries the words. `unknown`: a hollow square, for alerts too old to say the route is clear. */
   status: RouteStatus;
-  /** "Your route: 1 minor delay" or "Your route: running normally". */
+  /** "Your route: 1 minor delay" or "Your route: running normally". One line, cut short with an ellipsis. */
   headline: string;
-  /** Second line about the rest of the line: "Elsewhere: construction at San Jose Diridon through December. Not on this trip." */
+  /** Second line about the rest of the line: "Elsewhere: construction at San Jose Diridon through December. Not on this trip." One line, cut short with an ellipsis. */
   elsewhere?: string;
   /** Alerts page. */
   href: string;

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Content" height=560 -->
+<!-- @dsCard group="Content" height=720 -->
 <div id="root" style="display:grid;gap:12px;padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:16px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -8,7 +8,8 @@
     h(StatusStrip, { status: "minor", headline: "Your route: 1 minor delay", elsewhere: "Elsewhere: construction at San Jose Diridon through December. Not on this trip.", href: "#alerts" }),
     h(StatusStrip, { status: "ok", headline: "Your route: running normally", href: "#alerts" }),
     h(StatusStrip, { status: "planned", headline: "Your route: fare change on Jan 1", href: "#alerts" }),
-    h(StatusStrip, { status: "major", headline: "Your route: major disruption", href: "#alerts" })
+    h(StatusStrip, { status: "major", headline: "Your route: major disruption", href: "#alerts" }),
+    h(StatusStrip, { status: "unknown", headline: "Your route: no alerts from 511", elsewhere: "Stale · 12 min · Across the line: Accessibility: Northbound elevator out of service at San Mateo Station.", href: "#alerts" })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>
