@@ -4,6 +4,7 @@
 // `test/plan.test.ts`.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EVENING, LIVE, routeLive } from "./live";
 
@@ -73,6 +74,16 @@ async function rowsAt(browser: import("@playwright/test").Browser, path: string,
   await ctx.close();
   return out;
 }
+/** axe (WCAG 2.2 A/AA) over the page as it is, in both themes; with PLAN_SHOTS=<dir>, a full-page screenshot of each. */
+async function check(page: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.target?.join(" ")}`), `${name} ${scheme}`).toEqual([]);
+    if (process.env.PLAN_SHOTS) await page.screenshot({ path: `${process.env.PLAN_SHOTS}/${name}-${page.viewportSize()!.width}-${scheme}.png`, fullPage: true });
+  }
+  await page.emulateMedia({ colorScheme: null });
+}
 const header = { source: "511", stale: false, asOf: EVENING.toISOString() };
 const stationView = (station: string, departures: object[] = []) => ({ ...header, station, departures, alerts: [] });
 const departure = (r: Shown, more: object = {}) => ({ train: r.train, service: "local", direction: "sb", departs: "", scheduledAt: r.scheduledAt, status: "scheduled", provenance: "live", ...more });
@@ -112,6 +123,7 @@ test("the foot counts the open row's 511 trip view: it never says live data isn'
   await expect(list(page).first().getByText("1 stop away")).toBeVisible();
   await expect(foot(page)).toHaveText(new RegExp(`^Live from 511, updated .* ago\\. Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
   await expect(page.locator("main").getByText(/Live · /)).toBeVisible();
+  await check(page, "where-from-511");
 });
 
 test("the late stub on the last train is as long as its delay, whatever time it arrives (#147)", async ({ page, browser }) => {
@@ -127,6 +139,7 @@ test("the late stub on the last train is as long as its delay, whatever time it 
   // Both are drawn on the same scale: the stub is 35 minutes to the bar's ride.
   expect(stub, `bar ${bar}px, stub ${stub}px`).toBeGreaterThan(0);
   expect(stub! / bar!).toBeCloseTo(35 / last.minutes, 1);
+  await check(page, "late-stub");
 });
 
 test.describe("a pair that isn't the default (#148)", () => {
@@ -224,4 +237,5 @@ test("when the focused row leaves the list, focus moves to the next row and the 
   const status = page.getByRole("status").filter({ hasText: `The ${first!.train}` });
   await expect(status).toHaveText(`The ${first!.train}'s departure time has passed, so it's no longer listed.`);
   await expect(status).toHaveCount(1);
+  await check(page, "focus-moved");
 });
