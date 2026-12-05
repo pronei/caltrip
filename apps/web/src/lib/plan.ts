@@ -35,6 +35,13 @@ export function overlay(pool: PlanOption[], view: StationView | null, now: numbe
   return rows.slice(0, limit);
 }
 
+/**
+ * Why a row has left the list, for the one sentence a screen reader hears when focus was in it (#150): 511 said the
+ * train left, or (no word from 511, or a late train past its expected time) its departure time has passed.
+ */
+export const goneWhy = (o: Pick<PlanOption, "train" | "departsAt">, view: StationView | null | undefined, from: string): string =>
+  departureFor(o, view)?.status === "departed" ? `511 says the ${o.train} has left ${from}, so it's no longer listed.` : `The ${o.train}'s departure time has passed, so it's no longer listed.`;
+
 /** The view's alerts that name this train or either of the rider's stations. */
 export const alertsFor = (o: Pick<PlanOption, "train">, p: Pair, view: StationView | null | undefined): LiveAlert[] =>
   view?.alerts.filter((a) => a.affects.trainNumbers.includes(o.train) || a.affects.stationIds.includes(p.from) || a.affects.stationIds.includes(p.to)) ?? [];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
 import type { StationView, TripView } from "@caltrip/data/live/browser";
 import { StationBar, type BarStation } from "../components/StationBar";
@@ -7,7 +7,7 @@ import { planPair } from "../lib/places";
 import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
-import { alertsFor, cadenceNote, departureFor, overlay } from "../lib/plan";
+import { alertsFor, cadenceNote, departureFor, goneWhy, overlay, type Row } from "../lib/plan";
 import { whereNow } from "../lib/where";
 import type { Contender } from "../lib/compare";
 import type PlanDetail from "./PlanDetail";
@@ -69,6 +69,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
   const Detail = scenarioDetail ?? Lazy;
   const list = useRef<HTMLOListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const axis = useRef<HTMLDivElement>(null);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
 
@@ -124,6 +125,36 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     tick("land");
   };
   const ride = (o: PlanOption) => o.dep - mins(o.departs) + mins(o.arrives);
+
+  // A row leaves the list when its train goes (511 says so, or its time passes on the minute). If focus was in it, it
+  // would fall to the page: it moves to the next row still listed (or the list's heading), and one status line says why
+  // (#150). `focused` is the row focus is in, kept from focus events, since a removed element sends none.
+  const rowKey = (o: PlanOption) => `${o.train}-${o.dep}`;
+  const focused = useRef<string | null>(null);
+  const before = useRef<Row[]>([]);
+  const [gone, setGone] = useState("");
+  useEffect(() => {
+    const on = (e: FocusEvent) => {
+      const li = e.target instanceof Element ? e.target.closest("li[data-row]") : null;
+      focused.current = li && list.current?.contains(li) ? li.getAttribute("data-row") : null;
+    };
+    document.addEventListener("focusin", on);
+    return () => document.removeEventListener("focusin", on);
+  }, []);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = rows;
+    // The open row's train has gone with its row: no row is open, so its trip isn't followed any longer.
+    if (r && openTrain !== null && !rows.some((x) => x.o.train === openTrain)) setOpenTrain(null);
+    const k = focused.current, i = was.findIndex((x) => rowKey(x.o) === k);
+    if (!k || i < 0 || rows.some((x) => rowKey(x.o) === k)) return;
+    focused.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return; // focus is somewhere already
+    const next = was.slice(i + 1).find((x) => rows.some((y) => rowKey(y.o) === rowKey(x.o)));
+    const to = next ? list.current?.querySelector<HTMLElement>(`li[data-row="${rowKey(next.o)}"] > details > summary`) : heading.current;
+    to?.focus();
+    setGone(goneWhy(was[i]!.o, live?.view, name(pair.from)));
+  });
   // How each row compares with the others, counting a delay where there is one (the origin's: 511's station view
   // carries no arrival time, so the delay is taken to the arrival as the bar does).
   const contenders: Contender[] = rows.map(({ o, status, delay = 0 }) => ({
@@ -186,6 +217,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
 
   return (
     <div className={s.root}>
+      {/* Why a row that held focus has gone (#150). There from the start, so the words are announced when they come. */}
+      <p className="ct-sr" role="status">{gone}</p>
       {/* The next hour needs the rider's clock: without script (and no scenario moment) the card would be an empty box. */}
       <section className={`card ${s.cadence} ${scenario ? "" : "ct-js-only"}`} aria-labelledby="cadence-title">
         <div className={s.cadenceHead}>
@@ -221,7 +254,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       ) : (
         <section className={s.results} aria-labelledby="plan-options">
           <div className={s.bar}>
-            <h2 id="plan-options" className="ct-text-heading">Trains to {name(pair.to)}</h2>
+            <h2 id="plan-options" ref={heading} tabIndex={-1} className="ct-text-heading">Trains to {name(pair.to)}</h2>
             <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={filter} />
           </div>
           {rate(r!.fare)}
@@ -236,7 +269,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
               const d = o.dep, a = ride(o), alerts = alertsOf(o);
               const from = Math.max(d, axisStart);
               return (
-                <li key={`${o.train}-${o.dep}`} data-service={o.service} data-status={status} data-vt-scope className={s.option}>
+                <li key={rowKey(o)} data-row={rowKey(o)} data-service={o.service} data-status={status} data-vt-scope className={s.option}>
                   <details name="plan-option" onToggle={(e) => { const on = e.currentTarget.open; setOpenTrain((t) => (on ? o.train : t === o.train ? null : t)); }}>
                     <summary className={s.summary}>
                       <span className={s.head}>

@@ -158,7 +158,7 @@ describe("how a row compares with the others", () => {
 // WP10 milestone 3: 511's values over the schedule. Matched to the run by train and scheduled instant; a late train
 // stays until it leaves; a cancelled one stays in the list; nothing is re-sorted.
 import type { StationView } from "@caltrip/data/live/browser";
-import { alertsFor, cadenceNote, overlay } from "../src/lib/plan";
+import { alertsFor, cadenceNote, goneWhy, overlay } from "../src/lib/plan";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const pool = (at: string, from = SF, to = PA) => optionsFor(src(from), { from, to }, at, TZ, {}, LATE_SLACK);
@@ -236,6 +236,16 @@ describe("511's values over Plan's rows", () => {
     // Past its scheduled time a cancelled train is simply gone.
     const at = "2026-11-12T18:26:00-08:00", later = pool(at).options;
     expect(trains(overlay(later, viewOf(later, { 154: { status: "cancelled" } }), Date.parse(at)))).not.toContain(154);
+  });
+
+  it("says why a row has gone, as 511 or the clock decided it (#150)", () => {
+    const { options } = pool(THURSDAY_EVENING);
+    const o = of(options, 526);
+    expect(goneWhy(o, viewOf(options, { 526: { status: "departed" } }), "San Francisco")).toBe("511 says the 526 has left San Francisco, so it's no longer listed.");
+    // No word from 511 (or only the timetable's): its time has passed. A late train goes when its expected time does.
+    expect(goneWhy(o, null, "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
+    expect(goneWhy(o, viewOf(options, { 526: { status: "departed", provenance: "schedule" } }), "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
+    expect(goneWhy(o, viewOf(options, { 526: { delayMinutes: 4 } }), "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
   });
 
   it("brings the alerts that name the train or either station, and no others", () => {

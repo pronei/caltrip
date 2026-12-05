@@ -205,3 +205,23 @@ test("a pair change closes the open row's trip stream (#149)", async ({ page, br
   await page.waitForTimeout(500);
   expect(await openTrips()).toEqual([]);
 });
+
+test("when the focused row leaves the list, focus moves to the next row and the page says why, once (#150)", async ({ page, browser }) => {
+  const [first, second] = await rowsAt(browser, "/plan/");
+  // A minute before the first train is due.
+  const at = Date.parse(first!.scheduledAt) - 60_000;
+  await open(page, "/plan/", {}, at);
+  const summary = list(page).first().locator("summary");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(list(page).first().locator("details")).toHaveAttribute("open", "");
+  // Its time passes: the minute tick drops it.
+  await page.clock.fastForward(2 * 60_000);
+  await expect(list(page).first()).toContainText(`Train ${second!.train}`);
+  const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName, text: document.activeElement?.textContent ?? "" }));
+  expect(focused.tag).toBe("SUMMARY");
+  expect(focused.text).toContain(`Train ${second!.train}`);
+  const status = page.getByRole("status").filter({ hasText: `The ${first!.train}` });
+  await expect(status).toHaveText(`The ${first!.train}'s departure time has passed, so it's no longer listed.`);
+  await expect(status).toHaveCount(1);
+});
