@@ -152,7 +152,9 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const hasRows = rows.length > 0;
   useEffect(() => { if (!SCENARIO && hasRows) import("./PlanDetail").then((m) => setLazy(() => m.default)); }, [hasRows]);
   const axisStart = Math.floor(start / 30) * 30;
-  const axisEnd = Math.ceil(Math.max(start + 30, ...options.map((o) => ride(o) + (o.delayMinutes ?? 0))) / 30) * 30;
+  // The axis reaches the latest expected arrival: 511's delay (or the scenario's) counted, so a late stub is never cut (#147).
+  const late = (x: (typeof rows)[number]) => (x.status === "cancelled" ? 0 : Math.max(0, x.delay ?? 0));
+  const axisEnd = Math.ceil(Math.max(start + 30, ...rows.map((x) => ride(x.o) + late(x))) / 30) * 30;
   const span = axisEnd - axisStart;
   const pct = (n: number) => `${((n - axisStart) / span) * 100}%`;
   const ticks = Array.from({ length: span / 30 + 1 }, (_, i) => axisStart + i * 30);

@@ -113,3 +113,18 @@ test("the foot counts the open row's 511 trip view: it never says live data isn'
   await expect(foot(page)).toHaveText(new RegExp(`^Live from 511, updated .* ago\\. Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
   await expect(page.locator("main").getByText(/Live · /)).toBeVisible();
 });
+
+test("the late stub on the last train is as long as its delay, whatever time it arrives (#147)", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = await rowsAt(browser, "/plan/");
+  // The row that gets in last: 35 minutes late is past any half hour the axis would otherwise end on.
+  const last = rows.reduce((a, b) => (Date.parse(b.scheduledAt) + b.minutes * 60_000 >= Date.parse(a.scheduledAt) + a.minutes * 60_000 ? b : a));
+  const view = stationView("san-francisco", [departure(last, { delayMinutes: 35, expectedAt: new Date(Date.parse(last.scheduledAt) + 35 * 60_000).toISOString() })]);
+  await open(page, "/plan/", { "station/san-francisco": view });
+  const li = list(page).nth(rows.indexOf(last));
+  await expect(li.locator("summary")).toContainText("+35");
+  const [bar, stub] = await li.locator("summary > span:last-child > span").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  // Both are drawn on the same scale: the stub is 35 minutes to the bar's ride.
+  expect(stub, `bar ${bar}px, stub ${stub}px`).toBeGreaterThan(0);
+  expect(stub! / bar!).toBeCloseTo(35 / last.minutes, 1);
+});
