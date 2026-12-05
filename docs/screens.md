@@ -75,6 +75,7 @@ Every alert on the line from 511's service-alerts feed, through the live service
 - **No alerts is a state:** "No alerts from 511 right now", with "Nothing on your trip (San Francisco → Palo Alto), across the line or planned. Last checked 6:01 PM." 511 often has none.
 - **Stale:** the service says the feed is late, or the connection is lost: the same alerts, never more or fewer, with LiveDot "Stale · 3 min" and a Provenance line saying there may be newer ones.
 - **Can't reach the service:** this device's last copy (up to 6 hours), stale with its age and labelled as the device's copy; with no copy, "Can't reach Caltrip's live service right now, and this device has no recent copy of 511's alerts. Current alerts are on caltrain.com."
+- **Without script** (with a live service in the build): the island's HTML is only its loading line, hidden without script, so the page says "Without script Caltrip can't show 511's live alerts. Caltrain posts current alerts on caltrain.com." with a Provenance line ("No alerts are shown without script rather than old ones."), in a `ct-nojs-only` block that script hides from the first paint (#131).
 - **No live service in the build** (`PUBLIC_LIVE_URL` unset): "This site runs on the published timetable alone, without 511's live feeds, so it has no alerts to show. Caltrain posts current alerts on caltrain.com." No island.
 - **Scenario:** the fixture alerts rendered into the HTML, labelled illustrative, as before.
 

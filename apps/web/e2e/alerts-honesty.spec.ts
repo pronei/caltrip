@@ -191,3 +191,21 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     });
   }
 }
+
+test.describe("the Alerts page without script (#131)", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  test("says why there are no alerts and where to find them", async ({ page }) => {
+    await page.goto("/alerts/");
+    await expect(page.getByText("Without script Caltrip can't show 511's live alerts.")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "caltrain.com" })).toHaveAttribute("href", "https://www.caltrain.com");
+    await expect(page.getByText("No alerts are shown without script rather than old ones.")).toBeVisible();
+    await expect(page.getByText("Loading alerts from 511…")).toBeHidden();
+  });
+});
+
+test("the Alerts page with script doesn't show the no-script line (#131)", async ({ browser }) => {
+  const { page, close } = await open(browser, "/alerts/", { alerts: { ...header(T - MIN), alerts: [elevator] } });
+  await expect(page.getByRole("heading", { name: "Across the line" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Without script Caltrip can't show")).toBeHidden();
+  await close();
+});
