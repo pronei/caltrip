@@ -21,6 +21,7 @@ const N: PageNetwork = {
   stations: [
     { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0 },
     { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6], rank: 0 },
+    { id: "bart:san-bruno", system: "bart", name: "San Bruno", at: [-122.416, 37.638], rank: 1 },
     { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4], rank: 0 },
   ],
   interchanges: { millbrae: ["bart"] },
@@ -120,12 +121,23 @@ describe("the page network's ranks", () => {
 
 describe("stopFeatures", () => {
   it("Caltrain's stops are not in stopFeatures: they are drawn as station marks", () => {
-    const fs = stopFeatures(N, defaults()).features;
+    const fs = stopFeatures(N, defaults(), 15).features;
     expect(fs.some((f) => f.properties.system === "caltrain")).toBe(false);
-    expect(fs.map((f) => f.properties.id)).toEqual(["bart:millbrae", "vta:baypointe"]);
+    expect(fs.map((f) => f.properties.id)).toEqual(["bart:millbrae", "bart:san-bruno", "vta:baypointe"]);
   });
   it("leaves out systems that are off", () => {
-    expect(stopFeatures(N, { ...defaults(), vta: false }).features.map((f) => f.properties.id)).toEqual(["bart:millbrae"]);
+    expect(stopFeatures(N, { ...defaults(), vta: false }, 15).features.map((f) => f.properties.id)).toEqual(["bart:millbrae", "bart:san-bruno"]);
+  });
+  it("draws by rank as the zoom grows, and names one step later", () => {
+    const ids = (z: number, on: SystemsOn = defaults()) => stopFeatures(N, on, z).features.map((f) => `${f.properties.id}${f.properties.named ? "*" : ""}`);
+    expect(ids(9)).toEqual([]);
+    expect(ids(10)).toEqual(["bart:millbrae", "vta:baypointe"]);
+    expect(ids(11)).toEqual(["bart:millbrae*", "bart:san-bruno", "vta:baypointe*"]);
+    expect(ids(12)).toEqual(["bart:millbrae*", "bart:san-bruno*", "vta:baypointe*"]);
+  });
+  it("with one system on, its ranks 0 and 1 show from the start, as Caltrain's do", () => {
+    const bartOnly = { ...allOff, bart: true };
+    expect(stopFeatures(N, bartOnly, 8).features.map((f) => [f.properties.id, f.properties.named])).toEqual([["bart:millbrae", true], ["bart:san-bruno", false]]);
   });
 });
 

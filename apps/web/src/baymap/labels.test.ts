@@ -2,11 +2,14 @@ import { SYSTEMS, type StationRank, type SystemId } from "@caltrip/data/network"
 import { describe, expect, it } from "vitest";
 import { mapStations } from "../map/server";
 import { ZOOM } from "./camera";
-import { interchanges } from "./server";
+import { interchanges, pageNetwork } from "./server";
 import { ALWAYS, connectsTo, SHORT_NAME, SHOW_FROM, showsAt, stageOf, stationFeatures, stationSaid, THRESHOLDS } from "./labels";
 
 const STATIONS = mapStations();
 const IX = interchanges();
+const RANK = new Map(pageNetwork().stations.map((s) => [s.id, s.rank]));
+const rankOf = (id: string) => RANK.get(id);
+const at = (zoom: number) => stationFeatures(STATIONS, IX, rankOf, zoom);
 const byId = (fc: ReturnType<typeof stationFeatures>, id: string) => fc.features.find((f) => f.properties.id === id)!.properties;
 /** Zoom 8 to 15 in steps of 0.1, without float drift. */
 const WALK = Array.from({ length: Math.round((ZOOM.max - ZOOM.min) * 10) + 1 }, (_, i) => Math.round((ZOOM.min + i / 10) * 10) / 10);
@@ -70,31 +73,33 @@ describe("station labels", () => {
     expect(connectsTo([])).toBe("");
     expect(SHORT_NAME.vta).toBe("VTA");
   });
-  it("takes no switches: Millbrae's icon is st-x-bart in every band", () => {
-    for (const b of ["far", "middle", "near"] as const) expect(byId(stationFeatures(STATIONS, IX, b), "millbrae").icon).toBe("st-x-bart");
-    expect(stationFeatures.length).toBe(3);
+  it("takes no switches: Millbrae's icon is st-x-bart at every zoom", () => {
+    for (const z of [ZOOM.min, 11, ZOOM.max]) expect(byId(at(z), "millbrae").icon).toBe("st-x-bart");
   });
-  it("a plain local stop is st--, with no line under its name", () => {
-    const p = byId(stationFeatures(STATIONS, IX, "near"), "hayward-park");
+  it("a plain local stop is st--, with no line under its name, rank 2", () => {
+    const p = byId(at(ZOOM.max), "hayward-park");
     expect(p.icon).toBe("st--");
     expect(p.sub).toBe("");
     expect(p.rank).toBe(2);
   });
-  it("ranks a place to change first, then Express stops, then the rest", () => {
-    const fc = stationFeatures(STATIONS, IX, "far");
+  it("takes its rank from the network file: a place to change or a line's end first, then Express stops, then the rest", () => {
+    const fc = at(ZOOM.max);
     expect(byId(fc, "millbrae").rank).toBe(0);
+    expect(byId(fc, "gilroy").rank).toBe(0);
     expect(byId(fc, "palo-alto").rank).toBe(1);
     expect(byId(fc, "san-jose-diridon").sub).toBe("VTA · Rail");
   });
-  it("in the far band only Express stops and places to change are named; in middle and near all 30 are", () => {
-    const far = stationFeatures(STATIONS, IX, "far").features;
-    for (const f of far) expect(f.properties.named).toBe(f.properties.rank < 2);
-    expect(far.some((f) => !f.properties.named)).toBe(true);
-    for (const b of ["middle", "near"] as const) {
-      const fs = stationFeatures(STATIONS, IX, b).features;
-      expect(fs).toHaveLength(30);
-      expect(fs.every((f) => f.properties.named)).toBe(true);
-    }
+  it("without a rank in the file, ranks as before: a place to change, then Express, then the rest", () => {
+    const fc = stationFeatures(STATIONS, IX, () => undefined, ZOOM.max);
+    expect([byId(fc, "millbrae").rank, byId(fc, "gilroy").rank, byId(fc, "palo-alto").rank, byId(fc, "hayward-park").rank]).toEqual([0, 2, 1, 2]);
+  });
+  it("draws ranks 0 and 1 from the start and names rank 0; every mark from 9.5; every name from 11", () => {
+    const far = at(ZOOM.min).features;
+    expect(far.length).toBeGreaterThan(10);
+    for (const f of far) expect([f.properties.rank < 2, f.properties.named]).toEqual([true, f.properties.rank === 0]);
+    expect(at(9.5).features).toHaveLength(30);
+    expect(at(9.5).features.filter((f) => f.properties.named).every((f) => f.properties.rank < 2)).toBe(true);
+    expect(at(11).features.every((f) => f.properties.named)).toBe(true);
   });
   it("says a station in full for a screen reader", () => {
     const st = (id: string) => STATIONS.find((s) => s.id === id)!;

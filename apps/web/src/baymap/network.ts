@@ -2,13 +2,14 @@
 // the terms the trains list, chips and words already read. Small: no data of its own.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { Live } from "../lib/live";
-import type { SystemId } from "@caltrip/data/network";
+import type { StationRank, SystemId } from "@caltrip/data/network";
 import type { Corridor } from "../map/corridor";
 import { pointAt } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import type { TimetableFeed } from "../map/timetable";
+import { showsAt } from "./labels";
 import type { PageNetwork } from "./server";
-import type { SystemsOn } from "./systems";
+import { solo, type SystemsOn } from "./systems";
 
 export type Feature<G, P> = { type: "Feature"; id?: string | number; properties: P; geometry: G };
 export type FeatureCollection<G, P> = { type: "FeatureCollection"; features: Feature<G, P>[] };
@@ -16,7 +17,7 @@ export type LineString = { type: "LineString"; coordinates: LngLat[] };
 export type Point = { type: "Point"; coordinates: LngLat };
 
 export type LineProps = { id: string; system: SystemId; name: string; color: string; offset: number; solo: boolean; side: number };
-export type StopProps = { id: string; system: SystemId; name: string };
+export type StopProps = { id: string; system: SystemId; name: string; rank: StationRank; named: boolean };
 
 /**
  * The lines of every system that is on. With several on, one colour per system (the style's token: `color` is
@@ -47,14 +48,21 @@ export function swatchColor(system: SystemId, color: string): string {
   return color || `var(--ct-system-${system})`;
 }
 
-/** Other systems' stations, for systems that are on. Caltrain's are the station marks, drawn from the corridor. */
-export function stopFeatures(n: PageNetwork, on: SystemsOn): FeatureCollection<Point, StopProps> {
-  return {
-    type: "FeatureCollection",
-    features: n.stations
-      .filter((s) => s.system !== "caltrain" && on[s.system])
-      .map((s) => ({ type: "Feature", properties: { id: s.id, system: s.system, name: s.name }, geometry: { type: "Point", coordinates: s.at } })),
-  };
+/**
+ * Other systems' stations whose mark shows at `zoom` (labels.ts › SHOW_FROM, by rank; a system that is the only one
+ * on shows as Caltrain does), for systems that are on, each `named` where its name shows. Caltrain's are the station
+ * marks, drawn from the corridor. A station with no rank (a device's network file from before WP22) is a 2.
+ */
+export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number): FeatureCollection<Point, StopProps> {
+  const only = solo(on);
+  const features: FeatureCollection<Point, StopProps>["features"] = [];
+  for (const s of n.stations) {
+    if (s.system === "caltrain" || !on[s.system]) continue;
+    const rank = s.rank ?? 2;
+    if (!showsAt("mark", s.system, rank, zoom, only)) continue;
+    features.push({ type: "Feature", properties: { id: s.id, system: s.system, name: s.name, rank, named: showsAt("name", s.system, rank, zoom, only) }, geometry: { type: "Point", coordinates: s.at } });
+  }
+  return { type: "FeatureCollection", features };
 }
 
 const clamp01 = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);

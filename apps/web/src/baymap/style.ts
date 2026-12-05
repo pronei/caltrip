@@ -68,6 +68,18 @@ export interface StyleOptions {
   glyphs: string;
 }
 
+/** Another system's stop mark is an image per system and theme ("stop-bart-light"; the controller adds them), so it fades in as it arrives. */
+export const STOP_ICON = "stop-";
+
+/**
+ * The stop mark's image: `surface` inside a ring of the system's colour, 12px across at `ratio` (the ring 2.2px at
+ * the largest size, as the circles it replaced).
+ */
+export function stopIconSvg(color: string, surface: string, ratio: number): string {
+  const px = 12 * ratio, r = 4.5 * ratio, w = 2.2 * ratio;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${r}" fill="${surface}" stroke="${color}" stroke-width="${w}"/></svg>`;
+}
+
 /** The short names written along the lines and under stations. */
 const SYSTEM_LABEL: ExpressionSpecification = ["match", ["get", "system"], "bart", "BART", "vta", "VTA", "muni", "Muni", "ferry", "Ferry", "rail", "Rail", ""];
 
@@ -222,16 +234,26 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
     // Caltrain: the thick ink line, cased in surface so crossing lines read as passing under it.
     { id: LAYER.caltrainCasing, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.surface, "line-width": byZoom(8, 6, 14, 9) } },
     { id: LAYER.caltrain, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.ink, "line-width": byZoom(8, 3.5, 14, 5.5) } },
+    // Other systems' stations and their names, as many as their rank shows at this zoom (the controller pushes them,
+    // labels.ts › SHOW_FROM): symbols, so each fades in over the Roll as it arrives (the map's fadeDuration).
     {
-      id: LAYER.systemStops, type: "circle", source: "stops", minzoom: BAND.middle,
-      paint: { "circle-radius": byZoom(BAND.middle, 2.5, 15, 4.5), "circle-color": c.surface, "circle-stroke-width": byZoom(BAND.middle, 1.5, 15, 2.2), "circle-stroke-color": systemColor },
+      id: LAYER.systemStops, type: "symbol", source: "stops",
+      layout: {
+        "icon-image": ["concat", STOP_ICON, ["get", "system"], `-${theme}`], "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "icon-size": byZoom(9.5, 0.56, 15, 1),
+      },
     },
     {
-      id: LAYER.systemStopNames, type: "symbol", source: "stops", minzoom: BAND.near,
-      layout: { "text-field": ["get", "name"], "text-font": FONT.label, "text-size": 11, "text-variable-anchor": ["right", "left", "top", "bottom"], "text-radial-offset": 0.7, "text-padding": 3, "text-max-width": 8 },
+      id: LAYER.systemStopNames, type: "symbol", source: "stops", filter: ["boolean", ["get", "named"], false],
+      layout: {
+        "text-field": ["get", "name"], "text-font": FONT.label, "text-size": 11, "text-variable-anchor": ["right", "left", "top", "bottom"], "text-radial-offset": 0.7, "text-padding": 3, "text-max-width": 8,
+        // Where two names would collide, the lower rank keeps its place.
+        "symbol-sort-key": ["get", "rank"],
+      },
       paint: { "text-color": c.ink2, ...halo },
     },
-    // Caltrain's stations: the ConnectionMark as an image per station kind (`icon`, made by the controller per theme).
+    // Caltrain's stations: the ConnectionMark as an image per station kind (`icon`, made by the controller per theme),
+    // as many as their rank shows at this zoom; names where `named`, the lower rank winning a collision.
     {
       id: LAYER.stations, type: "symbol", source: "stations",
       layout: {

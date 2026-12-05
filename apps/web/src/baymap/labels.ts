@@ -4,7 +4,7 @@
 // station, so its mark and words don't follow the system switches; only when it shows does (one system on, below).
 import { SYSTEM_NAME, type StationRank, type SystemId } from "@caltrip/data/network";
 import type { MapStation } from "../map/model";
-import { ZOOM, type Band } from "./camera";
+import { ZOOM } from "./camera";
 import type { FeatureCollection, Point } from "./network";
 
 /** Shown at every zoom the map allows. */
@@ -53,27 +53,33 @@ export function stationSaid(s: MapStation, systems: SystemId[]): string {
   return [s.name, s.express ? "Express stop" : "", systems.length ? `connects to ${listed(systems.map(inSentence))}` : ""].filter(Boolean).join(", ");
 }
 
-export type StationProps = { id: string; name: string; sub: string; rank: 0 | 1 | 2; named: boolean; icon: string };
+export type StationProps = { id: string; name: string; sub: string; rank: StationRank; named: boolean; icon: string };
 
 /** The image a station's mark is drawn from: "st-x-bart" (Express, BART), "st--" (a plain stop). */
 export const iconFor = (express: boolean, systems: SystemId[]) => `st-${express ? "x" : ""}-${systems.join("-")}`;
 
 /**
- * Features for the stations layer: rank 0 a place to change, 1 an Express stop, 2 the rest. In the far band only
- * ranks 0 and 1 are named; closer in, every station is.
+ * Caltrain's rank where the network file has none (a device's copy from before WP22): a place to change, then an
+ * Express stop, then the rest, as the map ranked them before.
  */
-export function stationFeatures(stations: MapStation[], interchanges: Record<string, SystemId[]>, b: Band): FeatureCollection<Point, StationProps> {
-  return {
-    type: "FeatureCollection",
-    features: stations.map((s) => {
-      const systems = interchanges[s.id] ?? [];
-      const rank = systems.length ? 0 : s.express ? 1 : 2;
-      return {
-        type: "Feature",
-        id: s.id,
-        properties: { id: s.id, name: s.name, sub: connectsTo(systems), rank, named: b !== "far" || rank < 2, icon: iconFor(s.express, systems) },
-        geometry: { type: "Point", coordinates: s.at },
-      };
-    }),
-  };
+const fallbackRank = (s: MapStation, systems: SystemId[]): StationRank => (systems.length ? 0 : s.express ? 1 : 2);
+
+/**
+ * Features for the stations layer: the Caltrain stations whose mark shows at `zoom`, each `named` where its name
+ * does. `rankOf` is the network file's rank by station id.
+ */
+export function stationFeatures(stations: MapStation[], interchanges: Record<string, SystemId[]>, rankOf: (id: string) => StationRank | undefined, zoom: number): FeatureCollection<Point, StationProps> {
+  const features: FeatureCollection<Point, StationProps>["features"] = [];
+  for (const s of stations) {
+    const systems = interchanges[s.id] ?? [];
+    const rank = rankOf(s.id) ?? fallbackRank(s, systems);
+    if (!showsAt("mark", "caltrain", rank, zoom, null)) continue;
+    features.push({
+      type: "Feature",
+      id: s.id,
+      properties: { id: s.id, name: s.name, sub: connectsTo(systems), rank, named: showsAt("name", "caltrain", rank, zoom, null), icon: iconFor(s.express, systems) },
+      geometry: { type: "Point", coordinates: s.at },
+    });
+  }
+  return { type: "FeatureCollection", features };
 }

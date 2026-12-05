@@ -4,17 +4,17 @@
 // hydration, with PMTiles, MapLibre's worker and its CSS.
 import type { GeoJSONSource, Map as MapLibreMap, MapLibreEvent } from "maplibre-gl";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
-import type { SystemId } from "@caltrip/data/network";
-import { brake, brakeZoom, connectionMarkSvg, curveFn, type SystemKey } from "@caltrip/ui";
+import type { StationRank, SystemId } from "@caltrip/data/network";
+import { brake, brakeZoom, connectionMarkSvg, curveFn, DUR, type SystemKey } from "@caltrip/ui";
 import type { Corridor } from "../map/corridor";
 import { mercX, mercY } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
 import { areaFraming, band, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
-import { stationFeatures } from "./labels";
+import { stageOf, stationFeatures } from "./labels";
 import { lineFeatures, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
-import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, type Theme } from "./style";
+import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopIconSvg, type Theme } from "./style";
 import { solo, type SystemsOn } from "./systems";
 import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
 
@@ -85,6 +85,8 @@ const READY_TIMEOUT_MS = 30_000;
 const GLIDE_MS = 2000;
 const ICON_PX = 28;
 const ICON_RATIO = 2;
+/** Another system's stop mark, at its largest (style.ts scales it down by zoom). */
+const STOP_ICON_PX = 12;
 
 /** Rejects when WebGL, MapLibre or the tiles can't be had: the island keeps its preview and says so. */
 export async function createBayMap(o: BayMapOptions): Promise<BayMapController> {
@@ -155,6 +157,9 @@ class Controller implements BayMapController {
   private partK = 0;
   private partRaf = 0;
   private partLines = new Map<SystemId, PartedLines["lines"]>();
+  /** How many of the show-from thresholds (labels.ts) the zoom has passed: the stations are pushed again when it changes. */
+  private stage: number;
+  private caltrainRank: Map<string, StationRank>;
 
   constructor(
     ml: typeof import("maplibre-gl"),
@@ -166,6 +171,8 @@ class Controller implements BayMapController {
     this.systems = o.systems;
     this.snapped = o.snapped ?? null;
     this.band = band(o.start.zoom);
+    this.stage = stageOf(o.start.zoom);
+    this.caltrainRank = new Map(o.network.stations.filter((s) => s.system === "caltrain").map((s) => [s.id, s.rank]));
     this.animator = new VehicleAnimator(o.corridor, curveFn("glide"), o.reducedMotion ? 0 : GLIDE_MS);
     // Throws without WebGL: createBayMap rejects and the island keeps its preview.
     this.map = new ml.Map({
@@ -191,7 +198,8 @@ class Controller implements BayMapController {
         const c = constrain(lngLat, zoom);
         return { center: new ml.LngLat(c.center[0], c.center[1]), zoom: c.zoom };
       },
-      fadeDuration: o.reducedMotion ? 0 : 180,
+      // A symbol arriving (a station's mark or name as the zoom passes its rank's threshold) fades in: Roll.
+      fadeDuration: o.reducedMotion ? 0 : DUR.roll,
     });
     this.map.setPadding(o.viewport.padding);
     this.map.jumpTo(o.start);
@@ -248,10 +256,17 @@ class Controller implements BayMapController {
     });
     this.map.on("move", this.kick);
     this.map.on("zoom", () => {
-      const b = band(this.map.getZoom());
+      const z = this.map.getZoom();
+      const stage = stageOf(z);
+      if (stage !== this.stage) {
+        // A threshold passed: marks and names are added (in) or taken away (out) by rank, never both at once.
+        this.stage = stage;
+        this.pushStations();
+        this.pushStops();
+      }
+      const b = band(z);
       if (b === this.band) return;
       this.band = b;
-      this.pushStations();
       this.o.onBand?.(b);
     });
     this.map.on("moveend", this.onMoveEnd);
@@ -340,6 +355,8 @@ class Controller implements BayMapController {
 
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
+    // MapLibre has no setter for the symbols' fade (the Roll a mark or name arrives with); its field is read each frame.
+    (this.map as unknown as { _fadeDuration: number })._fadeDuration = reduced ? 0 : DUR.roll;
     if (reduced && this.partRaf) this.glidePart(this.soloOf && solo(this.systems) ? 1 : 0);
     this.animator.setDuration(reduced ? 0 : GLIDE_MS);
     this.trainLayers?.setReducedMotion(reduced);
@@ -363,11 +380,16 @@ class Controller implements BayMapController {
 
   private pushNetwork(): void {
     this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, this.soloOf));
-    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems));
+    this.pushStops();
+  }
+
+  /** Other systems' stations shown at this zoom, by rank (and as Caltrain's are when one system is on alone). */
+  private pushStops(): void {
+    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, this.map.getZoom()));
   }
 
   private pushStations(): void {
-    const all = stationFeatures(this.o.stations, this.o.interchanges, this.band);
+    const all = stationFeatures(this.o.stations, this.o.interchanges, (id) => this.caltrainRank.get(id), this.map.getZoom());
     this.source("stations")?.setData(this.systems.caltrain ? all : { type: "FeatureCollection", features: [] });
   }
 
@@ -462,13 +484,22 @@ class Controller implements BayMapController {
       });
   }
 
-  /** The station marks, one image per kind and theme, drawn from the kit's ConnectionMark. */
+  /** The station marks, one image per kind and theme, drawn from the kit's ConnectionMark; and each system's stop mark. */
   private async addIcons(theme: Theme): Promise<void> {
     const c = palette(theme);
     const colors: Record<SystemKey | "surface" | "ink", string> = { caltrain: c.ink, bart: c.bart, vta: c.vta, muni: c.muni, ferry: c.ferry, rail: c.rail, surface: c.surface, ink: c.ink };
-    const icons = new Set(stationFeatures(this.o.stations, this.o.interchanges, "near").features.map((f) => f.properties.icon));
-    await Promise.all(
-      [...icons].map(async (icon) => {
+    const icons = new Set(stationFeatures(this.o.stations, this.o.interchanges, (id) => this.caltrainRank.get(id), ZOOM.max).features.map((f) => f.properties.icon));
+    const stops = (["bart", "vta", "muni", "ferry", "rail"] as const).map(async (system) => {
+      const id = `${STOP_ICON}${system}-${theme}`;
+      if (this.map.hasImage(id)) return;
+      const img = new Image(STOP_ICON_PX * ICON_RATIO, STOP_ICON_PX * ICON_RATIO);
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stopIconSvg(c[system], c.surface, ICON_RATIO))}`;
+      await img.decode();
+      if (!this.map.hasImage(id) && !this.removed) this.map.addImage(id, img, { pixelRatio: ICON_RATIO });
+    });
+    await Promise.all([
+      ...stops,
+      ...[...icons].map(async (icon) => {
         const id = `${icon}-${theme}`;
         if (this.map.hasImage(id)) return;
         const m = /^st-(x?)-(.*)$/.exec(icon);
@@ -480,7 +511,7 @@ class Controller implements BayMapController {
         await img.decode();
         if (!this.map.hasImage(id) && !this.removed) this.map.addImage(id, img, { pixelRatio: ICON_RATIO });
       }),
-    );
+    ]);
   }
 
   /**
