@@ -1,10 +1,11 @@
 // WP10 (#90): Plan's options carry what is true of each train: its stops with times, what it skips, where it runs.
 // Worked out from one origin's schedule file (what the island fetches) and checked against the whole-schedule queries
 // in @caltrip/data, for San Francisco → Palo Alto on a weekday evening and a Saturday, and for pairs an Express skips.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { originFile, pairSource } from "@caltrip/data";
 import { caltrain, caltrainData } from "@caltrip/data/caltrain";
-import { optionsFor } from "../src/lib/trips";
+import { optionsFor, planFor } from "../src/lib/trips";
+import { LATE_SLACK } from "../src/lib/board";
 
 const TZ = caltrainData.timezone;
 const src = (id: string) => pairSource(originFile(caltrainData, id));
@@ -124,17 +125,27 @@ describe("how a row compares with the others", () => {
     expect(compare(faster, 2)).toBe("First to arrive · leaves 23 min later than the 154, arrives 11 min earlier");
   });
 
-  it("counts a delay where there is one, and says so when it counted the delay of a train it names", () => {
+  it("counts a delay where there is one, and says so whenever a delay from 511 decided the line (#146)", () => {
     // The 526 is 12 minutes late, so the on-time 154 behind it gets in first. It leaves earlier than the late 526 now, so it
-    // is not "overtaking" anything: it is simply first.
-    const rows = [c(526, "18:32", "19:11", { late: true }), c(154, "18:25", "19:00"), c(428, "18:48", "19:29")];
-    expect(rows.map((_, i) => compare(rows, i))).toEqual([null, "First to arrive", null]);
+    // is not "overtaking" anything: it is simply first, and only because of the 526's delay.
+    const rows = [c(526, "18:32", "19:11", { delay: 12 }), c(154, "18:25", "19:00"), c(428, "18:48", "19:29")];
+    expect(rows.map((_, i) => compare(rows, i))).toEqual([null, "First to arrive (with delays from 511)", null]);
     // A late train that still gets in ahead of the one before it names that train, and says it counted 511's delay.
-    const ahead = [c(513, "18:14", "19:30"), c(526, "18:32", "19:11", { late: true })];
+    const ahead = [c(513, "18:14", "19:30"), c(526, "18:32", "19:11", { delay: 12 })];
     expect(compare(ahead, 1)).toBe("First to arrive · leaves 18 min later than the 513, arrives 19 min earlier (with delays from 511)");
     // The train it is compared with is the late one: that counts too.
-    const behind = [c(526, "18:32", "19:11", { late: true }), c(154, "18:40", "19:05")];
+    const behind = [c(526, "18:32", "19:11", { delay: 12 }), c(154, "18:40", "19:05")];
     expect(compare(behind, 1)).toBe("First to arrive · leaves 8 min later than the 526, arrives 6 min earlier (with delays from 511)");
+  });
+
+  it("says nothing of 511 when a delay elsewhere didn't change the line", () => {
+    // The 428 is 5 minutes late and still last: the 526 is first with or without it.
+    const rows = [c(526, "18:20", "18:59"), c(154, "18:25", "19:14"), c(428, "18:53", "19:34", { delay: 5 })];
+    expect(compare(rows, 0)).toBe("First to arrive");
+    // A train that overtook the one before it on the timetable, and no longer does because that one's delay moved it,
+    // says only what is left (first to arrive), and that was so on the timetable too.
+    const moved = [c(150, "18:12", "19:30", { delay: 12 }), c(152, "18:10", "19:00")];
+    expect(compare(moved, 1)).toBe("First to arrive");
   });
 
   it("leaving together is not overtaking, and a lone train is simply first", () => {
@@ -147,7 +158,7 @@ describe("how a row compares with the others", () => {
 // WP10 milestone 3: 511's values over the schedule. Matched to the run by train and scheduled instant; a late train
 // stays until it leaves; a cancelled one stays in the list; nothing is re-sorted.
 import type { StationView } from "@caltrip/data/live/browser";
-import { alertsFor, cadenceNote, LATE_SLACK, overlay } from "../src/lib/plan";
+import { alertsFor, cadenceNote, goneWhy, overlay } from "../src/lib/plan";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const pool = (at: string, from = SF, to = PA) => optionsFor(src(from), { from, to }, at, TZ, {}, LATE_SLACK);
@@ -197,6 +208,22 @@ describe("511's values over Plan's rows", () => {
     expect(trains(overlay(options, viewOf(options, { 526: { ...four, status: "departed" } }), Date.parse(at)))).toEqual([154, 428, 156, 158, 160]);
   });
 
+  it("keeps a train that is more than 30 minutes late while 511 still expects it, as the station board does (#143)", async () => {
+    // The page's own path: planFor over the origin's file (here the committed schedule's), with its own look-back.
+    vi.stubGlobal("fetch", async (url: string) => ({ ok: true, json: async () => originFile(caltrainData, /\/schedule\/(.+)\.json$/.exec(url)![1]!) }));
+    try {
+      // 6:51 PM: the 6:20 PM 526 is 40 minutes late, so 511 expects it at 7:00.
+      const at = "2026-11-12T18:51:00-08:00";
+      const { options } = await planFor({ from: SF, to: PA }, at, TZ);
+      const sched = Date.parse("2026-11-12T18:20:00-08:00");
+      const forty = viewOf(options, { 526: { delayMinutes: 40, expectedAt: iso(sched + 40 * 60_000) } });
+      const rows = overlay(options, forty, Date.parse(at));
+      expect(rows[0]).toMatchObject({ o: { train: 526, departsAt: sched }, status: "scheduled", delay: 40 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("without a live view, the schedule alone drops a train once its time has passed", () => {
     const at = "2026-11-12T18:22:00-08:00";
     expect(trains(overlay(pool(at).options, null, Date.parse(at)))).toEqual([154, 428, 156, 158, 160]);
@@ -209,6 +236,16 @@ describe("511's values over Plan's rows", () => {
     // Past its scheduled time a cancelled train is simply gone.
     const at = "2026-11-12T18:26:00-08:00", later = pool(at).options;
     expect(trains(overlay(later, viewOf(later, { 154: { status: "cancelled" } }), Date.parse(at)))).not.toContain(154);
+  });
+
+  it("says why a row has gone, as 511 or the clock decided it (#150)", () => {
+    const { options } = pool(THURSDAY_EVENING);
+    const o = of(options, 526);
+    expect(goneWhy(o, viewOf(options, { 526: { status: "departed" } }), "San Francisco")).toBe("511 says the 526 has left San Francisco, so it's no longer listed.");
+    // No word from 511 (or only the timetable's): its time has passed. A late train goes when its expected time does.
+    expect(goneWhy(o, null, "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
+    expect(goneWhy(o, viewOf(options, { 526: { status: "departed", provenance: "schedule" } }), "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
+    expect(goneWhy(o, viewOf(options, { 526: { delayMinutes: 4 } }), "San Francisco")).toBe("The 526's departure time has passed, so it's no longer listed.");
   });
 
   it("brings the alerts that name the train or either station, and no others", () => {
@@ -247,12 +284,14 @@ describe("where a train is now", () => {
   const names: Record<string, string> = Object.fromEntries(caltrainData.stations.map((x) => [x.id, x.name]));
   const name = (id: string) => names[id] ?? id;
   const BASE = Date.parse("2026-11-12T17:30:00-08:00");
-  // The 425 Limited from San Jose Diridon to San Francisco, the way 511's trip view lists it, with the first `gone` stops departed.
-  const trip = (gone: number, extra: Partial<TripView> = {}, live: Record<string, Partial<TripStopView>> = {}): TripView => {
+  // The 425 Limited from San Jose Diridon to San Francisco, the way 511's trip view lists it, with the first `gone` stops
+  // departed. `said` is whether 511 reported those departures (`provenance: "live"`); with no trip update from 511 the
+  // live service marks stops departed from the timetable alone once their time passes (`provenance: "schedule"`, #141).
+  const trip = (gone: number, extra: Partial<TripView> = {}, live: Record<string, Partial<TripStopView>> = {}, said = true): TripView => {
     const t = train(425);
     return {
       asOf: iso(BASE), stale: false, source: "511", train: 425, service: "limited", direction: "nb", serviceDate: "2026-11-12", runsToday: true, status: gone ? "running" : "scheduled", position: null, alerts: [],
-      stops: t.stops.map((s, i) => ({ stationId: s.stationId, departs: s.departs, scheduledAt: iso(Date.parse(`2026-11-12T${s.departs}:00-08:00`)), status: i < gone ? "departed" : "upcoming", provenance: i < gone ? "schedule" : "live", ...live[s.stationId] })),
+      stops: t.stops.map((s, i) => ({ stationId: s.stationId, departs: s.departs, scheduledAt: iso(Date.parse(`2026-11-12T${s.departs}:00-08:00`)), status: i < gone ? "departed" : "upcoming", provenance: i < gone && !said ? "schedule" : "live", ...live[s.stationId] })),
       ...extra,
     } as TripView;
   };
@@ -269,6 +308,26 @@ describe("where a train is now", () => {
     expect(whereNow(trip(1), o, PAIR, name, TZ)).toBe(`${between.length + 1} stops away`);
     expect(whereNow(trip(palo - 1), o, PAIR, name, TZ)).toBe("2 stops away");
     expect(whereNow(trip(palo), o, PAIR, name, TZ)).toBe("1 stop away");
+  });
+
+  it("counts only what 511 says: a departure the timetable alone marked says nothing, a 511 position counts (#141)", () => {
+    // No trip update from 511: the service marks the stops departed as their times pass, and the trip "running".
+    expect(whereNow(trip(1, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(palo - 1, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    expect(whereNow(trip(palo + 3, {}, {}, false), o, PAIR, name, TZ)).toBeNull();
+    // 511 reported the first departure; the timetable alone marked the rest: only Diridon counts.
+    const first = { [stopIds[0]!]: { provenance: "live" as const } };
+    expect(whereNow(trip(palo - 1, {}, first, false), o, PAIR, name, TZ)).toBe(`${palo} stops away`);
+    // 511's position between two stops: it has left the first of them.
+    const at = (between: [string, string], provenance: "live" | "schedule" = "live") =>
+      ({ position: { train: 425, lat: 0, lon: 0, between, fraction: 0.5, asOf: iso(BASE), provenance } }) as Partial<TripView>;
+    expect(whereNow(trip(2, at([stopIds[palo - 2]!, stopIds[palo - 1]!]), {}, false), o, PAIR, name, TZ)).toBe("2 stops away");
+    // At a station: it has reached it, so that stop is still one to make.
+    expect(whereNow(trip(2, at([stopIds[palo - 1]!, stopIds[palo - 1]!]), {}, false), o, PAIR, name, TZ)).toBe("2 stops away");
+    // The timetable's own estimate of a position is not 511's.
+    expect(whereNow(trip(2, at([stopIds[palo - 2]!, stopIds[palo - 1]!], "schedule"), {}, false), o, PAIR, name, TZ)).toBeNull();
+    // Past the rider's stop by 511's position: where it left last, without a time 511 didn't give.
+    expect(whereNow(trip(palo + 3, at([stopIds[palo + 1]!, stopIds[palo + 2]!]), {}, false), o, PAIR, name, TZ)).toBe(`Left ${name(stopIds[palo + 1]!)}`);
   });
 
   it("does not count a stop the train skips", () => {

@@ -1,14 +1,12 @@
 /**
  * 511's values over Plan's options, and which of them show. Pure and tiny: it is in the page's first script, so
  * everything that needs the schedule stays in `lib/trips.ts`, loaded after hydration, and what only an open row needs
- * (`lib/compare.ts`) is loaded with it.
+ * (`lib/compare.ts`) is loaded with it. How far back the options reach for late trains is the station board's
+ * `LATE_SLACK` (`lib/board.ts`), used by `lib/trips.ts`.
  */
 
 import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { Pair, PlanOption } from "./trips";
-
-/** How far back (minutes) a train that was due may still be at the platform, running late. */
-export const LATE_SLACK = 30;
 
 export type Status = "scheduled" | "boarding" | "departed" | "cancelled";
 /** An option with what 511 says of it: `live` is whether it said anything; `delay` is minutes late (scenario: the fixture's). */
@@ -36,6 +34,13 @@ export function overlay(pool: PlanOption[], view: StationView | null, now: numbe
   }
   return rows.slice(0, limit);
 }
+
+/**
+ * Why a row has left the list, for the one sentence a screen reader hears when focus was in it (#150): 511 said the
+ * train left, or (no word from 511, or a late train past its expected time) its departure time has passed.
+ */
+export const goneWhy = (o: Pick<PlanOption, "train" | "departsAt">, view: StationView | null | undefined, from: string): string =>
+  departureFor(o, view)?.status === "departed" ? `511 says the ${o.train} has left ${from}, so it's no longer listed.` : `The ${o.train}'s departure time has passed, so it's no longer listed.`;
 
 /** The view's alerts that name this train or either of the rider's stations. */
 export const alertsFor = (o: Pick<PlanOption, "train">, p: Pair, view: StationView | null | undefined): LiveAlert[] =>
