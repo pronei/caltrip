@@ -76,12 +76,20 @@ type merger struct {
 	today time.Time
 	tu    map[string]*gtfs.TripUpdate
 	vp    map[string]*gtfs.VehiclePosition
+	// rt is the run each trip 511 reports refers to, by train (assign).
+	rt map[*schedule.Train]rtRun
+}
+
+// rtRun is the run 511's realtime under one feed trip id refers to.
+type rtRun struct {
+	id  string    // the trip id 511 names it by
+	day time.Time // the run's service day
 }
 
 // Merge computes the full state for one poll.
 func Merge(s *schedule.Schedule, in Input) *State {
 	m := &merger{s: s, in: in, live: FromLive, today: s.ServiceDay(in.Now),
-		tu: map[string]*gtfs.TripUpdate{}, vp: map[string]*gtfs.VehiclePosition{}}
+		tu: map[string]*gtfs.TripUpdate{}, vp: map[string]*gtfs.VehiclePosition{}, rt: map[*schedule.Train]rtRun{}}
 	if in.Replay {
 		m.live = FromIllustrative
 	}
@@ -99,6 +107,7 @@ func Merge(s *schedule.Schedule, in Input) *State {
 			}
 		}
 	}
+	m.assign()
 
 	// Staleness is judged per feed: station and trip times come from trip
 	// updates, so their header follows that feed; the map's follows vehicle
@@ -176,14 +185,58 @@ type stopInfo struct {
 	live           bool // 511 said something about this stop
 }
 
-// rtDay is the service day of the run that realtime about t refers to.
-// 511 sends no start_date, and runs of one trip are a day apart, so it is the
-// run nearest now: a train hours late, or cancelled hours ahead, still
-// matches. A start_date in the feed, when present, wins.
-func (m *merger) rtDay(t *schedule.Train) (time.Time, bool) {
-	if tu := m.tu[t.TripID]; tu != nil && tu.GetTrip().GetStartDate() != "" {
-		if d, err := time.ParseInLocation("20060102", tu.GetTrip().GetStartDate(), m.s.Location); err == nil {
-			return d, m.s.RunsOn(t, d)
+// assign decides which run each trip 511 reports refers to (#208). 511
+// names a trip by its GTFS trip_id, but on a holiday-modified day the run
+// that is on can be a twin with the same train number and its own trip id
+// ("M137", on a calendar with only added dates, while the weekday calendar
+// removes the day), and 511 still says "137". So the candidates are the trip
+// with that id and the twins 511 doesn't report under their own ids, and the
+// run is the candidates' nearest now; the named trip wins a tie.
+func (m *merger) assign() {
+	for _, id := range m.feedTrips() {
+		named, ok := m.s.TrainByTrip(id)
+		if !ok {
+			continue
+		}
+		var best *schedule.Train
+		var bestDay time.Time
+		bestGap := time.Duration(math.MaxInt64)
+		for _, t := range m.s.TrainsByNumber(string(named.Number)) {
+			if t != named && (m.tu[t.TripID] != nil || m.vp[t.TripID] != nil) {
+				continue // 511 reports this twin itself
+			}
+			d, gap, ok := m.nearestRun(t, m.tu[id])
+			if ok && (gap < bestGap || (gap == bestGap && t == named)) {
+				best, bestDay, bestGap = t, d, gap
+			}
+		}
+		if best != nil {
+			m.rt[best] = rtRun{id: id, day: bestDay}
+		}
+	}
+}
+
+// feedTrips lists the trip ids in either feed, sorted so assign is stable.
+func (m *merger) feedTrips() []string {
+	seen := map[string]bool{}
+	for id := range m.tu {
+		seen[id] = true
+	}
+	for id := range m.vp {
+		seen[id] = true
+	}
+	return keys(seen)
+}
+
+// nearestRun is the service day of t's run that realtime refers to, and how
+// far that run is from now. 511 sends no start_date, and runs of one trip
+// are a day apart, so it is the run nearest now: a train hours late, or
+// cancelled hours ahead, still matches. A start_date in the feed, when
+// present, wins.
+func (m *merger) nearestRun(t *schedule.Train, tu *gtfs.TripUpdate) (time.Time, time.Duration, bool) {
+	if sd := tu.GetTrip().GetStartDate(); sd != "" {
+		if d, err := time.ParseInLocation("20060102", sd, m.s.Location); err == nil {
+			return d, 0, m.s.RunsOn(t, d)
 		}
 	}
 	var best time.Time
@@ -205,7 +258,7 @@ func (m *merger) rtDay(t *schedule.Train) (time.Time, bool) {
 			best, bestGap = d, gap
 		}
 	}
-	return best, bestGap <= maxRunGap
+	return best, bestGap, bestGap <= maxRunGap
 }
 
 // lastAt is when the run reaches its terminus, expected if 511 says.
@@ -227,11 +280,12 @@ func (m *merger) buildRun(t *schedule.Train, d time.Time) *run {
 	for i := range t.Stops {
 		r.stops[i].arrive, r.stops[i].depart = m.s.StopTimes(t, i, d)
 	}
-	if rd, ok := m.rtDay(t); !ok || !rd.Equal(d) {
+	rt, ok := m.rt[t]
+	if !ok || !rt.day.Equal(d) {
 		return r
 	}
-	r.vp = m.vp[t.TripID]
-	tu := m.tu[t.TripID]
+	r.vp = m.vp[rt.id]
+	tu := m.tu[rt.id]
 	if tu == nil {
 		return r
 	}
