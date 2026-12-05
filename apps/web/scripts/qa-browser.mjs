@@ -38,13 +38,20 @@ if (!existsSync(join(dist, "index.html"))) {
 }
 
 // dist/ as Pages serves it: /x/ is /x/index.html, ranges for the map's tiles, 404.html for anything else.
+// The file a path names in dist/, or null: /x/ is x/index.html, and /x is x.html when there is no x (a page Astro
+// builds as `404.html`). The server and the check that a route is in dist/ both ask this, so they can't disagree.
+const inside = (file) => file === dist || file.startsWith(dist + sep);
+function fileFor(path) {
+  const file = resolve(dist, "." + path);
+  if (!inside(file)) return null;
+  if (existsSync(file)) return statSync(file).isDirectory() ? (existsSync(join(file, "index.html")) ? join(file, "index.html") : null) : file;
+  return existsSync(file + ".html") ? file + ".html" : null;
+}
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://qa").pathname);
-  let file = resolve(dist, "." + path);
-  if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end();
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-  else if (!existsSync(file) && existsSync(file + ".html")) file += ".html";
-  const missing = !existsSync(file);
+  if (!inside(resolve(dist, "." + path))) return res.writeHead(403).end();
+  let file = fileFor(path);
+  const missing = !file;
   if (missing) file = join(dist, "404.html");
   if (!existsSync(file)) return res.writeHead(404).end();
   const size = statSync(file).size;
@@ -89,7 +96,7 @@ async function pass({ width, height }, theme, js) {
   for (const route of routes) {
     const row = { route, width, theme, js, axe: [], archivo: null, consoleErrors: [], error: null, shot: null };
     rows.push(row);
-    if (!existsSync(join(dist, route.split("?")[0], "index.html"))) { row.error = "not in dist/"; continue; }
+    if (!fileFor(route.split("?")[0])) { row.error = "not in dist/"; continue; }
     const page = await context.newPage();
     page.on("console", (m) => { if (m.type() === "error") row.consoleErrors.push(m.text()); });
     page.on("pageerror", (e) => row.consoleErrors.push(String(e.message ?? e)));

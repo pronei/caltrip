@@ -5,7 +5,8 @@
 //   - "not affiliated" appears other than once on a page (the footer's line, or on the map the sheet's);
 //   - any page or script says a block has no data ("arrives with live data", "Not in the published schedule"),
 //     where the block could simply be absent;
-//   - a stylesheet hides the site header or footer (it would hide them on every page that loads it).
+//   - a stylesheet, or a <style> block inlined into a page, hides the site header or footer (a stylesheet would hide
+//     them on every page that loads it).
 // It reads the HTML the build wrote, so it sees what a reader gets before hydration (and, with PUBLIC_SCENARIO=1, the
 // scenario's moment). What islands render after hydration (the Now hero, the boards, Plan's options) it can't see;
 // the banned phrases are also searched for in the scripts, which is where that text would come from.
@@ -68,8 +69,15 @@ for (const f of files.filter((x) => /\.(js|mjs)$/.test(x))) {
   const s = readFileSync(f, "utf8");
   for (const b of BANNED) if (b.test(s)) problems.push(`${relative(dist, f)}: a script says "${s.match(b)[0]}"`);
 }
+// Astro inlines small stylesheets into the page (`build.inlineStylesheets: "auto"`), so a rule can be in a <style> tag
+// as well as in dist/**/*.css (#163). Print may hide them.
+const hidesChrome = (css) => /\.site-(header|footer)[^{]*\{[^}]*display:\s*none/.test(css.replace(/@media print\{[^@]*\}\}/g, ""));
 for (const f of files.filter((x) => x.endsWith(".css"))) {
-  if (/\.site-(header|footer)[^{]*\{[^}]*display:\s*none/.test(readFileSync(f, "utf8").replace(/@media print\{[^@]*\}\}/g, ""))) problems.push(`${relative(dist, f)}: hides the site header or footer`);
+  if (hidesChrome(readFileSync(f, "utf8"))) problems.push(`${relative(dist, f)}: hides the site header or footer`);
+}
+for (const f of html) {
+  const inline = [...readFileSync(f, "utf8").matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+  if (hidesChrome(inline)) problems.push(`${relative(dist, f)}: an inline <style> hides the site header or footer`);
 }
 
 if (problems.length) {

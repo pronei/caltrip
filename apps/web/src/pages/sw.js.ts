@@ -9,7 +9,10 @@
 //   - /places/places.json and /places/stops.json (place search on Stations): network first, the last copy kept, and
 //     carried over to the next deploy's cache. They change only when tools/map is rerun, so after one search, place
 //     search works offline, across deploys too.
-//   - /_astro/* (hashed build output) and fonts: cache first.
+//   - /_astro/* (hashed build output) and fonts: cache first. What a page loaded before this worker controlled it is
+//     kept from the page's `caltrip-keep` message, the page it was opened from at install, and the chunks those name:
+//     Vite lists every chunk a dynamic import needs in the importing chunk (`__vite__mapDeps`), so the worker follows
+//     them and doesn't depend on when a message arrives or on the rider staying on the page (#140).
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
 // OfflineBanner (Base.astro) says what is being shown.
@@ -31,7 +34,21 @@ self.addEventListener("install", (e) => {
     await c.put("/timetable/", res);
     const assets = [...new Set(html.match(/\\/_astro\\/[^"'\\s)]+/g) || [])];
     await Promise.all(assets.map((u) => c.add(u).catch(() => {})));
+    await keepChunks(c, assets);
   }).catch(() => {}));
+  // The page that registered this worker was loaded before it controlled anything: keep that page and the chunks it
+  // names and, through them, the ones its islands import after hydration. A rider who leaves at once, or a page that
+  // never sends its list, still has the first visit offline.
+  e.waitUntil((async () => {
+    const [client] = (await self.clients.matchAll({ includeUncontrolled: true, type: "window" })).filter((cl) => new URL(cl.url).origin === location.origin);
+    const url = client && new URL(client.url);
+    if (!url || url.pathname.startsWith("/map") || url.pathname === "/timetable/") return;
+    const res = await fetch(url.pathname, { cache: "no-cache" });
+    if (!res.ok) return;
+    const names = (await res.clone().text()).match(/\\/_astro\\/[^"'\\s)]+/g) || [];
+    await keep(url.pathname, res, pageKey(url));
+    await keepChunks(await caches.open(CACHE), names);
+  })().catch(() => {}));
 });
 
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -66,6 +83,28 @@ async function keep(req, res, key) {
   await c.put(key, res);
 }
 
+// Keeps /_astro/ files and every file they name, as far down as it goes: "_astro/x.js" in a dynamic import's dependency
+// list and "./x.js" in an import. Files already kept are read from the cache; the rest are fetched and stored.
+const NAMED = /(?:_astro\\/|\\.\\/)([\\w.-]+\\.(?:js|css))/g;
+async function keepChunks(c, paths) {
+  const seen = new Set();
+  let level = paths.map((p) => p.split("?")[0]).filter((p) => p.startsWith("/_astro/"));
+  while (level.length && seen.size < 200) {
+    level = [...new Set(level)].filter((p) => !seen.has(p));
+    level.forEach((p) => seen.add(p));
+    level = (await Promise.all(level.map(async (p) => {
+      let res = await c.match(p);
+      if (!res) {
+        const got = await fetch(p).catch(() => null);
+        if (!got?.ok) return [];
+        await c.put(p, got.clone());
+        res = got;
+      }
+      return p.endsWith(".js") ? [...(await res.text()).matchAll(NAMED)].map((m) => "/_astro/" + m[1]) : [];
+    }))).flat();
+  }
+}
+
 async function offline() {
   for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ type: "caltrip-offline" });
 }
@@ -73,12 +112,16 @@ async function offline() {
 self.addEventListener("message", (e) => {
   // A page lists what it loaded before this worker controlled it: keep it too.
   if (e.data?.type !== "caltrip-keep") return;
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all((e.data.urls || []).map(async (u) => {
-    const url = new URL(u, location.origin);
-    if (url.origin !== location.origin || (await c.match(url.pathname, { ignoreSearch: true }))) return;
-    const res = await fetch(url.pathname).catch(() => null);
-    if (res?.ok) await keep(url.pathname, res, url.pathname);
-  }))));
+  e.waitUntil(caches.open(CACHE).then(async (c) => {
+    await Promise.all((e.data.urls || []).map(async (u) => {
+      const url = new URL(u, location.origin);
+      if (url.origin !== location.origin || (await c.match(url.pathname, { ignoreSearch: true }))) return;
+      const res = await fetch(url.pathname).catch(() => null);
+      if (res?.ok) await keep(url.pathname, res, url.pathname);
+    }));
+    // The chunks those import later (Now's hero, #140) finish after the page builds this list and are not in it.
+    await keepChunks(c, (e.data.urls || []).map((u) => new URL(u, location.origin)).filter((u) => u.origin === location.origin).map((u) => u.pathname));
+  }));
 });
 
 self.addEventListener("fetch", (e) => {

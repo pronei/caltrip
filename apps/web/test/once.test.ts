@@ -1,6 +1,6 @@
 // One fact once (WP14, #108): `once.mjs` passes a site that says each thing once and fails each kind of repeat.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -51,5 +51,20 @@ describe("once.mjs", () => {
   it("fails a stylesheet that hides the site header", () => {
     const r = run(site(good, { "_astro/m.css": "._x_1{color:red}.site-header,.site-footer{display:none}" }));
     expect(r.out).toContain("hides the site header or footer");
+  });
+  it("fails a <style> inlined into a page that hides the site header or footer (#163)", () => {
+    const head = (css: string) => `<style>${css}</style>`;
+    for (const css of [".site-header{display:none}", "@media (min-width:60em){.site-footer { display: none }}", ".x{color:red}.site-header[data-a]{padding:0;display:none}"]) {
+      const dist = site(good);
+      writeFileSync(join(dist, "plan", "index.html"), readFileSync(join(dist, "plan", "index.html"), "utf8").replace("</head>", `${head(css)}</head>`));
+      const r = run(dist);
+      expect(r.code, css).toBe(1);
+      expect(r.out).toContain("plan/index.html: an inline <style> hides the site header or footer");
+    }
+  });
+  it("passes inline styles that only restyle the header, or hide it in print", () => {
+    const dist = site(good);
+    writeFileSync(join(dist, "plan", "index.html"), readFileSync(join(dist, "plan", "index.html"), "utf8").replace("</head>", "<style>.site-header{position:sticky}@media print{.site-header,.site-footer{display:none}}</style></head>"));
+    expect(run(dist)).toMatchObject({ code: 0 });
   });
 });
