@@ -384,7 +384,8 @@ for (const vp of VIEWPORTS) {
         const inside = rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5);
         const time = row.querySelector(":scope > time")!.getBoundingClientRect();
         const line = row.querySelector('[class*="_line_"]')!.getBoundingClientRect();
-        return { text: to.textContent, inside, clipped: to.scrollWidth > to.clientWidth + 0.5, height: box.height, timeTop: time.top, lineTop: line.top, timeRight: time.right, rowRight: box.right };
+        const mins = row.querySelector('[class*="_chIn_"]')!.getBoundingClientRect();
+        return { text: to.textContent, inside, clipped: to.scrollWidth > to.clientWidth + 0.5, height: box.height, timeTop: time.top, lineTop: line.top, timeRight: time.right, minsLeft: mins.left, minsRight: mins.right, rowRight: box.right };
       });
       expect(fit.text).toBe("to Stockton");
       expect(fit.inside).toBe(true);
@@ -392,7 +393,10 @@ for (const vp of VIEWPORTS) {
       expect(fit.height).toBeGreaterThanOrEqual(40);
       // The time sits on the line's first line, at the right.
       expect(Math.abs(fit.timeTop - fit.lineTop)).toBeLessThan(6);
-      expect(fit.rowRight - fit.timeRight).toBeLessThan(80);
+      // The time is in its own column, just left of the minutes, and the minutes end at the row's right.
+      expect(fit.timeRight).toBeLessThanOrEqual(fit.minsLeft);
+      expect(fit.minsLeft - fit.timeRight).toBeLessThan(20);
+      expect(Math.abs(fit.rowRight - fit.minsRight)).toBeLessThan(1);
     });
 
     test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {
@@ -452,7 +456,7 @@ for (const vp of VIEWPORTS) {
 // other system's days-old places as if they were now.
 // DEFECT (found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's: the
 // fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
-// system's days-old marks. Expected to fail until the page sets such a view aside; then drop `fail`.
+// system's days-old marks. Expected to fail until the page sets such a view aside (#234); then drop `fail`.
 test.describe("a network view days from the page's clock", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   /** The trains list's numbers and the ids drawn on the map, a moment after the map is up. */

@@ -325,17 +325,23 @@ describe("the picked train's card", () => {
     expect(cc.body.textContent).toContain("From the timetable");
     expect(cc.body.textContent).not.toContain("about");
     expect(other(GREEN, { lineOf: undefined }).querySelector("[data-line-swatch]")).toBeNull();
+    // A line the data gives no name has no swatch: the title doesn't name it.
+    const unnamed = other(GREEN, { lineOf: () => ({ name: "", color: "#339933" }) });
+    expect(unnamed.querySelector("h3")?.textContent).toBe("BART to Daly City");
+    expect(unnamed.querySelector("[data-line-swatch]")).toBeNull();
   });
   it("under reduced motion the picked card says Following", () => {
     const d = card(null, { reduced: true });
     expect(d.querySelector("h3")?.textContent).toBe("Following Southbound Local");
     expect(other(GREEN, { reduced: true }).querySelector("h3")?.textContent).toBe("Following BART · Green line to Daly City");
+    // With neither line nor destination, the heading says it as a sentence: "Following a BART train".
+    expect(other({ ...GREEN, destination: undefined }, { reduced: true, lineOf: undefined }).querySelector("h3")?.textContent).toBe("Following a BART train");
   });
   it("a picked ferry is a Ferry, in the card and its glance, and its button lets go of this boat", () => {
     const boat = { id: "ferry:SB:1", system: "ferry", line: "ferry:oa", alongM: 1, asOf: new Date(NOW).toISOString(), source: "reported", provenance: "live" } as NetworkVehicle;
     const card = (reduced: boolean) => doc(createElement(PickedCard, { picked: { kind: "other", vehicle: boat }, corridor, now: NOW, onClose: () => {}, reduced }));
     expect(card(false).querySelector("h3")?.textContent).toBe("Ferry");
-    expect(card(true).querySelector("h3")?.textContent).toBe("Following Ferry");
+    expect(card(true).querySelector("h3")?.textContent).toBe("Following a ferry");
     expect([...card(false).querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");

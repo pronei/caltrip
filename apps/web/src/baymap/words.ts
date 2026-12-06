@@ -133,7 +133,8 @@ export type OtherTrainParts = {
 
 /**
  * Every word from the network view's vehicle and the network file's names; what they don't give is left out. A line
- * is said by its name in the network file; BART names its lines by colour alone, so the canvas says "Green line".
+ * is said by its name in the network file; BART names its lines by colour alone, so the canvas says "Green line" (a
+ * name that already ends in "line" is said as it is).
  */
 export function otherTrainParts(
   v: NetworkVehicle,
@@ -145,7 +146,8 @@ export function otherTrainParts(
   const words = vehicleWords(v.system);
   const line = lineOf?.(v.line)?.name;
   const to = v.destination ? ` to ${v.destination}` : "";
-  const title = line ? `${words.name} · ${line}${v.system === "bart" ? " line" : ""}${to}` : to ? `${words.name}${to}` : words.title;
+  const said = v.system === "bart" && line && !/\bline$/i.test(line) ? `${line} line` : line;
+  const title = said ? `${words.name} · ${said}${to}` : to ? `${words.name}${to}` : words.title;
   const [at, prev, next] = [v.standing, v.prev?.station, v.next?.station].map((id) => (id ? stationName(id) : undefined));
   const where = at ? `at ${at}` : prev && next ? `between ${prev} and ${next}` : null;
   const due = v.next ? Date.parse(v.next.at) : NaN;

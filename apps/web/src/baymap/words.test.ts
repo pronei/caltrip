@@ -108,6 +108,10 @@ describe("another system's picked train, in parts (the card, the glance, and #20
     expect(parts({ next: { ...GREEN.next!, station: "bart:nowhere" } }).next).toBeNull();
     expect(parts({ next: { ...GREEN.next!, at: "soon" } }).next).toEqual({ station: "South Hayward", at: null, estimate: true });
   });
+  it("a BART line already named as a line isn't said twice", () => {
+    expect(otherTrainParts(GREEN, nameOf, () => ({ name: "Green Line", color: "" }), "bart", NOW).title).toBe("BART · Green Line to Daly City");
+    expect(otherTrainParts(GREEN, nameOf, () => ({ name: "Green line", color: "" }), "bart", NOW).title).toBe("BART · Green line to Daly City");
+  });
   it("a line with no name of its own in the data is left out, not guessed", () => {
     expect(otherTrainParts(GREEN, nameOf, () => ({ name: "", color: "" }), "bart", NOW).title).toBe("BART to Daly City");
   });

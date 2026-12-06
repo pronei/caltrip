@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MapVehicle } from "../map/model";
-import { AGEING_SECONDS, chipMode, markState } from "./chips";
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import { AGEING_SECONDS, chipMode, markState, netMarkState } from "./chips";
 
 const NOW = Date.parse("2026-11-24T17:57:00-08:00");
 const T: MapVehicle = { train: 150, lat: 0, lon: 0, between: ["hillsdale", "belmont"], fraction: 0.4, asOf: new Date(NOW - 10_000).toISOString(), provenance: "live", service: "local", direction: "sb", boarding: false };
@@ -32,3 +33,15 @@ describe("what a train's mark says", () => {
   });
 });
 
+
+describe("another system's train's mark", () => {
+  const V: NetworkVehicle = { id: "bart:1", system: "bart", line: "bart:green", alongM: 1, asOf: new Date(NOW - 10_000).toISOString(), source: "reported", provenance: "live" };
+  it("says how its place is known in the kit's shapes", () => {
+    expect(netMarkState({ ...V, source: "timetable" }, NOW)).toBe("timetable");
+    expect(netMarkState({ ...V, source: "estimated", asOf: new Date(NOW - 600_000).toISOString() }, NOW)).toBe("estimated");
+    expect(netMarkState(V, NOW)).toBe("reported");
+    expect(netMarkState({ ...V, asOf: new Date(NOW - AGEING_SECONDS * 1000).toISOString() }, NOW)).toBe("reported");
+    expect(netMarkState({ ...V, asOf: new Date(NOW - (AGEING_SECONDS + 1) * 1000).toISOString() }, NOW)).toBe("ageing");
+    expect(netMarkState({ ...V, asOf: "" }, NOW)).toBe("reported");
+  });
+});

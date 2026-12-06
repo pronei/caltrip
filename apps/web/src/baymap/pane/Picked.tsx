@@ -104,12 +104,13 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
     const v = picked.vehicle;
     const said = otherTrainParts(v, stationName ?? (() => undefined), lineOf, feedOf?.(v.system) ?? "511", now);
     const line = lineOf?.(v.line);
+    const words = vehicleWords(v.system);
     return (
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <div className={p.pickedHead}>
           <KindTile system={v.system} />
-          {line ? <span className={p.swatch} style={{ background: swatchColor(v.system, line.color) }} aria-hidden="true" data-line-swatch="" /> : null}
-          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{following}{said.title}</h3>
+          {line?.name ? <span className={p.swatch} style={{ background: swatchColor(v.system, line.color) }} aria-hidden="true" data-line-swatch="" /> : null}
+          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced && said.title === words.title ? `Following ${words.a}` : `${following}${said.title}`}</h3>
         </div>
         {said.where ? <p className={p.pickedWhere}>{capital(said.where)}</p> : null}
         <p className={p.pickedHow}>
@@ -123,7 +124,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
             {said.next.at ? <span className={p.nextTime}>{said.next.estimate ? <span className={p.about}>about</span> : null}<TimeDisplay time={said.next.at} /></span> : null}
           </div>
         ) : null}
-        <div className={p.actions}>{stop(vehicleWords(v.system).this, onClose)}</div>
+        <div className={p.actions}>{stop(words.this, onClose)}</div>
       </section>
     );
   }
