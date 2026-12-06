@@ -1,0 +1,111 @@
+<!-- @dsCard group="Map" height=6600 -->
+<div id="root" style="padding:24px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:24px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h, Fragment, useEffect, useRef, useState } = window.React;
+  const { SystemCard, useSystemCards, TrainChip, TrainMark, ConnectionMark, Provenance } = window.Caltrain;
+  // Names, lines and their colours: the weekly network file (511 regional GTFS). Train counts, the chips' numbers and
+  // the next departures are [ILLUSTRATIVE]. How often each system is asked is the live service's.
+  const D = {
+    caltrain: { name: "Caltrain", on: "11 trains · positions from 511", how: "Positions from 511, about every minute" },
+    bart: { name: "BART", on: "38 trains · estimated from BART’s stop times", stop: "BART station", change: "Change for Caltrain at Millbrae", how: "BART’s stop times, every 30 seconds",
+      lines: [["Yellow", "#ffff33"], ["Orange", "#ff9933"], ["Green", "#339933"], ["Red", "#ff0000"], ["Blue", "#0099cc"], ["Grey · Oakland Airport", "#b0bec7"]] },
+    vta: { name: "VTA light rail", on: "21 trains · positions from 511", stop: "VTA station", change: "Change for Caltrain at Mountain View, Tamien and San Jose Diridon", how: "Positions from 511, about every minute",
+      lines: [["Orange Line", "#cc6600"], ["Green Line", "#379400"], ["Blue Line", "#007acc"]] },
+    muni: { name: "Muni Metro", on: "29 trains · positions from 511", stop: "Muni Metro stop", change: "Change for Caltrain at San Francisco, 22nd Street and Bayshore", how: "Positions from 511, about every minute",
+      lines: [["J", "#a96614"], ["K", "#437c93"], ["L", "#942d83"], ["M", "#008547"], ["N", "#005b95"], ["T", "#bf2b45"]] },
+    ferry: { name: "Ferries", on: "6 boats · positions from 511", off: "Off · San Francisco Bay Ferry, Golden Gate Ferry", quiet: "On · no boats running right now. Next sailing 6:25 AM, by the timetable", stop: "Ferry terminal", how: "Positions from 511, about every minute; the timetable when it has none",
+      lines: [["Alameda Seaplane", "#df7a1c"], ["Angel Island", "#cc3333"], ["Harbor Bay", "#c74a5d"], ["Larkspur", "#cc3333"], ["Oakland & Alameda", "#4fab47"], ["Oakland Alameda Water Shuttle", "#ffd400"], ["Richmond", "#004576"], ["Sausalito", "#cc3333"], ["South San Francisco", "#851f83"], ["Tiburon", "#cc3333"], ["Triangle", "#cc3333"], ["Vallejo", "#008c99"]] },
+    rail: { name: "Regional rail", on: "4 trains · from the timetable", off: "Off · ACE, Capitol Corridor", quiet: "On · no trains running right now. Next 5:42 AM, by the timetable", stop: "Station", change: "Change for Caltrain at Santa Clara and San Jose Diridon", how: "Positions from 511 for a few trains; the rest from the timetable",
+      lines: [["Altamont Commuter Express", "#77297d"], ["Capitol Corridor", "#15171c"]] },
+  };
+  const MARKS = {
+    caltrain: [["reported", "Reported"], ["ageing", "Getting old"], ["estimated", "Estimated"], ["timetable", "From the timetable"]],
+    bart: [["estimated", "Estimated: BART publishes stop times, not positions"]],
+    vta: [["reported", "Reported"], ["ageing", "Getting old"]],
+    muni: [["reported", "Reported"], ["ageing", "Getting old"]],
+    ferry: [["reported", "Reported"], ["ageing", "Getting old"], ["timetable", "From the timetable"]],
+    rail: [["reported", "Reported"], ["timetable", "From the timetable"]],
+  };
+  const ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+  const USUAL = { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false };
+  const noop = () => {};
+
+  const chip = (number, service, word) => h("span", null, h(TrainChip, { number, service, size: "sm" }), word);
+  const ring = (sys) => h("span", { style: { width: 10, height: 10, borderRadius: "50%", background: "var(--ct-surface)", boxShadow: `inset 0 0 0 2px var(--ct-system-${sys})` } });
+  function legend(sys, solo, noLive) {
+    const d = D[sys];
+    return {
+      services: sys === "caltrain" ? h(Fragment, null, chip(522, "express", "Express"), chip(424, "limited", "Limited"), chip(152, "local", "Local")) : undefined,
+      lines: d.lines && d.lines.map(([name, color]) => ({ name, color })),
+      linesHead: sys === "ferry" ? "Routes" : undefined,
+      linesNote: d.lines ? (solo ? `Each in its own colour now: ${d.name} is the only system on.` : `Each in its own colour while ${d.name} is the only system on.`) : undefined,
+      marksHead: sys === "ferry" ? "Boats" : "Trains",
+      marks: MARKS[sys].map(([state, label]) => ({ mark: h(TrainMark, { state, system: sys }), label })),
+      stopsHead: sys === "muni" ? "Stops" : undefined,
+      stops: sys === "caltrain"
+        ? [{ mark: h(ConnectionMark, { size: 20 }), label: "Stop" }, { mark: h(ConnectionMark, { size: 20, express: true }), label: "Express stop" },
+           { mark: h(ConnectionMark, { size: 20, systems: ["bart"] }), label: "Change here" }, { mark: h(ConnectionMark, { size: 20, systems: ["vta", "rail"] }), label: "Change here, to several" }]
+        : [{ mark: ring(sys), label: d.stop }].concat(d.change ? [{ mark: h(ConnectionMark, { size: 20, systems: [sys] }), label: d.change }] : []),
+      noLive: noLive ? "No live data right now: its lines and stations show, and no trains." : undefined,
+      how: d.how,
+    };
+  }
+
+  /** One card, held in a state: mode is on, off, nolive, quiet (on, nothing running), missing or solo (the only one on). */
+  function card(sys, { state = "rest", mode = USUAL[sys] ? "on" : "off", action } = {}) {
+    const d = D[sys];
+    const on = mode !== "off" && mode !== "missing";
+    const note = mode === "missing" ? "Not in this week’s data" : !on ? d.off || "Off" : mode === "nolive" ? "No live data right now" : mode === "quiet" ? d.quiet : d.on;
+    return h(SystemCard, { key: sys, system: sys, name: d.name, note, on, missing: mode === "missing", onSwitch: noop, state, onHead: noop, onToggle: noop, legend: legend(sys, mode === "solo", mode === "nolive"), action });
+  }
+  const list = { display: "flex", flexDirection: "column", gap: 4, position: "relative" };
+  const panel = (style, ...kids) => h("div", { style: { width: 400, boxSizing: "border-box", padding: 16, borderRadius: 18, background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline)", ...style } }, h("div", { style: list }, ...kids));
+  const six = (states = {}, modes = {}, style) => panel(style, ...ORDER.map((sys) => card(sys, { state: states[sys], mode: modes[sys] })));
+  const cap = (t) => h("p", { className: "ct-text-label", style: { margin: 0, color: "var(--ct-ink-3)" } }, t);
+  const note = (t) => h("p", { style: { margin: 0, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } }, t);
+  const cell = (caption, body, after) => h("div", { style: { display: "grid", gap: 8, width: 400, alignContent: "start" } }, cap(caption), body, after ? note(after) : null);
+  const row = (...cells) => h("div", { style: { display: "flex", flexWrap: "wrap", gap: "32px 24px", alignItems: "flex-start" } }, ...cells);
+
+  /** The sweep, live: point down the list, rest on a head, click, Enter or Space to pin, flip a switch. */
+  function Live() {
+    const cards = useSystemCards();
+    const [on, setOn] = useState(USUAL);
+    const count = ORDER.filter((s) => on[s]).length;
+    return panel(null, ...ORDER.map((sys) => {
+      const d = D[sys];
+      return h(SystemCard, { key: sys, system: sys, name: d.name, note: on[sys] ? d.on : d.off || "Off", on: on[sys], onSwitch: (v) => setOn((o) => ({ ...o, [sys]: v })),
+        state: cards.stateOf(sys), onHead: (over) => cards.head(sys, over), onToggle: () => cards.toggle(sys), legend: legend(sys, on[sys] && count === 1) });
+    }));
+  }
+  /** Pointed at, before the rest is up: a mouse on BART's head (sent once on mount). It never peeks here. */
+  function Pointed() {
+    const ref = useRef(null);
+    useEffect(() => {
+      const head = ref.current.querySelector('[data-system-card="bart"] button[aria-controls]');
+      head.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    }, []);
+    return h("div", { ref }, six());
+  }
+
+  const demo = () => h("div", { style: { display: "grid", gap: 40, fontFamily: "var(--ct-font-sans)", color: "var(--ct-ink)" } },
+    row(
+      cell("The sweep, live: point down all six", h(Live), "Rest on a head for 150 ms and its key opens over the cards below, which never move; leaving the head closes it, so a quick sweep opens nothing. A click, Enter or Space pins a key in the list and the cards below make room. The switch is its own control."),
+      cell("At rest: all six, as the page opens", six()),
+      cell("Pointed at: BART, before 150 ms", h(Pointed), "The head takes the hover colour. No key yet.")),
+    row(
+      cell("Peek: pointing at BART, 150 ms on", six({ bart: "peek" }, {}, { minHeight: 500 }), "Nothing below moved: VTA, Muni and the rest are under the key, which lets the pointer through."),
+      cell("Peek opening upward: Regional rail, no room below", six({ rail: "peek" }, {}, { overflowY: "auto" }), "Where the key would pass the visible foot of the scroll parent it opens upward, over the cards above."),
+      cell("Pinned: Caltrain, a click, Enter, Space or a tap", six({ caltrain: "pinned" }), "Pinned, the key is in the list: the cards below make room (Carry).")),
+    row(
+      cell("Pinned, and another pointed at", six({ caltrain: "pinned", muni: "peek" }, {}, { minHeight: 880 }), "Caltrain stays open in place; Muni’s key lifts over Ferries and Regional rail."),
+      cell("On, off, no live data, missing", panel(null, card("bart"), card("rail"), card("muni", { mode: "nolive" }), card("ferry", { mode: "missing" })),
+        "Off: the tile hollow, the switch off, the word Off. No live data: the switch stays on. Missing: greyed, the switch can’t be used; the key still opens."),
+      cell("On with nothing running, and off screen", panel(null, card("ferry", { mode: "quiet" }), card("rail", { mode: "quiet" }), card("vta", { action: { note: "Off screen", label: "Show it", onAction: noop } })),
+        "On outside their hours, ferries and regional rail say when they next run. A system switched on with nothing in view offers to show it.")),
+    row(
+      cell("No live data, open", panel(null, card("muni", { mode: "nolive", state: "pinned" }))),
+      cell("The only system on: BART alone, open", six({ bart: "pinned" }, { caltrain: "off", bart: "solo", vta: "off", muni: "off" }), "Alone, BART’s lines are drawn side by side in their own colours, and its key says so.")),
+    h(Provenance, { source: "illustrative", detail: "Train counts, the chips’ numbers and the next departures are illustrative. Names, lines and colours are the weekly network file’s." }));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
