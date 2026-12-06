@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
-import { howKnownNet, otherTrainSaid, systemNote } from "./words";
+import { cardNote, howKnownNet, otherTrainSaid, systemHow, systemNote } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -61,5 +61,40 @@ describe("another system's train in words", () => {
     expect(otherTrainSaid({ ...V, next: undefined }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
     expect(otherTrainSaid({ ...V, next: { ...V.next!, station: "bart:nowhere" } }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
     expect(otherTrainSaid({ ...V, system: "vta", standing: "bart:millbrae", source: "reported" }, nameOf, "511", NOW)).toBe("VTA light rail to Antioch · at Millbrae · reported 40 seconds ago");
+  });
+});
+
+describe("a system's card in words", () => {
+  it("says how often each system is asked, from its own row", () => {
+    expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute");
+    expect(systemHow("bart", row({ everySeconds: 30 }))).toBe("BART's stop times, about every 30 seconds");
+    expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 180 }))).toBe("Positions from 511, about every 3 minutes");
+    expect(systemHow("ferry", row({ system: "ferry", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute; the timetable when it has none");
+    expect(systemHow("rail", row({ system: "rail", feed: "511", everySeconds: 60 }))).toBe("Positions from 511 for a few trains; the rest from the timetable");
+  });
+  it("leaves the interval out when the service doesn't give one", () => {
+    expect(systemHow("vta", row({ system: "vta", feed: "511", everySeconds: undefined }))).toBe("Positions from 511");
+    expect(systemHow("muni", undefined)).toBe("Positions from 511");
+    expect(systemHow("bart", row({ everySeconds: undefined }))).toBe("BART's stop times");
+    expect(systemHow("ferry", undefined)).toBe("Positions from 511; the timetable when it has none");
+  });
+  it("a replay says it is one, on its own clock", () => {
+    expect(systemHow("bart", row({ feed: "replay", everySeconds: 30 }), true)).toBe("A replayed 511 recording, on its clock");
+  });
+  it("a card's note covers off, missing, quiet and no live data", () => {
+    expect(cardNote("ferry", { on: false, missing: false })).toBe("Off · San Francisco Bay Ferry, Golden Gate Ferry");
+    expect(cardNote("rail", { on: false, missing: false })).toBe("Off · ACE, Capitol Corridor");
+    expect(cardNote("bart", { on: false, missing: false, status: row({}) })).toBe("Off");
+    expect(cardNote("bart", { on: true, missing: true })).toBe("Not in this week's data");
+    expect(cardNote("ferry", { on: true, missing: false, status: row({ system: "ferry", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · no boats running right now");
+    expect(cardNote("rail", { on: true, missing: false, status: row({ system: "rail", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · no trains running right now");
+    expect(cardNote("vta", { on: true, missing: false, status: row({ system: "vta", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · nothing running right now");
+    expect(cardNote("muni", { on: true, missing: false, status: row({ system: "muni", positions: "none", asOf: null, vehicles: 0 }) })).toBe("No live data right now");
+    expect(cardNote("bart", { on: true, missing: false, status: row({ stale: true, vehicles: 0 }) })).toBe("No live data right now");
+    expect(cardNote("vta", { on: true, missing: false })).toBe("No live data right now");
+  });
+  it("a card with trains says what its row says", () => {
+    expect(cardNote("bart", { on: true, missing: false, status: row({}) })).toBe("38 trains · estimated from BART's stop times");
+    expect(cardNote("bart", { on: true, missing: false, status: row({}), replay: true })).toBe("38 trains · replayed recording, illustrative");
   });
 });
