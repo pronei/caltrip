@@ -89,6 +89,8 @@ export interface BayMapController {
   vehiclePositions(): DrawnVehicle[];
   /** The picked train, of any system (a Caltrain number or "<system>:<id>"): the badge goes over it from now. */
   setPicked(id: string | null): void;
+  /** Places the chips and the badge now, from the last frame: the island calls it when it has drawn them anew. */
+  redraw(): void;
   /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
   setCorridors(station: string | null): void;
   destroy(): void;
@@ -142,6 +144,28 @@ function stylesheet(href: string): Promise<void> {
   return loaded;
 }
 
+/**
+ * Where a point is on the map's screen, or null when it is more than 40px off it. The container's size is read here,
+ * once: a frame takes this before it writes any mark's place, so the browser never lays out between the writes.
+ */
+export function screenOf(container: HTMLElement, project: (p: LngLat) => { x: number; y: number }): (p: LngLat) => { x: number; y: number } | null {
+  const { clientWidth: w, clientHeight: h } = container;
+  return (p) => {
+    const q = project(p);
+    return q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40 ? q : null;
+  };
+}
+
+/** Each of Caltrain's chips (`data-train`) over its train, hidden when it isn't drawn or is off the map. Writes only. */
+export function placeChips(trains: HTMLElement, at: Map<string, LngLat>, on: (p: LngLat) => { x: number; y: number } | null): void {
+  for (const el of trains.querySelectorAll<HTMLElement>("[data-train]")) {
+    const p = at.get(el.dataset.train ?? "");
+    const q = p ? on(p) : null;
+    el.style.visibility = q ? "" : "hidden";
+    if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+  }
+}
+
 class Controller implements BayMapController {
   readonly map: MapLibreMap;
   readonly ready: Promise<void>;
@@ -166,10 +190,13 @@ class Controller implements BayMapController {
   /** The network view's trains are drawn: Caltrain's chips follow the layers, not the animator. */
   private fromNetwork = false;
   private pendingVehicles: { vehicles: NetworkVehicle[]; picked: string | null } | null = null;
-  /** The picked train, where every train was drawn on the last frame (by id), and the pick the badge was last placed for. */
+  /** The picked train, where Caltrain's trains were drawn on the last frame (by number), and the pick the badge was
+   * last placed for. */
   private picked: string | null = null;
-  private drawnAt = new Map<string, LngLat>();
+  private caltrainAt = new Map<string, LngLat>();
   private badgeFor: string | null = null;
+  /** Hides the host once the badge has had time to Depart from a train no longer drawn. */
+  private badgeGone: ReturnType<typeof setTimeout> | undefined;
   /** The system whose lines are parted side by side (or parting, or closing back up), and how far apart (0 to 1). */
   private soloOf: SystemId | null = null;
   private partK = 0;
@@ -620,8 +647,14 @@ class Controller implements BayMapController {
     if (id === this.picked) return;
     this.picked = id;
     // A new pick: placed now, from the last frame, so its badge never shows where the last one was.
-    if (id !== null) this.placeBadge();
+    this.placeBadge(screenOf(this.o.container, (p) => this.map.project(p)));
     this.kick();
+  }
+
+  redraw(): void {
+    if (this.removed) return;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.frame(performance.now());
   }
 
   vehiclePositions(): DrawnVehicle[] {
@@ -636,48 +669,57 @@ class Controller implements BayMapController {
     this.raf = 0;
     const { trains, moving } = this.animator.frame(now);
     // From the network view, a chip rides its dot (the layers' last frame); otherwise the animator's glide.
-    // Every system's from the layers (only the systems on are drawn there); otherwise Caltrain's from the animator.
-    const at = this.fromNetwork
-      ? new Map(this.vehiclePositions().map((d) => [d.id, d.at]))
-      : new Map(this.systems.caltrain ? trains.map((t) => [String(t.position.train), t.at]) : []);
-    this.drawnAt = at;
-    for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
-      const p = at.get(el.dataset.train ?? "");
-      const q = p && this.systems.caltrain ? this.onScreen(p) : null;
-      el.style.visibility = q ? "" : "hidden";
-      if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
-    }
-    this.placeBadge();
+    this.caltrainAt = this.fromNetwork
+      ? new Map(this.vehiclePositions().filter((d) => d.system === "caltrain").map((d) => [d.id, d.at]))
+      : new Map(trains.map((t) => [String(t.position.train), t.at]));
+    // The map's size is read once, before any write: a read after a write would make the browser lay out again.
+    const on = screenOf(this.o.container, (p) => this.map.project(p));
+    placeChips(this.o.trains, this.caltrainAt, this.systems.caltrain ? on : () => null);
+    this.placeBadge(on);
     if (moving || this.moving) this.kick();
   };
 
-  /** Where `p` is on screen, or null when it is more than 40px off the map. */
-  private onScreen(p: LngLat): { x: number; y: number } | null {
-    const { clientWidth: w, clientHeight: h } = this.o.container;
-    const q = this.map.project(p);
-    return q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40 ? q : null;
+  /** Where the picked train was drawn on the last frame: any system's from the layers, or Caltrain's from the animator. */
+  private pickedAt(): LngLat | undefined {
+    const id = this.picked;
+    if (id === null) return undefined;
+    if (this.fromNetwork) return this.vehiclePositions().find((d) => d.id === id)?.at;
+    return this.systems.caltrain ? this.caltrainAt.get(id) : undefined;
   }
 
   /**
    * The badge's host over the picked train, where it was drawn on the last frame. A pick not drawn yet keeps it
    * hidden; one that was placed and is no longer drawn (closed, finished, its system off) leaves it where the train
-   * was, so the badge can Depart there. Off the map it is hidden.
+   * was while its badge Departs there, then hides it, so a badge that comes back never Arrives at that old place. Off
+   * the map it is hidden.
    */
-  private placeBadge(): void {
+  private placeBadge(on: (p: LngLat) => { x: number; y: number } | null): void {
     const el = this.o.badge;
-    const p = this.picked === null ? undefined : this.drawnAt.get(this.picked);
+    const p = this.pickedAt();
     if (!p) {
-      if (this.picked !== this.badgeFor && this.picked !== null) el.style.visibility = "hidden";
+      if (this.picked !== null && this.picked !== this.badgeFor) el.style.visibility = "hidden";
+      else if (this.badgeFor !== null && this.badgeGone === undefined) {
+        // usePresence's own limit for a Depart (DUR.stop): the badge has gone by then.
+        this.badgeGone = setTimeout(() => {
+          this.badgeGone = undefined;
+          if (this.removed || this.pickedAt()) return;
+          el.style.visibility = "hidden";
+          this.badgeFor = null;
+        }, DUR.stop);
+      }
       return;
     }
+    clearTimeout(this.badgeGone);
+    this.badgeGone = undefined;
     this.badgeFor = this.picked;
-    const q = this.onScreen(p);
+    const q = on(p);
     el.style.visibility = q ? "visible" : "hidden";
     if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
   }
 
   destroy(): void {
     this.removed = true;
+    clearTimeout(this.badgeGone);
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.partRaf) cancelAnimationFrame(this.partRaf);
     this.trainLayers?.remove();

@@ -2,7 +2,8 @@
 import { renderToString } from "react-dom/server";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import { Badge, glyphAt } from "./Badge";
+import { curveFn, type Curve } from "@caltrip/ui";
+import { Badge, glyphAt, glyphHidden } from "./Badge";
 
 const render = (node: ReactElement) => new DOMParser().parseFromString(renderToString(node), "text/html").body;
 
@@ -59,5 +60,40 @@ describe("when the glyph shows", () => {
   it("at the ends of the move: at once, or at its end", () => {
     expect(glyphAt("arrive", 180, 0)).toBe(0);
     expect(glyphAt("arrive", 180, 1)).toBe(180);
+  });
+});
+
+describe("the glyph is never drawn on a disc under 22px, wherever a move starts", () => {
+  /** Every millisecond of a move: the disc's size by the curve, and whether glyphHidden hides the glyph then. */
+  function sweep(from: number, to: number, curve: Curve, ms: number) {
+    const ease = curveFn(curve), h = glyphHidden(from, to, curve, ms);
+    return Array.from({ length: ms + 1 }, (_, t) => ({
+      t,
+      size: from + (to - from) * ease(t / ms),
+      hidden: Boolean(h && t >= h.start && (to < from || t < h.end)),
+    }));
+  }
+  const cases: [string, number, number, Curve, number][] = [
+    ["an Arrive from the dot", 12, 28, "arrive", 180],
+    ["a Depart from rest", 28, 12, "depart", 135],
+    ["a Depart that cuts an Arrive short at 19px (30 ms in)", 19, 12, "depart", 135],
+    ["a Depart that cuts an Arrive short at 23px", 23, 12, "depart", 135],
+    ["a pick again while leaving, at 15px", 15, 28, "arrive", 180],
+    ["a pick again while leaving, at 25px", 25, 28, "arrive", 180],
+  ];
+  it.each(cases)("%s", (_, from, to, curve, ms) => {
+    for (const f of sweep(from, to, curve, ms)) {
+      // Shown only at 22px or more; hidden only within a frame's growth of the crossing.
+      if (!f.hidden) expect(f.size, `${f.t} ms`).toBeGreaterThanOrEqual(22);
+      else expect(f.size, `${f.t} ms`).toBeLessThan(22.5);
+    }
+  });
+  it("cut short under 22px, a Depart hides the glyph from its first frame to its end", () => {
+    expect(glyphHidden(19, 12, "depart", 135)).toEqual({ start: 0, end: 135 });
+  });
+  it("picked again under 22px, the glyph waits for the disc; from 22px up it shows at once", () => {
+    expect(glyphHidden(15, 28, "arrive", 180)!.start).toBe(0);
+    expect(glyphHidden(15, 28, "arrive", 180)!.end).toBeGreaterThan(0);
+    expect(glyphHidden(25, 28, "arrive", 180)).toBeNull();
   });
 });

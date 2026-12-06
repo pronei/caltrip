@@ -176,14 +176,46 @@ test.describe("the picked train's badge", () => {
     await expect(page.getByText("That train isn't on the map right now").filter({ visible: true })).toBeVisible();
   });
 
-  test("a picked train whose system is switched off takes its badge with it", async ({ page }) => {
+  test("a picked train whose system is switched off takes its badge with it, and brings it back on its train", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, "/map/?train=bart%3A1973133");
-    await expect(page.locator("[data-badge]")).toBeVisible();
+    const badge = page.locator("[data-badge]");
+    await expect(badge).toBeVisible();
     await page.getByRole("switch", { name: "BART on the map" }).click();
-    await expect(page.locator("[data-badge]")).toBeHidden();
+    await expect(badge).toBeHidden();
+    // Meanwhile the map moves on, so the train's old place is somewhere else on screen.
+    await page.evaluate(() => {
+      const m = (window as unknown as { __caltripMap: { getCenter(): { lng: number; lat: number }; jumpTo(o: object): void } }).__caltripMap;
+      const c = m.getCenter();
+      m.jumpTo({ center: [c.lng + 0.05, c.lat] });
+    });
+    await page.waitForTimeout(500);
+    await page.getByRole("switch", { name: "BART on the map" }).click();
+    await expect(badge).toBeVisible();
+    // Measured once, not polled: it never shows where the train was before.
+    const at = await drawn(page, "bart:1973133");
+    const box = (await badge.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
+  });
+
+  test("to the Station view and back, the badge is on its train again at once", async ({ page }) => {
+    await open(page, "/map/?train=bart%3A1973133");
+    await drawn(page, "bart:1973133");
+    const badge = page.locator("[data-badge]");
+    await expect(badge).toBeVisible();
+    const views = page.getByRole("navigation", { name: "Map views" });
+    await views.getByRole("link", { name: "Station", exact: true }).click();
+    await expect(page.locator('[class*="_shell_"]')).toHaveAttribute("data-shortcut", "station");
+    await expect(badge).toHaveCount(0);
+    await views.getByRole("link", { name: "Bay", exact: true }).click();
+    await expect(badge).toBeVisible();
+    // Measured once, not polled: the host is placed before the badge paints, not on a later frame.
+    const at = await drawn(page, "bart:1973133");
+    const box = (await badge.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThanOrEqual(2);
   });
 
   test("put away and back, the pane's Glide carries the badge with its train", async ({ page }) => {

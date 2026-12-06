@@ -327,13 +327,19 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveVehicles, netView, feed, pageOffset]);
 
-  // A pick reaches the map at once, not at the next update, and before the page paints: the controller places the
-  // badge's host over the new train in the same frame its badge first shows.
+  // A pick reaches the map before the page paints: the controller places the badge's host over the new train in the
+  // same frame its badge first shows. The layers learn of it just after, not at the next update.
   useLayoutEffect(() => {
     pickRef.current = pick;
-    if (vehiclesRef.current) controller.current?.setVehicles(vehiclesRef.current, pick);
     controller.current?.setPicked(pick);
   }, [pick]);
+  useEffect(() => {
+    if (vehiclesRef.current) controller.current?.setVehicles(vehiclesRef.current, pick);
+  }, [pick]);
+  // Back on the map from the Station view: its chips and the badge are drawn anew, and placed before they paint.
+  useLayoutEffect(() => {
+    if (mode === "map") controller.current?.redraw();
+  }, [mode]);
 
   const onSnap = useCallback((id: string | null) => {
     setSnapped(id);
