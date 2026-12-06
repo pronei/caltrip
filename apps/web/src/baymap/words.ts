@@ -51,18 +51,38 @@ export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): strin
 }
 
 /**
+ * How the pane names one of a system's trains, in its card, its glance and its live region. Ferries are plural and run
+ * boats; every other system is one name with trains ("BART train", "its train").
+ */
+const VEHICLE: Partial<Record<SystemId, { title: string; a: string; this: string; off: string }>> = {
+  ferry: { title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." },
+};
+export function vehicleWords(system: SystemId): { title: string; a: string; this: string; off: string } {
+  const name = SYSTEM_NAME[system];
+  return VEHICLE[system] ?? { title: `${name} train`, a: `a ${name} train`, this: "this train", off: `${name} is off, so its train is no longer followed.` };
+}
+
+/** The system a pick's id names: a Caltrain number, or "<system>:<id>" for a known system; null otherwise. */
+export function systemOfPick(id: string): SystemId | null {
+  if (/^\d+$/.test(id)) return "caltrain";
+  const sys = id.slice(0, id.indexOf(":")) as SystemId;
+  return id.includes(":") && sys in SYSTEM_NAME ? sys : null;
+}
+
+/**
  * What the pane's live region says when a train is picked ("Following southbound Local 150"; another system's, as its
- * card says it: "Following a BART train") or let go ("Stopped following the 150", "Stopped following this train").
- * Nothing picked: "".
+ * card says it: "Following a BART train", "Following a ferry") or let go ("Stopped following the 150", "Stopped
+ * following this train", "Stopped following this boat"). Nothing picked: "".
  */
 export function pickSaid(how: "pick" | "stop", picked: Picked): string {
   if (picked.kind === "none") return "";
   if (how === "pick") {
     if (picked.kind === "train") return `Following ${picked.train.direction === "nb" ? "northbound" : "southbound"} ${SERVICE_NAME[picked.train.service]} ${picked.train.train}`;
-    if (picked.kind === "other") return `Following a ${SYSTEM_NAME[picked.vehicle.system]} train`;
+    if (picked.kind === "other") return `Following ${vehicleWords(picked.vehicle.system).a}`;
   }
   const id = picked.kind === "train" ? String(picked.train.train) : picked.kind === "missing" ? picked.id : null;
-  const whom = id && !id.includes(":") ? `the ${id}` : "this train";
+  const sys = picked.kind === "other" ? picked.vehicle.system : id ? systemOfPick(id) : null;
+  const whom = id && !id.includes(":") ? `the ${id}` : sys ? vehicleWords(sys).this : "this train";
   return `${how === "pick" ? "Following" : "Stopped following"} ${whom}`;
 }
 

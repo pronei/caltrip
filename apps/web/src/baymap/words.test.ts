@@ -3,7 +3,7 @@ import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/bro
 import { cardNote, setStatus, systemHow } from "./cardWords";
 import { defaults, type SystemsOn } from "./systems";
 import type { MapVehicle } from "../map/model";
-import { ageWords, howKnownNet, otherTrainSaid, pickSaid, sinceWords, systemNote } from "./words";
+import { ageWords, howKnownNet, otherTrainSaid, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -121,7 +121,8 @@ describe("a system's card in words", () => {
   });
   it("says when one system or none is on, and nothing otherwise", () => {
     expect(setStatus(only("bart"))).toBe("Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.");
-    expect(setStatus(only("rail"))).toContain("Only Regional rail is on");
+    expect(setStatus(only("rail"))).toBe("Only Regional rail is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.");
+    expect(setStatus(only("ferry"))).toBe("Only Ferries are on, so each of their routes is drawn in its own colour. Switch another system on and each system goes back to one colour.");
     expect(setStatus(allOff)).toBe("Every system is off. The map shows streets and water only.");
     expect(setStatus(defaults())).toBe("");
     expect(setStatus({ ...allOff, bart: true, muni: true })).toBe("");
@@ -169,6 +170,26 @@ describe("what the pane says about the pick", () => {
     expect(pickSaid("stop", { kind: "other", vehicle: V })).toBe("Stopped following this train");
     expect(pickSaid("stop", { kind: "missing", id: "9999" })).toBe("Stopped following the 9999");
     expect(pickSaid("stop", { kind: "missing", id: "bart:1" })).toBe("Stopped following this train");
+  });
+  it("ferries are boats, said as the card says them", () => {
+    const boat = { ...V, id: "ferry:SB:1", system: "ferry" as const, line: "ferry:oa" };
+    expect(pickSaid("pick", { kind: "other", vehicle: boat })).toBe("Following a ferry");
+    expect(pickSaid("stop", { kind: "other", vehicle: boat })).toBe("Stopped following this boat");
+    expect(pickSaid("stop", { kind: "missing", id: "ferry:SB:1" })).toBe("Stopped following this boat");
+    expect(pickSaid("pick", { kind: "missing", id: "ferry:SB:1" })).toBe("Following this boat");
+  });
+  it("the sentence when a system switched off lets its train go, and the card's title: ferries plural, the rest singular", () => {
+    expect(vehicleWords("ferry")).toEqual({ title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." });
+    expect(vehicleWords("bart")).toEqual({ title: "BART train", a: "a BART train", this: "this train", off: "BART is off, so its train is no longer followed." });
+    expect(vehicleWords("caltrain").off).toBe("Caltrain is off, so its train is no longer followed.");
+    expect(vehicleWords("rail").title).toBe("Regional rail train");
+  });
+  it("a pick's id names its system, drawn or not", () => {
+    expect(systemOfPick("150")).toBe("caltrain");
+    expect(systemOfPick("bart:1973133")).toBe("bart");
+    expect(systemOfPick("vta:SC:4043092")).toBe("vta");
+    expect(systemOfPick("ferry:SB:1")).toBe("ferry");
+    expect(systemOfPick("subway:1")).toBeNull();
   });
   it("a pick that isn't running is still named; nothing picked says nothing", () => {
     expect(pickSaid("pick", { kind: "missing", id: "9999" })).toBe("Following the 9999");

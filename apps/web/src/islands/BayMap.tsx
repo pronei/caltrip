@@ -27,7 +27,7 @@ import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, isUsual, load, save, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { ShowUsual } from "../baymap/pane/Usual";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
-import { pickSaid as pickWords, trainSaid } from "../baymap/words";
+import { pickSaid as pickWords, systemOfPick, trainSaid, vehicleWords } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -167,9 +167,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   /**
    * The pane's polite word about the pick, set only when a rider picks or lets go of a train (never on a re-render or
    * a position update, nor for a pick the page opened with): "Following southbound Local 150", "Stopped following the
-   * 150", or, when switching its system off let it go, that instead.
+   * 150", or, when switching its system off let it go, that instead. `n` counts the events: the text is keyed by it, so
+   * the same sentence twice (two BART trains picked in turn) replaces the node and is said again.
    */
-  const [pickSaid, setPickSaid] = useState("");
+  const [pickSaid, setPickSaidState] = useState({ text: "", n: 0 });
+  const setPickSaid = useCallback((text: string) => setPickSaidState((was) => ({ text, n: was.n + 1 })), []);
   const [locating, setLocating] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [network, setNetwork] = useState<PageNetwork | null>(null);
@@ -526,12 +528,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (was && systemsRef.current[was] && !next[was]) {
       // This sentence, not "Stopped following": the two updates land together, so the region changes once.
       onPickRef.current(null);
-      setPickSaid(`${SYSTEM_NAME[was]} is off, so its train is no longer followed.`);
+      setPickSaid(vehicleWords(was).off);
     }
     // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put.
     const v = followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
-  }, [measure, p.extents]);
+  }, [measure, p.extents, setPickSaid]);
   const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
   const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
 
@@ -557,7 +559,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
-  }, []);
+  }, [setPickSaid]);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
 
@@ -671,7 +673,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined }
     : null;
   const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
-  pickedSystemRef.current = badgeOf?.system ?? null;
+  // A pick that isn't drawn (not here yet, or gone from the view) still belongs to the system its id names.
+  pickedSystemRef.current = badgeOf?.system ?? (pick ? systemOfPick(pick) : null);
   const lastBadge = useRef(badgeOf);
   if (badgeOn) lastBadge.current = badgeOf;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
@@ -885,10 +888,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
           <span className={s.tip} aria-hidden="true" data-tip="">{paneName}{paneCount ? <> · {sysLabel.text} <span className={s.count}>· {paneCount}</span></> : null}</span>
         </button>
       ) : null}
+      {/* The pane's polite word about the pick, in the page from the first render so a change is announced. Outside the
+          pane, which is inert while away, and a train can still be picked or let go on the map then. */}
+      <p className="ct-sr" role="status" data-pick-said=""><span key={pickSaid.n}>{pickSaid.text}</span></p>
       {mode === "map" ? (
         <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onBlur={onPaneBlur}>
-          {/* The pane's polite word about the pick, in the page from the first render so a change is announced. */}
-          <p className="ct-sr" role="status" data-pick-said="">{pickSaid}</p>
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance()} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet

@@ -29,12 +29,16 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
   return next ? `${quiet}. ${NEXT[id]} ${next}, by the timetable` : quiet;
 }
 
+/** How the status line agrees with a system: Ferries are plural and run routes; every other system is one name with lines. */
+const SOLO: Partial<Record<SystemId, { is: string; its: string; lines: string }>> = { ferry: { is: "are", its: "their", lines: "routes" } };
+
 /** The status line under the cards: which system is alone, or that none is on; "" for any other set. */
 export function setStatus(on: SystemsOn): string {
   const ids = SYSTEMS.filter((id) => on[id]);
   if (!ids.length) return "Every system is off. The map shows streets and water only.";
   if (ids.length > 1) return "";
-  return `Only ${SYSTEM_NAME[ids[0]]} is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.`;
+  const w = SOLO[ids[0]] ?? { is: "is", its: "its", lines: "lines" };
+  return `Only ${SYSTEM_NAME[ids[0]]} ${w.is} on, so each of ${w.its} ${w.lines} is drawn in its own colour. Switch another system on and each system goes back to one colour.`;
 }
 
 /**

@@ -8,7 +8,7 @@ import type { Corridor } from "../../map/corridor";
 import { formatClock } from "../../map/format";
 import { chipService, SERVICE_NAME, type MapDeparture, type MapStation } from "../../map/model";
 import type { Picked } from "../selection";
-import { howKnown, otherTrainSaid, whereIs } from "../words";
+import { howKnown, otherTrainSaid, vehicleWords, whereIs } from "../words";
 import { capital, KindTile, type NextStop } from "./Picked";
 import { CALTRAIN_OFF } from "./TrainsNow";
 import p from "./pane.module.css";
@@ -74,7 +74,7 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
     return (
       <>
         {named}
-        <span className={p.g1}><KindTile system={v.system} /> <span>{v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : `${SYSTEM_NAME[v.system]} train`}</span></span>{" "}
+        <span className={p.g1}><KindTile system={v.system} /> <span>{v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : vehicleWords(v.system).title}</span></span>{" "}
         <span className={p.g2}>{rest.map((part, i) => <span key={part}>{i ? dot : null}{capital(part)}</span>)}</span>
       </>
     );

@@ -331,8 +331,8 @@ test.describe("which systems are on, on a wide screen", () => {
     await expect(badge).toBeVisible();
     await sw(page, "BART").click();
     await expect(badge).toBeHidden();
-    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
-    await expect(page.locator("#map-pane [role='status'][data-pick-said]")).toHaveCount(1);
+    await expect(page.locator("[data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
+    await expect(page.locator("[role='status'][data-pick-said]")).toHaveCount(1);
     await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("train")).toBeNull();
     // Back on, the train stays let go.
@@ -423,74 +423,90 @@ test.describe("the pane says what was picked", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   /** Every text the pick's region takes, in order, from now on. */
   const watch = (page: Page) => page.evaluate(() => {
-    const el = document.querySelector("#map-pane [data-pick-said]")!;
+    const el = document.querySelector("[data-pick-said]")!;
     const seen: string[] = [];
     (window as unknown as { __said: string[] }).__said = seen;
     new MutationObserver(() => seen.push(el.textContent ?? "")).observe(el, { childList: true, characterData: true, subtree: true });
   });
   const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+  type Drawn = { id: string; system: string; at: LngLat };
+  type M = { __caltripTrains(): Drawn[]; __caltripMap: { project(p: LngLat): { x: number; y: number }; getContainer(): HTMLElement } };
+  /** A system's trains on screen, each 30px clear of every other mark and on the map's canvas, so a tap is its alone. */
+  const clearOf = (page: Page, system: string) => page.evaluate((system) => {
+    const w = window as unknown as M;
+    const box = w.__caltripMap.getContainer().getBoundingClientRect();
+    const at = (d: Drawn) => w.__caltripMap.project(d.at);
+    const all = w.__caltripTrains();
+    return all.filter((d) => d.system === system).flatMap((d) => {
+      const p = at(d), x = box.left + p.x, y = box.top + p.y;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || document.elementFromPoint(x, y)?.tagName !== "CANVAS") return [];
+      return all.some((o) => o.id !== d.id && Math.hypot(at(o).x - p.x, at(o).y - p.y) < 30) ? [] : [{ id: d.id, x, y }];
+    });
+  }, system);
 
   test("a pick and a stop each change the region once, and trains moving change nothing", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
-    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("");
+    await expect(page.locator("[data-pick-said]")).toHaveText("");
     await watch(page);
     const row = page.locator("[data-trains] button[data-train-row]").first();
     const n = await row.getAttribute("data-train-row");
     await row.click();
+    await expect.poll(() => said(page)).toHaveLength(1);
     const following = (await said(page))[0];
     expect(following).toMatch(new RegExp(`^Following (south|north)bound [A-Z][A-Za-z ]+ ${n}$`));
     await page.clock.runFor(30_000);
     await page.getByRole("button", { name: `Stop following the ${n}` }).click();
     await page.clock.runFor(30_000);
-    expect(await said(page)).toEqual([following, `Stopped following the ${n}`]);
+    await expect.poll(() => said(page)).toEqual([following, `Stopped following the ${n}`]);
   });
 
-  test("another system's train, tapped and let go", async ({ page }) => {
-    type Drawn = { id: string; system: string; at: LngLat };
-    type M = { __caltripTrains(): Drawn[]; __caltripMap: { jumpTo(o: object): void; project(p: LngLat): { x: number; y: number }; getContainer(): HTMLElement } };
+  test("two BART trains picked in turn are each said, though the words are the same", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
-    // Close in on the BART train with the most room round it, then tap it.
-    await page.evaluate(() => {
-      const w = window as unknown as M;
-      const all = w.__caltripTrains();
-      const room = (d: Drawn) => Math.min(...all.filter((o) => o.id !== d.id).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1])));
-      const best = all.filter((d) => d.system === "bart").sort((a, b) => room(b) - room(a))[0];
-      w.__caltripMap.jumpTo({ center: best.at, zoom: 12 });
-    });
-    await settled(page);
-    const target = await page.evaluate(() => {
-      const w = window as unknown as M;
-      const box = w.__caltripMap.getContainer().getBoundingClientRect();
-      for (const d of w.__caltripTrains()) {
-        if (d.system !== "bart") continue;
-        const p = w.__caltripMap.project(d.at);
-        const x = box.left + p.x, y = box.top + p.y;
-        if (document.elementFromPoint(x, y)?.tagName !== "CANVAS") continue;
-        const near = w.__caltripTrains().some((o) => o.id !== d.id && Math.hypot(w.__caltripMap.project(o.at).x - p.x, w.__caltripMap.project(o.at).y - p.y) < 30);
-        if (!near) return { id: d.id, x, y };
-      }
-      return null;
-    });
-    expect(target, "a BART train clear of the rest").not.toBeNull();
+    const targets = await clearOf(page, "bart");
+    expect(targets.length, "two BART trains clear of the rest").toBeGreaterThanOrEqual(2);
     await watch(page);
-    await page.mouse.click(target!.x, target!.y);
-    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(target!.id);
+    await page.mouse.click(targets[0].x, targets[0].y);
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(targets[0].id);
+    await page.mouse.click(targets[1].x, targets[1].y);
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(targets[1].id);
     await page.getByRole("button", { name: "Stop following this train" }).click();
-    expect(await said(page)).toEqual(["Following a BART train", "Stopped following this train"]);
+    await expect.poll(() => said(page)).toEqual(["Following a BART train", "Following a BART train", "Stopped following this train"]);
+  });
+
+  test("with the pane away, a train tapped on the map is still said, outside the inert pane", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await page.getByRole("button", { name: "Hide panel" }).click();
+    await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");
+    await watch(page);
+    const mark = page.locator("button[data-train]").first();
+    const n = await mark.getAttribute("data-train");
+    await mark.evaluate((b: HTMLButtonElement) => b.click());
+    await expect(page.locator("[data-pick-said]")).toHaveText(new RegExp(`^Following (south|north)bound [A-Z][A-Za-z ]+ ${n}$`));
+    expect(await page.locator("[data-pick-said]").evaluate((el) => el.closest("[inert]") === null)).toBe(true);
+  });
+
+  test("a pick that has left the view is let go when its system is switched off", async ({ page }) => {
+    await open(page, "/map/?train=bart%3Agone", { network: NETWORK });
+    await expect(page.getByText("That train isn't on the map right now.").filter({ visible: true }).first()).toBeVisible();
+    await watch(page);
+    await sw(page, "BART").click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBeNull();
+    await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
+    await expect.poll(() => said(page)).toEqual(["BART is off, so its train is no longer followed."]);
   });
 
   test("a pick the page opens with says nothing", async ({ page }) => {
     await open(page, "/map/?train=614", { network: NETWORK });
     await expect(page.locator('[aria-label="The train you picked"]')).toBeVisible();
-    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("");
+    await expect(page.locator("[data-pick-said]")).toHaveText("");
   });
 
   test("a system switched off says that, not Stopped following", async ({ page }) => {
     await open(page, "/map/?train=bart%3A1973133", { network: NETWORK });
     await watch(page);
     await sw(page, "BART").click();
-    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
-    expect(await said(page)).toEqual(["BART is off, so its train is no longer followed."]);
+    await expect(page.locator("[data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
+    await expect.poll(() => said(page)).toEqual(["BART is off, so its train is no longer followed."]);
   });
 });
 

@@ -1,7 +1,7 @@
 // The train the rider picked, at the top of the pane: what and where it is, how its place is known, its next stop
 // (the kit's TimeDisplay and DelayTag, with where the time came from), then the ways on and out.
 import type { TripView } from "@caltrip/data/live/browser";
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { Button, DelayTag, Icon, KIND_ICON, Provenance, TimeDisplay, TrainChip, TrainMark, type ProvenanceSource } from "@caltrip/ui";
 import type { CSSProperties, ReactNode } from "react";
 import type { Corridor } from "../../map/corridor";
@@ -11,7 +11,7 @@ import { delays } from "../../map/timetable";
 import type { Timetable } from "../timetable";
 import { markState } from "../chips";
 import type { Picked } from "../selection";
-import { howKnown, otherTrainSaid, whereIs } from "../words";
+import { howKnown, otherTrainSaid, vehicleWords, whereIs } from "../words";
 import p from "./pane.module.css";
 
 /** A picked train's next stop: its expected time (or the timetable's), its delay, and where that came from. */
@@ -104,10 +104,10 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <div className={p.pickedHead}>
           <KindTile system={v.system} />
-          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced ? `Following a ${SYSTEM_NAME[v.system]} train` : `${SYSTEM_NAME[v.system]} train`}</h3>
+          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced ? `Following ${vehicleWords(v.system).a}` : vehicleWords(v.system).title}</h3>
         </div>
         <p className={p.pickedWhere} data-said="">{otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now)}</p>
-        <div className={p.actions}>{stop("this train", onClose)}</div>
+        <div className={p.actions}>{stop(vehicleWords(v.system).this, onClose)}</div>
       </section>
     );
   }

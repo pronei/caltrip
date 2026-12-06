@@ -290,6 +290,15 @@ describe("the picked train's card", () => {
     const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", provenance: "live" } as NetworkVehicle;
     expect(doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, reduced: true })).querySelector("h3")?.textContent).toBe("Following a BART train");
   });
+  it("a picked ferry is a Ferry, in the card and its glance, and its button lets go of this boat", () => {
+    const boat = { id: "ferry:SB:1", system: "ferry", line: "ferry:oa", alongM: 1, asOf: new Date(NOW).toISOString(), source: "reported", provenance: "live" } as NetworkVehicle;
+    const card = (reduced: boolean) => doc(createElement(PickedCard, { picked: { kind: "other", vehicle: boat }, corridor, now: NOW, onClose: () => {}, reduced }));
+    expect(card(false).querySelector("h3")?.textContent).toBe("Ferry");
+    expect(card(true).querySelector("h3")?.textContent).toBe("Following a ferry");
+    expect([...card(false).querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
+    expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");
+  });
   it("its next stop's time says where it came from, and never names 511 in the labelled scenario", () => {
     // The 150 between Hillsdale and Belmont, reported by 511, with no trip stream and no fixture delay.
     const t = { schedule: { train: () => ({ stops: [{ stationId: "hillsdale", departs: "17:58" }, { stationId: "belmont", arrives: "18:02", departs: "18:02" }] }) }, realtime: { trips: [] } } as unknown as Timetable;
