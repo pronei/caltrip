@@ -1,0 +1,68 @@
+// Caltrain's trains now, as buttons: choosing one picks it, so this is the keyboard's and the screen reader's way to
+// pick a train. Grouped by direction, Southbound then Northbound, each in line order from San Francisco.
+import { TrainChip, TrainMark } from "@caltrip/ui";
+import type { Corridor } from "../../map/corridor";
+import { chipService, SERVICE_NAME, type MapVehicle } from "../../map/model";
+import { markState } from "../chips";
+import type { Picked } from "../selection";
+import { howKnown, trainSaid, whereIs } from "../words";
+import { capital } from "./Picked";
+import p from "./pane.module.css";
+
+type ListProps = { corridor: Corridor; trains: MapVehicle[]; picked: Picked; onPick(id: string | null): void; now: number };
+
+/** North to south, as the line runs. */
+const inLineOrder = (corridor: Corridor, trains: MapVehicle[]) => [...trains].sort((a, b) => corridor.measureOf(a) - corridor.measureOf(b) || a.train - b.train);
+
+/**
+ * The rows: a screen reader hears one sentence (`data-said`, the same words as the train's button on the map); the eye
+ * reads where the train is, then its service and how its place is known beside its mark.
+ */
+export function TrainList({ corridor, trains, picked, onPick, now }: ListProps) {
+  const pickedId = picked.kind === "train" ? picked.train.train : null;
+  return (
+    <ul className={p.trains}>
+      {inLineOrder(corridor, trains).map((t) => {
+        const on = t.train === pickedId;
+        return (
+          <li key={t.train}>
+            <button type="button" className={p.train} aria-pressed={on} data-train-row={t.train} onClick={() => onPick(on ? null : String(t.train))}>
+              <span className={p.trainChip} aria-hidden="true"><TrainChip number={t.train} service={chipService(t.service)} size="sm" /></span>
+              <span className="ct-sr" data-said="">{trainSaid(corridor, t, now)}</span>
+              <span aria-hidden="true">
+                <span className={p.where}>{capital(whereIs(corridor, t))}</span>
+                <span className={p.how}>
+                  <span className={p.mark}><TrainMark state={markState(t, now, false)} /></span>
+                  {SERVICE_NAME[t.service]} · {howKnown(t, now)}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const GROUPS = [
+  { direction: "sb", word: "Southbound", towards: "towards San Jose" },
+  { direction: "nb", word: "Northbound", towards: "towards San Francisco" },
+] as const;
+
+export function TrainsNow({ corridor, trains, picked, onPick, now, on }: ListProps & { on: boolean }) {
+  if (!on) return <p className={p.empty}>Caltrain is switched off. Switch it on under On the map to see its trains here and on the map.</p>;
+  if (!trains.length) return <p className={p.empty}>No Caltrain trains are on the line right now.</p>;
+  return (
+    <>
+      {GROUPS.map((g) => {
+        const these = trains.filter((t) => t.direction === g.direction);
+        return these.length ? (
+          <div key={g.direction} className={p.group}>
+            <h4 className={p.groupHead}><span>{g.word}</span> <span className={p.towards}>{g.towards}</span></h4>
+            <TrainList corridor={corridor} trains={these} picked={picked} onPick={onPick} now={now} />
+          </div>
+        ) : null;
+      })}
+    </>
+  );
+}

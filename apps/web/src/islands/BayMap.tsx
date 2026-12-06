@@ -15,7 +15,9 @@ import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
-import { areaHeader, AreaSheet, BaySheet, bayHeader, type NextStop } from "../baymap/sheets";
+import { Glance } from "../baymap/pane/Glance";
+import type { NextStop } from "../baymap/pane/Picked";
+import { areaHeader, AreaSheet, BaySheet, bayHeader } from "../baymap/sheets";
 import { StationView } from "../baymap/station";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, load, save, solo, type SystemsOn } from "../baymap/systems";
@@ -23,7 +25,7 @@ import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { trainSaid } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
-import { cx, formatClock } from "../map/format";
+import { cx } from "../map/format";
 import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
@@ -100,6 +102,8 @@ function nearest(stations: MapStation[], at: LngLat): string {
   return best.id;
 }
 
+const HHMM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 /** A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay). */
 function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, corridor: ReturnType<typeof createCorridor>): NextStop | null {
   const train = t?.schedule.train(v.train);
@@ -111,17 +115,19 @@ function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, c
   const name = corridor.station(nextId)?.name ?? nextId;
   const live = trip?.stops.find((x) => x.stationId === nextId);
   if (live?.expectedAt) {
-    const at = new Date(live.expectedAt).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
-    return { station: name, at, delayMinutes: live.delayMinutes, source: trip?.source === "replay" ? "from a replayed 511 recording" : "live from 511" };
+    const at = HHMM.format(new Date(live.expectedAt));
+    return trip?.source === "replay"
+      ? { station: name, at, delayMinutes: live.delayMinutes, source: "illustrative", detail: "Expected time from a replayed 511 recording, on its clock." }
+      : { station: name, at, delayMinutes: live.delayMinutes, source: "live", detail: "Expected time from the train’s own report.", asOf: trip?.asOf ?? undefined };
   }
   const scheduled = stop.arrives ?? stop.departs;
   const late = t ? delays(t.realtime).get(v.train) : undefined;
   if (late) {
     const [h, m] = scheduled.split(":").map(Number);
     const total = h * 60 + m + late;
-    return { station: name, at: formatClock(`${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`), delayMinutes: late, source: "illustrative delay" };
+    return { station: name, at: `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`, delayMinutes: late, source: "illustrative", detail: "The timetable's time with the fixture's illustrative delay." };
   }
-  return { station: name, at: formatClock(scheduled), source: "from the timetable" };
+  return { station: name, at: scheduled, source: "schedule", detail: v.provenance === "schedule" ? "No report from this train yet." : "511 has no expected time for this train yet." };
 }
 
 export default function BayMap(p: BayMapProps) {
@@ -527,6 +533,21 @@ export default function BayMap(p: BayMapProps) {
     return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
   })() : null;
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
+  const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
+  const glance = (
+    <Glance
+      picked={picked}
+      corridor={corridor}
+      now={now}
+      trains={positions.length}
+      clock={clock}
+      station={snappedStation}
+      next={next}
+      stationName={stationName}
+      departure={board?.find((d) => d.status !== "departed") ?? null}
+      feedOf={feedOf}
+    />
+  );
   const chips = SYSTEMS.map((id) => (
     <SystemRow key={id} variant="chip" system={id} name={CHIP_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
   ));
@@ -647,7 +668,7 @@ export default function BayMap(p: BayMapProps) {
 
       {mode === "map" ? (
         <div onClickCapture={onMapLink}>
-          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} side="auto" position="absolute" className={s.sheet}>
+          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               <AreaSheet
                 station={snappedStation}
@@ -655,7 +676,7 @@ export default function BayMap(p: BayMapProps) {
                 trains={systems.caltrain ? positions : []}
                 picked={picked}
                 onPick={onPick}
-                board={areaBoard(timetable, clock, snappedStation.id, first, p.stationId)}
+                board={board}
                 connections={cardsFor(snappedStation.id, p.connections)}
                 notices={p.notices[snappedStation.id] ?? []}
                 corridor={corridor}
@@ -690,7 +711,10 @@ export default function BayMap(p: BayMapProps) {
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
               />
             )}
-            <p className={cx(s.sheetFoot, "ct-text-small")}>{foot}</p>
+            <footer className={s.sheetFoot}>
+              <p>Times and places: Caltrain’s published timetable and 511’s live feed, as each line says.</p>
+              <p>{foot}</p>
+            </footer>
           </Sheet>
         </div>
       ) : null}

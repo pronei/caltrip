@@ -1,23 +1,27 @@
-// The new map's sheet: the Bay's (the picked train, the systems, Caltrain's trains now, a key to the trains and one to
-// the stations, the 30 stations) and a snapped station's Area. Everything here renders on the server too: the lists
-// and links are the map without script, and the trains list is how a keyboard or screen reader picks a train.
+// The new map's sheet: the Bay's (the picked train, Caltrain's trains now with the one key, On the map, the stations;
+// its parts are in ./pane) and a snapped station's Area. Everything here renders on the server too: the lists and
+// links are the map without script, and the trains list is how a keyboard or screen reader picks a train.
 import type { Connection } from "@caltrip/data";
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { ConnectionCard, ConnectionMark, DepartureRow, MarkKey, Provenance, SystemRow, TrainChip, TrainMark } from "@caltrip/ui";
+import { ConnectionCard, DepartureRow, MarkKey, Provenance, SystemRow, TrainMark, type MarkKeyItem } from "@caltrip/ui";
 import { useState, type ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
-import { chipService, SERVICE_NAME, type MapDeparture, type MapStation, type MapVehicle } from "../map/model";
-import { formatWhen, minutesUntil } from "../map/timetable";
+import { chipService, type MapDeparture, type MapStation, type MapVehicle } from "../map/model";
+import { minutesUntil } from "../map/timetable";
 import { positionsNote, type PositionSource } from "../lib/positions";
 import { shortcutPath } from "./camera";
 import { connectsTo } from "./labels";
 import type { Picked } from "./selection";
 import type { SystemsOn } from "./systems";
 import { NO_LIVE_TIMES } from "./ConnectionsLive";
-import { howKnown, NO_LIVE_DATA, otherTrainSaid, systemNote as liveNote, trainSaid, whereIs } from "./words";
+import { NO_LIVE_DATA, systemNote as liveNote } from "./words";
+import { PickedCard, type NextStop } from "./pane/Picked";
+import { Stations } from "./pane/Stations";
+import { TrainList, TrainsNow } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
+import pane from "./pane/pane.module.css";
 
 /** Where the trains' positions came from, for the Provenance line under the trains. */
 export type PositionsNote = { source: "schedule" | "live" | "illustrative"; detail: string };
@@ -32,8 +36,15 @@ export function untilTimetable(what: string): ReactNode {
   );
 }
 
+const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric" });
+const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
+
+/** "Trains on the Bay now" over "Tuesday, Dec 1 · 5:57 PM", on the line's clock. */
 export function bayHeader(clock: number | null) {
-  return { title: "Trains on the Bay now", meta: clock === null ? untilTimetable("Train positions") : formatWhen(new Date(clock)) };
+  return {
+    title: "Trains on the Bay now",
+    meta: clock === null ? untilTimetable("Train positions") : <>{DAY.format(clock)} · <span className={s.mono}>{CLOCK.format(clock)}</span></>,
+  };
 }
 
 export function areaHeader(station: MapStation, systems: SystemId[]) {
@@ -44,104 +55,6 @@ export function areaHeader(station: MapStation, systems: SystemId[]) {
     systems.length ? `change for ${connectsTo(systems)}` : null,
   ].filter(Boolean);
   return { title: station.name, meta: facts.join(" · ") };
-}
-
-/** North to south, as the line runs. */
-const inLineOrder = (corridor: Corridor, trains: MapVehicle[]) => [...trains].sort((a, b) => corridor.measureOf(a) - corridor.measureOf(b) || a.train - b.train);
-
-/** What the next stop of a picked train is, when it is known: its expected time, delay, and where that came from. */
-export type NextStop = { station: string; at: string; delayMinutes?: number; source: string };
-
-/** The train the rider picked: what and where it is, its next stop, how its place is known, and ways on and out. */
-export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf }: {
-  picked: Picked;
-  corridor: Corridor;
-  now: number;
-  onClose(): void;
-  next?: NextStop | null;
-  /** Reduced motion: nothing pulses, so the heading says "Following". */
-  reduced?: boolean;
-  /** Any system's station name by its network id, for another system's train. */
-  stationName?: (id: string) => string | undefined;
-  /** Which feed a system's trains come from ("511", "bart"). */
-  feedOf?: (system: SystemId) => string;
-}) {
-  if (picked.kind === "none") return null;
-  const following = reduced ? "Following " : "";
-  if (picked.kind === "other") {
-    const v = picked.vehicle;
-    return (
-      <section className={s.picked} aria-label="The train you picked">
-        <h3 className={cx(s.pickedTitle, "ct-text-heading")}>{reduced ? `Following a ${SYSTEM_NAME[v.system]} train` : `${SYSTEM_NAME[v.system]} train`}</h3>
-        <p className={s.pickedWhere} data-said="">{otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now)}</p>
-        <div className={s.pickedActions}>
-          <button type="button" className={s.pickedClose} onClick={onClose}>Stop following this train</button>
-        </div>
-      </section>
-    );
-  }
-  const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
-  const close = (
-    <button type="button" className={s.pickedClose} onClick={onClose}>
-      {id.includes(":") ? "Stop following this train" : `Stop following the ${id}`}
-    </button>
-  );
-  if (picked.kind === "missing") {
-    return (
-      <section className={s.picked} aria-label="The train you picked">
-        <p className={s.pickedWhere}>{id.includes(":") ? "That train isn't on the map right now." : `Train ${id} isn't on the line right now.`}</p>
-        <div className={s.pickedActions}>{close}</div>
-      </section>
-    );
-  }
-  const t = picked.train;
-  return (
-    <section className={s.picked} aria-label="The train you picked">
-      <div className={s.pickedHead}>
-        <TrainChip number={t.train} service={chipService(t.service)} signal />
-        <h3 className={cx(s.pickedTitle, "ct-text-heading")}>
-          {following}{t.direction === "nb" ? "Northbound" : "Southbound"} {SERVICE_NAME[t.service]}
-        </h3>
-      </div>
-      <p className={s.pickedWhere}>
-        {whereIs(corridor, t)}, <span className={s.pickedKnown}>{howKnown(t, now)}</span>
-      </p>
-      {next ? (
-        <p className={s.pickedNext}>
-          Next stop {next.station} at <span className={s.mono}>{next.at}</span>
-          {next.delayMinutes && next.delayMinutes > 0 ? <> · <span className={s.late}>{next.delayMinutes} min late</span></>
-            : next.delayMinutes && next.delayMinutes < 0 ? ` · ${-next.delayMinutes} min early`
-            : next.delayMinutes === 0 ? " · on time" : null}
-          <span className={s.pickedKnown}> · {next.source}</span>
-        </p>
-      ) : null}
-      <div className={s.pickedActions}>
-        <a className={s.actionLink} href={`/ride/${t.train}`}>Ride the {t.train}</a>
-        {close}
-      </div>
-    </section>
-  );
-}
-
-/** Caltrain's trains as buttons, in line order: choosing one picks it. The keyboard's way to pick a train. */
-function TrainsNow({ corridor, trains, picked, onPick, now, empty }: { corridor: Corridor; trains: MapVehicle[]; picked: Picked; onPick(id: string | null): void; now: number; empty: string }) {
-  const pickedId = picked.kind === "train" ? picked.train.train : null;
-  if (!trains.length) return <p className={s.empty}>{empty}</p>;
-  return (
-    <ul className={s.trains}>
-      {inLineOrder(corridor, trains).map((t) => {
-        const on = t.train === pickedId;
-        return (
-          <li key={t.train}>
-            <button type="button" className={cx(s.trainButton, on && s.trainPicked)} aria-pressed={on} onClick={() => onPick(on ? null : String(t.train))}>
-              <span className={s.trainChip} aria-hidden="true"><TrainChip number={t.train} service={chipService(t.service)} size="sm" /></span>
-              <span className={s.trainWords} data-said="">{trainSaid(corridor, t, now)}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 /** What a row says about a system's trains: the network view's row when there is one; Caltrain's from its list otherwise. */
@@ -156,6 +69,14 @@ function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; not
   if (id === "caltrain") return `${caltrain.count} ${caltrain.count === 1 ? "train" : "trains"} · ${caltrain.note}`;
   return NO_LIVE_DATA;
 }
+
+/** The one key, about freshness, for every system: the halo is a report's age, in time. */
+const FRESHNESS: MarkKeyItem[] = [
+  { mark: <TrainMark state="reported" />, label: "Reported", detail: "in the last 90 seconds" },
+  { mark: <TrainMark state="ageing" />, label: "Getting old", detail: "the halo widens with its age, to 3 minutes" },
+  { mark: <TrainMark state="estimated" />, label: "Estimated", detail: "from stop times" },
+  { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "no report yet" },
+];
 
 const shortNote = (n: PositionsNote) => (n.source === "live" ? "positions from 511" : n.source === "illustrative" ? "illustrative positions" : "estimated from the timetable");
 
@@ -190,9 +111,15 @@ export function BaySheet(p: {
   return (
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} />
+      <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
+        <h3 id="bay-trains" className={cx(pane.label, "ct-text-label")}>Caltrain trains now</h3>
+        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} />
+        {p.systems.caltrain ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
+        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+      </section>
       {/* Switches need script; without it the preview shows the systems that are on at first. */}
-      <section className={cx(s.section, "ct-js-only")} aria-labelledby="bay-systems">
-        <h3 id="bay-systems" className={cx(s.sectionTitle, "ct-text-label")}>Systems</h3>
+      <section className={cx(pane.sec, "ct-js-only")} aria-labelledby="bay-systems">
+        <h3 id="bay-systems" className={cx(pane.label, "ct-text-label")}>On the map</h3>
         <div className={s.systems}>
           {SYSTEMS.map((id) => {
             const empty = p.empty.includes(id);
@@ -212,63 +139,7 @@ export function BaySheet(p: {
         </div>
         {p.traffic}
       </section>
-      <section className={s.section} aria-labelledby="bay-trains" data-trains="">
-        <h3 id="bay-trains" className={cx(s.sectionTitle, "ct-text-label")}>Caltrain trains now</h3>
-        {p.systems.caltrain ? (
-          <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} empty="No Caltrain trains on the line right now." />
-        ) : (
-          <p className={s.empty}>Caltrain is switched off above.</p>
-        )}
-        <Provenance source={note.source} detail={note.detail} />
-      </section>
-      <div className={cx(s.section, s.keys)}>
-        <MarkKey
-          title="Train key"
-          items={[
-            { mark: <TrainChip number="522" service="express" size="sm" />, label: "Express" },
-            { mark: <TrainChip number="424" service="limited" size="sm" />, label: "Limited" },
-            { mark: <TrainChip number="152" service="local" size="sm" />, label: "Local" },
-            { mark: <TrainMark state="reported" />, label: "Reported by 511", detail: "one ring when a report comes" },
-            { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo grows as the report ages" },
-            { mark: <TrainMark state="estimated" />, label: "Estimated from stop times", detail: "BART's or 511's; no hard edge" },
-            { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "hollow" },
-            { mark: <TrainMark state="picked" />, label: "The train you picked" },
-          ]}
-        />
-        <MarkKey
-          title="Station key"
-          items={[
-            { mark: <ConnectionMark size={24} />, label: "Stop" },
-            { mark: <ConnectionMark size={24} express />, label: "Express stop" },
-            { mark: <ConnectionMark size={24} systems={["bart"]} />, label: "Change here", detail: "one other system" },
-            { mark: <ConnectionMark size={24} systems={["bart", "vta", "muni"]} />, label: "Change here", detail: "several systems" },
-          ]}
-        />
-      </div>
-      <nav className={s.section} aria-labelledby="bay-stations" data-stations="">
-        <h3 id="bay-stations" className={cx(s.sectionTitle, "ct-text-label")}>Stations, San Francisco to Gilroy</h3>
-        <ol className={s.stations}>
-          {p.stations.map((st) => {
-            const systems = p.interchanges[st.id] ?? [];
-            return (
-              <li key={st.id}>
-                <a href={shortcutPath("area", st.id)} className={s.stationLink}>
-                  <ConnectionMark systems={systems} express={st.express} size={26} />
-                  <span className={s.stationText}>
-                    <span className={cx(s.stationName, st.express && s.stationExpress)}>{st.name}</span>
-                    {st.express ? <span className={s.expressTag}>Express</span> : null}
-                    {systems.length || st.days !== "daily" ? (
-                      <span className={s.stationSub}>
-                        {[systems.length ? connectsTo(systems) : "", st.days === "weekends" ? "weekends" : st.days === "weekdays" ? "weekdays" : ""].filter(Boolean).join(" · ")}
-                      </span>
-                    ) : null}
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+      <Stations stations={p.stations} interchanges={p.interchanges} />
     </>
   );
 }
@@ -363,7 +234,11 @@ export function AreaSheet(p: {
           <p className={s.empty}>No more Caltrain departures in the next hour.</p>
         )}
         <h4 className={cx(s.subTitle, "ct-text-label")}>Trains nearby</h4>
-        <TrainsNow corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} empty="No Caltrain trains between the next stations right now." />
+        {near.length ? (
+          <TrainList corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} />
+        ) : (
+          <p className={s.empty}>No Caltrain trains between the next stations right now.</p>
+        )}
         <div className={s.actions}>
           <a className={s.actionLink} href={shortcutPath("station", st.id)}>Platforms and departures</a>
           <a className={s.actionLink} href={`/stations/${st.id}`}>Station page</a>

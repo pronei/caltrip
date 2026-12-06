@@ -1,58 +1,20 @@
 /* ── The sheet ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 .section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
-.section + .section, .picked + .section, .notice + .section { margin-top: var(--ct-space-5); }
+.section + .section, .notice + .section { margin-top: var(--ct-space-5); }
 .sectionTitle { margin: 0; color: var(--ct-ink-3); }
 .subTitle { margin: var(--ct-space-2) 0 0; color: var(--ct-ink-3); }
 .empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
-.late { color: var(--ct-late-ink); font-weight: 700; }
-.sheetFoot { margin: var(--ct-space-6) 0 0; color: var(--ct-ink-3); }
-
-/* The picked train: a card at the top of the sheet. Its chip carries the one Signal ring (the train's own pulse). */
-.picked { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
-.pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); }
-.pickedTitle { margin: 0; font-size: 17px; line-height: 22px; }
-.pickedWhere, .pickedNext { margin: 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
-.pickedKnown { color: var(--ct-ink-2); }
-.pickedActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
-.pickedClose {
-  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control);
-  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; font-weight: 700; cursor: pointer;
-}
-.pickedClose:hover { background: var(--ct-surface); }
-.pickedClose:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+/* Sources and the unofficial line, under a hairline at the end of the pane. */
+.sheetFoot { margin: var(--ct-space-8) 0 0; padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-hairline); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.sheetFoot p { margin: 0; }
+.sheetFoot p + p { margin-top: var(--ct-space-1); }
 
 .systems { display: flex; flex-direction: column; gap: 2px; }
 /* Traffic (M6): its switch under the systems, the note under it, its key while drawn. */
 .traffic { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
 .trafficNote { margin: 0; color: var(--ct-ink-2); }
 .trafficMark { display: block; }
-
-/* Caltrain's trains now: each a button that picks it. */
-.trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.trainButton {
-  display: flex; align-items: flex-start; gap: var(--ct-space-3); width: 100%; min-height: var(--ct-target); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
-  background: transparent; color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; text-align: left; cursor: pointer;
-}
-.trainButton:hover { background: var(--ct-surface-2); }
-.trainButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
-/* Picked: a ring and a heavier line, with aria-pressed saying it; never signal red, which means Express. */
-.trainPicked { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); font-weight: 700; }
-.trainChip { flex: none; display: inline-flex; padding-top: 1px; }
-.trainWords { min-width: 0; }
-
-.keys { gap: var(--ct-space-4); }
-
-/* The 30 stations: each a link to its Area, with its mark, "Express" in words, and the systems it connects to. */
-.stations { margin: 0; padding: 0; list-style: none; columns: 2 170px; column-gap: var(--ct-space-4); }
-.stations li { break-inside: avoid; }
-.stationLink { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
-.stationText { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
-.stationName { font-size: 15px; line-height: 20px; }
-.stationExpress { font-weight: 700; }
-.stationLink:hover .stationName { text-decoration: underline; }
-.expressTag { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ct-signal-ink); }
-.stationSub { flex-basis: 100%; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 
 /* The Area: what a rider can change to here. */
 .connecting { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
@@ -111,10 +73,12 @@
   /* Above anything positioned later in the page, which would otherwise paint over the map and take its clicks (#83). */
   position: fixed; inset: 0; z-index: 1; overflow: hidden; background: var(--ct-canvas); color: var(--ct-ink);
 }
-.shell[data-sheet="half"] { --sheet-h: 50dvh; }
-/* The camera keeps the peek's framing while the half sheet is up. */
-.shell[data-sheet="half"] .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
+.shell[data-sheet="half"], .shell[data-sheet="full"] { --sheet-h: 50dvh; }
+/* The camera keeps the peek's framing while the sheet is up, at half and at full. */
+.shell:not([data-sheet="peek"]) .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
 .sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The pane's header: a hairline under the title and its line. */
+.shell .sheet > header { padding-bottom: var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
 /* The pane is part of the page, there at first paint and never opened later, so it doesn't Arrive: the kit's Sheet
    fades in from nothing, which held the pane's title (the page's largest text) back from LCP until the island's
    scripts had been asked for, and Lighthouse's simulation counts every one of them against LCP. */
@@ -242,7 +206,9 @@
     --pad-top: 92px; --pad-right: calc(400px + 24px + 60px); --pad-bottom: 108px; --pad-left: 24px; --sheet-h: 0px;
     --dock-bottom: 16px; --row-bottom: 68px; --note-bottom: 100px; --column-top: 16px; --dock-left: 24px; --dock-right: calc(400px + 24px);
   }
-  .shell[data-sheet="half"] .frame { bottom: var(--pad-bottom); }
+  .shell:not([data-sheet="peek"]) .frame { bottom: var(--pad-bottom); }
+  /* The side pane has no handle above its title. */
+  .shell .sheet > header { padding-top: var(--ct-space-3); }
   .chipRow { display: none; }
   .areaSwitches { display: flex; }
   /* The header pill: back and the page's name in one floating surface. */
@@ -265,8 +231,17 @@
   .shell { --pad-bottom: 76px; --row-bottom: 12px; --note-bottom: 76px; }
 }
 
+/* A phone's sheet at full stops under the map's header, 72px from the top, so nothing floats over the map: the controls
+   and shortcuts stay where half put them, at the sheet's top, and once the sheet has risen over them (Doors) they are
+   hidden, out of the tab order too. The Station view's plan stays at half's size behind it. */
+@media (max-width: 899.98px) {
+  .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column, .shell[data-sheet="full"] .chipRow {
+    visibility: hidden; transition: bottom var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .map, .preview, .floating, .sheet { transition: none; }
+  .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column, .shell[data-sheet="full"] .chipRow { transition: none; }
 }
 
 /* The Area's connecting departures (ConnectionsLive): per system a heading, rows, one source line. */

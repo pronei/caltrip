@@ -346,8 +346,9 @@ test.describe("without script", () => {
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);
-    await expect(page.getByRole("region", { name: "Train key" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Station key" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Train key, every system" })).toBeVisible();
+    // The station key moved into Caltrain's card; the stations list says so.
+    await expect(page.locator("[data-stations]")).toContainText("What each station mark means is in Caltrain’s card");
     await expect(page.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1);
     await page.goto("/map/palo-alto/");
     await expect(page.locator('section[class*="_sheet_"] h2').first()).toHaveText("Palo Alto");

@@ -1,0 +1,122 @@
+// The train the rider picked, at the top of the pane: what and where it is, how its place is known, its next stop
+// (the kit's TimeDisplay and DelayTag, with where the time came from), then the ways on and out.
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import { Button, DelayTag, Icon, KIND_ICON, Provenance, TimeDisplay, TrainChip, TrainMark, type ProvenanceSource } from "@caltrip/ui";
+import type { CSSProperties, ReactNode } from "react";
+import type { Corridor } from "../../map/corridor";
+import { cx } from "../../map/format";
+import { chipService, SERVICE_NAME } from "../../map/model";
+import { markState } from "../chips";
+import type { Picked } from "../selection";
+import { howKnown, otherTrainSaid, whereIs } from "../words";
+import p from "./pane.module.css";
+
+/** A picked train's next stop: its expected time (or the timetable's), its delay, and where that came from. */
+export type NextStop = {
+  station: string;
+  /** "18:02": 24-hour, on the service day. */
+  at: string;
+  delayMinutes?: number;
+  /** Where the time came from, for the Provenance line. */
+  source: ProvenanceSource;
+  /** The Provenance line's sentence. */
+  detail: string;
+  /** For a live time: when the train's report came (the line says how long ago). */
+  asOf?: string;
+};
+
+export type PickedCardProps = {
+  picked: Picked;
+  corridor: Corridor;
+  now: number;
+  onClose(): void;
+  next?: NextStop | null;
+  /** Reduced motion: nothing pulses, so the heading says "Following". */
+  reduced?: boolean;
+  /** Any system's station name by its network id, for another system's train. */
+  stationName?: (id: string) => string | undefined;
+  /** Which feed a system's trains come from ("511", "bart"). */
+  feedOf?: (system: SystemId) => string;
+};
+
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The system's vehicle glyph on a tile of its colour (Caltrain's is ink), beside a name that says it in words. */
+export function KindTile({ system }: { system: SystemId }) {
+  const style = { "--sys": system === "caltrain" ? "var(--ct-ink)" : `var(--ct-system-${system})` } as CSSProperties;
+  return <span className={p.tile} style={style} aria-hidden="true"><Icon name={KIND_ICON[system]} size={17} /></span>;
+}
+
+/** "Stop following", with the train it means for a screen reader. */
+const stop = (whom: string, onClose: () => void) => (
+  <Button variant="ghost" onClick={onClose}>Stop following<span className="ct-sr"> {whom}</span></Button>
+);
+
+export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf, timeliness }: PickedCardProps & {
+  /** WP24 puts the timeliness block here, between the provenance line and the actions. */
+  timeliness?: ReactNode;
+}) {
+  if (picked.kind === "none") return null;
+  const following = reduced ? "Following " : "";
+  if (picked.kind === "other") {
+    const v = picked.vehicle;
+    return (
+      <section className={p.picked} aria-label="The train you picked">
+        <div className={p.pickedHead}>
+          <KindTile system={v.system} />
+          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced ? `Following a ${SYSTEM_NAME[v.system]} train` : `${SYSTEM_NAME[v.system]} train`}</h3>
+        </div>
+        <p className={p.pickedWhere} data-said="">{otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now)}</p>
+        <div className={p.actions}>{stop("this train", onClose)}</div>
+      </section>
+    );
+  }
+  const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
+  const whom = id.includes(":") ? "this train" : `the ${id}`;
+  if (picked.kind === "missing") {
+    return (
+      <section className={p.picked} aria-label="The train you picked">
+        <p className={p.pickedGone}>{id.includes(":") ? "That train isn't on the map right now." : `Train ${id} isn't on the line right now.`}</p>
+        <div className={p.actions}>
+          <Button variant="ghost" onClick={onClose}>Stop following {whom}</Button>
+        </div>
+      </section>
+    );
+  }
+  const t = picked.train;
+  const late = next?.delayMinutes;
+  return (
+    <section className={p.picked} aria-label="The train you picked">
+      <div className={p.pickedHead}>
+        <KindTile system="caltrain" />
+        <TrainChip number={t.train} service={chipService(t.service)} />
+        <h3 className={cx(p.pickedTitle, "ct-text-heading")}>
+          {following}{t.direction === "nb" ? "Northbound" : "Southbound"} {SERVICE_NAME[t.service]}
+        </h3>
+      </div>
+      <p className={p.pickedWhere}>{capital(whereIs(corridor, t))}</p>
+      <p className={p.pickedHow}>
+        <span className={p.mark} aria-hidden="true"><TrainMark state={markState(t, now, false)} /></span>
+        {capital(howKnown(t, now))}
+      </p>
+      {next ? (
+        <>
+          <div className={p.next}>
+            <span className="ct-text-label">Next stop</span>
+            <span className={p.nextStop}>{next.station}</span>
+            <span className={p.nextTime}>
+              <TimeDisplay time={next.at} />
+              {late !== undefined && late < 0 ? <span className={p.early}>{-late} min early</span> : <DelayTag minutes={late} />}
+            </span>
+          </div>
+          <Provenance className={p.prov} source={next.source} asOf={next.source === "live" && next.asOf ? new Date(next.asOf) : undefined} now={new Date(now)} detail={next.detail} />
+        </>
+      ) : null}
+      {timeliness}
+      <div className={p.actions}>
+        <Button variant="secondary" href={`/ride/${t.train}`} icon={<Icon name="arrow-right" size={20} />} iconPosition="end">Ride the {t.train}</Button>
+        {stop(whom, onClose)}
+      </div>
+    </section>
+  );
+}
