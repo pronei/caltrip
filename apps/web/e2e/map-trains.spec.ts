@@ -4,7 +4,7 @@
 // network view. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
-import { LIVE } from "./live";
+import { EVENING, LIVE, routeLive } from "./live";
 import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
 type Drawn = { id: string; system: string; at: [number, number]; alongM: number; standing: boolean; picked: boolean; source: string };
@@ -412,3 +412,39 @@ for (const vp of VIEWPORTS) {
     }
   }
 }
+
+// A network view whose moment is days from the page's clock (the fixture is Thanksgiving 11:43 AM; the page's clock
+// here is Tuesday, Dec 1, 5:57 PM). The page has no heartbeat to correct its clock by, so the view is days old to it.
+// What it should draw is what it draws with no live service: the timetable's Caltrain trains for the minute, and no
+// other system's days-old places as if they were now.
+// DEFECT (found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's: the
+// fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
+// system's days-old marks. Expected to fail until the page sets such a view aside; then drop `fail`.
+test.describe("a network view days from the page's clock", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  /** The trains list's numbers and the ids drawn on the map, a moment after the map is up. */
+  async function seen(page: Page, views: Record<string, unknown>) {
+    await page.clock.install({ time: EVENING });
+    await routeLive(page, views);
+    await page.goto("/map/");
+    await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
+    await expect(page.locator("[data-trains] button[data-train-row]").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    return page.evaluate(() => ({
+      rows: [...document.querySelectorAll<HTMLElement>("[data-trains] button[data-train-row]")].map((b) => b.dataset.trainRow!).sort(),
+      drawn: (window as unknown as W).__caltripTrains().map((d) => d.id).sort(),
+      reported: document.querySelector("[data-trains]")!.textContent!.includes("reported"),
+    }));
+  }
+
+  test.fail("is set aside: the page draws the timetable's trains, as with no live service", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const without = await seen(await ctx.newPage(), {});
+    expect(without.rows.length, "the timetable places trains at 5:57 PM").toBeGreaterThan(5);
+    const withOld = await seen(await ctx.newPage(), { network: NETWORK });
+    expect(withOld.reported, "no row says it was reported days ago").toBe(false);
+    expect(withOld.rows).toEqual(without.rows);
+    expect(withOld.drawn).toEqual(without.drawn);
+    await ctx.close();
+  });
+});

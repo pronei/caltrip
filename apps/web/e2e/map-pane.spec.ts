@@ -606,3 +606,303 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+// The system cards (WP23, boards 33, 51, 62, 66, 76): a mouse resting on a head for 150 ms peeks its key over the cards
+// below, leaving ends it, one at a time; a click, Enter, Space or tap pins it in the list and the cards below make
+// room; the switch beside the head does neither. A peek is aria-hidden and changes nothing a screen reader hears; a pin
+// flips aria-expanded once.
+const heads = (page: Page) => page.locator("[data-system-card] button[aria-expanded]");
+const cardAt = (page: Page, i: number) => page.locator("[data-system-card]").nth(i);
+/** Each head's top, to the pixel. */
+const ys = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+/** The middle of each head on the page. */
+const middles = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+/** The cards scrolled into the pane's view, so the pointer can reach all six. */
+async function toCards(page: Page) {
+  await page.locator("[data-system-card]").first().evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(50);
+}
+
+test.describe("the cards, with motion", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+  test("sweeping down all six heads at speed opens none; resting opens one; nothing below it moves", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await toCards(page);
+    await expect(heads(page)).toHaveCount(6);
+    const tops = await ys(page);
+    const m = await middles(page);
+    // One pass from above the first head to below the last: a few milliseconds a head, far under the 150 ms rest.
+    const peeks: string[] = [];
+    await page.exposeFunction("__peeked", (id: string) => peeks.push(id));
+    await page.evaluate(() => new MutationObserver((rs) => {
+      for (const r of rs) {
+        const el = r.target as HTMLElement;
+        if (el.dataset.state === "peek") (window as unknown as { __peeked(id: string): void }).__peeked(el.dataset.systemCard!);
+      }
+    }).observe(document.querySelector("[data-system-card]")!.parentElement!, { attributes: true, attributeFilter: ["data-state"], subtree: true }));
+    await page.mouse.move(m[0].x, m[0].y - 40);
+    await page.mouse.move(m[5].x, m[5].y + 40, { steps: 12 });
+    await page.mouse.move(700, 450);
+    await page.waitForTimeout(300);
+    expect(peeks, "no card peeked during the sweep").toEqual([]);
+    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(0);
+    // Resting on BART's head: its key peeks over the cards below, which stay where they were.
+    await page.mouse.move(m[1].x, m[1].y);
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
+    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(1);
+    await expect(cardAt(page, 1).locator('[role="region"]')).toHaveAttribute("aria-hidden", "true");
+    expect(await ys(page)).toEqual(tops);
+    // Leaving the head ends the peek at once.
+    await page.mouse.move(700, 450);
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
+  });
+
+  test("a click pins and the cards below make room; the switch does neither", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await toCards(page);
+    const tops = await ys(page);
+    await heads(page).nth(1).click();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
+    await page.mouse.move(700, 450);
+    // The Carry has landed: the cards above stay, every card below has moved down by the key's height.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const pinned = await ys(page);
+    expect(pinned.slice(0, 2)).toEqual(tops.slice(0, 2));
+    for (let i = 2; i < 6; i++) expect(pinned[i], `card ${i + 1}`).toBeGreaterThan(tops[i] + 40);
+    // The switch beside a resting head: the system goes off; the card neither peeks nor pins, and nothing moves.
+    const vtaSwitch = cardAt(page, 2).getByRole("switch");
+    await vtaSwitch.hover();
+    await page.waitForTimeout(300);
+    await vtaSwitch.click();
+    await expect(vtaSwitch).toHaveAttribute("aria-checked", "false");
+    await page.waitForTimeout(300);
+    await expect(cardAt(page, 2)).toHaveAttribute("data-state", "rest");
+    await expect(heads(page).nth(2)).toHaveAttribute("aria-expanded", "false");
+    expect(await ys(page)).toEqual(pinned);
+    // The pinned card's own switch leaves it pinned.
+    await cardAt(page, 1).getByRole("switch").click();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    // Both back on, a second click on the head unpins it, and the cards close up again.
+    await cardAt(page, 1).getByRole("switch").click();
+    await vtaSwitch.click();
+    await heads(page).nth(1).click();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
+    await page.mouse.move(700, 450);
+    await expect.poll(() => ys(page)).toEqual(tops);
+  });
+
+  test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    // BART's card at the foot of what the pane shows.
+    const bart = cardAt(page, 1);
+    await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
+    await page.waitForTimeout(50);
+    await heads(page).nth(1).hover();
+    await expect(bart).toHaveAttribute("data-state", "peek");
+    await expect(bart).toHaveAttribute("data-up", "true");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const inside = await bart.locator('[role="region"]').evaluate((key) => {
+      let p = key.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      const k = key.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { top: k.top - b.top, bottom: b.bottom - k.bottom };
+    });
+    expect(inside.top).toBeGreaterThanOrEqual(-0.5);
+    expect(inside.bottom).toBeGreaterThanOrEqual(-0.5);
+  });
+});
+
+test.describe("the cards, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("keyboard: Tab goes head, switch, next head; Enter pins; the pane button folds it away and focus never lands inside", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await heads(page).first().focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("switch", { name: "Caltrain on the map" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(heads(page).nth(1)).toBeFocused();
+    // Focus alone opens nothing.
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
+    await page.keyboard.press("Enter");
+    await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    // The key is in the list now: Tab reaches the next head past it.
+    await page.keyboard.press("Space");
+    await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Space");
+    await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
+    // The switch, from the keyboard: Space switches BART off without unpinning.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("switch", { name: "BART on the map" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("switch", { name: "BART on the map" })).toHaveAttribute("aria-checked", "false");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    // Back to the pane's button, which sits just before the pane, by Shift+Tab alone.
+    const hide = page.getByRole("button", { name: "Hide panel" });
+    for (let i = 0; i < 40 && !(await hide.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
+    await expect(hide).toBeFocused();
+    await page.keyboard.press("Enter");
+    const show = page.getByRole("button", { name: /^Show panel/ });
+    await expect(show).toBeFocused();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      expect(await inPane(page), `Tab ${i + 1}`).toBe(false);
+      // On a control the rider can see, or off the end of the page (the browser's own), never in hidden content.
+      expect(await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        return !a || a === document.body || (a.closest("[inert]") === null && a.checkVisibility({ visibilityProperty: true }));
+      }), `Tab ${i + 1} lands on something seen`).toBe(true);
+    }
+    // And back with the keyboard: the pane returns and the pin held.
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Hide panel" })).toHaveAttribute("aria-expanded", "true");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+  });
+
+  test("a card's state change is announced once", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ caltrain: true, bart: true, vta: false, muni: false, ferry: false, rail: false })), SYSTEMS_KEY);
+    await open(page, "/map/", { network: NETWORK });
+    await toCards(page);
+    // Every change to an aria-expanded or aria-checked inside the cards, and every text a live region takes.
+    await page.evaluate(() => {
+      const log: string[] = [];
+      (window as unknown as { __heard: string[] }).__heard = log;
+      const cards = document.querySelector("[data-system-card]")!.parentElement!;
+      new MutationObserver((rs) => {
+        for (const r of rs) {
+          const el = r.target as HTMLElement;
+          const now = el.getAttribute(r.attributeName!);
+          if (now !== r.oldValue) log.push(`${el.closest<HTMLElement>("[data-system-card]")!.dataset.systemCard} ${r.attributeName}=${now}`);
+        }
+      }).observe(cards, { attributes: true, attributeOldValue: true, attributeFilter: ["aria-expanded", "aria-checked"], subtree: true });
+      for (const region of document.querySelectorAll("[role='status'], [aria-live]")) {
+        let was = region.textContent;
+        new MutationObserver(() => {
+          if (region.textContent !== was) log.push(`said: ${(was = region.textContent)}`);
+        }).observe(region, { childList: true, characterData: true, subtree: true });
+      }
+    });
+    const heard = () => page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+    // A peek says nothing: its key is aria-hidden and the head's state doesn't change.
+    await heads(page).nth(1).hover();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
+    await page.mouse.move(700, 450);
+    // A pin: aria-expanded flips once, and no live region speaks over it.
+    await heads(page).nth(1).click();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await page.waitForTimeout(300);
+    expect(await heard()).toEqual(["bart aria-expanded=true"]);
+    // A switch: aria-checked flips once, and the status line says once that BART is alone.
+    await page.getByRole("switch", { name: "Caltrain on the map" }).click();
+    await expect(statusLine(page)).toHaveText(ALONE);
+    await page.waitForTimeout(300);
+    expect(await heard()).toEqual(["bart aria-expanded=true", "caltrain aria-checked=false", `said: ${ALONE}`]);
+  });
+
+  test("focus below the fold of the pane changes nothing on a wide screen", async ({ page }) => {
+    await open(page, "/map/");
+    const shellEl = page.locator(shell);
+    const before = await shellEl.getAttribute("data-sheet");
+    const gilroy = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Gilroy/ });
+    await gilroy.focus();
+    await page.waitForTimeout(200);
+    await expect(shellEl).toHaveAttribute("data-sheet", before!);
+    await expect(page.locator("#map-pane > section")).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe("the cards and the sheet, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("phone: the Systems button opens the sheet to On the map and carries the count", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: false })), SYSTEMS_KEY);
+    await open(page, "/map/", { network: NETWORK });
+    const button = page.locator("button[data-systems-button]");
+    await expect(button).toHaveAccessibleName("Systems, 5 of 6 on the map");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await button.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    const heading = page.locator("#bay-systems");
+    await expect(heading).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    // The first card's head under it is in view too, and a tap pins it, as a click does.
+    await heads(page).first().tap();
+    await expect(cardAt(page, 0)).toHaveAttribute("data-state", "pinned");
+    await ctx.close();
+  });
+
+  // DEFECT (found in Task 15, not fixed here): the kit's Sheet asks for full when focus lands below the fold at half,
+  // but a browser scrolls the focused element into the sheet's body before the focus event, so by then it is never
+  // below the fold and the sheet stays at half. Expected to fail until the Sheet's rule is fixed; then drop `fail`.
+  test.fail("at half, Tab moving focus below the fold opens the sheet fully", async ({ page }) => {
+    await open(page, "/map/");
+    await page.getByRole("button", { name: "Show more of the sheet" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    // Caltrain's card is below the half sheet's fold: Tab walks down to it from the handle.
+    const below = await heads(page).first().evaluate((h) => h.getBoundingClientRect().top > innerHeight);
+    expect(below, "Caltrain's card starts below the fold").toBe(true);
+    for (let i = 0; i < 30 && !(await heads(page).first().evaluate((h) => h === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(heads(page).first()).toBeFocused();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
+  });
+
+  test("Area and Station dim when no Caltrain station is on screen", async ({ page }) => {
+    await open(page, "/map/");
+    const views = page.getByRole("navigation", { name: "Map views" });
+    await page.evaluate(() => (window as unknown as { __caltripMap: { jumpTo(o: object): void } }).__caltripMap.jumpTo({ center: [-122.27205, 37.80295], zoom: 12 }));
+    for (const name of ["Area", "Station"]) {
+      await expect(views.getByRole("link", { name, exact: true })).toHaveAttribute("aria-disabled", "true");
+      await expect(views.getByRole("link", { name, exact: true })).toHaveAccessibleDescription("No Caltrain station near the middle of the map.");
+    }
+    await expect(views.getByRole("link", { name: "Bay", exact: true })).not.toHaveAttribute("aria-disabled");
+  });
+
+  test("a system switched on out of view: its card passes axe", async ({ page }) => {
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await open(page, "/map/gilroy/"); await nudge(page);
+      await page.locator("button[data-systems-button]").click();
+      await sw(page, "Ferries").click();
+      await expect(page.getByText("Off screen")).toBeVisible();
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+      expect(result.violations.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      await page.evaluate((k) => localStorage.removeItem(k), SYSTEMS_KEY);
+    }
+  });
+});
+
+// axe (WCAG 2.2 A and AA) at both sizes in both themes, with a card open, with the pane put away (wide only; the phone
+// has no pane to put away) and with a train picked; with Archivo loaded.
+const AXE_SIZES = [{ name: "desk", width: 1440, height: 900 }, { name: "phone", width: 390, height: 844 }] as const;
+for (const vp of AXE_SIZES) for (const theme of ["light", "dark"] as const) for (const state of ["card open", "pane away", "train picked"] as const) {
+  if (state === "pane away" && vp.name === "phone") continue;
+  test.describe(`axe ${vp.name} ${theme}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, colorScheme: theme });
+
+    test(`axe ${vp.name} ${theme}: ${state}`, async ({ page }) => {
+      await open(page, state === "train picked" ? "/map/?train=614" : "/map/", { network: NETWORK });
+      if (state === "card open") {
+        if (vp.name === "phone") await page.locator("button[data-systems-button]").click();
+        await heads(page).nth(1).click();
+        await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+      } else if (state === "pane away") {
+        await page.getByRole("button", { name: "Hide panel" }).click();
+        await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");
+      } else {
+        await expect(page.locator("[data-badge]")).toBeVisible();
+      }
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded")), "Archivo loaded").toBe(true);
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  });
+}

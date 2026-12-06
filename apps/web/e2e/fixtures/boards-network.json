@@ -1,0 +1,2645 @@
+{
+ "_illustrative": "Hand-made for the canvas parity pictures (WP23, map-parity.spec.ts): the canvas's moment, 5:57 PM on Tuesday, Dec 1, 2026. Caltrain's places are the timetable's; which trains 511 reported, and when, are the canvas's illustrative states. Every other system's trains are the network fixture's (Thanksgiving 2026, 11:43 AM) moved to this minute, the newest 20 s old, plus one BART Green line train to Daly City. The 522's run and two stations' connections are made up the same way. Test data only: never served.",
+ "network": {
+  "asOf": "2026-12-02T01:56:52Z",
+  "stale": false,
+  "source": "511",
+  "everySeconds": 60,
+  "systems": [
+   {
+    "system": "caltrain",
+    "feed": "511",
+    "positions": "reported",
+    "asOf": "2026-12-02T01:57:00Z",
+    "stale": false,
+    "vehicles": 10,
+    "everySeconds": 60
+   },
+   {
+    "system": "bart",
+    "feed": "bart",
+    "positions": "estimated",
+    "asOf": "2026-12-02T01:56:40Z",
+    "stale": false,
+    "vehicles": 43,
+    "everySeconds": 30
+   },
+   {
+    "system": "vta",
+    "feed": "511",
+    "positions": "reported",
+    "asOf": "2026-12-02T01:56:06Z",
+    "stale": false,
+    "vehicles": 19,
+    "everySeconds": 60
+   },
+   {
+    "system": "muni",
+    "feed": "511",
+    "positions": "reported",
+    "asOf": "2026-12-02T01:56:06Z",
+    "stale": false,
+    "vehicles": 52,
+    "unplaced": 1,
+    "everySeconds": 60
+   },
+   {
+    "system": "ferry",
+    "feed": "511",
+    "positions": "none",
+    "asOf": null,
+    "stale": false,
+    "vehicles": 0,
+    "everySeconds": 150,
+    "note": "No live data right now"
+   },
+   {
+    "system": "rail",
+    "feed": "511",
+    "positions": "reported",
+    "asOf": "2026-12-02T01:56:06Z",
+    "stale": false,
+    "vehicles": 1,
+    "everySeconds": 60
+   }
+  ],
+  "vehicles": [
+   {
+    "id": "152",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:48Z",
+    "source": "reported",
+    "alongM": 1037.6,
+    "prev": {
+     "station": "san-francisco",
+     "alongM": 0,
+     "at": "2026-12-02T01:55:00Z"
+    },
+    "next": {
+     "station": "22nd-street",
+     "alongM": 2594,
+     "at": "2026-12-02T02:00:00Z"
+    },
+    "label": "Local 152",
+    "destination": "Tamien",
+    "provenance": "live"
+   },
+   {
+    "id": "424",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:29Z",
+    "source": "reported",
+    "alongM": 8613.0,
+    "prev": {
+     "station": "22nd-street",
+     "alongM": 2594,
+     "at": "2026-12-02T01:53:00Z"
+    },
+    "next": {
+     "station": "south-san-francisco",
+     "alongM": 14632,
+     "at": "2026-12-02T02:01:00Z"
+    },
+    "label": "Limited 424",
+    "destination": "San Jose Diridon",
+    "provenance": "live"
+   },
+   {
+    "id": "150",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:52Z",
+    "source": "reported",
+    "alongM": 31905,
+    "standing": "hillsdale",
+    "prev": {
+     "station": "hayward-park",
+     "alongM": 30509,
+     "at": "2026-12-02T01:55:00Z"
+    },
+    "next": {
+     "station": "hillsdale",
+     "alongM": 31905,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "label": "Local 150",
+    "destination": "San Jose Diridon",
+    "provenance": "live"
+   },
+   {
+    "id": "522",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:20Z",
+    "source": "reported",
+    "alongM": 45826.7,
+    "prev": {
+     "station": "redwood-city",
+     "alongM": 40764,
+     "at": "2026-12-02T01:53:00Z"
+    },
+    "next": {
+     "station": "palo-alto",
+     "alongM": 48358,
+     "at": "2026-12-02T01:59:00Z"
+    },
+    "label": "Express 522",
+    "destination": "San Jose Diridon",
+    "provenance": "live"
+   },
+   {
+    "id": "148",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:55:00Z",
+    "source": "reported",
+    "alongM": 61088.2,
+    "prev": {
+     "station": "mountain-view",
+     "alongM": 57771,
+     "at": "2026-12-02T01:54:00Z"
+    },
+    "next": {
+     "station": "sunnyvale",
+     "alongM": 62194,
+     "at": "2026-12-02T01:58:00Z"
+    },
+    "label": "Local 148",
+    "destination": "Tamien",
+    "provenance": "live"
+   },
+   {
+    "id": "420",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:30Z",
+    "source": "estimated",
+    "alongM": 74785.0,
+    "prev": {
+     "station": "santa-clara",
+     "alongM": 71233,
+     "at": "2026-12-02T01:51:00Z"
+    },
+    "next": {
+     "station": "san-jose-diridon",
+     "alongM": 75377,
+     "at": "2026-12-02T01:58:00Z"
+    },
+    "label": "Limited 420",
+    "destination": "San Jose Diridon",
+    "provenance": "live"
+   },
+   {
+    "id": "149",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "reported",
+    "alongM": 17678,
+    "standing": "san-bruno",
+    "reverse": true,
+    "prev": {
+     "station": "millbrae",
+     "alongM": 21745,
+     "at": "2026-12-02T01:54:00Z"
+    },
+    "next": {
+     "station": "san-bruno",
+     "alongM": 17678,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "label": "Local 149",
+    "destination": "San Francisco",
+    "provenance": "live"
+   },
+   {
+    "id": "523",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:57:00Z",
+    "source": "reported",
+    "alongM": 30734.0,
+    "reverse": true,
+    "prev": {
+     "station": "hillsdale",
+     "alongM": 31905,
+     "at": "2026-12-02T01:56:00Z"
+    },
+    "next": {
+     "station": "san-mateo",
+     "alongM": 28392,
+     "at": "2026-12-02T01:59:00Z"
+    },
+    "label": "Express 523",
+    "destination": "San Francisco",
+    "provenance": "live"
+   },
+   {
+    "id": "425",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:16Z",
+    "source": "reported",
+    "alongM": 62194,
+    "standing": "sunnyvale",
+    "reverse": true,
+    "prev": {
+     "station": "lawrence",
+     "alongM": 65415,
+     "at": "2026-12-02T01:54:00Z"
+    },
+    "next": {
+     "station": "sunnyvale",
+     "alongM": 62194,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "label": "Limited 425",
+    "destination": "San Francisco",
+    "provenance": "live"
+   },
+   {
+    "id": "153",
+    "system": "caltrain",
+    "line": "caltrain",
+    "asOf": "2026-12-02T01:56:34Z",
+    "source": "reported",
+    "alongM": 75847.0,
+    "reverse": true,
+    "prev": {
+     "station": "tamien",
+     "alongM": 78197,
+     "at": "2026-12-02T01:52:00Z"
+    },
+    "next": {
+     "station": "san-jose-diridon",
+     "alongM": 75377,
+     "at": "2026-12-02T01:58:00Z"
+    },
+    "label": "Local 153",
+    "destination": "San Francisco",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973133",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 13347.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:daly-city-bart",
+     "alongM": 15701,
+     "at": "2026-12-02T01:53:30Z"
+    },
+    "next": {
+     "station": "bart:906109",
+     "alongM": 13137,
+     "at": "2026-12-02T01:56:57Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973134",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 27401.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:montgomery-bart",
+     "alongM": 27826,
+     "at": "2026-12-02T01:56:10Z"
+    },
+    "next": {
+     "station": "bart:powell",
+     "alongM": 27118,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973135",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 43360,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:macarthur-bart",
+    "prev": {
+     "station": "bart:903109",
+     "alongM": 45885,
+     "at": "2026-12-02T01:53:22Z"
+    },
+    "next": {
+     "station": "bart:macarthur-bart",
+     "alongM": 43360,
+     "at": "2026-12-02T01:56:11Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973136",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 65736.3,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:pleasant-hill-bart",
+     "alongM": 67287,
+     "at": "2026-12-02T01:55:06Z"
+    },
+    "next": {
+     "station": "bart:walnut-creek-bart",
+     "alongM": 64532,
+     "at": "2026-12-02T01:57:53Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973138",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 88597.5,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "next": {
+     "station": "bart:903809",
+     "alongM": 85248,
+     "at": "2026-12-02T01:59:16Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973210",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 64994.8,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:walnut-creek-bart",
+     "alongM": 64532,
+     "at": "2026-12-02T01:56:19Z"
+    },
+    "next": {
+     "station": "bart:pleasant-hill-bart",
+     "alongM": 67287,
+     "at": "2026-12-02T01:58:24Z"
+    },
+    "destination": "Pittsburg / Bay Point",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973211",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 48245,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:903109",
+     "alongM": 45885,
+     "at": "2026-12-02T01:54:57Z"
+    },
+    "next": {
+     "station": "bart:903209",
+     "alongM": 52942,
+     "at": "2026-12-02T02:00:05Z"
+    },
+    "destination": "Pittsburg / Bay Point",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973212",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 30923.1,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:embarcadero-bart",
+     "alongM": 28387,
+     "at": "2026-12-02T01:54:51Z"
+    },
+    "next": {
+     "station": "bart:901109",
+     "alongM": 37810,
+     "at": "2026-12-02T02:01:36Z"
+    },
+    "destination": "Pittsburg / Bay Point",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973213",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 15701,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:daly-city-bart",
+    "prev": {
+     "station": "bart:906109",
+     "alongM": 13137,
+     "at": "2026-12-02T01:53:45Z"
+    },
+    "next": {
+     "station": "bart:daly-city-bart",
+     "alongM": 15701,
+     "at": "2026-12-02T01:56:32Z"
+    },
+    "destination": "Pittsburg / Bay Point",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973337",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 68948,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:904109",
+     "alongM": 67525,
+     "at": "2026-12-02T01:55:13Z"
+    },
+    "next": {
+     "station": "bart:904209",
+     "alongM": 69455,
+     "at": "2026-12-02T01:57:11Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973338",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 50946.8,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:902409",
+     "alongM": 48089,
+     "at": "2026-12-02T01:54:23Z"
+    },
+    "next": {
+     "station": "bart:oakland-coliseum-bart",
+     "alongM": 52845,
+     "at": "2026-12-02T01:58:11Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973339",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 31157.6,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:union-city-bart",
+     "alongM": 28593,
+     "at": "2026-12-02T01:54:47Z"
+    },
+    "next": {
+     "station": "bart:902709",
+     "alongM": 34630,
+     "at": "2026-12-02T01:59:13Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973340",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 4824,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:great-mall-milpitas-bart",
+     "alongM": 4824,
+     "at": "2026-12-02T01:56:40Z"
+    },
+    "next": {
+     "station": "bart:warm-springs-south-fremont-bart",
+     "alongM": 15965,
+     "at": "2026-12-02T02:03:07Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973395",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 29692.4,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:902709",
+     "alongM": 34630,
+     "at": "2026-12-02T01:52:24Z"
+    },
+    "next": {
+     "station": "bart:union-city-bart",
+     "alongM": 28593,
+     "at": "2026-12-02T01:57:37Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973396",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 51769.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:oakland-coliseum-bart",
+     "alongM": 52845,
+     "at": "2026-12-02T01:55:48Z"
+    },
+    "next": {
+     "station": "bart:902409",
+     "alongM": 48089,
+     "at": "2026-12-02T01:59:38Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973398",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 65693,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:904109",
+     "alongM": 67525,
+     "at": "2026-12-02T01:54:39Z"
+    },
+    "next": {
+     "station": "bart:macarthur-bart",
+     "alongM": 64724,
+     "at": "2026-12-02T01:57:44Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973399",
+    "system": "bart",
+    "line": "bart:orange",
+    "alongM": 81360,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:richmond-bart-amtrak",
+    "next": {
+     "station": "bart:richmond-bart-amtrak",
+     "alongM": 81360,
+     "at": "2026-12-02T01:55:39Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973456",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 16178.8,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:901109",
+     "alongM": 22107,
+     "at": "2026-12-02T01:52:51Z"
+    },
+    "next": {
+     "station": "bart:embarcadero-bart",
+     "alongM": 12684,
+     "at": "2026-12-02T01:58:55Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973457",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 37582,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:902409",
+    "prev": {
+     "station": "bart:902509",
+     "alongM": 41691,
+     "at": "2026-12-02T01:52:43Z"
+    },
+    "next": {
+     "station": "bart:902409",
+     "alongM": 37582,
+     "at": "2026-12-02T01:56:24Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973458",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 60048.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:902909",
+     "alongM": 62236,
+     "at": "2026-12-02T01:54:54Z"
+    },
+    "next": {
+     "station": "bart:union-city-bart",
+     "alongM": 57076,
+     "at": "2026-12-02T01:59:04Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973459",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 83936.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:909509",
+     "alongM": 85669,
+     "at": "2026-12-02T01:55:12Z"
+    },
+    "next": {
+     "station": "bart:great-mall-milpitas-bart",
+     "alongM": 80846,
+     "at": "2026-12-02T01:59:17Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973501",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 60153.5,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:union-city-bart",
+     "alongM": 57076,
+     "at": "2026-12-02T01:54:27Z"
+    },
+    "next": {
+     "station": "bart:902909",
+     "alongM": 62236,
+     "at": "2026-12-02T01:58:10Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973502",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 37788.6,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:902409",
+     "alongM": 37582,
+     "at": "2026-12-02T01:56:31Z"
+    },
+    "next": {
+     "station": "bart:902509",
+     "alongM": 41691,
+     "at": "2026-12-02T01:59:30Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973503",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 18896.2,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:embarcadero-bart",
+     "alongM": 12684,
+     "at": "2026-12-02T01:52:13Z"
+    },
+    "next": {
+     "station": "bart:901109",
+     "alongM": 22107,
+     "at": "2026-12-02T01:58:58Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973504",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 2206,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:daly-city-bart",
+     "alongM": 0,
+     "at": "2026-12-02T01:53:40Z"
+    },
+    "next": {
+     "station": "bart:901809",
+     "alongM": 2880,
+     "at": "2026-12-02T01:57:35Z"
+    },
+    "destination": "Great Mall/Milpitas BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973593",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 2673,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:sfo",
+    "prev": {
+     "station": "bart:906309",
+     "alongM": 6218,
+     "at": "2026-12-02T01:51:40Z"
+    },
+    "next": {
+     "station": "bart:sfo",
+     "alongM": 2673,
+     "at": "2026-12-02T01:55:41Z"
+    },
+    "destination": "Sfo",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973594",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 18419,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:901809",
+     "alongM": 18570,
+     "at": "2026-12-02T01:56:29Z"
+    },
+    "next": {
+     "station": "bart:daly-city-bart",
+     "alongM": 15687,
+     "at": "2026-12-02T01:59:59Z"
+    },
+    "destination": "Sfo",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973595",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 36002.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:901109",
+     "alongM": 37795,
+     "at": "2026-12-02T01:55:26Z"
+    },
+    "next": {
+     "station": "bart:embarcadero-bart",
+     "alongM": 28373,
+     "at": "2026-12-02T02:01:55Z"
+    },
+    "destination": "Sfo",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973596",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 49427.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:904309",
+     "alongM": 49760,
+     "at": "2026-12-02T01:56:19Z"
+    },
+    "next": {
+     "station": "bart:904209",
+     "alongM": 48080,
+     "at": "2026-12-02T01:58:05Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973634",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 53415.6,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:904409",
+     "alongM": 53309,
+     "at": "2026-12-02T01:56:35Z"
+    },
+    "next": {
+     "station": "bart:el-cerrito-del-norte-bart",
+     "alongM": 56273,
+     "at": "2026-12-02T01:58:54Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973635",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 40383.9,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:12th-st-oakland-city-center-bart",
+     "alongM": 40337,
+     "at": "2026-12-02T01:56:35Z"
+    },
+    "next": {
+     "station": "bart:19th-st-oakland-bart",
+     "alongM": 40909,
+     "at": "2026-12-02T01:57:36Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973636",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 39210.7,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:901109",
+     "alongM": 37795,
+     "at": "2026-12-02T01:54:23Z"
+    },
+    "next": {
+     "station": "bart:12th-st-oakland-city-center-bart",
+     "alongM": 40337,
+     "at": "2026-12-02T01:58:29Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973637",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 19991.1,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:901809",
+     "alongM": 18570,
+     "at": "2026-12-02T01:54:58Z"
+    },
+    "next": {
+     "station": "bart:901709",
+     "alongM": 20423,
+     "at": "2026-12-02T01:57:11Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973638",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 4590.5,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:sfo",
+     "alongM": 2673,
+     "at": "2026-12-02T01:54:41Z"
+    },
+    "next": {
+     "station": "bart:906309",
+     "alongM": 6218,
+     "at": "2026-12-02T01:58:21Z"
+    },
+    "destination": "El Cerrito Del Norte BART",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973730",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 9923.3,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:civic-center-bart",
+     "alongM": 10592,
+     "at": "2026-12-02T01:56:02Z"
+    },
+    "next": {
+     "station": "bart:901509",
+     "alongM": 8797,
+     "at": "2026-12-02T01:57:44Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973731",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 26958.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:fruitvale",
+     "alongM": 29432,
+     "at": "2026-12-02T01:54:05Z"
+    },
+    "next": {
+     "station": "bart:902109",
+     "alongM": 25012,
+     "at": "2026-12-02T01:58:42Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973732",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 48656.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:905209",
+     "alongM": 60050,
+     "at": "2026-12-02T01:48:22Z"
+    },
+    "next": {
+     "station": "bart:905109",
+     "alongM": 46506,
+     "at": "2026-12-02T01:58:14Z"
+    },
+    "destination": "Balboa Park",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973786",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 47133.7,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:905109",
+     "alongM": 46506,
+     "at": "2026-12-02T01:56:14Z"
+    },
+    "next": {
+     "station": "bart:905209",
+     "alongM": 60050,
+     "at": "2026-12-02T02:05:35Z"
+    },
+    "destination": "West Dublin / Pleasanton",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973787",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 28852,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:902109",
+     "alongM": 25012,
+     "at": "2026-12-02T01:53:28Z"
+    },
+    "next": {
+     "station": "bart:fruitvale",
+     "alongM": 29432,
+     "at": "2026-12-02T01:57:09Z"
+    },
+    "destination": "West Dublin / Pleasanton",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:1973788",
+    "system": "bart",
+    "line": "bart:blue",
+    "alongM": 11413,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:powell",
+    "prev": {
+     "station": "bart:civic-center-bart",
+     "alongM": 10592,
+     "at": "2026-12-02T01:55:20Z"
+    },
+    "next": {
+     "station": "bart:powell",
+     "alongM": 11413,
+     "at": "2026-12-02T01:56:19Z"
+    },
+    "destination": "West Dublin / Pleasanton",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:402113710",
+    "system": "bart",
+    "line": "bart:red",
+    "alongM": 6218,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:el-cerrito-del-norte-bart",
+     "alongM": 56273,
+     "at": "2026-12-02T02:47:53Z"
+    },
+    "next": {
+     "station": "bart:906309",
+     "alongM": 6218,
+     "at": "2026-12-02T01:56:51Z"
+    },
+    "destination": "San Bruno",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:647",
+    "system": "bart",
+    "line": "bart:yellow",
+    "alongM": 100020,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "standing": "bart:908309",
+    "next": {
+     "station": "bart:908309",
+     "alongM": 100020,
+     "at": "2026-12-02T01:56:04Z"
+    },
+    "destination": "Pittsburg Center",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132629",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 6656.1,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:13995",
+     "alongM": 6505,
+     "at": "2026-12-02T01:54:46Z"
+    },
+    "next": {
+     "station": "muni:18155",
+     "alongM": 6861,
+     "at": "2026-12-02T01:56:40Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132630",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 2745.7,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:civic-center-bart",
+     "alongM": 2718,
+     "at": "2026-12-02T01:54:56Z"
+    },
+    "next": {
+     "station": "muni:16996",
+     "alongM": 3351,
+     "at": "2026-12-02T01:56:43Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132706",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 10854.5,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132709",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 665.8,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:montgomery-bart",
+     "alongM": 1216,
+     "at": "2026-12-02T01:54:07Z"
+    },
+    "next": {
+     "station": "muni:embarcadero-bart",
+     "alongM": 586,
+     "at": "2026-12-02T01:57:21Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132710",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 5903.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16214",
+     "alongM": 5725,
+     "at": "2026-12-02T01:56:30Z"
+    },
+    "next": {
+     "station": "muni:13984",
+     "alongM": 5015,
+     "at": "2026-12-02T01:59:41Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132711",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 7588.9,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:18157",
+     "alongM": 7218,
+     "at": "2026-12-02T01:57:18Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12132712",
+    "system": "muni",
+    "line": "muni:j",
+    "alongM": 11169,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:16274",
+     "alongM": 10841,
+     "at": "2026-12-02T02:03:11Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133463",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 11587.3,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15793",
+     "alongM": 11753,
+     "at": "2026-12-02T01:56:08Z"
+    },
+    "next": {
+     "station": "muni:15797",
+     "alongM": 12034,
+     "at": "2026-12-02T01:57:46Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133464",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 9911.8,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16898",
+     "alongM": 9728,
+     "at": "2026-12-02T01:55:06Z"
+    },
+    "next": {
+     "station": "muni:16503",
+     "alongM": 10161,
+     "at": "2026-12-02T01:57:27Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133465",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 3910.4,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16996",
+     "alongM": 3657,
+     "at": "2026-12-02T01:54:48Z"
+    },
+    "next": {
+     "station": "muni:16998",
+     "alongM": 4898,
+     "at": "2026-12-02T01:57:02Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133466",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 550,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:embarcadero-bart",
+     "alongM": 892,
+     "at": "2026-12-02T02:00:01Z"
+    },
+    "destination": "Balboa Park BART/Mezzanine Level",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133539",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 8944.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16739",
+     "alongM": 9247,
+     "at": "2026-12-02T01:54:30Z"
+    },
+    "next": {
+     "station": "muni:civic-center-bart",
+     "alongM": 3024,
+     "at": "2026-12-02T02:05:00Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133540",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 10817,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "standing": "muni:15806",
+    "prev": {
+     "station": "muni:15806",
+     "alongM": 10817,
+     "at": "2026-12-02T01:55:45Z"
+    },
+    "next": {
+     "station": "muni:17113",
+     "alongM": 10553,
+     "at": "2026-12-02T01:57:23Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133541",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 13021,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:15784",
+     "alongM": 12705,
+     "at": "2026-12-02T01:58:23Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12133542",
+    "system": "muni",
+    "line": "muni:k",
+    "alongM": 13148,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:15784",
+     "alongM": 12705,
+     "at": "2026-12-02T02:11:36Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134732",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 12228.1,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16632",
+     "alongM": 12372,
+     "at": "2026-12-02T01:55:27Z"
+    },
+    "next": {
+     "station": "muni:16634",
+     "alongM": 12561,
+     "at": "2026-12-02T01:57:05Z"
+    },
+    "destination": "47th Ave & Cutler Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134809",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 10455.4,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16616",
+     "alongM": 10380,
+     "at": "2026-12-02T01:55:27Z"
+    },
+    "next": {
+     "station": "muni:18136",
+     "alongM": 9703,
+     "at": "2026-12-02T01:59:28Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134810",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 13572,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:13602",
+     "alongM": 13355,
+     "at": "2026-12-02T01:59:10Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134811",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 1770.6,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:18136",
+     "alongM": 9703,
+     "at": "2026-12-02T01:55:05Z"
+    },
+    "next": {
+     "station": "muni:16739",
+     "alongM": 9265,
+     "at": "2026-12-02T01:57:34Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134812",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 4998.5,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:16616",
+     "alongM": 10380,
+     "at": "2026-12-02T01:57:40Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134813",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 910.4,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:montgomery-bart",
+     "alongM": 1539,
+     "at": "2026-12-02T01:53:09Z"
+    },
+    "next": {
+     "station": "muni:embarcadero-bart",
+     "alongM": 910,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12134814",
+    "system": "muni",
+    "line": "muni:l",
+    "alongM": 12951.3,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:13602",
+     "alongM": 13355,
+     "at": "2026-12-02T01:58:06Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135603",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 11105,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "standing": "muni:16739",
+    "prev": {
+     "station": "muni:16739",
+     "alongM": 11105,
+     "at": "2026-12-02T01:55:54Z"
+    },
+    "next": {
+     "station": "muni:16898",
+     "alongM": 11585,
+     "at": "2026-12-02T01:58:29Z"
+    },
+    "destination": "San Jose Ave & Niagra Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135610",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 14946.2,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15825",
+     "alongM": 15272,
+     "at": "2026-12-02T01:57:44Z"
+    },
+    "next": {
+     "station": "muni:13715",
+     "alongM": 15592,
+     "at": "2026-12-02T01:57:15Z"
+    },
+    "destination": "San Jose Ave & Niagra Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135613",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 5515,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "standing": "muni:16996",
+    "prev": {
+     "station": "muni:16996",
+     "alongM": 5515,
+     "at": "2026-12-02T01:55:32Z"
+    },
+    "next": {
+     "station": "muni:16998",
+     "alongM": 6756,
+     "at": "2026-12-02T01:58:02Z"
+    },
+    "destination": "San Jose Ave & Niagra Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135694",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 13802.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:13358",
+     "alongM": 13593,
+     "at": "2026-12-02T01:55:05Z"
+    },
+    "next": {
+     "station": "muni:16219",
+     "alongM": 12489,
+     "at": "2026-12-02T02:01:04Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135697",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 4564.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:civic-center-bart",
+     "alongM": 4881,
+     "at": "2026-12-02T01:55:00Z"
+    },
+    "next": {
+     "station": "muni:powell",
+     "alongM": 4086,
+     "at": "2026-12-02T01:56:34Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135698",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 11436.8,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:16898",
+     "alongM": 11585,
+     "at": "2026-12-02T01:54:56Z"
+    },
+    "next": {
+     "station": "muni:16739",
+     "alongM": 11105,
+     "at": "2026-12-02T01:57:35Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135699",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 14167.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:13358",
+     "alongM": 13593,
+     "at": "2026-12-02T01:57:37Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135700",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 16965.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:16265",
+     "alongM": 16511,
+     "at": "2026-12-02T01:58:11Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12135701",
+    "system": "muni",
+    "line": "muni:m",
+    "alongM": 16965.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:16265",
+     "alongM": 16511,
+     "at": "2026-12-02T02:07:51Z"
+    },
+    "destination": "Embarcadero BART",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136250",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 15139.6,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15207",
+     "alongM": 15249,
+     "at": "2026-12-02T01:55:11Z"
+    },
+    "next": {
+     "station": "muni:15209",
+     "alongM": 15532,
+     "at": "2026-12-02T01:57:24Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136251",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 14823.2,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15205",
+     "alongM": 14967,
+     "at": "2026-12-02T01:55:44Z"
+    },
+    "next": {
+     "station": "muni:15207",
+     "alongM": 15249,
+     "at": "2026-12-02T01:57:00Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136252",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 13136.1,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15193",
+     "alongM": 13221,
+     "at": "2026-12-02T01:56:07Z"
+    },
+    "next": {
+     "station": "muni:15195",
+     "alongM": 13453,
+     "at": "2026-12-02T01:57:28Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136253",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 9892.6,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17252",
+     "alongM": 9982,
+     "at": "2026-12-02T01:55:08Z"
+    },
+    "next": {
+     "station": "muni:13909",
+     "alongM": 11469,
+     "at": "2026-12-02T01:58:24Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136254",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 5227.8,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:embarcadero-bart",
+     "alongM": 5705,
+     "at": "2026-12-02T01:56:31Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136255",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 2953.3,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:15239",
+     "alongM": 2950,
+     "at": "2026-12-02T01:56:39Z"
+    },
+    "destination": "Judah/La Playa/Ocean Beach",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136333",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 3083.6,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136334",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 5045.1,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:14509",
+     "alongM": 4811,
+     "at": "2026-12-02T01:56:28Z"
+    },
+    "next": {
+     "station": "muni:14506",
+     "alongM": 4075,
+     "at": "2026-12-02T01:58:33Z"
+    },
+    "destination": "King St & 4th St",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136335",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 10898.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:14447",
+     "alongM": 9617,
+     "at": "2026-12-02T01:58:31Z"
+    },
+    "destination": "King St & 4th St",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136336",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 13279,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15193",
+     "alongM": 13221,
+     "at": "2026-12-02T01:56:47Z"
+    },
+    "next": {
+     "station": "muni:13912",
+     "alongM": 12073,
+     "at": "2026-12-02T02:02:26Z"
+    },
+    "destination": "King St & 4th St",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12136337",
+    "system": "muni",
+    "line": "muni:n",
+    "alongM": 16164.6,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:15211",
+     "alongM": 16098,
+     "at": "2026-12-02T01:55:59Z"
+    },
+    "next": {
+     "station": "muni:15224",
+     "alongM": 15773,
+     "at": "2026-12-02T01:57:01Z"
+    },
+    "destination": "King St & 4th St",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12138957",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 9620,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17878",
+     "alongM": 9087,
+     "at": "2026-12-02T01:54:36Z"
+    },
+    "next": {
+     "station": "muni:17877",
+     "alongM": 9811,
+     "at": "2026-12-02T01:56:36Z"
+    },
+    "destination": "Chinatown - Rose Pak Station",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12138958",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 6438.3,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17356",
+     "alongM": 6564,
+     "at": "2026-12-02T01:56:20Z"
+    },
+    "next": {
+     "station": "muni:17357",
+     "alongM": 7022,
+     "at": "2026-12-02T01:58:31Z"
+    },
+    "destination": "Chinatown - Rose Pak Station",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12138959",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 3939.6,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17352",
+     "alongM": 4141,
+     "at": "2026-12-02T01:56:38Z"
+    },
+    "next": {
+     "station": "muni:17353",
+     "alongM": 4848,
+     "at": "2026-12-02T01:59:19Z"
+    },
+    "destination": "Chinatown - Rose Pak Station",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12138960",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 818.9,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17399",
+     "alongM": 458,
+     "at": "2026-12-02T01:53:42Z"
+    },
+    "next": {
+     "station": "muni:17394",
+     "alongM": 1348,
+     "at": "2026-12-02T01:57:13Z"
+    },
+    "destination": "Chinatown - Rose Pak Station",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12138961",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 0,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:17396",
+     "alongM": 11,
+     "at": "2026-12-02T02:04:01Z"
+    },
+    "destination": "Chinatown - Rose Pak Station",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12139048",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 818.9,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "next": {
+     "station": "muni:17396",
+     "alongM": 11,
+     "at": "2026-12-02T01:59:01Z"
+    },
+    "destination": "Bayshore Blvd & Sunnydale Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12139049",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 2846.3,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17345",
+     "alongM": 2591,
+     "at": "2026-12-02T01:56:24Z"
+    },
+    "next": {
+     "station": "muni:17343",
+     "alongM": 2145,
+     "at": "2026-12-02T01:58:01Z"
+    },
+    "destination": "Bayshore Blvd & Sunnydale Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12139050",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 5094.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17354",
+     "alongM": 5563,
+     "at": "2026-12-02T01:53:25Z"
+    },
+    "next": {
+     "station": "muni:17353",
+     "alongM": 4848,
+     "at": "2026-12-02T01:57:33Z"
+    },
+    "destination": "Bayshore Blvd & Sunnydale Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12139051",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 8187.3,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "prev": {
+     "station": "muni:17166",
+     "alongM": 8131,
+     "at": "2026-12-02T01:56:08Z"
+    },
+    "next": {
+     "station": "muni:17358",
+     "alongM": 7522,
+     "at": "2026-12-02T01:58:42Z"
+    },
+    "destination": "Bayshore Blvd & Sunnydale Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "muni:SF:12139052",
+    "system": "muni",
+    "line": "muni:t",
+    "alongM": 10674,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "standing": "muni:17876",
+    "next": {
+     "station": "muni:17876",
+     "alongM": 10674,
+     "at": "2026-12-02T01:58:01Z"
+    },
+    "destination": "Bayshore Blvd & Sunnydale Ave",
+    "provenance": "live"
+   },
+   {
+    "id": "rail:AM:545",
+    "system": "rail",
+    "line": "rail:cc",
+    "alongM": 117325.1,
+    "asOf": "2026-12-02T01:55:57Z",
+    "source": "reported",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043092",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 20675.6,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-gish",
+     "alongM": 20482,
+     "at": "2026-12-02T01:54:04Z"
+    },
+    "next": {
+     "station": "vta:ps-metr",
+     "alongM": 21493,
+     "at": "2026-12-02T01:56:12Z"
+    },
+    "destination": "Baypointe Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043093",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 13745.8,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "next": {
+     "station": "vta:ps-virg",
+     "alongM": 14757,
+     "at": "2026-12-02T01:56:04Z"
+    },
+    "destination": "Baypointe Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043095",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 0,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "standing": "vta:ps-trsa",
+    "next": {
+     "station": "vta:ps-trsa",
+     "alongM": 0,
+     "at": "2026-12-02T02:17:01Z"
+    },
+    "destination": "Baypointe Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043140",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 151.4,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-cttl",
+     "alongM": 1520,
+     "at": "2026-12-02T01:50:16Z"
+    },
+    "next": {
+     "station": "vta:ps-trsa",
+     "alongM": 0,
+     "at": "2026-12-02T01:55:54Z"
+    },
+    "destination": "Santa Teresa Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043142",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 17550.7,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-japn",
+     "alongM": 18290,
+     "at": "2026-12-02T01:52:53Z"
+    },
+    "next": {
+     "station": "vta:64749",
+     "alongM": 17363,
+     "at": "2026-12-02T01:56:43Z"
+    },
+    "destination": "Santa Teresa Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043143",
+    "system": "vta",
+    "line": "vta:blue-line",
+    "alongM": 26500.5,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "next": {
+     "station": "vta:ps-tasm",
+     "alongM": 26440,
+     "at": "2026-12-02T01:55:46Z"
+    },
+    "destination": "Santa Teresa Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043820",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 22545.2,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043821",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 17323.2,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-orch",
+     "alongM": 17139,
+     "at": "2026-12-02T01:54:41Z"
+    },
+    "next": {
+     "station": "vta:ps-roak",
+     "alongM": 18053,
+     "at": "2026-12-02T01:56:25Z"
+    },
+    "destination": "Old Ironsides Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043822",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 9412,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "standing": "vta:64748",
+    "prev": {
+     "station": "vta:64747",
+     "alongM": 9005,
+     "at": "2026-12-02T01:54:35Z"
+    },
+    "next": {
+     "station": "vta:64748",
+     "alongM": 9412,
+     "at": "2026-12-02T01:54:59Z"
+    },
+    "destination": "Old Ironsides Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043823",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 733.8,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-cmbl",
+     "alongM": 820,
+     "at": "2026-12-02T01:55:01Z"
+    },
+    "next": {
+     "station": "vta:ps-haml",
+     "alongM": 1915,
+     "at": "2026-12-02T01:56:55Z"
+    },
+    "destination": "Old Ironsides Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043871",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 6436.1,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:san-jose-diridon-station",
+     "alongM": 6898,
+     "at": "2026-12-02T01:56:01Z"
+    },
+    "next": {
+     "station": "vta:ps-race",
+     "alongM": 5388,
+     "at": "2026-12-02T01:56:16Z"
+    },
+    "destination": "Winchester Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4043872",
+    "system": "vta",
+    "line": "vta:green-line",
+    "alongM": 11685.2,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-gish",
+     "alongM": 12851,
+     "at": "2026-12-02T01:53:08Z"
+    },
+    "next": {
+     "station": "vta:ps-civc",
+     "alongM": 11496,
+     "at": "2026-12-02T01:55:48Z"
+    },
+    "destination": "Winchester Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044535",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 15913,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "standing": "vta:ps-bayp",
+    "next": {
+     "station": "vta:ps-cisc",
+     "alongM": 17164,
+     "at": "2026-12-02T01:56:58Z"
+    },
+    "destination": "Alum Rock Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044536",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 10191.8,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-vien",
+     "alongM": 10435,
+     "at": "2026-12-02T01:55:47Z"
+    },
+    "next": {
+     "station": "vta:ps-ream",
+     "alongM": 11393,
+     "at": "2026-12-02T01:57:58Z"
+    },
+    "destination": "Alum Rock Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044537",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 0,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "standing": "vta:mountain-view-station",
+    "next": {
+     "station": "vta:mountain-view-station",
+     "alongM": 0,
+     "at": "2026-12-02T01:57:01Z"
+    },
+    "destination": "Alum Rock Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044583",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 4631.8,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-nasa",
+     "alongM": 4006,
+     "at": "2026-12-02T01:55:39Z"
+    },
+    "next": {
+     "station": "vta:ps-midd",
+     "alongM": 2793,
+     "at": "2026-12-02T01:58:06Z"
+    },
+    "destination": "Mountain View Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044584",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 13754.4,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-lick",
+     "alongM": 13669,
+     "at": "2026-12-02T01:55:55Z"
+    },
+    "next": {
+     "station": "vta:ps-gram",
+     "alongM": 12575,
+     "at": "2026-12-02T01:56:49Z"
+    },
+    "destination": "Mountain View Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044585",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 25115,
+    "reverse": true,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "prev": {
+     "station": "vta:ps-penc",
+     "alongM": 25365,
+     "at": "2026-12-02T01:55:35Z"
+    },
+    "next": {
+     "station": "vta:ps-brrs",
+     "alongM": 24416,
+     "at": "2026-12-02T01:57:09Z"
+    },
+    "destination": "Mountain View Station",
+    "provenance": "live"
+   },
+   {
+    "id": "vta:SC:4044586",
+    "system": "vta",
+    "line": "vta:orange-line",
+    "alongM": 28584,
+    "asOf": "2026-12-02T01:55:51Z",
+    "source": "reported",
+    "standing": "vta:ps-alum",
+    "next": {
+     "station": "vta:ps-alum",
+     "alongM": 28584,
+     "at": "2026-12-02T02:09:01Z"
+    },
+    "destination": "Mountain View Station",
+    "provenance": "live"
+   },
+   {
+    "id": "bart:canvas-green",
+    "system": "bart",
+    "line": "bart:green",
+    "alongM": 54600,
+    "reverse": true,
+    "asOf": "2026-12-02T01:56:40Z",
+    "source": "estimated",
+    "prev": {
+     "station": "bart:union-city-bart",
+     "alongM": 57076,
+     "at": "2026-12-02T01:54:30Z"
+    },
+    "next": {
+     "station": "bart:902709",
+     "alongM": 51041,
+     "at": "2026-12-02T01:59:50Z"
+    },
+    "destination": "Daly City",
+    "provenance": "live"
+   }
+  ]
+ },
+ "trip/522": {
+  "asOf": "2026-12-02T01:56:20Z",
+  "stale": false,
+  "source": "511",
+  "train": 522,
+  "service": "express",
+  "direction": "sb",
+  "serviceDate": "2026-12-01",
+  "runsToday": true,
+  "status": "running",
+  "position": null,
+  "alerts": [],
+  "stops": [
+   {
+    "stationId": "palo-alto",
+    "departs": "17:59",
+    "scheduledAt": "2026-12-02T01:59:00Z",
+    "expectedAt": "2026-12-02T01:59:00Z",
+    "delayMinutes": 0,
+    "status": "upcoming",
+    "provenance": "live"
+   }
+  ]
+ },
+ "connections/millbrae": {
+  "asOf": "2026-12-02T01:56:30Z",
+  "stale": false,
+  "source": "511",
+  "station": "millbrae",
+  "systems": [
+   {
+    "system": "bart",
+    "station": "bart:millbrae-bart",
+    "name": "Millbrae BART",
+    "feed": "bart",
+    "stale": false,
+    "asOf": "2026-12-02T01:56:30Z",
+    "departures": [
+     {
+      "line": "bart:yellow",
+      "lineName": "Yellow",
+      "color": "#ffff33",
+      "destination": "Antioch",
+      "at": "2026-12-02T02:02:00Z",
+      "source": "estimated",
+      "provenance": "live"
+     },
+     {
+      "line": "bart:red",
+      "lineName": "Red",
+      "color": "#ff0000",
+      "destination": "Richmond",
+      "at": "2026-12-02T02:09:00Z",
+      "source": "estimated",
+      "provenance": "live"
+     },
+     {
+      "line": "bart:yellow",
+      "lineName": "Yellow",
+      "color": "#ffff33",
+      "destination": "Antioch",
+      "at": "2026-12-02T02:17:00Z",
+      "source": "estimated",
+      "provenance": "live"
+     },
+     {
+      "line": "bart:red",
+      "lineName": "Red",
+      "color": "#ff0000",
+      "destination": "Richmond",
+      "at": "2026-12-02T02:24:00Z",
+      "source": "estimated",
+      "provenance": "live"
+     }
+    ]
+   }
+  ]
+ },
+ "connections/san-jose-diridon": {
+  "asOf": "2026-12-02T01:56:48Z",
+  "stale": false,
+  "source": "511",
+  "station": "san-jose-diridon",
+  "systems": [
+   {
+    "system": "vta",
+    "station": "vta:san-jose-diridon-station",
+    "name": "San Jose Diridon Station",
+    "feed": "511",
+    "stale": false,
+    "asOf": "2026-12-02T01:56:48Z",
+    "departures": [
+     {
+      "line": "vta:green-line",
+      "lineName": "Green Line",
+      "color": "#379400",
+      "destination": "Old Ironsides",
+      "at": "2026-12-02T02:03:00Z",
+      "source": "live",
+      "provenance": "live"
+     },
+     {
+      "line": "vta:green-line",
+      "lineName": "Green Line",
+      "color": "#379400",
+      "destination": "Winchester",
+      "at": "2026-12-02T02:08:00Z",
+      "source": "live",
+      "provenance": "live"
+     },
+     {
+      "line": "vta:green-line",
+      "lineName": "Green Line",
+      "color": "#379400",
+      "destination": "Old Ironsides",
+      "at": "2026-12-02T02:18:00Z",
+      "source": "live",
+      "provenance": "live"
+     },
+     {
+      "line": "vta:green-line",
+      "lineName": "Green Line",
+      "color": "#379400",
+      "destination": "Winchester",
+      "at": "2026-12-02T02:23:00Z",
+      "source": "live",
+      "provenance": "live"
+     }
+    ]
+   },
+   {
+    "system": "rail",
+    "station": "rail:san-jose-diridon-station",
+    "name": "San Jose Diridon Station",
+    "feed": "511",
+    "stale": false,
+    "asOf": null,
+    "departures": [
+     {
+      "line": "rail:ace",
+      "lineName": "Altamont Commuter Express",
+      "color": "#77297d",
+      "destination": "Stockton",
+      "at": "2026-12-02T02:38:00Z",
+      "source": "timetable",
+      "provenance": "live"
+     },
+     {
+      "line": "rail:cc",
+      "lineName": "Capitol Corridor",
+      "color": "#15171c",
+      "destination": "Sacramento",
+      "at": "2026-12-02T02:50:00Z",
+      "source": "timetable",
+      "provenance": "live"
+     }
+    ]
+   }
+  ]
+ }
+}

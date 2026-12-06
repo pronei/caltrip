@@ -2,6 +2,7 @@
 // /map/<station>/platforms the Station view; the other two load after hydration (src/baymap/modes.ts). A rider who
 // reaches one before it has arrived sees the kit's Skeleton, then the content, and nothing moves while a page
 // hydrates. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { EVENING, LIVE, routeLive } from "./live";
 
@@ -126,5 +127,32 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       expect(shifts.reduce((n, x) => n + x.v, 0), `${path} at ${size.width}: ${JSON.stringify(shifts)}`).toBe(0);
       await ctx.close();
     }
+  });
+}
+
+/**
+ * Every module a built page loads before any lazy import(): its islands' entries and what they import statically, as
+ * scripts/script-size.mjs counts the first script.
+ */
+function firstScript(route: string): string[] {
+  const dist = new URL("../dist/", import.meta.url);
+  const html = readFileSync(new URL(`.${route}index.html`, dist), "utf8");
+  const seen = new Set<string>();
+  const stack = [...html.matchAll(/component-url="([^"]+)"/g)].map((m) => m[1]);
+  while (stack.length) {
+    const u = stack.pop()!;
+    if (seen.has(u)) continue;
+    seen.add(u);
+    const text = readFileSync(new URL(`.${u}`, dist), "utf8");
+    for (const m of text.matchAll(/(?:import|export)\s*(?:[\w*{}\s,$]+from\s*)?["'](\.\/[^"']+\.js)["']/g)) stack.push(new URL(m[1], `http://x${u}`).pathname);
+  }
+  return [...seen];
+}
+
+// The size the split won (Task 7b): each page's first script holds its own mode's chunk and neither of the others'.
+for (const [route, own] of [["/map/", "bay"], ["/map/palo-alto/", "area"], ["/map/palo-alto/platforms/", "station"]] as const) {
+  test(`${route}'s first script holds the ${own} mode and no other`, () => {
+    const modes = new Set(firstScript(route).flatMap((u) => MODE_CHUNK.exec(u)?.[1] ?? []));
+    expect([...modes]).toEqual([own]);
   });
 }
