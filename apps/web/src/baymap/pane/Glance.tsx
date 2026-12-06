@@ -10,24 +10,27 @@ import { chipService, SERVICE_NAME, type MapDeparture, type MapStation } from ".
 import type { Picked } from "../selection";
 import { howKnown, otherTrainSaid, whereIs } from "../words";
 import { capital, KindTile, type NextStop } from "./Picked";
+import { CALTRAIN_OFF } from "./TrainsNow";
 import p from "./pane.module.css";
 
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
 const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 const dot = <> <span aria-hidden="true">·</span> </>;
 
-export function Glance({ picked, corridor, now, trains, clock, station, next, stationName, departure, feedOf }: {
+export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf }: {
   picked: Picked;
   corridor: Corridor;
   now: number;
   /** How many Caltrain trains the pane lists. */
   trains: number;
+  /** Caltrain's switch: off, the glance says so in the pane's words instead of a count. */
+  caltrainOn?: boolean;
   clock: number | null;
   /** The snapped station: the glance is its name and its next Caltrain. */
   station?: MapStation;
   next?: NextStop | null;
   stationName?: (id: string) => string | undefined;
-  /** The snapped station's next Caltrain departure, when the timetable has one. */
+  /** The snapped station's next Caltrain departure; `null` when the board has none; left out while the board hasn't loaded. */
   departure?: MapDeparture | null;
   /** Which feed a system's trains come from ("511", "bart"), for another system's picked train. */
   feedOf?: (system: SystemId) => string;
@@ -97,7 +100,7 @@ export function Glance({ picked, corridor, now, trains, clock, station, next, st
               Next Caltrain <TrainChip number={departure.train} service={chipService(departure.service)} size="sm" />{" "}
               <span className={p.mono}>{formatClock(departure.departs)}</span> to {departure.destination}
             </>
-          ) : clock === null ? loading : "No more Caltrain departures in the next hour"}
+          ) : departure === undefined ? loading : "No more Caltrain departures in the next hour"}
         </span>
       </>
     );
@@ -106,7 +109,7 @@ export function Glance({ picked, corridor, now, trains, clock, station, next, st
     <>
       <span className={p.g1}>{title}</span>{" "}
       <span className={p.g2}>
-        {clock === null ? loading : (
+        {!caltrainOn ? CALTRAIN_OFF : clock === null ? loading : (
           <>
             {trains} Caltrain {trains === 1 ? "train" : "trains"}{dot}{DAY.format(clock)} <span className={p.mono}>{CLOCK.format(clock)}</span>
           </>

@@ -1,11 +1,14 @@
 // The train the rider picked, at the top of the pane: what and where it is, how its place is known, its next stop
 // (the kit's TimeDisplay and DelayTag, with where the time came from), then the ways on and out.
+import type { TripView } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { Button, DelayTag, Icon, KIND_ICON, Provenance, TimeDisplay, TrainChip, TrainMark, type ProvenanceSource } from "@caltrip/ui";
 import type { CSSProperties, ReactNode } from "react";
 import type { Corridor } from "../../map/corridor";
 import { cx } from "../../map/format";
-import { chipService, SERVICE_NAME } from "../../map/model";
+import { chipService, SERVICE_NAME, type MapVehicle } from "../../map/model";
+import { delays } from "../../map/timetable";
+import type { Timetable } from "../timetable";
 import { markState } from "../chips";
 import type { Picked } from "../selection";
 import { howKnown, otherTrainSaid, whereIs } from "../words";
@@ -24,6 +27,40 @@ export type NextStop = {
   /** For a live time: when the train's report came (the line says how long ago). */
   asOf?: string;
 };
+
+const HHMM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/**
+ * A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay).
+ * In the labelled scenario there is no 511: a time without a fixture delay is the published timetable's, and says so.
+ */
+export function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, corridor: Corridor, scenario = false): NextStop | null {
+  const train = t?.schedule.train(v.train);
+  if (!train) return null;
+  const i = train.stops.findIndex((x) => x.stationId === v.between[0]);
+  const nextId = v.between[0] !== v.between[1] ? v.between[1] : train.stops[i + 1]?.stationId;
+  const stop = nextId ? train.stops.find((x) => x.stationId === nextId) : undefined;
+  if (!stop || !nextId) return null;
+  const name = corridor.station(nextId)?.name ?? nextId;
+  const live = trip?.stops.find((x) => x.stationId === nextId);
+  if (live?.expectedAt) {
+    const at = HHMM.format(new Date(live.expectedAt));
+    return trip?.source === "replay"
+      ? { station: name, at, delayMinutes: live.delayMinutes, source: "illustrative", detail: "Expected time from a replayed 511 recording, on its clock." }
+      : { station: name, at, delayMinutes: live.delayMinutes, source: "live", detail: "Expected time from the train’s own report.", asOf: trip?.asOf ?? undefined };
+  }
+  const scheduled = stop.arrives ?? stop.departs;
+  const late = t ? delays(t.realtime).get(v.train) : undefined;
+  if (late) {
+    const [h, m] = scheduled.split(":").map(Number);
+    const total = h * 60 + m + late;
+    return { station: name, at: `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`, delayMinutes: late, source: "illustrative", detail: "The timetable's time with the fixture's illustrative delay." };
+  }
+  const detail = scenario ? "The published timetable's time for this stop."
+    : v.provenance === "schedule" ? "No report from this train yet."
+    : "511 has no expected time for this train yet.";
+  return { station: name, at: scheduled, source: "schedule", detail };
+}
 
 export type PickedCardProps = {
   picked: Picked;

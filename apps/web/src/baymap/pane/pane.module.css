@@ -70,4 +70,6 @@ a.st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .g1 { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 24px; font-size: 16px; line-height: 22px; font-weight: 800; }
 .push { margin-left: auto; }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
-.g2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; }
+/* A block, not flex, so a line too long for the strip ends in an ellipsis; its words are spaced by their own spaces. */
+.g2 { display: block; margin-top: 4px; font-size: 13px; line-height: 20px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g2 > * { vertical-align: middle; }

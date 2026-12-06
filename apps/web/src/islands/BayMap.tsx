@@ -16,7 +16,7 @@ import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
 import { Glance } from "../baymap/pane/Glance";
-import type { NextStop } from "../baymap/pane/Picked";
+import { nextStopOf } from "../baymap/pane/Picked";
 import { areaHeader, AreaSheet, BaySheet, bayHeader } from "../baymap/sheets";
 import { StationView } from "../baymap/station";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
@@ -29,7 +29,7 @@ import { cx } from "../map/format";
 import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
-import { boardAt, delays, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
+import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
@@ -100,34 +100,6 @@ function nearest(stations: MapStation[], at: LngLat): string {
   let best = stations[0];
   for (const st of stations) if (distance(st.at, at) < distance(best.at, at)) best = st;
   return best.id;
-}
-
-const HHMM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-
-/** A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay). */
-function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, corridor: ReturnType<typeof createCorridor>): NextStop | null {
-  const train = t?.schedule.train(v.train);
-  if (!train) return null;
-  const i = train.stops.findIndex((x) => x.stationId === v.between[0]);
-  const nextId = v.between[0] !== v.between[1] ? v.between[1] : train.stops[i + 1]?.stationId;
-  const stop = nextId ? train.stops.find((x) => x.stationId === nextId) : undefined;
-  if (!stop || !nextId) return null;
-  const name = corridor.station(nextId)?.name ?? nextId;
-  const live = trip?.stops.find((x) => x.stationId === nextId);
-  if (live?.expectedAt) {
-    const at = HHMM.format(new Date(live.expectedAt));
-    return trip?.source === "replay"
-      ? { station: name, at, delayMinutes: live.delayMinutes, source: "illustrative", detail: "Expected time from a replayed 511 recording, on its clock." }
-      : { station: name, at, delayMinutes: live.delayMinutes, source: "live", detail: "Expected time from the train’s own report.", asOf: trip?.asOf ?? undefined };
-  }
-  const scheduled = stop.arrives ?? stop.departs;
-  const late = t ? delays(t.realtime).get(v.train) : undefined;
-  if (late) {
-    const [h, m] = scheduled.split(":").map(Number);
-    const total = h * 60 + m + late;
-    return { station: name, at: `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`, delayMinutes: late, source: "illustrative", detail: "The timetable's time with the fixture's illustrative delay." };
-  }
-  return { station: name, at: scheduled, source: "schedule", detail: v.provenance === "schedule" ? "No report from this train yet." : "511 has no expected time for this train yet." };
 }
 
 export default function BayMap(p: BayMapProps) {
@@ -500,7 +472,7 @@ export default function BayMap(p: BayMapProps) {
   const picked: Picked = waiting ? { kind: "none" } : resolvePick(pick, positions, netView?.vehicles);
   const pickedTrain = picked.kind === "train" ? picked.train.train : null;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
-  const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor) : null;
+  const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const soloId = solo(systems);
   const soloLines = soloId && soloId !== "caltrain" ? p.systemLines[soloId] : undefined;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
@@ -540,11 +512,12 @@ export default function BayMap(p: BayMapProps) {
       corridor={corridor}
       now={now}
       trains={positions.length}
+      caltrainOn={systems.caltrain}
       clock={clock}
       station={snappedStation}
       next={next}
       stationName={stationName}
-      departure={board?.find((d) => d.status !== "departed") ?? null}
+      departure={board === null ? undefined : (board.find((d) => d.status !== "departed") ?? null)}
       feedOf={feedOf}
     />
   );

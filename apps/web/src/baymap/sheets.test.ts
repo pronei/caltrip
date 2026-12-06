@@ -8,7 +8,8 @@ import type { MapDeparture, MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
 import { AreaSheet, BaySheet } from "./sheets";
 import { Glance } from "./pane/Glance";
-import { PickedCard, type NextStop } from "./pane/Picked";
+import { nextStopOf, PickedCard, type NextStop } from "./pane/Picked";
+import type { Timetable } from "./timetable";
 import type { Picked } from "./selection";
 import { interchanges } from "./server";
 import { defaults, type SystemsOn } from "./systems";
@@ -56,7 +57,7 @@ describe("the Bay pane, to the design", () => {
   it("there is one key, about freshness, and no station key", () => {
     const html = bay({});
     expect(html).not.toContain("Station key");
-    expect(html.match(/Getting old/g)).toHaveLength(1);
+    expect(html.match(/Report getting old/g)).toHaveLength(1);
     expect(html).not.toContain("The train you picked</"); // no picked item in the key
   });
   it("the glance says a gone train is gone", () => {
@@ -123,9 +124,9 @@ describe("the Bay sheet", () => {
   it("the train key says how fresh each place is, in time, and nothing about services", () => {
     const key = [...bayDoc().querySelectorAll("section[aria-label='Train key, every system'] li")].map((l) => l.textContent);
     expect(key).toEqual([
-      "Reportedin the last 90 seconds",
-      "Getting oldthe halo widens with its age, to 3 minutes",
-      "Estimatedfrom stop times",
+      "Just reportedin the last 90 seconds",
+      "Report getting oldthe halo widens with its age, to 3 minutes",
+      "Estimated from stop times",
       "From the timetableno report yet",
     ]);
   });
@@ -208,13 +209,24 @@ describe("the picked train's card", () => {
     const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", provenance: "live" } as NetworkVehicle;
     expect(doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, reduced: true })).querySelector("h3")?.textContent).toBe("Following a BART train");
   });
+  it("its next stop's time says where it came from, and never names 511 in the labelled scenario", () => {
+    // The 150 between Hillsdale and Belmont, reported by 511, with no trip stream and no fixture delay.
+    const t = { schedule: { train: () => ({ stops: [{ stationId: "hillsdale", departs: "17:58" }, { stationId: "belmont", arrives: "18:02", departs: "18:02" }] }) }, realtime: { trips: [] } } as unknown as Timetable;
+    const scenario = nextStopOf(base, t, null, corridor, true)!;
+    expect(scenario).toMatchObject({ station: "Belmont", at: "18:02", source: "schedule" });
+    expect(scenario.detail).toBe("The published timetable's time for this stop.");
+    expect(scenario.detail).not.toContain("511");
+    expect(nextStopOf(base, t, null, corridor, false)!.detail).toBe("511 has no expected time for this train yet.");
+  });
   it("is nothing when nothing is picked", () => {
     expect(renderToString(createElement(PickedCard, { picked: { kind: "none" }, corridor, now: NOW, onClose: () => {} }))).toBe("");
   });
 });
 
 describe("the glance", () => {
-  const phrasing = (html: string) => !/<(div|p|h\d|a|ul|ol|li|section|button)\b/.test(html);
+  const phrasing = (html: string) => !/<(div|p|h\d|a|ul|ol|li|section|button|nav|header|footer|label|input|select|textarea|details|table)\b/.test(html);
+  const departure = { train: 523, service: "express", departs: "18:04", direction: "nb", destination: "San Francisco" } as MapDeparture;
+  const bart = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", destination: "Antioch", provenance: "live" } as NetworkVehicle;
   it("on the Bay with nothing picked: the title, then the count and the time", () => {
     const t = text(glance());
     expect(t).toMatch(/^Trains on the Bay now /);
@@ -234,7 +246,6 @@ describe("the glance", () => {
     expect(t).toContain("Open the sheet to stop following it");
   });
   it("snapped: the station, then its next Caltrain", () => {
-    const departure = { train: 523, service: "express", departs: "18:04", direction: "nb", destination: "San Francisco" } as MapDeparture;
     const t = text(glance({ station: corridor.station("millbrae"), departure }));
     expect(t).toMatch(/^Millbrae/);
     expect(t).toContain("Next Caltrain");
@@ -242,8 +253,36 @@ describe("the glance", () => {
     expect(t).toContain("6:04 PM");
     expect(t).toContain("to San Francisco");
   });
+  it("snapped, before the board has loaded: loading, never 'no more departures'", () => {
+    const t = text(glance({ station: corridor.station("millbrae"), clock: NOW }));
+    expect(t).toContain("Loading the timetable…");
+    expect(t).not.toContain("No more Caltrain departures");
+  });
+  it("snapped, with a board that has nothing left: says so", () => {
+    const t = text(glance({ station: corridor.station("millbrae"), departure: null }));
+    expect(t).toContain("No more Caltrain departures in the next hour");
+    expect(t).not.toContain("Loading");
+  });
+  it("with Caltrain switched off, says so in the pane's words instead of counting its trains", () => {
+    const t = text(glance({ caltrainOn: false }));
+    expect(t).toContain("Caltrain is switched off.");
+    expect(t).not.toContain("Caltrain trains");
+    expect(bayDoc({ systems: { ...defaults(), caltrain: false } }).querySelector("[data-trains]")?.textContent).toContain("Caltrain is switched off.");
+  });
+  it("another system's train: its system and destination, then where it is and how that is known", () => {
+    const t = text(glance({ picked: { kind: "other", vehicle: bart }, feedOf: () => "bart" }));
+    expect(t).toContain("BART to Antioch");
+    expect(t).toContain("Estimated from BART's stop times");
+  });
   it("names the region it opens, and is phrasing content only (it sits inside a button)", () => {
-    for (const html of [glance(), glance({ picked: train(522), next: NEXT }), glance({ picked: { kind: "missing", id: "9999" } }), glance({ station: corridor.station("millbrae") })]) {
+    for (const html of [
+      glance(),
+      glance({ picked: train(522), next: NEXT }),
+      glance({ picked: { kind: "other", vehicle: bart }, feedOf: () => "bart" }),
+      glance({ picked: { kind: "missing", id: "9999" } }),
+      glance({ station: corridor.station("millbrae") }),
+      glance({ station: corridor.station("millbrae"), departure }),
+    ]) {
       expect(phrasing(html)).toBe(true);
     }
     expect(text(glance({ picked: train(522), next: NEXT }))).toMatch(/^Trains on the Bay now/);

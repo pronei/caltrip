@@ -72,9 +72,9 @@ function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; not
 
 /** The one key, about freshness, for every system: the halo is a report's age, in time. */
 const FRESHNESS: MarkKeyItem[] = [
-  { mark: <TrainMark state="reported" />, label: "Reported", detail: "in the last 90 seconds" },
-  { mark: <TrainMark state="ageing" />, label: "Getting old", detail: "the halo widens with its age, to 3 minutes" },
-  { mark: <TrainMark state="estimated" />, label: "Estimated", detail: "from stop times" },
+  { mark: <TrainMark state="reported" />, label: "Just reported", detail: "in the last 90 seconds" },
+  { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo widens with its age, to 3 minutes" },
+  { mark: <TrainMark state="estimated" />, label: "Estimated from stop times" },
   { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "no report yet" },
 ];
 

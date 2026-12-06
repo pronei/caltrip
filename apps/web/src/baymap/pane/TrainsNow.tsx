@@ -44,13 +44,16 @@ export function TrainList({ corridor, trains, picked, onPick, now }: ListProps) 
   );
 }
 
+/** The pane's words while Caltrain is switched off; the glance says the first sentence. */
+export const CALTRAIN_OFF = "Caltrain is switched off.";
+
 const GROUPS = [
   { direction: "sb", word: "Southbound", towards: "towards San Jose" },
   { direction: "nb", word: "Northbound", towards: "towards San Francisco" },
 ] as const;
 
 export function TrainsNow({ corridor, trains, picked, onPick, now, on }: ListProps & { on: boolean }) {
-  if (!on) return <p className={p.empty}>Caltrain is switched off. Switch it on under On the map to see its trains here and on the map.</p>;
+  if (!on) return <p className={p.empty}>{CALTRAIN_OFF} Switch it on under On the map to see its trains here and on the map.</p>;
   if (!trains.length) return <p className={p.empty}>No Caltrain trains are on the line right now.</p>;
   return (
     <>
