@@ -375,12 +375,122 @@ test.describe("which systems are on, on a phone", () => {
     await button.click();
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
     await sw(page, "Ferries").click();
-    await expect(button).toHaveText("Systems · 5 of 6");
+    // 390 is too narrow for the whole of it beside the title: the count alone shows; the name says it all.
+    await expect.poll(() => button.evaluate((b: HTMLElement) => b.innerText.trim())).toBe("5 of 6");
     await expect(button).toHaveAccessibleName("Systems, 5 of 6 on the map");
     // The way back sits at the foot of On the map, reachable at half height.
     await expect(usualButton(page)).toBeVisible();
     await usualButton(page).click();
     await expect(button).toHaveAccessibleName("Systems");
+  });
+});
+
+test.describe("the Systems button stays on screen", () => {
+  const D = { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false };
+  const OFF = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
+  const SETS: [string, object, string, string][] = [
+    ["the usual four", D, "Systems", "Systems"],
+    ["5 of 6", { ...D, ferry: true }, "5 of 6", "Systems · 5 of 6"],
+    ["1 of 6", { ...OFF, bart: true }, "1 of 6", "Systems · 1 of 6"],
+    ["none on", OFF, "none on", "Systems · none on"],
+  ];
+  /** The button's visible words and where it sits against the viewport and the title pill. */
+  const measure = (page: Page) => page.locator("button[data-systems-button]").evaluate((b: HTMLElement) => {
+    const r = b.getBoundingClientRect(), title = b.parentElement!.querySelector('[class*="_title_"]')!.getBoundingClientRect();
+    const margin = parseFloat(getComputedStyle(b.parentElement!).right);
+    return { text: b.innerText.replace(/\s+/g, " ").trim(), right: innerWidth - r.right, gap: r.left - title.right, margin };
+  });
+  for (const width of [390, 430]) {
+    test.describe(`${width} wide`, () => {
+      test.use({ viewport: { width, height: 844 } });
+      for (const [name, set, narrow, full] of SETS) {
+        test(`${name}: inside the header's margin, clear of the title`, async ({ page }) => {
+          await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [SYSTEMS_KEY, JSON.stringify(set)]);
+          await open(page, "/map/", { network: NETWORK });
+          // The longest title the live-data age gives here.
+          await page.locator('header [class*="_age_"] > span:last-child').evaluate((e) => (e.textContent = "Live · 10 min ago"));
+          const m = await measure(page);
+          expect(m.text).toBe(width === 390 ? narrow : full);
+          expect(m.right).toBeGreaterThanOrEqual(m.margin - 0.5);
+          expect(m.gap).toBeGreaterThanOrEqual(8);
+        });
+      }
+    });
+  }
+});
+
+test.describe("the pane says what was picked", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  /** Every text the pick's region takes, in order, from now on. */
+  const watch = (page: Page) => page.evaluate(() => {
+    const el = document.querySelector("#map-pane [data-pick-said]")!;
+    const seen: string[] = [];
+    (window as unknown as { __said: string[] }).__said = seen;
+    new MutationObserver(() => seen.push(el.textContent ?? "")).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+
+  test("a pick and a stop each change the region once, and trains moving change nothing", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("");
+    await watch(page);
+    const row = page.locator("[data-trains] button[data-train-row]").first();
+    const n = await row.getAttribute("data-train-row");
+    await row.click();
+    const following = (await said(page))[0];
+    expect(following).toMatch(new RegExp(`^Following (south|north)bound [A-Z][A-Za-z ]+ ${n}$`));
+    await page.clock.runFor(30_000);
+    await page.getByRole("button", { name: `Stop following the ${n}` }).click();
+    await page.clock.runFor(30_000);
+    expect(await said(page)).toEqual([following, `Stopped following the ${n}`]);
+  });
+
+  test("another system's train, tapped and let go", async ({ page }) => {
+    type Drawn = { id: string; system: string; at: LngLat };
+    type M = { __caltripTrains(): Drawn[]; __caltripMap: { jumpTo(o: object): void; project(p: LngLat): { x: number; y: number }; getContainer(): HTMLElement } };
+    await open(page, "/map/", { network: NETWORK });
+    // Close in on the BART train with the most room round it, then tap it.
+    await page.evaluate(() => {
+      const w = window as unknown as M;
+      const all = w.__caltripTrains();
+      const room = (d: Drawn) => Math.min(...all.filter((o) => o.id !== d.id).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1])));
+      const best = all.filter((d) => d.system === "bart").sort((a, b) => room(b) - room(a))[0];
+      w.__caltripMap.jumpTo({ center: best.at, zoom: 12 });
+    });
+    await settled(page);
+    const target = await page.evaluate(() => {
+      const w = window as unknown as M;
+      const box = w.__caltripMap.getContainer().getBoundingClientRect();
+      for (const d of w.__caltripTrains()) {
+        if (d.system !== "bart") continue;
+        const p = w.__caltripMap.project(d.at);
+        const x = box.left + p.x, y = box.top + p.y;
+        if (document.elementFromPoint(x, y)?.tagName !== "CANVAS") continue;
+        const near = w.__caltripTrains().some((o) => o.id !== d.id && Math.hypot(w.__caltripMap.project(o.at).x - p.x, w.__caltripMap.project(o.at).y - p.y) < 30);
+        if (!near) return { id: d.id, x, y };
+      }
+      return null;
+    });
+    expect(target, "a BART train clear of the rest").not.toBeNull();
+    await watch(page);
+    await page.mouse.click(target!.x, target!.y);
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(target!.id);
+    await page.getByRole("button", { name: "Stop following this train" }).click();
+    expect(await said(page)).toEqual(["Following a BART train", "Stopped following this train"]);
+  });
+
+  test("a pick the page opens with says nothing", async ({ page }) => {
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await expect(page.locator('[aria-label="The train you picked"]')).toBeVisible();
+    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("");
+  });
+
+  test("a system switched off says that, not Stopped following", async ({ page }) => {
+    await open(page, "/map/?train=bart%3A1973133", { network: NETWORK });
+    await watch(page);
+    await sw(page, "BART").click();
+    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
+    expect(await said(page)).toEqual(["BART is off, so its train is no longer followed."]);
   });
 });
 

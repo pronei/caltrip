@@ -4,6 +4,7 @@ import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/bro
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import type { Corridor } from "../map/corridor";
 import { SERVICE_NAME, type MapVehicle } from "../map/model";
+import type { Picked } from "./selection";
 
 /** "at Millbrae", "between Hillsdale and Belmont", "approaching Palo Alto" (more than 85% of the way there). */
 export function whereIs(corridor: Corridor, v: MapVehicle): string {
@@ -47,6 +48,22 @@ export function howKnown(v: MapVehicle, now: number): string {
 /** "Southbound Local 150, between Hillsdale and Belmont, reported 40 seconds ago" */
 export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): string {
   return `${v.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[v.service]} ${v.train}, ${whereIs(corridor, v)}, ${howKnown(v, now)}`;
+}
+
+/**
+ * What the pane's live region says when a train is picked ("Following southbound Local 150"; another system's, as its
+ * card says it: "Following a BART train") or let go ("Stopped following the 150", "Stopped following this train").
+ * Nothing picked: "".
+ */
+export function pickSaid(how: "pick" | "stop", picked: Picked): string {
+  if (picked.kind === "none") return "";
+  if (how === "pick") {
+    if (picked.kind === "train") return `Following ${picked.train.direction === "nb" ? "northbound" : "southbound"} ${SERVICE_NAME[picked.train.service]} ${picked.train.train}`;
+    if (picked.kind === "other") return `Following a ${SYSTEM_NAME[picked.vehicle.system]} train`;
+  }
+  const id = picked.kind === "train" ? String(picked.train.train) : picked.kind === "missing" ? picked.id : null;
+  const whom = id && !id.includes(":") ? `the ${id}` : "this train";
+  return `${how === "pick" ? "Following" : "Stopped following"} ${whom}`;
 }
 
 // ── Every system's trains (the network view) ────────────────────────────────────────────────────────────────────

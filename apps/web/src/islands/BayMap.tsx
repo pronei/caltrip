@@ -27,7 +27,7 @@ import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, isUsual, load, save, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { ShowUsual } from "../baymap/pane/Usual";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
-import { trainSaid } from "../baymap/words";
+import { pickSaid as pickWords, trainSaid } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -164,7 +164,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [paneChoice, setPaneChoice] = useState<PaneChoice>("open");
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
-  /** The pane's polite word about the pick: said once, when switching a system off lets its train go. */
+  /**
+   * The pane's polite word about the pick, set only when a rider picks or lets go of a train (never on a re-render or
+   * a position update, nor for a pick the page opened with): "Following southbound Local 150", "Stopped following the
+   * 150", or, when switching its system off let it go, that instead.
+   */
   const [pickSaid, setPickSaid] = useState("");
   const [locating, setLocating] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -503,6 +507,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     const c = controller.current;
     c?.setSystems(next);
     if (was && systemsRef.current[was] && !next[was]) {
+      // This sentence, not "Stopped following": the two updates land together, so the region changes once.
       onPickRef.current(null);
       setPickSaid(`${SYSTEM_NAME[was]} is off, so its train is no longer followed.`);
     }
@@ -530,8 +535,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const onPick = useCallback((id: string | null) => {
     // "Stop following" in a pane the rider brought back: its card goes, and focus goes back to the pane's button.
     if (id === null && reopenedRef.current && document.activeElement?.closest(`[aria-label="${PICKED_LABEL}"]`)) paneButton.current?.focus();
-    // A new pick clears what was said about the last one, so the same words can be said again.
-    if (id !== null) setPickSaid("");
+    // Said once, for this pick or this letting go: the train as the page has it now.
+    const which = id ?? pickRef.current;
+    if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, []);
@@ -785,7 +791,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
         {mode === "map" ? (
           <button type="button" className={cx(s.systemsButton, "ct-js-only")} data-systems-button="" aria-label={sysLabel.label} onClick={toSystems}>
-            <Icon name="layers" size={20} />{sysLabel.text}{sysLabel.count ? <> <span className={s.count}>· {sysLabel.count}</span></> : null}
+            <Icon name="layers" size={20} />
+            {/* With a count, a header too narrow for the whole of it shows the count alone (BayMap.module.css). */}
+            {sysLabel.count ? <><span className={s.sysWord}>{sysLabel.text} </span><span className={s.count}><span className={s.sysWord}>· </span>{sysLabel.count}</span></> : sysLabel.text}
           </button>
         ) : null}
       </header>

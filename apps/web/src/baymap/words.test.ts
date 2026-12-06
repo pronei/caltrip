@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import { cardNote, setStatus, systemHow } from "./cardWords";
 import { defaults, type SystemsOn } from "./systems";
-import { ageWords, howKnownNet, otherTrainSaid, sinceWords, systemNote } from "./words";
+import type { MapVehicle } from "../map/model";
+import { ageWords, howKnownNet, otherTrainSaid, pickSaid, sinceWords, systemNote } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -150,5 +151,29 @@ describe("how old, in words", () => {
     expect(ageWords(null, NOW)).toBeNull();
     expect(ageWords("not a time", NOW)).toBeNull();
     expect(sinceWords(undefined, NOW)).toBeNull();
+  });
+});
+
+describe("what the pane says about the pick", () => {
+  const T: MapVehicle = { train: 150, lat: 0, lon: 0, between: ["hillsdale", "belmont"], fraction: 0.4, asOf: iso(NOW), provenance: "live", service: "local", direction: "sb", boarding: false };
+  it("picking a Caltrain train names its direction, service and number", () => {
+    expect(pickSaid("pick", { kind: "train", train: T })).toBe("Following southbound Local 150");
+    expect(pickSaid("pick", { kind: "train", train: { ...T, train: 522, service: "express", direction: "nb" } })).toBe("Following northbound Express 522");
+  });
+  it("picking another system's train says it as its card does", () => {
+    expect(pickSaid("pick", { kind: "other", vehicle: V })).toBe("Following a BART train");
+    expect(pickSaid("pick", { kind: "other", vehicle: { ...V, system: "vta" } })).toBe("Following a VTA light rail train");
+  });
+  it("stopping names the number, or this train for another system's", () => {
+    expect(pickSaid("stop", { kind: "train", train: T })).toBe("Stopped following the 150");
+    expect(pickSaid("stop", { kind: "other", vehicle: V })).toBe("Stopped following this train");
+    expect(pickSaid("stop", { kind: "missing", id: "9999" })).toBe("Stopped following the 9999");
+    expect(pickSaid("stop", { kind: "missing", id: "bart:1" })).toBe("Stopped following this train");
+  });
+  it("a pick that isn't running is still named; nothing picked says nothing", () => {
+    expect(pickSaid("pick", { kind: "missing", id: "9999" })).toBe("Following the 9999");
+    expect(pickSaid("pick", { kind: "missing", id: "bart:1" })).toBe("Following this train");
+    expect(pickSaid("pick", { kind: "none" })).toBe("");
+    expect(pickSaid("stop", { kind: "none" })).toBe("");
   });
 });

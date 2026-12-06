@@ -169,6 +169,13 @@
 /* The count the Systems button (and, put away, the pane button's tip) carries when the set isn't the usual four: mono. */
 .count { white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; }
 .systemsButton .count { color: var(--ct-ink-2); }
+/* The header holds the back button (44), the title pill and this button, 8px apart and 12px from each edge. With the
+   longest title the live-data age gives (132px, "Live · 10 min ago", measured in Archivo) "Systems · none on" (195px)
+   needs 411px: narrower, the button says the count alone ("5 of 6"); its name still says "Systems, 5 of 6 on the map". */
+@media (max-width: 410.98px) {
+  .systemsButton .sysWord { display: none; }
+  .systemsButton .count { color: var(--ct-ink); }
+}
 .systemsButton:hover { background: var(--ct-surface-2); }
 .systemsButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 /* The Area's switches, as chips at the end of its pane. */
