@@ -14,9 +14,11 @@ export function chipMode(b: Band, wide: boolean, picked: boolean): ChipMode {
 /** A report older than this is "getting old": 511 reports about every minute. */
 export const AGEING_SECONDS = 90;
 
-/** The dot's state: picked over everything; then the timetable, stop times, an old report, a fresh one. */
-export function markState(v: MapVehicle, now: number, picked: boolean): TrainMarkState {
-  if (picked) return "picked";
+/**
+ * The dot's state: the timetable, stop times, an old report, a fresh one. Never "picked": a picked train is drawn as
+ * its badge (Badge.tsx), and the dot under it keeps saying what the map knows, for when the badge Departs.
+ */
+export function markState(v: MapVehicle, now: number): Exclude<TrainMarkState, "picked"> {
   if (v.provenance === "schedule") return "timetable";
   if (v.estimated) return "estimated";
   const at = Date.parse(v.asOf);

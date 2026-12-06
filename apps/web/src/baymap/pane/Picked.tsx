@@ -136,7 +136,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
       </div>
       <p className={p.pickedWhere}>{capital(whereIs(corridor, t))}</p>
       <p className={p.pickedHow}>
-        <span className={p.mark} aria-hidden="true"><TrainMark state={markState(t, now, false)} /></span>
+        <span className={p.mark} aria-hidden="true"><TrainMark state={markState(t, now)} /></span>
         {capital(howKnown(t, now))}
       </p>
       {next ? (

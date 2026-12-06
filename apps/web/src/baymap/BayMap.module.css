@@ -129,12 +129,18 @@
 .train[data-state="estimated"] .trainDot { left: 8px; top: 8px; width: 8px; height: 8px; box-shadow: none; }
 .train[data-state="estimated"] .trainDot::after { inset: -6px; background: var(--dot); opacity: 0.28; }
 .train[data-state="timetable"] .trainDot { background: var(--ct-surface); box-shadow: inset 0 0 0 2.5px var(--dot), 0 0 0 1.5px var(--ct-surface); }
-.train[data-state="picked"] .trainDot::after { inset: -6px; border: 2px solid var(--ct-ink); }
 .trainLabel { position: absolute; left: 24px; top: 2px; display: inline-flex; white-space: nowrap; filter: drop-shadow(0 1px 1px rgba(21, 23, 28, 0.14)); }
 /* Northbound chips sit left of their dot, southbound right, so two trains passing don't share a spot. */
 .train[data-direction="nb"] .trainLabel { left: auto; right: 24px; }
+/* The picked train's chip, 7px off its badge's 28px disc (12 + 14 + 7 from the button's edge). A figure: it is
+   there at once, never Carried. */
+.train[data-picked] .trainLabel { left: 33px; }
+.train[data-picked][data-direction="nb"] .trainLabel { left: auto; right: 33px; }
 .train[data-mode="dot"] .trainLabel { display: none; }
 .train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-pill); }
+/* The picked train's badge (Badge.tsx, with its own styles) sits in this host, which the controller keeps over the
+   train and shows once it has placed it. */
+.badgeHost { position: absolute; top: 0; left: 0; width: 0; height: 0; visibility: hidden; will-change: transform; }
 
 /* ── Chrome over the map ─────────────────────────────────────────────────────────────────────────────────────────── */
 .topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; display: flex; align-items: center; gap: var(--ct-space-2); }

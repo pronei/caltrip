@@ -11,7 +11,7 @@ import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
@@ -39,7 +39,7 @@ import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
 
-/** The Compass and ScaleBar: drawn only once MapLibre has a camera, so they load with it. */
+/** The Compass, the ScaleBar and the picked train's badge: drawn only once MapLibre has a camera, so they load with it. */
 type Chrome = typeof import("../baymap/chrome");
 
 /** What a page gives its entry: serializable, as island props must be. The entry adds the page's mode (`modes`). */
@@ -194,6 +194,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const mapEl = useRef<HTMLDivElement>(null);
   const frameEl = useRef<HTMLDivElement>(null);
   const trainsEl = useRef<HTMLDivElement>(null);
+  const badgeEl = useRef<HTMLSpanElement>(null);
   const paneEl = useRef<HTMLDivElement>(null);
   const paneButton = useRef<HTMLButtonElement>(null);
   /** The floating glance opened the pane: focus goes to the picked card once the pane takes focus again. */
@@ -315,10 +316,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveVehicles, netView, feed, pageOffset]);
 
-  // A pick reaches the layers at once (the picked mark pulses), not at the next update.
-  useEffect(() => {
+  // A pick reaches the map at once, not at the next update, and before the page paints: the controller places the
+  // badge's host over the new train in the same frame its badge first shows.
+  useLayoutEffect(() => {
     pickRef.current = pick;
     if (vehiclesRef.current) controller.current?.setVehicles(vehiclesRef.current, pick);
+    controller.current?.setPicked(pick);
   }, [pick]);
 
   const onSnap = useCallback((id: string | null) => {
@@ -341,14 +344,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
 
   // MapLibre, while the map is wanted (landing on Station, it waits until the rider leaves it).
   useEffect(() => {
-    if (mode !== "map" || controller.current || loadingRef.current || mapFailed || !mapEl.current || !trainsEl.current) return;
+    if (mode !== "map" || controller.current || loadingRef.current || mapFailed || !mapEl.current || !trainsEl.current || !badgeEl.current) return;
     const v = measure();
     if (!v) return;
     setViewport(v);
     loadingRef.current = true;
     const station = snappedRef.current ? corridor.station(snappedRef.current) : undefined;
     const start = station ? areaFraming(station, v, 0) : bayFraming(p.extents, systemsRef.current, v);
-    const [container, trains] = [mapEl.current, trainsEl.current];
+    const [container, trains, badge] = [mapEl.current, trainsEl.current, badgeEl.current];
     import("../baymap/chrome").then(setChrome, () => {});
     Promise.all([
       import("../baymap/controller"),
@@ -359,6 +362,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         return createBayMap({
           container,
           trains,
+          badge,
           tiles: new URL(p.tiles, location.href).href,
           tilesWhole: p.tilesWhole,
           glyphs: `${location.origin}/map/fonts/{fontstack}/{range}.pbf`,
@@ -406,6 +410,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         else if (!want && followBayRef.current) c.go(bayFraming(p.extents, systemsRef.current, now), { instant: true });
         if (vehiclesRef.current) c.setVehicles(vehiclesRef.current, pickRef.current);
         else c.setTrains(positionsRef.current);
+        c.setPicked(pickRef.current);
         c.setCorridors(snappedRef.current);
         c.setSystems(systemsRef.current);
         setMapReady(true);
@@ -595,6 +600,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const waiting = pick ? (/^\d+$/.test(pick) ? !feed && !first.vehicles.length && !netView : !netView && !netGone && !SCENARIO) : false;
   const picked: Picked = waiting ? { kind: "none" } : resolvePick(pick, positions, netView?.vehicles);
   const pickedTrain = picked.kind === "train" ? picked.train.train : null;
+  // The picked train's badge, over a train that is drawn: resolved, and its system on. Once it isn't, the last one
+  // Departs where its train was (the controller keeps its host there).
+  const badgeOf = picked.kind === "train" ? { id: String(picked.train.train), system: "caltrain" as SystemId, service: chipService(picked.train.service) }
+    : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined }
+    : null;
+  const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
+  const lastBadge = useRef(badgeOf);
+  if (badgeOn) lastBadge.current = badgeOf;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
@@ -691,7 +704,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                   type="button"
                   tabIndex={-1}
                   data-train={v.train}
-                  data-state={markState(v, now, isPicked)}
+                  data-state={markState(v, now)}
+                  data-picked={isPicked ? "" : undefined}
                   data-mode={chipMode(b, wide, isPicked)}
                   data-service={chipService(v.service)}
                   data-direction={v.direction}
@@ -700,11 +714,17 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                   onClick={() => onPick(isPicked ? null : String(v.train))}
                 >
                   <span className={s.trainDot} />
-                  <span className={s.trainLabel}><TrainChip number={v.train} service={chipService(v.service)} size="sm" signal={isPicked} /></span>
+                  <span className={s.trainLabel}><TrainChip number={v.train} service={chipService(v.service)} size="sm" /></span>
                 </button>
               );
             })
           : null}
+        {/* The picked train's badge, one for any system: the controller moves this host; the badge loads with it. */}
+        <span ref={badgeEl} className={s.badgeHost}>
+          {chrome && mapReady && mode === "map" && lastBadge.current ? (
+            <chrome.Badge key={lastBadge.current.id} system={lastBadge.current.system} service={lastBadge.current.service} reduced={reduced} open={badgeOn} />
+          ) : null}
+        </span>
       </div>
 
       {/* The map's own header: back to Caltrip, the page's title and the real-time layer's age. */}

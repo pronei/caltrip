@@ -308,12 +308,10 @@ for (const vp of VIEWPORTS) {
         await expect(card.locator("[data-said]")).toHaveCount(1);
         await expect(card.locator("a")).toHaveCount(0);
         await expect(card.getByRole("button", { name: "Stop following this train" })).toHaveCount(1);
-        // It pulses: the picked layer's ring grows and fades, the one thing that loops.
+        // It is its badge, pulsing: the Signal loop, the one thing that loops.
         await expect.poll(async () => JSON.stringify((await drawn(page)).filter((d) => d.picked).map((d) => d.id))).toBe(JSON.stringify([target!.id]));
-        const r1 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-        await run(page, 400);
-        const r2 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-        expect(r1).not.toEqual(r2);
+        await expect(page.locator("[data-badge]")).toHaveAttribute("data-kind", target!.id.startsWith("bart:") ? "metro-train" : "light-rail");
+        await expect.poll(() => page.locator("[data-badge] [data-pulse]").evaluate((el) => el.getAnimations().some((a) => a.effect?.getTiming().iterations === Infinity))).toBe(true);
         await card.getByRole("button", { name: "Stop following this train" }).click();
         await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBeNull();
       });
@@ -344,12 +342,12 @@ for (const vp of VIEWPORTS) {
     test("under reduced motion marks hold still between reports and nothing pulses", async ({ page }) => {
       await open(page, "/map/?train=" + encodeURIComponent(NETWORK.vehicles.find((v) => v.system === "bart")!.id));
       const a = new Map((await marks(page, 50)).map((d) => [d.id, d.alongM]));
-      const r1 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
       await run(page, 3000);
       const b = await drawn(page);
       for (const d of b) if (a.has(d.id)) expect(d.alongM, d.id).toBe(a.get(d.id));
-      const r2 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-      expect(r2).toEqual(r1);
+      // The picked train's badge holds a still ring.
+      await expect(page.locator("[data-badge]")).toHaveAttribute("data-still", "");
+      expect(await page.locator("[data-badge]").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
       expect(await page.evaluate(() => (window as unknown as W).__caltripMap.queryRenderedFeatures({ layers: ["vehicle-rings"] }).length)).toBe(0);
       await expect(page.locator('section[aria-label="The train you picked"] h3')).toHaveText(/^Following a BART train$/);
     });

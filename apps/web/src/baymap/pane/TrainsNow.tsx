@@ -32,7 +32,7 @@ export function TrainList({ corridor, trains, picked, onPick, now }: ListProps) 
               <span aria-hidden="true">
                 <span className={p.where}>{capital(whereIs(corridor, t))}</span>
                 <span className={p.how}>
-                  <span className={p.mark}><TrainMark state={markState(t, now, false)} /></span>
+                  <span className={p.mark}><TrainMark state={markState(t, now)} /></span>
                   {SERVICE_NAME[t.service]} · {howKnown(t, now)}
                 </span>
               </span>

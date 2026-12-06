@@ -1,7 +1,7 @@
 // MapLibre for the new map: a free camera (drag, pinch or wheel, turn with two fingers or ctrl-drag; never tilt),
 // the network's lines and stops, Caltrain's stations as connection marks, the snap to a station, and Caltrain's
-// trains placed every frame. The only file that imports maplibre-gl; the island loads it with import(), after
-// hydration, with PMTiles, MapLibre's worker and its CSS.
+// trains and the picked train's badge placed every frame. The only file that imports maplibre-gl; the island loads
+// it with import(), after hydration, with PMTiles, MapLibre's worker and its CSS.
 import type { GeoJSONSource, Map as MapLibreMap, MapLibreEvent } from "maplibre-gl";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { StationRank, SystemId } from "@caltrip/data/network";
@@ -22,6 +22,11 @@ export interface BayMapOptions {
   container: HTMLElement;
   /** Holds one element per Caltrain train with `data-train`; the controller places each over its train. */
   trains: HTMLElement;
+  /**
+   * One element the controller keeps over the picked train; hidden when nothing is picked or the train isn't drawn.
+   * Once placed for a pick it stays where the train was last drawn, so the badge in it can Depart there.
+   */
+  badge: HTMLElement;
   /** Absolute URL of the Bay's .pmtiles archive. */
   tiles: string;
   /** Read the archive in one request instead of by ranges: the dev fixture, on hosts without byte serving (#57). */
@@ -82,6 +87,8 @@ export interface BayMapController {
   setVehicles(vehicles: NetworkVehicle[], picked: string | null): void;
   /** Where each train was drawn on the last frame (the e2e tests read this). */
   vehiclePositions(): DrawnVehicle[];
+  /** The picked train, of any system (a Caltrain number or "<system>:<id>"): the badge goes over it from now. */
+  setPicked(id: string | null): void;
   /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
   setCorridors(station: string | null): void;
   destroy(): void;
@@ -159,6 +166,10 @@ class Controller implements BayMapController {
   /** The network view's trains are drawn: Caltrain's chips follow the layers, not the animator. */
   private fromNetwork = false;
   private pendingVehicles: { vehicles: NetworkVehicle[]; picked: string | null } | null = null;
+  /** The picked train, where every train was drawn on the last frame (by id), and the pick the badge was last placed for. */
+  private picked: string | null = null;
+  private drawnAt = new Map<string, LngLat>();
+  private badgeFor: string | null = null;
   /** The system whose lines are parted side by side (or parting, or closing back up), and how far apart (0 to 1). */
   private soloOf: SystemId | null = null;
   private partK = 0;
@@ -602,6 +613,15 @@ class Controller implements BayMapController {
     this.pendingVehicles = { vehicles, picked };
     this.fromNetwork = true;
     this.trainLayers?.set(vehicles, this.systems, picked);
+    this.setPicked(picked);
+  }
+
+  setPicked(id: string | null): void {
+    if (id === this.picked) return;
+    this.picked = id;
+    // A new pick: placed now, from the last frame, so its badge never shows where the last one was.
+    if (id !== null) this.placeBadge();
+    this.kick();
   }
 
   vehiclePositions(): DrawnVehicle[] {
@@ -616,19 +636,45 @@ class Controller implements BayMapController {
     this.raf = 0;
     const { trains, moving } = this.animator.frame(now);
     // From the network view, a chip rides its dot (the layers' last frame); otherwise the animator's glide.
+    // Every system's from the layers (only the systems on are drawn there); otherwise Caltrain's from the animator.
     const at = this.fromNetwork
-      ? new Map(this.vehiclePositions().filter((d) => d.system === "caltrain").map((d) => [d.id, d.at]))
-      : new Map(trains.map((t) => [String(t.position.train), t.at]));
-    const { clientWidth: w, clientHeight: h } = this.o.container;
+      ? new Map(this.vehiclePositions().map((d) => [d.id, d.at]))
+      : new Map(this.systems.caltrain ? trains.map((t) => [String(t.position.train), t.at]) : []);
+    this.drawnAt = at;
     for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
       const p = at.get(el.dataset.train ?? "");
-      const q = p && this.systems.caltrain ? this.map.project(p) : null;
-      const shown = Boolean(q && q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40);
-      el.style.visibility = shown ? "" : "hidden";
-      if (q && shown) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+      const q = p && this.systems.caltrain ? this.onScreen(p) : null;
+      el.style.visibility = q ? "" : "hidden";
+      if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
     }
+    this.placeBadge();
     if (moving || this.moving) this.kick();
   };
+
+  /** Where `p` is on screen, or null when it is more than 40px off the map. */
+  private onScreen(p: LngLat): { x: number; y: number } | null {
+    const { clientWidth: w, clientHeight: h } = this.o.container;
+    const q = this.map.project(p);
+    return q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40 ? q : null;
+  }
+
+  /**
+   * The badge's host over the picked train, where it was drawn on the last frame. A pick not drawn yet keeps it
+   * hidden; one that was placed and is no longer drawn (closed, finished, its system off) leaves it where the train
+   * was, so the badge can Depart there. Off the map it is hidden.
+   */
+  private placeBadge(): void {
+    const el = this.o.badge;
+    const p = this.picked === null ? undefined : this.drawnAt.get(this.picked);
+    if (!p) {
+      if (this.picked !== this.badgeFor && this.picked !== null) el.style.visibility = "hidden";
+      return;
+    }
+    this.badgeFor = this.picked;
+    const q = this.onScreen(p);
+    el.style.visibility = q ? "visible" : "hidden";
+    if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+  }
 
   destroy(): void {
     this.removed = true;

@@ -77,7 +77,8 @@ describe("the new map's style", () => {
       layers.splice(layers.length - 1, 0, ...vehiclePaint(theme));
       const withTrains = { ...style, layers, sources: { ...style.sources, [VEHICLE_SOURCE.marks]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } }, [VEHICLE_SOURCE.tails]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } } } };
       expect(validateStyleMin(withTrains)).toEqual([]);
-      expect(withTrains.layers.map((l) => l.id).slice(-6)).toEqual([...Object.values(VEHICLE_LAYER), LAYER.vehicleSlot]);
+      const trains = Object.values(VEHICLE_LAYER);
+      expect(withTrains.layers.map((l) => l.id).slice(-trains.length - 1)).toEqual([...trains, LAYER.vehicleSlot]);
       const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));
       for (const c of JSON.stringify(vehiclePaint(theme)).match(/#[0-9a-fA-F]{6}\b/g) ?? []) expect(allowed.has(c.toLowerCase()), c).toBe(true);
     });

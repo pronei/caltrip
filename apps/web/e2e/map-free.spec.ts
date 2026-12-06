@@ -216,8 +216,9 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("link", { name: `Ride the ${number}` })).toHaveAttribute("href", `/ride/${number}`);
     await expect(page.getByRole("button", { name: `Stop following the ${number}` })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`\\?train=${number}$`));
-    // Its mark on the map has the ring.
-    await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-state", "picked");
+    // On the map it is the picked train: its badge over it.
+    await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-picked", "");
+    await expect(page.locator("[data-badge]")).toHaveAttribute("data-kind", "commuter-train");
   });
 
   test("opening /map/?train=<first train> shows that train picked; closing clears the address", async ({ page }) => {
@@ -234,7 +235,8 @@ test.describe("on a wide screen", () => {
   test("/map/?train=9999 says the train isn't on the line", async ({ page }) => {
     await open(page, "/map/?train=9999");
     await expect(page.getByText("Train 9999 isn't on the line right now.")).toBeVisible();
-    await expect(page.locator("button[data-train][data-state=picked]")).toHaveCount(0);
+    await expect(page.locator("button[data-train][data-picked]")).toHaveCount(0);
+    await expect(page.locator("[data-badge]")).toHaveCount(0);
     await page.getByRole("button", { name: "Stop following the 9999" }).click();
     await expect(page).toHaveURL(/\/map\/$/);
   });
@@ -342,7 +344,7 @@ test.describe("on a phone", () => {
     const marks = page.locator("button[data-train]");
     await expect(marks.first()).toHaveAttribute("data-mode", "dot");
     await page.locator("[data-trains] button").first().evaluate((b: HTMLButtonElement) => b.click());
-    await expect(page.locator("button[data-train][data-state=picked]")).toHaveAttribute("data-mode", "chip");
+    await expect(page.locator("button[data-train][data-picked]")).toHaveAttribute("data-mode", "chip");
   });
 });
 

@@ -20,11 +20,15 @@ describe("chips", () => {
 });
 
 describe("what a train's mark says", () => {
-  it("tells reported, ageing, estimated, timetable and picked apart", () => {
-    expect(markState(T, NOW, false)).toBe("reported");
-    expect(markState({ ...T, asOf: new Date(NOW - (AGEING_SECONDS + 1) * 1000).toISOString() }, NOW, false)).toBe("ageing");
-    expect(markState({ ...T, estimated: "stop-times" }, NOW, false)).toBe("estimated");
-    expect(markState({ ...T, provenance: "schedule" }, NOW, false)).toBe("timetable");
-    expect(markState({ ...T, provenance: "schedule" }, NOW, true)).toBe("picked");
+  it("tells reported, ageing, estimated and timetable apart", () => {
+    expect(markState(T, NOW)).toBe("reported");
+    expect(markState({ ...T, asOf: new Date(NOW - (AGEING_SECONDS + 1) * 1000).toISOString() }, NOW)).toBe("ageing");
+    expect(markState({ ...T, estimated: "stop-times" }, NOW)).toBe("estimated");
+    expect(markState({ ...T, provenance: "schedule" }, NOW)).toBe("timetable");
+  });
+  it("never says picked: a picked train is its badge, and its dot under the badge keeps what it knows", () => {
+    const states = [T, { ...T, estimated: "stop-times" as const }, { ...T, provenance: "schedule" as const }].map((t) => markState(t, NOW));
+    expect(states).not.toContain("picked");
   });
 });
+
