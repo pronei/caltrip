@@ -1,0 +1,24 @@
+/* The picked train's badge (Badge.tsx; boards 69, 72, 73), loaded with the map's lazy code and drawn in the host the
+   controller keeps over the train: a 28px disc in the system's colour (Caltrain's is ink; it Rolls there from
+   --badge-from, its service's), its kind's glyph in surface, a 2px ring (surface, or the line's own colour while its
+   system is the only one on) and a small shadow; the picked pulse, a 2px ink ring 6px out on the Signal loop
+   (invisible until its first beat), or a still ring 5px out under reduced motion. Its size and colour move with the
+   Web Animations API (Badge.tsx), not here. */
+.root { --badge-bg: var(--ct-ink); --badge-from: var(--badge-bg); position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; color: var(--ct-surface); }
+.root[data-system="bart"] { --badge-bg: var(--ct-system-bart); }
+.root[data-system="vta"] { --badge-bg: var(--ct-system-vta); }
+.root[data-system="muni"] { --badge-bg: var(--ct-system-muni); }
+.root[data-system="ferry"] { --badge-bg: var(--ct-system-ferry); }
+.root[data-system="rail"] { --badge-bg: var(--ct-system-rail); }
+.root[data-service="express"] { --badge-from: var(--ct-signal); }
+.root[data-service="limited"] { --badge-from: var(--ct-limited-ink); }
+.root[data-service="local"] { --badge-from: var(--ct-ink-2); }
+.disc {
+  position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; translate: -50% -50%; border-radius: var(--ct-radius-pill);
+  box-shadow: 0 0 0 2px var(--badge-ring, var(--ct-surface)), 0 1px 3px rgba(21, 23, 28, 0.28);
+}
+.fill { position: absolute; inset: 0; border-radius: inherit; background: var(--badge-bg); }
+.glyph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.pulse, .still { position: absolute; border: 2px solid var(--ct-ink); border-radius: var(--ct-radius-pill); }
+.pulse { inset: -6px; opacity: 0; --ct-signal-scale: 1.7; }
+.still { inset: -5px; }

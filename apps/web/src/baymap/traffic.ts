@@ -52,11 +52,11 @@ export function trafficNote(s: TrafficState, now: number): string {
     case "loading":
       return "Loading traffic";
     case "unavailable":
-      return "Traffic isn't available right now";
+      return "Not available right now";
     case "on": {
       if (s.file.source === "replay") return "Illustrative traffic, from a recording";
       const min = Math.floor(Math.max(0, now - Date.parse(s.file.asOf)) / 60_000);
-      return `Traffic from TomTom, ${min < 1 ? "just now" : `${min} min ago`}`;
+      return `From TomTom, ${min < 1 ? "just now" : `${min} min ago`}`;
     }
   }
 }

@@ -3,7 +3,7 @@ import { mapStations } from "../map/server";
 import { mercX, mercY } from "../map/geo";
 import type { LngLat } from "../map/model";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { areaFraming, band, BAND, bayFraming, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
+import { areaFraming, band, BAND, bayFraming, bayPoints, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
 import { ringExtents } from "./server";
 
 const STATIONS = mapStations();
@@ -19,7 +19,8 @@ const PLACES: Record<string, LngLat> = {
   oakland: [-122.27205, 37.80295],
   hayward: [-122.08696, 37.6697],
 };
-const PHONE: Viewport = { width: 390, height: 844, padding: { top: 132, right: 16, bottom: 188, left: 16 } };
+/** BayMap.module.css: the header (72), the control column (68), the peeking sheet and the floating rows (92 + 96). */
+const PHONE: Viewport = { width: 390, height: 844, padding: { top: 72, right: 68, bottom: 188, left: 16 } };
 const DESK: Viewport = { width: 1440, height: 900, padding: { top: 92, right: 424, bottom: 108, left: 24 } };
 const at = (id: string) => STATIONS.find((s) => s.id === id)!.at;
 /** A point `m` metres north of `p`. */
@@ -38,10 +39,10 @@ const inside = (c: Camera, v: Viewport, p: LngLat) => {
   const q = project(c, v, p);
   return q.x >= v.padding.left - 0.5 && q.x <= v.width - v.padding.right + 0.5 && q.y >= v.padding.top - 0.5 && q.y <= v.height - v.padding.bottom + 0.5;
 };
-/** Anywhere on screen, under the header and sheet too. */
+/** Anywhere on screen, under the header and sheet too (to half a pixel: a fitted point can sit on the very edge). */
 const onScreen = (c: Camera, v: Viewport, p: LngLat) => {
   const q = project(c, v, p);
-  return q.x >= 0 && q.x <= v.width && q.y >= 0 && q.y <= v.height;
+  return q.x >= -0.5 && q.x <= v.width + 0.5 && q.y >= -0.5 && q.y <= v.height + 0.5;
 };
 
 describe("bands", () => {
@@ -76,15 +77,21 @@ describe("the ring of the Bay", () => {
       }
     }
   });
-  it("Gilroy, Antioch, Pittsburg and Richmond are outside every Bay framing, at zoom 8 or closer", () => {
+  it("Bay fits every point it frames, and none outside the ring: Gilroy, Antioch, Pittsburg and Richmond are not fitted", () => {
+    const [[w, sth], [e, n]] = RING;
+    const inRing = ([lon, lat]: LngLat) => lon >= w - 1e-4 && lon <= e + 1e-4 && lat >= sth - 1e-4 && lat <= n + 1e-4;
+    for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) expect(inRing(PLACES[place]), place).toBe(false);
     for (const v of [PHONE, DESK]) for (const on of SETTINGS) {
       const c = bayFraming(EXTENTS, on, v);
-      for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) {
-        const where = `${place}, ${v.width}px, ${SYSTEMS.filter((id) => on[id]).join("+") || "none"}`;
-        expect(inside(c, v, PLACES[place]), where).toBe(false);
-        // On a desktop they are off screen altogether; on a phone Richmond can sit under the header's chips.
-        if (v === DESK) expect(onScreen(c, v, PLACES[place]), where).toBe(false);
+      const where = `${v.width}px, ${SYSTEMS.filter((id) => on[id]).join("+") || "none"}`;
+      for (const p of bayPoints(EXTENTS, on)) {
+        expect(inRing(p), where).toBe(true);
+        expect(inside(c, v, p), where).toBe(true);
       }
+      // Gilroy, Antioch and Pittsburg fall outside the frame too, and on a desktop all four are off screen. On a phone
+      // the turned frame is taller than the ring, so Richmond can show near its top with every system on.
+      for (const place of ["gilroy", "antioch", "pittsburg"]) expect(inside(c, v, PLACES[place]), `${place}, ${where}`).toBe(false);
+      if (v === DESK) for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) expect(onScreen(c, v, PLACES[place]), `${place}, ${where}`).toBe(false);
       expect(c.zoom).toBeGreaterThanOrEqual(8);
     }
   });
@@ -114,13 +121,32 @@ describe("the ring of the Bay", () => {
       for (const id of SYSTEMS) for (const p of EXTENTS[id]!) expect(inside(none, v, p), id).toBe(true);
     }
   });
+  it("Bay frames the ring when nothing is on, even with no lines to fit", () => {
+    for (const extents of [EXTENTS, {}]) for (const v of [PHONE, DESK]) {
+      const c = bayFraming(extents, only(), v);
+      expect(Number.isFinite(c.zoom)).toBe(true);
+      expect(c.center[0]).toBeGreaterThan(RING[0][0]);
+      expect(c.center[0]).toBeLessThan(RING[1][0]);
+      expect(c.center[1]).toBeGreaterThan(RING[0][1]);
+      expect(c.center[1]).toBeLessThan(RING[1][1]);
+    }
+  });
 });
 
 describe("framings", () => {
-  it("phones start turned 20 degrees, desktops north-up", () => {
-    expect(startBearing(PHONE)).toBe(-20);
+  it("a phone opens the Bay turned 30 degrees", () => {
+    expect(startBearing({ width: 390, height: 844 })).toBe(-30);
+    expect(startBearing({ width: 1440, height: 900 })).toBe(0);
+  });
+  it("the ring still fits a phone at that bearing", () => {
+    const v = { width: 390, height: 844, padding: { top: 72, right: 0, bottom: 92, left: 0 } };
+    const c = bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, v);
+    for (const p of bayPoints(EXTENTS, SYSTEM_DEFAULT_ON)) expect(onScreen(c, v, p)).toBe(true);
+  });
+  it("phones start turned, desktops north-up", () => {
+    expect(startBearing(PHONE)).toBe(-30);
     expect(startBearing(DESK)).toBe(0);
-    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE).bearing).toBe(-20);
+    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE).bearing).toBe(-30);
     expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, DESK).bearing).toBe(0);
     // A phone on its side is wide, not tall: north-up.
     expect(startBearing({ ...PHONE, width: 844, height: 390 })).toBe(0);

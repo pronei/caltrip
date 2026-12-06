@@ -1,11 +1,10 @@
-// Every system's trains as MapLibre layers (no DOM node per train): a tail, a halo, the dot, one ring on a new report
-// and the picked train's Signal pulse, redrawn ten times a second from the page's clock. `frame` is the pure part:
-// what to draw for a list of vehicles at a moment. `addTrainLayers` puts it on a map; it lives in the lazy chunk with
+// Every system's trains as MapLibre layers (no DOM node per train): a tail, a halo, the dot and one ring on a new
+// report, redrawn ten times a second from the page's clock (the picked train is the island's badge, over its dot).
+// `frame` is the pure part: what to draw for a list of vehicles at a moment. `addTrainLayers` puts it on a map; it lives in the lazy chunk with
 // the controller, which is its only caller.
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import type { NetworkVehicle, PositionSourceKind } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { curveFn, DUR } from "@caltrip/ui";
 import { metersPerPixel } from "../map/geo";
 import type { LngLat } from "../map/model";
 import { measure, pointAt, slice, type Measured } from "./along";
@@ -15,7 +14,7 @@ import { LAYER, MARK, NEAR_SIDE_PX, SOLO_GAP_PX, VEHICLE_LAYER, VEHICLE_SOURCE, 
 import type { SystemsOn } from "./systems";
 
 /** Bottom to top, all before LAYER.vehicleSlot. */
-export const VEHICLE_LAYERS = [VEHICLE_LAYER.tails, VEHICLE_LAYER.halos, VEHICLE_LAYER.dots, VEHICLE_LAYER.rings, VEHICLE_LAYER.picked] as const;
+export const VEHICLE_LAYERS = [VEHICLE_LAYER.tails, VEHICLE_LAYER.halos, VEHICLE_LAYER.dots, VEHICLE_LAYER.rings] as const;
 /** The marks are redrawn this often at most: while a ring goes out or a correction glides, or zoomed in close. */
 export const FRAME_MS = 100;
 /**
@@ -215,7 +214,7 @@ type Geo = { type: "FeatureCollection"; features: { type: "Feature"; properties:
 /** The marks and rings as one point collection, and each tail as pieces that fade toward its far end. */
 export function features(f: Frame): { marks: Geo; tails: Geo } {
   const marks: Geo = { type: "FeatureCollection", features: [] };
-  for (const d of f.drawn) marks.features.push({ type: "Feature", properties: { kind: "mark", id: d.id, system: d.system, source: d.source, halo: d.halo, picked: d.picked, ...(d.color && { color: d.color }) }, geometry: { type: "Point", coordinates: d.at } });
+  for (const d of f.drawn) marks.features.push({ type: "Feature", properties: { kind: "mark", id: d.id, system: d.system, source: d.source, halo: d.halo, ...(d.color && { color: d.color }) }, geometry: { type: "Point", coordinates: d.at } });
   for (const r of f.rings) marks.features.push({ type: "Feature", properties: { kind: "ring", id: r.id, system: r.system, t: r.t, ...(r.color && { color: r.color }) }, geometry: { type: "Point", coordinates: r.at } });
   const tails: Geo = { type: "FeatureCollection", features: [] };
   for (const t of f.tails) {
@@ -267,15 +266,11 @@ export interface TrainLayerOptions {
   /** The page's clock (ms): the service's, never the device's. */
   clock(): number;
   onPick(id: string): void;
-  /** After every frame, so the controller can move Caltrain's chips onto their dots. */
+  /** After every frame, so the controller can move Caltrain's chips and the picked train's badge onto their dots. */
   onFrame?(): void;
 }
 
-const signalEase = curveFn("arrive");
-const SIGNAL_MS = DUR.signal;
-const SIGNAL_SCALE = 2.75;
-
-/** Adds the five layers and two sources, and starts the timer. Paused while the document is hidden. */
+/** Adds the four layers and two sources, and starts the timer. Paused while the document is hidden. */
 export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLayers {
   const empty: Geo = { type: "FeatureCollection", features: [] };
   map.addSource(VEHICLE_SOURCE.marks, { type: "geojson", data: empty });
@@ -310,19 +305,6 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
     o.onFrame?.();
   };
 
-  /** The picked dot's Signal pulse, every animation frame: the one thing on the map that loops. */
-  const pulse = (t: number) => {
-    if (!map.getLayer(VEHICLE_LAYER.picked)) return;
-    if (reduced) {
-      map.setPaintProperty(VEHICLE_LAYER.picked, "circle-radius", MARK.picked + 3);
-      map.setPaintProperty(VEHICLE_LAYER.picked, "circle-stroke-opacity", 1);
-      return;
-    }
-    const k = signalEase((t % SIGNAL_MS) / SIGNAL_MS);
-    map.setPaintProperty(VEHICLE_LAYER.picked, "circle-radius", MARK.picked * (1 + (SIGNAL_SCALE - 1) * k));
-    map.setPaintProperty(VEHICLE_LAYER.picked, "circle-stroke-opacity", 0.55 * (1 - k));
-  };
-
   const tick = (t: number) => {
     raf = 0;
     if (removed || hidden()) return;
@@ -330,12 +312,9 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       lastAt = t;
       draw();
     }
-    const pickedOther = picked !== null && drawn.some((d) => d.picked && d.system !== "caltrain");
-    if (pickedOther) pulse(t);
     if (!vehicles.length) return;
-    // The pulse wants every animation frame; otherwise wake for the next frame (frameInterval).
-    if (pickedOther && !reduced) raf = requestAnimationFrame(tick);
-    else timer = setTimeout(() => {
+    // Wake for the next frame (frameInterval).
+    timer = setTimeout(() => {
       timer = undefined;
       if (!removed && !hidden()) raf = requestAnimationFrame(tick);
     }, Math.max(0, interval - (performance.now() - lastAt)));
@@ -387,8 +366,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       picked = p;
       draw();
       lastAt = performance.now();
-      // The next frame's time is from this draw: a wait still pending from before (seconds, on a quiet Bay) would hold
-      // back a pick's pulse, which wants the next animation frame.
+      // The next frame's time is from this draw: a wait still pending from before (seconds, on a quiet Bay) is dropped.
       clearTimeout(timer);
       timer = undefined;
       start();
@@ -401,14 +379,13 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       for (const layer of vehiclePaint(t)) {
         if (!map.getLayer(layer.id)) continue;
         const paint = (layer.paint ?? {}) as Record<string, unknown>;
-        for (const k of Object.keys(paint)) if (layer.id !== VEHICLE_LAYER.picked || !k.startsWith("circle-radius")) map.setPaintProperty(layer.id, k as never, paint[k] as never);
+        for (const k of Object.keys(paint)) map.setPaintProperty(layer.id, k as never, paint[k] as never);
       }
     },
     setReducedMotion(r) {
       reduced = r;
       state.jump = true;
       draw();
-      pulse(performance.now());
     },
     positions: () => drawn,
     hit(p) {

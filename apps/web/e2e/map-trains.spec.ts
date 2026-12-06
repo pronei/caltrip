@@ -4,7 +4,8 @@
 // network view. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
-import { LIVE } from "./live";
+import BOARDS from "./fixtures/boards-network.json" with { type: "json" };
+import { EVENING, LIVE, routeLive } from "./live";
 import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
 type Drawn = { id: string; system: string; at: [number, number]; alongM: number; standing: boolean; picked: boolean; source: string };
@@ -59,32 +60,37 @@ async function marks(page: Page, n = 1) {
 /** The page's clock, which follows the fake one: moved on by `ms`, every timer and frame on the way run. */
 const run = (page: Page, ms: number) => page.clock.runFor(ms);
 
-/** Switches systems off: the chips over the map on a phone, the switches in the sheet on a wide screen. */
+/** Switches systems on or off by their switches in the pane; on a phone, the Systems button opens the sheet to them first. */
 async function switchOff(page: Page, phone: boolean, names: string[]) {
-  for (const name of names) {
-    if (phone) await page.locator('[aria-label="Systems on the map"] button', { hasText: name }).click();
-    else await page.getByRole("switch", { name: new RegExp(`^${name}`) }).click();
+  if (phone && !(await page.locator("[data-sheet='half']").count())) {
+    await page.locator("button[data-systems-button]").click();
+    await expect(page.locator("[data-sheet='half']")).toHaveCount(1);
+    // The sheet rises in real time (CSS) while the page's clock is held: let it land before aiming at a switch.
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
   }
+  for (const name of names) await page.getByRole("switch", { name: new RegExp(`^${name}`) }).click();
 }
+/** A system's card under On the map: its head says its trains and where their places come from. */
+const card = (page: Page, id: string) => page.locator(`[data-system-card="${id}"]`);
 
 /**
- * Each mark of `system` on screen against its line as that system alone draws it (offset × 5 px to the right of the
- * line's direction, lines sorted by id as lineFeatures sorts them, on the hand the line's `facing` gives): `off`, its
+ * Each mark of `system` on screen against its line as that system alone draws it (its `slot` × 5 px to the right of the
+ * line's direction, on the hand the line's `facing` gives): `off`, its
  * distance (px) to that drawn offset line; `signed`, how far right of the centreline it sits by the nearest stretch;
  * and its drawn colour.
  */
 async function soloOffsets(page: Page, system: string) {
   return page.evaluate(async (system) => {
     const w = window as unknown as W & { __caltripMap: { queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
-    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; facing: 1 | -1; shape: [number, number][] }[] };
-    const lines = net.lines.filter((l) => l.system === system).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; slot: number; facing: 1 | -1; shape: [number, number][] }[] };
+    const lines = net.lines.filter((l) => l.system === system);
     const colors = new Map(w.__caltripMap.queryRenderedFeatures({ layers: ["vehicle-dots"] }).map((f) => [String(f.properties.id), f.properties.color as string | undefined]));
     const out: { id: string; off: number; signed: number; want: number; color?: string; lineColor: string }[] = [];
     for (const d of w.__caltripTrains()) {
       if (d.system !== system) continue;
       const i = lines.findIndex((l) => l.id === (d as unknown as { line: string }).line);
       if (i < 0) continue;
-      const want = (i - (lines.length - 1) / 2) * 5 * lines[i].facing;
+      const want = lines[i].slot * 5 * lines[i].facing;
       const p = w.__caltripMap.project(d.at);
       let near = Infinity, signed = 0, off = Infinity;
       const pts = lines[i].shape.map((c) => w.__caltripMap.project(c));
@@ -123,8 +129,7 @@ for (const vp of VIEWPORTS) {
       // No DOM node per other system's train: only Caltrain's chips are elements.
       expect(await page.locator("button[data-train]").count()).toBe(by("caltrain"));
       expect(await page.locator("[data-vehicle]").count()).toBe(0);
-      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "BART" }).click();
-      else await page.getByRole("switch", { name: /^BART/ }).click();
+      await switchOff(page, vp.name === "phone", ["BART"]);
       await run(page, 300);
       expect((await drawn(page)).filter((d) => d.system === "bart")).toHaveLength(0);
       expect((await drawn(page)).filter((d) => d.system === "muni").length).toBeGreaterThan(0);
@@ -135,21 +140,20 @@ for (const vp of VIEWPORTS) {
       await marks(page, 50);
       expect((await drawn(page)).filter((d) => d.system === "ferry")).toHaveLength(0);
       await expect(page.getByRole("switch", { name: /^Ferries/ })).toHaveAttribute("aria-checked", "false");
-      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "Ferries" }).click();
-      else await page.getByRole("switch", { name: /^Ferries/ }).click();
+      await switchOff(page, vp.name === "phone", ["Ferries"]);
       await run(page, 300);
       const boats = (await drawn(page)).filter((d) => d.system === "ferry");
       expect(boats.length).toBeGreaterThan(0);
       for (const b of boats) expect(b.line, b.id).toMatch(/^ferry:/);
-      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("positions from 511");
+      await expect(card(page, "ferry")).toContainText("positions from 511");
     });
 
-    test("each system's row says where its places come from", async ({ page }) => {
+    test("each system's card says where its places come from", async ({ page }) => {
       await open(page, "/map/");
       await marks(page);
-      await expect(page.getByRole("switch", { name: /^BART/ })).toContainText("42 trains · estimated from BART's stop times");
-      await expect(page.getByRole("switch", { name: /^Muni Metro/ })).toContainText("positions from 511");
-      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("No live data right now");
+      await expect(card(page, "bart")).toContainText(/42 trains · estimated from BART[’']s stop times/);
+      await expect(card(page, "muni")).toContainText("positions from 511");
+      await expect(card(page, "ferry")).toContainText("Off · San Francisco Bay Ferry, Golden Gate Ferry");
     });
 
     test("with only BART on, every dot lies on its own line, in its line's colour", async ({ page }) => {
@@ -174,7 +178,7 @@ for (const vp of VIEWPORTS) {
       // its shape runs the other way round from ACE's where they share track (so its place is on the other hand).
       await open(page, "/map/");
       await marks(page, 50);
-      await switchOff(page, vp.name === "phone", ["Caltrain", "BART", "VTA", "Muni", vp.name === "phone" ? "Rail" : "Regional rail"]);
+      await switchOff(page, vp.name === "phone", ["Caltrain", "BART", "VTA", "Muni", "Regional rail"]);
       await run(page, 1500);
       const offs = await soloOffsets(page, "rail");
       expect(offs.map((o) => [o.id, o.lineColor])).toEqual([["rail:AM:545", ""]]);
@@ -269,7 +273,7 @@ for (const vp of VIEWPORTS) {
         expect(compared).toBeGreaterThan(50);
       });
 
-      test("tapping another system's train picks it: the address, one line in the sheet, a close button", async ({ page }) => {
+      test("tapping another system's train picks it: the address, its card in the sheet, a close button", async ({ page }) => {
         await open(page, "/map/");
         await marks(page, 50);
         // The whole ring on a phone has no BART or VTA train 30 px clear of the rest: centre, close in, on the one with
@@ -302,15 +306,16 @@ for (const vp of VIEWPORTS) {
         await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(target!.id);
         const card = page.locator('section[aria-label="The train you picked"]');
         await expect(card).toBeVisible();
-        await expect(card.locator("[data-said]")).toHaveCount(1);
+        // Board 31's card: its system and line, where it is, how its place is known with its mark.
+        await expect(card.locator("h3")).toHaveText(/^(BART|VTA light rail) · /);
+        await expect(card.locator("[data-line-swatch]")).toHaveCount(1);
+        await expect(card.locator("[data-state]")).toHaveCount(1);
         await expect(card.locator("a")).toHaveCount(0);
         await expect(card.getByRole("button", { name: "Stop following this train" })).toHaveCount(1);
-        // It pulses: the picked layer's ring grows and fades, the one thing that loops.
+        // It is its badge, pulsing: the Signal loop, the one thing that loops.
         await expect.poll(async () => JSON.stringify((await drawn(page)).filter((d) => d.picked).map((d) => d.id))).toBe(JSON.stringify([target!.id]));
-        const r1 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-        await run(page, 400);
-        const r2 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-        expect(r1).not.toEqual(r2);
+        await expect(page.locator("[data-badge]")).toHaveAttribute("data-kind", target!.id.startsWith("bart:") ? "metro-train" : "light-rail");
+        await expect.poll(() => page.locator("[data-badge] [data-pulse]").evaluate((el) => el.getAnimations().some((a) => a.effect?.getTiming().iterations === Infinity))).toBe(true);
         await card.getByRole("button", { name: "Stop following this train" }).click();
         await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBeNull();
       });
@@ -341,24 +346,57 @@ for (const vp of VIEWPORTS) {
     test("under reduced motion marks hold still between reports and nothing pulses", async ({ page }) => {
       await open(page, "/map/?train=" + encodeURIComponent(NETWORK.vehicles.find((v) => v.system === "bart")!.id));
       const a = new Map((await marks(page, 50)).map((d) => [d.id, d.alongM]));
-      const r1 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
       await run(page, 3000);
       const b = await drawn(page);
       for (const d of b) if (a.has(d.id)) expect(d.alongM, d.id).toBe(a.get(d.id));
-      const r2 = await page.evaluate(() => (window as unknown as W).__caltripMap.getPaintProperty("vehicle-picked", "circle-radius"));
-      expect(r2).toEqual(r1);
+      // The picked train's badge holds a still ring.
+      await expect(page.locator("[data-badge]")).toHaveAttribute("data-still", "");
+      expect(await page.locator("[data-badge]").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
       expect(await page.evaluate(() => (window as unknown as W).__caltripMap.queryRenderedFeatures({ layers: ["vehicle-rings"] }).length)).toBe(0);
-      await expect(page.locator('section[aria-label="The train you picked"] h3')).toHaveText(/^Following a BART train$/);
+      await expect(page.locator('section[aria-label="The train you picked"] h3')).toHaveText("Following BART · Yellow line to San Bruno");
     });
 
     test("the Area sheet at Millbrae lists BART's next departures with their source", async ({ page }) => {
       await open(page, "/map/millbrae/", { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
-      const bart = page.locator('section[aria-label="BART departures"]');
-      await expect(bart.locator("h4")).toHaveText("BART · Millbrae");
-      await expect(bart.locator("[data-conn-row]")).toHaveCount(CONNECTIONS_MILLBRAE.systems[0].departures.length);
-      await expect(bart.locator("[data-conn-row]").first()).toContainText("Red");
-      await expect(bart.locator("[data-conn-row]").first()).toContainText(/in \d+ min/);
-      await expect(bart.locator("[data-conn-source]")).toHaveText("Estimated from BART's stop times");
+      const bart = page.locator('[data-connecting] .ct-js-only [data-change-system="bart"]');
+      await expect(bart.locator("h4")).toHaveText("BART");
+      await expect(bart.getByRole("list", { name: "BART, next departures" }).locator("[data-change-row]")).toHaveCount(CONNECTIONS_MILLBRAE.systems[0].departures.length);
+      await expect(bart.locator("[data-change-row]").first()).toContainText("Red");
+      await expect(bart.locator("[data-change-row]").first()).toContainText(/in \d+ min/);
+      await expect(bart.locator("[data-change-source]")).toHaveText(/^Estimated from BART[’']s stop times, (just now|\d+ (second|minute)s? ago)$/);
+    });
+
+    test("at San Jose Diridon a long line name keeps its destination whole, the time and minutes on its first line", async ({ page }) => {
+      test.skip(vp.name !== "desktop", "measured at 1440×900, as board 7");
+      // The canvas's moment and its Diridon connections (fixtures/boards-network.json, illustrative): ACE is named
+      // "Altamont Commuter Express" in the network file, as the live service sends it.
+      await page.clock.install({ time: EVENING });
+      await routeLive(page, { "connections/san-jose-diridon": BOARDS["connections/san-jose-diridon"] });
+      await page.goto("/map/san-jose-diridon/");
+      const ace = page.locator('[data-connecting] .ct-js-only [data-change-system="rail"] [data-change-row]').filter({ hasText: "Altamont Commuter Express" });
+      await expect(ace).toHaveCount(1);
+      const fit = await ace.evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        const to = row.querySelector('[class*="_to_"]')!;
+        const range = document.createRange();
+        range.selectNodeContents(to);
+        const rects = [...range.getClientRects()];
+        const inside = rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5);
+        const time = row.querySelector(":scope > time")!.getBoundingClientRect();
+        const line = row.querySelector('[class*="_line_"]')!.getBoundingClientRect();
+        const mins = row.querySelector('[class*="_chIn_"]')!.getBoundingClientRect();
+        return { text: to.textContent, inside, clipped: to.scrollWidth > to.clientWidth + 0.5, height: box.height, timeTop: time.top, lineTop: line.top, timeRight: time.right, minsLeft: mins.left, minsRight: mins.right, rowRight: box.right };
+      });
+      expect(fit.text).toBe("to Stockton");
+      expect(fit.inside).toBe(true);
+      expect(fit.clipped).toBe(false);
+      expect(fit.height).toBeGreaterThanOrEqual(40);
+      // The time sits on the line's first line, at the right.
+      expect(Math.abs(fit.timeTop - fit.lineTop)).toBeLessThan(6);
+      // The time is in its own column, just left of the minutes, and the minutes end at the row's right.
+      expect(fit.timeRight).toBeLessThanOrEqual(fit.minsLeft);
+      expect(fit.minsLeft - fit.timeRight).toBeLessThan(20);
+      expect(Math.abs(fit.rowRight - fit.minsRight)).toBeLessThan(1);
     });
 
     test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {
@@ -371,7 +409,7 @@ for (const vp of VIEWPORTS) {
       for (const v of caltrain) await expect(page.locator(`button[data-train="${v.id}"]`)).toBeAttached();
       await expect.poll(() => page.locator("button[data-train]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== "hidden").length)).toBeGreaterThan(0);
       expect((await drawn(page)).length).toBe(0);
-      await expect(page.getByRole("switch", { name: /^BART/ })).toContainText("No live data right now");
+      await expect(card(page, "bart")).toContainText("No live data right now");
     });
 
     test("200 marks on the map: no control covered, and the map stays quick", async ({ page }) => {
@@ -399,7 +437,7 @@ for (const vp of VIEWPORTS) {
         if (systems) await page.addInitScript((s) => localStorage.setItem("caltrip.mapSystems", JSON.stringify(s)), systems);
         await open(page, path, { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
         await marks(page, systems ? 5 : 50);
-        if (path === "/map/millbrae/") await expect(page.locator('section[aria-label="BART departures"] [data-conn-row]').first()).toBeVisible();
+        if (path === "/map/millbrae/") await expect(page.locator('[data-change-system="bart"] [data-change-row]').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await run(page, 1000);
         expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded")), "Archivo loaded").toBe(true);
@@ -411,3 +449,49 @@ for (const vp of VIEWPORTS) {
     }
   }
 }
+
+// A network view whose moment is days from the page's clock (the fixture is Thanksgiving 11:43 AM; the page's clock
+// here is Tuesday, Dec 1, 5:57 PM). The page has no heartbeat to correct its clock by, so the view is days old to it.
+// What it should draw is what it draws with no live service: the timetable's Caltrain trains for the minute, and no
+// other system's days-old places as if they were now.
+// DEFECT (#234, found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's:
+// the fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
+// system's days-old marks. This test pins the defect as it is, so a broken setup can't pass for it. When #234 is
+// fixed it goes red: invert it then, to the page setting such a view aside (the list and the map as with no live
+// service, no row saying "reported").
+test.describe("a network view days from the page's clock", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  /** The trains list's numbers and the ids drawn on the map, a moment after the map is up. */
+  async function seen(page: Page, views: Record<string, unknown>) {
+    await page.clock.install({ time: EVENING });
+    await routeLive(page, views);
+    await page.goto("/map/");
+    await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
+    await expect(page.locator("[data-trains] button[data-train-row]").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    return page.evaluate(() => ({
+      rows: [...document.querySelectorAll<HTMLElement>("[data-trains] button[data-train-row]")].map((b) => b.dataset.trainRow!).sort(),
+      drawn: (window as unknown as W).__caltripTrains().map((d) => d.id).sort(),
+      // The rows' own words (the train key under them says "Just reported" whatever is drawn).
+      reported: [...document.querySelectorAll("[data-trains] button[data-train-row]")].some((b) => /\breported\b/.test(b.textContent ?? "")),
+    }));
+  }
+
+  test("is drawn as now (#234): its days-old trains are listed as reported beside the timetable's, and other systems' marks drawn", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const without = await seen(await ctx.newPage(), {});
+    expect(without.rows.length, "the timetable places trains at 5:57 PM").toBeGreaterThan(5);
+    expect(without.reported, "with no live service, no row says reported").toBe(false);
+    const withOld = await seen(await ctx.newPage(), { network: NETWORK });
+    const old = NETWORK.vehicles.filter((v) => v.system === "caltrain").map((v) => v.id);
+    expect(old.length, "the fixture has Caltrain trains").toBeGreaterThan(0);
+    // The defect, as it is: the view's days-old Caltrain trains are in the list and say they were reported...
+    expect(withOld.rows.filter((n) => old.includes(n)).length, "the view's days-old trains are listed").toBeGreaterThan(0);
+    expect(withOld.reported, "a row says it was reported").toBe(true);
+    // ...beside the timetable's for the evening...
+    expect(withOld.rows.filter((n) => without.rows.includes(n)).length, "the timetable's trains are listed too").toBeGreaterThan(0);
+    // ...and every other system's days-old marks are drawn.
+    expect(withOld.drawn.filter((id) => id.includes(":")).length, "other systems' days-old marks are drawn").toBeGreaterThan(0);
+    await ctx.close();
+  });
+});

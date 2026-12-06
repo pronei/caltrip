@@ -65,6 +65,8 @@ type SystemStatus struct {
 	// How often its feed is fetched now; absent when the budget has switched it off.
 	EverySeconds float64 `json:"everySeconds,omitempty"`
 	Note         string  `json:"note,omitempty"`
+	// The next timetabled departure when the system is on the map with nothing running; only for systems with a timetable (ferry, rail).
+	NextAt *time.Time `json:"nextAt,omitempty"`
 }
 
 // NetworkView is the payload of /now/network and the snapshot of /sse/network.

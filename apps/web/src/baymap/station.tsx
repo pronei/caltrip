@@ -1,6 +1,9 @@
 // The Station view, whole: the schematic (kit PlatformPlan, no basemap) and its sheet, with its own live
 // subscriptions, clock and board, so the island only mounts it. A train is drawn only while it is arriving, at the
 // platform or departing by 511's times or position (./platform.ts); the timetable alone outlines the next train.
+// This is the Station mode: /map/<station>/platforms ships it in its first script (BayMapStation); the other map pages
+// load it after hydration (./modes.ts). What only the Station view shows belongs here or in a part only this file
+// imports (./platform.ts, ../map/plans); never import it from the core (islands/BayMap.tsx) or another mode.
 import type { LiveDeparture, NetworkView, StationView as LiveStationView } from "@caltrip/data/live/browser";
 import { DepartureRow, PlatformPlan, Provenance, Sheet, type PlatformPlanProps, type PlatformPlanTrain, type SheetProps } from "@caltrip/ui";
 import { useMemo, useState } from "react";
@@ -13,6 +16,7 @@ import { stationNotices } from "../lib/alerts";
 import { useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import { shortcutPath } from "./camera";
+import type { StationMode } from "./modes";
 import { untilTimetable } from "./sheets";
 import { bannerText, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
 import { useTimetable } from "./timetable";
@@ -119,7 +123,7 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
   );
 }
 
-export function StationView(p: {
+export type StationViewProps = {
   station: MapStation;
   corridor: Corridor;
   first: MapFirstPaint;
@@ -131,7 +135,9 @@ export function StationView(p: {
   sheet: Pick<SheetProps, "height" | "onHeightChange" | "className">;
   planClassName?: string;
   foot?: string;
-}) {
+};
+
+export function StationView(p: StationViewProps) {
   const { station, corridor, first } = p;
   const live = useLive<LiveStationView>(SCENARIO ? null : station.id);
   // 511's position, for "stopped here" (the network view's `standing`). Without it the times alone decide.
@@ -197,7 +203,7 @@ export function StationView(p: {
 
   return (
     <>
-      <div className={cx(s.plan, p.planClassName)}>
+      <div className={cx(s.plan, p.planClassName)} data-station-view="">
         <PlatformPlan {...layout} trains={trains} banners={banners} className={s.planBody} />
         <div className={s.planCaption}>
           {stale ? <p className={cx(s.planStale, "ct-text-small")}>Live times are out of date, so no train is drawn.</p> : null}
@@ -226,3 +232,6 @@ export function StationView(p: {
     </>
   );
 }
+
+/** The Station mode, as the island takes it (./modes.ts). */
+export const station: StationMode = { StationView };

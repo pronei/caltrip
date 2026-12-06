@@ -5,6 +5,8 @@
 }
 .root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .root:disabled { cursor: not-allowed; opacity: .55; }
+/* hideLabel: only the track shows, centred in a hit area at least 44px each way. */
+.bare { position: relative; width: auto; min-width: var(--ct-target); justify-content: center; padding: 0; }
 .text { display: grid; gap: 2px; }
 .label { font-size: 15px; line-height: 21px; font-weight: 700; }
 .description { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }

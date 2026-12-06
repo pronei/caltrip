@@ -19,16 +19,27 @@ export type Point = { type: "Point"; coordinates: LngLat };
 export type LineProps = { id: string; system: SystemId; name: string; color: string; offset: number; solo: boolean; side: number };
 export type StopProps = { id: string; system: SystemId; name: string; rank: StationRank; named: boolean };
 
+const KEY_ORDER = new Intl.Collator("en", { numeric: true });
+/**
+ * The order of a system's lines: by name, as its key lists them (server.ts › systemLines) and as they sit side by
+ * side with the system on alone, so a line keeps one place on the map and in the key.
+ */
+export function byKeyName(a: { name: string }, b: { name: string }): number {
+  return KEY_ORDER.compare(a.name, b.name);
+}
+
 /**
  * The lines of every system that is on. With several on, one colour per system (the style's token: `color` is
  * empty) and no offsets. With one on, each line takes its own colour (empty where the agency publishes none: the
- * style draws it in its system's) and its place side by side with the others, sorted by id and on the hand its
- * `facing` gives, so lines that share track all show, the opposite way round too.
+ * style draws it in its system's) and its place side by side with the others, in the key's order (its `slot`, from
+ * server.ts › soloPlaces) and on the hand its `facing` gives, so lines that share track all show, the opposite way
+ * round too.
  */
 export function lineFeatures(n: PageNetwork, on: SystemsOn, solo: SystemId | null): FeatureCollection<LineString, LineProps> {
   const lines = n.lines.filter((l) => on[l.system]);
-  const mine = solo ? lines.filter((l) => l.system === solo).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : [];
-  const offset = new Map(mine.map((l, i) => [l.id, (i - (mine.length - 1) / 2) * l.facing]));
+  const mine = solo ? lines.filter((l) => l.system === solo).sort(byKeyName) : [];
+  // A network file from before slots (a device's cached copy) has none: such a line sits on its centreline.
+  const offset = new Map(mine.map((l) => [l.id, (l.slot ?? 0) * l.facing]));
   const ordered = solo ? [...lines.filter((l) => l.system !== solo), ...mine] : lines;
   return {
     type: "FeatureCollection",

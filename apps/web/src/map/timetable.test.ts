@@ -72,10 +72,10 @@ it("says when, in the line's time zone", () => {
   expect(formatWhen(fx.NOW)).toBe("Thursday, Oct 22, 5:57 PM");
 });
 
-// #122: the live service places a train from 511's stop times when 511's position contradicts them. The position
+// #122: the live service places a train from 511’s stop times when 511's position contradicts them. The position
 // below is the service's estimate for 162 from its README; laid over the timetable at the scenario's 5:57 PM it is
 // only a shape to carry through, not a claim about that moment.
-describe("a position the live service estimated from 511's stop times", () => {
+describe("a position the live service estimated from 511’s stop times", () => {
   const est = { train: 162, service: "local" as const, direction: "sb" as const, lat: 37.61518, lon: -122.39923, between: ["san-bruno", "millbrae"] as [string, string], fraction: 0.5, asOf: "2026-11-18T04:43:30Z", provenance: "live" as const, estimated: "stop-times" as const };
   const v162 = withLiveVehicles(now, [est], schedule).find((v) => v.train === 162)!;
   const corridor = createCorridor(mapStations());
@@ -91,7 +91,7 @@ describe("a position the live service estimated from 511's stop times", () => {
 
   it("says so in the map's list of trains", () => {
     const asOf = Date.parse(est.asOf);
-    expect(trainSaid(corridor, v162, asOf)).toBe("Southbound Local 162, between San Bruno and Millbrae, estimated from 511's stop times");
+    expect(trainSaid(corridor, v162, asOf)).toBe("Southbound Local 162, between San Bruno and Millbrae, estimated from 511’s stop times");
     expect(trainSaid(corridor, { ...v162, estimated: undefined }, asOf + 30_000)).toBe("Southbound Local 162, between San Bruno and Millbrae, reported 30 seconds ago");
   });
 });

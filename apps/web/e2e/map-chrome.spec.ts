@@ -1,6 +1,7 @@
 // The live map's chrome (#83, #89, WP17, with 200 marks from WP18): at 1440×900 and 390×844, on /map, an Area and a Station, at every sheet
-// height the map has, and after turning the map, zooming in until it snaps, switching BART off and picking a train,
-// nothing covers a map control (no "intercepts pointer events") and no two controls' boxes overlap, the sheet included.
+// height the map has, and after turning the map, zooming in until it snaps, switching BART off, picking a train and (on
+// a wide screen) putting the pane away, nothing covers a map control (no "intercepts pointer events") and no two
+// controls' boxes overlap, the sheet included.
 // The site header isn't drawn on map pages. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
 import { withMarks } from "./fixtures/marks";
@@ -30,14 +31,17 @@ const CONTROLS: Record<string, string> = {
   note: '[class*="_note_"]',
   failNote: '[class*="_failNote_"]',
   shortcuts: 'nav[aria-label="Map views"]',
-  chips: '[role="group"][aria-label="Systems on the map"]',
+  systems: "button[data-systems-button]",
+  // Put away with a set that isn't the usual one, its name carries the count: "Show panel. Systems, 5 of 6 on the map".
+  pane: 'button[aria-label^="Hide panel"], button[aria-label^="Show panel"]',
+  glance: "button[data-floating-glance]",
   sheet: 'section[class*="_sheet_"]',
 };
 /** What a rider clicks: every one must receive the click itself. */
 const CLICKABLE = [
   'a[aria-label="Caltrip home"]', 'button[aria-label^="North,"]', 'button[aria-label="Show where I am"]', 'button[aria-label="Zoom in"]',
   'button[aria-label="Zoom out"]', 'nav[aria-label="Map views"] a', '[class*="_attribution_"] a', 'section[class*="_sheet_"] > button',
-  '[aria-label="Systems on the map"] button',
+  "button[data-systems-button]", 'button[aria-label^="Hide panel"]', 'button[aria-label^="Show panel"]', "button[data-floating-glance]",
 ];
 
 async function open(page: Page, path: string, kind: string) {
@@ -124,7 +128,7 @@ for (const vp of VIEWPORTS) {
           });
           expect(strays, "page parts over the map").toEqual([]);
           const base = ["back", "shortcuts", "sheet"];
-          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["chips"] : [])];
+          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["systems"] : ["pane"])];
           await clear(page, "on arrival", mapped);
           if (kind === "station") return;
 
@@ -141,15 +145,26 @@ for (const vp of VIEWPORTS) {
           }
           await clear(page, "after the snap", mapped);
 
-          // BART switched off: on a phone its chip, on a wide screen its switch.
-          if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "BART" }).click();
-          else await page.locator('[role="group"][aria-label="Systems"] button', { hasText: "BART" }).or(page.getByRole("switch", { name: /^BART/ })).first().click();
+          // BART switched off: on a phone the Systems button opens the sheet to the switches first.
+          if (vp.name === "phone") {
+            await page.locator(CONTROLS.systems).click();
+            // The sheet rises in real time while the page's clock is held: let it land before aiming at a switch.
+            await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+          }
+          await page.locator('[role="group"][aria-label="Systems"] button', { hasText: "BART" }).or(page.getByRole("switch", { name: /^BART/ })).first().click();
           await clear(page, "after switching BART off", mapped);
 
           // The first train picked (its mark on the map; the Area's list may have no train nearby).
           await page.locator("button[data-train]").first().evaluate((b: HTMLButtonElement) => b.click());
           await expect(page.getByText(/^Stop following the \d+$/)).toHaveCount(1);
           await clear(page, "after picking a train", mapped);
+
+          // The pane put away, the train still picked: its glance floats beside the column, the column at the edge.
+          if (vp.name === "desktop") {
+            await page.getByRole("button", { name: "Hide panel" }).click();
+            await expect(page.locator(CONTROLS.glance)).toBeVisible();
+            await clear(page, "with the pane put away", [...mapped.filter((c) => c !== "sheet"), "glance"]);
+          }
         });
       }
     }

@@ -1,7 +1,7 @@
 // MapLibre for the new map: a free camera (drag, pinch or wheel, turn with two fingers or ctrl-drag; never tilt),
 // the network's lines and stops, Caltrain's stations as connection marks, the snap to a station, and Caltrain's
-// trains placed every frame. The only file that imports maplibre-gl; the island loads it with import(), after
-// hydration, with PMTiles, MapLibre's worker and its CSS.
+// trains and the picked train's badge placed every frame. The only file that imports maplibre-gl; the island loads
+// it with import(), after hydration, with PMTiles, MapLibre's worker and its CSS.
 import type { GeoJSONSource, Map as MapLibreMap, MapLibreEvent } from "maplibre-gl";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { StationRank, SystemId } from "@caltrip/data/network";
@@ -22,6 +22,11 @@ export interface BayMapOptions {
   container: HTMLElement;
   /** Holds one element per Caltrain train with `data-train`; the controller places each over its train. */
   trains: HTMLElement;
+  /**
+   * One element the controller keeps over the picked train; hidden when nothing is picked or the train isn't drawn.
+   * Once placed for a pick it stays where the train was last drawn, so the badge in it can Depart there.
+   */
+  badge: HTMLElement;
   /** Absolute URL of the Bay's .pmtiles archive. */
   tiles: string;
   /** Read the archive in one request instead of by ranges: the dev fixture, on hosts without byte serving (#57). */
@@ -57,15 +62,24 @@ export interface BayMapOptions {
 export interface BayMapController {
   /** M4 and M6 add their layers through this. */
   readonly map: MapLibreMap;
-  /** Glide to a camera, its length from the distance (brake); at once under reduced motion. */
-  go(c: Camera, o?: { instant?: boolean }): void;
+  /**
+   * Glide to a camera, its length from the distance (brake); at once under reduced motion. With `viewport`, the camera
+   * is for that new viewport and its padding Glides there in the same move (the pane put away or brought back at Bay).
+   */
+  go(c: Camera, o?: { instant?: boolean; viewport?: Viewport }): void;
   /** Settle on a station: its Area framing at the current bearing, and the snap. */
   showStation(id: string): void;
   zoomBy(steps: 1 | -1): void;
   resetBearing(to: number): void;
   centerOn(at: LngLat, zoom?: number): void;
   camera(): Camera;
+  /** At least one Caltrain station is inside the visible map: the viewport less its padding (the header, the sheet or pane). */
+  stationOnScreen(): boolean;
+  /** Some of a system's lines is inside the visible map. */
+  systemOnScreen(id: SystemId): boolean;
   setViewport(v: Viewport): void;
+  /** A new viewport whose padding changed: the place at the middle of the visible map stays there, with a Glide. */
+  repad(v: Viewport): void;
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
   setSystems(on: SystemsOn): void;
@@ -75,6 +89,10 @@ export interface BayMapController {
   setVehicles(vehicles: NetworkVehicle[], picked: string | null): void;
   /** Where each train was drawn on the last frame (the e2e tests read this). */
   vehiclePositions(): DrawnVehicle[];
+  /** The picked train, of any system (a Caltrain number or "<system>:<id>"): the badge goes over it from now. */
+  setPicked(id: string | null): void;
+  /** Places the chips and the badge now, from the last frame: the island calls it when it has drawn them anew. */
+  redraw(): void;
   /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
   setCorridors(station: string | null): void;
   destroy(): void;
@@ -128,6 +146,57 @@ function stylesheet(href: string): Promise<void> {
   return loaded;
 }
 
+/**
+ * Where a point is on the map's screen, or null when it is more than 40px off it. The container's size is read here,
+ * once: a frame takes this before it writes any mark's place, so the browser never lays out between the writes.
+ */
+export function screenOf(container: HTMLElement, project: (p: LngLat) => { x: number; y: number }): (p: LngLat) => { x: number; y: number } | null {
+  const { clientWidth: w, clientHeight: h } = container;
+  return (p) => {
+    const q = project(p);
+    return q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40 ? q : null;
+  };
+}
+
+/** Each of Caltrain's chips (`data-train`) over its train, hidden when it isn't drawn or is off the map. Writes only. */
+export function placeChips(trains: HTMLElement, at: Map<string, LngLat>, on: (p: LngLat) => { x: number; y: number } | null): void {
+  for (const el of trains.querySelectorAll<HTMLElement>("[data-train]")) {
+    const p = at.get(el.dataset.train ?? "");
+    const q = p ? on(p) : null;
+    el.style.visibility = q ? "" : "hidden";
+    if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+  }
+}
+
+/**
+ * Whether any of a line is inside a box on the screen (the visible map: the viewport less its padding): a point of it,
+ * or a stretch passing through between two points outside (Liang–Barsky).
+ */
+export function lineInBox(shape: LngLat[], project: (p: LngLat) => { x: number; y: number }, box: { left: number; top: number; right: number; bottom: number }): boolean {
+  const inside = (q: { x: number; y: number }) => q.x >= box.left && q.x <= box.right && q.y >= box.top && q.y <= box.bottom;
+  let a: { x: number; y: number } | null = null;
+  for (const p of shape) {
+    const b = project(p);
+    if (inside(b)) return true;
+    if (a) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      let t0 = 0, t1 = 1, meets = true;
+      for (const [d, q] of [[-dx, a.x - box.left], [dx, box.right - a.x], [-dy, a.y - box.top], [dy, box.bottom - a.y]]) {
+        if (d === 0) {
+          if (q < 0) meets = false;
+          continue;
+        }
+        const r = q / d;
+        if (d < 0) t0 = Math.max(t0, r);
+        else t1 = Math.min(t1, r);
+      }
+      if (meets && t0 <= t1) return true;
+    }
+    a = b;
+  }
+  return false;
+}
+
 class Controller implements BayMapController {
   readonly map: MapLibreMap;
   readonly ready: Promise<void>;
@@ -152,6 +221,13 @@ class Controller implements BayMapController {
   /** The network view's trains are drawn: Caltrain's chips follow the layers, not the animator. */
   private fromNetwork = false;
   private pendingVehicles: { vehicles: NetworkVehicle[]; picked: string | null } | null = null;
+  /** The picked train, where Caltrain's trains were drawn on the last frame (by number), and the pick the badge was
+   * last placed for. */
+  private picked: string | null = null;
+  private caltrainAt = new Map<string, LngLat>();
+  private badgeFor: string | null = null;
+  /** Hides the host once the badge has had time to Depart from a train no longer drawn. */
+  private badgeGone: ReturnType<typeof setTimeout> | undefined;
   /** The system whose lines are parted side by side (or parting, or closing back up), and how far apart (0 to 1). */
   private soloOf: SystemId | null = null;
   private partK = 0;
@@ -289,6 +365,21 @@ class Controller implements BayMapController {
     return { center: [c.lng, c.lat], zoom: this.map.getZoom(), bearing: this.map.getBearing() };
   }
 
+  stationOnScreen(): boolean {
+    const { width, height, padding: p } = this.viewport;
+    return this.o.stations.some((st) => {
+      const q = this.map.project(st.at);
+      return q.x >= p.left && q.x <= width - p.right && q.y >= p.top && q.y <= height - p.bottom;
+    });
+  }
+
+  systemOnScreen(id: SystemId): boolean {
+    const { width, height, padding: p } = this.viewport;
+    const box = { left: p.left, top: p.top, right: width - p.right, bottom: height - p.bottom };
+    const project = (at: LngLat) => this.map.project(at);
+    return this.o.network.lines.some((l) => l.system === id && lineInBox(l.shape, project, box));
+  }
+
   private onMoveEnd = () => {
     const byUser = this.byUser;
     this.byUser = this.moving = false;
@@ -319,10 +410,27 @@ class Controller implements BayMapController {
     return Math.max(brakeZoom(c.zoom - from.zoom), brake(px));
   }
 
-  go(c: Camera, o: { instant?: boolean } = {}): void {
+  /** How far the middle of the visible map travels on the screen when the padding becomes `v`'s: half the change each way. */
+  private shiftTo(v: Viewport): number {
+    const a = this.viewport.padding, b = v.padding;
+    return Math.hypot((b.left - b.right - (a.left - a.right)) / 2, (b.top - b.bottom - (a.top - a.bottom)) / 2);
+  }
+
+  go(c: Camera, o: { instant?: boolean; viewport?: Viewport } = {}): void {
     // Whatever a shortcut frames, the snap follows it: an Area framing is snapped, a Bay framing is not.
     this.snapped = snapTarget(c, this.o.stations);
-    this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, duration: o.instant ? 0 : this.durationTo(c), easing: curveFn("glide"), essential: true });
+    const v = o.viewport;
+    // A new padding moves the picture too: Bay's ring fills the map's height either way, so its centre may not move at all.
+    const duration = o.instant || this.reduced ? 0 : Math.max(this.durationTo(c), v ? brake(this.shiftTo(v)) : 0);
+    if (v) this.viewport = v;
+    this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, ...(v && { padding: v.padding }), duration, easing: curveFn("glide"), essential: true });
+  }
+
+  repad(v: Viewport): void {
+    // MapLibre keeps its centre at the middle of the padded box, so easing the padding alone keeps that place there.
+    const duration = this.reduced ? 0 : brake(this.shiftTo(v));
+    this.viewport = v;
+    this.map.easeTo({ padding: v.padding, duration, easing: curveFn("glide"), essential: true });
   }
 
   showStation(id: string): void {
@@ -570,6 +678,21 @@ class Controller implements BayMapController {
     this.pendingVehicles = { vehicles, picked };
     this.fromNetwork = true;
     this.trainLayers?.set(vehicles, this.systems, picked);
+    this.setPicked(picked);
+  }
+
+  setPicked(id: string | null): void {
+    if (id === this.picked) return;
+    this.picked = id;
+    // A new pick: placed now, from the last frame, so its badge never shows where the last one was.
+    this.placeBadge(screenOf(this.o.container, (p) => this.map.project(p)));
+    this.kick();
+  }
+
+  redraw(): void {
+    if (this.removed) return;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.frame(performance.now());
   }
 
   vehiclePositions(): DrawnVehicle[] {
@@ -584,22 +707,57 @@ class Controller implements BayMapController {
     this.raf = 0;
     const { trains, moving } = this.animator.frame(now);
     // From the network view, a chip rides its dot (the layers' last frame); otherwise the animator's glide.
-    const at = this.fromNetwork
+    this.caltrainAt = this.fromNetwork
       ? new Map(this.vehiclePositions().filter((d) => d.system === "caltrain").map((d) => [d.id, d.at]))
       : new Map(trains.map((t) => [String(t.position.train), t.at]));
-    const { clientWidth: w, clientHeight: h } = this.o.container;
-    for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
-      const p = at.get(el.dataset.train ?? "");
-      const q = p && this.systems.caltrain ? this.map.project(p) : null;
-      const shown = Boolean(q && q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40);
-      el.style.visibility = shown ? "" : "hidden";
-      if (q && shown) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
-    }
+    // The map's size is read once, before any write: a read after a write would make the browser lay out again.
+    const on = screenOf(this.o.container, (p) => this.map.project(p));
+    placeChips(this.o.trains, this.caltrainAt, this.systems.caltrain ? on : () => null);
+    this.placeBadge(on);
     if (moving || this.moving) this.kick();
   };
 
+  /** Where the picked train was drawn on the last frame: any system's from the layers, or Caltrain's from the animator. */
+  private pickedAt(): LngLat | undefined {
+    const id = this.picked;
+    if (id === null) return undefined;
+    if (this.fromNetwork) return this.vehiclePositions().find((d) => d.id === id)?.at;
+    return this.systems.caltrain ? this.caltrainAt.get(id) : undefined;
+  }
+
+  /**
+   * The badge's host over the picked train, where it was drawn on the last frame. A pick not drawn yet keeps it
+   * hidden; one that was placed and is no longer drawn (closed, finished, its system off) leaves it where the train
+   * was while its badge Departs there, then hides it, so a badge that comes back never Arrives at that old place. Off
+   * the map it is hidden.
+   */
+  private placeBadge(on: (p: LngLat) => { x: number; y: number } | null): void {
+    const el = this.o.badge;
+    const p = this.pickedAt();
+    if (!p) {
+      if (this.picked !== null && this.picked !== this.badgeFor) el.style.visibility = "hidden";
+      else if (this.badgeFor !== null && this.badgeGone === undefined) {
+        // usePresence's own limit for a Depart (DUR.stop): the badge has gone by then.
+        this.badgeGone = setTimeout(() => {
+          this.badgeGone = undefined;
+          if (this.removed || this.pickedAt()) return;
+          el.style.visibility = "hidden";
+          this.badgeFor = null;
+        }, DUR.stop);
+      }
+      return;
+    }
+    clearTimeout(this.badgeGone);
+    this.badgeGone = undefined;
+    this.badgeFor = this.picked;
+    const q = on(p);
+    el.style.visibility = q ? "visible" : "hidden";
+    if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+  }
+
   destroy(): void {
     this.removed = true;
+    clearTimeout(this.badgeGone);
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.partRaf) cancelAnimationFrame(this.partRaf);
     this.trainLayers?.remove();

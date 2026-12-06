@@ -9,6 +9,15 @@ const token = (name: string, theme: "light" | "dark") => {
   const v = tokens.color.tokens.find((t) => t.name === name)!.value;
   return typeof v === "string" ? v : (v as Record<string, string>)[theme];
 };
+/** WCAG contrast of two "#rrggbb" colours. */
+const contrast = (a: string, b: string) => {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
 const TRANSIT = [LAYER.corridors, LAYER.corridorStops, LAYER.systemCasing, LAYER.systemLines, LAYER.caltrainCasing, LAYER.caltrain, LAYER.systemStops, LAYER.stations];
 
 describe("the new map's style", () => {
@@ -67,6 +76,27 @@ describe("the new map's style", () => {
       expect(drawn({ system: "rail", solo: true, color: "" })).toBe(rail);
       expect(drawn({ system: "rail", solo: false, color: "" })).toBe(rail);
     });
+    it(`cases each solo line 1.5px a side in ink, whole, and leaves several systems' casing in the canvas (${theme})`, () => {
+      const paint = layer(LAYER.systemCasing).paint!;
+      const evaluate = (prop: "line-color" | "line-width", properties: Record<string, unknown>) => {
+        const e = createExpression(paint[prop], latest.paint_line[prop] as never);
+        if (e.result !== "success") throw new Error(JSON.stringify(e.value));
+        return e.value.evaluate({ zoom: 10 }, { type: 2, properties } as never);
+      };
+      const colour = (v: unknown) => String(v instanceof Color ? v : Color.parse(String(v)));
+      const lineWidth = (properties: Record<string, unknown>) => {
+        const e = createExpression(layer(LAYER.systemLines).paint?.["line-width"], latest.paint_line["line-width"] as never);
+        if (e.result !== "success") throw new Error(JSON.stringify(e.value));
+        return e.value.evaluate({ zoom: 10 }, { type: 2, properties } as never) as number;
+      };
+      const soloLine = { system: "bart", solo: true, color: "#ffff33" }, several = { system: "bart", solo: false, color: "" };
+      expect(colour(evaluate("line-color", soloLine))).toBe(colour(token("ink", theme)));
+      expect(evaluate("line-width", soloLine)).toBe(lineWidth(soloLine) + 2 * 1.5);
+      expect(colour(evaluate("line-color", several))).toBe(colour(token("canvas", theme)));
+      expect(evaluate("line-width", several)).toBe(5);
+      // Nothing thins the casing below the ink it is meant to be.
+      expect(paint["line-opacity"] ?? 1).toBe(1);
+    });
     it(`names stations only where they are \`named\`, with a sort key from rank (${theme})`, () => {
       expect(JSON.stringify(layer(LAYER.stationNames).filter)).toContain("named");
       expect(JSON.stringify(layer(LAYER.stationNames).layout?.["symbol-sort-key"])).toContain("rank");
@@ -77,7 +107,8 @@ describe("the new map's style", () => {
       layers.splice(layers.length - 1, 0, ...vehiclePaint(theme));
       const withTrains = { ...style, layers, sources: { ...style.sources, [VEHICLE_SOURCE.marks]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } }, [VEHICLE_SOURCE.tails]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } } } };
       expect(validateStyleMin(withTrains)).toEqual([]);
-      expect(withTrains.layers.map((l) => l.id).slice(-6)).toEqual([...Object.values(VEHICLE_LAYER), LAYER.vehicleSlot]);
+      const trains = Object.values(VEHICLE_LAYER);
+      expect(withTrains.layers.map((l) => l.id).slice(-trains.length - 1)).toEqual([...trains, LAYER.vehicleSlot]);
       const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));
       for (const c of JSON.stringify(vehiclePaint(theme)).match(/#[0-9a-fA-F]{6}\b/g) ?? []) expect(allowed.has(c.toLowerCase()), c).toBe(true);
     });
@@ -88,6 +119,17 @@ describe("the new map's style", () => {
       for (const c of colours) expect(allowed.has(c.toLowerCase()), c).toBe(true);
     });
   }
+});
+
+describe("one system's lines", () => {
+  it("a solo line's casing is the theme's ink on both themes and holds 3:1 on land and water", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const p = palette(theme);
+      expect(p.casing).toBe(p.ink);
+      expect(contrast(p.casing, p.canvas)).toBeGreaterThanOrEqual(3);
+      expect(contrast(p.casing, p.water)).toBeGreaterThanOrEqual(3);
+    }
+  });
 });
 
 describe("the traffic layers", () => {

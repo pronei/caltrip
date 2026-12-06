@@ -14,9 +14,13 @@ export type SegmentedTabsProps = Common & {
   onChange: (id: string) => void;
 };
 export type SegmentedLinksProps = Common & {
-  /** Links in a nav; the active one gets aria-current="page". */
-  items: { label: string; href: string }[];
-  /** Index of the current page's item, or -1 when none is (the live map, once the rider has moved it). */
+  /**
+   * Links in a nav; the active one gets aria-current="page". A `disabled` link is dimmed and goes nowhere, but keeps its
+   * href and its place in the tab order with aria-disabled="true"; `describedBy` is the id of an element the caller
+   * renders that says why, and becomes its aria-describedby.
+   */
+  items: { label: string; href: string; disabled?: boolean; describedBy?: string }[];
+  /** Index of the current page's item, or -1 when none is (the live map, once the rider has moved it). A disabled item is never current. */
   active: number;
 };
 export type SegmentedControlProps = SegmentedTabsProps | SegmentedLinksProps;
@@ -26,8 +30,10 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const n = props.items.length;
   const isTabs = "value" in props;
-  const index = isTabs ? Math.max(0, props.items.findIndex((i) => (i as { id: string }).id === props.value)) : props.active;
-  // Links can have no current item: no thumb, and no aria-current. Tabs always have one.
+  const index = isTabs
+    ? Math.max(0, props.items.findIndex((i) => (i as { id: string }).id === props.value))
+    : props.items[props.active]?.disabled ? -1 : props.active;
+  // Links can have no current item (none chosen, or the chosen one disabled): no thumb, and no aria-current. Tabs always have one.
   const selected = index >= 0 && index < n;
   const style = { "--ct-seg-n": n, ...(selected && { "--ct-seg-i": index }) } as CSSProperties;
   const thumb = selected ? <span className={cx(s.thumb, "ct-motion")} aria-hidden="true" /> : null;
@@ -69,7 +75,17 @@ export function SegmentedControl(props: SegmentedControlProps) {
     <nav className={cx(s.root, className)} style={style} aria-label={label}>
       {thumb}
       {items.map((it, i) => (
-        <a key={it.href} href={it.href} className={s.item} aria-current={i === index ? "page" : undefined}>{it.label}</a>
+        <a
+          key={it.href}
+          href={it.href}
+          className={s.item}
+          aria-current={i === index ? "page" : undefined}
+          aria-disabled={it.disabled ? true : undefined}
+          aria-describedby={it.describedBy}
+          onClick={it.disabled ? (e) => e.preventDefault() : undefined}
+        >
+          {it.label}
+        </a>
       ))}
     </nav>
   );

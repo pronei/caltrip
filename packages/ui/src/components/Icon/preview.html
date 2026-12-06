@@ -1,9 +1,10 @@
-<!-- @dsCard group="Foundations" height=640 -->
+<!-- @dsCard group="Foundations" height=1168 -->
 <div id="root" style="padding:20px;background:var(--ct-surface);color:var(--ct-ink)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-surface);color:var(--ct-ink)"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { Icon, ICON_NAMES } = window.Caltrain;
+  const KINDS = [["commuter-train", "Commuter train"], ["metro-train", "Metro train"], ["light-rail", "Light rail"], ["ferry", "Ferry"]];
   const cell = { display: "grid", justifyItems: "center", gap: 6, padding: "10px 4px", font: "11px/14px var(--ct-font-sans)", color: "var(--ct-ink-3)", textAlign: "center" };
   const demo = () => h(React.Fragment, null,
     h("div", { style: { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 } },
@@ -12,6 +13,12 @@
     h("div", { style: { display: "flex", gap: 16, alignItems: "center", marginTop: 12, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } },
       h(Icon, { name: "clock", size: 16 }), "16", h(Icon, { name: "clock", size: 20 }), "20", h(Icon, { name: "clock", size: 24 }), "24",
       h("span", { style: { color: "var(--ct-signal-ink)" } }, h(Icon, { name: "alert", label: "Alert" }))
+    ),
+    h("div", { style: { marginTop: 16, font: "600 12px/16px var(--ct-font-sans)", color: "var(--ct-ink-3)" } }, "Kinds · 16, 20, 28"),
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, marginTop: 4 } },
+      KINDS.map(([n, word]) => h("div", { key: n, style: cell },
+        h("span", { style: { display: "flex", alignItems: "flex-end", gap: 10, color: "var(--ct-ink)" } }, [16, 20, 28].map((size) => h(Icon, { key: size, name: n, size }))),
+        word))
     )
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());

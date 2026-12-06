@@ -1,0 +1,91 @@
+/* The Bay pane's parts: the picked train, Caltrain trains now, the stations, and the glance at peek. Measurements from
+   the Map pane canvas (docs/design/map-pane/source/pane.css), on tokens. */
+
+/* ── Sections ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+.sec + .sec, .picked + .sec { margin-top: var(--ct-space-6); }
+.sec:first-child, .picked:first-child { margin-top: var(--ct-space-2); }
+.label { margin: 0 0 var(--ct-space-2); color: var(--ct-ink-3); }
+.empty { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.after { margin-top: var(--ct-space-3); }
+/* The kit's mark at its own size, as the canvas sets it (pane.css › .mp-mark): its 36×24 drawing centred on an 18×16
+   box, so its dot (x 24 of 36) sits 15px in, by the words, and the row is no taller for it. */
+.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; }
+/* The freshness key reads down, one mark to a line. */
+.key ul { flex-direction: column; flex-wrap: nowrap; }
+
+/* ── Caltrain trains now: buttons, grouped by direction, in line order ─────────────────────────────────────────── */
+.group + .group { margin-top: var(--ct-space-4); }
+.groupHead { margin: 0 0 var(--ct-space-1); font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink); }
+.towards { font-weight: 400; color: var(--ct-ink-2); }
+.trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.train {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: start; width: 100%;
+  min-height: var(--ct-target); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control); background: transparent;
+  color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer;
+}
+.train:hover { background: var(--ct-surface-2); }
+.train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+/* Picked: surface-2 and a 2px ink ring, with aria-pressed saying it; never signal, which means Express. */
+.train[aria-pressed="true"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); }
+.trainChip { display: inline-flex; padding-top: 1px; }
+.where { display: block; font-size: 15px; line-height: 20px; }
+.train[aria-pressed="true"] .where { font-weight: 700; }
+.how { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+
+/* ── The picked train ──────────────────────────────────────────────────────────────────────────────────────────── */
+/* Its bottom margin keeps the Area's first section (or notice) clear of it; beside the Bay's next section it collapses. */
+.picked { margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+/* The floating glance sends focus here: a ring when a keyboard pressed it, none for a click. */
+.picked:focus { outline: none; }
+.picked:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+.tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: var(--sys); color: var(--ct-surface); }
+.pickedTitle { margin: 0; }
+/* Another system's line, in its own colour beside its system's tile; its name is in the title. An ink casing, as Change
+   here's dots have, so a pale line (BART's Yellow) still reads on either ground. */
+.swatch { flex: none; width: 16px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ct-ink); }
+.about { font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.pickedWhere { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; }
+.pickedGone { margin: 0; font-size: 15px; line-height: 21px; }
+.pickedHow { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.next { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--ct-space-3); margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-border); }
+.next > :first-child { grid-column: 1 / -1; color: var(--ct-ink-3); }
+.nextStop { font-size: 16px; line-height: 22px; font-weight: 800; }
+.nextTime { display: inline-flex; align-items: center; gap: var(--ct-space-2); }
+.early { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
+.prov { margin-top: var(--ct-space-2); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+
+/* ── Stations: the line drawn down the list ────────────────────────────────────────────────────────────────────── */
+.stationsNote { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.stations { position: relative; margin: var(--ct-space-3) 0 0; padding: 0; list-style: none; }
+.stations::before { content: ""; position: absolute; left: 13px; top: 24px; bottom: 24px; width: 2px; border-radius: 1px; background: var(--ct-ink); }
+.st {
+  position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: center;
+  min-height: var(--ct-target); padding: 3px 0; border-radius: var(--ct-radius-control); color: var(--ct-ink); text-decoration: none;
+}
+a.st:hover .stName { text-decoration: underline; }
+a.st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.stMark { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; }
+.stRow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
+.stName { font-size: 15px; line-height: 20px; }
+.stExpress .stName { font-weight: 800; }
+.stSub { display: block; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.stMuted .stName { color: var(--ct-ink-2); }
+
+/* ── The glance: two lines in the sheet's peek button ──────────────────────────────────────────────────────────── */
+.g1 { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 24px; font-size: 16px; line-height: 22px; font-weight: 800; }
+.push { margin-left: auto; }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+/* A block, not flex, so a line too long for the strip ends in an ellipsis; its words are spaced by their own spaces. */
+.g2 { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g2 > * { vertical-align: middle; }
+
+/* ── The way back to the usual systems (./Usual.tsx): after the switches, simply there (no travel) ──────────────── */
+.usual {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); margin-top: var(--ct-space-3); padding: 0 var(--ct-space-4);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink);
+  font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; font-weight: 700; cursor: pointer;
+}
+.usual:hover { background: var(--ct-surface-2); }
+.usual:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }

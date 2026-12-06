@@ -17,6 +17,8 @@ describe("picking a train", () => {
     expect(readPick("?train=522")).toBe("522");
     expect(readPick("?a=1&train=101")).toBe("101");
     expect(readPick("?train=bart:1234-A")).toBe("bart:1234-A");
+    // 511's ids carry the agency after the system: VTA, Muni, the ferries and regional rail.
+    for (const id of ["vta:SC:4043092", "muni:SF:12132629", "rail:AM:545", "ferry:SB:20261102_20270228_oa_wknd1_oa_8"]) expect(readPick(`?train=${encodeURIComponent(id)}`)).toBe(id);
     for (const bad of ["", "?train=", "?train=99999", "?train=<script>", "?train=522;drop", "?train=..%2F", "?train=%3Cscript%3E", "?train=BART:1"]) expect(readPick(bad)).toBeNull();
   });
   it("a pick that isn't on the line is missing, not a crash", () => {
@@ -51,7 +53,7 @@ describe("trains in words", () => {
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 1_000) }, NOW)).toBe("reported just now");
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 61_000) }, NOW)).toBe("reported 1 minute ago");
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 150_000) }, NOW)).toBe("reported 2 minutes ago");
-    expect(howKnown({ ...T, provenance: "live", estimated: "stop-times" }, NOW)).toBe("estimated from 511's stop times");
+    expect(howKnown({ ...T, provenance: "live", estimated: "stop-times" }, NOW)).toBe("estimated from 511’s stop times");
     expect(howKnown({ ...T, provenance: "schedule" }, NOW)).toBe("from the timetable");
     expect(howKnown({ ...T, provenance: "illustrative" }, NOW)).toBe("illustrative position");
     expect(howKnown({ ...T, provenance: "live", asOf: "" }, NOW)).toBe("reported by 511");

@@ -1,14 +1,17 @@
 ---
 // The page around the new map, shared by /map, /map/[station] and /map/[station]/platforms. Everything the island
 // shows first comes from @caltrip/data here, at build time; the island fetches /map/timetable.json and
-// /map/network.json after.
+// /map/network.json after. Each page mounts the island's entry for its own mode, so its first script holds only that
+// mode; the other two load after hydration (./modes.ts).
 import Base from "../layouts/Base.astro";
-import BayMap, { mapTitle } from "../islands/BayMap";
+import { mapTitle, type BayMapProps } from "../islands/BayMap";
+import BayMapArea from "../islands/BayMapArea";
+import BayMapBay from "../islands/BayMapBay";
+import BayMapStation from "../islands/BayMapStation";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
-import { emptySystems, interchanges, pageNetwork, previewLines, ringExtents } from "./server";
-import { swatchColor } from "./network";
+import { emptySystems, interchanges, previewLines, ringExtents, systemLines } from "./server";
+import { ISLAND_ATTR, ISLAND_WAIT_MS, PANE_ATTR, PANE_KEY } from "./paneState";
 import { SCENARIO } from "../lib/mode";
-import type { SystemId } from "@caltrip/data/network";
 
 interface Props {
   shortcut: "bay" | "area" | "station";
@@ -21,36 +24,43 @@ const tiles = import.meta.env.PMTILES_URL || "/map/dev.pmtiles";
 const tilesWhole = !import.meta.env.PMTILES_URL;
 const stations = mapStations();
 const name = stationId ? stations.find((s) => s.id === stationId)?.name : undefined;
-const systemLines: Partial<Record<SystemId, { name: string; color: string }[]>> = {};
-for (const l of pageNetwork().lines) if (l.system !== "caltrain") (systemLines[l.system] ??= []).push({ name: l.name, color: swatchColor(l.system, l.color) });
 const description =
   shortcut === "bay"
     ? "Every Caltrain train on a live map of the Bay, with BART, VTA light rail and Muni Metro. Unofficial."
     : shortcut === "area"
       ? `Trains and connections around ${name} station on a live map. Unofficial.`
       : `Platforms and departures at ${name} station. Unofficial.`;
+const props: BayMapProps = {
+  shortcut,
+  stationId,
+  tiles,
+  tilesWhole,
+  stations,
+  interchanges: interchanges(),
+  preview: previewLines(),
+  extents: ringExtents(),
+  empty: emptySystems(),
+  systemLines: systemLines(),
+  first: firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION)),
+  notices: mapNotices(),
+  connections: fixtureConnections,
+  home: HOME_STATION,
+  timetableUrl: "/map/timetable.json",
+  networkUrl: "/map/network.json",
+  liveAgeSeconds: SCENARIO ? LIVE_AGE_SECONDS : undefined,
+};
 ---
 <Base title={mapTitle(shortcut, name)} description={description}>
-  <BayMap
-    client:visible
-    shortcut={shortcut}
-    stationId={stationId}
-    tiles={tiles}
-    tilesWhole={tilesWhole}
-    stations={stations}
-    interchanges={interchanges()}
-    preview={previewLines()}
-    extents={ringExtents()}
-    empty={emptySystems()}
-    systemLines={systemLines}
-    first={firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION))}
-    notices={mapNotices()}
-    connections={fixtureConnections}
-    home={HOME_STATION}
-    timetableUrl="/map/timetable.json"
-    networkUrl="/map/network.json"
-    liveAgeSeconds={SCENARIO ? LIVE_AGE_SECONDS : undefined}
-  />
+  {/* A rider who put the desktop pane away gets it away from the first paint: the choice on the document element,
+      before the island's script has even been asked for (paneState.ts; BayMap.module.css keys on it). If the island
+      hasn't said it is here (ISLAND_ATTR) after ISLAND_WAIT_MS of the page being visible, its script never came: the
+      pane shows again, since nothing else could bring it back. Only visible time counts: a background or prerendered
+      tab doesn't hydrate its client:visible island, so the wait starts (and starts again) when the page is shown.
+      Every map page carries it, since the platforms view can go back to the map in place; its own sheet ignores it. */}
+  <script is:inline slot="head" define:vars={{ k: PANE_KEY, a: PANE_ATTR, i: ISLAND_ATTR, w: ISLAND_WAIT_MS }}>try{var d=document.documentElement,t,f=function(){clearTimeout(t);document.visibilityState=="visible"&&(t=setTimeout(function(){d.hasAttribute(i)||d.removeAttribute(a)},w))};if(localStorage.getItem(k)=="away"){d.setAttribute(a,"away");f();document.addEventListener("visibilitychange",f)}}catch(e){}</script>
+  {shortcut === "bay" ? <BayMapBay client:visible {...props} />
+    : shortcut === "area" ? <BayMapArea client:visible {...props} />
+    : <BayMapStation client:visible {...props} />}
 </Base>
 <!-- The map fills the screen and brings its own header and its one unofficial line, at the foot of the sheet: Base
      renders no site header, tab bar or footer on map pages (#83). -->

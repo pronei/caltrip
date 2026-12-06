@@ -4,8 +4,8 @@ import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import { createCorridor } from "../map/corridor";
 import { mapStations } from "../map/server";
 import type { TimetableFeed } from "../map/timetable";
-import { caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, swatchColor, timetableVehicles } from "./network";
-import { pageNetwork, pageNetworkFrom, previewLines, sideOf, type PageNetwork } from "./server";
+import { byKeyName, caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, swatchColor, timetableVehicles } from "./network";
+import { pageNetwork, pageNetworkFrom, previewLines, sharedTrack, sideOf, systemLines, type PageNetwork } from "./server";
 import { defaults, type SystemsOn } from "./systems";
 import type { LngLat, MapVehicle } from "../map/model";
 
@@ -13,10 +13,10 @@ const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: fals
 const N: PageNetwork = {
   about: { feed: "RG", version: "test", built: "2026-11-25", weekday: "20261125", saturday: "20261128" },
   lines: [
-    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, facing: 1, lengthM: 37_000 },
-    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, facing: 1, lengthM: 37_000 },
-    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, facing: 1, lengthM: 37_000 },
-    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, facing: 1, lengthM: 14_000 },
+    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, slot: 0, facing: 1, lengthM: 37_000 },
+    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: 0.5, facing: 1, lengthM: 37_000 },
+    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: -0.5, facing: 1, lengthM: 37_000 },
+    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, slot: 0, facing: 1, lengthM: 14_000 },
   ],
   stations: [
     { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0 },
@@ -61,11 +61,18 @@ describe("lineFeatures", () => {
   it("several systems on: no offsets, no line colours", () => {
     for (const f of lineFeatures(N, defaults(), null).features) expect([f.properties.offset, f.properties.solo, f.properties.color]).toEqual([0, false, ""]);
   });
-  it("one system on: its lines sit side by side in their own colours, sorted by id", () => {
+  it("one system on: its lines sit side by side in their own colours, in the key's order", () => {
     const fs = lineFeatures(N, { ...allOff, bart: true }, "bart").features;
     expect(fs.map((f) => f.properties.offset)).toEqual([-0.5, 0.5]);
     expect(fs.map((f) => f.properties.color)).toEqual(["#ff0000", "#ffe800"]);
     expect(fs.every((f) => f.properties.solo)).toBe(true);
+  });
+  it("one system on: the order side by side is the lines' names in the key, not their ids", () => {
+    // Three ferries a kilometre apart, so none shares track and every one faces 1: their places are their order alone.
+    const line = (id: string, name: string, lat: number) => ({ id, name, color: "#cc3333", routeIds: [], shape: [[-122.4, lat], [-122.3, lat]] as LngLat[], lengthM: 9_000, stops: [] });
+    const raw: Network = { about: N.about, systems: [{ id: "ferry", operators: ["SB"], lines: [line("ferry:a", "Vallejo", 37.8), line("ferry:b", "Alameda Seaplane", 37.81), line("ferry:c", "Larkspur", 37.82)], stations: [] }], interchanges: {} };
+    const fs = lineFeatures(pageNetworkFrom(raw), { ...allOff, ferry: true }, "ferry").features;
+    expect(fs.map((f) => [f.properties.name, f.properties.offset])).toEqual([["Alameda Seaplane", -1], ["Larkspur", 0], ["Vallejo", 1]]);
   });
   it("carries each line's side for the near band", () => {
     expect(lineFeatures(N, defaults(), null).features.find((f) => f.properties.id === "bart:red")!.properties.side).toBe(1);
@@ -89,6 +96,42 @@ describe("lineFeatures", () => {
     const drawn = (id: string) => ({ shape: net.lines.find((l) => l.id === id)!.shape, offset: fs.find((f) => f.properties.id === id)!.properties.offset });
     expect(onTop(drawn("rail:ace"), drawn("rail:cc"))).toBe(0);
     expect(onTop(drawn("rail:cc"), drawn("rail:ace"))).toBe(0);
+  });
+  it("a line that goes out along another's route and back along it too keeps off it: the set moves half a place", () => {
+    // Centred, the two would sit at -0.5 and 0.5, each the other's mirror: the loop's way out lands on the other line
+    // facing one way, its way back facing the other. Half a place over, at -1 and 0, neither lands on the other.
+    const out: LngLat[] = [[-122.39, 37.79], [-122.43, 37.84], [-122.44, 37.87]];
+    const line = (id: string, name: string, shape: LngLat[]) => ({ id, name, color: "#cc3333", routeIds: [], shape, lengthM: 10_000, stops: [] });
+    const raw: Network = {
+      about: N.about,
+      systems: [{ id: "ferry", operators: ["SB"], lines: [line("ferry:aisf", "Angel Island", out), line("ferry:tria", "Triangle", [...east(out, 10), ...east(out, 10).reverse().slice(1)])], stations: [] }],
+      interchanges: {},
+    };
+    const net = pageNetworkFrom(raw);
+    expect(net.lines.map((l) => [l.id, l.slot])).toEqual([["ferry:aisf", -1], ["ferry:tria", 0]]);
+    const fs = lineFeatures(net, { ...allOff, ferry: true }, "ferry").features;
+    const drawn = (id: string) => ({ shape: net.lines.find((l) => l.id === id)!.shape, offset: fs.find((f) => f.properties.id === id)!.properties.offset });
+    expect(onTop(drawn("ferry:tria"), drawn("ferry:aisf"))).toBe(0);
+    expect(onTop(drawn("ferry:aisf"), drawn("ferry:tria"))).toBe(0);
+  });
+  it("a little shared track, under what one offset per line can't help, leaves a system centred", () => {
+    // The second line runs 300 m out along the first and back, then away: centred, its way out or back lands on the
+    // first for those 300 m whichever way it faces, which is under the 1000 m that shapes turning into a terminus make.
+    const north: LngLat[] = [[-122.2, 37.4], [-122.2, 37.5]];
+    const spur: LngLat[] = [[-122.2001, 37.4], [-122.2001, 37.4027], [-122.2002, 37.4], [-122.25, 37.4]];
+    const line = (id: string, name: string, shape: LngLat[]) => ({ id, name, color: "#007acc", routeIds: [], shape, lengthM: 11_000, stops: [] });
+    const raw: Network = { about: N.about, systems: [{ id: "vta", operators: ["SC"], lines: [line("vta:a", "Blue Line", north), line("vta:b", "Green Line", spur)], stations: [] }], interchanges: {} };
+    // It does share track with the first, both ways round, for a few hundred metres.
+    const shared = sharedTrack(spur, north);
+    for (const m of [shared.same, shared.opposite]) expect(m).toBeGreaterThan(200);
+    for (const m of [shared.same, shared.opposite]) expect(m).toBeLessThan(500);
+    expect(pageNetworkFrom(raw).lines.map((l) => l.slot)).toEqual([-0.5, 0.5]);
+  });
+  it("a line from a network file older than its slot (a device's cached copy) sits on its centreline, never NaN", () => {
+    const old = { ...N, lines: N.lines.map(({ slot: _, ...l }) => ({ ...l, facing: l.id === "bart:red" ? -1 : 1 })) } as unknown as PageNetwork;
+    const offsets = lineFeatures(old, { ...allOff, bart: true }, "bart").features.map((f) => f.properties.offset);
+    expect(offsets).toHaveLength(2);
+    for (const o of offsets) expect(o === 0, String(o)).toBe(true);
   });
   it("lines that only cross keep their places: a crossing isn't shared track", () => {
     // The T's Central Subway passes under the J's Market Street at an angle: near the crossing the two are close
@@ -174,6 +217,43 @@ describe("the page network", () => {
       // A few hundred metres where shapes turn into a terminus can't be helped by one offset per line.
       for (const a of drawn) for (const b of drawn) if (a !== b) expect(onTop(a, b), `${a.id} on ${b.id}`).toBeLessThan(1000);
     }
+  });
+  it("this week's lines sit one place apart in each system, centred or half a place over (the rule is tested on fixtures above)", () => {
+    for (const system of SYSTEMS.filter((id) => id !== "caltrain")) {
+      const slots = net.lines.filter((l) => l.system === system).sort(byKeyName).map((l) => l.slot);
+      if (!slots.length) continue;
+      slots.forEach((slot, i) => i && expect(slot - slots[i - 1], system).toBe(1));
+      expect([0, 0.5], system).toContain(Math.abs(slots.reduce((a, b) => a + b, 0) / slots.length));
+    }
+  });
+  it("a solo system's lines sit side by side in the key's order", () => {
+    for (const system of SYSTEMS.filter((id) => id !== "caltrain")) {
+      const fc = lineFeatures(net, { ...allOff, [system]: true }, system);
+      const mine = fc.features.filter((f) => f.properties.system === system);
+      const names = mine.map((f) => f.properties.name);
+      expect(names, system).toEqual([...names].sort((a, b) => byKeyName({ name: a }, { name: b })));
+      // Each line's place, before its facing turns it to the other hand, runs from one side to the other in that order.
+      const slots = mine.map((f) => f.properties.offset * net.lines.find((l) => l.id === f.properties.id)!.facing);
+      expect(slots, system).toEqual([...slots].sort((a, b) => a - b));
+      // ...and the key lists them so.
+      expect(systemLines()[system]!.map((l) => l.name), system).toEqual(names);
+    }
+  });
+  it("each system's key lists its lines in byKeyName's order, numbers as numbers, a line without a colour in its system's", () => {
+    const line = (id: string, system: PageNetwork["lines"][number]["system"], name: string, color = "#123456") => ({ id, system, name, color, shape: [] as LngLat[], side: 0 as const, slot: 0, facing: 1 as const, lengthM: 1 });
+    const fixture: PageNetwork = { ...N, lines: [line("c", "caltrain", "Caltrain"), line("m:10", "muni", "Line 10"), line("m:9", "muni", "Line 9"), line("r:b", "rail", "Capitol Corridor", ""), line("r:a", "rail", "Altamont Commuter Express")] };
+    const key = systemLines(fixture);
+    expect(key.muni!.map((l) => l.name)).toEqual(["Line 9", "Line 10"]);
+    expect(key.rail).toEqual([{ name: "Altamont Commuter Express", color: "#123456" }, { name: "Capitol Corridor", color: "var(--ct-system-rail)" }]);
+    expect(key.caltrain).toBeUndefined();
+  });
+  it("this week's keys are in that order too, and Caltrain has none", () => {
+    const key = systemLines();
+    for (const [system, lines] of Object.entries(key)) {
+      const names = lines!.map((l) => l.name);
+      expect(names, system).toEqual([...names].sort((a, b) => byKeyName({ name: a }, { name: b })));
+    }
+    expect(key.caltrain).toBeUndefined();
   });
   it("puts BART beside Caltrain at Millbrae on one side, and VTA's far lines on neither", () => {
     expect(Math.abs(net.lines.find((l) => l.id === "bart:red")!.side)).toBe(1);

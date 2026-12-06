@@ -3,5 +3,5 @@ import { getViteConfig } from "astro/config";
 
 // Astro's Vite config, so tests can render pages with the container API.
 export default getViteConfig({
-  test: { include: ["src/**/*.test.ts", "test/**/*.test.ts"], environment: "node" },
+  test: { include: ["src/**/*.test.ts", "src/**/*.test.tsx", "test/**/*.test.ts"], environment: "node" },
 });

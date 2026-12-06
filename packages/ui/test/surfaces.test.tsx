@@ -1,4 +1,4 @@
-import { act, createElement } from "react";
+import { act, createElement, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ vi.hoisted(() => { (globalThis as unknown as Record<string, unknown>).AnimationE
 vi.mock("../src/lib/motion/move", async (orig) => ({ ...(await orig<object>()), tick: vi.fn() }));
 
 import { tick } from "../src/lib/motion/move";
-import { ConnectionCard, Dialog, Sheet, StopsDisclosure, Toast } from "../src";
+import { ConnectionCard, Dialog, Sheet, StopsDisclosure, Toast, type SheetHeight } from "../src";
 
 (globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -114,6 +114,139 @@ describe("Sheet", () => {
   it("does not tick on first render", () => {
     render(sheet(true));
     expect(tick).not.toHaveBeenCalled();
+  });
+});
+
+describe("Sheet heights", () => {
+  // The live map's sheet: persistent, its height held by the page.
+  function Harness({ start = "peek", glance, onHeight, persistent = true, children }: { start?: SheetHeight; glance?: ReactNode; onHeight: (h: SheetHeight) => void; persistent?: boolean; children?: ReactNode }) {
+    const [height, setHeight] = useState<SheetHeight>(start);
+    return (
+      <Sheet open persistent={persistent} onClose={() => {}} title="Trains on the Bay now" height={height} glance={glance} side="auto" position="absolute" onHeightChange={(h) => { onHeight(h); setHeight(h); }}>
+        {children ?? <button type="button">inside</button>}
+      </Sheet>
+    );
+  }
+  const handle = () => host.querySelector("[data-sheet-handle]") as HTMLButtonElement;
+  const rect = (top: number, bottom: number) => () => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  it("a persistent sheet's handle steps peek, half, full, peek", () => {
+    const seen: string[] = [];
+    render(<Harness onHeight={(h) => seen.push(h)} />);
+    act(() => handle().click()); act(() => handle().click()); act(() => handle().click());
+    expect(seen).toEqual(["half", "full", "peek"]);
+  });
+
+  it("the handle's name says the next step", () => {
+    const names: (string | null)[] = [];
+    render(<Harness onHeight={() => {}} />);
+    for (let i = 0; i < 3; i++) { names.push(handle().getAttribute("aria-label")); act(() => handle().click()); }
+    expect(names).toEqual(["Show more of the sheet", "Show the whole sheet", "Show less of the sheet"]);
+    expect(handle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("at peek the glance is one button that opens to half", () => {
+    const seen: string[] = [];
+    render(<Harness start="peek" glance={<span>11 Caltrain trains</span>} onHeight={(h) => seen.push(h)} />);
+    const b = host.querySelector("[data-sheet-glance]") as HTMLButtonElement;
+    expect(b.tagName).toBe("BUTTON"); expect(b.textContent).toContain("11 Caltrain trains");
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    // The glance takes the handle's place; the region keeps its name from the title.
+    expect(host.querySelector("[data-sheet-handle]")).toBeNull();
+    expect(host.querySelector("section")!.getAttribute("aria-labelledby")).toBe(host.querySelector("h2")!.id);
+    act(() => b.click()); expect(seen).toEqual(["half"]);
+    expect(tick).toHaveBeenCalledWith("land");
+    // Above peek the glance gives way to the handle and the header.
+    expect(host.querySelector("[data-sheet-glance]")).toBeNull();
+    expect(handle()).not.toBeNull();
+  });
+
+  it("a sheet that isn't persistent still only offers peek and half", () => {
+    const seen: string[] = [];
+    render(<Harness persistent={false} glance={<span>11 Caltrain trains</span>} onHeight={(h) => seen.push(h)} />);
+    // No glance button: the handle and the title are there at peek, as before.
+    expect(host.querySelector("[data-sheet-glance]")).toBeNull();
+    expect(handle().getAttribute("aria-label")).toBe("Show more of the sheet");
+    act(() => handle().click());
+    expect(handle().getAttribute("aria-label")).toBe("Show less of the sheet");
+    expect(handle().getAttribute("aria-expanded")).toBe("true");
+    act(() => handle().click()); act(() => handle().click());
+    expect(seen).toEqual(["half", "peek", "half"]);
+    expect(host.querySelector("section")!.getAttribute("role")).toBe("dialog");
+    expect(host.querySelector("section")!.hasAttribute("aria-modal")).toBe(false);
+  });
+
+  // jsdom has no layout or :focus-visible, so the geometry and the focus's origin are stubbed; browser tests in
+  // apps/web/e2e/map-pane.spec.ts cover the real thing.
+  /** A half sheet whose body shows 364px of its content from screen y 480 to 844, holding `above` and `below`. */
+  function halfSheet(onHeight: (h: SheetHeight) => void, persistent = true) {
+    render(
+      <Harness start="half" persistent={persistent} onHeight={onHeight}>
+        <button type="button">above</button>
+        <button type="button">below</button>
+      </Harness>
+    );
+    const [above, below] = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) => ["above", "below"].includes(b.textContent!));
+    const body = above.parentElement!;
+    body.getBoundingClientRect = rect(480, 844);
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 364 });
+    const scroll = (top: number) => Object.defineProperty(body, "scrollTop", { configurable: true, value: top });
+    scroll(0);
+    return { above, below, scroll };
+  }
+  /** How focus arrived: `:focus-visible` matches for the keyboard, not for a click; "none" is an engine without the selector. */
+  const from = (el: Element, how: "keyboard" | "pointer" | "none") => {
+    el.matches = (q: string) => {
+      if (q !== ":focus-visible") return Element.prototype.matches.call(el, q);
+      if (how === "none") throw new SyntaxError("unknown pseudo-class");
+      return how === "keyboard";
+    };
+  };
+
+  it("a sheet that isn't persistent stays at half when focus moves below the fold", () => {
+    const seen: string[] = [];
+    const { below } = halfSheet((h) => seen.push(h), false);
+    below.getBoundingClientRect = rect(900, 944);
+    from(below, "keyboard");
+    act(() => below.focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("at half, the keyboard reaching content below the fold takes the sheet to full", () => {
+    const seen: string[] = [];
+    const { above, below, scroll } = halfSheet((h) => seen.push(h));
+    from(above, "keyboard"); from(below, "keyboard");
+    above.getBoundingClientRect = rect(490, 534);
+    act(() => above.focus());
+    expect(seen).toEqual([]);
+    // As a browser does, the body has already scrolled `below` into view when the focus event arrives: on screen it is
+    // inside the body (804 < 844), but its bottom in the content (804 - 480 + 100 = 424) is past the fold (364).
+    scroll(100);
+    below.getBoundingClientRect = rect(760, 804);
+    act(() => below.focus());
+    expect(seen).toEqual(["full"]);
+    // At full it stays: nothing further is asked for.
+    above.focus(); act(() => below.focus());
+    expect(seen).toEqual(["full"]);
+  });
+
+  it("at half, a click on something the rider scrolled to below the fold leaves it at half", () => {
+    const seen: string[] = [];
+    const { below, scroll } = halfSheet((h) => seen.push(h));
+    scroll(100);
+    below.getBoundingClientRect = rect(760, 804);
+    from(below, "pointer");
+    act(() => below.focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("where :focus-visible isn't known, focus below the fold counts as the keyboard's", () => {
+    const seen: string[] = [];
+    const { below } = halfSheet((h) => seen.push(h));
+    below.getBoundingClientRect = rect(860, 904);
+    from(below, "none");
+    act(() => below.focus());
+    expect(seen).toEqual(["full"]);
   });
 });
 

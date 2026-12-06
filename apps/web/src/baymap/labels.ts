@@ -39,6 +39,12 @@ export const stageOf = (zoom: number) => THRESHOLDS.filter((z) => zoom >= z).len
 
 export const SHORT_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferry", rail: "Rail" };
 
+/** "ACE and Capitol Corridor" are the regional rail at Caltrain's stations (Santa Clara, San Jose Diridon). */
+const changeName = (id: SystemId) => (id === "rail" ? "ACE and Capitol Corridor" : SYSTEM_NAME[id]);
+
+/** "Change for VTA light rail, ACE and Capitol Corridor": the systems in full, as the Stations list and the Area's header say it. */
+export const changeFor = (systems: SystemId[]): string => `Change for ${systems.map(changeName).join(", ")}`;
+
 /** "BART", "Muni · Ferry": the systems a station connects to, for the small line under its name. */
 export function connectsTo(systems: SystemId[]): string {
   return systems.map((id) => SHORT_NAME[id]).join(" · ");

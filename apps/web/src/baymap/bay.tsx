@@ -1,0 +1,128 @@
+// The Bay mode: the pane of /map/ with nothing snapped (its header, then the picked train, Caltrain's trains now with
+// the one key, On the map, the stations; the parts are in ./pane). /map/ ships it in its first script (BayMapBay);
+// the other map pages load it after hydration (./modes.ts). What only the Bay pane shows belongs here or in a part
+// only this file imports; what the Area's first paint needs too belongs in the core (islands/BayMap.tsx, ./pane).
+// Everything here renders on the server too: the lists and links are the map without script, and the trains list is
+// how a keyboard or screen reader picks a train.
+import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
+import type { SystemId } from "@caltrip/data/network";
+import { MarkKey, Provenance, TrainMark, type MarkKeyItem } from "@caltrip/ui";
+import type { ReactNode } from "react";
+import type { Corridor } from "../map/corridor";
+import { cx } from "../map/format";
+import type { MapStation, MapVehicle } from "../map/model";
+import { positionsNote, type PositionSource } from "../lib/positions";
+import { SYSTEMS_HEADING, type BayMode } from "./modes";
+import type { Picked } from "./selection";
+import { untilTimetable, type TimetableWait } from "./sheets";
+import type { SystemsOn } from "./systems";
+import { BAY_TITLE } from "./pane/Glance";
+import { OnTheMap } from "./pane/OnTheMap";
+import { PickedCard, type NextStop } from "./pane/Picked";
+import { Stations } from "./pane/Stations";
+import { TrainsNow } from "./pane/TrainsNow";
+import s from "./BayMap.module.css";
+import pane from "./pane/pane.module.css";
+
+/** Where the trains' positions came from, for the Provenance line under the trains. */
+export type PositionsNote = { source: "schedule" | "live" | "illustrative"; detail: string };
+
+const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric" });
+const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
+
+/** "Trains on the Bay now" over "Tuesday, Dec 1 · 5:57 PM", on the line's clock; `failed`: the timetable couldn't load. */
+export function bayHeader(clock: number | null, failed = false) {
+  return {
+    title: BAY_TITLE,
+    meta: clock === null ? untilTimetable("Train positions", failed) : <>{DAY.format(clock)} · <span className={s.mono}>{CLOCK.format(clock)}</span></>,
+  };
+}
+
+/** The one key, about freshness, for every system: the halo is a report's age, in time. */
+const FRESHNESS: MarkKeyItem[] = [
+  { mark: <TrainMark state="reported" />, label: "Just reported", detail: "in the last 90 seconds" },
+  { mark: <TrainMark state="ageing" />, label: "Report getting old", detail: "the halo widens with its age, to 3 minutes" },
+  { mark: <TrainMark state="estimated" />, label: "Estimated from stop times" },
+  { mark: <TrainMark state="timetable" />, label: "From the timetable", detail: "no report yet" },
+];
+
+const shortNote = (n: PositionsNote) => (n.source === "live" ? "positions from 511" : n.source === "illustrative" ? "illustrative positions" : "estimated from the timetable");
+
+export type BaySheetProps = {
+  systems: SystemsOn;
+  onSystem(id: SystemId, on: boolean): void;
+  /** "Show the usual systems", under On the map's cards. */
+  onUsual(): void;
+  /** Systems switched on with nothing of them in view: their cards offer "Show it", which frames them (`onShow`). */
+  offScreen?: SystemId[];
+  onShow?(id: SystemId): void;
+  empty: SystemId[];
+  /** Every system's lines by name and colour, for its key. */
+  lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  trains: MapVehicle[];
+  picked: Picked;
+  onPick(id: string | null): void;
+  stations: MapStation[];
+  interchanges: Record<string, SystemId[]>;
+  corridor: Corridor;
+  now: number;
+  source?: string | null;
+  /** Overrides the note worked out from the trains (the scenario's words). */
+  note?: PositionsNote;
+  next?: NextStop | null;
+  /** The network view's rows, one per system; absent with the vehicles stream or no live service. */
+  status?: NetworkSystemStatus[];
+  /** Caltrain's positions interval, from the network view. */
+  everySeconds?: number;
+  reduced?: boolean;
+  stationName?: (id: string) => string | undefined;
+  lineOf?: (id: string) => { name: string; color: string } | undefined;
+  /** The traffic switch (M6), under Roads. */
+  traffic?: ReactNode;
+  /** The timetable isn't here yet, or couldn't load: a list with nothing in it says that, not that nothing is there. */
+  timetable?: TimetableWait;
+  /** The network view hasn't answered yet: the cards say live data is on its way, never that there is none. */
+  waiting?: boolean;
+};
+
+export function BaySheet(p: BaySheetProps) {
+  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
+  // No trains until the timetable comes: the list says it is on its way, and no line says where nothing came from.
+  const wait = p.trains.length ? undefined : p.timetable;
+  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
+  const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
+  return (
+    <>
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
+      <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
+        {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
+        <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
+        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
+        {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
+        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+      </section>
+      <OnTheMap
+        systems={p.systems}
+        onSystem={p.onSystem}
+        onUsual={p.onUsual}
+        offScreen={p.offScreen}
+        onShow={p.onShow}
+        empty={p.empty}
+        status={p.status}
+        replay={p.source === "replay"}
+        lines={p.lines}
+        interchanges={p.interchanges}
+        stations={p.stations}
+        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
+        traffic={p.traffic}
+        headingId={SYSTEMS_HEADING.bay}
+        now={p.now}
+        waiting={p.waiting}
+      />
+      <Stations stations={p.stations} interchanges={p.interchanges} />
+    </>
+  );
+}
+
+/** The Bay mode, as the island takes it (./modes.ts). */
+export const bay: BayMode = { BaySheet, bayHeader };

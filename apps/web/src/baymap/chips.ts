@@ -1,5 +1,6 @@
 // How a Caltrain train is drawn on the map: a numbered chip, or (on a phone, zoomed out) just its dot; and what its
 // dot says about how sure the map is of its place, in the same five shapes as the kit's TrainMark and the sheet's key.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { TrainMarkState } from "@caltrip/ui";
 import type { MapVehicle } from "../map/model";
 import type { Band } from "./camera";
@@ -14,11 +15,21 @@ export function chipMode(b: Band, wide: boolean, picked: boolean): ChipMode {
 /** A report older than this is "getting old": 511 reports about every minute. */
 export const AGEING_SECONDS = 90;
 
-/** The dot's state: picked over everything; then the timetable, stop times, an old report, a fresh one. */
-export function markState(v: MapVehicle, now: number, picked: boolean): TrainMarkState {
-  if (picked) return "picked";
+/**
+ * The dot's state: the timetable, stop times, an old report, a fresh one. Never "picked": a picked train is drawn as
+ * its badge (Badge.tsx), and the dot under it keeps saying what the map knows, for when the badge Departs.
+ */
+export function markState(v: MapVehicle, now: number): Exclude<TrainMarkState, "picked"> {
   if (v.provenance === "schedule") return "timetable";
   if (v.estimated) return "estimated";
   const at = Date.parse(v.asOf);
   return v.provenance === "live" && Number.isFinite(at) && now - at > AGEING_SECONDS * 1000 ? "ageing" : "reported";
+}
+
+/** Another system's train in the same shapes: the timetable, stop times, an old report, a fresh one. */
+export function netMarkState(v: NetworkVehicle, now: number): Exclude<TrainMarkState, "picked"> {
+  if (v.source === "timetable") return "timetable";
+  if (v.source === "estimated") return "estimated";
+  const at = Date.parse(v.asOf);
+  return Number.isFinite(at) && now - at > AGEING_SECONDS * 1000 ? "ageing" : "reported";
 }

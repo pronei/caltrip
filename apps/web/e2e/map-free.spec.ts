@@ -193,14 +193,17 @@ test.describe("on a wide screen", () => {
     expect(await page.evaluate(() => localStorage.getItem("caltrip.mapSystems"))).toContain('"ferry":true');
   });
 
-  test("with only BART on, its line names are listed and its lines take their own colours", async ({ page }) => {
+  test("with only BART on, its lines take their own colours, which its key names", async ({ page }) => {
     await open(page);
     for (const name of [/^Caltrain/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
-    await expect(page.locator('ul[aria-label="BART lines"] li')).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
+    // BART's card, pinned open: its key lists its lines by name.
+    await page.locator("[data-system-card='bart'] button[aria-expanded]").click();
+    const key = page.getByRole("region", { name: "BART on the map" });
+    await expect(key.locator("li").filter({ hasText: /^(Blue|Green|Grey|Orange|Red|Yellow)$/ })).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
+    await expect(key).toContainText("Each in its own colour now: BART is the only system on.");
     await expect.poll(async () => (await lines(page)).every((p) => p.system === "bart" && p.solo === true && /^#[0-9a-f]{6}$/.test(String(p.color)))).toBe(true);
     // A second system on: one colour per system again.
     await page.getByRole("switch", { name: /^VTA light rail/ }).click();
-    await expect(page.locator('ul[aria-label="BART lines"]')).toHaveCount(0);
     await expect.poll(async () => (await lines(page)).every((p) => p.solo === false && p.color === "")).toBe(true);
   });
 
@@ -213,8 +216,9 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("link", { name: `Ride the ${number}` })).toHaveAttribute("href", `/ride/${number}`);
     await expect(page.getByRole("button", { name: `Stop following the ${number}` })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`\\?train=${number}$`));
-    // Its mark on the map has the ring.
-    await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-state", "picked");
+    // On the map it is the picked train: its badge over it.
+    await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-picked", "");
+    await expect(page.locator("[data-badge]")).toHaveAttribute("data-kind", "commuter-train");
   });
 
   test("opening /map/?train=<first train> shows that train picked; closing clears the address", async ({ page }) => {
@@ -231,7 +235,8 @@ test.describe("on a wide screen", () => {
   test("/map/?train=9999 says the train isn't on the line", async ({ page }) => {
     await open(page, "/map/?train=9999");
     await expect(page.getByText("Train 9999 isn't on the line right now.")).toBeVisible();
-    await expect(page.locator("button[data-train][data-state=picked]")).toHaveCount(0);
+    await expect(page.locator("button[data-train][data-picked]")).toHaveCount(0);
+    await expect(page.locator("[data-badge]")).toHaveCount(0);
     await page.getByRole("button", { name: "Stop following the 9999" }).click();
     await expect(page).toHaveURL(/\/map\/$/);
   });
@@ -308,21 +313,29 @@ test.describe("with motion", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE });
 
-  test("opens turned 20° so the Peninsula runs down the screen, and the compass returns there", async ({ page }) => {
+  test("opens turned 30° so the Peninsula runs down the screen, and the compass returns there", async ({ page }) => {
     await open(page);
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-30");
     await page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.setBearing(10));
     await expect(page.locator(shell)).toHaveAttribute("data-bearing", "10");
     await page.locator('button[aria-label^="North,"]').click();
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-30");
   });
 
-  test("the system chips switch systems over the map", async ({ page }) => {
+  test("the Systems button opens the sheet to On the map, where a system is switched off", async ({ page }) => {
     await open(page);
-    const chip = page.getByRole("group", { name: "Systems on the map" }).getByRole("button", { name: "Muni" });
-    await expect(chip).toHaveAttribute("aria-pressed", "true");
-    await chip.click();
-    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("group", { name: "Systems on the map" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Systems", exact: true }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    // The sheet rises in real time while the page's clock is held: let it land before reading or aiming.
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    await expect(page.getByRole("heading", { name: "On the map", level: 3 })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "On the map", level: 3 })).toBeInViewport();
+    const muni = page.getByRole("switch", { name: /^Muni Metro/ });
+    await expect(muni).toHaveAttribute("aria-checked", "true");
+    await muni.click();
+    await expect(muni).toHaveAttribute("aria-checked", "false");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
     await expect.poll(async () => (await lines(page)).some((p) => p.system === "muni")).toBe(false);
   });
 
@@ -331,7 +344,7 @@ test.describe("on a phone", () => {
     const marks = page.locator("button[data-train]");
     await expect(marks.first()).toHaveAttribute("data-mode", "dot");
     await page.locator("[data-trains] button").first().evaluate((b: HTMLButtonElement) => b.click());
-    await expect(page.locator("button[data-train][data-state=picked]")).toHaveAttribute("data-mode", "chip");
+    await expect(page.locator("button[data-train][data-picked]")).toHaveAttribute("data-mode", "chip");
   });
 });
 
@@ -346,8 +359,16 @@ test.describe("without script", () => {
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);
-    await expect(page.getByRole("region", { name: "Train key" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Station key" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Train key, every system" })).toBeVisible();
+    // The station key moved into Caltrain's card; the stations list says so.
+    await expect(page.locator("[data-stations]")).toContainText("What each station mark means is in Caltrain’s card");
+    // On the map: no switches without script, and each system's key, Caltrain's station marks first, as plain lists.
+    await expect(page.getByRole("heading", { name: "On the map", level: 3 })).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(0);
+    await expect(page.locator("[data-system-card]").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Caltrain", level: 5 })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Caltrain stations" })).toContainText("Change here, to several");
+    await expect(page.getByRole("list", { name: "BART stations" })).toContainText("Change for Caltrain at Millbrae");
     await expect(page.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1);
     await page.goto("/map/palo-alto/");
     await expect(page.locator('section[class*="_sheet_"] h2').first()).toHaveText("Palo Alto");

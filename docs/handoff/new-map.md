@@ -34,7 +34,6 @@ Written in the PR that closes #176. `docs/map.md` carries the spec; this file is
 - **The marks' motion** (one ring on a report, a halo that widens with age, the tail): M4. The DOM dot's state is drawn still (`chips.ts` › `markState`), so the key is already honest.
 - **Traffic**: M6 (#179) adds its layers before `slot-traffic` and its switch to the sheet.
 - **The Station view**: `baymap/station.tsx` is the old Station tier moved whole; M5 (#178) rebuilds it.
-- **The side pane's final look**: `docs/design/map-pane-brief.md` had no answer on #176 when the sheet was built, so the pane follows the mockup (`docs/design/map-rework/shots/01`, `05`, `06`). #190 tracks the hand-off: send the brief, export the answer to `docs/design/map-pane/` from the desktop app, then build to it.
 
 ## Deviations from the spec
 

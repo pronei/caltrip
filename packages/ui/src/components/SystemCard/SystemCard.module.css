@@ -1,0 +1,115 @@
+/* A system card: a head (one button that opens the key) and its own switch, then the key. Peek: the key lifts over
+   the cards below and lets the pointer through. Pinned: the key sits in the list and the cards below Carry. */
+.root {
+  --ct-sc: var(--ct-ink);
+  position: relative; border-radius: var(--ct-radius-control); font-family: var(--ct-font-sans); color: var(--ct-ink);
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.caltrain { --ct-sc: var(--ct-ink); }
+.bart { --ct-sc: var(--ct-system-bart); }
+.vta { --ct-sc: var(--ct-system-vta); }
+.muni { --ct-sc: var(--ct-system-muni); }
+.ferry { --ct-sc: var(--ct-system-ferry); }
+.rail { --ct-sc: var(--ct-system-rail); }
+.root[data-key="over"] { z-index: 4; }
+.root[data-state="pinned"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+
+/* The head and any action: lifted with the key while it peeks; the lift Rolls away on a pin or a leave. */
+.box {
+  border-radius: var(--ct-radius-control);
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.root[data-state="peek"] .box {
+  background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
+  border-radius: var(--ct-radius-control) var(--ct-radius-control) 0 0;
+}
+.root[data-state="peek"][data-up] .box { border-radius: 0 0 var(--ct-radius-control) var(--ct-radius-control); }
+
+.head { display: flex; align-items: stretch; min-height: 60px; }
+.open {
+  flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; align-items: center;
+  column-gap: var(--ct-space-3); padding: var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+/* Pointed at by a mouse, before the key opens: the hover colour (Roll). Touch never sets it. */
+.root[data-state="rest"][data-hover] .open { background: var(--ct-surface-2); }
+.open:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+/* The tile: the system's kind, 20 on 32, radius 9. On, filled in its colour; off, hollow; missing, grey and hollow. */
+.tile {
+  display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px;
+  background: var(--ct-sc); color: var(--ct-surface);
+}
+.root[data-on="false"] .tile { background: transparent; color: var(--ct-sc); box-shadow: inset 0 0 0 2px var(--ct-sc); }
+.root[data-missing] .tile { background: transparent; color: var(--ct-ink-3); box-shadow: inset 0 0 0 2px var(--ct-border); }
+.text { display: grid; gap: 1px; min-width: 0; }
+.name { font-size: 15px; line-height: 21px; font-weight: 700; }
+.note { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.root[data-missing] .name { color: var(--ct-ink-2); }
+.chev { display: flex; color: var(--ct-ink-3); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
+.root[data-state="peek"] .chev, .root[data-state="pinned"] .chev { transform: rotate(180deg); }
+
+/* The switch: its own 64 × 44 control, apart from the head by a 1px rule. */
+.rule { flex: none; width: 1px; margin: var(--ct-space-4) 0; background: var(--ct-border); }
+.head .switch { flex: none; width: 64px; min-height: var(--ct-target); border-radius: var(--ct-radius-control); }
+.head .switch:focus-visible { outline-offset: -3px; }
+
+.action {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ct-space-2); margin: 0;
+  padding: 0 var(--ct-space-3) 0 52px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);
+}
+.actionButton {
+  min-height: var(--ct-target); padding: 0 var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
+  background: transparent; color: var(--ct-link); font: inherit; font-size: 14px; line-height: 20px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.actionButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+/* The key, indented 52 to the head's words. It Arrives from 8px above (Doors, 220 ms) and Departs back (165 ms). */
+.key {
+  --ct-from-y: calc(-1 * var(--ct-travel-2));
+  display: grid; gap: var(--ct-space-3); padding: 2px var(--ct-space-3) var(--ct-space-4) 52px;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
+}
+/* Peek: over the cards below, lifted, the pointer passing through. The clip hides the shadow along the seam. */
+.root[data-key="over"] .key {
+  position: absolute; left: 0; right: 0; top: 100%; pointer-events: none;
+  background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
+  border-radius: 0 0 var(--ct-radius-control) var(--ct-radius-control); clip-path: inset(0 -48px -48px -48px);
+}
+/* Upward, over the cards above: it travels out of the head the other way. */
+.root[data-key="over"][data-up] .key {
+  --ct-from-y: var(--ct-travel-2);
+  top: auto; bottom: 100%; padding: var(--ct-space-4) var(--ct-space-3) 2px 52px;
+  border-radius: var(--ct-radius-control) var(--ct-radius-control) 0 0; clip-path: inset(-48px -48px 0 -48px);
+}
+.sec { display: grid; gap: 6px; }
+.h { margin: 0; color: var(--ct-ink-3); }
+.small { margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+
+/* Lines two to a row: each line's own colour on a thin casing in the theme's ink, so a pale line still reads. */
+.lines {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--ct-space-3); margin: 0; padding: 0;
+  list-style: none; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);
+}
+.lines li { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 20px; }
+.swatch {
+  flex: none; width: 20px; height: 5px; border-radius: 3px; background: var(--ct-sc-line);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ct-ink) 85%, transparent);
+}
+
+/* Marks and stops: never one list. Each mark in a 20px slot beside its words; a long label takes its own row. */
+.row {
+  display: flex; flex-wrap: wrap; gap: 6px var(--ct-space-4); margin: 0; padding: 0; list-style: none;
+  font-size: 13px; line-height: 18px; color: var(--ct-ink-2);
+}
+.row > * { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; }
+.row > .wide { flex-basis: 100%; }
+.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.how { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.how svg { width: 14px; height: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .root, .box, .open, .chev, .key { transition: none; }
+}

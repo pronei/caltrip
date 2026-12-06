@@ -82,6 +82,19 @@ describe("network and connections topics", () => {
     expect(v.vehicles.map((x) => x.id)).toEqual(["150", "bart:1", "bart:3"]);
   });
 
+  it("a quiet timetabled system's next departure comes through on its row, and goes when a patch drops it", () => {
+    const live = subscribe("network", opts);
+    const quiet = { ...row("ferry", 0), positions: "reported", nextAt: "2026-11-28T08:30:00Z" };
+    FakeEventSource.last.emit("snapshot", "1", { ...H, everySeconds: 60, systems: [row("bart", 2), quiet], vehicles: [] });
+    let v = live.getSnapshot().view as NetworkView;
+    const ferry: NetworkView["systems"][number] = v.systems.find((s) => s.system === "ferry")!;
+    expect(ferry.nextAt).toBe("2026-11-28T08:30:00Z");
+    expect(v.systems.find((s) => s.system === "bart")!.nextAt).toBeUndefined();
+    FakeEventSource.last.emit("patch", "2", { ...H, everySeconds: 60, systems: [row("bart", 2), row("ferry", 1)] });
+    v = live.getSnapshot().view as NetworkView;
+    expect(v.systems.find((s) => s.system === "ferry")!.nextAt).toBeUndefined();
+  });
+
   it("replaces a station's connecting systems whole on a patch", () => {
     const live = subscribe("connections:millbrae", opts);
     const dep = (at: string) => ({ line: "bart:red", lineName: "Red", color: "#ff0000", destination: "Richmond", at, source: "estimated", provenance: "illustrative" });

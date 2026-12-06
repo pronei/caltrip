@@ -4,9 +4,12 @@ import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapVehicle } from "../map/model";
 
 const CALTRAIN = /^\d{1,4}$/;
-const OTHER = /^[a-z]{3,8}:[\w.\-]{1,64}$/;
+const OTHER = /^[a-z]{3,8}:[\w.:\-]{1,64}$/;
 
-/** The picked train from the address: a Caltrain number, or (from M4) "<system>:<id>". Anything else is null. */
+/**
+ * The picked train from the address: a Caltrain number, or (from M4) "<system>:<id>", whose id may carry 511's agency
+ * ("vta:SC:4043092"). Anything else is null.
+ */
 export function readPick(search: string): string | null {
   const v = new URLSearchParams(search).get("train");
   return v && (CALTRAIN.test(v) || OTHER.test(v)) ? v : null;

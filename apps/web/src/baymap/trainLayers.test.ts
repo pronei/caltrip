@@ -5,6 +5,7 @@ import { measure } from "./along";
 import { alongAt } from "./moving";
 import type { SystemsOn } from "./systems";
 import { metersPerPixel } from "../map/geo";
+import { vehiclePaint } from "./style";
 import { addTrainLayers, features, frame, FRAME_MS, frameInterval, GAP_MS, MAX_FRAME_MS, newFrameState, stepPx, TOP_SPEED, VEHICLE_LAYERS } from "./trainLayers";
 
 const MIN = 60_000;
@@ -29,8 +30,9 @@ const v = (id: string, o: Partial<NetworkVehicle> = {}): NetworkVehicle => ({
 });
 
 describe("one frame of trains", () => {
-  it("has five layers, bottom to top, and a frame of 100 ms", () => {
-    expect(VEHICLE_LAYERS).toEqual(["vehicle-tails", "vehicle-halos", "vehicle-dots", "vehicle-rings", "vehicle-picked"]);
+  it("has four layers, bottom to top, and a frame of 100 ms: the picked train is the island's badge, not a layer", () => {
+    expect(VEHICLE_LAYERS).toEqual(["vehicle-tails", "vehicle-halos", "vehicle-dots", "vehicle-rings"]);
+    expect(vehiclePaint("light").map((l) => l.id)).toEqual([...VEHICLE_LAYERS]);
     expect(FRAME_MS).toBe(100);
   });
   it("places each vehicle on its line and leaves out lines the page doesn't have", () => {
@@ -262,16 +264,20 @@ describe("the layers' timer", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts the picked train's pulse on the next animation frame, not when a quiet Bay's next redraw is due (#199)", () => {
+  it("a pick is drawn at once, not when a quiet Bay's next redraw is due, so the badge has its place on the next frame (#199)", () => {
     const { map, paint } = stubMap();
-    const layers = addTrainLayers(map as never, { lines: LINES, theme: "light", reduced: false, clock: () => T, onPick: () => {} });
+    const frames: number[] = [];
+    const layers = addTrainLayers(map as never, { lines: LINES, theme: "light", reduced: false, clock: () => T, onPick: () => {}, onFrame: () => frames.push(performance.now()) });
     layers.set([v("bart:1")], ON, null);
     vi.advanceTimersByTime(100);
     // Zoomed out to the Bay, the next redraw is seconds away.
+    const before = frames.length;
     layers.set([v("bart:1")], ON, "bart:1");
-    vi.advanceTimersByTime(100);
-    const pulses = paint.filter((p) => p.layer === "vehicle-picked" && p.prop === "circle-radius");
-    expect(pulses.length).toBeGreaterThan(2);
+    expect(frames.length).toBe(before + 1);
+    expect(layers.positions().find((d) => d.id === "bart:1")!.picked).toBe(true);
+    // Nothing on the map loops: the pulse is the badge's, so no layer is repainted between redraws.
+    vi.advanceTimersByTime(1000);
+    expect(paint).toEqual([]);
     layers.remove();
   });
 });

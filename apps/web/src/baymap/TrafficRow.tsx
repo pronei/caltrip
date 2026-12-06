@@ -1,36 +1,30 @@
-// The traffic switch in the Bay sheet (M6): "Traffic", slow roads, cars only. Off at first; the choice is kept on the
-// device. While it is on, the island asks the live service for /traffic once a minute and draws it under every
-// transit line (trafficLayers, loaded only then). The page never talks to TomTom.
-import { MarkKey, Toggle } from "@caltrip/ui";
+// The traffic switch in the Bay sheet (M6), under Roads in On the map: "Slow roads, cars only", from TomTom. Off at
+// first; the choice is kept on the device. While it is on, the island asks the live service for /traffic once a minute
+// and draws it under every transit line (trafficLayers, loaded only then). The page never talks to TomTom.
+import { Toggle } from "@caltrip/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { cx } from "../map/format";
 import type { Theme } from "./style";
-import { loadOn, saveOn, startTrafficPoll, STEP_WORDS, trafficNote, type TrafficFile, type TrafficState, type TrafficStep } from "./traffic";
+import { loadOn, saveOn, startTrafficPoll, STEP_WORDS, trafficNote, type TrafficFile, type TrafficState } from "./traffic";
 import s from "./BayMap.module.css";
 
-const WIDTH: Record<TrafficStep, number> = { 1: 2, 2: 3, 3: 4.5, 4: 4.5 };
-
-function StepMark({ step }: { step: TrafficStep }) {
-  return (
-    <svg className={s.trafficMark} width="28" height="12" viewBox="0 0 28 12" aria-hidden="true" data-traffic-step={step}>
-      <line x1="2" y1="6" x2="26" y2="6" stroke={`var(--ct-traffic-${step})`} strokeWidth={WIDTH[step]} strokeDasharray={step === 4 ? "6 4" : undefined} />
-    </svg>
-  );
-}
-
+/** The row: the four steps' swatch, the switch with where traffic comes from and how old it is, and the key while it is drawn. */
 export function TrafficRow(p: { state: TrafficState; on: boolean; onChange(on: boolean): void; now: number; disabledNote?: string }) {
-  const note = p.disabledNote ?? (p.on ? trafficNote(p.state, p.now) : "");
+  const note = p.disabledNote ?? ((p.on && trafficNote(p.state, p.now)) || "From TomTom");
   return (
-    <div className={s.traffic}>
-      <Toggle label="Traffic" description="Slow roads, cars only" checked={p.on && !p.disabledNote} onChange={p.onChange} disabled={Boolean(p.disabledNote)} />
-      {note ? (
-        <p className={cx(s.trafficNote, "ct-text-small")} aria-live="polite">
-          {note}
-        </p>
-      ) : null}
+    <div>
+      {/* A polite live region, as the note under the switch was: a change in the note (loading, its age, not available)
+          is announced. The switch's own state is an attribute, which a live region doesn't announce. */}
+      <div className={s.roads} aria-live="polite">
+        <span className={s.heat} aria-hidden="true" />
+        <Toggle label="Slow roads, cars only" description={note} checked={p.on && !p.disabledNote} onChange={p.onChange} disabled={Boolean(p.disabledNote)} />
+      </div>
       {p.on && !p.disabledNote && p.state.kind === "on" ? (
-        <MarkKey title="Traffic" items={([1, 2, 3, 4] as const).map((n) => ({ mark: <StepMark step={n} />, label: STEP_WORDS[n] }))} />
+        <ul className={s.trafficKey} aria-label="Traffic key">
+          {([1, 2, 3, 4] as const).map((n) => (
+            <li key={n}><span className={s.trafficLine} data-traffic-step={n} aria-hidden="true" />{STEP_WORDS[n]}</li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

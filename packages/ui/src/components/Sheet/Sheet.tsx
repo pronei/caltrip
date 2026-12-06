@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { Icon } from "../Icon/Icon";
 import { cx } from "../../lib/format";
 import { tick, usePresence } from "../../lib/motion";
@@ -21,10 +21,18 @@ export type SheetProps = {
   subtitle?: ReactNode;
   /** Accessible name when there is no visible title. */
   label?: string;
-  /** peek (a strip over the map), half, or full (modal: aria-modal, focus moves in). Peek is `--ct-sheet-peek` tall, 148px unless set. */
+  /**
+   * peek (a strip over the map), half, or full (modal: aria-modal, focus moves in; a persistent sheet's full is not
+   * modal and starts 72px below the top). Peek is `--ct-sheet-peek` tall, 148px unless set.
+   */
   height?: SheetHeight;
-  /** Lets the rider resize a bottom sheet: the grab handle becomes a button that switches between peek and half. */
-  onHeightChange?: (height: "peek" | "half") => void;
+  /**
+   * Lets the rider resize a bottom sheet: the grab handle becomes a button. It switches between peek and half, or, on a
+   * persistent sheet, steps peek → half → full → peek; there, focus moving below the fold at half also asks for full.
+   */
+  onHeightChange?: (height: SheetHeight) => void;
+  /** A persistent bottom sheet's two lines at peek: with `onHeightChange`, the header becomes one button holding them that opens the sheet to half. */
+  glance?: ReactNode;
   /** `bottom` on phones; `right` renders the same content as a desktop side panel; `auto` is bottom below 900px and right from 900px. */
   side?: "bottom" | "right" | "auto";
   /** `fixed` to the viewport (default) or `absolute` inside a positioned parent such as the map. */
@@ -33,16 +41,27 @@ export type SheetProps = {
   className?: string;
 };
 
+// A persistent sheet's handle steps through three heights, its name saying the next step; any other sheet's toggles two.
+const NEXT: Record<SheetHeight, SheetHeight> = { peek: "half", half: "full", full: "peek" };
+/** The handle's name at each height, saying where it goes next. */
+const STEP: Record<SheetHeight, string> = { peek: "Show more of the sheet", half: "Show the whole sheet", full: "Show less of the sheet" };
+
+/** Focus that came from the keyboard. An engine without `:focus-visible` counts as keyboard. */
+function byKeyboard(el: Element) {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+}
+
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
 /** The Platform: a bottom sheet that opens like train doors, or a side panel on desktop. */
-export function Sheet({ open, onClose, persistent = false, title, subtitle, label, height = "half", onHeightChange, side = "bottom", position = "fixed", children, className }: SheetProps) {
+export function Sheet({ open, onClose, persistent = false, title, subtitle, label, height = "half", onHeightChange, glance, side = "bottom", position = "fixed", children, className }: SheetProps) {
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
   const wasOpen = useRef(open);
   const returnTo = useRef<HTMLElement | null>(null);
   const modal = !persistent && height === "full" && side === "bottom";
   const body = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLButtonElement>(null);
   const [scrolls, setScrolls] = useState(false);
   const presence = usePresence(open);
   // The live map's sheet is never closed, so it never departs.
@@ -104,6 +123,20 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   if (!present) return null;
   const bottom = side !== "right";
   const expanded = height !== "peek";
+  const stepped = persistent && bottom && !!onHeightChange;
+  const glancing = stepped && height === "peek" && glance != null;
+  const next: SheetHeight = stepped ? NEXT[height] : expanded ? "peek" : "half";
+  const resize = (to: SheetHeight) => { tick("land"); onHeightChange?.(to); };
+  // At half, the keyboard reaching something below the fold opens the sheet fully. Not where `auto` is the side pane (its
+  // handle is hidden), and not for a click or tap. The fold is judged in the body's content, not on screen: a browser
+  // scrolls the focused element into view before the focus event, so its place on screen says nothing by then.
+  const onFocus = (e: FocusEvent<Element>) => {
+    const el = body.current;
+    if (!stepped || height !== "half" || !el || e.target === el || !handle.current) return;
+    if (getComputedStyle(handle.current).display === "none" || !byKeyboard(e.target)) return;
+    const bottomInContent = e.target.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
+    if (bottomInContent > el.clientHeight) onHeightChange?.("full");
+  };
   return (
     <section
       ref={ref}
@@ -112,16 +145,24 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : label}
       tabIndex={persistent ? undefined : -1}
-      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, "ct-motion", leaving ? "ct-depart" : "ct-arrive", className)}
+      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, glancing && s.glancing, "ct-motion", leaving ? "ct-depart" : "ct-arrive", className)}
       onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) presence.done(); }}
     >
-      {bottom && onHeightChange ? (
+      {glancing ? (
+        <button type="button" className={s.glance} data-sheet-glance="" aria-expanded={false} onClick={() => resize("half")}>
+          <span className={s.handle} aria-hidden="true" />
+          {glance}
+          <span className="ct-sr">. {STEP.peek}.</span>
+        </button>
+      ) : bottom && onHeightChange ? (
         <button
+          ref={handle}
           type="button"
           className={s.handleButton}
+          data-sheet-handle=""
           aria-expanded={expanded}
-          aria-label={expanded ? "Show less of the sheet" : "Show more of the sheet"}
-          onClick={() => { tick("land"); onHeightChange(expanded ? "peek" : "half"); }}
+          aria-label={STEP[stepped ? height : expanded ? "full" : "peek"]}
+          onClick={() => resize(next)}
         >
           <span className={s.handle} aria-hidden="true" />
         </button>
@@ -139,7 +180,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
           </button>
         )}
       </header>
-      <div ref={body} className={s.body} tabIndex={scrolls ? 0 : undefined}>{children}</div>
+      <div ref={body} className={s.body} tabIndex={scrolls ? 0 : undefined} onFocus={onFocus}>{children}</div>
     </section>
   );
 }

@@ -15,25 +15,32 @@ const NOW = Date.parse("2026-11-26T16:47:10Z");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("TrafficRow", () => {
-  it("off: the switch and its description, no key and no note", () => {
+  it("off: the switch, named for what it draws, and where it comes from; no key", () => {
     const html = row({ state: { kind: "off" }, on: false, onChange: () => {}, now: NOW });
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="false"');
-    expect(text(html)).toContain("Traffic");
-    expect(text(html)).toContain("Slow roads, cars only");
+    expect(text(html)).toContain("Slow roads, cars only From TomTom");
     expect(text(html)).not.toContain("Crawling");
-    expect(text(html)).not.toContain("TomTom");
+    expect(html).not.toContain("Traffic key");
   });
-  it("on with a file: where it is from and how old, and a key naming the four steps", () => {
+  it("on with a file: how old it is, and a key naming the four steps", () => {
     const html = row({ state: { kind: "on", file }, on: true, onChange: () => {}, now: NOW });
     expect(html).toContain('aria-checked="true"');
-    expect(text(html)).toContain("Traffic from TomTom, 2 min ago");
+    expect(text(html)).toContain("From TomTom, 2 min ago");
+    expect(html).toContain('aria-label="Traffic key"');
     for (const w of ["Slower than usual", "Much slower", "Crawling", "Closed"]) expect(text(html)).toContain(w);
     expect(html.match(/data-traffic-step=/g)).toHaveLength(4);
   });
+  it("the note is said once, inside a polite live region, so a change in it is announced", () => {
+    const d = new DOMParser().parseFromString(row({ state: { kind: "on", file }, on: true, onChange: () => {}, now: NOW }), "text/html");
+    const live = d.querySelector("[aria-live='polite']")!;
+    expect(live.textContent).toContain("From TomTom, 2 min ago");
+    expect(text(d.body.innerHTML).match(/From TomTom, 2 min ago/g)).toHaveLength(1);
+    expect(live.querySelector("[role=switch]")).not.toBeNull();
+  });
   it("unavailable: says so, and the switch still works", () => {
     const html = row({ state: { kind: "unavailable" }, on: true, onChange: () => {}, now: NOW });
-    expect(text(html)).toContain("Traffic isn't available right now");
+    expect(text(html)).toContain("Not available right now");
     expect(html).not.toMatch(/role="switch"[^>]*disabled/);
     expect(text(html)).not.toContain("Crawling");
   });
