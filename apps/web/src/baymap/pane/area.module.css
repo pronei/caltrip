@@ -41,4 +41,6 @@
 .chWait { margin-top: var(--ct-space-1); }
 /* A system with no rows: why, then its timetable. */
 .chQuiet { margin: var(--ct-space-1) 0 0 calc(20px + var(--ct-space-2)); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
-.chQuiet a { color: var(--ct-link); font-weight: 700; }
+.chQuiet a { position: relative; color: var(--ct-link); font-weight: 700; }
+/* The link is a 20px line of text: its hit area is the 44px target, centred on it, with nothing drawn. */
+.chQuiet a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ct-target); transform: translateY(-50%); }

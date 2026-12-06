@@ -173,7 +173,7 @@ test.describe("the picked train's badge", () => {
     await expect(page.locator("[data-badge]")).toBeVisible();
     await pushNetwork(page, withoutTrain("bart:1973133"));
     await expect(page.locator("[data-badge]")).toBeHidden();
-    await expect(page.getByText("That train isn't on the map right now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("That train isn’t on the map right now").filter({ visible: true })).toBeVisible();
   });
 
   test("a picked train whose system is switched off lets its badge go, and switching back on doesn't bring it back", async ({ page }) => {

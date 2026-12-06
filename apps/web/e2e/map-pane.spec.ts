@@ -565,7 +565,7 @@ test.describe("the pane says what was picked", () => {
 
   test("a pick that has left the view is let go when its system is switched off", async ({ page }) => {
     await open(page, "/map/?train=bart%3Agone", { network: NETWORK });
-    await expect(page.getByText("That train isn't on the map right now.").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("That train isn’t on the map right now.").filter({ visible: true }).first()).toBeVisible();
     await watch(page);
     await sw(page, "BART").click();
     await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBeNull();
@@ -606,6 +606,111 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+// Where focus goes when a pick is let go, and the pane's button before the map is up (the whole-branch review's C).
+// One rule for "Stop following": the train's row in the pane's list when it has one; otherwise the heading the picked
+// card's place goes to ("Caltrain trains now" on the Bay, "Caltrain from here" in an Area); when the floating glance
+// opened the pane, its button. Never the page's body.
+test.describe("focus when a pick is let go, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  const card = (page: Page) => page.locator('[aria-label="The train you picked"]');
+  const onBody = (page: Page) => page.evaluate(() => document.activeElement === document.body);
+
+  test("a Caltrain train's Stop following sends focus to its row in Caltrain trains now", async ({ page }) => {
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
+    await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a train with no row (another system's) sends focus to Caltrain trains now's heading", async ({ page }) => {
+    await open(page, "/map/?train=bart%3A1973133", { network: NETWORK });
+    await page.getByRole("button", { name: "Stop following this train" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeFocused();
+    expect(await onBody(page)).toBe(false);
+  });
+
+  test("in an Area, a train not near the station sends focus to Caltrain from here's heading", async ({ page }) => {
+    await open(page, "/map/gilroy/?train=bart%3A1973133", { network: NETWORK });
+    await page.getByRole("button", { name: "Stop following this train" }).click();
+    await expect(page.getByRole("heading", { name: "Caltrain from here" })).toBeFocused();
+  });
+
+  test("the pane button only while the floating glance opened the pane: brought back by its button, the row", async ({ page }) => {
+    await open(page, "/map/?train=614", { network: NETWORK });
+    const hide = page.getByRole("button", { name: "Hide panel" });
+    // Put away and brought back by its own button: Stop following goes to the row, as with the pane never away.
+    await hide.click();
+    await page.getByRole("button", { name: /^Show panel/ }).click();
+    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
+    // Through the floating glance: its button.
+    await page.locator("[data-trains] button[data-train-row='614']").click();
+    await hide.click();
+    await page.locator("[data-floating-glance]").click();
+    await expect(card(page)).toBeFocused();
+    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await expect(hide).toBeFocused();
+    // That was this pick's: a new pick from the list, let go, goes to its row again.
+    await page.locator("[data-trains] button[data-train-row='614']").click();
+    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
+  });
+
+  test("the floating glance with its mode not loaded sends focus to the pane's button, not the body", async ({ page }) => {
+    // The Area's code never arrives: snapped, the pane says it couldn't load, and has no picked card to go to.
+    await page.route(/\/_astro\/area\.[^/?]*\.js(\?|$)/, (route) => route.abort());
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Millbrae/ }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "millbrae");
+    await expect(page.locator("#map-pane")).toContainText("couldn't load here");
+    await page.getByRole("button", { name: "Hide panel" }).click();
+    await page.locator("[data-floating-glance]").click();
+    await expect(page.getByRole("button", { name: "Hide panel" })).toBeFocused();
+    expect(await onBody(page)).toBe(false);
+  });
+
+  test("put away, the pane's button is there before the map is, and brings the pane back", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    // MapLibre never arrives: the map's controller is held back.
+    await page.route(/\/_astro\/controller\.[^/?]*\.js(\?|$)/, () => {});
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/");
+    await expect(page.locator("html")).toHaveAttribute("data-map-island", "");
+    await expect(page.locator("#map-pane > section")).toBeHidden();
+    const show = page.getByRole("button", { name: /^Show panel/ });
+    await expect(show).toBeVisible();
+    await show.click();
+    await expect(page.locator("#map-pane > section")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Hide panel" })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(`${shell}[class*="_ready_"]`)).toHaveCount(0);
+  });
+
+  test("a link-only quiet line under Change here has a 44px hit area round its 20px of text", async ({ page }) => {
+    await open(page, "/map/millbrae/");
+    const link = page.locator('[data-connecting] .ct-js-only [data-change-system="bart"] [data-change-quiet] a');
+    await expect(link).toHaveText("BART timetable");
+    // Only the link on its line.
+    await expect(page.locator('[data-connecting] .ct-js-only [data-change-system="bart"] [data-change-quiet]')).toHaveText("BART timetable");
+    const hit = await link.evaluate((a) => {
+      // In the middle of the pane's own list, as a rider's wheel would put it (the shell never scrolls).
+      let p = a.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      p.scrollTop += a.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2;
+      const r = a.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 16), mid = Math.round(r.top + r.height / 2);
+      const on = (y: number) => document.elementFromPoint(x, y)?.closest("a") === a;
+      let top = mid, bottom = mid;
+      while (on(top - 1) && mid - top < 60) top--;
+      while (on(bottom + 1) && bottom - mid < 60) bottom++;
+      return { text: r.height, hit: bottom - top + 1 };
+    });
+    expect(hit.text, "the link's own box is a line of text").toBeLessThan(30);
+    expect(hit.hit, "its hit area").toBeGreaterThanOrEqual(44);
+  });
+});
 
 // Before its data comes, and for ever without script, the pane says what is on its way or what needs script: never
 // that a train, a count or live data is absent when it can't know (the whole-branch review's B).
@@ -700,7 +805,19 @@ async function toCards(page: Page) {
     while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
     p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top;
   });
-  await page.waitForTimeout(50);
+  await scrollStill(page);
+}
+/**
+ * The pane's scroller has come to rest: the same scrollTop across two frames (a smooth scroll has landed, and the
+ * frame's scroll events are out), so the pointer meets the heads where they now are.
+ */
+async function scrollStill(page: Page) {
+  await expect.poll(() => page.locator("[data-system-card]").first().evaluate((e) => new Promise<boolean>((done) => {
+    let p = e.parentElement!;
+    while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+    const at = p.scrollTop;
+    requestAnimationFrame(() => requestAnimationFrame(() => done(p.scrollTop === at)));
+  }))).toBe(true);
 }
 
 test.describe("the cards, with motion", () => {
@@ -786,7 +903,7 @@ test.describe("the cards, with motion", () => {
     // BART's card at the foot of what the pane shows.
     const bart = cardAt(page, 1);
     await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
-    await page.waitForTimeout(50);
+    await scrollStill(page);
     await heads(page).nth(1).hover();
     await expect(bart).toHaveAttribute("data-state", "peek");
     await expect(bart).toHaveAttribute("data-up", "true");

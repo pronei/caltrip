@@ -124,7 +124,8 @@ export function AreaSheet(p: AreaSheetProps) {
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} lineOf={p.lineOf} />
       {p.notices.map((n) => <p key={n} className={cx(s.notice, a.notice)}>{n}</p>)}
       <section className={pane.sec} aria-labelledby="area-caltrain">
-        <h3 id="area-caltrain" className={cx(pane.label, "ct-text-label")}>Caltrain from here</h3>
+        {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
+        <h3 id="area-caltrain" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain from here</h3>
         {p.board === null ? (
           <p className={pane.empty}>{untilTimetable("Departures", p.timetable === "failed")}</p>
         ) : rows.length ? (

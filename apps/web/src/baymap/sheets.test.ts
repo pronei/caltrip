@@ -417,6 +417,16 @@ describe("the picked train's card", () => {
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");
   });
+  it("a picked ferry that has left the view is a boat in the card and its glance; another system's, a train", () => {
+    const gone = (id: string) => doc(createElement(PickedCard, { picked: { kind: "missing", id }, corridor, now: NOW, onClose: () => {} }));
+    expect(gone("ferry:SB:1").body.textContent).toContain("That boat isn’t on the map right now.");
+    expect([...gone("ferry:SB:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(gone("bart:1").body.textContent).toContain("That train isn’t on the map right now.");
+    expect([...gone("bart:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+    expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).toContain("That boat isn’t on the map right now");
+    expect(text(glance({ picked: { kind: "missing", id: "bart:1" } }))).toContain("That train isn’t on the map right now");
+    expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).not.toContain("train");
+  });
   it("its next stop's time says where it came from, and never names 511 in the labelled scenario", () => {
     // The 150 between Hillsdale and Belmont, reported by 511, with no trip stream and no fixture delay.
     const t = { schedule: { train: () => ({ stops: [{ stationId: "hillsdale", departs: "17:58" }, { stationId: "belmont", arrives: "18:02", departs: "18:02" }] }) }, realtime: { trips: [] } } as unknown as Timetable;

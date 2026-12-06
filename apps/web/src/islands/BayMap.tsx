@@ -117,13 +117,24 @@ function showPane(c: PaneChoice): void {
   else document.documentElement.removeAttribute(PANE_ATTR);
 }
 
+/** The list `el` is in: its nearest scrolling ancestor short of `within` (the shell, which never scrolls). */
+function listOf(el: HTMLElement, within: Element | null): HTMLElement | null {
+  for (let at = el.parentElement; at && at !== within; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  return null;
+}
+
 /** Scrolls the list `el` is in (not the shell, which never scrolls) so it sits 8px below the list's top. */
 function toTopOfList(el: HTMLElement, within: Element | null): void {
-  for (let at = el.parentElement; at && at !== within; at = at.parentElement) {
-    if (!/(auto|scroll)/.test(getComputedStyle(at).overflowY)) continue;
-    at.scrollTop += el.getBoundingClientRect().top - at.getBoundingClientRect().top - 8;
-    break;
-  }
+  const at = listOf(el, within);
+  if (at) at.scrollTop += el.getBoundingClientRect().top - at.getBoundingClientRect().top - 8;
+}
+
+/** ...only if it isn't already wholly in the part of its list that shows. */
+function intoList(el: HTMLElement, within: Element | null): void {
+  const at = listOf(el, within);
+  if (!at) return;
+  const r = el.getBoundingClientRect(), box = at.getBoundingClientRect();
+  if (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight)) toTopOfList(el, within);
 }
 
 /** The station nearest a point, for the Area and Station shortcuts when nothing is snapped. */
@@ -170,6 +181,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const wide = width >= WIDE;
   /** The desktop pane put away or not: this device's choice, read after hydration (the server's page has it open). */
   const [paneChoice, setPaneChoice] = useState<PaneChoice>("open");
+  /** After hydration: the pane's button is there from then, whatever the map's state (the server's page has none). */
+  const [hydrated, setHydrated] = useState(false);
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
   /**
@@ -245,8 +258,13 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // toPaneButton reads only refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /** The rider brought the pane back: closing the pick from it returns focus to the pane's button. */
-  const reopenedRef = useRef(false);
+  /**
+   * The floating glance opened the pane at its pick's card: letting that pick go returns focus to the pane's button.
+   * Any other pick, or the pane put away or opened by its button, ends it.
+   */
+  const viaGlanceRef = useRef(false);
+  /** Where focus went when a pick was let go: shown in its list once the picked card has gone from above it. */
+  const revealRef = useRef<HTMLElement | null>(null);
   const controller = useRef<BayMapController | null>(null);
   const getMap = useCallback(() => controller.current?.map, []);
   const traffic = useTraffic({ getMap, ready: mapReady, liveUrl: LIVE_URL, acceptReplay: ACCEPT_REPLAY });
@@ -284,6 +302,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   useEffect(() => {
     // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
     document.documentElement.setAttribute(ISLAND_ATTR, "");
+    setHydrated(true);
     setSystems(load(storage()));
     // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
     const choice = loadPane(storage());
@@ -372,6 +391,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   useLayoutEffect(() => {
     pickRef.current = pick;
     controller.current?.setPicked(pick);
+    // A pick let go moved focus below the card: with the card gone, what has focus is shown in its list.
+    const el = revealRef.current;
+    revealRef.current = null;
+    if (el?.isConnected) intoList(el, shellEl.current);
   }, [pick]);
   useEffect(() => {
     if (vehiclesRef.current) controller.current?.setVehicles(vehiclesRef.current, pick);
@@ -578,8 +601,20 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   }, []);
 
   const onPick = useCallback((id: string | null) => {
-    // "Stop following" in a pane the rider brought back: its card goes, and focus goes back to the pane's button.
-    if (id === null && reopenedRef.current && document.activeElement?.closest(`[aria-label="${PICKED_LABEL}"]`)) paneButton.current?.focus();
+    // "Stop following": its card goes, with focus in it. Focus goes to the pane's button if the floating glance opened
+    // the pane at this pick; otherwise to the train's row in the pane's list, or else to the heading of the section
+    // the card's place goes to (`data-after-pick`: Caltrain trains now on the Bay, Caltrain from here in an Area).
+    const was = pickRef.current;
+    if (id === null && document.activeElement?.closest(`[aria-label="${PICKED_LABEL}"]`)) {
+      const pane = paneEl.current;
+      const row = was ? pane?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(was)}"]`) : null;
+      const to = viaGlanceRef.current && paneButton.current ? paneButton.current : (row ?? pane?.querySelector<HTMLElement>("[data-after-pick]"));
+      if (to) {
+        to.focus({ preventScroll: true });
+        if (to !== paneButton.current) revealRef.current = to;
+      }
+    }
+    viaGlanceRef.current = false;
     // Said once, for this pick or this letting go: the train as the page has it now.
     const which = id ?? pickRef.current;
     if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
@@ -599,7 +634,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     setPaneChoice(next);
     savePane(storage(), next);
     showPane(next);
-    reopenedRef.current = next === "open";
+    viaGlanceRef.current = false;
     const c = controller.current, v = measure();
     if (!c || !v) return;
     setViewport(v);
@@ -627,7 +662,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (away || !toPickedRef.current) return;
     toPickedRef.current = false;
     const card = el?.querySelector<HTMLElement>(`[aria-label="${PICKED_LABEL}"]`);
-    if (!card) return;
+    // No card (the pane's mode hasn't loaded): the glance that had focus is gone, so focus goes to the pane's button.
+    if (!card) return void paneButton.current?.focus();
     toTopOfList(card, el);
     card.focus({ preventScroll: true });
   }, [away]);
@@ -915,14 +951,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
 
       {/* Put away with a train picked: its glance floats beside the column, and opens the pane at the train's card. */}
       {away && mapReady && picked.kind !== "none" ? (
-        <button type="button" className={s.floatGlance} data-floating-glance="" aria-expanded={false} aria-controls="map-pane" onClick={() => { toPickedRef.current = true; putPane("open"); }}>
+        <button type="button" className={s.floatGlance} data-floating-glance="" aria-expanded={false} aria-controls="map-pane" onClick={() => { toPickedRef.current = true; putPane("open"); viaGlanceRef.current = true; }}>
           {glance("panel")}
           <span className="ct-sr">. Show the panel.</span>
         </button>
       ) : null}
       {/* The pane's own button, drawn on top of the controls column but just before the pane in the tab order. Its
-          name shows beside it after a rest (CSS), so the tip is only a picture of the name. */}
-      {mapReady && mode === "map" && wide ? (
+          name shows beside it after a rest (CSS), so the tip is only a picture of the name. There from hydration, so a
+          pane put away can come back while the map loads; not where the pane can't go away (a map that failed). */}
+      {hydrated && mode === "map" && wide && !mapFailed ? (
         <button ref={paneButtonRef} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneCount ? `${paneName}. ${sysLabel.label}` : paneName} onClick={() => putPane(away ? "open" : "away")}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M14.5 5v14" /><path className={s.chevron} d="M7.5 9.5 10 12l-2.5 2.5" /></svg>
           <span className={s.tip} aria-hidden="true" data-tip="">{paneName}{paneCount ? <> · {sysLabel.text} <span className={s.count}>· {paneCount}</span></> : null}</span>

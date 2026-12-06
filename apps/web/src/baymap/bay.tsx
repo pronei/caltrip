@@ -95,7 +95,8 @@ export function BaySheet(p: BaySheetProps) {
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
-        <h3 id="bay-trains" className={cx(pane.label, "ct-text-label")}>Caltrain trains now</h3>
+        {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
+        <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
         <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
         {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
         <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />

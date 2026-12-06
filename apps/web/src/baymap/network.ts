@@ -38,7 +38,8 @@ export function byKeyName(a: { name: string }, b: { name: string }): number {
 export function lineFeatures(n: PageNetwork, on: SystemsOn, solo: SystemId | null): FeatureCollection<LineString, LineProps> {
   const lines = n.lines.filter((l) => on[l.system]);
   const mine = solo ? lines.filter((l) => l.system === solo).sort(byKeyName) : [];
-  const offset = new Map(mine.map((l) => [l.id, l.slot * l.facing]));
+  // A network file from before slots (a device's cached copy) has none: such a line sits on its centreline.
+  const offset = new Map(mine.map((l) => [l.id, (l.slot ?? 0) * l.facing]));
   const ordered = solo ? [...lines.filter((l) => l.system !== solo), ...mine] : lines;
   return {
     type: "FeatureCollection",

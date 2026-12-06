@@ -8,7 +8,7 @@ import type { Corridor } from "../../map/corridor";
 import { formatClock } from "../../map/format";
 import { chipService, SERVICE_NAME, type MapDeparture, type MapStation } from "../../map/model";
 import type { Picked } from "../selection";
-import { howKnown, otherTrainParts, whereIs } from "../words";
+import { howKnown, otherTrainParts, systemOfPick, vehicleWords, whereIs } from "../words";
 import { capital, KindTile, type NextStop } from "./Picked";
 import { CALTRAIN_OFF } from "./TrainsNow";
 import p from "./pane.module.css";
@@ -85,11 +85,12 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
     );
   }
   if (picked.kind === "missing") {
-    const other = picked.id.includes(":");
+    // Another system's pick in the words of the system its id names (a boat's for a ferry); a train's if it names none.
+    const other = picked.id.includes(":") ? vehicleWords(systemOfPick(picked.id) ?? "caltrain") : null;
     return (
       <>
         {named}
-        <span className={p.g1}>{other ? "That train isn't on the map right now" : `Train ${picked.id} isn't on the line right now`}</span>{" "}
+        <span className={p.g1}>{other ? `${other.that} isn’t on the map right now` : `Train ${picked.id} isn't on the line right now`}</span>{" "}
         <span className={p.g2}>{`Open the ${surface} to stop following it`}</span>
       </>
     );

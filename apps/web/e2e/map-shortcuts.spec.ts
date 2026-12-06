@@ -48,11 +48,14 @@ test.describe("on a wide screen", () => {
     }
     await expect(link(page, "Bay")).not.toHaveAttribute("aria-disabled");
 
-    // Enter on the dimmed Area: the address and the camera stay.
+    // Enter on the dimmed Area: its click goes nowhere (the kit's guard prevents it), so the address and the camera stay.
     const before = await camera(page);
+    type Clicked = { __clicked?: boolean };
+    await page.evaluate(() => document.addEventListener("click", (e) => ((window as unknown as Clicked).__clicked = e.defaultPrevented), { once: true }));
     await link(page, "Area").focus();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => (window as unknown as Clicked).__clicked), "the click happened and was prevented").toBe(true);
+    await page.waitForFunction(() => !(window as unknown as { __caltripMap: { isMoving(): boolean } }).__caltripMap.isMoving());
     await expect(page).toHaveURL(/\/map\/$/);
     const after = await camera(page);
     expect(after.center[0]).toBeCloseTo(before.center[0], 9);

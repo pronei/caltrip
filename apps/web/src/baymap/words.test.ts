@@ -248,8 +248,8 @@ describe("what the pane says about the pick", () => {
     expect(pickSaid("pick", { kind: "missing", id: "ferry:SB:1" })).toBe("Following this boat");
   });
   it("the sentence when a system switched off lets its train go, and the card's title: ferries plural, the rest singular", () => {
-    expect(vehicleWords("ferry")).toEqual({ name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." });
-    expect(vehicleWords("bart")).toEqual({ name: "BART", title: "BART train", a: "a BART train", this: "this train", off: "BART is off, so its train is no longer followed." });
+    expect(vehicleWords("ferry")).toEqual({ name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", that: "That boat", off: "Ferries are off, so the boat is no longer followed." });
+    expect(vehicleWords("bart")).toEqual({ name: "BART", title: "BART train", a: "a BART train", this: "this train", that: "That train", off: "BART is off, so its train is no longer followed." });
     expect(vehicleWords("caltrain").off).toBe("Caltrain is off, so its train is no longer followed.");
     expect(vehicleWords("rail").title).toBe("Regional rail train");
   });

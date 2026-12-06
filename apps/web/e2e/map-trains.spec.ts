@@ -454,9 +454,11 @@ for (const vp of VIEWPORTS) {
 // here is Tuesday, Dec 1, 5:57 PM). The page has no heartbeat to correct its clock by, so the view is days old to it.
 // What it should draw is what it draws with no live service: the timetable's Caltrain trains for the minute, and no
 // other system's days-old places as if they were now.
-// DEFECT (found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's: the
-// fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
-// system's days-old marks. Expected to fail until the page sets such a view aside (#234); then drop `fail`.
+// DEFECT (#234, found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's:
+// the fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
+// system's days-old marks. This test pins the defect as it is, so a broken setup can't pass for it. When #234 is
+// fixed it goes red: invert it then, to the page setting such a view aside (the list and the map as with no live
+// service, no row saying "reported").
 test.describe("a network view days from the page's clock", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   /** The trains list's numbers and the ids drawn on the map, a moment after the map is up. */
@@ -470,18 +472,26 @@ test.describe("a network view days from the page's clock", () => {
     return page.evaluate(() => ({
       rows: [...document.querySelectorAll<HTMLElement>("[data-trains] button[data-train-row]")].map((b) => b.dataset.trainRow!).sort(),
       drawn: (window as unknown as W).__caltripTrains().map((d) => d.id).sort(),
-      reported: document.querySelector("[data-trains]")!.textContent!.includes("reported"),
+      // The rows' own words (the train key under them says "Just reported" whatever is drawn).
+      reported: [...document.querySelectorAll("[data-trains] button[data-train-row]")].some((b) => /\breported\b/.test(b.textContent ?? "")),
     }));
   }
 
-  test.fail("is set aside: the page draws the timetable's trains, as with no live service", async ({ browser }) => {
+  test("is drawn as now (#234): its days-old trains are listed as reported beside the timetable's, and other systems' marks drawn", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const without = await seen(await ctx.newPage(), {});
     expect(without.rows.length, "the timetable places trains at 5:57 PM").toBeGreaterThan(5);
+    expect(without.reported, "with no live service, no row says reported").toBe(false);
     const withOld = await seen(await ctx.newPage(), { network: NETWORK });
-    expect(withOld.reported, "no row says it was reported days ago").toBe(false);
-    expect(withOld.rows).toEqual(without.rows);
-    expect(withOld.drawn).toEqual(without.drawn);
+    const old = NETWORK.vehicles.filter((v) => v.system === "caltrain").map((v) => v.id);
+    expect(old.length, "the fixture has Caltrain trains").toBeGreaterThan(0);
+    // The defect, as it is: the view's days-old Caltrain trains are in the list and say they were reported...
+    expect(withOld.rows.filter((n) => old.includes(n)).length, "the view's days-old trains are listed").toBeGreaterThan(0);
+    expect(withOld.reported, "a row says it was reported").toBe(true);
+    // ...beside the timetable's for the evening...
+    expect(withOld.rows.filter((n) => without.rows.includes(n)).length, "the timetable's trains are listed too").toBeGreaterThan(0);
+    // ...and every other system's days-old marks are drawn.
+    expect(withOld.drawn.filter((id) => id.includes(":")).length, "other systems' days-old marks are drawn").toBeGreaterThan(0);
     await ctx.close();
   });
 });

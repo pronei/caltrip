@@ -12,7 +12,7 @@ import type { Timetable } from "../timetable";
 import { markState, netMarkState } from "../chips";
 import { swatchColor } from "../network";
 import type { Picked } from "../selection";
-import { HHMM, howKnown, otherTrainParts, vehicleWords, whereIs } from "../words";
+import { HHMM, howKnown, otherTrainParts, systemOfPick, vehicleWords, whereIs } from "../words";
 import p from "./pane.module.css";
 
 /** A picked train's next stop: its expected time (or the timetable's), its delay, and where that came from. */
@@ -129,11 +129,13 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
     );
   }
   const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
-  const whom = id.includes(":") ? "this train" : `the ${id}`;
+  // Another system's pick in the words of the system its id names (a boat's for a ferry); a train's if it names none.
+  const words = id.includes(":") ? vehicleWords(systemOfPick(id) ?? "caltrain") : null;
+  const whom = words ? words.this : `the ${id}`;
   if (picked.kind === "missing") {
     return (
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
-        <p className={p.pickedGone}>{id.includes(":") ? "That train isn't on the map right now." : `Train ${id} isn't on the line right now.`}</p>
+        <p className={p.pickedGone}>{words ? `${words.that} isn’t on the map right now.` : `Train ${id} isn't on the line right now.`}</p>
         <div className={p.actions}>
           <Button variant="ghost" onClick={onClose}>Stop following {whom}</Button>
         </div>

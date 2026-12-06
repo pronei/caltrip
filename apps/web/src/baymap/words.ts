@@ -54,14 +54,17 @@ export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): strin
  * How the pane names one of a system's trains, in its card, its glance and its live region. Ferries are plural and run
  * boats; every other system is one name with trains ("BART train", "its train").
  */
-type VehicleWords = { name: string; title: string; a: string; this: string; off: string };
+type VehicleWords = { name: string; title: string; a: string; this: string; that: string; off: string };
 const VEHICLE: Partial<Record<SystemId, VehicleWords>> = {
-  ferry: { name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." },
+  ferry: { name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", that: "That boat", off: "Ferries are off, so the boat is no longer followed." },
 };
-/** `name` heads a card's title ("BART · …", "Ferry · …"); `title` is the card's title with nothing else known. */
+/**
+ * `name` heads a card's title ("BART · …", "Ferry · …"); `title` is the card's title with nothing else known; `that`
+ * starts the sentence for one that has left the view ("That boat isn’t on the map right now.").
+ */
 export function vehicleWords(system: SystemId): VehicleWords {
   const name = SYSTEM_NAME[system];
-  return VEHICLE[system] ?? { name, title: `${name} train`, a: `a ${name} train`, this: "this train", off: `${name} is off, so its train is no longer followed.` };
+  return VEHICLE[system] ?? { name, title: `${name} train`, a: `a ${name} train`, this: "this train", that: "That train", off: `${name} is off, so its train is no longer followed.` };
 }
 
 /** The system a pick's id names: a Caltrain number, or "<system>:<id>" for a known system; null otherwise. */
