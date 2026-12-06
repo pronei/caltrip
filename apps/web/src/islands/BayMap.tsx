@@ -156,7 +156,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   /** No Caltrain station is inside the visible map (judged when a move ends): Area and Station are dimmed. */
   const [noStation, setNoStation] = useState(false);
   const [bandNow, setBandNow] = useState<Band | null>(null);
-  /** The window's width when it last crossed WIDE (or hydrated): enough to say which side of it the window is on. */
+  /** The window's width when it last crossed WIDE (or hydrated), on the side the media query says: enough for paneAway. */
   const [width, setWidth] = useState<number>(WIDE);
   const wide = width >= WIDE;
   /** The desktop pane put away or not: this device's choice, read after hydration (the server's page has it open). */
@@ -199,6 +199,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const paneButton = useRef<HTMLButtonElement>(null);
   /** The floating glance opened the pane: focus goes to the picked card once the pane takes focus again. */
   const toPickedRef = useRef(false);
+  /** The pane went away with focus inside it before its button was there: the button takes focus when it mounts. */
+  const focusButtonRef = useRef(false);
+  const paneButtonRef = useCallback((b: HTMLButtonElement | null) => {
+    paneButton.current = b;
+    if (b && focusButtonRef.current) {
+      focusButtonRef.current = false;
+      b.focus();
+    }
+  }, []);
   /** The rider brought the pane back: closing the pick from it returns focus to the pane's button. */
   const reopenedRef = useRef(false);
   const controller = useRef<BayMapController | null>(null);
@@ -247,8 +256,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // The retired Line view's address opens Bay; the address stops saying Line.
     if (location.hash === "#line") address(location.pathname);
     const mq = matchMedia(`(min-width: ${WIDE}px)`);
-    // Crossing 900px either way: the chips' mode, the pane button and whether the pane can be away (paneAway).
-    const onWide = () => setWidth(innerWidth);
+    // Crossing 900px either way: the chips' mode, the pane button and whether the pane can be away (paneAway). The
+    // side is the query's, which sees the fractional width the CSS does (browser zoom): innerWidth is rounded, and
+    // at 899.5px it says 900 while the CSS has the sheet. The width is held to the query's side.
+    const onWide = () => setWidth(mq.matches ? Math.max(innerWidth, WIDE) : Math.min(innerWidth, WIDE - 1));
     onWide();
     mq.addEventListener("change", onWide);
     return () => mq.removeEventListener("change", onWide);
@@ -527,9 +538,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const paneName = away ? "Show panel" : "Hide panel";
 
   // Away, the pane is inert as well as off screen. Set imperatively: React 18 and 19 treat the `inert` prop
-  // differently (the kit's Sheet does the same). Brought back by the floating glance, focus goes to the picked card.
-  useEffect(() => {
+  // differently (the kit's Sheet does the same). Gone with focus inside it (the window widened past 900px while the
+  // sheet had focus), focus goes to the pane's button, or to it as it mounts. A layout effect, so focus is read before
+  // the browser drops it from the hidden pane. Brought back by the floating glance, focus goes to the picked card.
+  useLayoutEffect(() => {
     const el = paneEl.current;
+    if (away && el?.contains(document.activeElement)) {
+      if (paneButton.current) paneButton.current.focus();
+      else focusButtonRef.current = true;
+    } else if (!away) focusButtonRef.current = false;
     el?.toggleAttribute("inert", away);
     if (away || !toPickedRef.current) return;
     toPickedRef.current = false;
@@ -812,7 +829,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       {/* The pane's own button, drawn on top of the controls column but just before the pane in the tab order. Its
           name shows beside it after a rest (CSS), so the tip is only a picture of the name. */}
       {mapReady && mode === "map" && wide ? (
-        <button ref={paneButton} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneName} onClick={() => putPane(away ? "open" : "away")}>
+        <button ref={paneButtonRef} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneName} onClick={() => putPane(away ? "open" : "away")}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M14.5 5v14" /><path className={s.chevron} d="M7.5 9.5 10 12l-2.5 2.5" /></svg>
           <span className={s.tip} aria-hidden="true" data-tip="">{paneName}</span>
         </button>

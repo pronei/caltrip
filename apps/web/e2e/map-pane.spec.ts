@@ -143,13 +143,28 @@ test.describe("on a wide screen", () => {
 
   test("put away, with the island here, the pane stays away past the head's wait", async ({ page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    // The page's clock drives the head script's timer too: it is installed before the page's first script.
+    await page.clock.install({ time: EVENING });
     await routeLive(page);
     await page.goto("/map/");
     await expect(page.locator("html")).toHaveAttribute("data-map-island", "");
-    await page.waitForTimeout(6_500);
+    await page.clock.runFor(6_000);
     await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
     await expect(page.locator("#map-pane > section")).toBeHidden();
     await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
+  });
+
+  test("widening past 900px with the pane put away and focus in the sheet sends focus to the pane's button", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/map/");
+    await page.getByRole("button", { name: "Show more of the sheet" }).click();
+    const millbrae = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Millbrae/ });
+    await millbrae.focus();
+    await expect(millbrae).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");
+    await expect(page.getByRole("button", { name: "Show panel" })).toBeFocused();
   });
 
   test("a train that isn't on the line: the floating glance says to open the panel", async ({ page }) => {
@@ -188,28 +203,63 @@ test.describe("on a wide screen", () => {
   });
 });
 
-test.describe("a wide screen whose island's script never comes", () => {
+test.describe("a wide screen whose island's script is late or never comes", () => {
   // The service worker the page registers would fetch Astro's retry past page.route.
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
-  test("put away, the pane is away from the first paint; if the island's script never comes, it shows again within 6 s", async ({ page }) => {
+  test("put away, the pane is away from the first paint; if the island's script never comes, it shows again at 5 s", async ({ page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
     // The island's entry never arrives (nor Astro's retry a second later, with ?astro-retry): what shows is the
-    // server's page and the head's one line.
+    // server's page and the head's one line. The page's clock, held, drives the head script's timer.
     await page.route(/\/_astro\/BayMapBay\.[^/?]*\.js(\?|$)/, (route) => route.abort());
-    const started = Date.now();
+    await page.clock.install({ time: EVENING });
+    await page.clock.pauseAt(EVENING.getTime() + 1_000);
     await page.goto("/map/");
     await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await page.clock.runFor(4_900);
     await expect(page.locator("#map-pane > section")).toBeHidden();
     // Nothing could bring it back, so the head's script does: the lists and their links are the page's.
-    await expect(page.locator("#map-pane > section")).toBeInViewport({ timeout: 6_000 });
-    expect(Date.now() - started).toBeLessThan(6_000);
+    await page.clock.runFor(200);
+    await expect(page.locator("#map-pane > section")).toBeInViewport();
     await expect(page.locator("astro-island[ssr]")).toHaveCount(1);
     await expect(page.locator("html")).not.toHaveAttribute("data-map-pane");
     const millbrae = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Millbrae/ });
     await millbrae.focus();
     await expect(millbrae).toBeFocused();
     await expect(millbrae).toHaveAttribute("href", "/map/millbrae/");
+  });
+
+  test("the head's wait counts only while the page is visible: hidden past it, the pane stays away, and in front the island keeps it away", async ({ page }) => {
+    await page.addInitScript((k) => {
+      localStorage.setItem(k, "away");
+      // A tab opened in the background (or prerendered), until the test brings it to the front.
+      let hidden = true;
+      Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => hidden });
+      Object.assign(window, { toFront: () => { hidden = false; document.dispatchEvent(new Event("visibilitychange")); } });
+    }, PANE_KEY);
+    // A hidden tab doesn't hydrate a client:visible island (it gets no IntersectionObserver callbacks): its entry is
+    // held until the tab comes to the front.
+    let release!: () => void;
+    const inFront = new Promise<void>((done) => (release = done));
+    await page.route(/\/_astro\/BayMapBay\.[^/?]*\.js(\?|$)/, async (route) => {
+      await inFront;
+      await route.continue();
+    });
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/", { waitUntil: "domcontentloaded" });
+    await page.clock.runFor(6_000);
+    await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await expect(page.locator("#map-pane > section")).toBeHidden();
+    await page.evaluate(() => (window as unknown as { toFront(): void }).toFront());
+    release();
+    await expect(page.locator("html")).toHaveAttribute("data-map-island", "");
+    await page.clock.runFor(6_000);
+    await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await expect(page.locator("#map-pane > section")).toBeHidden();
+    await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
   });
 });
 

@@ -57,10 +57,11 @@ const props: BayMapProps = {
 <Base title={mapTitle(shortcut, name)} description={description}>
   {/* A rider who put the desktop pane away gets it away from the first paint: the choice on the document element,
       before the island's script has even been asked for (paneState.ts; BayMap.module.css keys on it). If the island
-      hasn't said it is here (ISLAND_ATTR) by ISLAND_WAIT_MS, its script never came: the pane shows again, since
-      nothing else could bring it back. Every map page carries it, since the platforms view can go back to the map in
-      place; that view's own sheet ignores it. */}
-  <script is:inline slot="head" define:vars={{ k: PANE_KEY, a: PANE_ATTR, i: ISLAND_ATTR, w: ISLAND_WAIT_MS }}>try{var d=document.documentElement;if(localStorage.getItem(k)=="away"){d.setAttribute(a,"away");setTimeout(function(){d.hasAttribute(i)||d.removeAttribute(a)},w)}}catch(e){}</script>
+      hasn't said it is here (ISLAND_ATTR) after ISLAND_WAIT_MS of the page being visible, its script never came: the
+      pane shows again, since nothing else could bring it back. Only visible time counts: a background or prerendered
+      tab doesn't hydrate its client:visible island, so the wait starts (and starts again) when the page is shown.
+      Every map page carries it, since the platforms view can go back to the map in place; its own sheet ignores it. */}
+  <script is:inline slot="head" define:vars={{ k: PANE_KEY, a: PANE_ATTR, i: ISLAND_ATTR, w: ISLAND_WAIT_MS }}>try{var d=document.documentElement,t,f=function(){clearTimeout(t);document.visibilityState=="visible"&&(t=setTimeout(function(){d.hasAttribute(i)||d.removeAttribute(a)},w))};if(localStorage.getItem(k)=="away"){d.setAttribute(a,"away");f();document.addEventListener("visibilitychange",f)}}catch(e){}</script>
   {shortcut === "bay" ? <BayMapBay client:visible {...props} />
     : shortcut === "area" ? <BayMapArea client:visible {...props} />
     : <BayMapStation client:visible {...props} />}
