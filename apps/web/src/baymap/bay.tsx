@@ -109,6 +109,7 @@ export function BaySheet(p: BaySheetProps) {
         caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail }}
         traffic={p.traffic}
         headingId={SYSTEMS_HEADING.bay}
+        now={p.now}
       />
       <Stations stations={p.stations} interchanges={p.interchanges} />
     </>

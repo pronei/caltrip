@@ -45,6 +45,8 @@ export type OnTheMapProps = {
   traffic?: ReactNode;
   /** The heading's id, so the Systems button can move focus to it. */
   headingId: string;
+  /** The page's clock: a quiet card's next departure is said only while it is still ahead of it. */
+  now: number;
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
@@ -105,7 +107,7 @@ export function OnTheMap(props: OnTheMapProps) {
     const on = props.systems[id] && !missing;
     const status = row(id);
     const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail });
-    const o = { on, missing, status, replay: props.replay, format: clockOf };
+    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now };
     return { id, on, missing, legend, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });
   return (

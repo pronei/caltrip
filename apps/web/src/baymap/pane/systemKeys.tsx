@@ -8,14 +8,17 @@ import { cardNote, systemHow } from "../cardWords";
 import { NO_LIVE_DATA } from "../words";
 import p from "./OnTheMap.module.css";
 
-/** The marks each system's trains can ever have: BART publishes stop times, so its trains are only ever estimated. */
+/**
+ * The marks each system's trains can ever have, as the map draws what the service sends (chips.ts › netMarkState):
+ * BART publishes stop times, so its trains are only ever estimated; only Caltrain's are ever placed by the timetable.
+ */
 const MARKS: Record<SystemId, [TrainMarkState, string][]> = {
   caltrain: [["reported", "Reported"], ["ageing", "Getting old"], ["estimated", "Estimated"], ["timetable", "From the timetable"]],
   bart: [["estimated", "Estimated: BART publishes stop times, not positions"]],
   vta: [["reported", "Reported"], ["ageing", "Getting old"]],
   muni: [["reported", "Reported"], ["ageing", "Getting old"]],
-  ferry: [["reported", "Reported"], ["ageing", "Getting old"], ["timetable", "From the timetable"]],
-  rail: [["reported", "Reported"], ["timetable", "From the timetable"]],
+  ferry: [["reported", "Reported"], ["ageing", "Getting old"]],
+  rail: [["reported", "Reported"], ["ageing", "Getting old"]],
 };
 const STOP: Record<Exclude<SystemId, "caltrain">, string> = { bart: "BART station", vta: "VTA station", muni: "Muni Metro stop", ferry: "Ferry terminal", rail: "Station" };
 

@@ -164,10 +164,12 @@ describe("the Bay sheet", () => {
     expect(d.querySelector("[data-system-card='rail']")!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.closest(".ct-js-only")).toBeNull();
   });
-  it("a quiet ferry card gives the next sailing on the line's clock, by the timetable", () => {
+  it("a quiet ferry card gives the next sailing on the line's clock, by the timetable, while it is still ahead", () => {
     const status = [{ system: "ferry", feed: "511", positions: "reported", asOf: new Date(NOW).toISOString(), stale: false, vehicles: 0, nextAt: "2026-11-25T14:25:00Z" }] as NetworkSystemStatus[];
-    const d = bayDoc({ systems: { ...defaults(), ferry: true }, status });
-    expect(d.querySelector("[data-system-card='ferry'] button[aria-expanded]")!.textContent).toBe("Ferries, On · no boats running right now. Next sailing 6:25 AM, by the timetable");
+    const head = (now: number) => bayDoc({ systems: { ...defaults(), ferry: true }, status, now }).querySelector("[data-system-card='ferry'] button[aria-expanded]")!.textContent;
+    expect(head(NOW)).toBe("Ferries, On · no positions from 511 right now. Next sailing 6:25 AM, by the timetable");
+    // The view held past its sailing (the stream down overnight): the page's clock says it has gone.
+    expect(head(Date.parse("2026-11-25T14:30:00Z"))).toBe("Ferries, On · no positions from 511 right now");
   });
   it("On the map has six switches named for their systems, then Roads", () => {
     const html = bay({});

@@ -1,5 +1,10 @@
-import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
+import { readFileSync } from "node:fs";
+import type { NetworkSystemStatus, NetworkVehicle, PositionSourceKind } from "@caltrip/data/live/browser";
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import type { TrainMarkState } from "@caltrip/ui";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
+import { AGEING_SECONDS, netMarkState } from "../chips";
 import { legendFor } from "./systemKeys";
 
 const base = { solo: false, interchangeNames: [] as string[] };
@@ -26,8 +31,32 @@ describe("each system's key", () => {
     expect(marks("caltrain")).toEqual(["Reported", "Getting old", "Estimated", "From the timetable"]);
     expect(marks("vta")).toEqual(["Reported", "Getting old"]);
     expect(marks("muni")).toEqual(["Reported", "Getting old"]);
-    expect(marks("ferry")).toEqual(["Reported", "Getting old", "From the timetable"]);
-    expect(marks("rail")).toEqual(["Reported", "From the timetable"]);
+    expect(marks("ferry")).toEqual(["Reported", "Getting old"]);
+    expect(marks("rail")).toEqual(["Reported", "Getting old"]);
+  });
+  it("each key's marks are exactly the ones the map can draw for that system, from what the service sends", () => {
+    // What the live service sends as each system's trains' `source` (services/live/internal/netview): Caltrain's are
+    // reported, estimated from stop times, or the timetable's (network.go › caltrain, the one place a timetable source
+    // is set); every other system's are what its feed gives by DefaultPositions (types.go), never the timetable's.
+    const netview = new URL("../../../../../services/live/internal/netview/", import.meta.url);
+    const network = readFileSync(new URL("network.go", netview), "utf8");
+    const from = network.indexOf("func (b *Builder) caltrain("), to = network.indexOf("\nfunc ", from + 1);
+    const timetabled = [...network.matchAll(/SourceTimetable/g)].map((m) => m.index!);
+    expect(timetabled.length, "the service sets a timetable source somewhere").toBeGreaterThan(0);
+    for (const at of timetabled) expect(at > from && at < to, "a timetable source is set only for Caltrain").toBe(true);
+    const defaults = /DefaultPositions = map\[string\]string\{([^}]*)\}/.exec(readFileSync(new URL("types.go", netview), "utf8"))![1];
+    const sent: Partial<Record<SystemId, PositionSourceKind[]>> = { caltrain: ["reported", "estimated", "timetable"] };
+    for (const [, id, kind] of defaults.matchAll(/"(\w+)":\s*Positions(Reported|Estimated)/g)) sent[id as SystemId] = [kind.toLowerCase() as PositionSourceKind];
+    expect(Object.keys(sent).sort()).toEqual([...SYSTEMS].sort());
+
+    // Each source as the map draws it (chips.ts › netMarkState), from a report just in to one past "getting old".
+    const NOW = Date.parse("2026-12-01T17:57:00-08:00");
+    const drawn = (id: SystemId) => new Set(sent[id]!.flatMap((source) => [0, AGEING_SECONDS + 1].map((s) => {
+      const v = { id: "x", system: id, line: "x", alongM: 0, asOf: new Date(NOW - s * 1000).toISOString(), source, provenance: "live" } as NetworkVehicle;
+      return netMarkState(v, NOW);
+    })));
+    const keyed = (id: SystemId) => new Set(legendFor(id, base).marks.map((m) => (m.mark as ReactElement<{ state: TrainMarkState }>).props.state));
+    for (const id of SYSTEMS) expect([...keyed(id)].sort(), id).toEqual([...drawn(id)].sort());
   });
   it("names its stops in its own words, with no change line where it meets no Caltrain station", () => {
     expect(legendFor("bart", { ...base, interchangeNames: ["Millbrae"] }).stops!.map((s) => s.label)).toEqual(["BART station", "Change for Caltrain at Millbrae"]);

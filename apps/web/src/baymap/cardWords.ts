@@ -8,15 +8,20 @@ import type { SystemsOn } from "./systems";
 import { NO_LIVE_DATA, systemNote } from "./words";
 
 const OFF: Partial<Record<SystemId, string>> = { ferry: "Off · San Francisco Bay Ferry, Golden Gate Ferry", rail: "Off · ACE, Capitol Corridor" };
-const QUIET: Partial<Record<SystemId, string>> = { ferry: "On · no boats running right now", rail: "On · no trains running right now" };
+/**
+ * A fresh feed with nothing on it says only that: zero positions isn't nothing running (one poll had 6 ferry trips
+ * with positions against 14 with predictions). BART is placed from its own stop times; the others from 511's positions.
+ */
+const QUIET: Partial<Record<SystemId, string>> = { bart: "On · no trains in BART’s stop times right now" };
 /** What a quiet system with a timetable calls its next departure (BART, VTA and Muni have no timetable here). */
 const NEXT: Partial<Record<SystemId, string>> = { ferry: "Next sailing", rail: "Next" };
 
 /**
  * A card's second line. A quiet ferry or regional-rail card adds its next departure by the timetable when the service
- * sends one (`status.nextAt`), as `format` prints a clock time; without either it stops at "no boats running right now".
+ * sends one (`status.nextAt`) and it is still ahead of the page's clock (`now`), as `format` prints a clock time;
+ * otherwise it stops at "no positions from 511 right now".
  */
-export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string }): string {
+export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number }): string {
   if (o.missing) return "Not in this week's data";
   if (!o.on) return OFF[id] ?? "Off";
   const s = o.status;
@@ -24,8 +29,10 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
   // The row's own rule says when there is no live data; a fresh feed with nothing on it is a quiet system instead.
   const fresh = s && !s.stale && s.asOf !== null && s.positions !== "none";
   if (note !== NO_LIVE_DATA || !fresh) return note;
-  const quiet = QUIET[id] ?? "On · nothing running right now";
-  const next = NEXT[id] && s.nextAt && o.format ? o.format(s.nextAt) : "";
+  const quiet = QUIET[id] ?? "On · no positions from 511 right now";
+  // A view held while the stream is down keeps its nextAt: once the page's clock has passed it, it isn't said.
+  const ahead = s.nextAt !== undefined && o.now !== undefined && Date.parse(s.nextAt) > o.now;
+  const next = NEXT[id] && ahead && o.format ? o.format(s.nextAt!) : "";
   return next ? `${quiet}. ${NEXT[id]} ${next}, by the timetable` : quiet;
 }
 
@@ -41,6 +48,9 @@ export function setStatus(on: SystemsOn): string {
   return `Only ${SYSTEM_NAME[ids[0]]} ${w.is} on, so each of ${w.its} ${w.lines} is drawn in its own colour. Switch another system on and each system goes back to one colour.`;
 }
 
+/** Ferries and Regional rail have timetables, but nothing places a boat or a train 511 doesn't report: it isn't drawn. */
+const UNREPORTED: Partial<Record<SystemId, string>> = { ferry: "boats 511 doesn’t report aren’t drawn", rail: "trains 511 doesn’t report aren’t drawn" };
+
 /**
  * A card's last line: how often the system is asked. `noRow` is said instead when the service sent no row for the
  * system (the vehicles stream, the scenario, no live service), so the line never claims 511 without one.
@@ -48,8 +58,7 @@ export function setStatus(on: SystemsOn): string {
 export function systemHow(id: SystemId, status?: NetworkSystemStatus, replay?: boolean, noRow?: string): string {
   if (!status && noRow !== undefined) return noRow;
   if (replay) return "A replayed 511 recording, on its clock";
-  if (id === "rail") return "Positions from 511 for a few trains; the rest from the timetable";
   const every = status?.everySeconds;
   const how = `${id === "bart" ? "BART’s stop times" : "Positions from 511"}${every ? `, ${reportInterval(every)}` : ""}`;
-  return id === "ferry" ? `${how}; the timetable when it has none` : how;
+  return UNREPORTED[id] ? `${how}; ${UNREPORTED[id]}` : how;
 }

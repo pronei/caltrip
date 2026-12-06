@@ -122,14 +122,19 @@ describe("a system's card in words", () => {
     expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute");
     expect(systemHow("bart", row({ everySeconds: 30 }))).toBe("BART’s stop times, about every 30 seconds");
     expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 180 }))).toBe("Positions from 511, about every 3 minutes");
-    expect(systemHow("ferry", row({ system: "ferry", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute; the timetable when it has none");
-    expect(systemHow("rail", row({ system: "rail", feed: "511", everySeconds: 60 }))).toBe("Positions from 511 for a few trains; the rest from the timetable");
+  });
+  it("Ferries and Regional rail say how often they are asked, and that what 511 doesn't report isn't drawn", () => {
+    // Nothing places a ferry or a regional train that 511 doesn't report: the service's only timetable places are Caltrain's.
+    expect(systemHow("ferry", row({ system: "ferry", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute; boats 511 doesn’t report aren’t drawn");
+    expect(systemHow("rail", row({ system: "rail", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute; trains 511 doesn’t report aren’t drawn");
+    expect(systemHow("ferry", row({ system: "ferry", feed: "511", everySeconds: 150 }))).toBe("Positions from 511, about every 3 minutes; boats 511 doesn’t report aren’t drawn");
   });
   it("leaves the interval out when the service doesn't give one", () => {
     expect(systemHow("vta", row({ system: "vta", feed: "511", everySeconds: undefined }))).toBe("Positions from 511");
     expect(systemHow("muni", undefined)).toBe("Positions from 511");
     expect(systemHow("bart", row({ everySeconds: undefined }))).toBe("BART’s stop times");
-    expect(systemHow("ferry", undefined)).toBe("Positions from 511; the timetable when it has none");
+    expect(systemHow("ferry", undefined)).toBe("Positions from 511; boats 511 doesn’t report aren’t drawn");
+    expect(systemHow("rail", row({ system: "rail", feed: "511", everySeconds: undefined }))).toBe("Positions from 511; trains 511 doesn’t report aren’t drawn");
   });
   it("without a row, says what it is given instead, and with one, ignores it", () => {
     expect(systemHow("bart", undefined, false, "No live data right now")).toBe("No live data right now");
@@ -144,28 +149,44 @@ describe("a system's card in words", () => {
     expect(cardNote("rail", { on: false, missing: false })).toBe("Off · ACE, Capitol Corridor");
     expect(cardNote("bart", { on: false, missing: false, status: row({}) })).toBe("Off");
     expect(cardNote("bart", { on: true, missing: true })).toBe("Not in this week's data");
-    expect(cardNote("ferry", { on: true, missing: false, status: row({ system: "ferry", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · no boats running right now");
-    expect(cardNote("rail", { on: true, missing: false, status: row({ system: "rail", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · no trains running right now");
-    expect(cardNote("vta", { on: true, missing: false, status: row({ system: "vta", feed: "511", positions: "reported", vehicles: 0 }) })).toBe("On · nothing running right now");
     expect(cardNote("muni", { on: true, missing: false, status: row({ system: "muni", positions: "none", asOf: null, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("bart", { on: true, missing: false, status: row({ stale: true, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("vta", { on: true, missing: false })).toBe("No live data right now");
   });
+  it("a fresh feed with no trains on it says only that it has no positions, never that nothing runs", () => {
+    // Zero positions isn't zero running: one poll had 6 ferry trips with positions against 14 with predictions.
+    const quiet = (system: NetworkSystemStatus["system"]) => row({ system, feed: "511", positions: "reported", vehicles: 0 });
+    for (const id of ["vta", "muni", "ferry", "rail"] as const) expect(cardNote(id, { on: true, missing: false, status: quiet(id) }), id).toBe("On · no positions from 511 right now");
+    // BART is placed from its own stop times.
+    expect(cardNote("bart", { on: true, missing: false, status: row({ vehicles: 0 }) })).toBe("On · no trains in BART’s stop times right now");
+  });
   it("a quiet ferry card gives the next sailing when the service sends one, and stops short when it doesn't", () => {
     const quiet = row({ system: "ferry", feed: "511", positions: "reported", vehicles: 0 });
     const format = () => "6:25 AM";
-    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet, nextAt: "2026-12-02T06:25:00-08:00" }, format }))
-      .toBe("On · no boats running right now. Next sailing 6:25 AM, by the timetable");
-    expect(cardNote("ferry", { on: true, missing: false, status: quiet })).toBe("On · no boats running right now");
-    expect(cardNote("ferry", { on: true, missing: false, status: quiet, format })).toBe("On · no boats running right now");
+    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet, nextAt: "2026-12-02T06:25:00-08:00" }, format, now: NOW }))
+      .toBe("On · no positions from 511 right now. Next sailing 6:25 AM, by the timetable");
+    expect(cardNote("ferry", { on: true, missing: false, status: quiet, now: NOW })).toBe("On · no positions from 511 right now");
+    expect(cardNote("ferry", { on: true, missing: false, status: quiet, format, now: NOW })).toBe("On · no positions from 511 right now");
+  });
+  it("the next departure is said only while it is still ahead of the page's clock", () => {
+    // A view held while the stream is down keeps its nextAt: once the page's clock passes it, the note stops short.
+    const at = "2026-12-02T06:25:00-08:00";
+    const quiet = row({ system: "ferry", feed: "511", positions: "reported", vehicles: 0, nextAt: at });
+    const format = () => "6:25 AM";
+    const note = (now?: number) => cardNote("ferry", { on: true, missing: false, status: quiet, format, now });
+    expect(note(Date.parse(at) - 60_000)).toBe("On · no positions from 511 right now. Next sailing 6:25 AM, by the timetable");
+    expect(note(Date.parse(at))).toBe("On · no positions from 511 right now");
+    expect(note(Date.parse(at) + 60_000)).toBe("On · no positions from 511 right now");
+    // No clock to judge it by: nothing is said about it.
+    expect(note(undefined)).toBe("On · no positions from 511 right now");
   });
   it("a quiet regional rail card gives its next train; BART, VTA and Muni have no timetable to give", () => {
     const quiet = (system: NetworkSystemStatus["system"]) => row({ system, feed: "511", positions: "reported", vehicles: 0, nextAt: "2026-12-02T05:42:00-08:00" });
     const format = () => "5:42 AM";
-    expect(cardNote("rail", { on: true, missing: false, status: quiet("rail"), format })).toBe("On · no trains running right now. Next 5:42 AM, by the timetable");
-    expect(cardNote("vta", { on: true, missing: false, status: quiet("vta"), format })).toBe("On · nothing running right now");
+    expect(cardNote("rail", { on: true, missing: false, status: quiet("rail"), format, now: NOW })).toBe("On · no positions from 511 right now. Next 5:42 AM, by the timetable");
+    expect(cardNote("vta", { on: true, missing: false, status: quiet("vta"), format, now: NOW })).toBe("On · no positions from 511 right now");
     // A silent feed is no live data, timetable or not: the next departure is only for a quiet one.
-    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet("ferry"), positions: "none", asOf: null }, format })).toBe("No live data right now");
+    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet("ferry"), positions: "none", asOf: null }, format, now: NOW })).toBe("No live data right now");
   });
   it("says when one system or none is on, and nothing otherwise", () => {
     expect(setStatus(only("bart"))).toBe("Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.");
