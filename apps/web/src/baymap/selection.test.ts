@@ -51,7 +51,7 @@ describe("trains in words", () => {
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 1_000) }, NOW)).toBe("reported just now");
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 61_000) }, NOW)).toBe("reported 1 minute ago");
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 150_000) }, NOW)).toBe("reported 2 minutes ago");
-    expect(howKnown({ ...T, provenance: "live", estimated: "stop-times" }, NOW)).toBe("estimated from 511's stop times");
+    expect(howKnown({ ...T, provenance: "live", estimated: "stop-times" }, NOW)).toBe("estimated from 511’s stop times");
     expect(howKnown({ ...T, provenance: "schedule" }, NOW)).toBe("from the timetable");
     expect(howKnown({ ...T, provenance: "illustrative" }, NOW)).toBe("illustrative position");
     expect(howKnown({ ...T, provenance: "live", asOf: "" }, NOW)).toBe("reported by 511");

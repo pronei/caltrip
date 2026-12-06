@@ -37,7 +37,7 @@ describe("the Area sheet's connecting departures", () => {
     expect(rows(d)[1]).toContain("in 1 min");
   });
   it("one source line per system, saying how old its times are", () => {
-    expect(doc({ view: view(), status: "live", now: NOW }).querySelector("[data-change-source]")?.textContent).toBe("Estimated from BART's stop times, 30 seconds ago");
+    expect(doc({ view: view(), status: "live", now: NOW }).querySelector("[data-change-source]")?.textContent).toBe("Estimated from BART’s stop times, 30 seconds ago");
     const vta = view({ systems: [{ system: "vta", station: "vta:x", name: "Mountain View", feed: "511", stale: false, asOf: at(-12 / 60), departures: [dep(3, { source: "live" })] }] });
     expect(doc({ view: vta, status: "live", now: NOW }).querySelector("[data-change-source]")?.textContent).toBe("Live from 511, 12 seconds ago");
     const fresh = view({ systems: [{ ...vta.systems[0], asOf: at(0) }] });
@@ -51,6 +51,37 @@ describe("the Area sheet's connecting departures", () => {
     expect(r[0]).not.toContain("timetable");
     expect(r[1]).toContain("timetable");
   });
+  it("a quiet system says why it has no times, then links to its timetable", () => {
+    const quiet = view({ systems: [{ ...view().systems[0], system: "vta", feed: "511", stale: true, asOf: at(-9), departures: [] }] });
+    const d = doc({ view: quiet, status: "live", now: NOW, timetables: { vta: [{ label: "VTA light rail timetable", href: "https://www.vta.org" }] } });
+    expect(d.querySelector("[data-change-source]")?.textContent).toBe("No live times right now");
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its feed has sent nothing for 9 minutes, so no times are shown. VTA light rail timetable");
+    const a = d.querySelector("[data-change-quiet] a");
+    expect([a?.getAttribute("href"), a?.textContent]).toEqual(["https://www.vta.org", "VTA light rail timetable"]);
+  });
+  it("with the service's note, or no view at all, its words come first and the quiet line is the link alone", () => {
+    const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
+    const noted = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [], note: "No live times right now" }] });
+    for (const d of [doc({ view: noted, status: "live", now: NOW, timetables: tt }), doc({ view: null, status: "fallback", now: NOW, expected: ["bart"], timetables: tt })]) {
+      expect(d.querySelector("[data-change-source]")?.textContent).toBe("No live times right now");
+      expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("BART timetable");
+    }
+  });
+  it("a fresh feed with nothing to show never says it has gone quiet", () => {
+    const empty = view({ systems: [{ ...view().systems[0], stale: false, departures: [] }] });
+    expect(doc({ view: empty, status: "live", now: NOW }).querySelector("[data-change-quiet]")).toBeNull();
+  });
+  it("a system with no timetable link in the data gets the line without a link", () => {
+    const quiet = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [] }] });
+    const d = doc({ view: quiet, status: "live", now: NOW });
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its feed has sent nothing for 9 minutes, so no times are shown.");
+    expect(d.querySelector("[data-change-quiet] a")).toBeNull();
+  });
+  it("rows, or times on their way, show no quiet line", () => {
+    const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
+    expect(doc({ view: view(), status: "live", now: NOW, timetables: tt }).querySelector("[data-change-quiet]")).toBeNull();
+    expect(doc({ view: null, status: "connecting", now: NOW, expected: ["bart"], timetables: tt }).querySelector("[data-change-quiet]")).toBeNull();
+  });
   it("a silent BART says No live times right now", () => {
     const silent = view({ systems: [{ ...view().systems[0], stale: true, departures: [], note: "No live times right now" }] });
     const d = doc({ view: silent, status: "live", now: NOW });
@@ -59,7 +90,7 @@ describe("the Area sheet's connecting departures", () => {
   });
   it("a replay says it is illustrative", () => {
     const r = view({ source: "replay", systems: [{ ...view().systems[0], departures: [dep(4, { provenance: "illustrative" })] }] });
-    expect(doc({ view: r, status: "live", now: NOW }).querySelector("[data-change-source]")?.textContent).toBe("Estimated from BART's stop times, 30 seconds ago, replayed (illustrative)");
+    expect(doc({ view: r, status: "live", now: NOW }).querySelector("[data-change-source]")?.textContent).toBe("Estimated from BART’s stop times, 30 seconds ago, replayed (illustrative)");
   });
   it("nothing for a station with no connecting systems", () => {
     expect(renderToString(createElement(ConnectionsLive, { view: view({ systems: [] }), status: "live", now: NOW }))).toBe("");
@@ -67,7 +98,7 @@ describe("the Area sheet's connecting departures", () => {
   it("before the view, each system it connects to says it is getting its times, over a skeleton", () => {
     const d = doc({ view: null, status: "connecting", now: NOW, expected: ["bart", "vta"] });
     expect(d.querySelectorAll("[aria-busy=true]").length).toBe(2);
-    expect([...d.querySelectorAll("[data-change-source]")].map((p) => p.textContent)).toEqual(["Getting BART's times", "Getting VTA light rail's times"]);
+    expect([...d.querySelectorAll("[data-change-source]")].map((p) => p.textContent)).toEqual(["Getting BART’s times", "Getting VTA light rail’s times"]);
   });
   it("without the service, each system it connects to says No live times right now", () => {
     const d = doc({ view: null, status: "fallback", now: NOW, expected: ["bart"] });
@@ -84,25 +115,39 @@ describe("the Area sheet's connecting departures", () => {
 
 const ROW = { line: "Yellow", color: "#ffff33", to: "Antioch", at: "18:02", minutes: 5 };
 const six = [0, 1, 2, 3, 4, 5].map((k) => ({ ...ROW, at: `18:0${k + 2}`, minutes: k + 5 }));
-const changeHere = (systems: ChangeSystem[]) => new DOMParser().parseFromString(`<body>${renderToString(createElement(ChangeHere, { systems }))}</body>`, "text/html").body.innerHTML;
+const changeDoc = (systems: ChangeSystem[]) => new DOMParser().parseFromString(`<body>${renderToString(createElement(ChangeHere, { systems }))}</body>`, "text/html");
+/** Change here as its markup, to count its rows. */
+const changeHere = (systems: ChangeSystem[]) => changeDoc(systems).body.innerHTML;
 
 describe("Change here", () => {
   it("Change here shows four rows a system at most and one source line each", () => {
-    const html = changeHere([{ id: "bart", name: "BART", source: "Estimated from BART's stop times, 30 seconds ago", rows: six }]);
+    const systems: ChangeSystem[] = [{ id: "bart", name: "BART", source: "Estimated from BART’s stop times, 30 seconds ago", rows: six }];
+    const html = changeHere(systems);
     expect(html.match(/data-change-row/g)).toHaveLength(4);
-    expect(html.match(/Estimated from BART's stop times/g)).toHaveLength(1);
+    // Read as text: the line's strong word splits it in the markup.
+    const text = changeDoc(systems).body.textContent ?? "";
+    expect(text.match(/Estimated from BART[’']s stop times/g)).toHaveLength(1);
   });
   it("a row: the line by name after its dot, where it goes, the time, the minutes", () => {
-    const d = new DOMParser().parseFromString(changeHere([{ id: "bart", name: "BART", source: "Live from 511", rows: [ROW, { ...ROW, minutes: 0 }, { ...ROW, minutes: null }] }]), "text/html");
+    const d = changeDoc([{ id: "bart", name: "BART", source: "Live from 511", rows: [ROW, { ...ROW, minutes: 0 }, { ...ROW, minutes: null }] }]);
     const r = [...d.querySelectorAll("[data-change-row]")];
     expect(r[0].querySelector("[data-line-dot]")?.getAttribute("aria-hidden")).toBe("true");
     expect(r[0].textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Yellow to Antioch 6:02 ?PM in 5 min$/);
     expect(r[1].textContent).toMatch(/now$/);
     expect(r[2].textContent).not.toMatch(/min|now/);
   });
-  it("the source line's first words are its strong part", () => {
-    const d = new DOMParser().parseFromString(changeHere([{ id: "rail", name: "Regional rail", source: "From the timetable: ACE and Capitol Corridor", rows: [] }]), "text/html");
-    expect(d.querySelector("[data-change-source] strong")?.textContent).toBe("From the timetable");
+  it("the source line's strong part is the canvas's: Estimated, Live from 511, From the timetable, No live times right now", () => {
+    const strong = (source: string) => changeDoc([{ id: "bart", name: "BART", source, rows: [] }]).querySelector("[data-change-source] strong")?.textContent;
+    expect(strong("Estimated from BART’s stop times, 30 seconds ago")).toBe("Estimated");
+    expect(strong("Live from 511, 12 seconds ago")).toBe("Live from 511");
+    expect(strong("From the timetable: ACE and Capitol Corridor")).toBe("From the timetable");
+    expect(strong("No live times right now")).toBe("No live times right now");
+    const d = changeDoc([{ id: "rail", name: "Regional rail", source: "From the timetable: ACE and Capitol Corridor", rows: [] }]);
     expect(d.querySelector("[data-change-source]")?.textContent).toBe("From the timetable: ACE and Capitol Corridor");
+  });
+  it("regional rail links each agency's timetable", () => {
+    const d = changeDoc([{ id: "rail", name: "Regional rail", source: "No live times right now", rows: [], timetables: [{ label: "ACE timetable", href: "https://acerail.com/schedules/" }, { label: "Capitol Corridor timetable", href: "http://capitolcorridor.org/route_and_schedules" }] }]);
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("ACE timetable · Capitol Corridor timetable");
+    expect([...d.querySelectorAll("[data-change-quiet] a")].map((a) => a.getAttribute("href"))).toEqual(["https://acerail.com/schedules/", "http://capitolcorridor.org/route_and_schedules"]);
   });
 });

@@ -38,3 +38,6 @@
 .chIn { font-size: 13px; color: var(--ct-ink-2); text-align: right; white-space: nowrap; }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
 .chWait { margin-top: var(--ct-space-1); }
+/* A system with no rows: why, then its timetable. */
+.chQuiet { margin: var(--ct-space-1) 0 0 calc(20px + var(--ct-space-2)); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.chQuiet a { color: var(--ct-link); font-weight: 700; }

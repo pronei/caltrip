@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // Each map page ships with its own mode; loadModes brings the other two after hydration, each from its own import.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { area } from "./area";
+import { area, AreaSheet } from "./area";
 import { bay } from "./bay";
-import { ConnectionsLive } from "./ConnectionsLive";
 import { loaders, loadModes } from "./modes";
 import { station, StationView } from "./station";
 
@@ -19,7 +18,7 @@ describe("loadModes", () => {
     expect(m.bay).toBe(bay);
     // The very modules the other pages' entries import, so a mode is the same whichever way it arrived.
     expect(m.area).toBe(area);
-    expect(m.area?.ConnectionsLive).toBe(ConnectionsLive);
+    expect(m.area?.AreaSheet).toBe(AreaSheet);
     expect(m.station).toBe(station);
     expect(m.station?.StationView).toBe(StationView);
   });

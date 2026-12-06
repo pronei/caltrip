@@ -14,7 +14,7 @@ import { cx } from "../map/format";
 import { chipService, type MapDeparture, type MapStation, type MapVehicle } from "../map/model";
 import { minutesUntil } from "../map/timetable";
 import { shortcutPath } from "./camera";
-import { ConnectionsLive, NO_LIVE_TIMES } from "./ConnectionsLive";
+import { ConnectionsLive, NO_LIVE_TIMES, type ConnectionsLiveProps, type Timetables } from "./ConnectionsLive";
 import { changeFor } from "./labels";
 import { SYSTEMS_HEADING, type AreaMode } from "./modes";
 import type { Picked } from "./selection";
@@ -62,8 +62,8 @@ export type AreaSheetProps = {
   notices: string[];
   corridor: Corridor;
   now: number;
-  /** The connecting systems' next departures (ConnectionsLive). */
-  live?: ReactNode;
+  /** The connecting systems' next departures, from the live service's view (./ConnectionsLive renders them here). */
+  live?: Omit<ConnectionsLiveProps, "timetables">;
   next?: NextStop | null;
   /** The system switches, so they can be reached while snapped. */
   switches?: ReactNode;
@@ -79,6 +79,29 @@ function boardNote(rows: MapDeparture[]): { source: "schedule" | "illustrative";
   return { source: "schedule" };
 }
 
+/** A rail or light rail card's system, for Change here; null for a bus or shuttle. */
+function systemOf(c: Connection): SystemId | null {
+  if (c.kind === "bus") return null;
+  if (c.kind === "lightrail") return c.agency === "Muni" ? "muni" : c.agency === "VTA" ? "vta" : null;
+  return c.agency === "BART" ? "bart" : "rail";
+}
+
+/**
+ * Each connecting system's published timetables, from its cards' links: "BART timetable"; regional rail by agency,
+ * "ACE timetable", "Capitol Corridor timetable". A card without a link gives none; nothing here is made up.
+ */
+export function timetablesOf(connections: Connection[], systems: SystemId[]): Timetables {
+  const out: Timetables = {};
+  for (const c of connections) {
+    const id = systemOf(c);
+    if (!id || !c.href || !systems.includes(id)) continue;
+    const label = `${id === "rail" ? c.agency : SYSTEM_NAME[id]} timetable`;
+    const list = (out[id] ??= []);
+    if (!list.some((t) => t.label === label)) list.push({ label, href: c.href });
+  }
+  return out;
+}
+
 export function AreaSheet(p: AreaSheetProps) {
   const [openCard, setOpenCard] = useState<number | null>(null);
   const st = p.station;
@@ -87,6 +110,7 @@ export function AreaSheet(p: AreaSheetProps) {
   const near = trainsNear(p.corridor, st.id, p.trains);
   // Rail and light rail are under Change here (every station with one connects to its system); buses stay as cards.
   const buses = p.connections.filter((c) => c.kind === "bus");
+  const timetables = timetablesOf(p.connections, p.systems);
   const illustrative = buses.some((c) => c.provenance === "illustrative");
   const rows = (p.board ?? []).filter((d) => d.status !== "departed").slice(0, 4);
   const note = boardNote(rows);
@@ -128,9 +152,9 @@ export function AreaSheet(p: AreaSheetProps) {
           <h3 id="area-change" className={cx(pane.label, "ct-text-label")}>Change here</h3>
           {/* With script, each system's next departures (ConnectionsLive); without it, the systems and what they need. */}
           <div className={p.live ? "ct-nojs-only" : undefined}>
-            <ChangeHere systems={p.systems.map((id) => ({ id, name: SYSTEM_NAME[id], source: p.live ? "Live departures need script" : NO_LIVE_TIMES, rows: [] }))} />
+            <ChangeHere systems={p.systems.map((id) => ({ id, name: SYSTEM_NAME[id], source: p.live ? "Live departures need script" : NO_LIVE_TIMES, rows: [], timetables: timetables[id] }))} />
           </div>
-          {p.live ? <div className="ct-js-only">{p.live}</div> : null}
+          {p.live ? <div className="ct-js-only"><ConnectionsLive {...p.live} timetables={timetables} /></div> : null}
         </section>
       ) : null}
       <section className={pane.sec} aria-labelledby="area-near">
@@ -166,7 +190,7 @@ export function AreaSheet(p: AreaSheetProps) {
           <p className={pane.empty}>No bus or shuttle stops within 350 m of this station.</p>
         )}
         {illustrative ? (
-          <Provenance className={pane.after} source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency's published timetable on 511." />
+          <Provenance className={pane.after} source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency’s published timetable on 511." />
         ) : (
           <Provenance className={pane.after} source="schedule" detail="Routes stopping within 350 m, from each agency’s timetable on 511. Bus times aren’t shown." />
         )}
@@ -192,4 +216,4 @@ export function AreaSheet(p: AreaSheetProps) {
 }
 
 /** The Area mode, as the island takes it (./modes.ts). */
-export const area: AreaMode = { AreaSheet, areaHeader, ConnectionsLive };
+export const area: AreaMode = { AreaSheet, areaHeader };

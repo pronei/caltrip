@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import { cardNote, systemHow } from "./cardWords";
-import { howKnownNet, otherTrainSaid, systemNote } from "./words";
+import { ageWords, howKnownNet, otherTrainSaid, sinceWords, systemNote } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -22,7 +22,7 @@ const nameOf = (id: string) => names[id];
 
 describe("a system's row in words", () => {
   it("says how many trains and where their places come from", () => {
-    expect(systemNote(row({}))).toBe("38 trains · estimated from BART's stop times");
+    expect(systemNote(row({}))).toBe("38 trains · estimated from BART’s stop times");
     expect(systemNote(row({ system: "vta", feed: "511", positions: "reported", vehicles: 12 }))).toBe("12 trains · positions from 511");
     expect(systemNote(row({ system: "rail", feed: "511", positions: "reported", vehicles: 1 }))).toBe("1 train · positions from 511");
   });
@@ -32,7 +32,7 @@ describe("a system's row in words", () => {
     expect(systemNote(row({ stale: true, vehicles: 0 }))).toBe("No live data right now");
   });
   it("a late feed's trains are still counted, and said to be late", () => {
-    expect(systemNote(row({ stale: true }))).toBe("38 trains · estimated from BART's stop times · not current");
+    expect(systemNote(row({ stale: true }))).toBe("38 trains · estimated from BART’s stop times · not current");
   });
   it("a system without positions draws its trains from the timetable", () => {
     expect(systemNote(row({ system: "ferry", feed: "511", positions: "none", vehicles: 3 }))).toBe("3 boats · from the timetable");
@@ -46,21 +46,21 @@ describe("another system's train in words", () => {
   it("says how its place is known", () => {
     expect(howKnownNet({ ...V, source: "reported" }, "511", NOW)).toBe("reported 40 seconds ago");
     expect(howKnownNet({ ...V, source: "reported", asOf: iso(NOW - 125_000) }, "511", NOW)).toBe("reported 2 minutes ago");
-    expect(howKnownNet(V, "bart", NOW)).toBe("estimated from BART's stop times");
-    expect(howKnownNet(V, "511", NOW)).toBe("estimated from 511's stop times");
+    expect(howKnownNet(V, "bart", NOW)).toBe("estimated from BART’s stop times");
+    expect(howKnownNet(V, "511", NOW)).toBe("estimated from 511’s stop times");
     expect(howKnownNet({ ...V, source: "timetable" }, "511", NOW)).toBe("from the timetable");
-    expect(howKnownNet({ ...V, provenance: "illustrative" }, "bart", NOW)).toBe("estimated from BART's stop times, replayed (illustrative)");
+    expect(howKnownNet({ ...V, provenance: "illustrative" }, "bart", NOW)).toBe("estimated from BART’s stop times, replayed (illustrative)");
   });
   it("a time from the timetable says so", () => {
     expect(otherTrainSaid({ ...V, source: "timetable" }, nameOf, "511", NOW)).toBe("BART to Antioch · next stop Millbrae, scheduled 6:41 PM · from the timetable");
   });
   it("one line: system, destination, next stop and time, source", () => {
-    expect(otherTrainSaid(V, nameOf, "bart", NOW)).toBe("BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART's stop times");
+    expect(otherTrainSaid(V, nameOf, "bart", NOW)).toBe("BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART’s stop times");
   });
   it("leaves out what the feed doesn't give", () => {
-    expect(otherTrainSaid({ ...V, destination: undefined }, nameOf, "bart", NOW)).toBe("BART · next stop Millbrae, expected 6:41 PM · estimated from BART's stop times");
-    expect(otherTrainSaid({ ...V, next: undefined }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
-    expect(otherTrainSaid({ ...V, next: { ...V.next!, station: "bart:nowhere" } }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART's stop times");
+    expect(otherTrainSaid({ ...V, destination: undefined }, nameOf, "bart", NOW)).toBe("BART · next stop Millbrae, expected 6:41 PM · estimated from BART’s stop times");
+    expect(otherTrainSaid({ ...V, next: undefined }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART’s stop times");
+    expect(otherTrainSaid({ ...V, next: { ...V.next!, station: "bart:nowhere" } }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART’s stop times");
     expect(otherTrainSaid({ ...V, system: "vta", standing: "bart:millbrae", source: "reported" }, nameOf, "511", NOW)).toBe("VTA light rail to Antioch · at Millbrae · reported 40 seconds ago");
   });
 });
@@ -68,7 +68,7 @@ describe("another system's train in words", () => {
 describe("a system's card in words", () => {
   it("says how often each system is asked, from its own row", () => {
     expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute");
-    expect(systemHow("bart", row({ everySeconds: 30 }))).toBe("BART's stop times, about every 30 seconds");
+    expect(systemHow("bart", row({ everySeconds: 30 }))).toBe("BART’s stop times, about every 30 seconds");
     expect(systemHow("caltrain", row({ system: "caltrain", feed: "511", everySeconds: 180 }))).toBe("Positions from 511, about every 3 minutes");
     expect(systemHow("ferry", row({ system: "ferry", feed: "511", everySeconds: 60 }))).toBe("Positions from 511, about every minute; the timetable when it has none");
     expect(systemHow("rail", row({ system: "rail", feed: "511", everySeconds: 60 }))).toBe("Positions from 511 for a few trains; the rest from the timetable");
@@ -76,13 +76,13 @@ describe("a system's card in words", () => {
   it("leaves the interval out when the service doesn't give one", () => {
     expect(systemHow("vta", row({ system: "vta", feed: "511", everySeconds: undefined }))).toBe("Positions from 511");
     expect(systemHow("muni", undefined)).toBe("Positions from 511");
-    expect(systemHow("bart", row({ everySeconds: undefined }))).toBe("BART's stop times");
+    expect(systemHow("bart", row({ everySeconds: undefined }))).toBe("BART’s stop times");
     expect(systemHow("ferry", undefined)).toBe("Positions from 511; the timetable when it has none");
   });
   it("without a row, says what it is given instead, and with one, ignores it", () => {
     expect(systemHow("bart", undefined, false, "No live data right now")).toBe("No live data right now");
     expect(systemHow("bart", undefined, true, "No live data right now")).toBe("No live data right now");
-    expect(systemHow("bart", row({ everySeconds: 30 }), false, "No live data right now")).toBe("BART's stop times, about every 30 seconds");
+    expect(systemHow("bart", row({ everySeconds: 30 }), false, "No live data right now")).toBe("BART’s stop times, about every 30 seconds");
   });
   it("a replay says it is one, on its own clock", () => {
     expect(systemHow("bart", row({ feed: "replay", everySeconds: 30 }), true)).toBe("A replayed 511 recording, on its clock");
@@ -100,7 +100,29 @@ describe("a system's card in words", () => {
     expect(cardNote("vta", { on: true, missing: false })).toBe("No live data right now");
   });
   it("a card with trains says what its row says", () => {
-    expect(cardNote("bart", { on: true, missing: false, status: row({}) })).toBe("38 trains · estimated from BART's stop times");
+    expect(cardNote("bart", { on: true, missing: false, status: row({}) })).toBe("38 trains · estimated from BART’s stop times");
     expect(cardNote("bart", { on: true, missing: false, status: row({}), replay: true })).toBe("38 trains · replayed recording, illustrative");
+  });
+});
+
+describe("how old, in words", () => {
+  const ago = (s: number) => iso(NOW - s * 1000);
+  it("just now under 5 seconds, then seconds, then whole minutes", () => {
+    expect([0, 4, 5, 1, 59, 60, 61, 119, 540].map((s) => ageWords(ago(s), NOW))).toEqual([
+      "just now", "just now", "5 seconds ago", "just now", "59 seconds ago", "1 minute ago", "1 minute ago", "1 minute ago", "9 minutes ago",
+    ]);
+  });
+  it("one second, one minute: no plural", () => {
+    expect(sinceWords(ago(1), NOW)).toBe("1 second");
+    expect(sinceWords(ago(60), NOW)).toBe("1 minute");
+    expect(sinceWords(ago(540), NOW)).toBe("9 minutes");
+  });
+  it("never negative: a time ahead of the clock is just now", () => {
+    expect(ageWords(iso(NOW + 30_000), NOW)).toBe("just now");
+  });
+  it("nothing when there is no time to go by", () => {
+    expect(ageWords(null, NOW)).toBeNull();
+    expect(ageWords("not a time", NOW)).toBeNull();
+    expect(sinceWords(undefined, NOW)).toBeNull();
   });
 });

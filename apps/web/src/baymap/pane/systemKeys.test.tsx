@@ -46,7 +46,7 @@ describe("each system's key", () => {
     expect(legendFor("caltrain", base).linesNote).toBeUndefined();
   });
   it("its last line is how often the service asks, in the service's own figure", () => {
-    expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }) }).how).toBe("BART's stop times, about every 30 seconds");
+    expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }) }).how).toBe("BART’s stop times, about every 30 seconds");
     expect(legendFor("bart", { ...base, status: row({}), replay: true }).how).toBe("A replayed 511 recording, on its clock");
     expect(legendFor("vta", { ...base, status: row({ system: "vta", feed: "511", positions: "reported", everySeconds: undefined }) }).how).toBe("Positions from 511");
     expect(legendFor("caltrain", { ...base, status: row({ system: "caltrain", feed: "511", positions: "reported", everySeconds: 60 }), positions: TIMETABLE }).how).toBe("Positions from 511, about every minute");

@@ -29,6 +29,6 @@ export function systemHow(id: SystemId, status?: NetworkSystemStatus, replay?: b
   if (replay) return "A replayed 511 recording, on its clock";
   if (id === "rail") return "Positions from 511 for a few trains; the rest from the timetable";
   const every = status?.everySeconds;
-  const how = `${id === "bart" ? "BART's stop times" : "Positions from 511"}${every ? `, ${reportInterval(every)}` : ""}`;
+  const how = `${id === "bart" ? "BART’s stop times" : "Positions from 511"}${every ? `, ${reportInterval(every)}` : ""}`;
   return id === "ferry" ? `${how}; the timetable when it has none` : how;
 }

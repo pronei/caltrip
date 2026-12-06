@@ -1,10 +1,11 @@
 // Change here: the next departures of each rail or ferry system a Caltrain station connects to. Per system its swatch
 // and name, one source line (where the times came from and how old they are), then up to four 40px rows: a 10px dot
-// in the line's own colour on an ink casing, the line's name, where it goes, the time and the minutes. Drawn on tokens
-// (the canvas's ChangeHere). Part of the Area mode: only ../area.tsx and ../ConnectionsLive.tsx import it.
+// in the line's own colour on an ink casing, the line's name, where it goes, the time and the minutes. A system with
+// no rows says why, and links to its own timetable where the connection data has one. Drawn on tokens (the canvas's
+// ChangeHere). Part of the Area mode: only ../area.tsx and ../ConnectionsLive.tsx import it.
 import type { SystemId } from "@caltrip/data/network";
 import { Skeleton, TimeDisplay } from "@caltrip/ui";
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import { cx } from "../../map/format";
 import a from "./area.module.css";
 
@@ -33,19 +34,26 @@ export type ChangeSystem = {
   rows: ChangeRow[];
   /** The times are on their way: a skeleton under the source line. */
   loading?: boolean;
+  /** With no rows: why, when it is known ("Its feed has sent nothing for 9 minutes, so no times are shown."). */
+  quiet?: string;
+  /** With no rows: the system's published timetables, from the connection data ("BART timetable"); never made up. */
+  timetables?: { label: string; href: string }[];
 };
 
-/** The source line's first words, up to its first comma or colon, are its strong part: "Live from 511, 12 seconds ago". */
+/**
+ * The source line's strong part, as the canvas sets it: "Estimated" of "Estimated from BART’s stop times, …"; otherwise
+ * up to the first comma or colon ("Live from 511", "From the timetable", "No live times right now").
+ */
 function sourceWords(source: string) {
-  const m = /^([^,:]+)([,:][\s\S]*)?$/.exec(source);
-  return m ? <><strong>{m[1]}</strong>{m[2] ?? ""}</> : source;
+  const m = /^(Estimated(?= )|[^,:]+)([\s\S]*)$/.exec(source);
+  return m ? <><strong>{m[1]}</strong>{m[2]}</> : source;
 }
 
 export function ChangeHere(p: { systems: ChangeSystem[] }): ReactElement {
   return (
     <div className={a.changes}>
       {p.systems.map((sys) => (
-        <div key={sys.id} className={a.ch} data-change-system={sys.id}>
+        <div key={sys.id} data-change-system={sys.id}>
           <div className={a.chHead}>
             <span className={cx(a.swatch, a[`swatch_${sys.id}`])} aria-hidden="true" />
             <h4 className={a.chName}>{sys.name}</h4>
@@ -66,6 +74,12 @@ export function ChangeHere(p: { systems: ChangeSystem[] }): ReactElement {
                 </li>
               ))}
             </ul>
+          ) : sys.loading ? null : sys.quiet || sys.timetables?.length ? (
+            <p className={a.chQuiet} data-change-quiet="">
+              {sys.quiet}
+              {sys.quiet && sys.timetables?.length ? " " : null}
+              {(sys.timetables ?? []).map((t, k) => <Fragment key={t.href}>{k ? " · " : null}<a href={t.href}>{t.label}</a></Fragment>)}
+            </p>
           ) : null}
           {sys.loading ? <div className={a.chWait}><Skeleton variant="row" count={3} /></div> : null}
         </div>

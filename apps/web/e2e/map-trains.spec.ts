@@ -150,7 +150,7 @@ for (const vp of VIEWPORTS) {
     test("each system's card says where its places come from", async ({ page }) => {
       await open(page, "/map/");
       await marks(page);
-      await expect(card(page, "bart")).toContainText("42 trains · estimated from BART's stop times");
+      await expect(card(page, "bart")).toContainText(/42 trains · estimated from BART[’']s stop times/);
       await expect(card(page, "muni")).toContainText("positions from 511");
       await expect(card(page, "ferry")).toContainText("Off · San Francisco Bay Ferry, Golden Gate Ferry");
     });
@@ -361,7 +361,7 @@ for (const vp of VIEWPORTS) {
       await expect(bart.getByRole("list", { name: "BART, next departures" }).locator("[data-change-row]")).toHaveCount(CONNECTIONS_MILLBRAE.systems[0].departures.length);
       await expect(bart.locator("[data-change-row]").first()).toContainText("Red");
       await expect(bart.locator("[data-change-row]").first()).toContainText(/in \d+ min/);
-      await expect(bart.locator("[data-change-source]")).toHaveText(/^Estimated from BART's stop times, (just now|\d+ (second|minute)s? ago)$/);
+      await expect(bart.locator("[data-change-source]")).toHaveText(/^Estimated from BART[’']s stop times, (just now|\d+ (second|minute)s? ago)$/);
     });
 
     test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {

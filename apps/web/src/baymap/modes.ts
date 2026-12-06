@@ -10,11 +10,10 @@
 import type { ComponentType } from "react";
 import type { AreaSheetProps, areaHeader } from "./area";
 import type { BaySheetProps, bayHeader } from "./bay";
-import type { ConnectionsLiveProps } from "./ConnectionsLive";
 import type { StationViewProps } from "./station";
 
 export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader };
-export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader; ConnectionsLive: ComponentType<ConnectionsLiveProps> };
+export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader };
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; area?: AreaMode; station?: StationMode };
 

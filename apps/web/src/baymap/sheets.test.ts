@@ -6,7 +6,7 @@ import { createCorridor } from "../map/corridor";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapDeparture, MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
-import { AreaSheet, areaHeader } from "./area";
+import { AreaSheet, areaHeader, timetablesOf } from "./area";
 import { BaySheet } from "./bay";
 import { Glance } from "./pane/Glance";
 import { nextStopOf, PickedCard, type NextStop } from "./pane/Picked";
@@ -120,7 +120,7 @@ describe("the Bay sheet", () => {
     ] as NetworkSystemStatus[];
     const d = bayDoc({ status });
     const head = (id: string) => d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent;
-    expect(head("bart")).toBe("BART, 38 trains · estimated from BART's stop times");
+    expect(head("bart")).toBe("BART, 38 trains · estimated from BART’s stop times");
     expect(head("vta")).toContain("No live data right now");
     expect(head("muni")).toContain("No live data right now");
     expect(head("caltrain")).toContain("3 trains · positions from 511 · 1 from the timetable");
@@ -148,7 +148,7 @@ describe("the Bay sheet", () => {
     expect(keys.textContent).toContain("Change for Caltrain at Mountain View, San Jose Diridon and Tamien");
     expect(keys.textContent).toContain("Change for Caltrain at Santa Clara and San Jose Diridon");
     // No network view here: no key claims a figure of 511's or BART's.
-    expect(keys.textContent).not.toContain("BART's stop times");
+    expect(keys.textContent).not.toContain("BART’s stop times");
   });
   it("the train key says how fresh each place is, in time, and nothing about services", () => {
     const key = [...bayDoc().querySelectorAll("section[aria-label='Train key, every system'] li")].map((l) => l.textContent);
@@ -200,7 +200,7 @@ describe("the Bay sheet", () => {
     ] as NetworkSystemStatus[];
     const live = bayDoc({ status });
     expect(last(live, "Caltrain")).toBe("Positions from 511, about every minute");
-    expect(last(live, "BART")).toBe("BART's stop times, about every 30 seconds");
+    expect(last(live, "BART")).toBe("BART’s stop times, about every 30 seconds");
   });
   it("each system's key lists its lines by name", () => {
     const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ name: "Blue", color: "#0099cc" }, { name: "Red", color: "#ff0000" }] } });
@@ -246,7 +246,7 @@ describe("the picked train's card", () => {
   it("another system's train: one line, one close button, no link", () => {
     const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", destination: "Antioch", provenance: "live" } as NetworkVehicle;
     const d = doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, feedOf: () => "bart" }));
-    expect(d.body.textContent).toContain("BART to Antioch · estimated from BART's stop times");
+    expect(d.body.textContent).toContain("BART to Antioch · estimated from BART’s stop times");
     expect(d.querySelectorAll("a")).toHaveLength(0);
     expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
   });
@@ -319,7 +319,7 @@ describe("the glance", () => {
   it("another system's train: its system and destination, then where it is and how that is known", () => {
     const t = text(glance({ picked: { kind: "other", vehicle: bart }, feedOf: () => "bart" }));
     expect(t).toContain("BART to Antioch");
-    expect(t).toContain("Estimated from BART's stop times");
+    expect(t).toContain("Estimated from BART’s stop times");
   });
   it("names the region it opens, and is phrasing content only (it sits inside a button)", () => {
     for (const html of [
@@ -369,9 +369,25 @@ describe("the Area sheet", () => {
     expect(areaDoc().querySelector("[data-connecting] [data-change-source]")?.textContent).toBe("No live times right now");
   });
   it("fills the live slot with the connecting systems' departures, the plain list kept for no script", () => {
-    const d = areaDoc({ live: createElement("p", { "data-live": "" }, "BART") });
-    expect(d.querySelector("[data-connecting] .ct-js-only [data-live]")).not.toBeNull();
+    const d = areaDoc({ live: { view: null, status: "connecting", now: NOW, expected: ["bart"] } });
+    expect(d.querySelector("[data-connecting] .ct-js-only [data-change-source]")?.textContent).toBe("Getting BART’s times");
     expect(d.querySelector("[data-connecting] .ct-nojs-only [data-change-source]")?.textContent).toBe("Live departures need script");
+  });
+  const card = (agency: string, kind: "rail" | "lightrail" | "bus", href?: string) => ({ agency, name: `${agency} trains`, kind, summary: "", directions: [], href, provenance: "schedule" as const });
+  it("a system without times links to its timetable, from its card's link, with script and without", () => {
+    const d = areaDoc({ connections: [card("BART", "rail", "https://www.bart.gov/"), card("SamTrans", "bus", "http://www.samtrans.com")], live: { view: null, status: "fallback", now: NOW, expected: ["bart"] } });
+    for (const where of [".ct-js-only", ".ct-nojs-only"]) {
+      const a = d.querySelector(`[data-connecting] ${where} [data-change-quiet] a`);
+      expect([a?.textContent, a?.getAttribute("href")]).toEqual(["BART timetable", "https://www.bart.gov/"]);
+    }
+  });
+  it("each system's timetables come from its own cards, never made up", () => {
+    const cards = [card("VTA", "lightrail", "https://www.vta.org/go/routes/green-line"), card("Capitol Corridor", "rail", "http://capitolcorridor.org/route_and_schedules"), card("ACE", "rail", "https://acerail.com/schedules/"), card("Muni", "lightrail"), card("VTA", "bus", "https://www.vta.org")];
+    expect(timetablesOf(cards, ["vta", "rail", "muni"])).toEqual({
+      vta: [{ label: "VTA light rail timetable", href: "https://www.vta.org/go/routes/green-line" }],
+      rail: [{ label: "Capitol Corridor timetable", href: "http://capitolcorridor.org/route_and_schedules" }, { label: "ACE timetable", href: "https://acerail.com/schedules/" }],
+    });
+    expect(timetablesOf(cards, ["bart"])).toEqual({});
   });
   it("a station with nothing to change to has no Change here", () => {
     expect(area({ systems: [] })).not.toContain("Change here");
@@ -381,7 +397,6 @@ describe("the Area sheet", () => {
     expect(areaDoc({ board }).querySelector("[aria-labelledby=area-caltrain]")?.textContent).toContain("From the published timetable.");
   });
   it("buses and shuttles are cards; a rail system is under Change here, not a card", () => {
-    const card = (agency: string, kind: "rail" | "bus") => ({ agency, name: `${agency} trains`, kind, summary: "", directions: [], provenance: "schedule" as const });
     const d = areaDoc({ connections: [card("BART", "rail"), card("SamTrans", "bus")] });
     const cards = d.querySelector("[aria-labelledby=area-buses]")?.textContent ?? "";
     expect(cards).toContain("SamTrans trains");

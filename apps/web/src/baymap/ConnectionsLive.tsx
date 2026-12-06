@@ -1,13 +1,13 @@
 // The Area sheet's Change here: the next departures of each rail or ferry system a Caltrain station connects to, from
 // the live service's `connections:<station>` view, drawn by ./pane/ChangeHere (per system its name, one line saying
-// where the times came from and how old they are, then up to four rows). Part of the Area mode (./area.tsx,
-// ./modes.ts): the island takes it from there, never by a static import.
+// where the times came from and how old they are, then up to four rows; with none, why, and the system's timetable).
+// Part of the Area mode: ./area.tsx renders it, and the island hands the Area its props, never the component.
 import type { ConnectionDeparture, ConnectionSystem, ConnectionsView, LiveStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import type { ReactElement } from "react";
 import { swatchColor } from "./network";
 import { ChangeHere, CHANGE_ROWS, type ChangeRow, type ChangeSystem } from "./pane/ChangeHere";
-import { feedOwner } from "./words";
+import { ageWords, feedOwner, sinceWords } from "./words";
 
 /** A departure this long gone (ms) has left; the next view drops it. */
 const GONE_MS = 60_000;
@@ -15,27 +15,29 @@ export const NO_LIVE_TIMES = "No live times right now";
 
 const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
-
-/** "just now", "30 seconds ago", "9 minutes ago": how old a system's times are; null when the view doesn't say. */
-function age(asOf: string | null, now: number): string | null {
-  const t = asOf ? Date.parse(asOf) : NaN;
-  if (!Number.isFinite(t)) return null;
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  return s < 5 ? "just now" : s < 60 ? ago(s, "second") : ago(Math.floor(s / 60), "minute");
-}
-
 /** The system's source line: live beats estimated beats the timetable, with the times' age; a replay says it is illustrative. */
 function sourceLine(rows: ConnectionDeparture[], sys: ConnectionSystem, now: number): string {
   const timetable = !rows.some((d) => d.source !== "timetable");
   const said = rows.some((d) => d.source === "live") ? "Live from 511"
     : rows.some((d) => d.source === "estimated") ? `Estimated from ${feedOwner(sys.feed)} stop times`
     : "From the timetable";
-  const old = timetable ? null : age(sys.asOf, now);
+  const old = timetable ? null : ageWords(sys.asOf, now);
   return [said, old, rows.some((d) => d.provenance === "illustrative") ? "replayed (illustrative)" : null].filter(Boolean).join(", ");
 }
 
-export type ConnectionsLiveProps = { view: ConnectionsView | null; status: LiveStatus; now: number; expected?: SystemId[] };
+/** Each system's published timetables, from the connection data: the link a system with no times offers. */
+export type Timetables = Partial<Record<SystemId, { label: string; href: string }[]>>;
+
+export type ConnectionsLiveProps = { view: ConnectionsView | null; status: LiveStatus; now: number; expected?: SystemId[]; timetables?: Timetables };
+
+/**
+ * Why a system with no rows has none, when the view says more than its note: a stale feed with no note has sent
+ * nothing since its last report. With a note, or a fresh feed with nothing to show, the source line says it alone.
+ */
+function quietWords(sys: ConnectionSystem, now: number): string | undefined {
+  const since = !sys.note && sys.stale ? sinceWords(sys.asOf, now) : null;
+  return since ? `Its feed has sent nothing for ${since}, so no times are shown.` : undefined;
+}
 
 export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
   if (!p.view) {
@@ -44,7 +46,7 @@ export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
     const waiting = p.status === "connecting" || p.status === "live" || p.status === "reconnecting";
     return (
       <ChangeHere
-        systems={expected.map((id) => ({ id, name: SYSTEM_NAME[id], source: waiting ? `Getting ${SYSTEM_NAME[id]}'s times` : NO_LIVE_TIMES, rows: [], loading: waiting }))}
+        systems={expected.map((id) => ({ id, name: SYSTEM_NAME[id], source: waiting ? `Getting ${SYSTEM_NAME[id]}’s times` : NO_LIVE_TIMES, rows: [], loading: waiting, timetables: p.timetables?.[id] }))}
       />
     );
   }
@@ -59,6 +61,8 @@ export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
       id: sys.system,
       name: SYSTEM_NAME[sys.system],
       source: rows.length ? sourceLine(rows, sys, p.now) : (sys.note ?? NO_LIVE_TIMES),
+      quiet: rows.length ? undefined : quietWords(sys, p.now),
+      timetables: p.timetables?.[sys.system],
       rows: rows.map((d): ChangeRow => {
         const t = Date.parse(d.at);
         return {

@@ -709,7 +709,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 reduced={reduced}
                 stationName={stationName}
                 feedOf={feedOf}
-                live={connecting.length ? <areaMode.ConnectionsLive view={connView} status={SCENARIO ? "fallback" : (conn?.status ?? "connecting")} now={liveNow ? pageClock() : now} expected={connecting} /> : undefined}
+                live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
                 switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
