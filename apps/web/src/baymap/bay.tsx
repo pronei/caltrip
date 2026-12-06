@@ -53,6 +53,9 @@ export type BaySheetProps = {
   onSystem(id: SystemId, on: boolean): void;
   /** "Show the usual systems", under On the map's cards. */
   onUsual(): void;
+  /** Systems switched on with nothing of them in view: their cards offer "Show it", which frames them (`onShow`). */
+  offScreen?: SystemId[];
+  onShow?(id: SystemId): void;
   empty: SystemId[];
   /** Every system's lines by name and colour, for its key. */
   lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
@@ -94,6 +97,8 @@ export function BaySheet(p: BaySheetProps) {
         systems={p.systems}
         onSystem={p.onSystem}
         onUsual={p.onUsual}
+        offScreen={p.offScreen}
+        onShow={p.onShow}
         empty={p.empty}
         status={p.status}
         replay={p.source === "replay"}

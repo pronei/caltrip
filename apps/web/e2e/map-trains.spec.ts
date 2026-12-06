@@ -73,23 +73,23 @@ async function switchOff(page: Page, phone: boolean, names: string[]) {
 const card = (page: Page, id: string) => page.locator(`[data-system-card="${id}"]`);
 
 /**
- * Each mark of `system` on screen against its line as that system alone draws it (offset × 5 px to the right of the
- * line's direction, lines sorted by id as lineFeatures sorts them, on the hand the line's `facing` gives): `off`, its
+ * Each mark of `system` on screen against its line as that system alone draws it (its `slot` × 5 px to the right of the
+ * line's direction, on the hand the line's `facing` gives): `off`, its
  * distance (px) to that drawn offset line; `signed`, how far right of the centreline it sits by the nearest stretch;
  * and its drawn colour.
  */
 async function soloOffsets(page: Page, system: string) {
   return page.evaluate(async (system) => {
     const w = window as unknown as W & { __caltripMap: { queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
-    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; facing: 1 | -1; shape: [number, number][] }[] };
-    const lines = net.lines.filter((l) => l.system === system).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const net = (await (await fetch("/map/network.json")).json()) as { lines: { id: string; system: string; color: string; slot: number; facing: 1 | -1; shape: [number, number][] }[] };
+    const lines = net.lines.filter((l) => l.system === system);
     const colors = new Map(w.__caltripMap.queryRenderedFeatures({ layers: ["vehicle-dots"] }).map((f) => [String(f.properties.id), f.properties.color as string | undefined]));
     const out: { id: string; off: number; signed: number; want: number; color?: string; lineColor: string }[] = [];
     for (const d of w.__caltripTrains()) {
       if (d.system !== system) continue;
       const i = lines.findIndex((l) => l.id === (d as unknown as { line: string }).line);
       if (i < 0) continue;
-      const want = (i - (lines.length - 1) / 2) * 5 * lines[i].facing;
+      const want = lines[i].slot * 5 * lines[i].facing;
       const p = w.__caltripMap.project(d.at);
       let near = Infinity, signed = 0, off = Infinity;
       const pts = lines[i].shape.map((c) => w.__caltripMap.project(c));

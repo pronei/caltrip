@@ -13,9 +13,9 @@ import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
-import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
+import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
-import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network";
+import { caltrainFrom, pageOffsetMs, swatchColor, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
@@ -24,7 +24,7 @@ import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
 import { nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, isUsual, load, save, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { defaults, isUsual, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { ShowUsual } from "../baymap/pane/Usual";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { pickSaid as pickWords, systemOfPick, trainSaid, vehicleWords } from "../baymap/words";
@@ -156,6 +156,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [camera, setCamera] = useState<Camera | null>(null);
   /** No Caltrain station is inside the visible map (judged when a move ends): Area and Station are dimmed. */
   const [noStation, setNoStation] = useState(false);
+  /**
+   * Systems switched on with none of their lines in the visible map, on a map the rider has moved: each card offers
+   * "Show it" until its system comes into view (judged when a move ends) or is switched off.
+   */
+  const [offScreen, setOffScreen] = useState<SystemId[]>([]);
   const [bandNow, setBandNow] = useState<Band | null>(null);
   /** The window's width when it last crossed WIDE (or hydrated), on the side the media query says: enough for paneAway. */
   const [width, setWidth] = useState<number>(WIDE);
@@ -425,7 +430,13 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
             // Moved by hand: switches leave the camera alone from here.
             if (byUser) followBayRef.current = false;
             setCamera(c);
-            setNoStation(controller.current ? !controller.current.stationOnScreen() : false);
+            const ctl = controller.current;
+            setNoStation(ctl ? !ctl.stationOnScreen() : false);
+            // Following Bay, every system on is framed; otherwise each keeps its "Show it" while it is still out of view.
+            setOffScreen((was) => {
+              const now = ctl && !followBayRef.current ? was.filter((id) => !ctl.systemOnScreen(id)) : [];
+              return now.length === was.length ? was : now;
+            });
           },
           onBand: setBandNow,
           onSnap,
@@ -530,10 +541,18 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       onPickRef.current(null);
       setPickSaid(vehicleWords(was).off);
     }
-    // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put.
+    // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put,
+    // and a system switched on with nothing of it in view offers the way there on its card.
     const v = followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
-  }, [measure, p.extents, setPickSaid]);
+    const away = c && !v ? SYSTEMS.filter((id) => next[id] && !systemsRef.current[id] && !p.empty.includes(id) && !c.systemOnScreen(id)) : [];
+    setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
+  }, [measure, p.extents, p.empty, setPickSaid]);
+  /** "Show it": that system's lines fitted in the visible map at the bearing it has, in one Glide. The camera stays the rider's. */
+  const onShow = useCallback((id: SystemId) => {
+    const c = controller.current, v = measure(), points = p.extents[id];
+    if (c && v && points?.length) c.go(fit(points, v, c.camera().bearing));
+  }, [measure, p.extents]);
   const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
   const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
 
@@ -631,6 +650,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     document.title = mapTitle(to);
     const v = measure();
     followBayRef.current = true;
+    setOffScreen([]);
     if (c && v) c.go(bayFraming(p.extents, systemsRef.current, v));
   }, [address, corridor, home, measure, onSnap, p.extents]);
 
@@ -669,14 +689,19 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const pickedTrain = picked.kind === "train" ? picked.train.train : null;
   // The picked train's badge, over a train that is drawn: resolved, and its system on. Once it isn't, the last one
   // Departs where its train was (the controller keeps its host there).
-  const badgeOf = picked.kind === "train" ? { id: String(picked.train.train), system: "caltrain" as SystemId, service: chipService(picked.train.service) }
-    : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined }
+  const badgeOf = picked.kind === "train" ? { id: String(picked.train.train), system: "caltrain" as SystemId, service: chipService(picked.train.service), line: "caltrain" }
+    : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined, line: picked.vehicle.line }
     : null;
   const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
   // A pick that isn't drawn (not here yet, or gone from the view) still belongs to the system its id names.
   pickedSystemRef.current = badgeOf?.system ?? (pick ? systemOfPick(pick) : null);
   const lastBadge = useRef(badgeOf);
   if (badgeOn) lastBadge.current = badgeOf;
+  // While its system is the only one on, the badge's ring is its line's colour, as the map draws the line then (its
+  // system's where the agency publishes none). Caltrain's line is ink either way, as its badge is: no ring of it.
+  const badgeLine = lastBadge.current && lastBadge.current.system !== "caltrain" && solo(systems) === lastBadge.current.system
+    ? network?.lines.find((l) => l.id === lastBadge.current!.line)
+    : undefined;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
@@ -791,7 +816,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         {/* The picked train's badge, one for any system: the controller moves this host; the badge loads with it. */}
         <span ref={badgeEl} className={s.badgeHost}>
           {chrome && mapReady && mode === "map" && lastBadge.current ? (
-            <chrome.Badge key={lastBadge.current.id} system={lastBadge.current.system} service={lastBadge.current.service} reduced={reduced} open={badgeOn} />
+            <chrome.Badge key={lastBadge.current.id} system={lastBadge.current.system} service={lastBadge.current.service} lineColor={badgeLine ? swatchColor(badgeLine.system, badgeLine.color) : undefined} reduced={reduced} open={badgeOn} />
           ) : null}
         </span>
       </div>
@@ -921,6 +946,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 systems={systems}
                 onSystem={onSystem}
                 onUsual={onUsual}
+                offScreen={offScreen}
+                onShow={onShow}
                 empty={p.empty}
                 lines={p.systemLines}
                 trains={positions}

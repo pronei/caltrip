@@ -100,6 +100,16 @@ describe("the Bay sheet", () => {
     expect(d.body.textContent).toContain("Train 9999 isn't on the line right now");
     expect([...d.querySelectorAll("button")].some((b) => b.textContent === "Stop following the 9999")).toBe(true);
   });
+  it("a system switched on out of view says so on its card, with a button that shows it; not while it is off", () => {
+    const d = bayDoc({ systems: { ...defaults(), ferry: true }, offScreen: ["ferry", "rail"], onShow: () => {} });
+    const card = (id: string) => d.querySelector(`[data-system-card='${id}']`)!;
+    expect(card("ferry").textContent).toContain("Off screen");
+    expect([...card("ferry").querySelectorAll("button")].map((b) => b.textContent)).toContain("Show it");
+    // Regional rail is off: no way to a system that isn't drawn.
+    expect(card("rail").textContent).not.toContain("Off screen");
+    expect(d.body.textContent!.match(/Show it/g)).toHaveLength(1);
+    expect(bayDoc({ systems: { ...defaults(), ferry: true } }).body.textContent).not.toContain("Off screen");
+  });
   it("ferries and regional rail are off, and a system missing from the data is disabled", () => {
     const d = bayDoc({ empty: ["rail"] });
     const card = (id: string) => d.querySelector(`[data-system-card='${id}']`)!;

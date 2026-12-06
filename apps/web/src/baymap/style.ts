@@ -1,6 +1,6 @@
 // The new map's MapLibre style, from tokens.json in both themes: land `canvas`, water `water`, roads `map-road`,
 // Caltrain `ink` on a `surface` casing, every other system in its `system-*` colour (one system on: each line its own
-// colour, `["get","color"]`). Layer order is fixed (ORDER) with two empty slots kept for later packages: traffic goes
+// colour, `["get","color"]`, on a casing of the theme's ink). Layer order is fixed (ORDER) with two empty slots kept for later packages: traffic goes
 // under every transit layer, trains on top of everything.
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import tokens from "@caltrip/ui/tokens.json";
@@ -21,11 +21,14 @@ const tokenValue = (name: string, theme: Theme): string => {
   return typeof tok.value === "string" ? tok.value : (tok.value as Record<Theme, string>)[theme];
 };
 
-/** Every colour the style uses. `casing` is the dark edge under a solo line, so a pale one (BART's yellow) still reads. */
+/**
+ * Every colour the style uses. `casing` is the edge under each line of a system on alone: the theme's ink, dark on
+ * Daylight and light on Railroad Earth, so a pale line (BART's yellow) and a dark one (ACE's purple) both read.
+ */
 export function palette(theme: Theme): Record<PaletteKey, string> {
   const out = {} as Record<PaletteKey, string>;
   for (const [k, name] of Object.entries(TOKEN)) out[k as PaletteKey] = tokenValue(name, theme);
-  out.casing = theme === "light" ? out.ink : out.canvas;
+  out.casing = out.ink;
   return out;
 }
 
@@ -107,6 +110,8 @@ export const MARK = {
 /** Solo lines sit side by side (offset × SOLO_GAP_PX); in the near band every line also steps off Caltrain's (side × NEAR_SIDE_PX). */
 export const SOLO_GAP_PX = 5;
 export const NEAR_SIDE_PX = 4;
+/** A solo line's width, and its casing's on each side. */
+const SOLO_LINE_PX = 4, SOLO_CASING_PX = 1.5;
 
 /**
  * The system lines' line-offset with the solo lines `parted` of the way apart (0 on the centreline, 1 side by side):
@@ -199,19 +204,19 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       layout: { "symbol-placement": "line", "symbol-spacing": 280, "text-field": ["get", "label"], "text-font": FONT.strong, "text-size": 11, "text-max-angle": 28, "text-padding": 4 },
       paint: { "text-color": c.ink2, ...halo },
     },
-    // Other systems' lines: one colour per system, ferries dashed; solo, each line its own colour on a dark casing (its
-    // system's where the agency publishes none: Capitol Corridor).
+    // Other systems' lines: one colour per system, ferries dashed; solo, each line its own colour (its system's where
+    // the agency publishes none: Capitol Corridor) on a casing of the theme's ink, 1.5px a side.
     {
       id: LAYER.systemCasing, type: "line", source: "lines", filter: notCaltrain,
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": ["case", solo, c.casing, c.canvas], "line-width": ["case", solo, 6.5, 5], "line-offset": lineOffset, "line-opacity": ["case", solo, 0.85, 1] },
+      paint: { "line-color": ["case", solo, c.casing, c.canvas], "line-width": ["case", solo, SOLO_LINE_PX + 2 * SOLO_CASING_PX, 5], "line-offset": lineOffset },
     },
     {
       id: LAYER.systemLines, type: "line", source: "lines", filter: notCaltrain,
       layout: { "line-cap": "round", "line-join": "round" },
       paint: {
         "line-color": ["case", ["all", solo, ["!=", ["get", "color"], ""]], ["get", "color"], systemColor],
-        "line-width": ["case", solo, 4, 3],
+        "line-width": ["case", solo, SOLO_LINE_PX, 3],
         "line-offset": lineOffset,
         "line-dasharray": ["case", ["==", ["get", "system"], "ferry"], ["literal", [2, 2]], ["literal", [1, 0]]],
       },

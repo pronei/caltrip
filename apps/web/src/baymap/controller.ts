@@ -75,6 +75,8 @@ export interface BayMapController {
   camera(): Camera;
   /** At least one Caltrain station is inside the visible map: the viewport less its padding (the header, the sheet or pane). */
   stationOnScreen(): boolean;
+  /** Some of a system's lines is inside the visible map. */
+  systemOnScreen(id: SystemId): boolean;
   setViewport(v: Viewport): void;
   /** A new viewport whose padding changed: the place at the middle of the visible map stays there, with a Glide. */
   repad(v: Viewport): void;
@@ -164,6 +166,35 @@ export function placeChips(trains: HTMLElement, at: Map<string, LngLat>, on: (p:
     el.style.visibility = q ? "" : "hidden";
     if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
   }
+}
+
+/**
+ * Whether any of a line is inside a box on the screen (the visible map: the viewport less its padding): a point of it,
+ * or a stretch passing through between two points outside (Liang–Barsky).
+ */
+export function lineInBox(shape: LngLat[], project: (p: LngLat) => { x: number; y: number }, box: { left: number; top: number; right: number; bottom: number }): boolean {
+  const inside = (q: { x: number; y: number }) => q.x >= box.left && q.x <= box.right && q.y >= box.top && q.y <= box.bottom;
+  let a: { x: number; y: number } | null = null;
+  for (const p of shape) {
+    const b = project(p);
+    if (inside(b)) return true;
+    if (a) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      let t0 = 0, t1 = 1, meets = true;
+      for (const [d, q] of [[-dx, a.x - box.left], [dx, box.right - a.x], [-dy, a.y - box.top], [dy, box.bottom - a.y]]) {
+        if (d === 0) {
+          if (q < 0) meets = false;
+          continue;
+        }
+        const r = q / d;
+        if (d < 0) t0 = Math.max(t0, r);
+        else t1 = Math.min(t1, r);
+      }
+      if (meets && t0 <= t1) return true;
+    }
+    a = b;
+  }
+  return false;
 }
 
 class Controller implements BayMapController {
@@ -340,6 +371,13 @@ class Controller implements BayMapController {
       const q = this.map.project(st.at);
       return q.x >= p.left && q.x <= width - p.right && q.y >= p.top && q.y <= height - p.bottom;
     });
+  }
+
+  systemOnScreen(id: SystemId): boolean {
+    const { width, height, padding: p } = this.viewport;
+    const box = { left: p.left, top: p.top, right: width - p.right, bottom: height - p.bottom };
+    const project = (at: LngLat) => this.map.project(at);
+    return this.o.network.lines.some((l) => l.system === id && lineInBox(l.shape, project, box));
   }
 
   private onMoveEnd = () => {

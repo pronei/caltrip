@@ -2,7 +2,7 @@
 // The controller's per-frame placing, without MapLibre: the map's size is read once a frame, before any write.
 import { describe, expect, it } from "vitest";
 import type { LngLat } from "../map/model";
-import { placeChips, screenOf } from "./controller";
+import { lineInBox, placeChips, screenOf } from "./controller";
 
 /** A map container whose size reads are counted, and a marks layer with `n` Caltrain chips. */
 function scene(n: number) {
@@ -37,5 +37,25 @@ describe("one frame's placing", () => {
     expect(a.style.visibility).toBe("");
     expect(b.style.visibility).toBe("hidden");
     expect(c.style.visibility).toBe("hidden");
+  });
+});
+
+describe("whether a system's line is on screen", () => {
+  // A projection that puts [x, y] at (x, y) px, and the visible map from (100, 50) to (700, 550).
+  const project = (p: LngLat) => ({ x: p[0], y: p[1] });
+  const box = { left: 100, top: 50, right: 700, bottom: 550 };
+  it("is when a point of it is inside the visible map", () => {
+    expect(lineInBox([[0, 0], [300, 300], [900, 900]], project, box)).toBe(true);
+  });
+  it("is when it only passes through, between two points outside", () => {
+    expect(lineInBox([[0, 300], [900, 300]], project, box)).toBe(true);
+    expect(lineInBox([[50, 0], [750, 600]], project, box)).toBe(true);
+  });
+  it("isn't when it stays outside, under the padding or beyond the map", () => {
+    expect(lineInBox([[0, 0], [90, 600]], project, box)).toBe(false);
+    expect(lineInBox([[0, 20], [800, 20]], project, box)).toBe(false);
+    // Past a corner: both ends outside, and the segment misses the box.
+    expect(lineInBox([[0, 100], [100, 0]], project, box)).toBe(false);
+    expect(lineInBox([], project, box)).toBe(false);
   });
 });

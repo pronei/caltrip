@@ -9,11 +9,9 @@ import BayMapArea from "../islands/BayMapArea";
 import BayMapBay from "../islands/BayMapBay";
 import BayMapStation from "../islands/BayMapStation";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
-import { emptySystems, interchanges, pageNetwork, previewLines, ringExtents } from "./server";
-import { swatchColor } from "./network";
+import { emptySystems, interchanges, previewLines, ringExtents, systemLines } from "./server";
 import { ISLAND_ATTR, ISLAND_WAIT_MS, PANE_ATTR, PANE_KEY } from "./paneState";
 import { SCENARIO } from "../lib/mode";
-import type { SystemId } from "@caltrip/data/network";
 
 interface Props {
   shortcut: "bay" | "area" | "station";
@@ -26,8 +24,6 @@ const tiles = import.meta.env.PMTILES_URL || "/map/dev.pmtiles";
 const tilesWhole = !import.meta.env.PMTILES_URL;
 const stations = mapStations();
 const name = stationId ? stations.find((s) => s.id === stationId)?.name : undefined;
-const systemLines: Partial<Record<SystemId, { name: string; color: string }[]>> = {};
-for (const l of pageNetwork().lines) if (l.system !== "caltrain") (systemLines[l.system] ??= []).push({ name: l.name, color: swatchColor(l.system, l.color) });
 const description =
   shortcut === "bay"
     ? "Every Caltrain train on a live map of the Bay, with BART, VTA light rail and Muni Metro. Unofficial."
@@ -44,7 +40,7 @@ const props: BayMapProps = {
   preview: previewLines(),
   extents: ringExtents(),
   empty: emptySystems(),
-  systemLines,
+  systemLines: systemLines(),
   first: firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION)),
   notices: mapNotices(),
   connections: fixtureConnections,

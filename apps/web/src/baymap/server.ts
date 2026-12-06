@@ -5,6 +5,7 @@ import raw from "@caltrip/data/generated/network.json";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type StationRank, type SystemId } from "@caltrip/data/network";
 import type { LngLat } from "../map/model";
 import { RING, type Extents } from "./camera";
+import { byKeyName, swatchColor } from "./network";
 
 export interface PageLine {
   id: string;
@@ -14,7 +15,12 @@ export interface PageLine {
   color: string;
   shape: LngLat[];
   side: -1 | 0 | 1;
-  /** Which hand its place goes on with its system alone: 1, or -1 to keep off a line it shares track with (`facings`). */
+  /**
+   * Its place across its system's lines with that system alone, in the key's order, in 5 px steps from the line's
+   * centreline (`soloPlaces`): -1.5, -0.5, 0.5, 1.5 for four lines, or half a place to one side.
+   */
+  slot: number;
+  /** Which hand its place goes on with its system alone: 1, or -1 to keep off a line it shares track with (`soloPlaces`). */
   facing: 1 | -1;
   /** The network file's length of `shape` (the live service's `alongM` is measured on the same shape). */
   lengthM: number;
@@ -104,27 +110,51 @@ export function sharedTrack(line: LngLat[], other: LngLat[]): { same: number; op
   return { same, opposite };
 }
 
+/** Where the middle of a system's lines may sit, in places off its centreline: centred first, else half a place either way. */
+const SHIFTS = [0, -0.5, 0.5];
 /**
- * Each line's `facing`. With one system on, its lines sit side by side (lineFeatures: by id, offset × 5 px to the
- * right of each line's own direction), so two that share track the opposite way round mirror onto one place: ACE runs
- * Stockton to San José and the Capitol Corridor San José north, and between San José and Fremont one was drawn over the
- * other. System by system, in id order, each line faces 1 unless that puts it on top of a line already placed and
- * facing -1 puts it on top of less. Lines that never land on another keep facing 1, so their places don't move.
+ * Metres on top that one offset per line can't help, where shapes turn into a terminus (the Capitol Corridor's few
+ * hundred at San José): under this, a system's lines stay centred.
  */
-export function facings(lines: { id: string; system: SystemId; shape: LngLat[] }[]): Map<string, 1 | -1> {
-  const out = new Map<string, 1 | -1>();
+const BEARABLE_METRES = 1000;
+
+/**
+ * Each line's place with its system alone: its `slot` and its `facing`. Its lines sit side by side in the key's order
+ * (byKeyName), each `slot × facing × 5 px` to the right of its own direction (lineFeatures), so two that share track the
+ * opposite way round mirror onto one place: ACE runs Stockton to San José and the Capitol Corridor San José north, and
+ * between San José and Fremont one was drawn over the other. System by system, in the key's order, each line faces 1
+ * unless that puts it on top of a line already placed and facing -1 puts it on top of less. The slots are centred on
+ * the line, one place apart, unless that leaves a line on top of another whichever way it faces: a ferry that goes
+ * out along another's route and back along it too (the Triangle over Angel Island's) can't keep off a line whose
+ * slot is its own mirrored. Then the whole set moves half a place to the side that puts least on top. Lines that
+ * never land on another keep facing 1.
+ */
+export function soloPlaces(lines: { id: string; system: SystemId; name: string; shape: LngLat[] }[]): Map<string, { slot: number; facing: 1 | -1 }> {
+  const out = new Map<string, { slot: number; facing: 1 | -1 }>();
   for (const system of new Set(lines.map((l) => l.system))) {
-    const mine = lines.filter((l) => l.system === system).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    const placed: { place: number; shape: LngLat[] }[] = [];
-    mine.forEach((l, i) => {
-      const slot = i - (mine.length - 1) / 2;
-      const shared = placed.map((p) => ({ place: p.place, ...sharedTrack(l.shape, p.shape) }));
-      // Metres on top of a placed line: the same place where they run the same way, the mirrored one where they don't.
-      const onTop = (f: 1 | -1) => shared.reduce((m, s) => m + (slot * f === s.place ? s.same : 0) + (slot * f === -s.place ? s.opposite : 0), 0);
-      const facing = onTop(-1) < onTop(1) ? -1 : 1;
-      out.set(l.id, facing);
-      placed.push({ place: slot * facing, shape: l.shape });
-    });
+    const mine = lines.filter((l) => l.system === system).sort(byKeyName);
+    // Metres of each line on the same track as each line before it, either way round.
+    const shared = mine.map((l, i) => mine.slice(0, i).map((p) => sharedTrack(l.shape, p.shape)));
+    let best: { over: number; places: { slot: number; facing: 1 | -1 }[] } | null = null;
+    for (const shift of SHIFTS) {
+      const places: { slot: number; facing: 1 | -1 }[] = [];
+      let over = 0;
+      mine.forEach((_, i) => {
+        const slot = i - (mine.length - 1) / 2 + shift;
+        // Metres on top of a placed line: the same place where they run the same way, the mirrored one where they don't.
+        const onTop = (f: 1 | -1) => shared[i].reduce((m, s, j) => {
+          const place = places[j].slot * places[j].facing;
+          return m + (slot * f === place ? s.same : 0) + (slot * f === -place ? s.opposite : 0);
+        }, 0);
+        const facing = onTop(-1) < onTop(1) ? -1 : 1;
+        over += onTop(facing);
+        places.push({ slot, facing });
+      });
+      if (!best || over < best.over) best = { over, places };
+      // Centred, unless that leaves more on top than shapes turning into a terminus do.
+      if (shift === 0 && over < BEARABLE_METRES) break;
+    }
+    mine.forEach((l, i) => out.set(l.id, best!.places[i]));
   }
   return out;
 }
@@ -132,7 +162,7 @@ export function facings(lines: { id: string; system: SystemId; shape: LngLat[] }
 /** The page's network from the weekly file: no route or stop ids, no stop lists. */
 export function pageNetworkFrom(n: Network): PageNetwork {
   const caltrain = n.systems.find((s) => s.id === "caltrain")?.lines[0]?.shape as LngLat[] | undefined;
-  const facing = facings(n.systems.flatMap((s) => s.lines.map((l) => ({ id: l.id, system: s.id, shape: l.shape as LngLat[] }))));
+  const place = soloPlaces(n.systems.flatMap((s) => s.lines.map((l) => ({ id: l.id, system: s.id, name: l.name, shape: l.shape as LngLat[] }))));
   const lines: PageLine[] = [];
   const stations: PageStation[] = [];
   for (const s of n.systems) {
@@ -141,7 +171,8 @@ export function pageNetworkFrom(n: Network): PageNetwork {
       // `side` is where to nudge the line in its own direction: away from Caltrain, so the opposite of the side
       // Caltrain lies on, seen from this line.
       const side = s.id === "caltrain" || !caltrain ? 0 : ((-sideOf(caltrain, shape) || 0) as -1 | 0 | 1);
-      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, facing: facing.get(l.id) ?? 1, lengthM: l.lengthM });
+      const { slot, facing } = place.get(l.id) ?? { slot: 0, facing: 1 };
+      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, slot, facing, lengthM: l.lengthM });
     }
     for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat], rank: st.rank });
   }
@@ -158,6 +189,16 @@ export function pageNetwork(): PageNetwork {
 /** Caltrain station id → the systems a rider can change to there. Small: passed to the island as a prop. */
 export function interchanges(): Record<string, SystemId[]> {
   return NETWORK.interchanges;
+}
+
+/**
+ * Each system's lines by name and colour for its key (Caltrain's has none), in the order they sit side by side with
+ * the system on alone (byKeyName). A line with no colour of its own shows its system's token, as the map draws it.
+ */
+export function systemLines(n: PageNetwork = pageNetwork()): Partial<Record<SystemId, { name: string; color: string }[]>> {
+  const out: Partial<Record<SystemId, { name: string; color: string }[]>> = {};
+  for (const l of [...n.lines].sort(byKeyName)) if (l.system !== "caltrain") (out[l.system] ??= []).push({ name: l.name, color: swatchColor(l.system, l.color) });
+  return out;
 }
 
 /** Systems with no lines this week. */

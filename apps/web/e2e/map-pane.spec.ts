@@ -364,6 +364,84 @@ test.describe("which systems are on, on a wide screen", () => {
   });
 });
 
+/**
+ * The rider zooms out two steps: the camera is theirs from now, and the snap to the station lets go, so the pane is
+ * the Bay's, with the systems' cards.
+ */
+async function nudge(page: Page) {
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await settled(page);
+  }
+  await expect(page.locator(shell)).toHaveAttribute("data-snapped", "");
+}
+
+test.describe("a switch and the camera, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("after the rider moves the map, switching a far system on doesn't move it and offers the way there", async ({ page }) => {
+    await open(page, "/map/gilroy/"); await nudge(page);
+    const before = await page.locator("[data-zoom]").getAttribute("data-zoom");
+    await page.getByRole("switch", { name: "Ferries on the map" }).click();
+    await expect(page.locator("[data-zoom]")).toHaveAttribute("data-zoom", before!);
+    await expect(page.getByText("Off screen")).toBeVisible();
+    // Only the system just switched on: BART, VTA and Muni are out of view too, but the rider didn't ask for them.
+    await expect(page.getByRole("button", { name: "Show it" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Show it" }).click(); await settled(page);
+    await expect(page.getByText("Off screen")).toBeHidden();
+    // The camera is still the rider's: a switch now leaves it where "Show it" put it.
+    const shown = await page.locator("[data-zoom]").getAttribute("data-zoom");
+    await sw(page, "Regional rail").click();
+    await settled(page);
+    await expect(page.locator("[data-zoom]")).toHaveAttribute("data-zoom", shown!);
+  });
+
+  test("the way there goes when its system is switched off, and isn't offered for a system already in view", async ({ page }) => {
+    await open(page, "/map/gilroy/"); await nudge(page);
+    await sw(page, "Ferries").click();
+    await expect(page.getByText("Off screen")).toBeVisible();
+    await sw(page, "Ferries").click();
+    await expect(page.getByText("Off screen")).toHaveCount(0);
+    // Caltrain runs through Gilroy: off and on again, it is in view.
+    await sw(page, "Caltrain").click();
+    await sw(page, "Caltrain").click();
+    await expect(page.getByText("Off screen")).toHaveCount(0);
+  });
+
+  test("at Bay, untouched, every switch re-frames: down to one, to none, and back to the usual systems", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    // The camera to a few metres: the framings for one system, none and the usual four differ by little in zoom.
+    const zoom = () => page.evaluate(() => { const m = (window as unknown as W).__caltripMap, c = m.getCenter(); return [c.lng.toFixed(4), c.lat.toFixed(4), m.getZoom().toFixed(2)].join(" "); });
+    const usual = await zoom();
+    for (const name of ["BART", "VTA light rail", "Muni Metro"]) await sw(page, name).click();
+    await settled(page);
+    const caltrainAlone = await zoom();
+    expect(caltrainAlone).not.toBe(usual);
+    await sw(page, "Caltrain").click();
+    await settled(page);
+    expect(await zoom()).not.toBe(caltrainAlone);
+    await usualButton(page).click();
+    await settled(page);
+    expect(await zoom()).toBe(usual);
+    await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
+    await expect(page.getByText("Off screen")).toHaveCount(0);
+  });
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`a system switched on out of view (${theme})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+
+    test("its card passes axe", async ({ page }) => {
+      await open(page, "/map/gilroy/"); await nudge(page);
+      await sw(page, "Ferries").click();
+      await expect(page.getByText("Off screen")).toBeVisible();
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  });
+}
+
 test.describe("which systems are on, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

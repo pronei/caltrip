@@ -190,6 +190,19 @@ test.describe("the picked train's badge", () => {
     expect(errors).toEqual([]);
   });
 
+  test("while its system is the only one on, the badge's ring is its line's colour; with another on, it is the surface again", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("caltrip.mapSystems", JSON.stringify({ caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false })));
+    await open(page, "/map/?train=bart%3A1973133");
+    const badge = page.locator("[data-badge]");
+    await expect(badge).toBeVisible();
+    // bart:1973133 runs on the Yellow line: #ffff33 in the network file.
+    const ring = () => badge.evaluate((el) => getComputedStyle(el.querySelector("[data-disc]")!).boxShadow);
+    await expect.poll(ring).toContain("rgb(255, 255, 51)");
+    await page.getByRole("switch", { name: "VTA light rail on the map" }).click();
+    await expect.poll(ring).not.toContain("rgb(255, 255, 51)");
+    await expect(badge).not.toHaveAttribute("style", /--badge-ring/);
+  });
+
   test("a train picked while its system is off gets its badge when the system comes on, on its train", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

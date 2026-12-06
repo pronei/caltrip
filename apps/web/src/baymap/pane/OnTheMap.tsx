@@ -1,5 +1,6 @@
 // On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (point at a head
-// to peek its key, click to pin it, the switch beside it to show or hide the system), then Roads, the traffic switch.
+// to peek its key, click to pin it, the switch beside it to show or hide the system; one switched on out of view
+// offers "Show it"), then Roads, the traffic switch.
 // The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
 // from the same data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
 // is there whenever the set isn't the usual four. Bay-mode code: only ../bay.tsx imports it.
@@ -22,6 +23,12 @@ export type OnTheMapProps = {
   onSystem(id: SystemId, on: boolean): void;
   /** "Show the usual systems": the defaults back. */
   onUsual(): void;
+  /**
+   * Systems switched on with none of their lines in view, on a map the rider has moved: each one's card says "Off
+   * screen" with a "Show it" button, which frames that system (`onShow`).
+   */
+  offScreen?: SystemId[];
+  onShow?(id: SystemId): void;
   empty: SystemId[];
   status?: NetworkSystemStatus[];
   replay?: boolean;
@@ -121,6 +128,7 @@ export function OnTheMap(props: OnTheMapProps) {
               onHead={(over) => cards.head(id, over)}
               onToggle={() => cards.toggle(id)}
               legend={legend}
+              action={on && props.offScreen?.includes(id) ? { note: "Off screen", label: "Show it", onAction: () => props.onShow?.(id) } : undefined}
             />
           ))}
         </div>
