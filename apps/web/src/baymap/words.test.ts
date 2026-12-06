@@ -3,7 +3,7 @@ import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/bro
 import { cardNote, setStatus, systemHow } from "./cardWords";
 import { defaults, type SystemsOn } from "./systems";
 import type { MapVehicle } from "../map/model";
-import { ageWords, howKnownNet, otherTrainSaid, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
+import { ageWords, howKnownNet, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -21,8 +21,20 @@ const V: NetworkVehicle = {
 };
 const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
 const only = (id: keyof SystemsOn): SystemsOn => ({ ...allOff, [id]: true });
-const names: Record<string, string> = { "bart:millbrae": "Millbrae" };
+const names: Record<string, string> = {
+  "bart:millbrae": "Millbrae", "bart:union-city": "Union City", "bart:south-hayward": "South Hayward",
+  "vta:great-america": "Great America", "vta:lick-mill": "Lick Mill", "ferry:oakland": "Oakland", "ferry:sf": "San Francisco Ferry Building",
+};
 const nameOf = (id: string) => names[id];
+const lines: Record<string, { name: string; color: string }> = {
+  "bart:green": { name: "Green", color: "#339933" }, "vta:orange-line": { name: "Orange Line", color: "#cc6600" }, "ferry:oa": { name: "Oakland & Alameda", color: "#4fab47" },
+};
+const lineOf = (id: string): { name: string; color: string } | undefined => lines[id];
+/** Board 27's train: a BART Green line train to Daly City between Union City and South Hayward, 20 seconds old. */
+const GREEN: NetworkVehicle = {
+  id: "bart:2", system: "bart", line: "bart:green", alongM: 500, asOf: iso(NOW - 20_000), source: "estimated", destination: "Daly City",
+  prev: { station: "bart:union-city", alongM: 0, at: "2026-11-26T18:37:00-08:00" }, next: { station: "bart:south-hayward", alongM: 900, at: "2026-11-26T18:41:00-08:00" }, provenance: "live",
+};
 
 describe("a system's row in words", () => {
   it("says how many trains and where their places come from", () => {
@@ -47,25 +59,57 @@ describe("a system's row in words", () => {
 });
 
 describe("another system's train in words", () => {
-  it("says how its place is known", () => {
+  it("says how its place is known, and how old an estimate is", () => {
     expect(howKnownNet({ ...V, source: "reported" }, "511", NOW)).toBe("reported 40 seconds ago");
     expect(howKnownNet({ ...V, source: "reported", asOf: iso(NOW - 125_000) }, "511", NOW)).toBe("reported 2 minutes ago");
-    expect(howKnownNet(V, "bart", NOW)).toBe("estimated from BART’s stop times");
-    expect(howKnownNet(V, "511", NOW)).toBe("estimated from 511’s stop times");
+    expect(howKnownNet(V, "bart", NOW)).toBe("estimated from BART’s stop times, 40 seconds ago");
+    expect(howKnownNet({ ...V, asOf: "" }, "511", NOW)).toBe("estimated from 511’s stop times");
     expect(howKnownNet({ ...V, source: "timetable" }, "511", NOW)).toBe("from the timetable");
-    expect(howKnownNet({ ...V, provenance: "illustrative" }, "bart", NOW)).toBe("estimated from BART’s stop times, replayed (illustrative)");
+    expect(howKnownNet({ ...V, provenance: "illustrative" }, "bart", NOW)).toBe("estimated from BART’s stop times, 40 seconds ago, replayed (illustrative)");
   });
-  it("a time from the timetable says so", () => {
-    expect(otherTrainSaid({ ...V, source: "timetable" }, nameOf, "511", NOW)).toBe("BART to Antioch · next stop Millbrae, scheduled 6:41 PM · from the timetable");
+});
+
+describe("another system's picked train, in parts (the card, the glance, and #205's hover card)", () => {
+  it("board 27: the system, the line and where it goes; between two stops; estimated, with its age; the next stop, about", () => {
+    expect(otherTrainParts(GREEN, nameOf, lineOf, "bart", NOW)).toEqual({
+      title: "BART · Green line to Daly City",
+      where: "between Union City and South Hayward",
+      how: "estimated from BART’s stop times, 20 seconds ago",
+      next: { station: "South Hayward", at: "18:41", estimate: true },
+    });
   });
-  it("one line: system, destination, next stop and time, source", () => {
-    expect(otherTrainSaid(V, nameOf, "bart", NOW)).toBe("BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART’s stop times");
+  it("VTA light rail: the system's full name, and a line that names itself as a line keeps its name", () => {
+    const vta: NetworkVehicle = { ...GREEN, id: "vta:1", system: "vta", line: "vta:orange-line", source: "reported", destination: "Alum Rock", prev: { ...GREEN.prev!, station: "vta:great-america" }, next: { ...GREEN.next!, station: "vta:lick-mill" } };
+    expect(otherTrainParts(vta, nameOf, lineOf, "511", NOW)).toEqual({
+      title: "VTA light rail · Orange Line to Alum Rock",
+      where: "between Great America and Lick Mill",
+      how: "reported 20 seconds ago",
+      next: { station: "Lick Mill", at: "18:41", estimate: true },
+    });
   });
-  it("leaves out what the feed doesn't give", () => {
-    expect(otherTrainSaid({ ...V, destination: undefined }, nameOf, "bart", NOW)).toBe("BART · next stop Millbrae, expected 6:41 PM · estimated from BART’s stop times");
-    expect(otherTrainSaid({ ...V, next: undefined }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART’s stop times");
-    expect(otherTrainSaid({ ...V, next: { ...V.next!, station: "bart:nowhere" } }, nameOf, "bart", NOW)).toBe("BART to Antioch · estimated from BART’s stop times");
-    expect(otherTrainSaid({ ...V, system: "vta", standing: "bart:millbrae", source: "reported" }, nameOf, "511", NOW)).toBe("VTA light rail to Antioch · at Millbrae · reported 40 seconds ago");
+  it("a ferry is a Ferry, standing at its stop; a time from the timetable isn't an estimate", () => {
+    const boat: NetworkVehicle = { ...GREEN, id: "ferry:SB:1", system: "ferry", line: "ferry:oa", source: "timetable", destination: "San Francisco", standing: "ferry:oakland", prev: undefined, next: { ...GREEN.next!, station: "ferry:sf" } };
+    expect(otherTrainParts(boat, nameOf, lineOf, "511", NOW)).toEqual({
+      title: "Ferry · Oakland & Alameda to San Francisco",
+      where: "at Oakland",
+      how: "from the timetable",
+      next: { station: "San Francisco Ferry Building", at: "18:41", estimate: false },
+    });
+  });
+  it("leaves out what the view doesn't give, and invents nothing", () => {
+    const parts = (v: Partial<NetworkVehicle>, line: (id: string) => { name: string } | undefined = lineOf) => otherTrainParts({ ...GREEN, ...v }, nameOf, line, "bart", NOW);
+    expect(parts({ destination: undefined }).title).toBe("BART · Green line");
+    expect(parts({}, () => undefined).title).toBe("BART to Daly City");
+    expect(parts({ destination: undefined }, () => undefined).title).toBe("BART train");
+    expect(parts({ system: "ferry", line: "ferry:x", destination: undefined }, () => undefined).title).toBe("Ferry");
+    expect(parts({ prev: undefined }).where).toBeNull();
+    expect(parts({ next: undefined }).where).toBeNull();
+    expect(parts({ next: undefined }).next).toBeNull();
+    expect(parts({ next: { ...GREEN.next!, station: "bart:nowhere" } }).next).toBeNull();
+    expect(parts({ next: { ...GREEN.next!, at: "soon" } }).next).toEqual({ station: "South Hayward", at: null, estimate: true });
+  });
+  it("a line with no name of its own in the data is left out, not guessed", () => {
+    expect(otherTrainParts(GREEN, nameOf, () => ({ name: "", color: "" }), "bart", NOW).title).toBe("BART to Daly City");
   });
 });
 
@@ -179,8 +223,8 @@ describe("what the pane says about the pick", () => {
     expect(pickSaid("pick", { kind: "missing", id: "ferry:SB:1" })).toBe("Following this boat");
   });
   it("the sentence when a system switched off lets its train go, and the card's title: ferries plural, the rest singular", () => {
-    expect(vehicleWords("ferry")).toEqual({ title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." });
-    expect(vehicleWords("bart")).toEqual({ title: "BART train", a: "a BART train", this: "this train", off: "BART is off, so its train is no longer followed." });
+    expect(vehicleWords("ferry")).toEqual({ name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." });
+    expect(vehicleWords("bart")).toEqual({ name: "BART", title: "BART train", a: "a BART train", this: "this train", off: "BART is off, so its train is no longer followed." });
     expect(vehicleWords("caltrain").off).toBe("Caltrain is off, so its train is no longer followed.");
     expect(vehicleWords("rail").title).toBe("Regional rail train");
   });

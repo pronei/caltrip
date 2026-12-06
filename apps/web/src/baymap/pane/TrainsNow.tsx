@@ -10,6 +10,8 @@ import { capital } from "./Picked";
 import p from "./pane.module.css";
 
 type ListProps = { corridor: Corridor; trains: MapVehicle[]; picked: Picked; onPick(id: string | null): void; now: number };
+/** The Area's list has no direction headings, so each row says its train's direction ("Northbound Local · …"). */
+type RowWords = { direction?: boolean };
 
 /** North to south, as the line runs. */
 const inLineOrder = (corridor: Corridor, trains: MapVehicle[]) => [...trains].sort((a, b) => corridor.measureOf(a) - corridor.measureOf(b) || a.train - b.train);
@@ -18,7 +20,7 @@ const inLineOrder = (corridor: Corridor, trains: MapVehicle[]) => [...trains].so
  * The rows: a screen reader hears one sentence (`data-said`, the same words as the train's button on the map); the eye
  * reads where the train is, then its service and how its place is known beside its mark.
  */
-export function TrainList({ corridor, trains, picked, onPick, now }: ListProps) {
+export function TrainList({ corridor, trains, picked, onPick, now, direction }: ListProps & RowWords) {
   const pickedId = picked.kind === "train" ? picked.train.train : null;
   return (
     <ul className={p.trains}>
@@ -33,7 +35,7 @@ export function TrainList({ corridor, trains, picked, onPick, now }: ListProps) 
                 <span className={p.where}>{capital(whereIs(corridor, t))}</span>
                 <span className={p.how}>
                   <span className={p.mark}><TrainMark state={markState(t, now)} /></span>
-                  {SERVICE_NAME[t.service]} · {howKnown(t, now)}
+                  {direction ? `${t.direction === "nb" ? "Northbound" : "Southbound"} ` : null}{SERVICE_NAME[t.service]} · {howKnown(t, now)}
                 </span>
               </span>
             </button>

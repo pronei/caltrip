@@ -145,6 +145,15 @@ describe("Change here", () => {
     const d = changeDoc([{ id: "rail", name: "Regional rail", source: "From the timetable: ACE and Capitol Corridor", rows: [] }]);
     expect(d.querySelector("[data-change-source]")?.textContent).toBe("From the timetable: ACE and Capitol Corridor");
   });
+  it("a long line name keeps its whole destination: the line and where it goes are one part that may wrap, the time and minutes another", () => {
+    const d = changeDoc([{ id: "rail", name: "Regional rail", source: "From the timetable", rows: [{ line: "Altamont Commuter Express", color: "#77297d", to: "Stockton", at: "18:38", minutes: 41 }] }]);
+    const row = d.querySelector("[data-change-row]")!;
+    const what = row.querySelector("[data-change-what]");
+    expect(what?.textContent?.replace(/\s+/g, " ").trim()).toBe("Altamont Commuter Express to Stockton");
+    // The time and the minutes are outside it, so they never wrap with it.
+    expect(what?.querySelector("time")).toBeNull();
+    expect(row.querySelector(":scope > time")?.textContent).toMatch(/6:38 ?PM/);
+  });
   it("regional rail links each agency's timetable", () => {
     const d = changeDoc([{ id: "rail", name: "Regional rail", source: "No live times right now", rows: [], timetables: [{ label: "ACE timetable", href: "https://acerail.com/schedules/" }, { label: "Capitol Corridor timetable", href: "http://capitolcorridor.org/route_and_schedules" }] }]);
     expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("ACE timetable · Capitol Corridor timetable");

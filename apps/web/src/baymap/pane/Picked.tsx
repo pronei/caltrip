@@ -9,9 +9,10 @@ import { cx } from "../../map/format";
 import { chipService, SERVICE_NAME, type MapVehicle } from "../../map/model";
 import { delays } from "../../map/timetable";
 import type { Timetable } from "../timetable";
-import { markState } from "../chips";
+import { markState, netMarkState } from "../chips";
+import { swatchColor } from "../network";
 import type { Picked } from "../selection";
-import { howKnown, otherTrainSaid, vehicleWords, whereIs } from "../words";
+import { HHMM, howKnown, otherTrainParts, vehicleWords, whereIs } from "../words";
 import p from "./pane.module.css";
 
 /** A picked train's next stop: its expected time (or the timetable's), its delay, and where that came from. */
@@ -27,8 +28,6 @@ export type NextStop = {
   /** For a live time: when the train's report came (the line says how long ago). */
   asOf?: string;
 };
-
-const HHMM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay).
@@ -74,6 +73,8 @@ export type PickedCardProps = {
   stationName?: (id: string) => string | undefined;
   /** Which feed a system's trains come from ("511", "bart"). */
   feedOf?: (system: SystemId) => string;
+  /** Any line's name and colour by its network id, for another system's train. */
+  lineOf?: (id: string) => { name: string; color: string } | undefined;
 };
 
 /** The picked card's name. It takes focus (tabIndex -1) when the put-away pane is opened at the train (BayMap.tsx). */
@@ -92,21 +93,36 @@ const stop = (whom: string, onClose: () => void) => (
   <Button variant="ghost" onClick={onClose}>Stop following<span className="ct-sr"> {whom}</span></Button>
 );
 
-export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf, timeliness }: PickedCardProps & {
+export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf, lineOf, timeliness }: PickedCardProps & {
   /** WP24 puts the timeliness block here, between the provenance line and the actions. */
   timeliness?: ReactNode;
 }) {
   if (picked.kind === "none") return null;
   const following = reduced ? "Following " : "";
   if (picked.kind === "other") {
+    // Boards 27, 28 and 31: its kind and line, where it is, how its place is known, its next stop; no timeliness.
     const v = picked.vehicle;
+    const said = otherTrainParts(v, stationName ?? (() => undefined), lineOf, feedOf?.(v.system) ?? "511", now);
+    const line = lineOf?.(v.line);
     return (
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <div className={p.pickedHead}>
           <KindTile system={v.system} />
-          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced ? `Following ${vehicleWords(v.system).a}` : vehicleWords(v.system).title}</h3>
+          {line ? <span className={p.swatch} style={{ background: swatchColor(v.system, line.color) }} aria-hidden="true" data-line-swatch="" /> : null}
+          <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{following}{said.title}</h3>
         </div>
-        <p className={p.pickedWhere} data-said="">{otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now)}</p>
+        {said.where ? <p className={p.pickedWhere}>{capital(said.where)}</p> : null}
+        <p className={p.pickedHow}>
+          <span className={p.mark} aria-hidden="true"><TrainMark state={netMarkState(v, now)} system={v.system} /></span>
+          {capital(said.how)}
+        </p>
+        {said.next ? (
+          <div className={p.next}>
+            <span className="ct-text-label">Next stop</span>
+            <span className={p.nextStop}>{said.next.station}</span>
+            {said.next.at ? <span className={p.nextTime}>{said.next.estimate ? <span className={p.about}>about</span> : null}<TimeDisplay time={said.next.at} /></span> : null}
+          </div>
+        ) : null}
         <div className={p.actions}>{stop(vehicleWords(v.system).this, onClose)}</div>
       </section>
     );

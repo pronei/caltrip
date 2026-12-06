@@ -70,6 +70,7 @@ export type AreaSheetProps = {
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
   feedOf?: (system: SystemId) => string;
+  lineOf?: (id: string) => { name: string; color: string } | undefined;
 };
 
 /** Where the Caltrain departures' times come from: always the published timetable; delays and tracks say their source. */
@@ -116,7 +117,7 @@ export function AreaSheet(p: AreaSheetProps) {
   const note = boardNote(rows);
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} lineOf={p.lineOf} />
       {p.notices.map((n) => <p key={n} className={cx(s.notice, a.notice)}>{n}</p>)}
       <section className={pane.sec} aria-labelledby="area-caltrain">
         <h3 id="area-caltrain" className={cx(pane.label, "ct-text-label")}>Caltrain from here</h3>
@@ -160,7 +161,7 @@ export function AreaSheet(p: AreaSheetProps) {
       <section className={pane.sec} aria-labelledby="area-near">
         <h3 id="area-near" className={cx(pane.label, "ct-text-label")}>Caltrain trains near {st.name}</h3>
         {near.length ? (
-          <TrainList corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} />
+          <TrainList corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} direction />
         ) : (
           <p className={pane.empty}>No Caltrain trains between the next stations right now.</p>
         )}
@@ -173,7 +174,7 @@ export function AreaSheet(p: AreaSheetProps) {
               <li key={`${c.agency}-${c.name}-${k}`}>
                 <ConnectionCard
                   agency={c.abbr ?? c.agency}
-                  name={c.name}
+                  name={c.days && c.days !== "daily" ? `${c.name}, ${c.days}` : c.name}
                   summary={c.summary}
                   directions={c.directions}
                   note={c.fareNote}

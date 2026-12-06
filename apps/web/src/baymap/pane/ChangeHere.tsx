@@ -1,8 +1,9 @@
 // Change here: the next departures of each rail or ferry system a Caltrain station connects to. Per system its swatch
-// and name, one source line (where the times came from and how old they are), then up to four 40px rows: a 10px dot
-// in the line's own colour on an ink casing, the line's name, where it goes, the time and the minutes. A system with
-// no rows says why, and links to its own timetable where the connection data has one. Drawn on tokens (the canvas's
-// ChangeHere). Part of the Area mode: only ../area.tsx and ../ConnectionsLive.tsx import it.
+// and name, one source line (where the times came from and how old they are), then up to four rows of at least 40px:
+// a 10px dot in the line's own colour on an ink casing, the line's name, where it goes, the time and the minutes. A
+// long line name and its destination wrap rather than cut either; the time and the minutes keep the first line. A
+// system with no rows says why, and links to its own timetable where the connection data has one. Drawn on tokens (the
+// canvas's ChangeHere). Part of the Area mode: only ../area.tsx and ../ConnectionsLive.tsx import it.
 import type { SystemId } from "@caltrip/data/network";
 import { Skeleton, TimeDisplay } from "@caltrip/ui";
 import { Fragment, type ReactElement } from "react";
@@ -64,7 +65,7 @@ export function ChangeHere(p: { systems: ChangeSystem[] }): ReactElement {
               {sys.rows.slice(0, CHANGE_ROWS).map((r, k) => (
                 <li key={`${r.line}-${r.at}-${r.to}-${k}`} className={a.chRow} data-change-row="">
                   {/* The spaces between the parts are text, so the row reads as words; flex and grid drop them from the layout. */}
-                  <span className={a.chWhat}>
+                  <span className={a.chWhat} data-change-what="">
                     <span className={a.line}><span className={a.dot} style={{ background: r.color }} aria-hidden="true" data-line-dot="" />{r.line}</span>
                     {r.to ? <>{" "}<span className={a.to}>to {r.to}</span></> : null}
                     {r.timetable ? <>{" "}<span className={a.tag}>· timetable</span></> : null}

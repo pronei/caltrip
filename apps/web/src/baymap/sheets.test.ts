@@ -287,24 +287,55 @@ describe("the picked train's card", () => {
     expect(d.querySelector("a[href='/ride/150']")?.textContent).toBe("Ride the 150");
     expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following the 150"]);
   });
-  it("another system's train: one line, one close button, no link", () => {
-    const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", destination: "Antioch", provenance: "live" } as NetworkVehicle;
-    const d = doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, feedOf: () => "bart" }));
-    expect(d.body.textContent).toContain("BART to Antioch · estimated from BART’s stop times");
-    expect(d.querySelectorAll("a")).toHaveLength(0);
-    expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+  const lineOf = (id: string) => ({ "bart:green": { name: "Green", color: "#339933" }, "rail:cc": { name: "Capitol Corridor", color: "" } } as Record<string, { name: string; color: string }>)[id];
+  const stationName = (id: string) => ({ "bart:union-city": "Union City", "bart:south-hayward": "South Hayward" } as Record<string, string>)[id];
+  const GREEN = {
+    id: "bart:2", system: "bart", line: "bart:green", alongM: 500, asOf: new Date(NOW - 20_000).toISOString(), source: "estimated", destination: "Daly City", provenance: "live",
+    prev: { station: "bart:union-city", alongM: 0, at: "2026-11-24T17:55:00-08:00" }, next: { station: "bart:south-hayward", alongM: 900, at: "2026-11-24T17:59:00-08:00" },
+  } as NetworkVehicle;
+  const other = (v: NetworkVehicle, over: Partial<Parameters<typeof PickedCard>[0]> = {}) =>
+    doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, feedOf: () => "bart", stationName, lineOf, ...over }));
+  it("another system's train, as boards 27 and 31 draw it: its kind and line, where, how known with its mark, next stop, Stop following", () => {
+    const d = other(GREEN);
+    const card = d.querySelector("section[aria-label='The train you picked']")!;
+    expect(card.querySelector("h3")?.textContent).toBe("BART · Green line to Daly City");
+    // The kind tile in BART's colour, then a swatch in the line's own.
+    expect(card.querySelector("[data-line-swatch]")?.getAttribute("style")).toContain("#339933");
+    expect(card.textContent).toContain("Between Union City and South Hayward");
+    expect(card.textContent).toContain("Estimated from BART’s stop times, 20 seconds ago");
+    expect(card.querySelector("[data-state='estimated']")?.className).toMatch(/bart/);
+    expect(card.textContent).toContain("Next stopSouth Hayward");
+    expect(card.textContent).toMatch(/about\s*5:59 PM/);
+    expect(card.querySelectorAll("a")).toHaveLength(0);
+    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+    // Its parts in the card's order.
+    const html = card.innerHTML;
+    expect(html.indexOf("Between Union City")).toBeLessThan(html.indexOf("Estimated from"));
+    expect(html.indexOf("Estimated from")).toBeLessThan(html.indexOf("Next stop"));
+    expect(html.indexOf("Next stop")).toBeLessThan(html.indexOf("Stop following"));
+  });
+  it("another system's card leaves out what the view doesn't give; a line with no colour takes its system's", () => {
+    const d = other({ ...GREEN, prev: undefined, next: undefined, destination: undefined });
+    expect(d.querySelector("h3")?.textContent).toBe("BART · Green line");
+    expect(d.body.textContent).not.toContain("Between");
+    expect(d.body.textContent).not.toContain("Next stop");
+    const cc = other({ ...GREEN, system: "rail", line: "rail:cc", source: "timetable", destination: "Sacramento" }, { feedOf: () => "511" });
+    expect(cc.querySelector("h3")?.textContent).toBe("Regional rail · Capitol Corridor to Sacramento");
+    expect(cc.querySelector("[data-line-swatch]")?.getAttribute("style")).toContain("var(--ct-system-rail)");
+    expect(cc.body.textContent).toContain("From the timetable");
+    expect(cc.body.textContent).not.toContain("about");
+    expect(other(GREEN, { lineOf: undefined }).querySelector("[data-line-swatch]")).toBeNull();
   });
   it("under reduced motion the picked card says Following", () => {
     const d = card(null, { reduced: true });
     expect(d.querySelector("h3")?.textContent).toBe("Following Southbound Local");
-    const v = { id: "bart:1", system: "bart", line: "bart:yellow", alongM: 1, asOf: new Date(NOW).toISOString(), source: "estimated", provenance: "live" } as NetworkVehicle;
-    expect(doc(createElement(PickedCard, { picked: { kind: "other", vehicle: v }, corridor, now: NOW, onClose: () => {}, reduced: true })).querySelector("h3")?.textContent).toBe("Following a BART train");
+    expect(other(GREEN, { reduced: true }).querySelector("h3")?.textContent).toBe("Following BART · Green line to Daly City");
   });
   it("a picked ferry is a Ferry, in the card and its glance, and its button lets go of this boat", () => {
     const boat = { id: "ferry:SB:1", system: "ferry", line: "ferry:oa", alongM: 1, asOf: new Date(NOW).toISOString(), source: "reported", provenance: "live" } as NetworkVehicle;
     const card = (reduced: boolean) => doc(createElement(PickedCard, { picked: { kind: "other", vehicle: boat }, corridor, now: NOW, onClose: () => {}, reduced }));
     expect(card(false).querySelector("h3")?.textContent).toBe("Ferry");
-    expect(card(true).querySelector("h3")?.textContent).toBe("Following a ferry");
+    expect(card(true).querySelector("h3")?.textContent).toBe("Following Ferry");
     expect([...card(false).querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");
@@ -371,10 +402,15 @@ describe("the glance", () => {
     expect(t).not.toContain("Caltrain trains");
     expect(bayDoc({ systems: { ...defaults(), caltrain: false } }).querySelector("[data-trains]")?.textContent).toContain("Caltrain is switched off.");
   });
-  it("another system's train: its system and destination, then where it is and how that is known", () => {
+  it("another system's train: the card's title, then where it is and how that is known, in the card's words (board 27's glance)", () => {
     const t = text(glance({ picked: { kind: "other", vehicle: bart }, feedOf: () => "bart" }));
     expect(t).toContain("BART to Antioch");
     expect(t).toContain("Estimated from BART’s stop times");
+    const green = { ...bart, line: "bart:green", destination: "Daly City", prev: { station: "bart:union-city", alongM: 0, at: "" }, next: { station: "bart:south-hayward", alongM: 9, at: "" } } as NetworkVehicle;
+    const names: Record<string, string> = { "bart:union-city": "Union City", "bart:south-hayward": "South Hayward" };
+    const g = text(glance({ picked: { kind: "other", vehicle: green }, feedOf: () => "bart", stationName: (id) => names[id], lineOf: (id) => (id === "bart:green" ? { name: "Green", color: "#339933" } : undefined) }));
+    expect(g).toContain("BART · Green line to Daly City");
+    expect(g).toContain("Between Union City and South Hayward · estimated from BART’s stop times");
   });
   it("names the region it opens, and is phrasing content only (it sits inside a button)", () => {
     for (const html of [
@@ -459,6 +495,18 @@ describe("the Area sheet", () => {
   });
   it("the bus cards say their times aren't shown", () => {
     expect(areaDoc().querySelector("[aria-labelledby=area-buses]")?.textContent).toContain("Bus times aren’t shown.");
+  });
+  it("each near train says its direction in its row, as the Bay's group headings do (boards 5 to 10)", () => {
+    const d = areaDoc({ station: corridor.station("hillsdale")!, trains: [nb(149, "hillsdale"), sb(150, "hillsdale")] });
+    const shown = (n: number) => d.querySelector(`[aria-labelledby=area-near] [data-train-row='${n}'] > [aria-hidden='true']:last-child`)?.textContent;
+    expect(shown(149)).toBe("At HillsdaleNorthbound Local · reported 40 seconds ago");
+    expect(shown(150)).toBe("At HillsdaleSouthbound Local · reported 40 seconds ago");
+  });
+  it("a bus card whose routes run on weekdays only says so, from the connection data (board 9)", () => {
+    const bus = (name: string, days?: "daily" | "weekdays" | "weekends") => ({ ...card(name, "bus"), name, days });
+    const d = areaDoc({ connections: [bus("Dumbarton Express", "weekdays"), bus("SamTrans buses", "daily"), bus("VTA buses"), bus("Community Shuttle", "weekends")] });
+    const names = [...d.querySelectorAll("[aria-labelledby=area-buses] h4 [class*=titles] > :first-child")].map((h) => h.textContent);
+    expect(names).toEqual(["Dumbarton Express, weekdays", "SamTrans buses", "VTA buses", "Community Shuttle, weekends"]);
   });
   it("links to the platforms and the station page, and along the line each way", () => {
     const d = areaDoc();

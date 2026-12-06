@@ -2,13 +2,13 @@
 // phrasing content (spans, the kit's chips and times; no links, headings or blocks). A train picked: its next stop,
 // time and delay. Nothing picked on the Bay: the count and the time. Snapped: the station and its next Caltrain.
 // The button's name starts with the pane's title, so it matches the region it opens.
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { DelayTag, TimeDisplay, TrainChip } from "@caltrip/ui";
 import type { Corridor } from "../../map/corridor";
 import { formatClock } from "../../map/format";
 import { chipService, SERVICE_NAME, type MapDeparture, type MapStation } from "../../map/model";
 import type { Picked } from "../selection";
-import { howKnown, otherTrainSaid, vehicleWords, whereIs } from "../words";
+import { howKnown, otherTrainParts, whereIs } from "../words";
 import { capital, KindTile, type NextStop } from "./Picked";
 import { CALTRAIN_OFF } from "./TrainsNow";
 import p from "./pane.module.css";
@@ -20,7 +20,7 @@ const dot = <> <span aria-hidden="true">·</span> </>;
 /** The Bay pane's title, which the glance's button name starts with. */
 export const BAY_TITLE = "Trains on the Bay now";
 
-export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, surface = "sheet" }: {
+export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, lineOf, surface = "sheet" }: {
   picked: Picked;
   corridor: Corridor;
   now: number;
@@ -37,6 +37,8 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
   departure?: MapDeparture | null;
   /** Which feed a system's trains come from ("511", "bart"), for another system's picked train. */
   feedOf?: (system: SystemId) => string;
+  /** Any line's name by its network id, for another system's picked train. */
+  lineOf?: (id: string) => { name: string } | undefined;
   /** What the pane is called where this glance opens it: the phone's sheet, or the desktop's panel (the floating glance). */
   surface?: "sheet" | "panel";
 }) {
@@ -69,13 +71,14 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
     );
   }
   if (picked.kind === "other") {
+    // The card's own words (../words.ts › otherTrainParts): its title, then where it is and how that is known.
     const v = picked.vehicle;
-    const [, ...rest] = otherTrainSaid(v, stationName ?? (() => undefined), feedOf?.(v.system) ?? "511", now).split(" · ");
+    const said = otherTrainParts(v, stationName ?? (() => undefined), lineOf, feedOf?.(v.system) ?? "511", now);
     return (
       <>
         {named}
-        <span className={p.g1}><KindTile system={v.system} /> <span>{v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : vehicleWords(v.system).title}</span></span>{" "}
-        <span className={p.g2}>{rest.map((part, i) => <span key={part}>{i ? dot : null}{capital(part)}</span>)}</span>
+        <span className={p.g1}><KindTile system={v.system} /> <span>{said.title}</span></span>{" "}
+        <span className={p.g2}>{said.where ? <>{capital(said.where)}{dot}{said.how}</> : capital(said.how)}</span>
       </>
     );
   }

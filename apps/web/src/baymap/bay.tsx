@@ -76,6 +76,7 @@ export type BaySheetProps = {
   everySeconds?: number;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
+  lineOf?: (id: string) => { name: string; color: string } | undefined;
   /** The traffic switch (M6), under Roads. */
   traffic?: ReactNode;
 };
@@ -86,7 +87,7 @@ export function BaySheet(p: BaySheetProps) {
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         <h3 id="bay-trains" className={cx(pane.label, "ct-text-label")}>Caltrain trains now</h3>
         <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} />

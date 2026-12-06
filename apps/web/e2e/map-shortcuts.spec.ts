@@ -75,6 +75,46 @@ test.describe("on a wide screen", () => {
   });
 });
 
+/** The shortcuts' box and each link's, and which link a point on the track's top and bottom edge lands on. */
+const shortcutBoxes = (page: Page) => page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label="Map views"]')!;
+  const box = nav.parentElement!.getBoundingClientRect();
+  const track = nav.getBoundingClientRect();
+  const links = [...nav.querySelectorAll("a")].map((a) => {
+    const r = a.getBoundingClientRect(), x = r.left + r.width / 2;
+    // The kit's hit area runs the track's full height (its ::before): the track's top and bottom rows reach the link.
+    const hits = [track.top + 0.5, track.bottom - 0.5].every((y) => a.contains(document.elementFromPoint(x, y)));
+    return { width: r.width, hits };
+  });
+  return { box: { x: box.x, y: box.y, width: box.width, height: box.height, centre: box.x + box.width / 2 }, track: { width: track.width, height: track.height }, links };
+});
+
+test.describe("the shortcuts are the canvas's 264 × 44 (three of 88), centred on the visible map", () => {
+  for (const vp of [{ width: 1440, height: 900, centre: 520 }, { width: 390, height: 844, centre: 195 }]) {
+    test(`at ${vp.width}×${vp.height}`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await open(page);
+      const { box, track, links } = await shortcutBoxes(page);
+      expect(box.width).toBeCloseTo(264, 0);
+      expect(box.height).toBeCloseTo(44, 0);
+      expect(track.width).toBeCloseTo(264, 0);
+      expect(track.height).toBeCloseTo(44, 0);
+      expect(box.centre).toBeCloseTo(vp.centre, 0);
+      expect(links).toHaveLength(3);
+      // Each link is a third of the track inside the kit's 3px padding ((264 − 6) / 3 = 86), and its target is 44 tall.
+      for (const l of links) {
+        expect(l.width).toBeGreaterThanOrEqual(86);
+        expect(l.hits).toBe(true);
+      }
+      if (vp.width === 1440) {
+        // With the pane put away, they centre on the whole width.
+        await page.getByRole("button", { name: "Hide panel" }).click();
+        await expect.poll(async () => Math.round((await shortcutBoxes(page)).box.centre)).toBe(720);
+      }
+    });
+  }
+});
+
 for (const theme of ["light", "dark"] as const) {
   test.describe(`the reason, shown (${theme})`, () => {
     test.use({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
@@ -108,6 +148,22 @@ for (const theme of ["light", "dark"] as const) {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the reason above the dimmed shortcuts is wider than them and stays inside the screen's margins", async ({ page }) => {
+    await open(page);
+    await jump(page, { center: OAKLAND, zoom: 12 });
+    await expect(link(page, "Area")).toHaveAttribute("aria-disabled", "true");
+    await link(page, "Area").focus();
+    await expect.poll(() => shown(page)).toBe(true);
+    const box = (await hint(page).boundingBox())!, nav = (await page.getByRole("navigation", { name: "Map views" }).boundingBox())!;
+    expect(box.width).toBeGreaterThan(nav.width);
+    expect(box.x).toBeGreaterThanOrEqual(12);
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - 12);
+    expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
+    // Centred on the shortcuts, on one line.
+    expect(Math.abs(box.x + box.width / 2 - (nav.x + nav.width / 2))).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThan(40);
+  });
 
   test("the Bay opens turned 30°, and the first paint's stations sit where the map draws them", async ({ page }) => {
     await open(page);

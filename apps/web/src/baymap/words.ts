@@ -54,12 +54,14 @@ export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): strin
  * How the pane names one of a system's trains, in its card, its glance and its live region. Ferries are plural and run
  * boats; every other system is one name with trains ("BART train", "its train").
  */
-const VEHICLE: Partial<Record<SystemId, { title: string; a: string; this: string; off: string }>> = {
-  ferry: { title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." },
+type VehicleWords = { name: string; title: string; a: string; this: string; off: string };
+const VEHICLE: Partial<Record<SystemId, VehicleWords>> = {
+  ferry: { name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", off: "Ferries are off, so the boat is no longer followed." },
 };
-export function vehicleWords(system: SystemId): { title: string; a: string; this: string; off: string } {
+/** `name` heads a card's title ("BART · …", "Ferry · …"); `title` is the card's title with nothing else known. */
+export function vehicleWords(system: SystemId): VehicleWords {
   const name = SYSTEM_NAME[system];
-  return VEHICLE[system] ?? { title: `${name} train`, a: `a ${name} train`, this: "this train", off: `${name} is off, so its train is no longer followed.` };
+  return VEHICLE[system] ?? { name, title: `${name} train`, a: `a ${name} train`, this: "this train", off: `${name} is off, so its train is no longer followed.` };
 }
 
 /** The system a pick's id names: a Caltrain number, or "<system>:<id>" for a known system; null otherwise. */
@@ -104,31 +106,53 @@ export function systemNote(s: NetworkSystemStatus, replay = false): string {
   return [count(s.system, s.vehicles), from, s.stale ? "not current" : ""].filter(Boolean).join(" · ");
 }
 
-/** "reported 40 seconds ago" | "estimated from BART’s stop times" | "estimated from 511’s stop times" | "from the timetable" */
+/** "reported 40 seconds ago" | "estimated from BART’s stop times, 20 seconds ago" | "from the timetable" */
 export function howKnownNet(v: NetworkVehicle, feed: string, now: number): string {
+  const age = ageWords(v.asOf, now);
   let said: string;
   if (v.source === "timetable") said = "from the timetable";
-  else if (v.source === "estimated") said = `estimated from ${feedOwner(feed)} stop times`;
-  else {
-    const age = ageWords(v.asOf, now);
-    said = age ? `reported ${age}` : `reported by ${feedName(feed)}`;
-  }
+  else if (v.source === "estimated") said = `estimated from ${feedOwner(feed)} stop times${age ? `, ${age}` : ""}`;
+  else said = age ? `reported ${age}` : `reported by ${feedName(feed)}`;
   return v.provenance === "illustrative" ? `${said}, replayed (illustrative)` : said;
 }
 
-const clock = (iso: string): string | null => {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) : null;
+/** "18:02": 24-hour, Pacific, as the kit's TimeDisplay takes it. */
+export const HHMM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Another system's train in parts, for its picked card, its glance and (#205) its hover card. */
+export type OtherTrainParts = {
+  /** "BART · Green line to Daly City"; "BART train" (a ferry: "Ferry") when the view gives neither line nor destination. */
+  title: string;
+  /** "between Union City and South Hayward", "at Oakland"; null when the view doesn't say. */
+  where: string | null;
+  /** "estimated from BART’s stop times, 20 seconds ago" (howKnownNet). */
+  how: string;
+  /** Its next stop and the time it is due there ("18:41"): about, unless the place is the timetable's. */
+  next: { station: string; at: string | null; estimate: boolean } | null;
 };
 
-/** One line for another system's picked train: "BART to Antioch · next stop Millbrae, expected 6:41 PM · estimated from BART’s stop times". What the feed doesn't give is left out. */
-export function otherTrainSaid(v: NetworkVehicle, stationName: (id: string) => string | undefined, feed: string, now: number): string {
-  const what = v.destination ? `${SYSTEM_NAME[v.system]} to ${v.destination}` : SYSTEM_NAME[v.system];
-  const standing = v.standing ? stationName(v.standing) : undefined;
-  const nextName = v.next ? stationName(v.next.station) : undefined;
-  const at = v.next ? clock(v.next.at) : null;
-  // The time is 511's or BART's prediction, or the timetable's for a train placed from it: say which.
-  const when = at ? `, ${v.source === "timetable" ? "scheduled" : "expected"} ${at}` : "";
-  const where = standing ? `at ${standing}` : nextName ? `next stop ${nextName}${when}` : "";
-  return [what, where, howKnownNet(v, feed, now)].filter(Boolean).join(" · ");
+/**
+ * Every word from the network view's vehicle and the network file's names; what they don't give is left out. A line
+ * is said by its name in the network file; BART names its lines by colour alone, so the canvas says "Green line".
+ */
+export function otherTrainParts(
+  v: NetworkVehicle,
+  stationName: (id: string) => string | undefined,
+  lineOf: ((id: string) => { name: string } | undefined) | undefined,
+  feed: string,
+  now: number,
+): OtherTrainParts {
+  const words = vehicleWords(v.system);
+  const line = lineOf?.(v.line)?.name;
+  const to = v.destination ? ` to ${v.destination}` : "";
+  const title = line ? `${words.name} · ${line}${v.system === "bart" ? " line" : ""}${to}` : to ? `${words.name}${to}` : words.title;
+  const [at, prev, next] = [v.standing, v.prev?.station, v.next?.station].map((id) => (id ? stationName(id) : undefined));
+  const where = at ? `at ${at}` : prev && next ? `between ${prev} and ${next}` : null;
+  const due = v.next ? Date.parse(v.next.at) : NaN;
+  return {
+    title,
+    where,
+    how: howKnownNet(v, feed, now),
+    next: next ? { station: next, at: Number.isFinite(due) ? HHMM.format(due) : null, estimate: v.source !== "timetable" } : null,
+  };
 }

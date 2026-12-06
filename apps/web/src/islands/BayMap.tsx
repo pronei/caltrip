@@ -181,6 +181,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [reduced, setReduced] = useState(false);
   const [network, setNetwork] = useState<PageNetwork | null>(null);
   const stationNames = useMemo(() => new Map((network?.stations ?? []).map((st) => [st.id, st.name])), [network]);
+  const lines = useMemo(() => new Map((network?.lines ?? []).map((l) => [l.id, l])), [network]);
 
   // Without the scenario: every system's trains from the live service's network view. A service older than it
   // (`not-found`) gives Caltrain's from the vehicles stream, over the timetable's estimates, as before.
@@ -700,7 +701,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   // While its system is the only one on, the badge's ring is its line's colour, as the map draws the line then (its
   // system's where the agency publishes none). Caltrain's line is ink either way, as its badge is: no ring of it.
   const badgeLine = lastBadge.current && lastBadge.current.system !== "caltrain" && solo(systems) === lastBadge.current.system
-    ? network?.lines.find((l) => l.id === lastBadge.current!.line)
+    ? lines.get(lastBadge.current.line)
     : undefined;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
@@ -731,6 +732,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const age = ageSeconds(shown, liveNow);
   const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
+  const lineOf = (id: string) => lines.get(id);
   const note = SCENARIO
     ? { source: positions.some((v) => v.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
     : undefined;
@@ -757,6 +759,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       stationName={stationName}
       departure={board === null ? undefined : (board.find((d) => d.status !== "departed") ?? null)}
       feedOf={feedOf}
+      lineOf={lineOf}
     />
   );
   const chips = SYSTEMS.map((id) => (
@@ -935,6 +938,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 reduced={reduced}
                 stationName={stationName}
                 feedOf={feedOf}
+                lineOf={lineOf}
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
                 switches={<>
                   <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>
@@ -964,6 +968,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 everySeconds={netView?.everySeconds}
                 reduced={reduced}
                 stationName={stationName}
+                lineOf={lineOf}
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />
             )}

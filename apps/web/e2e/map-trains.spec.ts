@@ -4,6 +4,7 @@
 // network view. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
+import BOARDS from "./fixtures/boards-network.json" with { type: "json" };
 import { EVENING, LIVE, routeLive } from "./live";
 import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
@@ -272,7 +273,7 @@ for (const vp of VIEWPORTS) {
         expect(compared).toBeGreaterThan(50);
       });
 
-      test("tapping another system's train picks it: the address, one line in the sheet, a close button", async ({ page }) => {
+      test("tapping another system's train picks it: the address, its card in the sheet, a close button", async ({ page }) => {
         await open(page, "/map/");
         await marks(page, 50);
         // The whole ring on a phone has no BART or VTA train 30 px clear of the rest: centre, close in, on the one with
@@ -305,7 +306,10 @@ for (const vp of VIEWPORTS) {
         await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(target!.id);
         const card = page.locator('section[aria-label="The train you picked"]');
         await expect(card).toBeVisible();
-        await expect(card.locator("[data-said]")).toHaveCount(1);
+        // Board 31's card: its system and line, where it is, how its place is known with its mark.
+        await expect(card.locator("h3")).toHaveText(/^(BART|VTA light rail) · /);
+        await expect(card.locator("[data-line-swatch]")).toHaveCount(1);
+        await expect(card.locator("[data-state]")).toHaveCount(1);
         await expect(card.locator("a")).toHaveCount(0);
         await expect(card.getByRole("button", { name: "Stop following this train" })).toHaveCount(1);
         // It is its badge, pulsing: the Signal loop, the one thing that loops.
@@ -349,7 +353,7 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator("[data-badge]")).toHaveAttribute("data-still", "");
       expect(await page.locator("[data-badge]").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
       expect(await page.evaluate(() => (window as unknown as W).__caltripMap.queryRenderedFeatures({ layers: ["vehicle-rings"] }).length)).toBe(0);
-      await expect(page.locator('section[aria-label="The train you picked"] h3')).toHaveText(/^Following a BART train$/);
+      await expect(page.locator('section[aria-label="The train you picked"] h3')).toHaveText("Following BART · Yellow line to San Bruno");
     });
 
     test("the Area sheet at Millbrae lists BART's next departures with their source", async ({ page }) => {
@@ -360,6 +364,35 @@ for (const vp of VIEWPORTS) {
       await expect(bart.locator("[data-change-row]").first()).toContainText("Red");
       await expect(bart.locator("[data-change-row]").first()).toContainText(/in \d+ min/);
       await expect(bart.locator("[data-change-source]")).toHaveText(/^Estimated from BART[’']s stop times, (just now|\d+ (second|minute)s? ago)$/);
+    });
+
+    test("at San Jose Diridon a long line name keeps its destination whole, the time and minutes on its first line", async ({ page }) => {
+      test.skip(vp.name !== "desktop", "measured at 1440×900, as board 7");
+      // The canvas's moment and its Diridon connections (fixtures/boards-network.json, illustrative): ACE is named
+      // "Altamont Commuter Express" in the network file, as the live service sends it.
+      await page.clock.install({ time: EVENING });
+      await routeLive(page, { "connections/san-jose-diridon": BOARDS["connections/san-jose-diridon"] });
+      await page.goto("/map/san-jose-diridon/");
+      const ace = page.locator('[data-connecting] .ct-js-only [data-change-system="rail"] [data-change-row]').filter({ hasText: "Altamont Commuter Express" });
+      await expect(ace).toHaveCount(1);
+      const fit = await ace.evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        const to = row.querySelector('[class*="_to_"]')!;
+        const range = document.createRange();
+        range.selectNodeContents(to);
+        const rects = [...range.getClientRects()];
+        const inside = rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5);
+        const time = row.querySelector(":scope > time")!.getBoundingClientRect();
+        const line = row.querySelector('[class*="_line_"]')!.getBoundingClientRect();
+        return { text: to.textContent, inside, clipped: to.scrollWidth > to.clientWidth + 0.5, height: box.height, timeTop: time.top, lineTop: line.top, timeRight: time.right, rowRight: box.right };
+      });
+      expect(fit.text).toBe("to Stockton");
+      expect(fit.inside).toBe(true);
+      expect(fit.clipped).toBe(false);
+      expect(fit.height).toBeGreaterThanOrEqual(40);
+      // The time sits on the line's first line, at the right.
+      expect(Math.abs(fit.timeTop - fit.lineTop)).toBeLessThan(6);
+      expect(fit.rowRight - fit.timeRight).toBeLessThan(80);
     });
 
     test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {

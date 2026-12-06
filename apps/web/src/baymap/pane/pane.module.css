@@ -7,9 +7,9 @@
 .label { margin: 0 0 var(--ct-space-2); color: var(--ct-ink-3); }
 .empty { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .after { margin-top: var(--ct-space-3); }
-.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; }
-/* The kit's mark is drawn on 36×24 with its dot at x 24: at two thirds, its dot sits at the box's right, by the words. */
-.mark svg { flex: none; width: 24px; height: 16px; margin-left: -2px; }
+/* The kit's mark at its own size, as the canvas sets it (pane.css › .mp-mark): its 36×24 drawing centred on an 18×16
+   box, so its dot (x 24 of 36) sits 15px in, by the words, and the row is no taller for it. */
+.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; }
 /* The freshness key reads down, one mark to a line. */
 .key ul { flex-direction: column; flex-wrap: nowrap; }
 
@@ -41,6 +41,10 @@
 .pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
 .tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: var(--sys); color: var(--ct-surface); }
 .pickedTitle { margin: 0; }
+/* Another system's line, in its own colour beside its system's tile; its name is in the title. An ink casing, as Change
+   here's dots have, so a pale line (BART's Yellow) still reads on either ground. */
+.swatch { flex: none; width: 16px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ct-ink); }
+.about { font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .pickedWhere { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; }
 .pickedGone { margin: 0; font-size: 15px; line-height: 21px; }
 .pickedHow { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }

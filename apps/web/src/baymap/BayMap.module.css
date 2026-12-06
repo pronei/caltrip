@@ -221,9 +221,10 @@
 .floating { position: absolute; z-index: 3; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
 /* The ScaleBar loads after hydration, so its own stylesheet arrives after this one; the extra class keeps it floating. */
 .shell .scale { position: absolute; }
-/* Centred between the docks: from the middle of the shell, by half their difference (which only the pane changes). */
+/* The canvas's 264 × 44, three of 88 (SpecPane2's Measurements), on a phone too. Centred between the docks: from the
+   middle of the shell, by half their difference (which only the pane changes). */
 .shortcuts {
-  left: 50%; width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
+  left: 50%; width: min(264px, calc(100% - var(--dock-left) - var(--dock-right)));
   translate: calc((var(--dock-left) - var(--dock-right)) / 2 - 50%) 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
 /* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It
