@@ -33,16 +33,16 @@ describe("trafficNote", () => {
   const file = parseTraffic(good) as TrafficFile;
   const at = Date.parse(good.asOf);
   it("says where it is from and how old", () => {
-    expect(trafficNote({ kind: "on", file }, at + 20_000)).toBe("Traffic from TomTom, just now");
-    expect(trafficNote({ kind: "on", file }, at + 2 * 60_000 + 5_000)).toBe("Traffic from TomTom, 2 min ago");
-    expect(trafficNote({ kind: "on", file }, at + 14 * 60_000)).toBe("Traffic from TomTom, 14 min ago");
+    expect(trafficNote({ kind: "on", file }, at + 20_000)).toBe("From TomTom, just now");
+    expect(trafficNote({ kind: "on", file }, at + 2 * 60_000 + 5_000)).toBe("From TomTom, 2 min ago");
+    expect(trafficNote({ kind: "on", file }, at + 14 * 60_000)).toBe("From TomTom, 14 min ago");
   });
   it("says a replay is illustrative", () => {
     expect(trafficNote({ kind: "on", file: { ...file, source: "replay" } }, at)).toBe("Illustrative traffic, from a recording");
   });
   it("says when it is loading or can't be had", () => {
     expect(trafficNote({ kind: "loading" }, at)).toBe("Loading traffic");
-    expect(trafficNote({ kind: "unavailable" }, at)).toBe("Traffic isn't available right now");
+    expect(trafficNote({ kind: "unavailable" }, at)).toBe("Not available right now");
     expect(trafficNote({ kind: "off" }, at)).toBe("");
   });
 });

@@ -5,19 +5,19 @@
 // Everything here renders on the server too: the lists and links are the map without script, and the trains list is
 // how a keyboard or screen reader picks a train.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { MarkKey, Provenance, SystemRow, TrainMark, type MarkKeyItem } from "@caltrip/ui";
+import type { SystemId } from "@caltrip/data/network";
+import { MarkKey, Provenance, TrainMark, type MarkKeyItem } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
 import type { MapStation, MapVehicle } from "../map/model";
 import { positionsNote, type PositionSource } from "../lib/positions";
-import type { BayMode } from "./modes";
+import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable } from "./sheets";
 import type { SystemsOn } from "./systems";
-import { NO_LIVE_DATA, systemNote as liveNote } from "./words";
 import { BAY_TITLE } from "./pane/Glance";
+import { OnTheMap } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
 import { TrainsNow } from "./pane/TrainsNow";
@@ -38,19 +38,6 @@ export function bayHeader(clock: number | null) {
   };
 }
 
-/** What a row says about a system's trains: the network view's row when there is one; Caltrain's from its list otherwise. */
-function systemNote(id: SystemId, empty: boolean, caltrain: { count: number; note: string; fromTimetable?: number }, status?: NetworkSystemStatus, replay?: boolean): string {
-  if (empty) return "Not in this week's data";
-  if (status && id === "caltrain") {
-    // The list and the map also keep the trains only the timetable places: count them, and say so.
-    const fromTimetable = caltrain.fromTimetable ?? 0;
-    const placed = caltrain.count - fromTimetable;
-    if (placed > 0) return [liveNote({ ...status, vehicles: caltrain.count }, replay), fromTimetable ? `${fromTimetable} from the timetable` : ""].filter(Boolean).join(" · ");
-  } else if (status) return liveNote(status, replay);
-  if (id === "caltrain") return `${caltrain.count} ${caltrain.count === 1 ? "train" : "trains"} · ${caltrain.note}`;
-  return NO_LIVE_DATA;
-}
-
 /** The one key, about freshness, for every system: the halo is a report's age, in time. */
 const FRESHNESS: MarkKeyItem[] = [
   { mark: <TrainMark state="reported" />, label: "Just reported", detail: "in the last 90 seconds" },
@@ -65,7 +52,8 @@ export type BaySheetProps = {
   systems: SystemsOn;
   onSystem(id: SystemId, on: boolean): void;
   empty: SystemId[];
-  soloLines?: { name: string; color: string }[];
+  /** Every system's lines by name and colour, for its key. */
+  lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
   trains: MapVehicle[];
   picked: Picked;
   onPick(id: string | null): void;
@@ -83,7 +71,7 @@ export type BaySheetProps = {
   everySeconds?: number;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
-  /** The traffic switch (M6), under the systems. */
+  /** The traffic switch (M6), under Roads. */
   traffic?: ReactNode;
 };
 
@@ -100,28 +88,19 @@ export function BaySheet(p: BaySheetProps) {
         {p.systems.caltrain ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
         <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
       </section>
-      {/* Switches need script; without it the preview shows the systems that are on at first. */}
-      <section className={cx(pane.sec, "ct-js-only")} aria-labelledby="bay-systems">
-        <h3 id="bay-systems" className={cx(pane.label, "ct-text-label")}>On the map</h3>
-        <div className={s.systems}>
-          {SYSTEMS.map((id) => {
-            const empty = p.empty.includes(id);
-            return (
-              <SystemRow
-                key={id}
-                system={id}
-                name={SYSTEM_NAME[id]}
-                on={p.systems[id] && !empty}
-                onChange={(on) => p.onSystem(id, on)}
-                note={systemNote(id, empty, { count: p.trains.length, note: shortNote(note), fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length }, p.status ? (row(id) ?? { system: id, feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 }) : undefined, p.source === "replay")}
-                disabled={empty}
-                lines={p.soloLines && p.systems[id] ? p.soloLines : undefined}
-              />
-            );
-          })}
-        </div>
-        {p.traffic}
-      </section>
+      <OnTheMap
+        systems={p.systems}
+        onSystem={p.onSystem}
+        empty={p.empty}
+        status={p.status}
+        replay={p.source === "replay"}
+        lines={p.lines}
+        interchanges={p.interchanges}
+        stations={p.stations}
+        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note) }}
+        traffic={p.traffic}
+        headingId={SYSTEMS_HEADING.bay}
+      />
       <Stations stations={p.stations} interchanges={p.interchanges} />
     </>
   );

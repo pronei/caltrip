@@ -18,6 +18,9 @@ export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: t
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; area?: AreaMode; station?: StationMode };
 
+/** The id of each pane's heading over its system switches: the phone's Systems button moves focus there. */
+export const SYSTEMS_HEADING = { bay: "bay-systems", area: "area-systems" } as const;
+
 type Loaders = { [K in keyof Modes]-?: () => Promise<NonNullable<Modes[K]>> };
 
 /** Each mode from its own dynamic import: its own chunk, named after its module. Read at call time, so tests can spy. */

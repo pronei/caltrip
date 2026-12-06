@@ -14,7 +14,7 @@ import { minutesUntil } from "../map/timetable";
 import { shortcutPath } from "./camera";
 import { ConnectionsLive, NO_LIVE_TIMES } from "./ConnectionsLive";
 import { connectsTo } from "./labels";
-import type { AreaMode } from "./modes";
+import { SYSTEMS_HEADING, type AreaMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable } from "./sheets";
 import { PickedCard, type NextStop } from "./pane/Picked";
@@ -60,7 +60,7 @@ export type AreaSheetProps = {
   /** The connecting systems' next departures (ConnectionsLive). */
   live?: ReactNode;
   next?: NextStop | null;
-  /** The system switches, so they can be reached while snapped (on a phone they are also over the map). */
+  /** The system switches, so they can be reached while snapped. */
   switches?: ReactNode;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
@@ -168,8 +168,8 @@ export function AreaSheet(p: AreaSheetProps) {
         )}
       </section>
       {p.switches ? (
-        <section className={cx(s.section, s.areaSwitches)} aria-labelledby="area-systems">
-          <h3 id="area-systems" className={cx(s.sectionTitle, "ct-text-label")}>Systems on the map</h3>
+        <section className={s.section} aria-labelledby={SYSTEMS_HEADING.area}>
+          <h3 id={SYSTEMS_HEADING.area} className={cx(s.sectionTitle, "ct-text-label")} tabIndex={-1}>Systems on the map</h3>
           {p.switches}
         </section>
       ) : null}

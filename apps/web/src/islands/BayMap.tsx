@@ -10,7 +10,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -19,11 +19,11 @@ import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
-import { loadModes, type Modes } from "../baymap/modes";
+import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
 import { nextStopOf } from "../baymap/pane/Picked";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, load, save, solo, type SystemsOn } from "../baymap/systems";
+import { defaults, load, save, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { trainSaid } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
@@ -58,7 +58,7 @@ export type BayMapProps = {
   extents: Extents;
   /** Systems with no lines in this week's data. */
   empty: SystemId[];
-  /** Each system's lines by name and colour, for the key while it is the only system on. */
+  /** Each system's lines by name and colour, for its key. */
   systemLines: Partial<Record<SystemId, { name: string; color: string }[]>>;
   first: MapFirstPaint;
   notices: Record<string, string[]>;
@@ -426,6 +426,24 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (c && v) c.go(bayFraming(p.extents, next, v));
   }, [measure, p.extents]);
 
+  /**
+   * The Systems button: the sheet to half, its system switches' heading at the top of the sheet's list, and focus
+   * there. Focus moves before the sheet's height does, so the sheet's own rule (focus below the fold at half opens it
+   * fully) never takes the heading for something below the fold.
+   */
+  const toSystems = useCallback(() => {
+    const h = document.getElementById(snappedRef.current ? SYSTEMS_HEADING.area : SYSTEMS_HEADING.bay);
+    if (h) {
+      for (let el = h.parentElement; el && el !== shellEl.current; el = el.parentElement) {
+        if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) continue;
+        el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+        break;
+      }
+      h.focus({ preventScroll: true });
+    }
+    setSheet("half");
+  }, []);
+
   const onPick = useCallback((id: string | null) => {
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
@@ -495,8 +513,6 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const pickedTrain = picked.kind === "train" ? picked.train.train : null;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
-  const soloId = solo(systems);
-  const soloLines = soloId && soloId !== "caltrain" ? p.systemLines[soloId] : undefined;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
   // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
   const selected: Shortcut | null = mode === "station" ? "station"
@@ -613,11 +629,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
             ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
             : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={shown!.stale} /> : null}
         </div>
+        {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
+        {mode === "map" ? (
+          <button type="button" className={cx(s.systemsButton, "ct-js-only")} data-systems-button="" onClick={toSystems}>
+            <Icon name="layers" size={20} />Systems
+          </button>
+        ) : null}
       </header>
       {mapFailed && mode === "map" ? <p className={cx(s.failNote, "ct-text-small")} role="status">{MAP_FAILED}</p> : null}
-
-      {/* On a phone, the systems as chips over the map, so one can be switched without opening the sheet. */}
-      {mode === "map" && !mapFailed ? <div className={cx(s.chipRow, "ct-js-only")} role="group" aria-label="Systems on the map">{chips}</div> : null}
 
       {/* The controls column: what gestures do, as buttons. */}
       {mapReady && mode === "map" ? (
@@ -699,7 +718,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 systems={systems}
                 onSystem={onSystem}
                 empty={p.empty}
-                soloLines={soloLines}
+                lines={p.systemLines}
                 trains={positions}
                 picked={picked}
                 onPick={onPick}

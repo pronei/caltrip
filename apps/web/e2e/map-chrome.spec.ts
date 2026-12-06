@@ -30,14 +30,14 @@ const CONTROLS: Record<string, string> = {
   note: '[class*="_note_"]',
   failNote: '[class*="_failNote_"]',
   shortcuts: 'nav[aria-label="Map views"]',
-  chips: '[role="group"][aria-label="Systems on the map"]',
+  systems: "button[data-systems-button]",
   sheet: 'section[class*="_sheet_"]',
 };
 /** What a rider clicks: every one must receive the click itself. */
 const CLICKABLE = [
   'a[aria-label="Caltrip home"]', 'button[aria-label^="North,"]', 'button[aria-label="Show where I am"]', 'button[aria-label="Zoom in"]',
   'button[aria-label="Zoom out"]', 'nav[aria-label="Map views"] a', '[class*="_attribution_"] a', 'section[class*="_sheet_"] > button',
-  '[aria-label="Systems on the map"] button',
+  "button[data-systems-button]",
 ];
 
 async function open(page: Page, path: string, kind: string) {
@@ -124,7 +124,7 @@ for (const vp of VIEWPORTS) {
           });
           expect(strays, "page parts over the map").toEqual([]);
           const base = ["back", "shortcuts", "sheet"];
-          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["chips"] : [])];
+          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["systems"] : [])];
           await clear(page, "on arrival", mapped);
           if (kind === "station") return;
 
@@ -141,9 +141,13 @@ for (const vp of VIEWPORTS) {
           }
           await clear(page, "after the snap", mapped);
 
-          // BART switched off: on a phone its chip, on a wide screen its switch.
-          if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "BART" }).click();
-          else await page.locator('[role="group"][aria-label="Systems"] button', { hasText: "BART" }).or(page.getByRole("switch", { name: /^BART/ })).first().click();
+          // BART switched off: on a phone the Systems button opens the sheet to the switches first.
+          if (vp.name === "phone") {
+            await page.locator(CONTROLS.systems).click();
+            // The sheet rises in real time while the page's clock is held: let it land before aiming at a switch.
+            await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+          }
+          await page.locator('[role="group"][aria-label="Systems"] button', { hasText: "BART" }).or(page.getByRole("switch", { name: /^BART/ })).first().click();
           await clear(page, "after switching BART off", mapped);
 
           // The first train picked (its mark on the map; the Area's list may have no train nearby).

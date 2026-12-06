@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
-import { cardNote, howKnownNet, otherTrainSaid, systemHow, systemNote } from "./words";
+import { cardNote, systemHow } from "./cardWords";
+import { howKnownNet, otherTrainSaid, systemNote } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();

@@ -42,7 +42,7 @@ async function open(page: Page, answer: Answer = ok) {
   return { asked, everything };
 }
 
-const toggle = (page: Page) => page.getByRole("switch", { name: /^Traffic/ });
+const toggle = (page: Page) => page.getByRole("switch", { name: /^Slow roads, cars only/ });
 
 async function switchOn(page: Page, phone: boolean) {
   // The phone's sheet peeks: the switch is below the systems, so the sheet comes up first.
@@ -105,7 +105,7 @@ for (const vp of VIEWPORTS) {
     test("the note says where it is from and how old; TomTom is credited", async ({ page }) => {
       await open(page);
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic from TomTom, 2 min ago")).toBeVisible();
+      await expect(page.getByText("From TomTom, 2 min ago")).toBeVisible();
       for (const w of ["Slower than usual", "Much slower", "Crawling", "Closed"]) await expect(page.getByText(w, { exact: true })).toBeVisible();
       await expect(page.locator('[class*="_attribution_"]')).toContainText("© OpenStreetMap contributors");
       await expect(page.locator('[class*="_attribution_"]')).toContainText("© TomTom");
@@ -127,7 +127,7 @@ for (const vp of VIEWPORTS) {
       const { asked } = await open(page, { status: 503, body: '{"error":"traffic unavailable"}' });
       const before = await layerIds(page);
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic isn't available right now")).toBeVisible();
+      await expect(page.getByText("Not available right now")).toBeVisible();
       await expect(toggle(page)).toBeEnabled();
       await expect(page.locator('[class*="_attribution_"]')).not.toContainText("TomTom");
       expect((await layerIds(page)).filter((id) => !TRAFFIC.includes(id))).toEqual(before);
@@ -139,25 +139,25 @@ for (const vp of VIEWPORTS) {
       // And it can be switched off again.
       await toggle(page).click();
       await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
-      await expect(page.getByText("Traffic isn't available right now")).toHaveCount(0);
+      await expect(page.getByText("Not available right now")).toHaveCount(0);
     });
 
     test("a 404 (the service before it has the route) says the same", async ({ page }) => {
       await open(page, { status: 404, body: "404 page not found" });
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic isn't available right now")).toBeVisible();
+      await expect(page.getByText("Not available right now")).toBeVisible();
     });
 
     test("a built site treats a replayed file as unavailable", async ({ page }) => {
       await open(page, { status: 200, body: JSON.stringify({ ...JSON.parse(FIXTURE), source: "replay", attribution: "Illustrative" }) });
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic isn't available right now")).toBeVisible();
+      await expect(page.getByText("Not available right now")).toBeVisible();
     });
 
     test("the page never talks to TomTom", async ({ page }) => {
       const { everything } = await open(page);
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic from TomTom, 2 min ago")).toBeVisible();
+      await expect(page.getByText("From TomTom, 2 min ago")).toBeVisible();
       await linesDrawn(page, [-122.2, 37.75], 12);
       expect(everything.map((r) => new URL(r.url()).hostname).filter((h) => h === "tomtom.com" || h.endsWith(".tomtom.com"))).toEqual([]);
     });
@@ -179,7 +179,7 @@ for (const vp of VIEWPORTS) {
         await page.emulateMedia({ colorScheme: theme });
         await open(page);
         await switchOn(page, phone);
-        await expect(page.getByText("Traffic from TomTom, 2 min ago")).toBeVisible();
+        await expect(page.getByText("From TomTom, 2 min ago")).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded")), "Archivo loaded").toBe(true);
         const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
@@ -198,7 +198,7 @@ for (const vp of VIEWPORTS) {
     test("no control is covered with the layer on", async ({ page }) => {
       await open(page);
       await switchOn(page, phone);
-      await expect(page.getByText("Traffic from TomTom, 2 min ago")).toBeVisible();
+      await expect(page.getByText("From TomTom, 2 min ago")).toBeVisible();
       const CONTROLS: Record<string, string> = {
         back: 'a[aria-label="Caltrip home"]', compass: 'button[aria-label^="North,"]', locate: 'button[aria-label="Show where I am"]',
         zoom: 'nav[aria-label="Map zoom"]', scale: '[class*="_scale_"]', attribution: '[class*="_attribution_"]',

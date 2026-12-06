@@ -59,13 +59,18 @@ async function marks(page: Page, n = 1) {
 /** The page's clock, which follows the fake one: moved on by `ms`, every timer and frame on the way run. */
 const run = (page: Page, ms: number) => page.clock.runFor(ms);
 
-/** Switches systems off: the chips over the map on a phone, the switches in the sheet on a wide screen. */
+/** Switches systems on or off by their switches in the pane; on a phone, the Systems button opens the sheet to them first. */
 async function switchOff(page: Page, phone: boolean, names: string[]) {
-  for (const name of names) {
-    if (phone) await page.locator('[aria-label="Systems on the map"] button', { hasText: name }).click();
-    else await page.getByRole("switch", { name: new RegExp(`^${name}`) }).click();
+  if (phone && !(await page.locator("[data-sheet='half']").count())) {
+    await page.locator("button[data-systems-button]").click();
+    await expect(page.locator("[data-sheet='half']")).toHaveCount(1);
+    // The sheet rises in real time (CSS) while the page's clock is held: let it land before aiming at a switch.
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
   }
+  for (const name of names) await page.getByRole("switch", { name: new RegExp(`^${name}`) }).click();
 }
+/** A system's card under On the map: its head says its trains and where their places come from. */
+const card = (page: Page, id: string) => page.locator(`[data-system-card="${id}"]`);
 
 /**
  * Each mark of `system` on screen against its line as that system alone draws it (offset × 5 px to the right of the
@@ -123,8 +128,7 @@ for (const vp of VIEWPORTS) {
       // No DOM node per other system's train: only Caltrain's chips are elements.
       expect(await page.locator("button[data-train]").count()).toBe(by("caltrain"));
       expect(await page.locator("[data-vehicle]").count()).toBe(0);
-      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "BART" }).click();
-      else await page.getByRole("switch", { name: /^BART/ }).click();
+      await switchOff(page, vp.name === "phone", ["BART"]);
       await run(page, 300);
       expect((await drawn(page)).filter((d) => d.system === "bart")).toHaveLength(0);
       expect((await drawn(page)).filter((d) => d.system === "muni").length).toBeGreaterThan(0);
@@ -135,21 +139,20 @@ for (const vp of VIEWPORTS) {
       await marks(page, 50);
       expect((await drawn(page)).filter((d) => d.system === "ferry")).toHaveLength(0);
       await expect(page.getByRole("switch", { name: /^Ferries/ })).toHaveAttribute("aria-checked", "false");
-      if (vp.name === "phone") await page.locator('[aria-label="Systems on the map"] button', { hasText: "Ferries" }).click();
-      else await page.getByRole("switch", { name: /^Ferries/ }).click();
+      await switchOff(page, vp.name === "phone", ["Ferries"]);
       await run(page, 300);
       const boats = (await drawn(page)).filter((d) => d.system === "ferry");
       expect(boats.length).toBeGreaterThan(0);
       for (const b of boats) expect(b.line, b.id).toMatch(/^ferry:/);
-      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("positions from 511");
+      await expect(card(page, "ferry")).toContainText("positions from 511");
     });
 
-    test("each system's row says where its places come from", async ({ page }) => {
+    test("each system's card says where its places come from", async ({ page }) => {
       await open(page, "/map/");
       await marks(page);
-      await expect(page.getByRole("switch", { name: /^BART/ })).toContainText("42 trains · estimated from BART's stop times");
-      await expect(page.getByRole("switch", { name: /^Muni Metro/ })).toContainText("positions from 511");
-      await expect(page.getByRole("switch", { name: /^Ferries/ })).toContainText("No live data right now");
+      await expect(card(page, "bart")).toContainText("42 trains · estimated from BART's stop times");
+      await expect(card(page, "muni")).toContainText("positions from 511");
+      await expect(card(page, "ferry")).toContainText("Off · San Francisco Bay Ferry, Golden Gate Ferry");
     });
 
     test("with only BART on, every dot lies on its own line, in its line's colour", async ({ page }) => {
@@ -174,7 +177,7 @@ for (const vp of VIEWPORTS) {
       // its shape runs the other way round from ACE's where they share track (so its place is on the other hand).
       await open(page, "/map/");
       await marks(page, 50);
-      await switchOff(page, vp.name === "phone", ["Caltrain", "BART", "VTA", "Muni", vp.name === "phone" ? "Rail" : "Regional rail"]);
+      await switchOff(page, vp.name === "phone", ["Caltrain", "BART", "VTA", "Muni", "Regional rail"]);
       await run(page, 1500);
       const offs = await soloOffsets(page, "rail");
       expect(offs.map((o) => [o.id, o.lineColor])).toEqual([["rail:AM:545", ""]]);
@@ -371,7 +374,7 @@ for (const vp of VIEWPORTS) {
       for (const v of caltrain) await expect(page.locator(`button[data-train="${v.id}"]`)).toBeAttached();
       await expect.poll(() => page.locator("button[data-train]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== "hidden").length)).toBeGreaterThan(0);
       expect((await drawn(page)).length).toBe(0);
-      await expect(page.getByRole("switch", { name: /^BART/ })).toContainText("No live data right now");
+      await expect(card(page, "bart")).toContainText("No live data right now");
     });
 
     test("200 marks on the map: no control covered, and the map stays quick", async ({ page }) => {

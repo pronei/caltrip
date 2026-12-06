@@ -10,11 +10,20 @@
 .sheetFoot p { margin: 0; }
 .sheetFoot p + p { margin-top: var(--ct-space-1); }
 
-.systems { display: flex; flex-direction: column; gap: 2px; }
-/* Traffic (M6): its switch under the systems, the note under it, its key while drawn. */
-.traffic { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
-.trafficNote { margin: 0; color: var(--ct-ink-2); }
-.trafficMark { display: block; }
+/* Roads (M6), as the canvas draws it (Layers): the four steps' swatch beside the kit's Toggle, and the key under the
+   switch while traffic is drawn, two to a row, each step's stroke as the map draws it (2, 3, 5, 5 dashed). */
+.roads { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: center; }
+.heat { width: 20px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ct-traffic-1) 0 25%, var(--ct-traffic-2) 25% 50%, var(--ct-traffic-3) 50% 75%, var(--ct-traffic-4) 75%); }
+.trafficKey {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ct-space-2) var(--ct-space-4); margin: var(--ct-space-2) 0 0 calc(20px + var(--ct-space-3));
+  padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--ct-ink-2);
+}
+.trafficKey li { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 20px; }
+.trafficLine { flex: none; width: 24px; border-radius: 3px; }
+.trafficLine[data-traffic-step="1"] { height: 2px; background: var(--ct-traffic-1); }
+.trafficLine[data-traffic-step="2"] { height: 3px; background: var(--ct-traffic-2); }
+.trafficLine[data-traffic-step="3"] { height: 5px; background: var(--ct-traffic-3); }
+.trafficLine[data-traffic-step="4"] { height: 5px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-traffic-4) 0 5px, transparent 5px 8px); }
 
 /* The Area: what a rider can change to here. */
 .connecting { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
@@ -54,12 +63,12 @@
 .rowState { margin: -6px 0 var(--ct-space-2); padding-left: calc(var(--ct-space-3) * 2 + 58px); color: var(--ct-ink); font-weight: 700; }
 
 /* ── The shell: the map fills the screen; the frame's insets are the camera's padding ──────────────────────────────
-   Phone: the header (12 + 44), the system chips (8 + 44), and on the right the control column. The map fits the
-   framing inside the frame; JS reads the frame's box rather than repeating these numbers. */
+   Phone: the header (12 + 44, and 16 clear of it), and on the right the control column. The map fits the framing
+   inside the frame; JS reads the frame's box rather than repeating these numbers. */
 .shell {
   --ct-sheet-peek: 92px;
   --sheet-h: var(--ct-sheet-peek);
-  --pad-top: 124px;
+  --pad-top: 72px;
   --pad-right: 68px;
   --pad-bottom: calc(var(--sheet-h) + 96px);
   --pad-left: 16px;
@@ -67,7 +76,7 @@
   --dock-bottom: calc(var(--sheet-h) + 8px);
   --row-bottom: calc(var(--dock-bottom) + 52px);
   --note-bottom: calc(var(--row-bottom) + 30px);
-  --column-top: 116px;
+  --column-top: 68px;
   --dock-left: 12px;
   --dock-right: 12px;
   /* Above anything positioned later in the page, which would otherwise paint over the map and take its clicks (#83). */
@@ -143,7 +152,7 @@
 .train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: var(--ct-radius-pill); }
 
 /* ── Chrome over the map ─────────────────────────────────────────────────────────────────────────────────────────── */
-.topbar { position: absolute; top: 12px; left: 12px; right: calc(12px + var(--ct-target) + 8px); z-index: 3; display: flex; align-items: center; gap: var(--ct-space-2); }
+.topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; display: flex; align-items: center; gap: var(--ct-space-2); }
 .back {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
   border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
@@ -160,12 +169,15 @@
   border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
 }
 
-/* The phone's systems over the map: chips in a row that scrolls sideways. */
-.chipRow { position: absolute; z-index: 3; top: 64px; left: 0; right: 0; display: flex; gap: var(--ct-space-2); padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
-.chipRow::-webkit-scrollbar { display: none; }
-.chipRow > * { flex: none; }
-/* The same chips in the Area sheet, for wide screens, where there is no row over the map. */
-.areaSwitches { display: none; }
+/* The phone's Systems button, at the end of the header row (top 14, right 12): it opens the sheet to On the map. */
+.systemsButton {
+  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: var(--ct-target); margin: 2px 0 0 auto; padding: 0 16px 0 12px;
+  border: 0; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+  font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700; cursor: pointer;
+}
+.systemsButton:hover { background: var(--ct-surface-2); }
+.systemsButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+/* The Area's switches, as chips at the end of its pane. */
 .chipWrap { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
 
 /* The control column: compass, locate, zoom in and out. */
@@ -209,8 +221,7 @@
   .shell:not([data-sheet="peek"]) .frame { bottom: var(--pad-bottom); }
   /* The side pane has no handle above its title. */
   .shell .sheet > header { padding-top: var(--ct-space-3); }
-  .chipRow { display: none; }
-  .areaSwitches { display: flex; }
+  .systemsButton { display: none; }
   /* The header pill: back and the page's name in one floating surface. */
   .topbar {
     right: auto; left: 24px; top: 16px; max-width: calc(100vw - 400px - 120px); padding: 6px;
@@ -235,13 +246,13 @@
    and shortcuts stay where half put them, at the sheet's top, and once the sheet has risen over them (Doors) they are
    hidden, out of the tab order too. The Station view's plan stays at half's size behind it. */
 @media (max-width: 899.98px) {
-  .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column, .shell[data-sheet="full"] .chipRow {
+  .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column {
     visibility: hidden; transition: bottom var(--ct-dur-doors) var(--ct-ease-doors), visibility 0s linear var(--ct-dur-doors);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column, .shell[data-sheet="full"] .chipRow { transition: none; }
+  .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column { transition: none; }
 }
 
 /* The Area's connecting departures (ConnectionsLive): per system a heading, rows, one source line. */

@@ -1,0 +1,117 @@
+// On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (point at a head
+// to peek its key, click to pin it, the switch beside it to show or hide the system), then Roads, the traffic switch.
+// The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
+// from the same data. Bay-mode code: only ../bay.tsx imports it.
+import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
+import type { ReactNode } from "react";
+import { cx } from "../../map/format";
+import type { MapStation } from "../../map/model";
+import type { SystemsOn } from "../systems";
+import { cardNote } from "../cardWords";
+import { systemNote } from "../words";
+import { legendFor } from "./systemKeys";
+import p from "./OnTheMap.module.css";
+import pane from "./pane.module.css";
+
+export type OnTheMapProps = {
+  systems: SystemsOn;
+  onSystem(id: SystemId, on: boolean): void;
+  empty: SystemId[];
+  status?: NetworkSystemStatus[];
+  replay?: boolean;
+  /** Every system's lines by name and colour, in key order. */
+  lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  interchanges: Record<string, SystemId[]>;
+  stations: MapStation[];
+  /** Caltrain's trains as the list has them (the timetable's included), and where their places come from in words ("positions from 511"), for when the service sends no row. */
+  caltrain: { count: number; fromTimetable: number; note: string };
+  traffic?: ReactNode;
+  /** The heading's id, so the Systems button can move focus to it. */
+  headingId: string;
+};
+
+const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
+
+/** Caltrain's card counts the list's trains, the ones only the timetable places too, and says how many those are. */
+function caltrainNote(c: OnTheMapProps["caltrain"], o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean }): string {
+  if (o.missing || !o.on) return cardNote("caltrain", o);
+  if (o.status && c.count - c.fromTimetable > 0) {
+    return [systemNote({ ...o.status, vehicles: c.count }, o.replay), c.fromTimetable ? `${c.fromTimetable} from the timetable` : ""].filter(Boolean).join(" · ");
+  }
+  return `${trains(c.count)} · ${c.note}`;
+}
+
+/** A system's key in plain markup, for readers without script: its name, then each part of its key as a list. */
+function PlainKey({ id, legend }: { id: SystemId; legend: SystemLegend }) {
+  const name = SYSTEM_NAME[id];
+  const list = (head: string, items: { mark: ReactNode; label: string }[]) => (
+    <>
+      <h6 className={cx(p.plainHead, "ct-text-label")}>{head}</h6>
+      <ul className={p.plainList} aria-label={`${name} ${head.toLowerCase()}`}>
+        {items.map((it) => <li key={it.label}><span className={p.plainMark} aria-hidden="true">{it.mark}</span>{it.label}</li>)}
+      </ul>
+    </>
+  );
+  return (
+    <div className={p.plainKey}>
+      <h5 className={p.plainName}>{name}</h5>
+      {legend.services ? <><h6 className={cx(p.plainHead, "ct-text-label")}>Service</h6><p className={p.plainList}>{legend.services}</p></> : null}
+      {legend.lines?.length ? list(legend.linesHead ?? "Lines", legend.lines.map((l) => ({ mark: <span className={p.plainSwatch} style={{ background: l.color }} />, label: l.name }))) : null}
+      {list(legend.marksHead, legend.marks)}
+      {legend.noLive ? <p className={p.plainNote}>{legend.noLive}</p> : null}
+      {legend.stops?.length ? list(legend.stopsHead ?? "Stations", legend.stops) : null}
+      <p className={p.plainNote}>{legend.how}</p>
+    </div>
+  );
+}
+
+export function OnTheMap(props: OnTheMapProps) {
+  const cards = useSystemCards<SystemId>();
+  const row = (id: SystemId) => props.status?.find((x) => x.system === id);
+  // The Caltrain stations each system meets, in line order, San Francisco to Gilroy.
+  const meets = (id: SystemId) => props.stations.filter((st) => props.interchanges[st.id]?.includes(id)).map((st) => st.name);
+  const each = SYSTEMS.map((id) => {
+    const missing = props.empty.includes(id);
+    const on = props.systems[id] && !missing;
+    const status = row(id);
+    const legend = legendFor(id, { lines: props.lines[id], solo: false, status, replay: props.replay, interchangeNames: meets(id), on });
+    const o = { on, missing, status, replay: props.replay };
+    return { id, on, missing, legend, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
+  });
+  return (
+    <section className={pane.sec} aria-labelledby={props.headingId}>
+      <h3 id={props.headingId} className={cx(pane.label, p.target, "ct-text-label")} tabIndex={-1}>On the map</h3>
+      <div className={p.group} role="group" aria-labelledby={`${props.headingId}-rail`}>
+        <h4 id={`${props.headingId}-rail`} className={p.groupH}>Rail and ferries <span className="ct-js-only">· point at one, or open it, for its key</span></h4>
+        {/* The switches need script; without it, each key is listed below instead. */}
+        <div className={cx(p.cards, "ct-js-only")}>
+          {each.map(({ id, on, missing, legend, note }) => (
+            <SystemCard
+              key={id}
+              system={id}
+              name={SYSTEM_NAME[id]}
+              note={note}
+              on={on}
+              missing={missing}
+              onSwitch={(v) => props.onSystem(id, v)}
+              state={cards.stateOf(id)}
+              onHead={(over) => cards.head(id, over)}
+              onToggle={() => cards.toggle(id)}
+              legend={legend}
+            />
+          ))}
+        </div>
+        <div className="ct-nojs-only">
+          {each.map(({ id, legend }) => <PlainKey key={id} id={id} legend={legend} />)}
+        </div>
+      </div>
+      {/* Traffic is a switch too: without script there is nothing to show here. */}
+      <div className={cx(p.group, "ct-js-only")} role="group" aria-labelledby={`${props.headingId}-roads`}>
+        <h4 id={`${props.headingId}-roads`} className={p.groupH}>Roads</h4>
+        {props.traffic}
+      </div>
+    </section>
+  );
+}
