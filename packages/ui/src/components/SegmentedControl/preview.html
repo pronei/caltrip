@@ -1,17 +1,25 @@
-<!-- @dsCard group="Navigation" height=500 -->
+<!-- @dsCard group="Navigation" height=640 -->
 <div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
   const { createElement: h, useState } = window.React;
   const { SegmentedControl } = window.Caltrain;
-  function Demo() {
+  function Demo({ theme }) {
     const [tier, setTier] = useState("bay");
     const shortcuts = [{ label: "Bay", href: "#bay" }, { label: "Area", href: "#area" }, { label: "Station", href: "#station" }];
     return h(React.Fragment, null,
       h(SegmentedControl, { label: "Map tier", items: [{ id: "bay", label: "Bay" }, { id: "area", label: "Area" }, { id: "station", label: "Station" }], value: tier, onChange: setTier }),
       h(SegmentedControl, { label: "Schedule", items: [{ label: "Weekday", href: "#weekday" }, { label: "Weekend", href: "#weekend" }], active: 0 }),
-      h(SegmentedControl, { label: "Map view, moved away from every shortcut", items: shortcuts, active: -1 })
+      h(SegmentedControl, { label: "Map view, moved away from every shortcut", items: shortcuts, active: -1 }),
+      h("div", { style: { display: "grid", gap: "8px" } },
+        h("p", { id: "no-station-" + theme, style: { margin: 0, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } }, "No Caltrain station near the middle of the map"),
+        h(SegmentedControl, { label: "Map views", active: -1, items: [
+          { label: "Bay", href: "#bay" },
+          { label: "Area", href: "#area", disabled: true, describedBy: "no-station-" + theme },
+          { label: "Station", href: "#station", disabled: true, describedBy: "no-station-" + theme }
+        ] })
+      )
     );
   }
-  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
+  for (const [id, theme] of [["root", "light"], ["root-dark", "dark"]]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo, { theme }));
 </script>

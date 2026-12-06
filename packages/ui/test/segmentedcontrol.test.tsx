@@ -46,3 +46,20 @@ describe("SegmentedControl, links", () => {
     expect(c.querySelector("[aria-hidden=true]")).toBeNull();
   });
 });
+
+describe("SegmentedControl, dimmed links", () => {
+  it("a disabled link stays focusable, says it is dimmed, and goes nowhere", () => {
+    const el = render(<SegmentedControl label="Map views" active={0} items={[{ label: "Bay", href: "/map/" }, { label: "Area", href: "/map/x/", disabled: true, describedBy: "why" }]} />);
+    const a = el.querySelectorAll("a")[1];
+    expect(a.getAttribute("aria-disabled")).toBe("true");
+    expect(a.getAttribute("aria-describedby")).toBe("why");
+    expect(a.tabIndex).toBe(0);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+  });
+  it("a disabled link is never the current page", () => {
+    const el = render(<SegmentedControl label="Map views" active={1} items={[{ label: "Bay", href: "/a" }, { label: "Area", href: "/b", disabled: true }]} />);
+    expect(el.querySelectorAll("a")[1].getAttribute("aria-current")).toBeNull();
+  });
+});

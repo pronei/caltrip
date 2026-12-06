@@ -17,5 +17,7 @@
 .item::before { content: ""; position: absolute; inset: -3px 0; }
 .item:hover { color: var(--ct-ink); }
 .item[aria-selected="true"], .item[aria-current="page"] { color: var(--ct-ink); font-weight: 800; }
+/* A dimmed link: ink-3 (over 4.5:1 on the surface-2 track in both themes), and no hover lift; it goes nowhere. */
+.item[aria-disabled="true"], .item[aria-disabled="true"]:hover { color: var(--ct-ink-3); font-weight: 600; cursor: not-allowed; }
 .item:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
