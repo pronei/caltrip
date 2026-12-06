@@ -11,7 +11,7 @@ import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
@@ -216,6 +216,23 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       focusButtonRef.current = false;
       b.focus();
     }
+  }, []);
+  /** Focus to the pane's button: now, or as it mounts. */
+  const toPaneButton = () => {
+    if (paneButton.current) paneButton.current.focus();
+    else focusButtonRef.current = true;
+  };
+  /**
+   * The pane went away under the focus, and the browser dropped it before the island heard. A window widened past
+   * 900px can be restyled (the pane hidden, the focused link blurred to the body) in a task before the frame that
+   * delivers `resize` and the media query's change event, so the layout effect below finds focus already gone. A
+   * focusout to nothing from an element now hidden is that drop.
+   */
+  const onPaneBlur = useCallback((e: FocusEvent<HTMLDivElement>) => {
+    if (e.relatedTarget || getComputedStyle(e.target as Element).visibility !== "hidden") return;
+    toPaneButton();
+    // toPaneButton reads only refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** The rider brought the pane back: closing the pick from it returns focus to the pane's button. */
   const reopenedRef = useRef(false);
@@ -572,13 +589,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   // Away, the pane is inert as well as off screen. Set imperatively: React 18 and 19 treat the `inert` prop
   // differently (the kit's Sheet does the same). Gone with focus inside it (the window widened past 900px while the
   // sheet had focus), focus goes to the pane's button, or to it as it mounts. A layout effect, so focus is read before
-  // the browser drops it from the hidden pane. Brought back by the floating glance, focus goes to the picked card.
+  // the browser drops it from the hidden pane when the island hears first; onPaneBlur has the other order. Brought
+  // back by the floating glance, focus goes to the picked card.
   useLayoutEffect(() => {
     const el = paneEl.current;
-    if (away && el?.contains(document.activeElement)) {
-      if (paneButton.current) paneButton.current.focus();
-      else focusButtonRef.current = true;
-    } else if (!away) focusButtonRef.current = false;
+    if (away && el?.contains(document.activeElement)) toPaneButton();
+    else if (!away) focusButtonRef.current = false;
     el?.toggleAttribute("inert", away);
     if (away || !toPickedRef.current) return;
     toPickedRef.current = false;
@@ -870,7 +886,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         </button>
       ) : null}
       {mode === "map" ? (
-        <div ref={paneEl} id="map-pane" onClickCapture={onMapLink}>
+        <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onBlur={onPaneBlur}>
           {/* The pane's polite word about the pick, in the page from the first render so a change is announced. */}
           <p className="ct-sr" role="status" data-pick-said="">{pickSaid}</p>
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance()} side="auto" position="absolute" className={s.sheet}>
