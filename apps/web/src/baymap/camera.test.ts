@@ -19,7 +19,8 @@ const PLACES: Record<string, LngLat> = {
   oakland: [-122.27205, 37.80295],
   hayward: [-122.08696, 37.6697],
 };
-const PHONE: Viewport = { width: 390, height: 844, padding: { top: 132, right: 16, bottom: 188, left: 16 } };
+/** BayMap.module.css: the header (72), the control column (68), the peeking sheet and the floating rows (92 + 96). */
+const PHONE: Viewport = { width: 390, height: 844, padding: { top: 72, right: 68, bottom: 188, left: 16 } };
 const DESK: Viewport = { width: 1440, height: 900, padding: { top: 92, right: 424, bottom: 108, left: 24 } };
 const at = (id: string) => STATIONS.find((s) => s.id === id)!.at;
 /** A point `m` metres north of `p`. */
@@ -76,15 +77,21 @@ describe("the ring of the Bay", () => {
       }
     }
   });
-  it("Gilroy, Antioch, Pittsburg and Richmond are outside every Bay framing, at zoom 8 or closer", () => {
+  it("Bay fits every point it frames, and none outside the ring: Gilroy, Antioch, Pittsburg and Richmond are not fitted", () => {
+    const [[w, sth], [e, n]] = RING;
+    const inRing = ([lon, lat]: LngLat) => lon >= w - 1e-4 && lon <= e + 1e-4 && lat >= sth - 1e-4 && lat <= n + 1e-4;
+    for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) expect(inRing(PLACES[place]), place).toBe(false);
     for (const v of [PHONE, DESK]) for (const on of SETTINGS) {
       const c = bayFraming(EXTENTS, on, v);
-      for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) {
-        const where = `${place}, ${v.width}px, ${SYSTEMS.filter((id) => on[id]).join("+") || "none"}`;
-        expect(inside(c, v, PLACES[place]), where).toBe(false);
-        // On a desktop they are off screen altogether; on a phone Richmond can sit under the header's chips.
-        if (v === DESK) expect(onScreen(c, v, PLACES[place]), where).toBe(false);
+      const where = `${v.width}px, ${SYSTEMS.filter((id) => on[id]).join("+") || "none"}`;
+      for (const p of bayPoints(EXTENTS, on)) {
+        expect(inRing(p), where).toBe(true);
+        expect(inside(c, v, p), where).toBe(true);
       }
+      // Gilroy, Antioch and Pittsburg fall outside the frame too, and on a desktop all four are off screen. On a phone
+      // the turned frame is taller than the ring, so Richmond can show near its top with every system on.
+      for (const place of ["gilroy", "antioch", "pittsburg"]) expect(inside(c, v, PLACES[place]), `${place}, ${where}`).toBe(false);
+      if (v === DESK) for (const place of ["gilroy", "antioch", "pittsburg", "richmond"]) expect(onScreen(c, v, PLACES[place]), `${place}, ${where}`).toBe(false);
       expect(c.zoom).toBeGreaterThanOrEqual(8);
     }
   });

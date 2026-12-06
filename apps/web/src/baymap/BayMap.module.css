@@ -186,6 +186,16 @@
   left: calc(var(--dock-left) + (100% - var(--dock-left) - var(--dock-right)) / 2); width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
   translate: -50% 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
+/* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It
+   shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, focused or pressed. */
+.noStation {
+  bottom: calc(100% + 40px); left: 50%; translate: -50% 0; padding: 6px 10px; border-radius: var(--ct-radius-control);
+  background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+  font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); opacity: 0;
+}
+.shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation {
+  width: auto; height: auto; overflow: visible; clip-path: none; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll);
+}
 .scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
 .attribution { right: 8px; bottom: var(--row-bottom); margin: 0; padding: 2px 6px; border-radius: var(--ct-radius-badge); background: color-mix(in srgb, var(--ct-surface) 86%, transparent); font-family: var(--ct-font-sans); font-size: 11px; line-height: 14px; color: var(--ct-ink-2); }
 .attribution a { color: inherit; }
@@ -225,6 +235,8 @@
 @media (min-width: 1200px) {
   /* Wide enough for the scale and attribution beside the shortcuts. */
   .shell { --pad-bottom: 76px; --row-bottom: 12px; --note-bottom: 76px; }
+  /* Nothing between it and the shortcuts: 8px above them. */
+  .noStation { bottom: calc(100% + 8px); }
 }
 
 /* A phone's sheet at full stops under the map's header, 72px from the top, so nothing floats over the map: the controls
@@ -237,6 +249,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column { transition: none; }
+  .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column,
+  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation { transition: none; }
 }
 

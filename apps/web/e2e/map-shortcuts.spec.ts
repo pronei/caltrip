@@ -3,6 +3,7 @@
 // first paint already where the map lands. Each test reads the map root's data-* or window.__caltripMap, which a
 // PUBLIC_E2E=1 build sets.
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EVENING, routeLive } from "./live";
 
@@ -25,6 +26,9 @@ const camera = (page: Page) => page.evaluate(() => {
   const c = m.getCenter();
   return { center: [c.lng, c.lat] as LngLat, zoom: m.getZoom() };
 });
+/** The reason's box: 1px while it is only the links' description, its text's size while it shows. */
+const hint = (page: Page) => page.locator("#map-no-station");
+const shown = async (page: Page) => ((await hint(page).boundingBox())?.width ?? 0) > 100;
 const jump = (page: Page, to: { center: LngLat; zoom: number }) =>
   page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo(c), to);
 
@@ -56,6 +60,12 @@ test.describe("on a wide screen", () => {
     expect(after.zoom).toBeCloseTo(before.zoom, 9);
     await expect(page.locator(shell)).toHaveAttribute("data-snapped", "");
 
+    // Hovering the dimmed Station shows the reason too.
+    await page.locator("body").focus();
+    await link(page, "Station").hover();
+    await expect.poll(() => shown(page)).toBe(true);
+    await page.mouse.move(700, 300);
+
     // Back over the Bay: both go again.
     await jump(page, bay);
     for (const name of ["Area", "Station"] as const) {
@@ -64,6 +74,37 @@ test.describe("on a wide screen", () => {
     }
   });
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`the reason, shown (${theme})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+
+    test("shows above the shortcuts while a dimmed one has keyboard focus, not a live one, and passes axe", async ({ page }) => {
+      await open(page);
+      await jump(page, { center: OAKLAND, zoom: 12 });
+      await expect(link(page, "Area")).toHaveAttribute("aria-disabled", "true");
+      // Only the links' description until one of them has focus.
+      await expect(hint(page)).toHaveCount(1);
+      expect(await shown(page)).toBe(false);
+      await link(page, "Bay").focus();
+      expect(await shown(page)).toBe(false);
+      await page.keyboard.press("Tab");
+      await expect(link(page, "Area")).toBeFocused();
+      await expect.poll(() => shown(page)).toBe(true);
+      // Above the shortcuts, inside the window.
+      const box = (await hint(page).boundingBox())!, nav = (await page.getByRole("navigation", { name: "Map views" }).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      await expect(hint(page)).toHaveText("No Caltrain station near the middle of the map.");
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      // Back to a live shortcut: hidden again.
+      await page.keyboard.press("Shift+Tab");
+      await expect(link(page, "Bay")).toBeFocused();
+      await expect.poll(() => shown(page)).toBe(false);
+    });
+  });
+}
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
