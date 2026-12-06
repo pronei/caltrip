@@ -179,12 +179,36 @@
 .control svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .control svg .fill { fill: currentColor; stroke: none; }
 
+/* The pane's own button (wide screens): a rounded square on top of the column, 8px further from the round controls
+   than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after a rest (--rest,
+   from the island, with --pane-ms: the grammar keeps literal times out of stylesheets). */
+.paneButton { position: absolute; z-index: 3; top: 16px; display: none; border-radius: var(--ct-radius-control); }
+.chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
+.paneButton[aria-expanded="false"] .chevron { transform: rotate(180deg); }
+.tip {
+  position: absolute; top: 50%; right: calc(100% + 8px); translate: 0 -50%; padding: 4px 8px; border-radius: var(--ct-radius-badge);
+  background: var(--ct-ink); color: var(--ct-surface); font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0;
+}
+.paneButton:is(:hover, :focus-visible) .tip {
+  visibility: visible; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll) var(--rest), visibility 0s linear var(--rest);
+}
+
+/* Put away with a train picked: the glance floats at the top right beside the column (360 wide, top 16, right 72). */
+.floatGlance {
+  position: absolute; z-index: 3; top: 16px; right: 72px; width: 360px; min-height: 76px; box-sizing: border-box; margin: 0; padding: var(--ct-space-3) var(--ct-space-4);
+  border: 0; border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
+  color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer;
+}
+.floatGlance:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
 .floating { position: absolute; z-index: 3; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
 /* The ScaleBar loads after hydration, so its own stylesheet arrives after this one; the extra class keeps it floating. */
 .shell .scale { position: absolute; }
+/* Centred between the docks: from the middle of the shell, by half their difference (which only the pane changes). */
 .shortcuts {
-  left: calc(var(--dock-left) + (100% - var(--dock-left) - var(--dock-right)) / 2); width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
-  translate: -50% 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+  left: 50%; width: min(360px, calc(100% - var(--dock-left) - var(--dock-right)));
+  translate: calc((var(--dock-left) - var(--dock-right)) / 2 - 50%) 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
 /* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It
    shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, focused or pressed. */
@@ -208,29 +232,48 @@
 .planBox { top: 76px; left: 16px; right: 16px; bottom: calc(var(--dock-bottom) + 52px); }
 
 @media (min-width: 900px) {
-  /* The sheet beside the map (400px); the column just left of it; the shortcuts bottom centre of the map area. */
+  /* The sheet beside the map (--pane: 400px, 0 put away); the column just left of it, under the pane's button; the
+     shortcuts bottom centre of the map area. --pane-move and --pane-ease are the pane's move, which the column, the
+     pane's button, the shortcuts and the attribution ride: Arrive back in --pane-ms (brake(400px), set by the island),
+     Depart in three quarters of it, as the kit's ct-depart does. */
   .shell {
-    --pad-top: 92px; --pad-right: calc(400px + 24px + 60px); --pad-bottom: 108px; --pad-left: 24px; --sheet-h: 0px;
-    --dock-bottom: 16px; --row-bottom: 68px; --note-bottom: 100px; --column-top: 16px; --dock-left: 24px; --dock-right: calc(400px + 24px);
+    --pane: 400px; --pane-move: var(--pane-ms); --pane-ease: var(--ct-ease-arrive);
+    --pad-top: 92px; --pad-right: calc(var(--pane) + 24px + 60px); --pad-bottom: 108px; --pad-left: 24px; --sheet-h: 0px;
+    --dock-bottom: 16px; --row-bottom: 68px; --note-bottom: 100px; --dock-left: 24px; --dock-right: calc(var(--pane) + 24px);
+    /* Under the pane's button (16 + 44), 16px clear of it to the compass, whose own 2px margin is the last 2. */
+    --column-top: 74px;
   }
+  /* Put away (paneState.ts; the page's head sets the attribute before first paint): the pane Departs off the right
+     edge and is hidden once it has gone; the frame takes the width back at once and the camera Glides to it. */
+  :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) { --pane: 0px; --pane-move: calc(var(--pane-ms) * .75); --pane-ease: var(--ct-ease-depart); }
+  /* The Station view keeps its sheet, but the camera's frame stays the map's (put away) while the map waits hidden
+     behind the plan, so the camera has the right frame for a resize there and for the way back to Bay or Area. */
+  :root[data-map-pane="away"] .shell.stationMode:not(.failed) { --pad-right: calc(24px + 60px); }
+  .sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors), translate var(--pane-move) var(--pane-ease); }
+  :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) .sheet {
+    translate: 100% 0; visibility: hidden; transition: translate var(--pane-move) var(--pane-ease), visibility 0s linear var(--pane-move);
+  }
+  .paneButton { display: inline-flex; }
+  .column, .paneButton { right: calc(var(--pane) + 16px); transition: right var(--pane-move) var(--pane-ease); }
+  .attribution { transition: bottom var(--ct-dur-doors) var(--ct-ease-doors), right var(--pane-move) var(--pane-ease); }
+  .shortcuts { transition: bottom var(--ct-dur-doors) var(--ct-ease-doors), translate var(--pane-move) var(--pane-ease); }
   .shell:not([data-sheet="peek"]) .frame { bottom: var(--pad-bottom); }
   /* The side pane has no handle above its title. */
   .shell .sheet > header { padding-top: var(--ct-space-3); }
   .systemsButton { display: none; }
   /* The header pill: back and the page's name in one floating surface. */
   .topbar {
-    right: auto; left: 24px; top: 16px; max-width: calc(100vw - 400px - 120px); padding: 6px;
+    right: auto; left: 24px; top: 16px; max-width: calc(100vw - var(--pane) - 120px); padding: 6px;
     border-radius: calc(var(--ct-radius-control) + 6px); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   }
   .back { background: var(--ct-surface-2); box-shadow: none; }
   .title { min-height: 0; padding: 0 var(--ct-space-2); background: none; box-shadow: none; border-radius: 0; }
   .titleText { font-size: inherit; line-height: inherit; }
   .failNote { top: 84px; left: 24px; right: auto; max-width: 420px; }
-  .column { right: calc(400px + 16px); }
   .scale { left: 24px; }
-  .attribution { right: calc(400px + 16px); }
+  .attribution { right: calc(var(--pane) + 16px); }
   .note { right: auto; left: 24px; max-width: 420px; }
-  .planBox { top: var(--pad-top); right: calc(400px + 24px); bottom: 76px; left: 24px; }
+  .planBox { top: var(--pad-top); right: calc(var(--pane) + 24px); bottom: 76px; left: 24px; }
 }
 @media (min-width: 1200px) {
   /* Wide enough for the scale and attribution beside the shortcuts. */
@@ -250,6 +293,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column,
-  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation { transition: none; }
+  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation, .chevron { transition: none; }
+  /* The pane and everything riding its edge jump; the tip still waits its rest, then shows without the Roll. */
+  .column, .paneButton, :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) .sheet { transition: none; }
+  .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--rest); }
 }
 

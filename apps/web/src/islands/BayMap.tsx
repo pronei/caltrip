@@ -10,8 +10,8 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
@@ -21,7 +21,8 @@ import { readPick, resolvePick, withPick, type Picked } from "../baymap/selectio
 import type { PageNetwork } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
-import { nextStopOf } from "../baymap/pane/Picked";
+import { nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
+import { loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, load, save, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
@@ -98,6 +99,31 @@ function storage(): Storage | undefined {
   }
 }
 
+/**
+ * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
+ * three quarters of it, there), and its button's name shows after the same rest as a system card's peek
+ * (useSystemCards). Handed over as values, as the kit hands brake() times to its own CSS (--ct-ms).
+ */
+const PANE_TIMES = { "--pane-ms": `${brake(400)}ms`, "--rest": "150ms" } as CSSProperties;
+
+/**
+ * The pane's choice on the document element, where the page's head put it before first paint (BayMapPage.astro):
+ * BayMap.module.css moves the pane and the chrome on it at once, so the frame the camera reads is already the new one.
+ */
+function showPane(c: PaneChoice): void {
+  if (c === "away") document.documentElement.setAttribute(PANE_ATTR, "away");
+  else document.documentElement.removeAttribute(PANE_ATTR);
+}
+
+/** Scrolls the list `el` is in (not the shell, which never scrolls) so it sits 8px below the list's top. */
+function toTopOfList(el: HTMLElement, within: Element | null): void {
+  for (let at = el.parentElement; at && at !== within; at = at.parentElement) {
+    if (!/(auto|scroll)/.test(getComputedStyle(at).overflowY)) continue;
+    at.scrollTop += el.getBoundingClientRect().top - at.getBoundingClientRect().top - 8;
+    break;
+  }
+}
+
 /** The station nearest a point, for the Area and Station shortcuts when nothing is snapped. */
 function nearest(stations: MapStation[], at: LngLat): string {
   let best = stations[0];
@@ -130,7 +156,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   /** No Caltrain station is inside the visible map (judged when a move ends): Area and Station are dimmed. */
   const [noStation, setNoStation] = useState(false);
   const [bandNow, setBandNow] = useState<Band | null>(null);
-  const [wide, setWide] = useState(true);
+  /** The window's width when it last crossed WIDE (or hydrated): enough to say which side of it the window is on. */
+  const [width, setWidth] = useState<number>(WIDE);
+  const wide = width >= WIDE;
+  /** The desktop pane put away or not: this device's choice, read after hydration (the server's page has it open). */
+  const [paneChoice, setPaneChoice] = useState<PaneChoice>("open");
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -164,6 +194,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const mapEl = useRef<HTMLDivElement>(null);
   const frameEl = useRef<HTMLDivElement>(null);
   const trainsEl = useRef<HTMLDivElement>(null);
+  const paneEl = useRef<HTMLDivElement>(null);
+  const paneButton = useRef<HTMLButtonElement>(null);
+  /** The floating glance opened the pane: focus goes to the picked card once the pane takes focus again. */
+  const toPickedRef = useRef(false);
+  /** The rider brought the pane back: closing the pick from it returns focus to the pane's button. */
+  const reopenedRef = useRef(false);
   const controller = useRef<BayMapController | null>(null);
   const getMap = useCallback(() => controller.current?.map, []);
   const traffic = useTraffic({ getMap, ready: mapReady, liveUrl: LIVE_URL, acceptReplay: ACCEPT_REPLAY });
@@ -197,14 +233,19 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     history.replaceState(history.state, "", `${u.pathname}${u.search}${u.hash}`);
   }, []);
 
-  // After hydration: the switches from this device, the pick from the address, the window's width.
+  // After hydration: the switches and the pane's place from this device, the pick from the address, the window's width.
   useEffect(() => {
     setSystems(load(storage()));
+    // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
+    const choice = loadPane(storage());
+    setPaneChoice(choice);
+    showPane(choice);
     setPick(readPick(location.search));
     // The retired Line view's address opens Bay; the address stops saying Line.
     if (location.hash === "#line") address(location.pathname);
     const mq = matchMedia(`(min-width: ${WIDE}px)`);
-    const onWide = () => setWide(mq.matches);
+    // Crossing 900px either way: the chips' mode, the pane button and whether the pane can be away (paneAway).
+    const onWide = () => setWidth(innerWidth);
     onWide();
     mq.addEventListener("change", onWide);
     return () => mq.removeEventListener("change", onWide);
@@ -353,6 +394,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         c.setReducedMotion(reducedMotion());
         const want = snappedRef.current;
         const now = measure() ?? v;
+        // The frame as it is now, if the window or the sheet moved it while the map loaded.
+        if (JSON.stringify(now) !== JSON.stringify(v)) {
+          c.setViewport(now);
+          setViewport(now);
+        }
         if (want && want !== station?.id) c.showStation(want);
         // Bay for the switches as they are now: this device's, read after the map began (or a Bay tap meanwhile).
         else if (!want && followBayRef.current) c.go(bayFraming(p.extents, systemsRef.current, now), { instant: true });
@@ -436,22 +482,55 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const toSystems = useCallback(() => {
     const h = document.getElementById(snappedRef.current ? SYSTEMS_HEADING.area : SYSTEMS_HEADING.bay);
     if (h) {
-      for (let el = h.parentElement; el && el !== shellEl.current; el = el.parentElement) {
-        if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) continue;
-        el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
-        break;
-      }
+      toTopOfList(h, shellEl.current);
       h.focus({ preventScroll: true });
     }
     setSheet("half");
   }, []);
 
   const onPick = useCallback((id: string | null) => {
+    // "Stop following" in a pane the rider brought back: its card goes, and focus goes back to the pane's button.
+    if (id === null && reopenedRef.current && document.activeElement?.closest(`[aria-label="${PICKED_LABEL}"]`)) paneButton.current?.focus();
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, []);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+
+  /**
+   * The pane put away or brought back (desktop only): the choice kept on this device and on the document element,
+   * whose CSS moves the pane, the column, the shortcuts and the attribution and gives the frame its new insets at once.
+   * The camera follows in one Glide: at Bay's framing it re-frames Bay for the new width; anywhere else the place in
+   * the middle of the visible map stays there.
+   */
+  const putPane = useCallback((next: PaneChoice) => {
+    setPaneChoice(next);
+    savePane(storage(), next);
+    showPane(next);
+    reopenedRef.current = next === "open";
+    const c = controller.current, v = measure();
+    if (!c || !v) return;
+    setViewport(v);
+    if (followBayRef.current && !snappedRef.current) c.go(bayFraming(p.extents, systemsRef.current, v), { viewport: v });
+    else c.repad(v);
+  }, [measure, p.extents]);
+
+  /** Put away: the rider's choice, from 900px, on the map (the Station view's sheet and a map that failed stay). */
+  const away = mode === "map" && !mapFailed && paneAway(paneChoice, width);
+  const paneName = away ? "Show panel" : "Hide panel";
+
+  // Away, the pane is inert as well as off screen. Set imperatively: React 18 and 19 treat the `inert` prop
+  // differently (the kit's Sheet does the same). Brought back by the floating glance, focus goes to the picked card.
+  useEffect(() => {
+    const el = paneEl.current;
+    el?.toggleAttribute("inert", away);
+    if (away || !toPickedRef.current) return;
+    toPickedRef.current = false;
+    const card = el?.querySelector<HTMLElement>(`[aria-label="${PICKED_LABEL}"]`);
+    if (!card) return;
+    toTopOfList(card, el);
+    card.focus({ preventScroll: true });
+  }, [away]);
 
   /** A shortcut: a framing, never a filter. Station is the schematic; the others move the camera in place. */
   const goTo = useCallback((to: Shortcut, id?: string) => {
@@ -577,6 +656,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     <div
       ref={shellEl}
       className={cx(s.shell, mode === "station" && s.stationMode, mapReady && s.ready, mapFailed && s.failed)}
+      style={PANE_TIMES}
       data-sheet={sheet}
       data-band={b}
       data-shortcut={selected ?? ""}
@@ -698,8 +778,23 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         {dimmed ? <span id="map-no-station" className={cx("ct-sr", s.noStation)}>No Caltrain station near the middle of the map.</span> : null}
       </div>
 
+      {/* Put away with a train picked: its glance floats beside the column, and opens the pane at the train's card. */}
+      {away && mapReady && picked.kind !== "none" ? (
+        <button type="button" className={s.floatGlance} data-floating-glance="" aria-expanded={false} aria-controls="map-pane" onClick={() => { toPickedRef.current = true; putPane("open"); }}>
+          {glance}
+          <span className="ct-sr">. Show the panel.</span>
+        </button>
+      ) : null}
+      {/* The pane's own button, drawn on top of the controls column but just before the pane in the tab order. Its
+          name shows beside it after a rest (CSS), so the tip is only a picture of the name. */}
+      {mapReady && mode === "map" && wide ? (
+        <button ref={paneButton} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneName} onClick={() => putPane(away ? "open" : "away")}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M14.5 5v14" /><path className={s.chevron} d="M7.5 9.5 10 12l-2.5 2.5" /></svg>
+          <span className={s.tip} aria-hidden="true" data-tip="">{paneName}</span>
+        </button>
+      ) : null}
       {mode === "map" ? (
-        <div onClickCapture={onMapLink}>
+        <div ref={paneEl} id="map-pane" onClickCapture={onMapLink}>
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet

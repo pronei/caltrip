@@ -35,6 +35,9 @@
 /* ── The picked train ──────────────────────────────────────────────────────────────────────────────────────────── */
 /* Its bottom margin keeps the Area's first section (or notice) clear of it; beside the Bay's next section it collapses. */
 .picked { margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+/* The floating glance sends focus here: a ring when a keyboard pressed it, none for a click. */
+.picked:focus { outline: none; }
+.picked:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .pickedHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
 .tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: var(--sys); color: var(--ct-surface); }
 .pickedTitle { margin: 0; }

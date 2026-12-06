@@ -57,8 +57,11 @@ export interface BayMapOptions {
 export interface BayMapController {
   /** M4 and M6 add their layers through this. */
   readonly map: MapLibreMap;
-  /** Glide to a camera, its length from the distance (brake); at once under reduced motion. */
-  go(c: Camera, o?: { instant?: boolean }): void;
+  /**
+   * Glide to a camera, its length from the distance (brake); at once under reduced motion. With `viewport`, the camera
+   * is for that new viewport and its padding Glides there in the same move (the pane put away or brought back at Bay).
+   */
+  go(c: Camera, o?: { instant?: boolean; viewport?: Viewport }): void;
   /** Settle on a station: its Area framing at the current bearing, and the snap. */
   showStation(id: string): void;
   zoomBy(steps: 1 | -1): void;
@@ -68,6 +71,8 @@ export interface BayMapController {
   /** At least one Caltrain station is inside the visible map: the viewport less its padding (the header, the sheet or pane). */
   stationOnScreen(): boolean;
   setViewport(v: Viewport): void;
+  /** A new viewport whose padding changed: the place at the middle of the visible map stays there, with a Glide. */
+  repad(v: Viewport): void;
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
   setSystems(on: SystemsOn): void;
@@ -329,10 +334,27 @@ class Controller implements BayMapController {
     return Math.max(brakeZoom(c.zoom - from.zoom), brake(px));
   }
 
-  go(c: Camera, o: { instant?: boolean } = {}): void {
+  /** How far the middle of the visible map travels on the screen when the padding becomes `v`'s: half the change each way. */
+  private shiftTo(v: Viewport): number {
+    const a = this.viewport.padding, b = v.padding;
+    return Math.hypot((b.left - b.right - (a.left - a.right)) / 2, (b.top - b.bottom - (a.top - a.bottom)) / 2);
+  }
+
+  go(c: Camera, o: { instant?: boolean; viewport?: Viewport } = {}): void {
     // Whatever a shortcut frames, the snap follows it: an Area framing is snapped, a Bay framing is not.
     this.snapped = snapTarget(c, this.o.stations);
-    this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, duration: o.instant ? 0 : this.durationTo(c), easing: curveFn("glide"), essential: true });
+    const v = o.viewport;
+    // A new padding moves the picture too: Bay's ring fills the map's height either way, so its centre may not move at all.
+    const duration = o.instant || this.reduced ? 0 : Math.max(this.durationTo(c), v ? brake(this.shiftTo(v)) : 0);
+    if (v) this.viewport = v;
+    this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, ...(v && { padding: v.padding }), duration, easing: curveFn("glide"), essential: true });
+  }
+
+  repad(v: Viewport): void {
+    // MapLibre keeps its centre at the middle of the padded box, so easing the padding alone keeps that place there.
+    const duration = this.reduced ? 0 : brake(this.shiftTo(v));
+    this.viewport = v;
+    this.map.easeTo({ padding: v.padding, duration, easing: curveFn("glide"), essential: true });
   }
 
   showStation(id: string): void {

@@ -1,6 +1,7 @@
 // The live map's chrome (#83, #89, WP17, with 200 marks from WP18): at 1440×900 and 390×844, on /map, an Area and a Station, at every sheet
-// height the map has, and after turning the map, zooming in until it snaps, switching BART off and picking a train,
-// nothing covers a map control (no "intercepts pointer events") and no two controls' boxes overlap, the sheet included.
+// height the map has, and after turning the map, zooming in until it snaps, switching BART off, picking a train and (on
+// a wide screen) putting the pane away, nothing covers a map control (no "intercepts pointer events") and no two
+// controls' boxes overlap, the sheet included.
 // The site header isn't drawn on map pages. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { expect, test, type Page } from "@playwright/test";
 import { withMarks } from "./fixtures/marks";
@@ -31,13 +32,15 @@ const CONTROLS: Record<string, string> = {
   failNote: '[class*="_failNote_"]',
   shortcuts: 'nav[aria-label="Map views"]',
   systems: "button[data-systems-button]",
+  pane: 'button[aria-label="Hide panel"], button[aria-label="Show panel"]',
+  glance: "button[data-floating-glance]",
   sheet: 'section[class*="_sheet_"]',
 };
 /** What a rider clicks: every one must receive the click itself. */
 const CLICKABLE = [
   'a[aria-label="Caltrip home"]', 'button[aria-label^="North,"]', 'button[aria-label="Show where I am"]', 'button[aria-label="Zoom in"]',
   'button[aria-label="Zoom out"]', 'nav[aria-label="Map views"] a', '[class*="_attribution_"] a', 'section[class*="_sheet_"] > button',
-  "button[data-systems-button]",
+  "button[data-systems-button]", 'button[aria-label="Hide panel"]', 'button[aria-label="Show panel"]', "button[data-floating-glance]",
 ];
 
 async function open(page: Page, path: string, kind: string) {
@@ -124,7 +127,7 @@ for (const vp of VIEWPORTS) {
           });
           expect(strays, "page parts over the map").toEqual([]);
           const base = ["back", "shortcuts", "sheet"];
-          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["systems"] : [])];
+          const mapped = kind === "station" ? base : [...base, "compass", "locate", "zoom", "scale", "attribution", ...(vp.name === "phone" ? ["systems"] : ["pane"])];
           await clear(page, "on arrival", mapped);
           if (kind === "station") return;
 
@@ -154,6 +157,13 @@ for (const vp of VIEWPORTS) {
           await page.locator("button[data-train]").first().evaluate((b: HTMLButtonElement) => b.click());
           await expect(page.getByText(/^Stop following the \d+$/)).toHaveCount(1);
           await clear(page, "after picking a train", mapped);
+
+          // The pane put away, the train still picked: its glance floats beside the column, the column at the edge.
+          if (vp.name === "desktop") {
+            await page.getByRole("button", { name: "Hide panel" }).click();
+            await expect(page.locator(CONTROLS.glance)).toBeVisible();
+            await clear(page, "with the pane put away", [...mapped.filter((c) => c !== "sheet"), "glance"]);
+          }
         });
       }
     }

@@ -76,6 +76,9 @@ export type PickedCardProps = {
   feedOf?: (system: SystemId) => string;
 };
 
+/** The picked card's name. It takes focus (tabIndex -1) when the put-away pane is opened at the train (BayMap.tsx). */
+export const PICKED_LABEL = "The train you picked";
+
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The system's vehicle glyph on a tile of its colour (Caltrain's is ink), beside a name that says it in words. */
@@ -98,7 +101,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
   if (picked.kind === "other") {
     const v = picked.vehicle;
     return (
-      <section className={p.picked} aria-label="The train you picked">
+      <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <div className={p.pickedHead}>
           <KindTile system={v.system} />
           <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced ? `Following a ${SYSTEM_NAME[v.system]} train` : `${SYSTEM_NAME[v.system]} train`}</h3>
@@ -112,7 +115,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
   const whom = id.includes(":") ? "this train" : `the ${id}`;
   if (picked.kind === "missing") {
     return (
-      <section className={p.picked} aria-label="The train you picked">
+      <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <p className={p.pickedGone}>{id.includes(":") ? "That train isn't on the map right now." : `Train ${id} isn't on the line right now.`}</p>
         <div className={p.actions}>
           <Button variant="ghost" onClick={onClose}>Stop following {whom}</Button>
@@ -123,7 +126,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
   const t = picked.train;
   const late = next?.delayMinutes;
   return (
-    <section className={p.picked} aria-label="The train you picked">
+    <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
       <div className={p.pickedHead}>
         <KindTile system="caltrain" />
         <TrainChip number={t.train} service={chipService(t.service)} />
