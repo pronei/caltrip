@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One system’s lines in both themes, and shared track</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-p3" data-theme="light" style="width: 1440px; min-height: 680px; box-sizing: border-box;">
+<h1>One system’s lines hold 3:1 in both themes by their casing, and keep the agency’s colour</h1>
+<div class="mp-p3-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+<div class="mp-p3-map" data-theme="light"><span class="mp-p3-water" aria-hidden="true"></span><p class="ct-text-label" style="position: relative; margin: 0 0 12px; color: var(--ct-ink-3);">Daylight · pale lines</p>
+<div class="mp-p3-row" style="color: var(--ct-ink-2);"><span></span><span>Built today</span><span>Proposed: a casing in the theme’s ink</span></div>
+<div class="mp-p3-row"><span><b>BART Yellow</b><small>1.05:1 alone</small></span><span class="mp-p3-line mp-p3-oldcase" style="background: #ffff33;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ffff33;"></span></div>
+<div class="mp-p3-row"><span><b>BART Grey</b><small>1.70:1 alone</small></span><span class="mp-p3-line mp-p3-oldcase" style="background: #b0bec7;"></span><span class="mp-p3-line mp-p3-cased" style="background: #b0bec7;"></span></div>
+<div class="mp-p3-row"><span><b>BART Orange</b><small>1.90:1 alone</small></span><span class="mp-p3-line mp-p3-oldcase" style="background: #ff9933;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ff9933;"></span></div>
+<div class="mp-p3-row"><span><b>BART Blue</b><small>2.92:1 alone</small></span><span class="mp-p3-line mp-p3-oldcase" style="background: #0099cc;"></span><span class="mp-p3-line mp-p3-cased" style="background: #0099cc;"></span></div>
+</div>
+<div class="mp-p3-map" data-theme="dark"><span class="mp-p3-water" aria-hidden="true"></span><p class="ct-text-label" style="position: relative; margin: 0 0 12px; color: var(--ct-ink-3);">Railroad Earth · dark lines</p>
+<div class="mp-p3-row" style="color: var(--ct-ink-2);"><span></span><span>Built today</span><span>Proposed: a casing in the theme’s ink</span></div>
+<div class="mp-p3-row"><span><b>ACE</b><small>2.17:1 alone</small></span><span class="mp-p3-line" style="background: #77297d;"></span><span class="mp-p3-line mp-p3-cased" style="background: #77297d;"></span></div>
+<div class="mp-p3-row"><span><b>Muni L</b><small>2.69:1 alone</small></span><span class="mp-p3-line" style="background: #942d83;"></span><span class="mp-p3-line mp-p3-cased" style="background: #942d83;"></span></div>
+<div class="mp-p3-row"><span><b>Muni N</b><small>2.66:1 alone</small></span><span class="mp-p3-line" style="background: #005b95;"></span><span class="mp-p3-line mp-p3-cased" style="background: #005b95;"></span></div>
+<div class="mp-p3-row"><span><b>Richmond ferry</b><small>1.92:1 alone</small></span><span class="mp-p3-line" style="background: #004576;"></span><span class="mp-p3-line mp-p3-cased" style="background: #004576;"></span></div>
+<div class="mp-p3-row"><span><b>South San Francisco ferry</b><small>2.29:1 alone</small></span><span class="mp-p3-line" style="background: #851f83;"></span><span class="mp-p3-line mp-p3-cased" style="background: #851f83;"></span></div>
+</div>
+<div class="mp-p3-map" data-theme="light"><p class="ct-text-label" style="margin: 0 0 16px; color: var(--ct-ink-3);">Daylight · shared track</p>
+<div style="display: flex; flex-direction: column; gap: 5px; width: 70%;"><span class="mp-p3-line mp-p3-cased" style="background: #ffff33;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ff0000;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ff9933;"></span></div>
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">Shared track: side by side, 5px apart, in the order of the lines’ names in the key, so a line keeps its place the whole way. Each keeps its own casing.</p>
+<div style="display: flex; flex-direction: column; gap: 5px; width: 70%; margin-top: 20px;"><span class="mp-p3-line mp-p3-cased" style="background: #77297d;"></span><span class="mp-p3-line mp-p3-cased" style="background: var(--ct-system-rail);"></span></div>
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">A line with no colour of its own (Capitol Corridor, under ACE here) takes its system’s token and is named along the line like the rest.</p></div>
+<div class="mp-p3-map" data-theme="dark"><p class="ct-text-label" style="margin: 0 0 16px; color: var(--ct-ink-3);">Railroad Earth · shared track</p>
+<div style="display: flex; flex-direction: column; gap: 5px; width: 70%;"><span class="mp-p3-line mp-p3-cased" style="background: #ffff33;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ff0000;"></span><span class="mp-p3-line mp-p3-cased" style="background: #ff9933;"></span></div>
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">Shared track: side by side, 5px apart, in the order of the lines’ names in the key, so a line keeps its place the whole way. Each keeps its own casing.</p>
+<div style="display: flex; flex-direction: column; gap: 5px; width: 70%; margin-top: 20px;"><span class="mp-p3-line mp-p3-cased" style="background: #77297d;"></span><span class="mp-p3-line mp-p3-cased" style="background: var(--ct-system-rail);"></span></div>
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">A line with no colour of its own (Capitol Corridor, under ACE here) takes its system’s token and is named along the line like the rest.</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

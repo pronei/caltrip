@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On the map, every set of systems</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-p3" data-theme="light" style="width: 2700px; min-height: 1420px; box-sizing: border-box;">
+<h1>“On the map”, every set of systems. Flip a switch on any of them.</h1>
+<div class="mp-p3-grid" style="grid-template-columns: 96px repeat(6, minmax(0, 1fr));">
+<span></span>
+<p class="mp-p3-h">The usual four<span>Caltrain, BART, VTA and Muni. Nothing to say.</span></p>
+<p class="mp-p3-h">Everything on<span>Not the usual set, so the way back shows.</span></p>
+<p class="mp-p3-h">Only BART<span>The one-system view, said where the switches are.</span></p>
+<p class="mp-p3-h">Only Regional rail<span>The view that looked broken. Same words.</span></p>
+<p class="mp-p3-h">None on<span>Allowed. The map says so, with the way back.</span></p>
+<p class="mp-p3-h">On, nothing running<span>Ferries on outside their hours: the card says why.</span></p>
+<p class="ct-text-label" style="margin: 16px 0 0; color: var(--ct-ink-3);">Daylight</p>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="default" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="all" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="one" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="rail" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="off" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="light"><dc-import name="Layers" theme="light" systems="quiet" hint-size="100%,620px"></dc-import></div>
+<p class="ct-text-label" style="margin: 16px 0 0; color: var(--ct-ink-3);">Railroad Earth</p>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="default" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="all" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="one" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="rail" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="off" hint-size="100%,620px"></dc-import></div>
+<div class="mp-p3-cell" data-theme="dark"><dc-import name="Layers" theme="dark" systems="quiet" hint-size="100%,620px"></dc-import></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2700,"height":1420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

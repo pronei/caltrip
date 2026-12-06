@@ -618,6 +618,35 @@
    "h": 900,
    "title": "Component · MapChrome",
    "is_interactive": true
+  },
+  "CardsSet.dc.html": {
+   "x": 12000,
+   "y": 0,
+   "w": 2700,
+   "h": 1420,
+   "title": "Parts · On the map, every set of systems",
+   "is_interactive": true
+  },
+  "CardsSysButton.dc.html": {
+   "x": 12000,
+   "y": 1540,
+   "w": 1180,
+   "h": 360,
+   "title": "Parts · the phone’s Systems button says when the set isn’t the usual one"
+  },
+  "CardsLines.dc.html": {
+   "x": 13260,
+   "y": 1540,
+   "w": 1440,
+   "h": 680,
+   "title": "Parts · one system’s lines in both themes, and shared track"
+  },
+  "SpecSystems.dc.html": {
+   "x": 14780,
+   "y": 0,
+   "w": 1280,
+   "h": 1100,
+   "title": "Spec · third pass: switching systems on and off"
   }
  },
  "order": [
@@ -698,7 +727,11 @@
   "HoverCard.dc.html",
   "SystemCard.dc.html",
   "Shortcuts.dc.html",
-  "MapChrome.dc.html"
+  "MapChrome.dc.html",
+  "CardsSet.dc.html",
+  "CardsSysButton.dc.html",
+  "CardsLines.dc.html",
+  "SpecSystems.dc.html"
  ],
  "notes": {
   "t-desk": {
@@ -780,6 +813,19 @@
    "y": 1120,
    "w": 360,
    "text": "Superseded by the second pass (spec board at the far right, x 9120): the station key now lives in Caltrain’s system card; the shortcuts are Bay · Area · Station (Line retired, /map/#line lands on Bay); Bay frames the ring of the Bay; a picked train is drawn as a badge of its kind, not a ringed dot, and its chip loses the signal ring; the systems list is six cards that open to their own keys."
+  },
+  "t-third": {
+   "x": 12000,
+   "y": -300,
+   "text": "Third pass · switching systems on and off",
+   "kind": "title1",
+   "maxW": 4060
+  },
+  "n-third": {
+   "x": 16140,
+   "y": 0,
+   "w": 380,
+   "text": "Answers docs/design/map-systems-brief.md (PR 215). The owner chose on Dec 5: the one-system view stays what is left when the others are off, and is announced; every system may be switched off, with a way back; a returning rider gets their own choice, marked only on the Systems button. The rest is on the spec board, each line the design proposes marked so. SystemCard gained one state (on, nothing running) and Layers a status line and “Show the usual systems”. Not drawn: the map itself in each set. This canvas’s maps are pictures of the built site and none exists for these sets. Illustrative: train counts and the two “next” times."
   }
  },
  "designSystems": [

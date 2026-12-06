@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec · third pass: switching systems on and off</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-p3" data-theme="light" style="width: 1280px; min-height: 1100px; box-sizing: border-box; background: var(--ct-surface);">
+<h1>Spec · third pass: switching systems on and off</h1>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">Answers docs/design/map-systems-brief.md. Lines marked <span class="mp-prop">proposed</span> are the design’s and the owner’s to confirm.</p>
+<div class="mp-spec3">
+<section>
+<h2>Decided by the owner, Dec 5, 2026</h2>
+<ul>
+<li><b>The one-system view</b> stays what is left when the others are off. No “only” action and no mode. It is announced: a status line under the cards says which system is alone and that its lines are in their own colours.</li>
+<li><b>Every system may be switched off</b>, Caltrain included. The pane says the map shows streets and water only, and offers the way back.</li>
+<li><b>A returning rider</b> gets their own saved choice. Only the Systems button marks it, with its count.</li>
+</ul>
+</section>
+<section>
+<h2>Short paths (ask 2)</h2>
+<ul>
+<li><b>One step back:</b> “Show the usual systems” appears under the cards whenever the set isn’t the usual four, and sets Caltrain, BART, VTA and Muni on and the rest off.</li>
+<li>With no “only” action, getting to one system alone is still one switch for each of the others. That follows from the owner’s choice; it is the one ask this design leaves as it was.</li>
+<li><span class="mp-prop">proposed</span> On the phone the same button sits at the foot of “On the map” in the sheet, so it is reachable at half height.</li>
+</ul>
+</section>
+<section>
+<h2>What the pane says</h2>
+<ul>
+<li><b>One system on:</b> “Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.” A polite status, said once when the set becomes one.</li>
+<li><b>None on:</b> “Every system is off. The map shows streets and water only.”</li>
+<li><b>On, nothing running:</b> the card’s own note, “On · no boats running right now”, and for ferries and regional rail the next departure by the timetable. BART, VTA and Muni have no timetable, so theirs stops at “nothing running right now”.</li>
+<li><b>No live data</b> and <b>not in this week’s data</b> are unchanged.</li>
+</ul>
+</section>
+<section>
+<h2>The Systems button and coming back (ask 8)</h2>
+<ul>
+<li>The usual four: “Systems”. Any other set: “Systems · 5 of 6”, “· 1 of 6”, “· none on”. The count is mono; the label a screen reader hears is “Systems, 1 of 6 on the map”.</li>
+<li>Nothing else is shown on return: no banner, no toast.</li>
+<li><span class="mp-prop">proposed</span> From 900px the pane’s own button carries the same count while the pane is put away; with the pane open the cards say it themselves.</li>
+</ul>
+</section>
+<section>
+<h2>When the camera moves (ask 3)</h2>
+<ul>
+<li><span class="mp-prop">proposed</span> At Bay, untouched: a switch re-frames with a Glide to fit what is on, as today.</li>
+<li><span class="mp-prop">proposed</span> Once the rider has moved the map, a switch never moves it. If the system just switched on has nothing in view, its card adds “Off screen” with a “Show it” button that frames that system.</li>
+<li><span class="mp-prop">proposed</span> Switching off the picked train’s system lets the train go, and says so once: “BART is off, so its train is no longer followed.”</li>
+<li>Reduced motion: the camera goes at once.</li>
+</ul>
+</section>
+<section>
+<h2>Line colours and shared track (asks 5 and 6)</h2>
+<ul>
+<li><span class="mp-prop">proposed</span> With one system on, every line has a 1.5px casing in the theme’s <b>ink</b>: dark on Daylight (as built), light on Railroad Earth (new). The casing holds 3:1 against the map and the water; the fill stays the agency’s colour.</li>
+<li><span class="mp-prop">proposed</span> A line with no agency colour takes its system’s token, as built, and is named along the line.</li>
+<li><span class="mp-prop">proposed</span> Shared track stays side by side, 5px apart, but ordered by the lines’ names in the key rather than by id, so the order on the map is the order in the key. A picked train’s badge sits on its own line and takes that line’s colour as its ring.</li>
+<li>Every line is named along itself and in the key: colour never tells them apart alone.</li>
+</ul>
+</section>
+<section>
+<h2>One name per system (ask 7)</h2>
+<ul>
+<li><span class="mp-prop">proposed</span> Everywhere a rider reads or operates: the long name. Caltrain, BART, VTA light rail, Muni Metro, Ferries, Regional rail.</li>
+<li><span class="mp-prop">proposed</span> Only along the lines on the map, where room is short: VTA, Muni, Rail. The chip row is gone, so nothing else uses a short name.</li>
+</ul>
+</section>
+<section>
+<h2>Keyboard, screen readers, motion</h2>
+<ul>
+<li>Each switch is a real switch labelled “BART on the map”. “Show the usual systems” is a button after the cards, in the tab order only when it shows.</li>
+<li>The status line is one polite region; it changes only when the set becomes one system, becomes none, or stops being either.</li>
+<li>Lines part and close with a Glide; a switch Rolls; the status line and the button are simply there (no travel). Reduced motion: lines change at once.</li>
+</ul>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

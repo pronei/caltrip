@@ -86,8 +86,17 @@ Design system on the canvas: Caltrip (https://claude.ai/artifact/WS6jHvPxkWhoULN
 | 76 | Component · SystemCard (interactive) | 368 × 300 | [76-SystemCard.png](76-SystemCard.png) |
 | 77 | Component · Shortcuts | 264 × 44 | [77-Shortcuts.png](77-Shortcuts.png) |
 | 78 | Component · MapChrome (interactive) | 1440 × 900 | [78-MapChrome.png](78-MapChrome.png) |
+| 79 | Parts · On the map, every set of systems (interactive) | 2700 × 1420 | [79-CardsSet.png](79-CardsSet.png) |
+| 80 | Parts · the phone’s Systems button says when the set isn’t the usual one | 1180 × 360 | [80-CardsSysButton.png](80-CardsSysButton.png) |
+| 81 | Parts · one system’s lines in both themes, and shared track | 1440 × 680 | [81-CardsLines.png](81-CardsLines.png) |
+| 82 | Spec · third pass: switching systems on and off | 1280 × 1100 | [82-SpecSystems.png](82-SpecSystems.png) |
+
+**Boards 79 to 82 were added on 2026-12-05** (the third pass, answering [`../map-systems-brief.md`](../map-systems-brief.md)) and are the only pictures taken that day; boards 1 to 78 are the 2026-11-29 export. `source/` is current for the files the third pass changed (`canvas.json`, `pane.css`, `SystemCard.dc.html`, `Layers.dc.html`) and its four new boards. SystemCard gained one state (on, nothing running) and Layers a status line and "Show the usual systems"; the earlier boards that mount them look as they did, but were not rendered again.
 
 ## Notes on the canvas
+
+- **Third pass · switching systems on and off**
+- Answers docs/design/map-systems-brief.md (PR 215). The owner chose on Dec 5: the one-system view stays what is left when the others are off, and is announced; every system may be switched off, with a way back; a returning rider gets their own choice, marked only on the Systems button. The rest is on the spec board, each line the design proposes marked so. Not drawn: the map itself in each set. Illustrative: train counts and the two “next” times.
 
 - **Desktop · 1440 × 900**
 - **Second pass · the pane put away, system cards, a card for any train, a picked train’s kind, three shortcuts**
