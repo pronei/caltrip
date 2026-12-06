@@ -183,6 +183,13 @@ func (b *Builder) Network(in Input) *NetworkView {
 			st.Note = NoLiveData
 		}
 		st.Vehicles = len(vs)
+		if st.Vehicles == 0 && hasTimetable(sys) {
+			// Nothing running: the earliest timetabled departure after the view's clock, from any of its stations.
+			if d, ok := b.tt.First(sys, in.Now); ok {
+				at := d.At.UTC()
+				st.NextAt = &at
+			}
+		}
 		v.Systems = append(v.Systems, st)
 		v.Vehicles = append(v.Vehicles, vs...)
 	}

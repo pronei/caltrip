@@ -51,7 +51,7 @@ export function legendFor(
     ) : undefined,
     lines,
     linesHead: id === "ferry" ? "Routes" : undefined,
-    linesNote: lines?.length ? `Each in its own colour while ${name} is the only system on.` : undefined,
+    linesNote: lines?.length ? (o.solo ? `Each in its own colour now: ${name} is the only system on.` : `Each in its own colour while ${name} is the only system on.`) : undefined,
     marksHead: id === "ferry" ? "Boats" : "Trains",
     marks,
     stopsHead: id === "muni" ? "Stops" : undefined,

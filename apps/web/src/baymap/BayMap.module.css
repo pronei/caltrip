@@ -166,6 +166,9 @@
   border: 0; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700; cursor: pointer;
 }
+/* The count the Systems button (and, put away, the pane button's tip) carries when the set isn't the usual four: mono. */
+.count { white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; }
+.systemsButton .count { color: var(--ct-ink-2); }
 .systemsButton:hover { background: var(--ct-surface-2); }
 .systemsButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 /* The Area's switches, as chips at the end of its pane. */

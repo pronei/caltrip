@@ -1,23 +1,27 @@
 // On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (point at a head
 // to peek its key, click to pin it, the switch beside it to show or hide the system), then Roads, the traffic switch.
 // The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
-// from the same data. Bay-mode code: only ../bay.tsx imports it.
+// from the same data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
+// is there whenever the set isn't the usual four. Bay-mode code: only ../bay.tsx imports it.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_DEFAULT_ON, SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
 import type { ReactNode } from "react";
-import { cx } from "../../map/format";
+import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
 import type { SystemsOn } from "../systems";
-import { cardNote } from "../cardWords";
+import { cardNote, setStatus } from "../cardWords";
 import { systemNote } from "../words";
 import { legendFor } from "./systemKeys";
+import { ShowUsual } from "./Usual";
 import p from "./OnTheMap.module.css";
 import pane from "./pane.module.css";
 
 export type OnTheMapProps = {
   systems: SystemsOn;
   onSystem(id: SystemId, on: boolean): void;
+  /** "Show the usual systems": the defaults back. */
+  onUsual(): void;
   empty: SystemId[];
   status?: NetworkSystemStatus[];
   replay?: boolean;
@@ -37,6 +41,13 @@ export type OnTheMapProps = {
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
+
+const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** "6:25 AM": a time from the service, on the line's clock, as the page prints clock times; "" if it doesn't parse. */
+const clockOf = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? formatClock(HHMM.format(t)) : "";
+};
 
 /** Caltrain's card counts the list's trains, the ones only the timetable places too, and says how many those are. */
 function caltrainNote(c: OnTheMapProps["caltrain"], o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean }): string {
@@ -78,6 +89,8 @@ export function OnTheMap(props: OnTheMapProps) {
   // chunk of its own in every map page's first script.
   const onIds = SYSTEMS.filter((id) => props.systems[id]);
   const soloId = onIds.length === 1 ? onIds[0] : null;
+  // Not the usual four (../systems.ts isUsual, inline for the same reason): the way back shows.
+  const usual = SYSTEMS.every((id) => props.systems[id] === SYSTEM_DEFAULT_ON[id]);
   // The Caltrain stations each system meets, in line order, San Francisco to Gilroy.
   const meets = (id: SystemId) => props.stations.filter((st) => props.interchanges[st.id]?.includes(id)).map((st) => st.name);
   const each = SYSTEMS.map((id) => {
@@ -85,7 +98,7 @@ export function OnTheMap(props: OnTheMapProps) {
     const on = props.systems[id] && !missing;
     const status = row(id);
     const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail });
-    const o = { on, missing, status, replay: props.replay };
+    const o = { on, missing, status, replay: props.replay, format: clockOf };
     return { id, on, missing, legend, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });
   return (
@@ -114,6 +127,9 @@ export function OnTheMap(props: OnTheMapProps) {
         <div className="ct-nojs-only">
           {each.map(({ id, legend }) => <PlainKey key={id} id={id} legend={legend} />)}
         </div>
+        {/* One polite region, there from the first render, so a change to it is announced: which system is alone, or none. */}
+        <p className={p.status} role="status">{setStatus(props.systems)}</p>
+        {usual ? null : <ShowUsual onClick={props.onUsual} />}
       </div>
       {/* Traffic is a switch too: without script there is nothing to show here. */}
       <div className={cx(p.group, "ct-js-only")} role="group" aria-labelledby={`${props.headingId}-roads`}>

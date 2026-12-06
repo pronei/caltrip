@@ -24,7 +24,8 @@ import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
 import { nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, load, save, type SystemsOn } from "../baymap/systems";
+import { defaults, isUsual, load, save, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { ShowUsual } from "../baymap/pane/Usual";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { trainSaid } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
@@ -163,6 +164,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [paneChoice, setPaneChoice] = useState<PaneChoice>("open");
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [locateSaid, setLocateSaid] = useState<string | null>(null);
+  /** The pane's polite word about the pick: said once, when switching a system off lets its train go. */
+  const [pickSaid, setPickSaid] = useState("");
   const [locating, setLocating] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [network, setNetwork] = useState<PageNetwork | null>(null);
@@ -189,6 +192,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
   const pickRef = useRef<string | null>(null);
+  /** The picked train's system, as the last render resolved it: a switch that turns it off lets the train go. */
+  const pickedSystemRef = useRef<SystemId | null>(null);
 
   const shellEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -487,16 +492,26 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (v) controller.current.setViewport(v);
   }, [sheet, measure]);
 
-  const onSystem = useCallback((id: SystemId, on: boolean) => {
-    const next = { ...systemsRef.current, [id]: on };
+  /**
+   * A new set of systems, from a switch or "Show the usual systems": kept on the device, drawn, and at Bay framed. The
+   * picked train's system switched off lets the train go, and the pane says so once.
+   */
+  const putSystems = useCallback((next: SystemsOn) => {
+    const was = pickedSystemRef.current;
     setSystems(next);
     save(storage(), next);
     const c = controller.current;
     c?.setSystems(next);
+    if (was && systemsRef.current[was] && !next[was]) {
+      onPickRef.current(null);
+      setPickSaid(`${SYSTEM_NAME[was]} is off, so its train is no longer followed.`);
+    }
     // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put.
     const v = followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
   }, [measure, p.extents]);
+  const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
+  const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
 
   /**
    * The Systems button: the sheet to half, its system switches' heading at the top of the sheet's list, and focus
@@ -515,6 +530,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const onPick = useCallback((id: string | null) => {
     // "Stop following" in a pane the rider brought back: its card goes, and focus goes back to the pane's button.
     if (id === null && reopenedRef.current && document.activeElement?.closest(`[aria-label="${PICKED_LABEL}"]`)) paneButton.current?.focus();
+    // A new pick clears what was said about the last one, so the same words can be said again.
+    if (id !== null) setPickSaid("");
     setPick(id);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, []);
@@ -542,6 +559,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   /** Put away: the rider's choice, from 900px, on the map (the Station view's sheet and a map that failed stay). */
   const away = mode === "map" && !mapFailed && paneAway(paneChoice, width);
   const paneName = away ? "Show panel" : "Hide panel";
+  // The Systems button's count; from 900px the pane's own button carries it while the pane is away (open, the cards say it).
+  const sysLabel = systemsLabel(systems);
+  const paneCount = away ? sysLabel.count : null;
 
   // Away, the pane is inert as well as off screen. Set imperatively: React 18 and 19 treat the `inert` prop
   // differently (the kit's Sheet does the same). Gone with focus inside it (the window widened past 900px while the
@@ -629,6 +649,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined }
     : null;
   const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
+  pickedSystemRef.current = badgeOf?.system ?? null;
   const lastBadge = useRef(badgeOf);
   if (badgeOn) lastBadge.current = badgeOf;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
@@ -763,8 +784,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         </div>
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
         {mode === "map" ? (
-          <button type="button" className={cx(s.systemsButton, "ct-js-only")} data-systems-button="" onClick={toSystems}>
-            <Icon name="layers" size={20} />Systems
+          <button type="button" className={cx(s.systemsButton, "ct-js-only")} data-systems-button="" aria-label={sysLabel.label} onClick={toSystems}>
+            <Icon name="layers" size={20} />{sysLabel.text}{sysLabel.count ? <> <span className={s.count}>· {sysLabel.count}</span></> : null}
           </button>
         ) : null}
       </header>
@@ -835,13 +856,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       {/* The pane's own button, drawn on top of the controls column but just before the pane in the tab order. Its
           name shows beside it after a rest (CSS), so the tip is only a picture of the name. */}
       {mapReady && mode === "map" && wide ? (
-        <button ref={paneButtonRef} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneName} onClick={() => putPane(away ? "open" : "away")}>
+        <button ref={paneButtonRef} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneCount ? `${paneName}. ${sysLabel.label}` : paneName} onClick={() => putPane(away ? "open" : "away")}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M14.5 5v14" /><path className={s.chevron} d="M7.5 9.5 10 12l-2.5 2.5" /></svg>
-          <span className={s.tip} aria-hidden="true" data-tip="">{paneName}</span>
+          <span className={s.tip} aria-hidden="true" data-tip="">{paneName}{paneCount ? <> · {sysLabel.text} <span className={s.count}>· {paneCount}</span></> : null}</span>
         </button>
       ) : null}
       {mode === "map" ? (
         <div ref={paneEl} id="map-pane" onClickCapture={onMapLink}>
+          {/* The pane's polite word about the pick, in the page from the first render so a change is announced. */}
+          <p className="ct-sr" role="status" data-pick-said="">{pickSaid}</p>
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance()} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet
@@ -860,12 +883,16 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 stationName={stationName}
                 feedOf={feedOf}
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
-                switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
+                switches={<>
+                  <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>
+                  {isUsual(systems) ? null : <ShowUsual onClick={onUsual} />}
+                </>}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
               bayMode ? <bayMode.BaySheet
                 systems={systems}
                 onSystem={onSystem}
+                onUsual={onUsual}
                 empty={p.empty}
                 lines={p.systemLines}
                 trains={positions}

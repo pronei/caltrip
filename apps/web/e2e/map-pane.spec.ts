@@ -277,3 +277,128 @@ for (const theme of ["light", "dark"] as const) {
     });
   });
 }
+
+// Switching systems: what the pane says (WP23's third pass, boards 79, 80 and 82). A status line under the cards when
+// one system or none is on, "Show the usual systems" whenever the set isn't the usual four, the count on the Systems
+// button (and, put away, on the pane's own), and the picked train let go when its system is switched off.
+const SYSTEMS_KEY = "caltrip.mapSystems";
+const ALONE = "Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.";
+const NONE = "Every system is off. The map shows streets and water only.";
+const sw = (page: Page, name: string) => page.getByRole("switch", { name: `${name} on the map` });
+const statusLine = (page: Page) => page.locator("section[aria-labelledby='bay-systems'] [role='status']");
+const usualButton = (page: Page) => page.getByRole("button", { name: "Show the usual systems" });
+
+test.describe("which systems are on, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("down to one system: the status line and the way back; the way back restores the four and takes both away", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await expect(statusLine(page)).toHaveText("");
+    await expect(usualButton(page)).toHaveCount(0);
+    for (const name of ["Caltrain", "VTA light rail", "Muni Metro"]) await sw(page, name).click();
+    await expect(statusLine(page)).toHaveText(ALONE);
+    await expect(usualButton(page)).toBeVisible();
+    await usualButton(page).click();
+    for (const name of ["Caltrain", "BART", "VTA light rail", "Muni Metro"]) await expect(sw(page, name)).toHaveAttribute("aria-checked", "true");
+    for (const name of ["Ferries", "Regional rail"]) await expect(sw(page, name)).toHaveAttribute("aria-checked", "false");
+    await expect(statusLine(page)).toHaveText("");
+    await expect(usualButton(page)).toHaveCount(0);
+    expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SYSTEMS_KEY))!)).toEqual({ caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false });
+  });
+
+  test("all six off: the none-on line, the map still moves, and the choice survives a reload", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page, "/map/", { network: NETWORK });
+    for (const name of ["Caltrain", "BART", "VTA light rail", "Muni Metro"]) await sw(page, name).click();
+    await expect(statusLine(page)).toHaveText(NONE);
+    await expect(usualButton(page)).toBeVisible();
+    await expect(page.locator("[data-trains]")).toContainText("Caltrain is switched off.");
+    await settled(page);
+    const zoom = Number(await page.locator(shell).getAttribute("data-zoom"));
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(async () => Number(await page.locator(shell).getAttribute("data-zoom"))).toBeGreaterThan(zoom + 0.5);
+    await page.reload();
+    await settled(page);
+    for (const name of ["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]) await expect(sw(page, name)).toHaveAttribute("aria-checked", "false");
+    await expect(statusLine(page)).toHaveText(NONE);
+    expect(errors).toEqual([]);
+  });
+
+  test("switching off the picked train's system lets the train go, and the pane says so once", async ({ page }) => {
+    await open(page, "/map/?train=bart%3A1973133", { network: NETWORK });
+    const badge = page.locator("[data-badge]");
+    await expect(badge).toBeVisible();
+    await sw(page, "BART").click();
+    await expect(badge).toBeHidden();
+    await expect(page.locator("#map-pane [data-pick-said]")).toHaveText("BART is off, so its train is no longer followed.");
+    await expect(page.locator("#map-pane [role='status'][data-pick-said]")).toHaveCount(1);
+    await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("train")).toBeNull();
+    // Back on, the train stays let go.
+    await sw(page, "BART").click();
+    await page.waitForTimeout(300);
+    await expect(badge).toBeHidden();
+  });
+
+  test("put away, the pane's button carries the count; open, it doesn't", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await sw(page, "Ferries").click();
+    await expect(page.getByRole("button", { name: "Hide panel", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Hide panel" }).click();
+    const button = page.getByRole("button", { name: "Show panel. Systems, 5 of 6 on the map", exact: true });
+    await expect(button).toBeVisible();
+    await expect(button.locator("[data-tip]")).toHaveText("Show panel · Systems · 5 of 6");
+  });
+
+  test("the Area's chips have the same way back", async ({ page }) => {
+    await open(page, "/map/millbrae/", { network: NETWORK });
+    const area = page.locator("section[aria-labelledby='area-systems']");
+    await expect(area.getByRole("button", { name: "Show the usual systems" })).toHaveCount(0);
+    const ferries = area.getByRole("button", { name: "Ferries", exact: true });
+    await ferries.click();
+    await expect(ferries).toHaveAttribute("aria-pressed", "true");
+    await area.getByRole("button", { name: "Show the usual systems" }).click();
+    await expect(ferries).toHaveAttribute("aria-pressed", "false");
+    await expect(area.getByRole("button", { name: "Show the usual systems" })).toHaveCount(0);
+  });
+});
+
+test.describe("which systems are on, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Systems button carries the count, in words a screen reader hears", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    const button = page.locator("button[data-systems-button]");
+    await expect(button).toHaveText("Systems");
+    await expect(button).toHaveAccessibleName("Systems");
+    await button.click();
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    await sw(page, "Ferries").click();
+    await expect(button).toHaveText("Systems · 5 of 6");
+    await expect(button).toHaveAccessibleName("Systems, 5 of 6 on the map");
+    // The way back sits at the foot of On the map, reachable at half height.
+    await expect(usualButton(page)).toBeVisible();
+    await usualButton(page).click();
+    await expect(button).toHaveAccessibleName("Systems");
+  });
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test.describe(`only BART on, ${viewport.width}px (${theme})`, () => {
+      test.use({ viewport, colorScheme: theme });
+
+      test("passes axe", async ({ page }) => {
+        await page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false })), SYSTEMS_KEY);
+        await open(page, "/map/", { network: NETWORK });
+        if (viewport.width < 900) await page.locator("button[data-systems-button]").click();
+        await expect(statusLine(page)).toHaveText(ALONE);
+        await expect(usualButton(page)).toBeVisible();
+        expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded")), "Archivo loaded").toBe(true);
+        const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+        expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      });
+    });
+  }
+}

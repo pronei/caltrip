@@ -32,7 +32,8 @@ const CONTROLS: Record<string, string> = {
   failNote: '[class*="_failNote_"]',
   shortcuts: 'nav[aria-label="Map views"]',
   systems: "button[data-systems-button]",
-  pane: 'button[aria-label="Hide panel"], button[aria-label="Show panel"]',
+  // Put away with a set that isn't the usual one, its name carries the count: "Show panel. Systems, 5 of 6 on the map".
+  pane: 'button[aria-label^="Hide panel"], button[aria-label^="Show panel"]',
   glance: "button[data-floating-glance]",
   sheet: 'section[class*="_sheet_"]',
 };
@@ -40,7 +41,7 @@ const CONTROLS: Record<string, string> = {
 const CLICKABLE = [
   'a[aria-label="Caltrip home"]', 'button[aria-label^="North,"]', 'button[aria-label="Show where I am"]', 'button[aria-label="Zoom in"]',
   'button[aria-label="Zoom out"]', 'nav[aria-label="Map views"] a', '[class*="_attribution_"] a', 'section[class*="_sheet_"] > button',
-  "button[data-systems-button]", 'button[aria-label="Hide panel"]', 'button[aria-label="Show panel"]', "button[data-floating-glance]",
+  "button[data-systems-button]", 'button[aria-label^="Hide panel"]', 'button[aria-label^="Show panel"]', "button[data-floating-glance]",
 ];
 
 async function open(page: Page, path: string, kind: string) {

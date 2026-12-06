@@ -24,10 +24,11 @@ const TRAINS: MapVehicle[] = [
   { ...base, train: 427, service: "limited", direction: "nb", between: ["san-mateo", "burlingame"], fraction: 0.2, provenance: "schedule" },
 ];
 const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
+const only = (id: keyof SystemsOn): SystemsOn => ({ ...allOff, [id]: true });
 const doc = (el: ReactElement) => new DOMParser().parseFromString(`<body>${renderToString(el)}</body>`, "text/html");
 type BayProps = Parameters<typeof BaySheet>[0];
 const bayEl = (over: Partial<BayProps> = {}) =>
-  createElement(BaySheet, { systems: defaults(), onSystem: () => {}, empty: [], lines: {}, trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, stations: corridor.stations, interchanges: interchanges(), corridor, now: NOW, ...over });
+  createElement(BaySheet, { systems: defaults(), onSystem: () => {}, onUsual: () => {}, empty: [], lines: {}, trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, stations: corridor.stations, interchanges: interchanges(), corridor, now: NOW, ...over });
 /** The Bay pane as static markup, to read its order. */
 const bay = (over: Partial<BayProps> = {}) => renderToString(bayEl(over));
 /** The Bay pane as a document, to query. */
@@ -124,6 +125,39 @@ describe("the Bay sheet", () => {
     expect(head("vta")).toContain("No live data right now");
     expect(head("muni")).toContain("No live data right now");
     expect(head("caltrain")).toContain("3 trains · positions from 511 · 1 from the timetable");
+  });
+  it("the way back shows only when the set isn't the usual one", () => {
+    expect(bay({ systems: defaults() })).not.toContain("Show the usual systems");
+    for (const systems of [only("bart"), allOff, { ...defaults(), ferry: true }]) {
+      const d = bayDoc({ systems, traffic: createElement("div", { "data-roads": "" }) });
+      const back = [...d.querySelectorAll("section[aria-labelledby='bay-systems'] button")].filter((b) => b.textContent === "Show the usual systems");
+      expect(back).toHaveLength(1);
+      expect(back[0].getAttribute("type")).toBe("button");
+      // After the cards and the status line, before Roads.
+      const roads = d.querySelector("[data-roads]")!;
+      expect(back[0].compareDocumentPosition(roads) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(d.querySelector("[data-system-card='rail']")!.compareDocumentPosition(back[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+  it("one status line under the cards, there from the first render, says when one system or none is on", () => {
+    const status = (systems: SystemsOn) => {
+      const found = [...bayDoc({ systems }).querySelectorAll("section[aria-labelledby='bay-systems'] [role='status']")];
+      expect(found).toHaveLength(1);
+      return found[0].textContent;
+    };
+    expect(status(defaults())).toBe("");
+    expect(status({ ...defaults(), ferry: true })).toBe("");
+    expect(status(only("bart"))).toBe("Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.");
+    expect(status(allOff)).toBe("Every system is off. The map shows streets and water only.");
+    const d = bayDoc({ systems: only("bart") });
+    const line = d.querySelector("section[aria-labelledby='bay-systems'] [role='status']")!;
+    expect(d.querySelector("[data-system-card='rail']")!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.closest(".ct-js-only")).toBeNull();
+  });
+  it("a quiet ferry card gives the next sailing on the line's clock, by the timetable", () => {
+    const status = [{ system: "ferry", feed: "511", positions: "reported", asOf: new Date(NOW).toISOString(), stale: false, vehicles: 0, nextAt: "2026-11-25T14:25:00Z" }] as NetworkSystemStatus[];
+    const d = bayDoc({ systems: { ...defaults(), ferry: true }, status });
+    expect(d.querySelector("[data-system-card='ferry'] button[aria-expanded]")!.textContent).toBe("Ferries, On · no boats running right now. Next sailing 6:25 AM, by the timetable");
   });
   it("On the map has six switches named for their systems, then Roads", () => {
     const html = bay({});

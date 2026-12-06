@@ -154,6 +154,8 @@ export interface NetworkSystemStatus {
   note?: string;
   /** How often this system's feed is fetched now; absent when the budget has switched it off. */
   everySeconds?: number;
+  /** The next timetabled departure, when it has a timetable (ferries, regional rail) and nothing running; absent from an older service. */
+  nextAt?: string;
 }
 
 /** Every system's trains. The header follows 511's regional positions feed. */

@@ -22,3 +22,6 @@
 .plainMark svg { max-height: 20px; }
 .plainSwatch { display: inline-block; width: 18px; height: 4px; border-radius: 2px; box-shadow: 0 0 0 1px var(--ct-ink); }
 .plainNote { margin: var(--ct-space-1) 0 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+/* The status line under the cards: one polite region, in the page from the first render; empty, it takes no room. */
+.status { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.status:not(:empty) { margin-top: var(--ct-space-3); }

@@ -42,3 +42,15 @@ export function solo(on: SystemsOn): SystemId | null {
   const ids = SYSTEMS.filter((id) => on[id]);
   return ids.length === 1 ? ids[0] : null;
 }
+
+/** The usual set: the defaults, Caltrain, BART, VTA and Muni on and the rest off. */
+export function isUsual(on: SystemsOn): boolean {
+  return SYSTEMS.every((id) => on[id] === SYSTEM_DEFAULT_ON[id]);
+}
+
+/** The Systems button: its word, the count it carries when the set isn't the usual one, and the name it is heard by. */
+export function systemsLabel(on: SystemsOn): { text: string; count: string | null; label: string } {
+  if (isUsual(on)) return { text: "Systems", count: null, label: "Systems" };
+  const n = SYSTEMS.filter((id) => on[id]).length;
+  return n ? { text: "Systems", count: `${n} of ${SYSTEMS.length}`, label: `Systems, ${n} of ${SYSTEMS.length} on the map` } : { text: "Systems", count: "none on", label: "Systems, none on the map" };
+}

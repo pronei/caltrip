@@ -121,6 +121,16 @@ describe("the ring of the Bay", () => {
       for (const id of SYSTEMS) for (const p of EXTENTS[id]!) expect(inside(none, v, p), id).toBe(true);
     }
   });
+  it("Bay frames the ring when nothing is on, even with no lines to fit", () => {
+    for (const extents of [EXTENTS, {}]) for (const v of [PHONE, DESK]) {
+      const c = bayFraming(extents, only(), v);
+      expect(Number.isFinite(c.zoom)).toBe(true);
+      expect(c.center[0]).toBeGreaterThan(RING[0][0]);
+      expect(c.center[0]).toBeLessThan(RING[1][0]);
+      expect(c.center[1]).toBeGreaterThan(RING[0][1]);
+      expect(c.center[1]).toBeLessThan(RING[1][1]);
+    }
+  });
 });
 
 describe("framings", () => {

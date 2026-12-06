@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
-import { cardNote, systemHow } from "./cardWords";
+import { cardNote, setStatus, systemHow } from "./cardWords";
+import { defaults, type SystemsOn } from "./systems";
 import { ageWords, howKnownNet, otherTrainSaid, sinceWords, systemNote } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
@@ -17,6 +18,8 @@ const V: NetworkVehicle = {
   destination: "Antioch",
   provenance: "live",
 };
+const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
+const only = (id: keyof SystemsOn): SystemsOn => ({ ...allOff, [id]: true });
 const names: Record<string, string> = { "bart:millbrae": "Millbrae" };
 const nameOf = (id: string) => names[id];
 
@@ -98,6 +101,29 @@ describe("a system's card in words", () => {
     expect(cardNote("muni", { on: true, missing: false, status: row({ system: "muni", positions: "none", asOf: null, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("bart", { on: true, missing: false, status: row({ stale: true, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("vta", { on: true, missing: false })).toBe("No live data right now");
+  });
+  it("a quiet ferry card gives the next sailing when the service sends one, and stops short when it doesn't", () => {
+    const quiet = row({ system: "ferry", feed: "511", positions: "reported", vehicles: 0 });
+    const format = () => "6:25 AM";
+    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet, nextAt: "2026-12-02T06:25:00-08:00" }, format }))
+      .toBe("On · no boats running right now. Next sailing 6:25 AM, by the timetable");
+    expect(cardNote("ferry", { on: true, missing: false, status: quiet })).toBe("On · no boats running right now");
+    expect(cardNote("ferry", { on: true, missing: false, status: quiet, format })).toBe("On · no boats running right now");
+  });
+  it("a quiet regional rail card gives its next train; BART, VTA and Muni have no timetable to give", () => {
+    const quiet = (system: NetworkSystemStatus["system"]) => row({ system, feed: "511", positions: "reported", vehicles: 0, nextAt: "2026-12-02T05:42:00-08:00" });
+    const format = () => "5:42 AM";
+    expect(cardNote("rail", { on: true, missing: false, status: quiet("rail"), format })).toBe("On · no trains running right now. Next 5:42 AM, by the timetable");
+    expect(cardNote("vta", { on: true, missing: false, status: quiet("vta"), format })).toBe("On · nothing running right now");
+    // A silent feed is no live data, timetable or not: the next departure is only for a quiet one.
+    expect(cardNote("ferry", { on: true, missing: false, status: { ...quiet("ferry"), positions: "none", asOf: null }, format })).toBe("No live data right now");
+  });
+  it("says when one system or none is on, and nothing otherwise", () => {
+    expect(setStatus(only("bart"))).toBe("Only BART is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.");
+    expect(setStatus(only("rail"))).toContain("Only Regional rail is on");
+    expect(setStatus(allOff)).toBe("Every system is off. The map shows streets and water only.");
+    expect(setStatus(defaults())).toBe("");
+    expect(setStatus({ ...allOff, bart: true, muni: true })).toBe("");
   });
   it("a card with trains says what its row says", () => {
     expect(cardNote("bart", { on: true, missing: false, status: row({}) })).toBe("38 trains · estimated from BART’s stop times");

@@ -76,3 +76,12 @@ a.st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 /* A block, not flex, so a line too long for the strip ends in an ellipsis; its words are spaced by their own spaces. */
 .g2 { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g2 > * { vertical-align: middle; }
+
+/* ── The way back to the usual systems (./Usual.tsx): after the switches, simply there (no travel) ──────────────── */
+.usual {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); margin-top: var(--ct-space-3); padding: 0 var(--ct-space-4);
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink);
+  font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; font-weight: 700; cursor: pointer;
+}
+.usual:hover { background: var(--ct-surface-2); }
+.usual:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }

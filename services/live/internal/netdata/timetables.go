@@ -133,6 +133,21 @@ func (t *Timetables) Next(system, station string, after time.Time, n int) []Depa
 	return out
 }
 
+// First is the system's earliest departure after the given time, from any of
+// its stations, as Next reads each station's.
+func (t *Timetables) First(system string, after time.Time) (Departure, bool) {
+	var first Departure
+	ok := false
+	for station := range t.at[system] {
+		for _, d := range t.Next(system, station, after, 1) {
+			if !ok || d.At.Before(first.At) {
+				first, ok = d, true
+			}
+		}
+	}
+	return first, ok
+}
+
 func has(days []string, d string) bool {
 	for _, x := range days {
 		if x == d {

@@ -51,6 +51,8 @@ const shortNote = (n: PositionsNote) => (n.source === "live" ? "positions from 5
 export type BaySheetProps = {
   systems: SystemsOn;
   onSystem(id: SystemId, on: boolean): void;
+  /** "Show the usual systems", under On the map's cards. */
+  onUsual(): void;
   empty: SystemId[];
   /** Every system's lines by name and colour, for its key. */
   lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
@@ -91,6 +93,7 @@ export function BaySheet(p: BaySheetProps) {
       <OnTheMap
         systems={p.systems}
         onSystem={p.onSystem}
+        onUsual={p.onUsual}
         empty={p.empty}
         status={p.status}
         replay={p.source === "replay"}

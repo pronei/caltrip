@@ -200,7 +200,7 @@ test.describe("on a wide screen", () => {
     await page.locator("[data-system-card='bart'] button[aria-expanded]").click();
     const key = page.getByRole("region", { name: "BART on the map" });
     await expect(key.locator("li").filter({ hasText: /^(Blue|Green|Grey|Orange|Red|Yellow)$/ })).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
-    await expect(key).toContainText("Each in its own colour while BART is the only system on.");
+    await expect(key).toContainText("Each in its own colour now: BART is the only system on.");
     await expect.poll(async () => (await lines(page)).every((p) => p.system === "bart" && p.solo === true && /^#[0-9a-f]{6}$/.test(String(p.color)))).toBe(true);
     // A second system on: one colour per system again.
     await page.getByRole("switch", { name: /^VTA light rail/ }).click();

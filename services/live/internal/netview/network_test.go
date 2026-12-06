@@ -494,3 +494,51 @@ func TestEverySecondsPerSystem(t *testing.T) {
 		t.Errorf("rows: caltrain %v, bart %v, vta %v", c.EverySeconds, b.EverySeconds, vt.EverySeconds)
 	}
 }
+
+// quietFerries is every feed fresh and the ferries reported, with nothing on any line: a healthy ferry row with no
+// boats. `extra` goes into the regional positions feed.
+func quietFerries(now time.Time, extra ...*gtfs.FeedEntity) Input {
+	in := Input{Now: now, Every: time.Minute, Positions: map[string]string{"vta": "reported", "bart": "estimated", "ferry": "reported"}}
+	at := now.Add(-10 * time.Second)
+	in.RegionalVehicles = fresh(message(at, extra...), at)
+	in.RegionalTrips = fresh(message(at), at)
+	in.BARTTrips = fresh(message(at), at)
+	return in
+}
+
+func TestNextAtForAQuietTimetabledSystem(t *testing.T) {
+	// Tuesday 03:10 Pacific: Monday's 24:30 has sailed; the first sailing from any terminal is 07:00 from San Francisco.
+	now := time.Date(2026, 12, 1, 3, 10, 0, 0, time.FixedZone("PST", -8*3600))
+	v := builder(t).Network(quietFerries(now))
+	ferry := system(v, "ferry")
+	// The page calls a system quiet (on, nothing running) by exactly these: not stale, an asOf, positions not "none",
+	// no vehicles. Pinned here against what the builder sends for a healthy ferry row with no boats.
+	if ferry.Stale || ferry.AsOf == nil || ferry.Positions == PositionsNone || ferry.Vehicles != 0 {
+		t.Fatalf("quiet ferry row %+v", ferry)
+	}
+	want := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
+	if ferry.NextAt == nil || !ferry.NextAt.Equal(want) || !ferry.NextAt.After(now) {
+		t.Fatalf("ferry nextAt %v, want %v", ferry.NextAt, want)
+	}
+	b, _ := json.Marshal(ferry)
+	if !strings.Contains(string(b), `"nextAt":"2026-12-01T15:00:00Z"`) {
+		t.Errorf("ferry row on the wire: %s", b)
+	}
+	for _, sys := range []string{"bart", "vta"} {
+		s := system(v, sys)
+		b, _ := json.Marshal(s)
+		if s.NextAt != nil || strings.Contains(string(b), "nextAt") {
+			t.Errorf("%s has no timetable, so no nextAt: %s", sys, b)
+		}
+	}
+}
+
+func TestNoNextAtWhileSomethingRuns(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 10, 0, 0, time.FixedZone("PST", -8*3600))
+	boat := position("SB:x", "SB:OA", -122.35, 37.795)
+	boat.Vehicle.Timestamp = ts(now.Add(-10 * time.Second))
+	ferry := system(builder(t).Network(quietFerries(now, boat)), "ferry")
+	if ferry.Vehicles != 1 || ferry.NextAt != nil {
+		t.Errorf("ferry with a boat running %+v", ferry)
+	}
+}

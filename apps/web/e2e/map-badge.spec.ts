@@ -176,7 +176,7 @@ test.describe("the picked train's badge", () => {
     await expect(page.getByText("That train isn't on the map right now").filter({ visible: true })).toBeVisible();
   });
 
-  test("a picked train whose system is switched off takes its badge with it, and brings it back on its train", async ({ page }) => {
+  test("a picked train whose system is switched off lets its badge go, and switching back on doesn't bring it back", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, "/map/?train=bart%3A1973133");
@@ -184,7 +184,20 @@ test.describe("the picked train's badge", () => {
     await expect(badge).toBeVisible();
     await page.getByRole("switch", { name: "BART on the map" }).click();
     await expect(badge).toBeHidden();
-    // Meanwhile the map moves on, so the train's old place is somewhere else on screen.
+    await page.getByRole("switch", { name: "BART on the map" }).click();
+    await page.waitForTimeout(500);
+    await expect(badge).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test("a train picked while its system is off gets its badge when the system comes on, on its train", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("caltrip.mapSystems", JSON.stringify({ bart: false })));
+    await open(page, "/map/?train=bart%3A1973133");
+    const badge = page.locator("[data-badge]");
+    await expect(badge).toHaveCount(0);
+    // Meanwhile the map moves on.
     await page.evaluate(() => {
       const m = (window as unknown as { __caltripMap: { getCenter(): { lng: number; lat: number }; jumpTo(o: object): void } }).__caltripMap;
       const c = m.getCenter();
@@ -193,7 +206,7 @@ test.describe("the picked train's badge", () => {
     await page.waitForTimeout(500);
     await page.getByRole("switch", { name: "BART on the map" }).click();
     await expect(badge).toBeVisible();
-    // Measured once, not polled: it never shows where the train was before.
+    // Measured once, not polled: it shows on its train from its first frame.
     const at = await drawn(page, "bart:1973133");
     const box = (await badge.boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThanOrEqual(2);

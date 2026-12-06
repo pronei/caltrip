@@ -45,6 +45,11 @@ describe("each system's key", () => {
     expect(l.linesNote).toBe("Each in its own colour while BART is the only system on.");
     expect(legendFor("caltrain", base).linesNote).toBeUndefined();
   });
+  it("says its lines are in their own colours now while it is the only system on", () => {
+    const l = legendFor("bart", { ...base, solo: true, lines: [{ name: "Yellow", color: "#ffff33" }] });
+    expect(l.linesNote).toBe("Each in its own colour now: BART is the only system on.");
+    expect(legendFor("rail", { ...base, solo: true, lines: [{ name: "ACE", color: "#8b2a8b" }] }).linesNote).toBe("Each in its own colour now: Regional rail is the only system on.");
+  });
   it("its last line is how often the service asks, in the service's own figure", () => {
     expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }) }).how).toBe("BART’s stop times, about every 30 seconds");
     expect(legendFor("bart", { ...base, status: row({}), replay: true }).how).toBe("A replayed 511 recording, on its clock");
