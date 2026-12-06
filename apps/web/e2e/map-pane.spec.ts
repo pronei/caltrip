@@ -617,9 +617,22 @@ const cardAt = (page: Page, i: number) => page.locator("[data-system-card]").nth
 const ys = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
 /** The middle of each head on the page. */
 const middles = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
-/** The cards scrolled into the pane's view, so the pointer can reach all six. */
+/** How far the pane's own scroller (the one a rider's wheel moves) is scrolled. */
+const paneScroll = (page: Page) => page.locator("[data-system-card]").first().evaluate((e) => {
+  let p = e.parentElement!;
+  while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+  return p.scrollTop;
+});
+/**
+ * The cards scrolled to the top of the pane's view, so the pointer can reach all six. Only the pane scrolls, as under a
+ * rider's wheel: scrollIntoView would also scroll the map's `overflow: hidden` shell, a place no rider can reach.
+ */
 async function toCards(page: Page) {
-  await page.locator("[data-system-card]").first().evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await page.locator("[data-system-card]").first().evaluate((e) => {
+    let p = e.parentElement!;
+    while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+    p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top;
+  });
   await page.waitForTimeout(50);
 }
 
@@ -662,6 +675,7 @@ test.describe("the cards, with motion", () => {
     await open(page, "/map/", { network: NETWORK });
     await toCards(page);
     const tops = await ys(page);
+    const scrolled = await paneScroll(page);
     await heads(page).nth(1).click();
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
@@ -684,13 +698,20 @@ test.describe("the cards, with motion", () => {
     // The pinned card's own switch leaves it pinned.
     await cardAt(page, 1).getByRole("switch").click();
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
-    // Both back on, a second click on the head unpins it, and the cards close up again.
+    // Both back on. BART's note went to one line and back, so the cards below Carry: let them land before the next
+    // click. Clicking VTA's switch mid-glide makes Playwright retry it as "not stable", and its retries scrollIntoView
+    // with block "end", "center" or "start", scrolling the pane (and the shell) under the test.
     await cardAt(page, 1).getByRole("switch").click();
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    expect(await ys(page), "the cards below BART are back where they were").toEqual(pinned);
     await vtaSwitch.click();
+    expect(await paneScroll(page), "nothing so far has scrolled the pane").toBe(scrolled);
+    // A second click on the head unpins it, and the cards close up again with the pane where it was.
     await heads(page).nth(1).click();
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.mouse.move(700, 450);
     await expect.poll(() => ys(page)).toEqual(tops);
+    expect(await paneScroll(page)).toBe(scrolled);
   });
 
   test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
