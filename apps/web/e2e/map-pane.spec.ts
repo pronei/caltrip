@@ -838,10 +838,9 @@ test.describe("the cards and the sheet, on a phone", () => {
     await ctx.close();
   });
 
-  // DEFECT (found in Task 15, not fixed here): the kit's Sheet asks for full when focus lands below the fold at half,
-  // but a browser scrolls the focused element into the sheet's body before the focus event, so by then it is never
-  // below the fold and the sheet stays at half. Expected to fail until the Sheet's rule is fixed; then drop `fail`.
-  test.fail("at half, Tab moving focus below the fold opens the sheet fully", async ({ page }) => {
+  // The browser scrolls the focused element into the sheet's body before the focus event, so the kit's Sheet judges
+  // the fold in the body's content, not on screen.
+  test("at half, Tab moving focus below the fold opens the sheet fully", async ({ page }) => {
     await open(page, "/map/");
     await page.getByRole("button", { name: "Show more of the sheet" }).click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
@@ -852,6 +851,27 @@ test.describe("the cards and the sheet, on a phone", () => {
     for (let i = 0; i < 30 && !(await heads(page).first().evaluate((h) => h === document.activeElement)); i++) await page.keyboard.press("Tab");
     await expect(heads(page).first()).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
+  });
+
+  test("at half, a mouse click on a link the rider scrolled to below the fold leaves the sheet at half", async ({ page }) => {
+    await open(page, "/map/");
+    await page.getByRole("button", { name: "Show more of the sheet" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    const gilroy = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Gilroy/ });
+    expect(await gilroy.evaluate((a) => a.getBoundingClientRect().top > innerHeight), "Gilroy starts below the fold").toBe(true);
+    // The wheel scrolls the half sheet's body until Gilroy is in view.
+    const sheet = (await page.locator('section[class*="_sheet_"]').boundingBox())!;
+    await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height * 0.75);
+    for (let i = 0; i < 40 && !(await gilroy.evaluate((a) => a.getBoundingClientRect().bottom < innerHeight)); i++) await page.mouse.wheel(0, 300);
+    await expect(gilroy).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    // Only the focus is under test: the click itself is kept from moving the map.
+    await page.evaluate(() => addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true }));
+    await gilroy.click();
+    await expect(gilroy).toBeFocused();
+    await page.waitForTimeout(200);
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
   });
 
   test("Area and Station dim when no Caltrain station is on screen", async ({ page }) => {

@@ -176,36 +176,76 @@ describe("Sheet heights", () => {
     expect(host.querySelector("section")!.hasAttribute("aria-modal")).toBe(false);
   });
 
-  it("a sheet that isn't persistent stays at half when focus moves below the fold", () => {
-    const seen: string[] = [];
-    render(<Harness persistent={false} start="half" onHeight={(h) => seen.push(h)} />);
-    const inside = host.querySelector("section button:not([data-sheet-handle]):not([aria-label=Close])") as HTMLButtonElement;
-    inside.parentElement!.getBoundingClientRect = rect(400, 844);
-    inside.getBoundingClientRect = rect(900, 944);
-    act(() => inside.focus());
-    expect(seen).toEqual([]);
-  });
-
-  // jsdom has no layout, so the geometry the sheet reads is stubbed; a browser test covers the real thing.
-  it("at half, focus moving into content below the fold takes the sheet to full", () => {
-    const seen: string[] = [];
+  // jsdom has no layout or :focus-visible, so the geometry and the focus's origin are stubbed; browser tests in
+  // apps/web/e2e/map-pane.spec.ts cover the real thing.
+  /** A half sheet whose body shows 364px of its content from screen y 480 to 844, holding `above` and `below`. */
+  function halfSheet(onHeight: (h: SheetHeight) => void, persistent = true) {
     render(
-      <Harness start="half" onHeight={(h) => seen.push(h)}>
+      <Harness start="half" persistent={persistent} onHeight={onHeight}>
         <button type="button">above</button>
         <button type="button">below</button>
       </Harness>
     );
-    const [above, below] = [...host.querySelectorAll("button")].filter((b) => !b.hasAttribute("data-sheet-handle"));
+    const [above, below] = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) => ["above", "below"].includes(b.textContent!));
     const body = above.parentElement!;
     body.getBoundingClientRect = rect(480, 844);
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 364 });
+    const scroll = (top: number) => Object.defineProperty(body, "scrollTop", { configurable: true, value: top });
+    scroll(0);
+    return { above, below, scroll };
+  }
+  /** How focus arrived: `:focus-visible` matches for the keyboard, not for a click; "none" is an engine without the selector. */
+  const from = (el: Element, how: "keyboard" | "pointer" | "none") => {
+    el.matches = (q: string) => {
+      if (q !== ":focus-visible") return Element.prototype.matches.call(el, q);
+      if (how === "none") throw new SyntaxError("unknown pseudo-class");
+      return how === "keyboard";
+    };
+  };
+
+  it("a sheet that isn't persistent stays at half when focus moves below the fold", () => {
+    const seen: string[] = [];
+    const { below } = halfSheet((h) => seen.push(h), false);
+    below.getBoundingClientRect = rect(900, 944);
+    from(below, "keyboard");
+    act(() => below.focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("at half, the keyboard reaching content below the fold takes the sheet to full", () => {
+    const seen: string[] = [];
+    const { above, below, scroll } = halfSheet((h) => seen.push(h));
+    from(above, "keyboard"); from(below, "keyboard");
     above.getBoundingClientRect = rect(490, 534);
-    below.getBoundingClientRect = rect(860, 904);
     act(() => above.focus());
     expect(seen).toEqual([]);
+    // As a browser does, the body has already scrolled `below` into view when the focus event arrives: on screen it is
+    // inside the body (804 < 844), but its bottom in the content (804 - 480 + 100 = 424) is past the fold (364).
+    scroll(100);
+    below.getBoundingClientRect = rect(760, 804);
     act(() => below.focus());
     expect(seen).toEqual(["full"]);
     // At full it stays: nothing further is asked for.
     above.focus(); act(() => below.focus());
+    expect(seen).toEqual(["full"]);
+  });
+
+  it("at half, a click on something the rider scrolled to below the fold leaves it at half", () => {
+    const seen: string[] = [];
+    const { below, scroll } = halfSheet((h) => seen.push(h));
+    scroll(100);
+    below.getBoundingClientRect = rect(760, 804);
+    from(below, "pointer");
+    act(() => below.focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("where :focus-visible isn't known, focus below the fold counts as the keyboard's", () => {
+    const seen: string[] = [];
+    const { below } = halfSheet((h) => seen.push(h));
+    below.getBoundingClientRect = rect(860, 904);
+    from(below, "none");
+    act(() => below.focus());
     expect(seen).toEqual(["full"]);
   });
 });

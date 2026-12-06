@@ -46,6 +46,11 @@ const NEXT: Record<SheetHeight, SheetHeight> = { peek: "half", half: "full", ful
 /** The handle's name at each height, saying where it goes next. */
 const STEP: Record<SheetHeight, string> = { peek: "Show more of the sheet", half: "Show the whole sheet", full: "Show less of the sheet" };
 
+/** Focus that came from the keyboard. An engine without `:focus-visible` counts as keyboard. */
+function byKeyboard(el: Element) {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+}
+
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
 /** The Platform: a bottom sheet that opens like train doors, or a side panel on desktop. */
@@ -122,12 +127,15 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const glancing = stepped && height === "peek" && glance != null;
   const next: SheetHeight = stepped ? NEXT[height] : expanded ? "peek" : "half";
   const resize = (to: SheetHeight) => { tick("land"); onHeightChange?.(to); };
-  // At half, tabbing to something below the fold opens the sheet fully. Not where `auto` is the side pane (its handle is hidden).
+  // At half, the keyboard reaching something below the fold opens the sheet fully. Not where `auto` is the side pane (its
+  // handle is hidden), and not for a click or tap. The fold is judged in the body's content, not on screen: a browser
+  // scrolls the focused element into view before the focus event, so its place on screen says nothing by then.
   const onFocus = (e: FocusEvent<Element>) => {
     const el = body.current;
     if (!stepped || height !== "half" || !el || e.target === el || !handle.current) return;
-    if (getComputedStyle(handle.current).display === "none") return;
-    if (e.target.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom) onHeightChange?.("full");
+    if (getComputedStyle(handle.current).display === "none" || !byKeyboard(e.target)) return;
+    const bottomInContent = e.target.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
+    if (bottomInContent > el.clientHeight) onHeightChange?.("full");
   };
   return (
     <section
