@@ -1,11 +1,13 @@
-// The Area mode: the pane of a snapped station, /map/<station>/ (its header, then the picked train, Change here with
-// the connecting systems' next departures from ./ConnectionsLive, Caltrain from here, the connections within 350 m).
-// /map/<station>/ ships it in its first script (BayMapArea); the other map pages load it after hydration
-// (./modes.ts). What only the Area pane shows belongs here or in a part only this file imports; what the Bay's first
-// paint needs too belongs in the core (islands/BayMap.tsx, ./pane). Everything here renders on the server too.
+// The Area mode: the pane of a snapped station, /map/<station>/, in the canvas's order (AreaBody): its header, then the
+// picked train, notices, Caltrain from here, Change here (the connecting systems' next departures, ./ConnectionsLive
+// drawn by ./pane/ChangeHere), Caltrain trains near the station, buses and shuttles within 350 m, the links and the way
+// along the line, and On the map with the systems as chips. /map/<station>/ ships it in its first script
+// (BayMapArea); the other map pages load it after hydration (./modes.ts). What only the Area pane shows belongs here
+// or in a part only this file imports; what the Bay's first paint needs too belongs in the core (islands/BayMap.tsx,
+// ./pane). Everything here renders on the server too: without script the lists and links are in the HTML.
 import type { Connection } from "@caltrip/data";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
-import { ConnectionCard, DepartureRow, Provenance } from "@caltrip/ui";
+import { Button, ConnectionCard, DepartureRow, Provenance } from "@caltrip/ui";
 import { useState, type ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -13,20 +15,23 @@ import { chipService, type MapDeparture, type MapStation, type MapVehicle } from
 import { minutesUntil } from "../map/timetable";
 import { shortcutPath } from "./camera";
 import { ConnectionsLive, NO_LIVE_TIMES } from "./ConnectionsLive";
-import { connectsTo } from "./labels";
+import { changeFor } from "./labels";
 import { SYSTEMS_HEADING, type AreaMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable } from "./sheets";
+import { ChangeHere } from "./pane/ChangeHere";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { TrainList } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
+import a from "./pane/area.module.css";
+import pane from "./pane/pane.module.css";
 
 export function areaHeader(station: MapStation, systems: SystemId[]) {
   const facts = [
     `Zone ${station.zone}`,
     station.express ? "Express stop" : null,
     station.days === "weekends" ? "Weekends only" : station.days === "weekdays" ? "Weekdays only" : null,
-    systems.length ? `change for ${connectsTo(systems)}` : null,
+    systems.length ? changeFor(systems) : null,
   ].filter(Boolean);
   return { title: station.name, meta: facts.join(" · ") };
 }
@@ -67,81 +72,80 @@ export type AreaSheetProps = {
   feedOf?: (system: SystemId) => string;
 };
 
+/** Where the Caltrain departures' times come from: always the published timetable; delays and tracks say their source. */
+function boardNote(rows: MapDeparture[]): { source: "schedule" | "illustrative"; detail?: string } {
+  if (rows.some((d) => d.provenance === "illustrative")) return { source: "illustrative", detail: "Times are the published timetable; delays and tracks are fixture values." };
+  if (rows.some((d) => d.provenance === "live")) return { source: "schedule", detail: "Delays and tracks are live from 511." };
+  return { source: "schedule" };
+}
+
 export function AreaSheet(p: AreaSheetProps) {
   const [openCard, setOpenCard] = useState<number | null>(null);
   const st = p.station;
   const i = p.corridor.stations.findIndex((x) => x.id === st.id);
   const [before, after] = [p.corridor.stations[i - 1], p.corridor.stations[i + 1]];
   const near = trainsNear(p.corridor, st.id, p.trains);
-  const illustrative = p.connections.some((c) => c.provenance === "illustrative");
+  // Rail and light rail are under Change here (every station with one connects to its system); buses stay as cards.
+  const buses = p.connections.filter((c) => c.kind === "bus");
+  const illustrative = buses.some((c) => c.provenance === "illustrative");
   const rows = (p.board ?? []).filter((d) => d.status !== "departed").slice(0, 4);
+  const note = boardNote(rows);
   return (
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} />
-      {p.notices.map((n) => <p key={n} className={s.notice}>{n}</p>)}
+      {p.notices.map((n) => <p key={n} className={cx(s.notice, a.notice)}>{n}</p>)}
+      <section className={pane.sec} aria-labelledby="area-caltrain">
+        <h3 id="area-caltrain" className={cx(pane.label, "ct-text-label")}>Caltrain from here</h3>
+        {p.board === null ? (
+          <p className={pane.empty}>{untilTimetable("Departures")}</p>
+        ) : rows.length ? (
+          <>
+            <ul className={pane.trains}>
+              {rows.map((d) => (
+                <li key={d.train}>
+                  <DepartureRow
+                    train={d.train}
+                    service={chipService(d.service)}
+                    departs={d.departs}
+                    delayMinutes={d.delayMinutes}
+                    track={d.track}
+                    trackChangedFrom={d.trackChangedFrom}
+                    boarding={d.status === "boarding"}
+                    destination={d.destination}
+                    minutesUntil={minutesUntil(d, new Date(p.now))}
+                  />
+                </li>
+              ))}
+            </ul>
+            <Provenance className={pane.after} source={note.source} detail={note.detail} />
+          </>
+        ) : (
+          <p className={pane.empty}>No more Caltrain departures in the next hour.</p>
+        )}
+      </section>
       {p.systems.length ? (
-        <section className={s.section} aria-labelledby="area-change" data-connecting="">
-          <h3 id="area-change" className={cx(s.sectionTitle, "ct-text-label")}>Change here</h3>
+        <section className={pane.sec} aria-labelledby="area-change" data-connecting="">
+          <h3 id="area-change" className={cx(pane.label, "ct-text-label")}>Change here</h3>
           {/* With script, each system's next departures (ConnectionsLive); without it, the systems and what they need. */}
-          <ul className={cx(s.connecting, p.live ? "ct-nojs-only" : undefined)}>
-            {p.systems.map((id) => (
-              <li key={id} className={s.connectingRow}>
-                <span className={cx(s.swatch, s[`swatch_${id}`])} aria-hidden="true" />
-                <span>
-                  <span className={s.connectingName}>{SYSTEM_NAME[id]}</span>
-                  <span className={s.connectingNote}>{p.live ? "Live departures need script" : NO_LIVE_TIMES}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className={p.live ? "ct-nojs-only" : undefined}>
+            <ChangeHere systems={p.systems.map((id) => ({ id, name: SYSTEM_NAME[id], source: p.live ? "Live departures need script" : NO_LIVE_TIMES, rows: [] }))} />
+          </div>
           {p.live ? <div className="ct-js-only">{p.live}</div> : null}
         </section>
       ) : null}
-      <section className={s.section} aria-labelledby="area-caltrain">
-        <h3 id="area-caltrain" className={cx(s.sectionTitle, "ct-text-label")}>Caltrain from here</h3>
-        {p.board === null ? (
-          <p className={s.empty}>{untilTimetable("Departures")}</p>
-        ) : rows.length ? (
-          <ul className={s.rows}>
-            {rows.map((d) => (
-              <li key={d.train}>
-                <DepartureRow
-                  train={d.train}
-                  service={chipService(d.service)}
-                  departs={d.departs}
-                  delayMinutes={d.delayMinutes}
-                  track={d.track}
-                  trackChangedFrom={d.trackChangedFrom}
-                  boarding={d.status === "boarding"}
-                  destination={d.destination}
-                  minutesUntil={minutesUntil(d, new Date(p.now))}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={s.empty}>No more Caltrain departures in the next hour.</p>
-        )}
-        <h4 className={cx(s.subTitle, "ct-text-label")}>Trains nearby</h4>
+      <section className={pane.sec} aria-labelledby="area-near">
+        <h3 id="area-near" className={cx(pane.label, "ct-text-label")}>Caltrain trains near {st.name}</h3>
         {near.length ? (
           <TrainList corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} />
         ) : (
-          <p className={s.empty}>No Caltrain trains between the next stations right now.</p>
+          <p className={pane.empty}>No Caltrain trains between the next stations right now.</p>
         )}
-        <div className={s.actions}>
-          <a className={s.actionLink} href={shortcutPath("station", st.id)}>Platforms and departures</a>
-          <a className={s.actionLink} href={`/stations/${st.id}`}>Station page</a>
-        </div>
-        <nav className={s.along} aria-label="Along the line">
-          {before ? <a href={shortcutPath("area", before.id)} aria-label={`Previous station towards San Francisco: ${before.name}`}>{arrowLeft}{before.name}</a> : <span />}
-          {after ? <a href={shortcutPath("area", after.id)} aria-label={`Next station towards Gilroy: ${after.name}`}>{after.name}{arrowRight}</a> : <span />}
-        </nav>
       </section>
-      <section className={s.section} aria-labelledby="area-buses">
-        <h3 id="area-buses" className={cx(s.sectionTitle, "ct-text-label")}>Connections within 350 m</h3>
-        {p.connections.length ? (
-          <ul className={s.cards}>
-            {p.connections.map((c, k) => (
+      <section className={pane.sec} aria-labelledby="area-buses">
+        <h3 id="area-buses" className={cx(pane.label, "ct-text-label")}>Buses and shuttles within 350 m</h3>
+        {buses.length ? (
+          <ul className={a.cards}>
+            {buses.map((c, k) => (
               <li key={`${c.agency}-${c.name}-${k}`}>
                 <ConnectionCard
                   agency={c.abbr ?? c.agency}
@@ -159,17 +163,27 @@ export function AreaSheet(p: AreaSheetProps) {
             ))}
           </ul>
         ) : (
-          <p className={s.empty}>No other transit stops within 350 m of this station.</p>
+          <p className={pane.empty}>No bus or shuttle stops within 350 m of this station.</p>
         )}
         {illustrative ? (
-          <Provenance source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency's published timetable on 511." />
+          <Provenance className={pane.after} source="illustrative" detail="Next departures for connections here are fixture values. Routes are from each agency's published timetable on 511." />
         ) : (
-          <Provenance source="schedule" detail="Routes stopping within 350 m, from each agency's timetable on 511. Their departure times are not shown yet." />
+          <Provenance className={pane.after} source="schedule" detail="Routes stopping within 350 m, from each agency’s timetable on 511. Bus times aren’t shown." />
         )}
       </section>
+      <div className={pane.sec}>
+        <div className={a.links}>
+          <Button variant="secondary" size="sm" href={shortcutPath("station", st.id)}>Platforms and departures</Button>
+          <Button variant="secondary" size="sm" href={`/stations/${st.id}`}>Station page</Button>
+        </div>
+        <nav className={a.along} aria-label="Along the line">
+          {before ? <a href={shortcutPath("area", before.id)}>{arrowLeft}<span className="ct-sr">Towards San Francisco: </span>{before.name}</a> : <span />}
+          {after ? <a href={shortcutPath("area", after.id)}><span className="ct-sr">Towards Gilroy: </span>{after.name}{arrowRight}</a> : <span />}
+        </nav>
+      </div>
       {p.switches ? (
-        <section className={s.section} aria-labelledby={SYSTEMS_HEADING.area}>
-          <h3 id={SYSTEMS_HEADING.area} className={cx(s.sectionTitle, s.focusTarget, "ct-text-label")} tabIndex={-1}>Systems on the map</h3>
+        <section className={pane.sec} aria-labelledby={SYSTEMS_HEADING.area}>
+          <h3 id={SYSTEMS_HEADING.area} className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1}>On the map</h3>
           {p.switches}
         </section>
       ) : null}

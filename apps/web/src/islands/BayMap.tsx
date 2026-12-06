@@ -9,7 +9,7 @@
 // ../baymap/pane.
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
@@ -83,7 +83,6 @@ const LOCATE_SAID: Record<LocateError, string> = {
   unsupported: "This browser can’t share your location.",
   offline: "Your device couldn’t tell where you are. Try again in a moment.",
 };
-const CHIP_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferries", rail: "Rail" };
 
 function currentTheme(): Theme {
   const forced = document.documentElement.dataset.theme;
@@ -565,7 +564,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     />
   );
   const chips = SYSTEMS.map((id) => (
-    <SystemRow key={id} variant="chip" system={id} name={CHIP_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
+    <SystemRow key={id} variant="chip" system={id} name={SYSTEM_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
   ));
 
   return (

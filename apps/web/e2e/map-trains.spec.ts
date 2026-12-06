@@ -356,12 +356,12 @@ for (const vp of VIEWPORTS) {
 
     test("the Area sheet at Millbrae lists BART's next departures with their source", async ({ page }) => {
       await open(page, "/map/millbrae/", { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
-      const bart = page.locator('section[aria-label="BART departures"]');
-      await expect(bart.locator("h4")).toHaveText("BART · Millbrae");
-      await expect(bart.locator("[data-conn-row]")).toHaveCount(CONNECTIONS_MILLBRAE.systems[0].departures.length);
-      await expect(bart.locator("[data-conn-row]").first()).toContainText("Red");
-      await expect(bart.locator("[data-conn-row]").first()).toContainText(/in \d+ min/);
-      await expect(bart.locator("[data-conn-source]")).toHaveText("Estimated from BART's stop times");
+      const bart = page.locator('[data-connecting] .ct-js-only [data-change-system="bart"]');
+      await expect(bart.locator("h4")).toHaveText("BART");
+      await expect(bart.getByRole("list", { name: "BART, next departures" }).locator("[data-change-row]")).toHaveCount(CONNECTIONS_MILLBRAE.systems[0].departures.length);
+      await expect(bart.locator("[data-change-row]").first()).toContainText("Red");
+      await expect(bart.locator("[data-change-row]").first()).toContainText(/in \d+ min/);
+      await expect(bart.locator("[data-change-source]")).toHaveText(/^Estimated from BART's stop times, (just now|\d+ (second|minute)s? ago)$/);
     });
 
     test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {
@@ -402,7 +402,7 @@ for (const vp of VIEWPORTS) {
         if (systems) await page.addInitScript((s) => localStorage.setItem("caltrip.mapSystems", JSON.stringify(s)), systems);
         await open(page, path, { views: { network: NETWORK, "connections/millbrae": CONNECTIONS_MILLBRAE } });
         await marks(page, systems ? 5 : 50);
-        if (path === "/map/millbrae/") await expect(page.locator('section[aria-label="BART departures"] [data-conn-row]').first()).toBeVisible();
+        if (path === "/map/millbrae/") await expect(page.locator('[data-change-system="bart"] [data-change-row]').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await run(page, 1000);
         expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded")), "Archivo loaded").toBe(true);

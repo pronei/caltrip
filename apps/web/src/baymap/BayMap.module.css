@@ -5,7 +5,6 @@
 /* A heading the phone's Systems button sends focus to: a ring when a keyboard sent it there, none for a tap. */
 .focusTarget:focus { outline: none; }
 .focusTarget:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: 4px; }
-.subTitle { margin: var(--ct-space-2) 0 0; color: var(--ct-ink-3); }
 .empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 /* Sources and the unofficial line, under a hairline at the end of the pane. */
@@ -28,19 +27,6 @@
 .trafficLine[data-traffic-step="3"] { height: 5px; background: var(--ct-traffic-3); }
 .trafficLine[data-traffic-step="4"] { height: 5px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-traffic-4) 0 5px, transparent 5px 8px); }
 
-/* The Area: what a rider can change to here. */
-.connecting { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
-.connectingRow { display: flex; align-items: flex-start; gap: var(--ct-space-3); }
-.connectingRow > span:last-child { display: flex; flex-direction: column; }
-.connectingName { font-size: 15px; line-height: 20px; font-weight: 700; }
-.connectingNote { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
-.swatch { flex: none; width: 20px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--ct-ink); }
-.swatch_bart { background: var(--ct-system-bart); }
-.swatch_vta { background: var(--ct-system-vta); }
-.swatch_muni { background: var(--ct-system-muni); }
-.swatch_rail { background: var(--ct-system-rail); }
-.swatch_ferry { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-system-ferry) 0 5px, transparent 5px 8px); }
-
 .actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
 .actionLink {
   display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
@@ -48,10 +34,6 @@
   color: var(--ct-ink); font-size: 15px; font-weight: 700; text-decoration: none;
 }
 .actionLink:hover { background: var(--ct-surface-2); }
-.along { display: flex; justify-content: space-between; gap: var(--ct-space-2); }
-.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); font-size: 14px; font-weight: 700; text-decoration: none; }
-.along svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
 .rows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .notice { margin: var(--ct-space-2) 0 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
 
@@ -258,17 +240,3 @@
   .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column { transition: none; }
 }
 
-/* The Area's connecting departures (ConnectionsLive): per system a heading, rows, one source line. */
-.conns { display: flex; flex-direction: column; gap: var(--ct-space-4); margin-top: var(--ct-space-3); }
-.conn { display: flex; flex-direction: column; gap: var(--ct-space-2); }
-.connHead { margin: 0; color: var(--ct-ink-2); }
-.connRows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.connRow { display: grid; grid-template-columns: minmax(72px, auto) 1fr auto; align-items: center; gap: var(--ct-space-3); min-height: 40px; border-top: 1px solid var(--ct-border); }
-.connRow:first-child { border-top: 0; }
-.connLine { display: flex; align-items: center; gap: var(--ct-space-2); font-weight: 700; font-size: 14px; line-height: 20px; }
-.connSwatch { flex: none; width: 16px; height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-ink) 25%, transparent); }
-.connDest { min-width: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
-.connTag { color: var(--ct-ink-3); }
-.connWhen { display: flex; flex-direction: column; align-items: flex-end; }
-.connIn { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
-.connSource { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }

@@ -1,11 +1,12 @@
 // The stations, San Francisco to Gilroy: each a link to its Area, its mark on a line drawn down the list. Express stops
 // read three ways at once: the mark, the name in bold, and the kit's Express badge. What the marks mean is in
 // Caltrain's card under On the map, so there is no key here.
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { ConnectionMark, ServiceBadge } from "@caltrip/ui";
 import { cx } from "../../map/format";
 import type { MapStation } from "../../map/model";
 import { shortcutPath } from "../camera";
+import { changeFor } from "../labels";
 import p from "./pane.module.css";
 
 /**
@@ -14,13 +15,10 @@ import p from "./pane.module.css";
  */
 const EVENT_ONLY = { after: "palo-alto", id: "stanford", name: "Stanford", note: "Event days only · no Area view" };
 
-/** "ACE and Capitol Corridor" are the regional rail at Caltrain's stations (Santa Clara, San Jose Diridon). */
-const changeName = (id: SystemId) => (id === "rail" ? "ACE and Capitol Corridor" : SYSTEM_NAME[id]);
-
 /** "Change for BART", "Change for VTA light rail, ACE and Capitol Corridor", "Weekdays only". */
 export function stationNote(st: MapStation, systems: SystemId[]): string {
   return [
-    systems.length ? `Change for ${systems.map(changeName).join(", ")}` : "",
+    systems.length ? changeFor(systems) : "",
     st.days === "weekends" ? "Weekends only" : st.days === "weekdays" ? "Weekdays only" : "",
   ].filter(Boolean).join(" · ");
 }

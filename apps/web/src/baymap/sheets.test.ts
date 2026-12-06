@@ -6,7 +6,7 @@ import { createCorridor } from "../map/corridor";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapDeparture, MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
-import { AreaSheet } from "./area";
+import { AreaSheet, areaHeader } from "./area";
 import { BaySheet } from "./bay";
 import { Glance } from "./pane/Glance";
 import { nextStopOf, PickedCard, type NextStop } from "./pane/Picked";
@@ -338,20 +338,63 @@ describe("the glance", () => {
 
 describe("the Area sheet", () => {
   const st = corridor.station("millbrae")!;
-  const area = doc(createElement(AreaSheet, { station: st, systems: ["bart"], trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW }));
+  type AreaProps = Parameters<typeof AreaSheet>[0];
+  const areaEl = (over: Partial<AreaProps> = {}) =>
+    createElement(AreaSheet, { station: st, systems: ["bart"], trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW, switches: createElement("div", { "data-chips": "" }), ...over });
+  /** The Area pane as static markup, to read its order. */
+  const area = (over: Partial<AreaProps> = {}) => renderToString(areaEl(over));
+  const areaDoc = (over: Partial<AreaProps> = {}) => doc(areaEl(over));
+  it("the Area pane runs in the design's order", () => {
+    const html = area({});
+    const order = ["Caltrain from here", "Change here", "Caltrain trains near Millbrae", "Buses and shuttles within 350 m", "Platforms and departures", "On the map"];
+    const at = order.map((h) => html.indexOf(h));
+    expect(at.every((i) => i > -1)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+  it("the header names the systems to change to in full", () => {
+    expect(areaHeader(corridor.station("san-jose-diridon")!, ["vta", "rail"]).meta).toBe("Zone 4 · Express stop · Change for VTA light rail, ACE and Capitol Corridor");
+  });
+  it("each section is a level-3 heading, as the Bay pane's are", () => {
+    const heads = [...areaDoc().querySelectorAll("h3")].map((h) => h.textContent);
+    expect(heads).toEqual(["Caltrain from here", "Change here", "Caltrain trains near Millbrae", "Buses and shuttles within 350 m", "On the map"]);
+  });
+  it("On the map is the heading the Systems button moves focus to", () => {
+    const h = areaDoc().querySelector("#area-systems");
+    expect([h?.tagName, h?.textContent, h?.getAttribute("tabindex")]).toEqual(["H3", "On the map", "-1"]);
+  });
   it("names the systems a rider can change to here, with their state in words", () => {
-    expect(area.querySelector("[data-connecting]")?.textContent).toContain("BART");
+    expect(areaDoc().querySelector("[data-connecting] h4")?.textContent).toBe("BART");
   });
   it("without live departures, each connecting system says No live times right now", () => {
-    expect(area.querySelector("[data-connecting]")?.textContent).toContain("No live times right now");
+    expect(areaDoc().querySelector("[data-connecting] [data-change-source]")?.textContent).toBe("No live times right now");
   });
   it("fills the live slot with the connecting systems' departures, the plain list kept for no script", () => {
-    const d = doc(createElement(AreaSheet, { station: st, systems: ["bart"], trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW, live: createElement("p", { "data-live": "" }, "BART · Millbrae") }));
+    const d = areaDoc({ live: createElement("p", { "data-live": "" }, "BART") });
     expect(d.querySelector("[data-connecting] .ct-js-only [data-live]")).not.toBeNull();
-    expect(d.querySelector("[data-connecting] ul.ct-nojs-only")?.textContent).toContain("Live departures need script");
+    expect(d.querySelector("[data-connecting] .ct-nojs-only [data-change-source]")?.textContent).toBe("Live departures need script");
   });
-  it("links to the platforms and the station page", () => {
-    expect(area.querySelector("a[href='/map/millbrae/platforms/']")).not.toBeNull();
-    expect(area.querySelector("a[href='/stations/millbrae']")).not.toBeNull();
+  it("a station with nothing to change to has no Change here", () => {
+    expect(area({ systems: [] })).not.toContain("Change here");
+  });
+  it("Caltrain's departures say where their times come from", () => {
+    const board: MapDeparture[] = [{ train: 523, service: "express", departs: "18:04", status: "scheduled", provenance: "schedule", direction: "nb", destination: "San Francisco" }];
+    expect(areaDoc({ board }).querySelector("[aria-labelledby=area-caltrain]")?.textContent).toContain("From the published timetable.");
+  });
+  it("buses and shuttles are cards; a rail system is under Change here, not a card", () => {
+    const card = (agency: string, kind: "rail" | "bus") => ({ agency, name: `${agency} trains`, kind, summary: "", directions: [], provenance: "schedule" as const });
+    const d = areaDoc({ connections: [card("BART", "rail"), card("SamTrans", "bus")] });
+    const cards = d.querySelector("[aria-labelledby=area-buses]")?.textContent ?? "";
+    expect(cards).toContain("SamTrans trains");
+    expect(cards).not.toContain("BART trains");
+  });
+  it("the bus cards say their times aren't shown", () => {
+    expect(areaDoc().querySelector("[aria-labelledby=area-buses]")?.textContent).toContain("Bus times aren’t shown.");
+  });
+  it("links to the platforms and the station page, and along the line each way", () => {
+    const d = areaDoc();
+    expect(d.querySelector("a[href='/map/millbrae/platforms/']")?.textContent).toBe("Platforms and departures");
+    expect(d.querySelector("a[href='/stations/millbrae']")?.textContent).toBe("Station page");
+    const along = [...d.querySelectorAll("nav[aria-label='Along the line'] a")].map((a) => a.textContent);
+    expect(along).toEqual(["Towards San Francisco: San Bruno", "Towards Gilroy: Broadway"]);
   });
 });
