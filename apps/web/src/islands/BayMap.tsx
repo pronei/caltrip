@@ -22,7 +22,7 @@ import type { PageNetwork } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
 import { nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
-import { loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
+import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, load, save, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
@@ -235,6 +235,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
 
   // After hydration: the switches and the pane's place from this device, the pick from the address, the window's width.
   useEffect(() => {
+    // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
+    document.documentElement.setAttribute(ISLAND_ATTR, "");
     setSystems(load(storage()));
     // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
     const choice = loadPane(storage());
@@ -633,8 +635,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
-  const glance = (
+  // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.
+  const glance = (surface?: "panel") => (
     <Glance
+      surface={surface}
       picked={picked}
       corridor={corridor}
       now={now}
@@ -781,7 +785,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       {/* Put away with a train picked: its glance floats beside the column, and opens the pane at the train's card. */}
       {away && mapReady && picked.kind !== "none" ? (
         <button type="button" className={s.floatGlance} data-floating-glance="" aria-expanded={false} aria-controls="map-pane" onClick={() => { toPickedRef.current = true; putPane("open"); }}>
-          {glance}
+          {glance("panel")}
           <span className="ct-sr">. Show the panel.</span>
         </button>
       ) : null}
@@ -795,7 +799,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       ) : null}
       {mode === "map" ? (
         <div ref={paneEl} id="map-pane" onClickCapture={onMapLink}>
-          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance} side="auto" position="absolute" className={s.sheet}>
+          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance()} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet
                 station={snappedStation}

@@ -20,7 +20,7 @@ const dot = <> <span aria-hidden="true">·</span> </>;
 /** The Bay pane's title, which the glance's button name starts with. */
 export const BAY_TITLE = "Trains on the Bay now";
 
-export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf }: {
+export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, surface = "sheet" }: {
   picked: Picked;
   corridor: Corridor;
   now: number;
@@ -37,6 +37,8 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
   departure?: MapDeparture | null;
   /** Which feed a system's trains come from ("511", "bart"), for another system's picked train. */
   feedOf?: (system: SystemId) => string;
+  /** What the pane is called where this glance opens it: the phone's sheet, or the desktop's panel (the floating glance). */
+  surface?: "sheet" | "panel";
 }) {
   const title = station ? station.name : BAY_TITLE;
   const named = <span className="ct-sr">{title}. </span>;
@@ -83,7 +85,7 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
       <>
         {named}
         <span className={p.g1}>{other ? "That train isn't on the map right now" : `Train ${picked.id} isn't on the line right now`}</span>{" "}
-        <span className={p.g2}>Open the sheet to stop following it</span>
+        <span className={p.g2}>{`Open the ${surface} to stop following it`}</span>
       </>
     );
   }

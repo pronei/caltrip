@@ -141,13 +141,21 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("[data-floating-glance]")).toHaveCount(0);
   });
 
-  test("a rider who put the pane away gets it away from the first paint, before the island runs", async ({ page }) => {
+  test("put away, with the island here, the pane stays away past the head's wait", async ({ page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
-    // The island never arrives: what shows is the server's page and the head's one line.
-    await page.route(/\/_astro\/BayMap[^/]*\.js$/, (route) => route.abort());
+    await routeLive(page);
     await page.goto("/map/");
+    await expect(page.locator("html")).toHaveAttribute("data-map-island", "");
+    await page.waitForTimeout(6_500);
     await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
     await expect(page.locator("#map-pane > section")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
+  });
+
+  test("a train that isn't on the line: the floating glance says to open the panel", async ({ page }) => {
+    await open(page, "/map/?train=9999");
+    await page.getByRole("button", { name: "Hide panel" }).click();
+    await expect(page.locator("[data-floating-glance]")).toContainText("Open the panel to stop following it");
   });
 
   test("put away, the Station view keeps its sheet, and the way back to Bay frames the wide map", async ({ page }) => {
@@ -177,6 +185,31 @@ test.describe("on a wide screen", () => {
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
     await expect(page.locator('section[class*="_sheet_"]')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: /panel/ })).toHaveCount(0);
+  });
+});
+
+test.describe("a wide screen whose island's script never comes", () => {
+  // The service worker the page registers would fetch Astro's retry past page.route.
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+
+  test("put away, the pane is away from the first paint; if the island's script never comes, it shows again within 6 s", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    // The island's entry never arrives (nor Astro's retry a second later, with ?astro-retry): what shows is the
+    // server's page and the head's one line.
+    await page.route(/\/_astro\/BayMapBay\.[^/?]*\.js(\?|$)/, (route) => route.abort());
+    const started = Date.now();
+    await page.goto("/map/");
+    await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await expect(page.locator("#map-pane > section")).toBeHidden();
+    // Nothing could bring it back, so the head's script does: the lists and their links are the page's.
+    await expect(page.locator("#map-pane > section")).toBeInViewport({ timeout: 6_000 });
+    expect(Date.now() - started).toBeLessThan(6_000);
+    await expect(page.locator("astro-island[ssr]")).toHaveCount(1);
+    await expect(page.locator("html")).not.toHaveAttribute("data-map-pane");
+    const millbrae = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Millbrae/ });
+    await millbrae.focus();
+    await expect(millbrae).toBeFocused();
+    await expect(millbrae).toHaveAttribute("href", "/map/millbrae/");
   });
 });
 

@@ -291,6 +291,8 @@ describe("the glance", () => {
   it("a gone train: what happened and what to do", () => {
     const t = text(glance({ picked: { kind: "missing", id: "9999" } }));
     expect(t).toContain("Open the sheet to stop following it");
+    // Floating beside the desktop's column, the glance opens the panel.
+    expect(text(glance({ picked: { kind: "missing", id: "9999" }, surface: "panel" }))).toContain("Open the panel to stop following it");
   });
   it("snapped: the station, then its next Caltrain", () => {
     const t = text(glance({ station: corridor.station("millbrae"), departure }));

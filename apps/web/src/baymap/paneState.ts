@@ -6,6 +6,13 @@ import { WIDE } from "./camera";
 export const PANE_KEY = "caltrip.mapPane";
 /** On the document element while the choice is "away"; BayMap.module.css moves the pane and the chrome on it. */
 export const PANE_ATTR = "data-map-pane";
+/**
+ * Set on the document element when the island hydrates. Without it 5 s after first paint, the head's script takes
+ * PANE_ATTR away again: a pane put away with no script to bring it back would hide the page's lists and links.
+ */
+export const ISLAND_ATTR = "data-map-island";
+/** How long the head's script waits for the island before it shows the pane. */
+export const ISLAND_WAIT_MS = 5000;
 export type PaneChoice = "open" | "away";
 
 /** What was saved: "open" on anything else, or when storage throws. */
