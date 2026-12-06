@@ -27,11 +27,14 @@ const ring = (id: SystemId) => <span className={p.ring} style={{ ["--sys" as str
 
 /**
  * One system's key. `interchangeNames` are the Caltrain stations where a rider can change to it, in line order;
- * `on` (default true) says whether it is on the map, for the line about a system with no live data.
+ * `on` (default true) says whether it is on the map, for the line about a system with no live data. Without a row
+ * from the service (`status`), the last line claims no 511 figure: Caltrain's is `positions`, the sentence its trains'
+ * positions note gives (the timetable's, or the scenario's illustrative words); every other system's is "No live data
+ * right now".
  */
 export function legendFor(
   id: SystemId,
-  o: { lines?: { name: string; color: string }[]; solo: boolean; status?: NetworkSystemStatus; replay?: boolean; interchangeNames: string[]; on?: boolean },
+  o: { lines?: { name: string; color: string }[]; solo: boolean; status?: NetworkSystemStatus; replay?: boolean; interchangeNames: string[]; on?: boolean; positions?: string },
 ): SystemLegend {
   const name = SYSTEM_NAME[id];
   const marks = MARKS[id].map(([state, label]) => ({ mark: <TrainMark state={state} system={id} />, label }));
@@ -64,6 +67,6 @@ export function legendFor(
           ...(o.interchangeNames.length ? [{ mark: <ConnectionMark size={20} systems={[id]} />, label: `Change for Caltrain at ${listed(o.interchangeNames)}` }] : []),
         ],
     noLive: silent ? "No live data right now: its lines and stations show, and no trains." : undefined,
-    how: systemHow(id, o.status, o.replay),
+    how: systemHow(id, o.status, o.replay, id === "caltrain" ? o.positions : NO_LIVE_DATA),
   };
 }

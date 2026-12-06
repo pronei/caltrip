@@ -169,7 +169,7 @@ export function AreaSheet(p: AreaSheetProps) {
       </section>
       {p.switches ? (
         <section className={s.section} aria-labelledby={SYSTEMS_HEADING.area}>
-          <h3 id={SYSTEMS_HEADING.area} className={cx(s.sectionTitle, "ct-text-label")} tabIndex={-1}>Systems on the map</h3>
+          <h3 id={SYSTEMS_HEADING.area} className={cx(s.sectionTitle, s.focusTarget, "ct-text-label")} tabIndex={-1}>Systems on the map</h3>
           {p.switches}
         </section>
       ) : null}

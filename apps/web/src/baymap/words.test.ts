@@ -79,6 +79,11 @@ describe("a system's card in words", () => {
     expect(systemHow("bart", row({ everySeconds: undefined }))).toBe("BART's stop times");
     expect(systemHow("ferry", undefined)).toBe("Positions from 511; the timetable when it has none");
   });
+  it("without a row, says what it is given instead, and with one, ignores it", () => {
+    expect(systemHow("bart", undefined, false, "No live data right now")).toBe("No live data right now");
+    expect(systemHow("bart", undefined, true, "No live data right now")).toBe("No live data right now");
+    expect(systemHow("bart", row({ everySeconds: 30 }), false, "No live data right now")).toBe("BART's stop times, about every 30 seconds");
+  });
   it("a replay says it is one, on its own clock", () => {
     expect(systemHow("bart", row({ feed: "replay", everySeconds: 30 }), true)).toBe("A replayed 511 recording, on its clock");
   });

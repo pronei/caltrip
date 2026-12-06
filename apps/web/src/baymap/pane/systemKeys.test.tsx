@@ -1,9 +1,11 @@
-// @vitest-environment jsdom
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { describe, expect, it } from "vitest";
 import { legendFor } from "./systemKeys";
 
 const base = { solo: false, interchangeNames: [] as string[] };
+// The positions notes the pane already gives (lib/positions.ts positionsNote; BayMap.tsx's scenario note).
+const TIMETABLE = "Train positions are estimated from the published timetable; 511 has none right now.";
+const SCENARIO = "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture.";
 const row = (o: Partial<NetworkSystemStatus>): NetworkSystemStatus => ({ system: "bart", feed: "bart", positions: "estimated", asOf: "2026-12-01T17:57:00-08:00", stale: false, vehicles: 38, ...o });
 
 describe("each system's key", () => {
@@ -46,7 +48,15 @@ describe("each system's key", () => {
   it("its last line is how often the service asks, in the service's own figure", () => {
     expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }) }).how).toBe("BART's stop times, about every 30 seconds");
     expect(legendFor("bart", { ...base, status: row({}), replay: true }).how).toBe("A replayed 511 recording, on its clock");
-    expect(legendFor("vta", base).how).toBe("Positions from 511");
+    expect(legendFor("vta", { ...base, status: row({ system: "vta", feed: "511", positions: "reported", everySeconds: undefined }) }).how).toBe("Positions from 511");
+    expect(legendFor("caltrain", { ...base, status: row({ system: "caltrain", feed: "511", positions: "reported", everySeconds: 60 }), positions: TIMETABLE }).how).toBe("Positions from 511, about every minute");
+  });
+  it("without a row from the service, the last line claims no 511 figure", () => {
+    // Caltrain says what its trains' positions note says: the timetable's words, or the labelled scenario's.
+    expect(legendFor("caltrain", { ...base, positions: TIMETABLE }).how).toBe(TIMETABLE);
+    expect(legendFor("caltrain", { ...base, positions: SCENARIO }).how).toBe(SCENARIO);
+    expect(legendFor("bart", base).how).toBe("No live data right now");
+    expect(legendFor("ferry", { ...base, replay: true }).how).toBe("No live data right now");
   });
   it("says when an on system has no live data, and never for Caltrain or a system that is off", () => {
     const silent = row({ system: "muni", feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 });

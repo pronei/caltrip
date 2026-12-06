@@ -2,6 +2,9 @@
 .section { display: flex; flex-direction: column; gap: var(--ct-space-3); padding-top: var(--ct-space-2); }
 .section + .section, .notice + .section { margin-top: var(--ct-space-5); }
 .sectionTitle { margin: 0; color: var(--ct-ink-3); }
+/* A heading the phone's Systems button sends focus to: a ring when a keyboard sent it there, none for a tap. */
+.focusTarget:focus { outline: none; }
+.focusTarget:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: 4px; }
 .subTitle { margin: var(--ct-space-2) 0 0; color: var(--ct-ink-3); }
 .empty { margin: 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
@@ -172,7 +175,7 @@
 /* The phone's Systems button, at the end of the header row (top 14, right 12): it opens the sheet to On the map. */
 .systemsButton {
   flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: var(--ct-target); margin: 2px 0 0 auto; padding: 0 16px 0 12px;
-  border: 0; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
+  border: 0; border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
   font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700; cursor: pointer;
 }
 .systemsButton:hover { background: var(--ct-surface-2); }

@@ -20,8 +20,12 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
   return note === NO_LIVE_DATA && fresh ? (QUIET[id] ?? "On · nothing running right now") : note;
 }
 
-/** A card's last line: how often the system is asked. */
-export function systemHow(id: SystemId, status?: NetworkSystemStatus, replay?: boolean): string {
+/**
+ * A card's last line: how often the system is asked. `noRow` is said instead when the service sent no row for the
+ * system (the vehicles stream, the scenario, no live service), so the line never claims 511 without one.
+ */
+export function systemHow(id: SystemId, status?: NetworkSystemStatus, replay?: boolean, noRow?: string): string {
+  if (!status && noRow !== undefined) return noRow;
   if (replay) return "A replayed 511 recording, on its clock";
   if (id === "rail") return "Positions from 511 for a few trains; the rest from the timetable";
   const every = status?.everySeconds;

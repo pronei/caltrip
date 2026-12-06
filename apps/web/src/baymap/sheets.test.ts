@@ -147,7 +147,8 @@ describe("the Bay sheet", () => {
     // In line order, San Francisco to Gilroy, from the data.
     expect(keys.textContent).toContain("Change for Caltrain at Mountain View, San Jose Diridon and Tamien");
     expect(keys.textContent).toContain("Change for Caltrain at Santa Clara and San Jose Diridon");
-    expect(keys.textContent).toContain("BART's stop times");
+    // No network view here: no key claims a figure of 511's or BART's.
+    expect(keys.textContent).not.toContain("BART's stop times");
   });
   it("the train key says how fresh each place is, in time, and nothing about services", () => {
     const key = [...bayDoc().querySelectorAll("section[aria-label='Train key, every system'] li")].map((l) => l.textContent);
@@ -182,6 +183,24 @@ describe("the Bay sheet", () => {
   });
   it("the stations list says where the station marks are explained", () => {
     expect(bayDoc().querySelector("[data-stations]")?.textContent).toContain("What each station mark means is in Caltrain’s card, under On the map.");
+  });
+  it("without a row from the service, each key's last line claims no 511 figure; with one, it is the service's", () => {
+    const last = (d: Document, name: string) => {
+      const key = [...d.querySelectorAll(".ct-nojs-only h5")].find((h) => h.textContent === name)!.parentElement!;
+      return key.lastElementChild!.textContent;
+    };
+    const plain = bayDoc({ trains: TRAINS.map((t) => ({ ...t, provenance: "schedule" as const })) });
+    expect(last(plain, "Caltrain")).toBe("Train positions are estimated from the published timetable; 511 has none right now.");
+    expect(last(plain, "BART")).toBe("No live data right now");
+    const scenario = "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture.";
+    expect(last(bayDoc({ note: { source: "illustrative", detail: scenario } }), "Caltrain")).toBe(scenario);
+    const status = [
+      { system: "caltrain", feed: "511", positions: "reported", asOf: null, stale: false, vehicles: 7, everySeconds: 60 },
+      { system: "bart", feed: "bart", positions: "estimated", asOf: null, stale: false, vehicles: 38, everySeconds: 30 },
+    ] as NetworkSystemStatus[];
+    const live = bayDoc({ status });
+    expect(last(live, "Caltrain")).toBe("Positions from 511, about every minute");
+    expect(last(live, "BART")).toBe("BART's stop times, about every 30 seconds");
   });
   it("each system's key lists its lines by name", () => {
     const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ name: "Blue", color: "#0099cc" }, { name: "Red", color: "#ff0000" }] } });

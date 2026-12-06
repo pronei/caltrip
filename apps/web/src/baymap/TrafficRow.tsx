@@ -13,7 +13,9 @@ export function TrafficRow(p: { state: TrafficState; on: boolean; onChange(on: b
   const note = p.disabledNote ?? ((p.on && trafficNote(p.state, p.now)) || "From TomTom");
   return (
     <div>
-      <div className={s.roads}>
+      {/* A polite live region, as the note under the switch was: a change in the note (loading, its age, not available)
+          is announced. The switch's own state is an attribute, which a live region doesn't announce. */}
+      <div className={s.roads} aria-live="polite">
         <span className={s.heat} aria-hidden="true" />
         <Toggle label="Slow roads, cars only" description={note} checked={p.on && !p.disabledNote} onChange={p.onChange} disabled={Boolean(p.disabledNote)} />
       </div>

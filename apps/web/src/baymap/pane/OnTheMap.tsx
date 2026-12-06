@@ -25,8 +25,12 @@ export type OnTheMapProps = {
   lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
   interchanges: Record<string, SystemId[]>;
   stations: MapStation[];
-  /** Caltrain's trains as the list has them (the timetable's included), and where their places come from in words ("positions from 511"), for when the service sends no row. */
-  caltrain: { count: number; fromTimetable: number; note: string };
+  /**
+   * Caltrain's trains as the list has them (the timetable's included); where their places come from in a few words
+   * ("positions from 511") for its card, and as the trains' positions note says it, for its key's last line, for when
+   * the service sends no row.
+   */
+  caltrain: { count: number; fromTimetable: number; note: string; detail: string };
   traffic?: ReactNode;
   /** The heading's id, so the Systems button can move focus to it. */
   headingId: string;
@@ -70,13 +74,17 @@ function PlainKey({ id, legend }: { id: SystemId; legend: SystemLegend }) {
 export function OnTheMap(props: OnTheMapProps) {
   const cards = useSystemCards<SystemId>();
   const row = (id: SystemId) => props.status?.find((x) => x.system === id);
+  // The one system on, as ../systems.ts solo() says it; inline, since importing that module here splits it into a
+  // chunk of its own in every map page's first script.
+  const onIds = SYSTEMS.filter((id) => props.systems[id]);
+  const soloId = onIds.length === 1 ? onIds[0] : null;
   // The Caltrain stations each system meets, in line order, San Francisco to Gilroy.
   const meets = (id: SystemId) => props.stations.filter((st) => props.interchanges[st.id]?.includes(id)).map((st) => st.name);
   const each = SYSTEMS.map((id) => {
     const missing = props.empty.includes(id);
     const on = props.systems[id] && !missing;
     const status = row(id);
-    const legend = legendFor(id, { lines: props.lines[id], solo: false, status, replay: props.replay, interchangeNames: meets(id), on });
+    const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail });
     const o = { on, missing, status, replay: props.replay };
     return { id, on, missing, legend, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });

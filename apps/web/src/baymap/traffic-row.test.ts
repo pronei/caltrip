@@ -31,6 +31,13 @@ describe("TrafficRow", () => {
     for (const w of ["Slower than usual", "Much slower", "Crawling", "Closed"]) expect(text(html)).toContain(w);
     expect(html.match(/data-traffic-step=/g)).toHaveLength(4);
   });
+  it("the note is said once, inside a polite live region, so a change in it is announced", () => {
+    const d = new DOMParser().parseFromString(row({ state: { kind: "on", file }, on: true, onChange: () => {}, now: NOW }), "text/html");
+    const live = d.querySelector("[aria-live='polite']")!;
+    expect(live.textContent).toContain("From TomTom, 2 min ago");
+    expect(text(d.body.innerHTML).match(/From TomTom, 2 min ago/g)).toHaveLength(1);
+    expect(live.querySelector("[role=switch]")).not.toBeNull();
+  });
   it("unavailable: says so, and the switch still works", () => {
     const html = row({ state: { kind: "unavailable" }, on: true, onChange: () => {}, now: NOW });
     expect(text(html)).toContain("Not available right now");
