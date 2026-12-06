@@ -5,7 +5,7 @@ import type { SystemCardState } from "./SystemCard";
  * The state of a list of SystemCards: which one peeks and which are pinned. A mouse resting on a head for `restMs`
  * peeks that card, and leaving the head ends the peek at once; one card peeks at a time, so a sweep down the list
  * opens nothing. `toggle` pins or unpins, and that card then waits for the pointer to leave its head before it can
- * peek again. A pinned card never peeks; several can be pinned.
+ * peek again; so does a card whose peek Escape ended. A pinned card never peeks; several can be pinned.
  */
 export function useSystemCards<K extends string>(restMs = 150): {
   stateOf(id: K): SystemCardState;
@@ -41,6 +41,19 @@ export function useSystemCards<K extends string>(restMs = 150): {
   };
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Escape ends a peek wherever focus is (content shown on hover must be dismissible, WCAG 1.4.13), and the card
+  // stays closed until the pointer has left its head. It never unpins. Listened for only while a card peeks.
+  useEffect(() => {
+    if (peek === null) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || peekRef.current !== peek) return;
+      if (over.current === peek) quiet.current.add(peek);
+      setPeek(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [peek]);
 
   const head = useCallback(
     (id: K, isOver: boolean) => {

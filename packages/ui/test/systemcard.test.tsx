@@ -169,6 +169,45 @@ describe("useSystemCards and SystemCard", () => {
     expect(el.querySelectorAll('[role="switch"]')[1].textContent).toContain("BART on the map");
   });
 
+  it("Escape closes a peek wherever focus is, and that card stays closed until the pointer leaves and comes back", () => {
+    const el = render(<Cards />); const head = heads(el)[1];
+    mouse(head, "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(card(el, 1).dataset.state).toBe("peek");
+    act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })); });
+    expect(card(el, 1).dataset.state).toBe("peek");
+    act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(card(el, 1).dataset.state).toBe("rest");
+    act(() => vi.advanceTimersByTime(500));
+    expect(card(el, 1).dataset.state).toBe("rest");
+    mouse(head, "pointerleave"); mouse(head, "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(card(el, 1).dataset.state).toBe("peek");
+  });
+
+  it("Escape never unpins", () => {
+    const el = render(<Cards />);
+    act(() => heads(el)[0].click());
+    mouse(heads(el)[1], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(states(el)).toEqual(["pinned", "peek", "rest"]);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(states(el)).toEqual(["pinned", "rest", "rest"]);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(states(el)).toEqual(["pinned", "rest", "rest"]);
+  });
+
+  it("listens for Escape only while a card peeks", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const keydowns = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const el = render(<Cards />); const head = heads(el)[0];
+    act(() => head.click()); act(() => head.click()); act(() => vi.advanceTimersByTime(500));
+    expect(keydowns(add)).toHaveLength(0);
+    mouse(head, "pointerleave"); mouse(head, "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(keydowns(add)).toHaveLength(1);
+    mouse(head, "pointerleave");
+    expect(keydowns(remove)).toHaveLength(1);
+    expect(keydowns(remove)[0][1]).toBe(keydowns(add)[0][1]);
+  });
+
   it("missing: the switch is disabled and the key still opens", () => {
     const el = render(<Cards missing={2} />);
     expect((el.querySelectorAll('[role="switch"]')[2] as HTMLButtonElement).disabled).toBe(true);

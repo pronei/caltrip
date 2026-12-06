@@ -20,7 +20,7 @@ export type SystemLegend = {
   /** "Stations", or "Stops" for Muni Metro. */
   stopsHead?: string;
   stops?: { mark: ReactNode; label: string }[];
-  /** Said in place of the marks when the system has no live data. */
+  /** Said beneath the marks when the system has no live data: its lines and stations still show, and no trains. */
   noLive?: string;
   /** The last line: how often the system is asked. */
   how: string;
