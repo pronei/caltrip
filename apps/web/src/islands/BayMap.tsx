@@ -5,7 +5,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion } from "@caltrip/ui";
+import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -33,7 +33,6 @@ import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
 
-type SheetHeight = "peek" | "half";
 /** The Compass and ScaleBar: drawn only once MapLibre has a camera, so they load with it. */
 type Chrome = typeof import("../baymap/chrome");
 

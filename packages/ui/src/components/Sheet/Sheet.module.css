@@ -15,6 +15,8 @@
 .half { height: 50%; }
 .fixed.half { height: 50vh; }
 .full { top: var(--ct-space-6); }
+/* The live map's full sheet stops under the map's header. */
+.persistent.full { top: 72px; }
 
 .right {
   top: 0; right: 0; bottom: 0; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
@@ -29,6 +31,15 @@
 .handleButton::before { content: ""; position: absolute; inset: -4px 0 -20px; }
 .handleButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; border-radius: var(--ct-radius-control); }
 .handleButton .handle { margin-top: var(--ct-space-2); }
+/* A persistent sheet at peek: its glance is one button, grip and all, in place of the handle and the header. */
+.glance {
+  flex: none; display: block; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 10px var(--ct-space-4) var(--ct-space-3);
+  border: 0; border-radius: var(--ct-radius-card) var(--ct-radius-card) 0 0; background: transparent; color: var(--ct-ink);
+  font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer;
+}
+.glance:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.glance .handle { display: block; margin: 0 auto 10px; }
+.glancing .header { display: none; }
 .handle { align-self: center; flex: none; width: 36px; height: 4px; margin-top: var(--ct-space-2); border-radius: var(--ct-radius-pill); background: var(--ct-border); }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); flex: none; padding: var(--ct-space-1) var(--ct-space-2) 0 var(--ct-space-4); }
 .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--ct-space-1) 0; }
@@ -54,6 +65,7 @@
     top: 0; left: auto; height: auto; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
     padding-bottom: 0; --ct-from-x: var(--ct-travel-4); --ct-from-y: 0;
   }
-  .auto .handle, .auto .handleButton { display: none; }
+  .auto .handle, .auto .handleButton, .auto .glance { display: none; }
+  .auto.glancing .header { display: flex; }
 }
 

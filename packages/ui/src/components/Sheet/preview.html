@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=1820 -->
+<!-- @dsCard group="Overlays" height=2060 -->
 <div id="root" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -17,11 +17,17 @@
     h(DepartureRow, { train: 154, service: "local", departs: "18:25", arrives: "19:14", minutesUntil: 28 }),
     h(Provenance, { source: "schedule" })
   );
-  // The live map's sheet: persistent (no Close), resizable from its handle, a subtitle under the title.
+  // The live map's sheet: persistent (no Close), a subtitle under the title, and three heights from its handle.
+  // At peek its glance is one button that opens it to half; full stops 72px below the top.
+  const glance = h("span", { style: { display: "flex", flexDirection: "column", gap: 4 } },
+    h("span", { style: { fontSize: 16, lineHeight: "22px", fontWeight: 800 } }, "Trains on the Bay now"),
+    h("span", { style: { fontSize: 13, lineHeight: "18px", color: "var(--ct-ink-2)" } }, "11 Caltrain trains · Tue, Dec 1 ", h("span", { style: { fontFamily: "var(--ct-font-mono)", fontVariantNumeric: "tabular-nums", fontWeight: 700 } }, "5:57 PM"))
+  );
   function MapFrame() {
     const [height, setHeight] = useState("peek");
-    return h("div", { style: { ...frame, ["--ct-sheet-peek"]: "92px" } },
-      h(Sheet, { open: true, persistent: true, title: "11 trains on the line", subtitle: "Thursday, Oct 22, 5:57 PM", height, onHeightChange: setHeight, side: "bottom", position: "absolute" }, rows())
+    return h("div", { style: { ...frame, height: 420, ["--ct-sheet-peek"]: "92px" } },
+      h("p", { style: { margin: 0, padding: 12, font: "600 13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } }, `Height: ${height}`),
+      h(Sheet, { open: true, persistent: true, title: "Trains on the Bay now", subtitle: "Tuesday, Dec 1, 5:57 PM", height, onHeightChange: setHeight, glance, side: "bottom", position: "absolute" }, rows(), rows(), rows())
     );
   }
   const demo = () => h(React.Fragment, null,

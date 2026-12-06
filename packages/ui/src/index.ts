@@ -61,7 +61,7 @@ export type { SearchProps } from "./components/Search/Search";
 export { StationPicker } from "./components/StationPicker/StationPicker";
 export type { StationPickerProps, StationPickerStation, StationPickerNear } from "./components/StationPicker/StationPicker";
 export { Sheet } from "./components/Sheet/Sheet";
-export type { SheetProps } from "./components/Sheet/Sheet";
+export type { SheetHeight, SheetProps } from "./components/Sheet/Sheet";
 export { Dialog } from "./components/Dialog/Dialog";
 export type { DialogProps } from "./components/Dialog/Dialog";
 export { InfoTip } from "./components/InfoTip/InfoTip";
