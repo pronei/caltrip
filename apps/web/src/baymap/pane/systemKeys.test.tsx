@@ -92,6 +92,13 @@ describe("each system's key", () => {
     expect(legendFor("bart", base).how).toBe("No live data right now");
     expect(legendFor("ferry", { ...base, replay: true }).how).toBe("No live data right now");
   });
+  it("while the stream is still connecting, the last line says live data is on its way, and no key says there is none", () => {
+    expect(legendFor("bart", { ...base, waiting: true }).how).toBe("Getting live data…");
+    expect(legendFor("bart", { ...base, waiting: true }).noLive).toBeUndefined();
+    expect(legendFor("caltrain", { ...base, positions: TIMETABLE, waiting: true }).how).toBe("Getting live data…");
+    // A row that has come is the service's, whatever else is still on its way.
+    expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }), waiting: true }).how).toBe("BART’s stop times, about every 30 seconds");
+  });
   it("says when an on system has no live data, and never for Caltrain or a system that is off", () => {
     const silent = row({ system: "muni", feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 });
     expect(legendFor("muni", { ...base, status: silent }).noLive).toBe("No live data right now: its lines and stations show, and no trains.");

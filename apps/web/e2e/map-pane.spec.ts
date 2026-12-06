@@ -607,6 +607,73 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+// Before its data comes, and for ever without script, the pane says what is on its way or what needs script: never
+// that a train, a count or live data is absent when it can't know (the whole-branch review's B).
+const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];
+test.describe("before its data comes, and without script", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] button[aria-expanded]`);
+
+  test("the built Bay and Area pages assert no absence they can't know", async ({ request }) => {
+    for (const path of ["/map/", "/map/millbrae/"]) {
+      const html = await (await request.get(path)).text();
+      for (const absent of UNKNOWN) expect(html, `${path}: ${absent}`).not.toContain(absent);
+      expect(html, path).toContain("Loading the timetable…");
+    }
+    expect(await (await request.get("/map/")).text()).toContain("Getting live data…");
+  });
+
+  test("without script, the trains say they need it, and every key ends by saying live positions do", async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    for (const path of ["/map/", "/map/millbrae/"]) {
+      await page.goto(path);
+      const said = await page.locator("#map-pane").innerText();
+      for (const absent of [...UNKNOWN, "511 has none right now", "Loading the timetable…"]) expect(said, `${path}: ${absent}`).not.toContain(absent);
+    }
+    await page.goto("/map/");
+    await expect(page.locator("[data-trains]")).toContainText("Train positions need script. The timetable has every train.");
+    const lasts = await page.locator(".ct-nojs-only h5").evaluateAll((hs) => hs.map((h) => h.parentElement!.lastElementChild!.textContent));
+    expect(lasts).toEqual(["Live positions need script. The timetable has every train.", ...Array(5).fill("Live positions need script.")]);
+    await ctx.close();
+  });
+
+  test("with the stream connecting the cards say live data is on its way; answered without BART's row, BART has none", async ({ page }) => {
+    let answer!: () => void;
+    const answered = new Promise<void>((done) => (answer = done));
+    const view = { ...NETWORK, systems: NETWORK.systems.filter((x) => x.system !== "bart"), vehicles: NETWORK.vehicles.filter((v) => v.system !== "bart") };
+    await page.clock.install({ time: EVENING });
+    await routeLive(page, { network: view });
+    // The network stream answers only when the test says: until then it is connecting.
+    await page.route(/\/sse\/network(\?|$)/, async (route) => {
+      await answered;
+      await route.fallback();
+    });
+    await page.goto("/map/");
+    await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    answer();
+    // VTA's row came: the view arrived. BART's didn't: it has none.
+    await expect(head(page, "vta")).toHaveText(/positions from 511$/);
+    await expect(head(page, "bart")).toHaveText(/, No live data right now$/);
+  });
+
+  test("a timetable that can't load: the header, the trains and Caltrain's card say so, never loading for ever", async ({ page }) => {
+    await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/");
+    await expect(page.locator("[data-trains]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[data-trains] a[href='/timetable']")).toBeVisible();
+    await expect(head(page, "caltrain")).toHaveText(/, Train positions couldn’t load here$/);
+    await expect(page.locator("#map-pane")).not.toContainText("Loading the timetable…");
+    // The Area's lists too.
+    await page.goto("/map/millbrae/");
+    await expect(page.locator("[aria-labelledby=area-caltrain]")).toContainText("Departures couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[aria-labelledby=area-near]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+  });
+});
+
 // The system cards (WP23, boards 33, 51, 62, 66, 76): a mouse resting on a head for 150 ms peeks its key over the cards
 // below, leaving ends it, one at a time; a click, Enter, Space or tap pins it in the list and the cards below make
 // room; the switch beside the head does neither. A peek is aria-hidden and changes nothing a screen reader hears; a pin

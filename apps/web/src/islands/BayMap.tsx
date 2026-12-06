@@ -27,6 +27,7 @@ import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, isUsual, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { ShowUsual } from "../baymap/pane/Usual";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
+import type { TimetableWait } from "../baymap/sheets";
 import { pickSaid as pickWords, systemOfPick, trainSaid, vehicleWords } from "../baymap/words";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
@@ -147,6 +148,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
   const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
   const [timetable, setTimetable] = useState<Timetable | null>(null);
+  /** The timetable couldn't load: the lists say so rather than that it is loading. */
+  const [timetableFailed, setTimetableFailed] = useState(false);
   const [feed, setFeed] = useState<TimetableFeed | null>(null);
   const [chrome, setChrome] = useState<Chrome | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>("peek");
@@ -340,7 +343,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
           setClock(at.getTime());
         });
       })
-      .catch((err) => console.warn("The map's timetable could not load:", err));
+      .catch((err) => {
+        console.warn("The map's timetable could not load:", err);
+        if (!cancelled) setTimetableFailed(true);
+      });
     return () => {
       cancelled = true;
       stop?.();
@@ -726,7 +732,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   // A mode not here yet has its title alone; its own header follows it.
   const header = snappedStation
     ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
-    : (bayMode ? bayMode.bayHeader(clock) : { title: BAY_TITLE, meta: null });
+    : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: null });
+  // Until the timetable is here (or once it has failed), a list with no trains says that, not that none are running.
+  const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
+  // The network view hasn't answered yet (on the server too): no card says a system has no live data. Once the stream
+  // has answered, gone to the device's copy or said the topic doesn't exist, a system without a row has none.
+  const liveWaiting = Boolean(LIVE_URL) && (!net || net.status === "connecting");
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
   const age = ageSeconds(shown, liveNow);
@@ -760,6 +771,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       departure={board === null ? undefined : (board.find((d) => d.status !== "departed") ?? null)}
       feedOf={feedOf}
       lineOf={lineOf}
+      failed={timetableFailed}
     />
   );
   const chips = SYSTEMS.map((id) => (
@@ -927,6 +939,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 station={snappedStation}
                 systems={interchanges[snappedStation.id] ?? []}
                 trains={systems.caltrain ? positions : []}
+                caltrainOn={systems.caltrain}
+                timetable={timetableWait}
                 picked={picked}
                 onPick={onPick}
                 board={board}
@@ -970,6 +984,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 stationName={stationName}
                 lineOf={lineOf}
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
+                timetable={timetableWait}
+                waiting={liveWaiting}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />
             )}
             <footer className={s.sheetFoot}>

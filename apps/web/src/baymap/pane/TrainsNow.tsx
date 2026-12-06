@@ -5,6 +5,7 @@ import type { Corridor } from "../../map/corridor";
 import { chipService, SERVICE_NAME, type MapVehicle } from "../../map/model";
 import { markState } from "../chips";
 import type { Picked } from "../selection";
+import { untilTimetable, type TimetableWait } from "../sheets";
 import { howKnown, trainSaid, whereIs } from "../words";
 import { capital } from "./Picked";
 import p from "./pane.module.css";
@@ -48,15 +49,21 @@ export function TrainList({ corridor, trains, picked, onPick, now, direction }: 
 
 /** The pane's words while Caltrain is switched off; the glance says the first sentence. */
 export const CALTRAIN_OFF = "Caltrain is switched off.";
+/** ...and a trains list says this, the Bay's and the Area's alike. */
+export const CALTRAIN_OFF_LIST = `${CALTRAIN_OFF} Switch it on under On the map to see its trains here and on the map.`;
 
 const GROUPS = [
   { direction: "sb", word: "Southbound", towards: "towards San Jose" },
   { direction: "nb", word: "Northbound", towards: "towards San Francisco" },
 ] as const;
 
-export function TrainsNow({ corridor, trains, picked, onPick, now, on }: ListProps & { on: boolean }) {
-  if (!on) return <p className={p.empty}>{CALTRAIN_OFF} Switch it on under On the map to see its trains here and on the map.</p>;
-  if (!trains.length) return <p className={p.empty}>No Caltrain trains are on the line right now.</p>;
+/**
+ * With no trains, the list says why: Caltrain is off, the timetable is still on its way or couldn't load (`wait`), or
+ * there are none on the line.
+ */
+export function TrainsNow({ corridor, trains, picked, onPick, now, on, wait }: ListProps & { on: boolean; wait?: TimetableWait }) {
+  if (!on) return <p className={p.empty}>{CALTRAIN_OFF_LIST}</p>;
+  if (!trains.length) return <p className={p.empty}>{wait ? untilTimetable("Train positions", wait === "failed") : "No Caltrain trains are on the line right now."}</p>;
   return (
     <>
       {GROUPS.map((g) => {

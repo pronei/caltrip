@@ -18,10 +18,10 @@ import { ConnectionsLive, NO_LIVE_TIMES, type ConnectionsLiveProps, type Timetab
 import { changeFor } from "./labels";
 import { SYSTEMS_HEADING, type AreaMode } from "./modes";
 import type { Picked } from "./selection";
-import { untilTimetable } from "./sheets";
+import { untilTimetable, type TimetableWait } from "./sheets";
 import { ChangeHere } from "./pane/ChangeHere";
 import { PickedCard, type NextStop } from "./pane/Picked";
-import { TrainList } from "./pane/TrainsNow";
+import { CALTRAIN_OFF_LIST, TrainList } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
 import a from "./pane/area.module.css";
 import pane from "./pane/pane.module.css";
@@ -71,6 +71,10 @@ export type AreaSheetProps = {
   stationName?: (id: string) => string | undefined;
   feedOf?: (system: SystemId) => string;
   lineOf?: (id: string) => { name: string; color: string } | undefined;
+  /** The timetable isn't here yet, or couldn't load: a list with nothing in it says that, not that nothing is there. */
+  timetable?: TimetableWait;
+  /** Caltrain's switch (default on): off, the near list says so, as the Bay's does. */
+  caltrainOn?: boolean;
 };
 
 /** Where the Caltrain departures' times come from: always the published timetable; delays and tracks say their source. */
@@ -122,7 +126,7 @@ export function AreaSheet(p: AreaSheetProps) {
       <section className={pane.sec} aria-labelledby="area-caltrain">
         <h3 id="area-caltrain" className={cx(pane.label, "ct-text-label")}>Caltrain from here</h3>
         {p.board === null ? (
-          <p className={pane.empty}>{untilTimetable("Departures")}</p>
+          <p className={pane.empty}>{untilTimetable("Departures", p.timetable === "failed")}</p>
         ) : rows.length ? (
           <>
             <ul className={pane.trains}>
@@ -160,10 +164,12 @@ export function AreaSheet(p: AreaSheetProps) {
       ) : null}
       <section className={pane.sec} aria-labelledby="area-near">
         <h3 id="area-near" className={cx(pane.label, "ct-text-label")}>Caltrain trains near {st.name}</h3>
-        {near.length ? (
+        {p.caltrainOn === false ? (
+          <p className={pane.empty}>{CALTRAIN_OFF_LIST}</p>
+        ) : near.length ? (
           <TrainList corridor={p.corridor} trains={near} picked={p.picked} onPick={p.onPick} now={p.now} direction />
         ) : (
-          <p className={pane.empty}>No Caltrain trains between the next stations right now.</p>
+          <p className={pane.empty}>{p.timetable ? untilTimetable("Train positions", p.timetable === "failed") : "No Caltrain trains between the next stations right now."}</p>
         )}
       </section>
       <section className={pane.sec} aria-labelledby="area-buses">

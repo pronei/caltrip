@@ -20,7 +20,7 @@ const dot = <> <span aria-hidden="true">·</span> </>;
 /** The Bay pane's title, which the glance's button name starts with. */
 export const BAY_TITLE = "Trains on the Bay now";
 
-export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, lineOf, surface = "sheet" }: {
+export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, lineOf, surface = "sheet", failed = false }: {
   picked: Picked;
   corridor: Corridor;
   now: number;
@@ -41,6 +41,8 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
   lineOf?: (id: string) => { name: string } | undefined;
   /** What the pane is called where this glance opens it: the phone's sheet, or the desktop's panel (the floating glance). */
   surface?: "sheet" | "panel";
+  /** The timetable couldn't load: the glance says so rather than that it is loading. */
+  failed?: boolean;
 }) {
   const title = station ? station.name : BAY_TITLE;
   const named = <span className="ct-sr">{title}. </span>;
@@ -92,7 +94,7 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
       </>
     );
   }
-  const loading = (
+  const loading = failed ? `${station ? "Departures" : "Train positions"} couldn’t load here` : (
     <>
       <span className="ct-js-only">Loading the timetable…</span>
       <span className="ct-nojs-only">Train positions need script</span>

@@ -2,7 +2,7 @@
 // to peek its key, click to pin it, the switch beside it to show or hide the system; one switched on out of view
 // offers "Show it"), then Roads, the traffic switch.
 // The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
-// from the same data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
+// from the same data, ending with what needs script rather than with anything about live data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
 // is there whenever the set isn't the usual four. Bay-mode code: only ../bay.tsx imports it.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_DEFAULT_ON, SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
@@ -10,6 +10,7 @@ import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
+import { needsScript, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
 import { systemNote } from "../words";
@@ -39,14 +40,16 @@ export type OnTheMapProps = {
   /**
    * Caltrain's trains as the list has them (the timetable's included); where their places come from in a few words
    * ("positions from 511") for its card, and as the trains' positions note says it, for its key's last line, for when
-   * the service sends no row.
+   * the service sends no row. `wait`: there are none because the timetable is on its way, or couldn't load.
    */
-  caltrain: { count: number; fromTimetable: number; note: string; detail: string };
+  caltrain: { count: number; fromTimetable: number; note: string; detail: string; wait?: TimetableWait };
   traffic?: ReactNode;
   /** The heading's id, so the Systems button can move focus to it. */
   headingId: string;
   /** The page's clock: a quiet card's next departure is said only while it is still ahead of it. */
   now: number;
+  /** The network view hasn't answered yet: no card says a system has no live data. */
+  waiting?: boolean;
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
@@ -58,17 +61,24 @@ const clockOf = (iso: string) => {
   return Number.isFinite(t) ? formatClock(HHMM.format(t)) : "";
 };
 
-/** Caltrain's card counts the list's trains, the ones only the timetable places too, and says how many those are. */
+/**
+ * Caltrain's card counts the list's trains, the ones only the timetable places too, and says how many those are.
+ * With none while the timetable is on its way, it says that instead of a count.
+ */
 function caltrainNote(c: OnTheMapProps["caltrain"], o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean }): string {
   if (o.missing || !o.on) return cardNote("caltrain", o);
+  if (c.wait) return c.wait === "failed" ? "Train positions couldn’t load here" : "Loading the timetable…";
   if (o.status && c.count - c.fromTimetable > 0) {
     return [systemNote({ ...o.status, vehicles: c.count }, o.replay), c.fromTimetable ? `${c.fromTimetable} from the timetable` : ""].filter(Boolean).join(" · ");
   }
   return `${trains(c.count)} · ${c.note}`;
 }
 
-/** A system's key in plain markup, for readers without script: its name, then each part of its key as a list. */
-function PlainKey({ id, legend }: { id: SystemId; legend: SystemLegend }) {
+/**
+ * A system's key in plain markup, for readers without script: its name, then each part of its key as a list. Its last
+ * line is `how` (the service's figure, once a row has come; otherwise what needs script).
+ */
+function PlainKey({ id, legend, how }: { id: SystemId; legend: SystemLegend; how: ReactNode }) {
   const name = SYSTEM_NAME[id];
   const list = (head: string, items: { mark: ReactNode; label: string }[]) => (
     <>
@@ -86,7 +96,7 @@ function PlainKey({ id, legend }: { id: SystemId; legend: SystemLegend }) {
       {list(legend.marksHead, legend.marks)}
       {legend.noLive ? <p className={p.plainNote}>{legend.noLive}</p> : null}
       {legend.stops?.length ? list(legend.stopsHead ?? "Stations", legend.stops) : null}
-      <p className={p.plainNote}>{legend.how}</p>
+      <p className={p.plainNote}>{how}</p>
     </div>
   );
 }
@@ -106,9 +116,11 @@ export function OnTheMap(props: OnTheMapProps) {
     const missing = props.empty.includes(id);
     const on = props.systems[id] && !missing;
     const status = row(id);
-    const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail });
-    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now };
-    return { id, on, missing, legend, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
+    const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail, waiting: props.waiting });
+    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now, waiting: props.waiting };
+    // Without script there is never a row: the plain key says live positions need it (Caltrain's, where its times are).
+    const plainHow = status ? legend.how : needsScript("Live positions", id === "caltrain");
+    return { id, on, missing, legend, plainHow, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });
   return (
     <section className={pane.sec} aria-labelledby={props.headingId}>
@@ -135,7 +147,7 @@ export function OnTheMap(props: OnTheMapProps) {
           ))}
         </div>
         <div className="ct-nojs-only">
-          {each.map(({ id, legend }) => <PlainKey key={id} id={id} legend={legend} />)}
+          {each.map(({ id, legend, plainHow }) => <PlainKey key={id} id={id} legend={legend} how={plainHow} />)}
         </div>
         {/* One polite region, there from the first render, so a change to it is announced: which system is alone, or none. */}
         <p className={p.status} role="status">{setStatus(props.systems)}</p>

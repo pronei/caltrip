@@ -14,7 +14,7 @@ import type { MapStation, MapVehicle } from "../map/model";
 import { positionsNote, type PositionSource } from "../lib/positions";
 import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
-import { untilTimetable } from "./sheets";
+import { untilTimetable, type TimetableWait } from "./sheets";
 import type { SystemsOn } from "./systems";
 import { BAY_TITLE } from "./pane/Glance";
 import { OnTheMap } from "./pane/OnTheMap";
@@ -30,11 +30,11 @@ export type PositionsNote = { source: "schedule" | "live" | "illustrative"; deta
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric" });
 const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 
-/** "Trains on the Bay now" over "Tuesday, Dec 1 · 5:57 PM", on the line's clock. */
-export function bayHeader(clock: number | null) {
+/** "Trains on the Bay now" over "Tuesday, Dec 1 · 5:57 PM", on the line's clock; `failed`: the timetable couldn't load. */
+export function bayHeader(clock: number | null, failed = false) {
   return {
     title: BAY_TITLE,
-    meta: clock === null ? untilTimetable("Train positions") : <>{DAY.format(clock)} · <span className={s.mono}>{CLOCK.format(clock)}</span></>,
+    meta: clock === null ? untilTimetable("Train positions", failed) : <>{DAY.format(clock)} · <span className={s.mono}>{CLOCK.format(clock)}</span></>,
   };
 }
 
@@ -79,10 +79,16 @@ export type BaySheetProps = {
   lineOf?: (id: string) => { name: string; color: string } | undefined;
   /** The traffic switch (M6), under Roads. */
   traffic?: ReactNode;
+  /** The timetable isn't here yet, or couldn't load: a list with nothing in it says that, not that nothing is there. */
+  timetable?: TimetableWait;
+  /** The network view hasn't answered yet: the cards say live data is on its way, never that there is none. */
+  waiting?: boolean;
 };
 
 export function BaySheet(p: BaySheetProps) {
   const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
+  // No trains until the timetable comes: the list says it is on its way, and no line says where nothing came from.
+  const wait = p.trains.length ? undefined : p.timetable;
   const row = (id: SystemId) => p.status?.find((x) => x.system === id);
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   return (
@@ -90,8 +96,8 @@ export function BaySheet(p: BaySheetProps) {
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         <h3 id="bay-trains" className={cx(pane.label, "ct-text-label")}>Caltrain trains now</h3>
-        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} />
-        {p.systems.caltrain ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
+        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
+        {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
         <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
       </section>
       <OnTheMap
@@ -106,10 +112,11 @@ export function BaySheet(p: BaySheetProps) {
         lines={p.lines}
         interchanges={p.interchanges}
         stations={p.stations}
-        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail }}
+        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
         traffic={p.traffic}
         headingId={SYSTEMS_HEADING.bay}
         now={p.now}
+        waiting={p.waiting}
       />
       <Stations stations={p.stations} interchanges={p.interchanges} />
     </>
