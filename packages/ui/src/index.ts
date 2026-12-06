@@ -14,7 +14,7 @@ export { Skeleton } from "./components/Skeleton/Skeleton";
 export type { SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Provenance } from "./components/Provenance/Provenance";
 export type { ProvenanceProps, ProvenanceSource } from "./components/Provenance/Provenance";
-export { Icon, ICON_NAMES } from "./components/Icon/Icon";
+export { Icon, ICON_NAMES, KIND_ICON } from "./components/Icon/Icon";
 export type { IconProps, IconName } from "./components/Icon/Icon";
 export { TimeDisplay } from "./components/TimeDisplay/TimeDisplay";
 export type { TimeDisplayProps } from "./components/TimeDisplay/TimeDisplay";
