@@ -1,0 +1,130 @@
+// Each map page hydrates only its own mode (WP23, Task 7b): /map/ ships the Bay pane, /map/<station>/ the Area pane and
+// /map/<station>/platforms the Station view; the other two load after hydration (src/baymap/modes.ts). A rider who
+// reaches one before it has arrived sees the kit's Skeleton, then the content, and nothing moves while a page
+// hydrates. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
+import { expect, test, type Page } from "@playwright/test";
+import { EVENING, LIVE, routeLive } from "./live";
+
+// The site's service worker fetches the chunks once it controls the page, and page.route doesn't see its requests.
+test.use({ serviceWorkers: "block" });
+
+const shell = '[class*="_shell_"]';
+const sheet = 'section[class*="_sheet_"]';
+/** A mode's own chunk, named after its module (baymap/bay.tsx, area.tsx, station.tsx). */
+const MODE_CHUNK = /\/_astro\/(bay|area|station)\.[\w-]+\.js$/;
+const views = (page: Page) => page.getByRole("navigation", { name: "Map views" });
+
+/** The page, hydrated: the island has replaced its server render (Astro drops `ssr` when it has). */
+async function hydrated(page: Page, path: string) {
+  await page.clock.install({ time: EVENING });
+  await routeLive(page);
+  await page.goto(path);
+  await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+}
+/** And with MapLibre running, as map-chrome.spec.ts waits for it. */
+async function open(page: Page, path: string) {
+  await hydrated(page, path);
+  await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+}
+
+test("from the Bay, Station shows the platforms view", async ({ page }) => {
+  await open(page, "/map/");
+  await views(page).getByRole("link", { name: "Station", exact: true }).click();
+  await expect(page).toHaveURL(/\/platforms\/$/);
+  await expect(page.locator("[data-station-view]")).toBeVisible();
+  await expect(page.locator(sheet).getByRole("heading", { name: /platforms$/, level: 2 })).toBeVisible();
+});
+
+test("from the Bay, snapping to a station shows its Area pane", async ({ page }) => {
+  await open(page, "/map/");
+  await page.locator(`${sheet} nav[data-stations]`).getByRole("link", { name: /^Millbrae/ }).click();
+  await expect(page.locator(shell)).toHaveAttribute("data-snapped", "millbrae");
+  await expect(page.getByRole("heading", { name: "Caltrain from here" })).toBeVisible();
+  await expect(page.locator(sheet).getByRole("heading", { name: "Millbrae", level: 2 })).toBeVisible();
+});
+
+test("from a station's platforms page, Bay shows the map and the Bay pane", async ({ page }) => {
+  await hydrated(page, "/map/millbrae/platforms/");
+  await expect(page.locator("[data-station-view]")).toBeVisible();
+  await views(page).getByRole("link", { name: "Bay", exact: true }).click();
+  await expect(page).toHaveURL(/\/map\/$/);
+  await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeVisible();
+  await expect(page.locator(sheet).getByRole("heading", { name: "Trains on the Bay now", level: 2 })).toBeVisible();
+  await expect(page.locator("[data-station-view]")).toHaveCount(0);
+});
+
+test("a mode asked for before it has loaded shows a skeleton, then the content", async ({ page }) => {
+  // The Station view's chunk is held until the skeleton has been seen, as on a slow first connection.
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(/\/station\.[\w-]+\.js$/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await hydrated(page, "/map/");
+  await views(page).getByRole("link", { name: "Station", exact: true }).click();
+  await expect(page).toHaveURL(/\/platforms\/$/);
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toBeVisible();
+  await expect(page.locator(sheet).getByRole("heading", { name: /platforms$/, level: 2 })).toBeVisible();
+  await expect(page.locator("[data-station-view]")).toHaveCount(0);
+  release();
+  await expect(page.locator("[data-station-view]")).toBeVisible();
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Next departures" })).toBeVisible();
+});
+
+test("a mode that can't load says so, with the page that has it", async ({ page }) => {
+  await page.route(/\/station\.[\w-]+\.js$/, (r) => r.abort());
+  await hydrated(page, "/map/");
+  await views(page).getByRole("link", { name: "Station", exact: true }).click();
+  const link = page.locator(sheet).getByRole("link", { name: /platforms$/ });
+  await expect(page.locator(sheet)).toContainText("couldn't load here");
+  await expect(link).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
+  // The link loads the page itself, server-rendered, rather than moving the map in place.
+  await page.unroute(/\/station\.[\w-]+\.js$/);
+  await link.click();
+  await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+  await expect(page.locator("[data-station-view]")).toBeVisible();
+});
+
+/** Records every layout shift on the page, as a `layout-shift` PerformanceObserver sees it: how much, and what moved. */
+async function observeShifts(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shifts: { v: number; what: string[] }[] };
+    w.__shifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Element }[] }[]) {
+        if (!e.hadRecentInput) w.__shifts.push({ v: e.value, what: (e.sources ?? []).map((x) => x.node?.outerHTML?.slice(0, 80) ?? "?") });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`at ${size.width}, each page hydrates without a layout shift`, async ({ browser }) => {
+    for (const path of ["/map/", "/map/millbrae/", "/map/millbrae/platforms/"]) {
+      const ctx = await browser.newContext({ viewport: size, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await ctx.newPage();
+      await observeShifts(page);
+      // Hydration alone: the timetable, the network file and the live service never answer, so nothing the data
+      // would change moves (an Area's connections, for one, stay a skeleton until the live service says otherwise).
+      await page.route(/\/map\/(timetable|network)\.json$/, () => {});
+      await page.route(`${LIVE}/**`, () => {});
+      const modes = new Set<string>();
+      page.on("response", (r) => {
+        const m = MODE_CHUNK.exec(r.url());
+        if (m && r.ok()) modes.add(m[1]);
+      });
+      await page.clock.install({ time: EVENING });
+      await page.goto(path);
+      await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+      // The modes this page didn't ship with have arrived (each is its own chunk, fetched after hydration).
+      await expect.poll(() => modes.size).toBe(3);
+      await page.waitForTimeout(500);
+      const shifts = await page.evaluate(() => (window as unknown as { __shifts: { v: number; what: string[] }[] }).__shifts);
+      expect(shifts.reduce((n, x) => n + x.v, 0), `${path} at ${size.width}: ${JSON.stringify(shifts)}`).toBe(0);
+      await ctx.close();
+    }
+  });
+}

@@ -17,6 +17,9 @@ const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", 
 const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 const dot = <> <span aria-hidden="true">·</span> </>;
 
+/** The Bay pane's title, which the glance's button name starts with. */
+export const BAY_TITLE = "Trains on the Bay now";
+
 export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf }: {
   picked: Picked;
   corridor: Corridor;
@@ -35,7 +38,7 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
   /** Which feed a system's trains come from ("511", "bart"), for another system's picked train. */
   feedOf?: (system: SystemId) => string;
 }) {
-  const title = station ? station.name : "Trains on the Bay now";
+  const title = station ? station.name : BAY_TITLE;
   const named = <span className="ct-sr">{title}. </span>;
   if (picked.kind === "train") {
     const t = picked.train;

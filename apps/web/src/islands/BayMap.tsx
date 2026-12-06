@@ -2,23 +2,26 @@
 // centre, Bay, Area and Station as shortcuts, a snap to a station, and a train that can be picked. It renders
 // completely on the server (the SVG preview, the sheet with its lists and links); after hydration it reads the
 // switches and the pick, runs the trains from the timetable and the live service, and loads MapLibre, from here only.
+// This is the core every map page shares. Each page mounts it through its own entry (BayMapBay, BayMapArea,
+// BayMapStation), which hands it that page's mode; the other two arrive after hydration (../baymap/modes.ts). So
+// nothing here imports a mode's module (../baymap/bay, area, station, ConnectionsLive): what only one mode shows goes
+// in that mode; what both the Bay's and the Area's first paint need (the glance, the picked card) stays here or in
+// ../baymap/pane.
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { LiveDot, SegmentedControl, Sheet, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState } from "../baymap/chips";
-import { ConnectionsLive } from "../baymap/ConnectionsLive";
 import { caltrainFrom, pageOffsetMs, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
-import { Glance } from "../baymap/pane/Glance";
+import { loadModes, type Modes } from "../baymap/modes";
+import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
 import { nextStopOf } from "../baymap/pane/Picked";
-import { areaHeader, AreaSheet, BaySheet, bayHeader } from "../baymap/sheets";
-import { StationView } from "../baymap/station";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, load, save, solo, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
@@ -38,6 +41,7 @@ import type { Theme } from "../baymap/style";
 /** The Compass and ScaleBar: drawn only once MapLibre has a camera, so they load with it. */
 type Chrome = typeof import("../baymap/chrome");
 
+/** What a page gives its entry: serializable, as island props must be. The entry adds the page's mode (`modes`). */
 export type BayMapProps = {
   shortcut: "bay" | "area" | "station";
   stationId?: string;
@@ -102,9 +106,13 @@ function nearest(stations: MapStation[], at: LngLat): string {
   return best.id;
 }
 
-export default function BayMap(p: BayMapProps) {
+export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const { stations, interchanges, first, home } = p;
   const corridor = useMemo(() => createCorridor(stations), [stations]);
+  // The page's own mode from its entry, the same on the server and at hydration; the other two once loadModes has them.
+  const [modes, setModes] = useState<Modes>(p.modes);
+  /** loadModes has finished: a mode still missing now couldn't load. */
+  const [modesTried, setModesTried] = useState(false);
   const [mode, setMode] = useState<"map" | "station">(p.shortcut === "station" ? "station" : "map");
   const [stationOf, setStationOf] = useState(p.stationId ?? home);
   const [snapped, setSnapped] = useState<string | null>(p.shortcut === "area" ? (p.stationId ?? null) : null);
@@ -276,6 +284,17 @@ export default function BayMap(p: BayMapProps) {
     controller.current?.setCorridors(id);
   }, [address, corridor]);
 
+  // After hydration, beside MapLibre's: the modes this page didn't ship with, so they are here before a rider switches.
+  useEffect(() => {
+    loadModes(p.modes).then((m) => {
+      if (unmountedRef.current) return;
+      setModes(m);
+      setModesTried(true);
+    });
+    // Once: the entry's modes never change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // MapLibre, while the map is wanted (landing on Station, it waits until the rider leaves it).
   useEffect(() => {
     if (mode !== "map" || controller.current || loadingRef.current || mapFailed || !mapEl.current || !trainsEl.current) return;
@@ -442,10 +461,13 @@ export default function BayMap(p: BayMapProps) {
     if (c && v) c.go(bayFraming(p.extents, systemsRef.current, v));
   }, [address, corridor, home, measure, onSnap, p.extents]);
 
-  /** Links to /map/… in the shortcuts and the sheet move the map in place on a plain click; anything else follows them. */
+  /**
+   * Links to /map/… in the shortcuts and the sheet move the map in place on a plain click; anything else follows them,
+   * as does a link marked `data-load` (a mode that couldn't load here: its own page has it).
+   */
   const onMapLink = useCallback((e: MouseEvent) => {
     const a = (e.target as Element).closest("a");
-    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!a || a.hasAttribute("data-load") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const url = new URL(a.href);
     if (url.origin !== location.origin || !/^\/map(\/|$)/.test(url.pathname) || url.pathname.endsWith(".json")) return;
     const to = parsePath(url.pathname);
@@ -490,7 +512,11 @@ export default function BayMap(p: BayMapProps) {
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
   const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
   const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
-  const header = snappedStation ? areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : bayHeader(clock);
+  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
+  // A mode not here yet has its title alone; its own header follows it.
+  const header = snappedStation
+    ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
+    : (bayMode ? bayMode.bayHeader(clock) : { title: BAY_TITLE, meta: null });
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
   const age = ageSeconds(shown, liveNow);
@@ -506,6 +532,7 @@ export default function BayMap(p: BayMapProps) {
   })() : null;
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
+  const platforms = corridor.station(stationOf) ?? stations[0];
   const glance = (
     <Glance
       picked={picked}
@@ -611,17 +638,23 @@ export default function BayMap(p: BayMapProps) {
       ) : null}
 
       {mode === "station" ? (
-        <StationView
-          station={corridor.station(stationOf) ?? stations[0]}
-          corridor={corridor}
-          first={first}
-          notices={p.notices[stationOf] ?? []}
-          timetableUrl={p.timetableUrl}
-          trains={positions}
-          sheet={{ height: sheet, onHeightChange: setSheet, className: s.sheet }}
-          planClassName={s.planBox}
-          foot={foot}
-        />
+        stationMode ? (
+          <stationMode.StationView
+            station={platforms}
+            corridor={corridor}
+            first={first}
+            notices={p.notices[stationOf] ?? []}
+            timetableUrl={p.timetableUrl}
+            trains={positions}
+            sheet={{ height: sheet, onHeightChange: setSheet, className: s.sheet }}
+            planClassName={s.planBox}
+            foot={foot}
+          />
+        ) : (
+          <Sheet open persistent title={`${platforms.name} platforms`} height={sheet} onHeightChange={setSheet} side="auto" position="absolute" className={s.sheet}>
+            <ModeMissing failed={modesTried} what={`${platforms.name}'s platforms`} href={shortcutPath("station", platforms.id)} page={`Open ${platforms.name} platforms`} />
+          </Sheet>
+        )
       ) : null}
 
       {/* The bottom of the map, from the top down: notes, then the scale and attribution, then the shortcuts. */}
@@ -643,7 +676,7 @@ export default function BayMap(p: BayMapProps) {
         <div onClickCapture={onMapLink}>
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
-              <AreaSheet
+              areaMode ? <areaMode.AreaSheet
                 station={snappedStation}
                 systems={interchanges[snappedStation.id] ?? []}
                 trains={systems.caltrain ? positions : []}
@@ -658,11 +691,11 @@ export default function BayMap(p: BayMapProps) {
                 reduced={reduced}
                 stationName={stationName}
                 feedOf={feedOf}
-                live={connecting.length ? <ConnectionsLive view={connView} status={SCENARIO ? "fallback" : (conn?.status ?? "connecting")} now={liveNow ? pageClock() : now} expected={connecting} /> : undefined}
+                live={connecting.length ? <areaMode.ConnectionsLive view={connView} status={SCENARIO ? "fallback" : (conn?.status ?? "connecting")} now={liveNow ? pageClock() : now} expected={connecting} /> : undefined}
                 switches={<div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>}
-              />
+              /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
-              <BaySheet
+              bayMode ? <bayMode.BaySheet
                 systems={systems}
                 onSystem={onSystem}
                 empty={p.empty}
@@ -682,7 +715,7 @@ export default function BayMap(p: BayMapProps) {
                 reduced={reduced}
                 stationName={stationName}
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
-              />
+              /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />
             )}
             <footer className={s.sheetFoot}>
               <p>Times and places: Caltrain’s published timetable and 511’s live feed, as each line says.</p>
@@ -693,6 +726,15 @@ export default function BayMap(p: BayMapProps) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * A mode the rider reached before its code arrived: the kit's Skeleton in its place, then the mode. If it couldn't
+ * load, it says so and links to its own page, which has it in the HTML (`data-load`: the link isn't moved in place).
+ */
+function ModeMissing({ failed, what, href, page }: { failed: boolean; what: string; href: string; page: string }) {
+  if (!failed) return <Skeleton variant="row" count={3} />;
+  return <p className={s.empty} role="status">{what} couldn't load here. <a href={href} data-load="">{page}</a></p>;
 }
 
 /** The Area's Caltrain board at the clock's minute once the timetable is here; the page's own until then. */

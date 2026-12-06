@@ -1,6 +1,7 @@
 // The Area sheet's next departures of each rail or ferry system a Caltrain station connects to, from the live
 // service's `connections:<station>` view: per system a heading, up to four rows (the line's colour beside its name,
-// the destination, the time and "in 4 min") and one line saying where the times came from.
+// the destination, the time and "in 4 min") and one line saying where the times came from. Part of the Area mode
+// (./area.tsx, ./modes.ts): the island takes it from there, never by a static import.
 import type { ConnectionDeparture, ConnectionsView, LiveStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { Skeleton, TimeDisplay } from "@caltrip/ui";
@@ -42,7 +43,9 @@ function sourceLine(rows: ConnectionDeparture[], feed: string): string {
   return rows.some((d) => d.provenance === "illustrative") ? `${said}, replayed (illustrative)` : said;
 }
 
-export function ConnectionsLive(p: { view: ConnectionsView | null; status: LiveStatus; now: number; expected?: SystemId[] }): ReactElement | null {
+export type ConnectionsLiveProps = { view: ConnectionsView | null; status: LiveStatus; now: number; expected?: SystemId[] };
+
+export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
   if (!p.view) {
     const expected = p.expected ?? [];
     if (!expected.length) return null;

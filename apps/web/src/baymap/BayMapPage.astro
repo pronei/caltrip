@@ -1,9 +1,13 @@
 ---
 // The page around the new map, shared by /map, /map/[station] and /map/[station]/platforms. Everything the island
 // shows first comes from @caltrip/data here, at build time; the island fetches /map/timetable.json and
-// /map/network.json after.
+// /map/network.json after. Each page mounts the island's entry for its own mode, so its first script holds only that
+// mode; the other two load after hydration (./modes.ts).
 import Base from "../layouts/Base.astro";
-import BayMap, { mapTitle } from "../islands/BayMap";
+import { mapTitle, type BayMapProps } from "../islands/BayMap";
+import BayMapArea from "../islands/BayMapArea";
+import BayMapBay from "../islands/BayMapBay";
+import BayMapStation from "../islands/BayMapStation";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
 import { emptySystems, interchanges, pageNetwork, previewLines, ringExtents } from "./server";
 import { swatchColor } from "./network";
@@ -29,28 +33,30 @@ const description =
     : shortcut === "area"
       ? `Trains and connections around ${name} station on a live map. Unofficial.`
       : `Platforms and departures at ${name} station. Unofficial.`;
+const props: BayMapProps = {
+  shortcut,
+  stationId,
+  tiles,
+  tilesWhole,
+  stations,
+  interchanges: interchanges(),
+  preview: previewLines(),
+  extents: ringExtents(),
+  empty: emptySystems(),
+  systemLines,
+  first: firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION)),
+  notices: mapNotices(),
+  connections: fixtureConnections,
+  home: HOME_STATION,
+  timetableUrl: "/map/timetable.json",
+  networkUrl: "/map/network.json",
+  liveAgeSeconds: SCENARIO ? LIVE_AGE_SECONDS : undefined,
+};
 ---
 <Base title={mapTitle(shortcut, name)} description={description}>
-  <BayMap
-    client:visible
-    shortcut={shortcut}
-    stationId={stationId}
-    tiles={tiles}
-    tilesWhole={tilesWhole}
-    stations={stations}
-    interchanges={interchanges()}
-    preview={previewLines()}
-    extents={ringExtents()}
-    empty={emptySystems()}
-    systemLines={systemLines}
-    first={firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION))}
-    notices={mapNotices()}
-    connections={fixtureConnections}
-    home={HOME_STATION}
-    timetableUrl="/map/timetable.json"
-    networkUrl="/map/network.json"
-    liveAgeSeconds={SCENARIO ? LIVE_AGE_SECONDS : undefined}
-  />
+  {shortcut === "bay" ? <BayMapBay client:visible {...props} />
+    : shortcut === "area" ? <BayMapArea client:visible {...props} />
+    : <BayMapStation client:visible {...props} />}
 </Base>
 <!-- The map fills the screen and brings its own header and its one unofficial line, at the foot of the sheet: Base
      renders no site header, tab bar or footer on map pages (#83). -->
