@@ -22,10 +22,10 @@ export const BAND = { middle: 10.6, near: 12.5 } as const;
 /** A gesture that ends at this zoom or closer, with a Caltrain station this near the centre, settles on it. */
 export const SNAP = { zoom: 12.5, metres: 600 } as const;
 /**
- * An upright phone turns the Bay framing so the Peninsula runs down the screen. 40° (WP17) became 20° with the ring:
- * with the East Bay in frame, 20° frames the defaults closest and keeps Richmond out of the frame with every system on.
+ * An upright phone turns the Bay framing so the Peninsula runs down the screen. 40° (WP17) became 30° with the ring:
+ * with the East Bay in frame, 40° pushed the Peninsula's names off the left edge and 20° left the ring small.
  */
-export const PHONE_BEARING = -20;
+export const PHONE_BEARING = -30;
 /** At and above this width the sheet sits beside the map. */
 export const WIDE = 900;
 /** Area: about this far round the station. */

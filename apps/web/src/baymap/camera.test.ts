@@ -3,7 +3,7 @@ import { mapStations } from "../map/server";
 import { mercX, mercY } from "../map/geo";
 import type { LngLat } from "../map/model";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { areaFraming, band, BAND, bayFraming, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
+import { areaFraming, band, BAND, bayFraming, bayPoints, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
 import { ringExtents } from "./server";
 
 const STATIONS = mapStations();
@@ -38,10 +38,10 @@ const inside = (c: Camera, v: Viewport, p: LngLat) => {
   const q = project(c, v, p);
   return q.x >= v.padding.left - 0.5 && q.x <= v.width - v.padding.right + 0.5 && q.y >= v.padding.top - 0.5 && q.y <= v.height - v.padding.bottom + 0.5;
 };
-/** Anywhere on screen, under the header and sheet too. */
+/** Anywhere on screen, under the header and sheet too (to half a pixel: a fitted point can sit on the very edge). */
 const onScreen = (c: Camera, v: Viewport, p: LngLat) => {
   const q = project(c, v, p);
-  return q.x >= 0 && q.x <= v.width && q.y >= 0 && q.y <= v.height;
+  return q.x >= -0.5 && q.x <= v.width + 0.5 && q.y >= -0.5 && q.y <= v.height + 0.5;
 };
 
 describe("bands", () => {
@@ -117,10 +117,19 @@ describe("the ring of the Bay", () => {
 });
 
 describe("framings", () => {
-  it("phones start turned 20 degrees, desktops north-up", () => {
-    expect(startBearing(PHONE)).toBe(-20);
+  it("a phone opens the Bay turned 30 degrees", () => {
+    expect(startBearing({ width: 390, height: 844 })).toBe(-30);
+    expect(startBearing({ width: 1440, height: 900 })).toBe(0);
+  });
+  it("the ring still fits a phone at that bearing", () => {
+    const v = { width: 390, height: 844, padding: { top: 72, right: 0, bottom: 92, left: 0 } };
+    const c = bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, v);
+    for (const p of bayPoints(EXTENTS, SYSTEM_DEFAULT_ON)) expect(onScreen(c, v, p)).toBe(true);
+  });
+  it("phones start turned, desktops north-up", () => {
+    expect(startBearing(PHONE)).toBe(-30);
     expect(startBearing(DESK)).toBe(0);
-    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE).bearing).toBe(-20);
+    expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, PHONE).bearing).toBe(-30);
     expect(bayFraming(EXTENTS, SYSTEM_DEFAULT_ON, DESK).bearing).toBe(0);
     // A phone on its side is wide, not tall: north-up.
     expect(startBearing({ ...PHONE, width: 844, height: 390 })).toBe(0);

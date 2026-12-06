@@ -65,6 +65,8 @@ export interface BayMapController {
   resetBearing(to: number): void;
   centerOn(at: LngLat, zoom?: number): void;
   camera(): Camera;
+  /** At least one Caltrain station is inside the visible map: the viewport less its padding (the header, the sheet or pane). */
+  stationOnScreen(): boolean;
   setViewport(v: Viewport): void;
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
@@ -287,6 +289,14 @@ class Controller implements BayMapController {
   camera(): Camera {
     const c = this.map.getCenter();
     return { center: [c.lng, c.lat], zoom: this.map.getZoom(), bearing: this.map.getBearing() };
+  }
+
+  stationOnScreen(): boolean {
+    const { width, height, padding: p } = this.viewport;
+    return this.o.stations.some((st) => {
+      const q = this.map.project(st.at);
+      return q.x >= p.left && q.x <= width - p.right && q.y >= p.top && q.y <= height - p.bottom;
+    });
   }
 
   private onMoveEnd = () => {

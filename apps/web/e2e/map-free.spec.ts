@@ -311,13 +311,13 @@ test.describe("with motion", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE });
 
-  test("opens turned 20° so the Peninsula runs down the screen, and the compass returns there", async ({ page }) => {
+  test("opens turned 30° so the Peninsula runs down the screen, and the compass returns there", async ({ page }) => {
     await open(page);
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-30");
     await page.evaluate(() => (window as unknown as { __caltripMap: MapApi }).__caltripMap.setBearing(10));
     await expect(page.locator(shell)).toHaveAttribute("data-bearing", "10");
     await page.locator('button[aria-label^="North,"]').click();
-    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-20");
+    await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-30");
   });
 
   test("the Systems button opens the sheet to On the map, where a system is switched off", async ({ page }) => {

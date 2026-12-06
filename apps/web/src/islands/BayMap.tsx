@@ -127,6 +127,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const [mapFailed, setMapFailed] = useState(false);
   const [basemapFailed, setBasemapFailed] = useState(false);
   const [camera, setCamera] = useState<Camera | null>(null);
+  /** No Caltrain station is inside the visible map (judged when a move ends): Area and Station are dimmed. */
+  const [noStation, setNoStation] = useState(false);
   const [bandNow, setBandNow] = useState<Band | null>(null);
   const [wide, setWide] = useState(true);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -331,6 +333,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
             // Moved by hand: switches leave the camera alone from here.
             if (byUser) followBayRef.current = false;
             setCamera(c);
+            setNoStation(controller.current ? !controller.current.stationOnScreen() : false);
           },
           onBand: setBandNow,
           onSnap,
@@ -484,7 +487,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
    */
   const onMapLink = useCallback((e: MouseEvent) => {
     const a = (e.target as Element).closest("a");
-    if (!a || a.hasAttribute("data-load") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    // A dimmed shortcut goes nowhere: the kit's own click guard has it.
+    if (!a || a.hasAttribute("data-load") || a.getAttribute("aria-disabled") === "true" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const url = new URL(a.href);
     if (url.origin !== location.origin || !/^\/map(\/|$)/.test(url.pathname) || url.pathname.endsWith(".json")) return;
     const to = parsePath(url.pathname);
@@ -520,6 +524,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     : p.shortcut === "area" ? "area" : null;
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
   const order: Shortcut[] = ["bay", "area", "station"];
+  // Area and Station go to the station nearest the middle: with none on screen they say so and do nothing. Bay always goes.
+  const dimmed = mapReady && mode === "map" && noStation;
   // The first paint frames what Bay frames: the same points, so the map lands where the preview's lines already were.
   const bayFrame = useMemo(() => bayPoints(p.extents, systems), [p.extents, systems]);
   const snappedStation = snapped ? corridor.station(snapped) : undefined;
@@ -687,7 +693,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         </p>
       ) : null}
       <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
-        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid) }))} />
+        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid), ...(dimmed && x !== "bay" && { disabled: true, describedBy: "map-no-station" }) }))} />
+        {dimmed ? <span id="map-no-station" className="ct-sr">No Caltrain station near the middle of the map.</span> : null}
       </div>
 
       {mode === "map" ? (
