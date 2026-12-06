@@ -803,17 +803,44 @@ test.describe("the cards, on a wide screen", () => {
     expect(await heard()).toEqual(["bart aria-expanded=true", "caltrain aria-checked=false", `said: ${ALONE}`]);
   });
 
-  test("focus below the fold of the pane changes nothing on a wide screen", async ({ page }) => {
-    await open(page, "/map/");
-    const shellEl = page.locator(shell);
-    const before = await shellEl.getAttribute("data-sheet");
-    const gilroy = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Gilroy/ });
-    await gilroy.focus();
-    await page.waitForTimeout(200);
-    await expect(shellEl).toHaveAttribute("data-sheet", before!);
-    await expect(page.locator("#map-pane > section")).toBeInViewport({ ratio: 1 });
-  });
 });
+
+// The kit Sheet opens a phone's half sheet fully when keyboard focus lands below its fold (d25cfa8). Beside the map
+// there is no fold to open. The sheet is left at half on a phone and the window then widened, so the rule has the state
+// it acts on; Tab then walks down the side pane to a link far below its fold, at the narrowest wide screen and a common
+// one, and the pane stays as it was.
+for (const width of [900, 1440]) {
+  test.describe(`a wide screen, ${width}px`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("Tab to a link below the side pane's fold changes nothing, though the sheet was left at half", async ({ page }) => {
+      await open(page, "/map/");
+      const shellEl = page.locator(shell);
+      await page.getByRole("button", { name: "Show more of the sheet" }).click();
+      await expect(shellEl).toHaveAttribute("data-sheet", "half");
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page);
+      await expect(shellEl).toHaveAttribute("data-sheet", "half");
+      const pane = page.locator("#map-pane > section");
+      const box = await pane.boundingBox();
+      expect(box!.width, "the side pane").toBe(400);
+      const gilroy = page.getByRole("navigation", { name: "Stations, San Francisco to Gilroy" }).getByRole("link", { name: /^Gilroy/ });
+      // The precondition: Gilroy is below the pane's fold, out of sight until the pane scrolls.
+      expect(await gilroy.evaluate((a) => a.getBoundingClientRect().top > innerHeight), "Gilroy starts below the fold").toBe(true);
+      // Keyboard focus, by real Tab presses from the pane's button, which sits just before the pane.
+      await page.getByRole("button", { name: "Hide panel" }).focus();
+      for (let i = 0; i < 150 && !(await gilroy.evaluate((a) => a === document.activeElement)); i++) await page.keyboard.press("Tab");
+      await expect(gilroy).toBeFocused();
+      expect(await gilroy.evaluate((a) => a.matches(":focus-visible")), "keyboard focus").toBe(true);
+      await page.waitForTimeout(400);
+      await expect(shellEl).toHaveAttribute("data-sheet", "half");
+      await expect(pane).toBeInViewport({ ratio: 1 });
+      expect(await pane.boundingBox()).toEqual(box);
+      // Focus scrolled the pane to the link, inside the pane.
+      await expect(gilroy).toBeInViewport();
+    });
+  });
+}
 
 test.describe("the cards and the sheet, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
