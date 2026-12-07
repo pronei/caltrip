@@ -48,7 +48,7 @@ Without `PMTILES_URL`, `/map` points at the committed `/map/dev.pmtiles`. Pages 
 What the owner sets up, once:
 
 1. **Fly.io → create the app** `caltrip-live` (`fly apps create caltrip-live`), with no Machine yet.
-2. **The 511 key as a Fly secret:** `fly secrets set TRANSIT_511_API_KEY=… --app caltrip-live --stage`. It applies on the next deploy and never goes in the repo or GitHub. In production the service refuses to start without it (`REQUIRE_511_KEY=1` in `fly.toml`) rather than serve the recorded replay.
+2. **The 511 keys as a Fly secret:** `fly secrets set TRANSIT_511_API_KEYS="key1,key2,…" --app caltrip-live --stage` (one or more **authorized** keys, separated by commas, spaces or newlines; polled in round-robin, each within its own 60/hr; see [`services/live/README.md`](services/live/README.md)). It applies on the next deploy and never goes in the repo or GitHub. In production the service refuses to start without a key (`REQUIRE_511_KEY=1` in `fly.toml`) rather than serve the recorded replay.
 3. **A deploy token:** `fly tokens create deploy --app caltrip-live`, stored as the repository secret **`FLY_API_TOKEN`** (GitHub → Settings → Secrets and variables → Actions).
 4. **Merge to `main`.** The first deploy creates the Machine (`--ha=false`, so one). Check `https://caltrip-live.fly.dev/healthz`: `"source": "511"` and each feed's `ageSeconds`.
 5. **Point the web app at it:** add the repository **variable** (not a secret) **`PUBLIC_LIVE_URL`** = `https://caltrip-live.fly.dev`, then re-run the latest `deploy` workflow on `main`. The web build bakes the URL into the pages. Until it is set, every page shows the published schedule only, labelled as such.
