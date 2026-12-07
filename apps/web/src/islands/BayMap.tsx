@@ -583,6 +583,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     const c = controller.current, v = measure(), points = p.extents[id];
     if (c && v && points?.length) c.go(fit(points, v, c.camera().bearing));
   }, [measure, p.extents]);
+  /** A station chosen in a system's list: to the middle of the map, close enough to see it. The map is the rider's from here. */
+  const onStop = useCallback((at: LngLat) => {
+    followBayRef.current = false;
+    controller.current?.showPlace(at, 14);
+  }, []);
   const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
   const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
 
@@ -1023,6 +1028,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
                 timetable={timetableWait}
                 waiting={liveWaiting}
+                network={network}
+                onStop={onStop}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />
             )}
             <footer className={s.sheetFoot}>

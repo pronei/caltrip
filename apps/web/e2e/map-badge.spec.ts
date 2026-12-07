@@ -259,28 +259,55 @@ test.describe("the picked train's badge", () => {
   });
 });
 
-/** Every Web Animation started from now on, held paused at its start, so a test can step through it frame by frame. */
-const holdAnimations = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { __held: Animation[]; __animate?: Element["animate"] };
+type Frame = { t: number; d: number; glyph: string; glyphBox: number; opacity: string; fill: string; pulse: boolean };
+type Held = Window & { __held: Animation[]; __animate?: Element["animate"]; __measure(at: number[]): Frame[] | null; __frames?: Frame[] | null };
+/**
+ * Every Web Animation started from now on, held paused at its start, so a test can step through it frame by frame.
+ * With `at`, the badge is measured at those moments as soon as the code that started its first held animation has run
+ * (in a microtask), into `__frames`: a leaving badge can't wait for another round trip, as usePresence takes it away
+ * DUR.stop (320 ms) after it starts leaving whatever its animation is doing.
+ */
+const holdAnimations = (page: Page, at?: number[]) => page.evaluate((at) => {
+  const w = window as unknown as Held;
   w.__held = [];
+  w.__frames = undefined;
+  // The badge at each moment of the held animations: the disc's size, the glyph's visibility, size and opacity, the disc's
+  // colour, and whether its pulse is drawn.
+  w.__measure = (at) => {
+    const el = document.querySelector("[data-badge]");
+    if (!el) return null;
+    const disc = el.querySelector("[data-disc]")!, glyph = el.querySelector("[data-glyph] svg")!, fill = el.querySelector("[data-fill]")!;
+    return at.map((t) => {
+      for (const a of w.__held) a.currentTime = t;
+      return { t, d: disc.getBoundingClientRect().width, glyph: getComputedStyle(glyph).visibility, glyphBox: glyph.getBoundingClientRect().width, opacity: getComputedStyle(glyph).opacity, fill: getComputedStyle(fill).backgroundColor, pulse: el.querySelector("[data-pulse]") !== null };
+    });
+  };
   const animate = (w.__animate ??= Element.prototype.animate);
+  let measuring = false;
   Element.prototype.animate = function (...args: Parameters<Element["animate"]>) {
     const a = animate.apply(this, args);
     a.pause();
+    // Measured once, after the code that started the badge's first held animation (and its others with it) has run.
+    if (at && !measuring && this.closest("[data-badge]")) {
+      measuring = true;
+      queueMicrotask(() => (w.__frames = w.__measure(at)));
+    }
     w.__held.push(a);
     return a;
   };
-});
-type Frame = { t: number; d: number; glyph: string; glyphBox: number; opacity: string; fill: string };
-/** The badge at each moment of the held animations: the disc's size, the glyph's visibility, size and opacity, the disc's colour. */
-const frames = (page: Page, at: number[]) => page.locator("[data-badge]").evaluate((el, at) => {
-  const held = (window as unknown as { __held: Animation[] }).__held;
-  const disc = el.querySelector("[data-disc]")!, glyph = el.querySelector("[data-glyph] svg")!, fill = el.querySelector("[data-fill]")!;
-  return at.map((t) => {
-    for (const a of held) a.currentTime = t;
-    return { t, d: disc.getBoundingClientRect().width, glyph: getComputedStyle(glyph).visibility, glyphBox: glyph.getBoundingClientRect().width, opacity: getComputedStyle(glyph).opacity, fill: getComputedStyle(fill).backgroundColor };
-  });
 }, at);
+/** The badge at each moment of the held animations, measured now. */
+const frames = async (page: Page, at: number[]) => {
+  await expect(page.locator("[data-badge]")).toHaveCount(1);
+  return (await page.evaluate((at) => (window as unknown as Held).__measure(at), at))!;
+};
+/** The frames holdAnimations measured as the held animations started. */
+const framesHeld = async (page: Page) => {
+  await expect.poll(() => page.evaluate(() => (window as unknown as Held).__frames !== undefined)).toBe(true);
+  const f = await page.evaluate(() => (window as unknown as Held).__frames);
+  expect(f, "the badge was there when its animations started").not.toBeNull();
+  return f!;
+};
 /** The held animations run to their end, and new ones run freely again. */
 const release = (page: Page) => page.evaluate(() => {
   const w = window as unknown as { __held: Animation[]; __animate: Element["animate"] };
@@ -312,10 +339,10 @@ test.describe("the badge with motion", () => {
     await release(page);
     await expect.poll(() => page.locator("[data-badge] [data-pulse]").evaluate((el) => el.getAnimations().some((a) => a.effect?.getTiming().iterations === Infinity))).toBe(true);
     // Closing: the pulse stops at once; Depart, 135 ms, and under 22px the glyph goes.
-    await holdAnimations(page);
+    await holdAnimations(page, [0, 45, 90, 135]);
     await page.getByRole("button", { name: /Stop following/ }).click();
-    await expect(page.locator("[data-badge] [data-pulse]")).toHaveCount(0);
-    const close = await frames(page, [0, 45, 90, 135]);
+    const close = await framesHeld(page);
+    for (const f of close) expect(f.pulse, `${f.t} ms`).toBe(false);
     expect(close[0].d).toBe(28);
     expect(close.at(-1)!.d).toBe(12);
     for (const f of close) expect(f.glyph, `${f.t} ms, ${f.d}px`).toBe(f.d < 22 ? "hidden" : "visible");

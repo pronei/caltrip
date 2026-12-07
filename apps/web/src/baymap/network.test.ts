@@ -13,19 +13,20 @@ const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: fals
 const N: PageNetwork = {
   about: { feed: "RG", version: "test", built: "2026-11-25", weekday: "20261125", saturday: "20261128" },
   lines: [
-    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, slot: 0, facing: 1, lengthM: 37_000 },
-    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: 0.5, facing: 1, lengthM: 37_000 },
-    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: -0.5, facing: 1, lengthM: 37_000 },
-    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, slot: 0, facing: 1, lengthM: 14_000 },
+    { id: "caltrain", system: "caltrain", name: "Caltrain", color: "#15171c", shape: [[-122.4, 37.8], [-122.2, 37.5]], side: 0, slot: 0, facing: 1, lengthM: 37_000, stops: [] },
+    { id: "bart:yellow", system: "bart", name: "Yellow", color: "#ffe800", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: 0.5, facing: 1, lengthM: 37_000, stops: [] },
+    { id: "bart:red", system: "bart", name: "Red", color: "#ff0000", shape: [[-122.41, 37.8], [-122.21, 37.5]], side: 1, slot: -0.5, facing: 1, lengthM: 37_000, stops: [] },
+    { id: "vta:blue-line", system: "vta", name: "Blue Line", color: "#007acc", shape: [[-121.9, 37.4], [-121.8, 37.3]], side: 0, slot: 0, facing: 1, lengthM: 14_000, stops: [3] },
   ],
   stations: [
-    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0 },
-    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6], rank: 0 },
-    { id: "bart:san-bruno", system: "bart", name: "San Bruno", at: [-122.416, 37.638], rank: 1 },
-    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4], rank: 0 },
+    { id: "millbrae", system: "caltrain", name: "Millbrae", at: [-122.38, 37.6], rank: 0, on: [], change: [] },
+    { id: "bart:millbrae", system: "bart", name: "Millbrae", at: [-122.386, 37.6], rank: 0, on: [], change: [] },
+    { id: "bart:san-bruno", system: "bart", name: "San Bruno", at: [-122.416, 37.638], rank: 1, on: [], change: [] },
+    { id: "vta:baypointe", system: "vta", name: "Baypointe", at: [-121.9, 37.4], rank: 0, on: [], change: [] },
   ],
   interchanges: { millbrae: ["bart"] },
   empty: ["rail"],
+  spacing: {},
 };
 /** A line `m` metres east of every point of `line`. */
 const east = (line: LngLat[], m: number): LngLat[] => line.map(([x, y]) => [x + m / (111_195 * Math.cos((y * Math.PI) / 180)), y]);
@@ -178,7 +179,7 @@ describe("stopFeatures", () => {
     expect(ids(11)).toEqual(["bart:millbrae*", "bart:san-bruno", "vta:baypointe*"]);
     expect(ids(12)).toEqual(["bart:millbrae*", "bart:san-bruno*", "vta:baypointe*"]);
   });
-  it("with one system on, its ranks 0 and 1 show from the start, as Caltrain's do", () => {
+  it("with one system on and no spacing in the network file, its ranks 0 and 1 show from the start, as Caltrain's do", () => {
     const bartOnly = { ...allOff, bart: true };
     expect(stopFeatures(N, bartOnly, 8).features.map((f) => [f.properties.id, f.properties.named])).toEqual([["bart:millbrae", true], ["bart:san-bruno", false]]);
   });
@@ -198,8 +199,9 @@ describe("sideOf", () => {
 
 describe("the page network", () => {
   const net = pageNetwork();
-  it("carries no feed ids or stop lists", () => {
-    expect(JSON.stringify(net)).not.toMatch(/routeIds|stopIds|"stops"|alongM/);
+  it("carries no feed ids; each line's stops are indexes into the stations, never the feed's ids", () => {
+    expect(JSON.stringify(net)).not.toMatch(/routeIds|stopIds|alongM/);
+    for (const l of net.lines) expect(l.stops.every((i) => Number.isInteger(i) && i >= 0 && i < net.stations.length), l.id).toBe(true);
   });
   it("has Caltrain, BART, VTA and Muni with lines, and stations at their places", () => {
     for (const s of ["caltrain", "bart", "vta", "muni"]) expect(net.lines.some((l) => l.system === s)).toBe(true);
@@ -240,7 +242,7 @@ describe("the page network", () => {
     }
   });
   it("each system's key lists its lines in byKeyName's order, numbers as numbers, a line without a colour in its system's", () => {
-    const line = (id: string, system: PageNetwork["lines"][number]["system"], name: string, color = "#123456") => ({ id, system, name, color, shape: [] as LngLat[], side: 0 as const, slot: 0, facing: 1 as const, lengthM: 1 });
+    const line = (id: string, system: PageNetwork["lines"][number]["system"], name: string, color = "#123456") => ({ id, system, name, color, shape: [] as LngLat[], side: 0 as const, slot: 0, facing: 1 as const, lengthM: 1, stops: [] });
     const fixture: PageNetwork = { ...N, lines: [line("c", "caltrain", "Caltrain"), line("m:10", "muni", "Line 10"), line("m:9", "muni", "Line 9"), line("r:b", "rail", "Capitol Corridor", ""), line("r:a", "rail", "Altamont Commuter Express")] };
     const key = systemLines(fixture);
     expect(key.muni!.map((l) => l.name)).toEqual(["Line 9", "Line 10"]);

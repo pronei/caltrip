@@ -73,6 +73,26 @@ a.st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .stSub { display: block; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 .stMuted .stName { color: var(--ct-ink-2); }
 
+/* One system on: its stations by line, each line a disclosure; the list's spine is the line's own colour, cased in ink
+   so a pale one (BART's yellow) still reads. */
+.lineGroup { margin-top: var(--ct-space-2); border-top: 1px solid var(--ct-border); }
+.lineGroup:last-child { border-bottom: 1px solid var(--ct-border); }
+.lineHead {
+  display: flex; align-items: center; gap: var(--ct-space-3); min-height: var(--ct-target); padding: 0 var(--ct-space-1);
+  border-radius: var(--ct-radius-control); cursor: pointer; color: var(--ct-ink);
+}
+.lineHead:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.lineSwatch { flex: none; width: 20px; height: 6px; border-radius: 3px; background: var(--line); box-shadow: 0 0 0 1.5px var(--ct-ink); }
+.lineName { font-size: 15px; line-height: 20px; font-weight: 800; }
+.lineCount { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+.lineStations { margin: 0 0 var(--ct-space-3); }
+.lineStations::before { left: 12px; width: 4px; border-radius: 2px; background: var(--line); box-shadow: 0 0 0 1.5px var(--ct-ink); }
+.stButton { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.stButton:hover .stName { text-decoration: underline; }
+.stButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.lineDot { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: 0 0 0 1px var(--ct-ink); }
+.lineDot:last-of-type { margin-right: 6px; }
+
 /* ── The glance: two lines in the sheet's peek button ──────────────────────────────────────────────────────────── */
 .g1 { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 24px; font-size: 16px; line-height: 22px; font-weight: 800; }
 .push { margin-left: auto; }

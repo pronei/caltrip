@@ -10,16 +10,18 @@ import { MarkKey, Provenance, TrainMark, type MarkKeyItem } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
-import type { MapStation, MapVehicle } from "../map/model";
+import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { positionsNote, type PositionSource } from "../lib/positions";
 import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
-import type { SystemsOn } from "./systems";
+import type { PageNetwork } from "./server";
+import { solo, type SystemsOn } from "./systems";
 import { BAY_TITLE } from "./pane/Glance";
 import { OnTheMap } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
+import { SystemStations } from "./pane/SystemStations";
 import { TrainsNow } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
 import pane from "./pane/pane.module.css";
@@ -83,6 +85,10 @@ export type BaySheetProps = {
   timetable?: TimetableWait;
   /** The network view hasn't answered yet: the cards say live data is on its way, never that there is none. */
   waiting?: boolean;
+  /** /map/network.json, once the map has it: with one system on (not Caltrain), its stations are listed by line. */
+  network?: PageNetwork | null;
+  /** A station chosen in that list: bring it to the middle of the map. */
+  onStop?(at: LngLat): void;
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -91,6 +97,7 @@ export function BaySheet(p: BaySheetProps) {
   const wait = p.trains.length ? undefined : p.timetable;
   const row = (id: SystemId) => p.status?.find((x) => x.system === id);
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
+  const only = solo(p.systems);
   return (
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
@@ -119,6 +126,7 @@ export function BaySheet(p: BaySheetProps) {
         now={p.now}
         waiting={p.waiting}
       />
+      {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
     </>
   );

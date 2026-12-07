@@ -7,14 +7,16 @@ import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { StationRank, SystemId } from "@caltrip/data/network";
 import { brake, brakeZoom, connectionMarkSvg, curveFn, DUR, type SystemKey } from "@caltrip/ui";
 import type { Corridor } from "../map/corridor";
-import { mercX, mercY } from "../map/geo";
+import { mercX, mercY, metersPerPixel } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
-import { areaFraming, band, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
-import { stageOf, stationFeatures } from "./labels";
-import { lineFeatures, stopFeatures } from "./network";
+import type { Measured } from "./along";
+import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
+import { showsAt, stageOf, stationFeatures } from "./labels";
+import { lineFeatures, soloShows, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
 import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopIconSvg, type Theme } from "./style";
+import { namePlace, soloDotFeatures, soloStops, type SoloStop } from "./soloStops";
 import { solo, type SystemsOn } from "./systems";
 import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
 
@@ -72,6 +74,8 @@ export interface BayMapController {
   zoomBy(steps: 1 | -1): void;
   resetBearing(to: number): void;
   centerOn(at: LngLat, zoom?: number): void;
+  /** Brings a place to the middle of the visible map, zooming in to `zoom` if further out; never snaps. */
+  showPlace(at: LngLat, zoom: number): void;
   camera(): Camera;
   /** At least one Caltrain station is inside the visible map: the viewport less its padding (the header, the sheet or pane). */
   stationOnScreen(): boolean;
@@ -235,6 +239,10 @@ class Controller implements BayMapController {
   private partLines = new Map<SystemId, PartedLines["lines"]>();
   /** How many of the show-from thresholds (labels.ts) the zoom has passed: the stations are pushed again when it changes. */
   private stage: number;
+  /** Half levels of zoom passed: a solo system's dots are sized, and its names placed, for each (pushStops). */
+  private halfZoom: number;
+  private measured: Map<string, Measured> | null = null;
+  private soloMarks = new Map<SystemId, SoloStop[]>();
   private caltrainRank: Map<string, StationRank>;
 
   constructor(
@@ -247,7 +255,8 @@ class Controller implements BayMapController {
     this.systems = o.systems;
     this.snapped = o.snapped ?? null;
     this.band = band(o.start.zoom);
-    this.stage = stageOf(o.start.zoom);
+    this.stage = this.stageAt(o.start.zoom);
+    this.halfZoom = Math.floor(o.start.zoom * 2);
     this.caltrainRank = new Map(o.network.stations.filter((s) => s.system === "caltrain").map((s) => [s.id, s.rank]));
     this.animator = new VehicleAnimator(o.corridor, curveFn("glide"), o.reducedMotion ? 0 : GLIDE_MS);
     // Throws without WebGL: createBayMap rejects and the island keeps its preview.
@@ -298,9 +307,10 @@ class Controller implements BayMapController {
           await this.addIcons(this.theme);
           this.soloOf = solo(this.systems);
           this.partK = this.soloOf ? 1 : 0;
+          this.measured = measureLines(o.network.lines);
           this.pushAll();
           this.trainLayers = addTrainLayers(this.map, {
-            lines: measureLines(o.network.lines),
+            lines: this.measured,
             theme: this.theme,
             reduced: this.reduced,
             clock: o.clock ?? (() => Date.now()),
@@ -333,13 +343,14 @@ class Controller implements BayMapController {
     this.map.on("move", this.kick);
     this.map.on("zoom", () => {
       const z = this.map.getZoom();
-      const stage = stageOf(z);
+      const stage = this.stageAt(z), half = Math.floor(z * 2);
       if (stage !== this.stage) {
         // A threshold passed: marks and names are added (in) or taken away (out) by rank, never both at once.
         this.stage = stage;
         this.pushStations();
         this.pushStops();
-      }
+      } else if (half !== this.halfZoom && this.soloDrawn()) this.pushStops();
+      this.halfZoom = half;
       const b = band(z);
       if (b === this.band) return;
       this.band = b;
@@ -450,6 +461,15 @@ class Controller implements BayMapController {
     this.map.easeTo({ bearing: to, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
   }
 
+  /**
+   * Brings a place to the middle of the visible map, no further out than `zoom` (the pane's station lists). Not a
+   * rider's own move of the map, so it never snaps to a Caltrain station that happens to be beside it.
+   */
+  showPlace(at: LngLat, zoom: number): void {
+    const c = { center: at, zoom: Math.max(zoom, this.map.getZoom()), bearing: this.map.getBearing() };
+    this.map.easeTo({ ...c, duration: this.durationTo(c), easing: curveFn("glide"), essential: true });
+  }
+
   centerOn(at: LngLat, zoom = 13): void {
     this.intent = true;
     const c = { center: at, zoom, bearing: this.map.getBearing() };
@@ -491,9 +511,44 @@ class Controller implements BayMapController {
     this.pushStops();
   }
 
-  /** Other systems' stations shown at this zoom, by rank (and as Caltrain's are when one system is on alone). */
+  /** How many show-from thresholds `zoom` has passed, a system on alone having its own (labels.ts › soloRow). */
+  private stageAt(zoom: number): number {
+    return stageOf(zoom, soloShows(this.o.network, solo(this.systems)));
+  }
+
+  /** The one system on whose stations are drawn on their own lines: any but Caltrain, whose stations are its marks. */
+  private soloDrawn(): SystemId | null {
+    const only = solo(this.systems);
+    return only && only !== "caltrain" && this.measured ? only : null;
+  }
+
+  /**
+   * Other systems' stations shown at this zoom, by rank. With one system on alone, each is a dot on every line that
+   * stops there (soloStops.ts): the dots ride their lines' offset, and each name hangs from the middle of its dots.
+   * A dot is a piece of line a pixel long at the half level of zoom below this one, so this runs again each half level.
+   */
   private pushStops(): void {
-    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, this.map.getZoom()));
+    const zoom = this.map.getZoom(), only = this.soloDrawn();
+    const none = { type: "FeatureCollection" as const, features: [] };
+    if (!only || !this.measured) {
+      this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom));
+      this.source("solo-stops")?.setData(none);
+      return;
+    }
+    let marks = this.soloMarks.get(only);
+    if (!marks) {
+      const places = this.partedLines(only);
+      marks = soloStops(this.o.network, only, this.measured, (line) => places.get(line));
+      this.soloMarks.set(only, marks);
+    }
+    const lat = this.map.getCenter().lat, row = soloShows(this.o.network, only);
+    const mpp = metersPerPixel(lat, zoom), near = zoom >= BAND.near;
+    const byId = new Map(marks.map((m) => [m.id, m]));
+    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom, (id) => {
+      const m = byId.get(id);
+      return m && namePlace(m, near, mpp);
+    }));
+    this.source("solo-stops")?.setData(soloDotFeatures(marks, (rank) => showsAt("mark", only, rank, zoom, only, row), metersPerPixel(lat, Math.floor(zoom * 2) / 2)));
   }
 
   private pushStations(): void {
@@ -514,7 +569,7 @@ class Controller implements BayMapController {
 
   /** The lines' offset and the trains' places for partK. */
   private applyPart(): void {
-    for (const id of [LAYER.systemCasing, LAYER.systemLines]) if (this.map.getLayer(id)) this.map.setPaintProperty(id, "line-offset", lineOffsetAt(this.partK));
+    for (const id of [LAYER.systemCasing, LAYER.systemLines, LAYER.soloStopCasing, LAYER.soloStops]) if (this.map.getLayer(id)) this.map.setPaintProperty(id, "line-offset", lineOffsetAt(this.partK));
     this.trainLayers?.setParted(this.soloOf ? { lines: this.partedLines(this.soloOf), k: this.partK } : null);
   }
 
@@ -548,6 +603,7 @@ class Controller implements BayMapController {
 
   setSystems(on: SystemsOn): void {
     this.systems = on;
+    this.stage = this.stageAt(this.map.getZoom());
     // One system on: its lines part and its trains ride out to them. Back to several: they close up first, then
     // the lines take their system's colour again. From one system straight to another: the new one's, parted.
     const now = solo(on), was = this.soloOf;

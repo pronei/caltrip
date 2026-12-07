@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mapStations } from "../map/server";
 import { ZOOM } from "./camera";
 import { interchanges, pageNetwork } from "./server";
-import { ALWAYS, connectsTo, SHORT_NAME, SHOW_FROM, showsAt, stageOf, stationFeatures, stationSaid, THRESHOLDS } from "./labels";
+import { ALWAYS, connectsTo, SHORT_NAME, SHOW_FROM, showsAt, SOLO_SPACING_PX, soloRow, stageOf, stationFeatures, stationSaid, THRESHOLDS } from "./labels";
 
 const STATIONS = mapStations();
 const IX = interchanges();
@@ -62,7 +62,55 @@ describe("what shows at each zoom (SHOW_FROM)", () => {
   });
   it("changes stage only at a threshold", () => {
     expect(THRESHOLDS).toEqual([9.5, 10.6, 11, 12, 13]);
-    expect([8, 9.49, 9.5, 10.59, 10.6, 12.99, 13, 15].map(stageOf)).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+    expect([8, 9.49, 9.5, 10.59, 10.6, 12.99, 13, 15].map((z) => stageOf(z))).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+  });
+});
+
+describe("one system on alone: its stations by how far apart its stops are (soloRow)", () => {
+  const SPACING = pageNetwork().spacing;
+  it("every system with lines has a spacing, and Muni's stops are the closest together", () => {
+    for (const id of SYSTEMS) expect(SPACING[id], id).toBeGreaterThan(100);
+    expect(Math.min(...Object.values(SPACING))).toBe(SPACING.muni);
+  });
+  it("rank 0 always; rank 1 where the stops are 24 px apart, rank 2 at 40; names at 40 and 80", () => {
+    expect(SOLO_SPACING_PX).toEqual({ mark: [0, 24, 40], name: [0, 40, 80] });
+    // 431 m between Muni's stops: 24 px at zoom 11.8, 40 px at 12.5, 80 px at 13.5.
+    expect(soloRow(431)).toEqual({ mark: [ALWAYS, 11.8, 12.5], name: [ALWAYS, 12.5, 13.5] });
+    // BART's are kilometres apart: nearly all of it from the start.
+    expect(soloRow(2907)).toEqual({ mark: [ALWAYS, 9, 9.7], name: [ALWAYS, 9.7, 10.7] });
+    // Ferries: everything at once. Stops closer than any real system's still show by zoom 13, named by 14.
+    expect(soloRow(11_000).mark).toEqual([ALWAYS, ALWAYS, ALWAYS]);
+    expect(soloRow(20)).toEqual({ mark: [ALWAYS, 13, 13], name: [ALWAYS, 14, 14] });
+  });
+  it("only ever adds, never names before the mark, and a lower rank never shows later, for every system's row", () => {
+    for (const system of SYSTEMS) {
+      const row = soloRow(SPACING[system]!);
+      for (const what of ["mark", "name"] as const) {
+        for (const rank of RANKS) {
+          let shown = false;
+          for (const z of WALK) {
+            const now = showsAt(what, system, rank, z, system, row);
+            expect(!shown || now).toBe(true);
+            shown = now;
+            if (now && what === "name") expect(showsAt("mark", system, rank, z, system, row)).toBe(true);
+            if (now && rank > 0) expect(showsAt(what, system, (rank - 1) as StationRank, z, system, row)).toBe(true);
+          }
+          expect(shown, `${what} of a ${system} rank ${rank} never shows`).toBe(true);
+        }
+      }
+    }
+  });
+  it("Caltrain keeps its own row whatever is passed, and a system that isn't the one on keeps the others'", () => {
+    const row = soloRow(431);
+    expect(showsAt("mark", "caltrain", 1, ZOOM.min, "caltrain", row)).toBe(true);
+    expect(showsAt("mark", "bart", 0, ZOOM.min, "muni", row)).toBe(false);
+    expect(showsAt("mark", "muni", 1, 11.7, "muni", row)).toBe(false);
+    expect(showsAt("mark", "muni", 1, 11.8, "muni", row)).toBe(true);
+  });
+  it("the stage counts the solo row's thresholds too", () => {
+    const row = soloRow(431);
+    expect(stageOf(11.7, row) + 1).toBe(stageOf(11.8, row));
+    expect(stageOf(12.4, row) + 2).toBe(stageOf(12.5, row));
   });
 });
 

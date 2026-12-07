@@ -7,7 +7,7 @@ import type { Corridor } from "../map/corridor";
 import { pointAt } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import type { TimetableFeed } from "../map/timetable";
-import { showsAt } from "./labels";
+import { showsAt, soloRow, type Row } from "./labels";
 import type { PageNetwork } from "./server";
 import { solo, type SystemsOn } from "./systems";
 
@@ -17,7 +17,8 @@ export type LineString = { type: "LineString"; coordinates: LngLat[] };
 export type Point = { type: "Point"; coordinates: LngLat };
 
 export type LineProps = { id: string; system: SystemId; name: string; color: string; offset: number; solo: boolean; side: number };
-export type StopProps = { id: string; system: SystemId; name: string; rank: StationRank; named: boolean };
+/** `pad`: how far its name sits from its point, in ems. `solo`: its mark is drawn on its lines (soloStops.ts), not as the system's stop image. */
+export type StopProps = { id: string; system: SystemId; name: string; rank: StationRank; named: boolean; pad?: number; solo?: boolean };
 
 const KEY_ORDER = new Intl.Collator("en", { numeric: true });
 /**
@@ -59,19 +60,34 @@ export function swatchColor(system: SystemId, color: string): string {
   return color || `var(--ct-system-${system})`;
 }
 
+/** The row a system on alone shows its stations by: from its stop spacing, or undefined (Caltrain's row) without one. */
+export function soloShows(n: PageNetwork, only: SystemId | null): Row | undefined {
+  const spacing = only && only !== "caltrain" ? n.spacing?.[only] : undefined;
+  return spacing ? soloRow(spacing) : undefined;
+}
+
 /**
  * Other systems' stations whose mark shows at `zoom` (labels.ts › SHOW_FROM, by rank; a system that is the only one
- * on shows as Caltrain does), for systems that are on, each `named` where its name shows. Caltrain's are the station
- * marks, drawn from the corridor. A station with no rank (a device's network file from before WP22) is a 2.
+ * on shows by its own stop spacing, soloRow), for systems that are on, each `named` where its name shows. Caltrain's
+ * are the station marks, drawn from the corridor. A station with no rank (a device's network file from before WP22)
+ * is a 2. `placed` gives a station drawn on its lines (one system on) the middle of its mark and its name's distance.
  */
-export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number): FeatureCollection<Point, StopProps> {
+export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number, placed?: (id: string) => { at: LngLat; pad: number } | undefined): FeatureCollection<Point, StopProps> {
   const only = solo(on);
+  const row = soloShows(n, only);
   const features: FeatureCollection<Point, StopProps>["features"] = [];
   for (const s of n.stations) {
     if (s.system === "caltrain" || !on[s.system]) continue;
     const rank = s.rank ?? 2;
-    if (!showsAt("mark", s.system, rank, zoom, only)) continue;
-    features.push({ type: "Feature", properties: { id: s.id, system: s.system, name: s.name, rank, named: showsAt("name", s.system, rank, zoom, only) }, geometry: { type: "Point", coordinates: s.at } });
+    // On alone, a stop's two platforms are one mark: the one its line lists (server.ts › twin).
+    if (s.twin !== undefined && only === s.system) continue;
+    if (!showsAt("mark", s.system, rank, zoom, only, row)) continue;
+    const place = placed?.(s.id);
+    features.push({
+      type: "Feature",
+      properties: { id: s.id, system: s.system, name: s.name, rank, named: showsAt("name", s.system, rank, zoom, only, row), ...(place && { pad: place.pad, solo: true }) },
+      geometry: { type: "Point", coordinates: place?.at ?? s.at },
+    });
   }
   return { type: "FeatureCollection", features };
 }

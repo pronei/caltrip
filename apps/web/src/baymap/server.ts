@@ -5,6 +5,8 @@ import raw from "@caltrip/data/generated/network.json";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type StationRank, type SystemId } from "@caltrip/data/network";
 import type { LngLat } from "../map/model";
 import { RING, type Extents } from "./camera";
+import { distance } from "../map/geo";
+import { measure, type Measured } from "./along";
 import { byKeyName, swatchColor } from "./network";
 
 export interface PageLine {
@@ -24,6 +26,8 @@ export interface PageLine {
   facing: 1 | -1;
   /** The network file's length of `shape` (the live service's `alongM` is measured on the same shape). */
   lengthM: number;
+  /** Its stops in travel order, each an index into `stations`: the pane lists a system's stations by line from it. */
+  stops: number[];
 }
 export interface PageStation {
   id: string;
@@ -32,6 +36,20 @@ export interface PageStation {
   at: LngLat;
   /** The network file's rank (0 most prominent): the map shows marks and names by it as a rider zooms in (labels.ts). */
   rank: StationRank;
+  /**
+   * The lines that stop here and where: `[index into lines, metres along it]`. From each line's stop list; for a
+   * platform no stop list names (Muni's other-direction platforms, #225), the lines running within 60 m. With its
+   * system on alone, the station's mark sits on each of these lines, where the line is drawn (soloStops.ts).
+   */
+  on: [line: number, alongM: number][];
+  /** The other systems a rider can change to here, in the systems' order (`changesOf`): the pane's station list says them. */
+  change: SystemId[];
+  /**
+   * For a platform no stop list names: the index (into `stations`) of the stop on one of its lines within 120 m along
+   * it, which is the same stop's other platform (Muni's "Metro Castro Station/Outbound" beside ".../Downtown"). With
+   * its system on alone the pair is drawn once, as the listed stop.
+   */
+  twin?: number;
 }
 export interface PageNetwork {
   about: Network["about"];
@@ -40,6 +58,11 @@ export interface PageNetwork {
   interchanges: Record<string, SystemId[]>;
   /** Systems with no lines in this week's data: their rows say so and can't be switched on. */
   empty: SystemId[];
+  /**
+   * Each system's usual distance between one stop and the next, in metres (`spacingOf`): with a system on alone, how
+   * far in a rider zooms before each rank of its stations shows (labels.ts › soloRow).
+   */
+  spacing: Partial<Record<SystemId, number>>;
 }
 
 const NETWORK = raw as unknown as Network;
@@ -159,25 +182,112 @@ export function soloPlaces(lines: { id: string; system: SystemId; name: string; 
   return out;
 }
 
-/** The page's network from the weekly file: no route or stop ids, no stop lists. */
+/** A platform this close to a line's shape is on it, where no stop list names the platform. */
+const ON_LINE_METRES = 60;
+/** Two platforms of one stop, listed as two stops: closer than this they aren't a gap between stops. */
+const SAME_STOP_METRES = 60;
+/** A platform this close along a line to one of the line's listed stops is that stop's other platform. */
+const TWIN_METRES = 120;
+/** A station of another system this close is a place to change (tools/map/lib/network.mjs › INTERCHANGE_METRES). */
+const CHANGE_METRES = 450;
+
+/** The nearest point of a measured line to `p`: how far away it is and how far along, in metres. */
+export function nearestOn(m: Measured, p: LngLat): { d: number; alongM: number } {
+  let best = { d: Infinity, alongM: 0 };
+  for (let i = 1; i < m.shape.length; i++) {
+    const [bx, by] = local(m.shape[i - 1], m.shape[i]), [px, py] = local(m.shape[i - 1], p);
+    const len2 = bx * bx + by * by;
+    const t = len2 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
+    const d = Math.hypot(px - bx * t, py - by * t);
+    if (d < best.d) best = { d, alongM: m.at[i - 1] + (m.at[i] - m.at[i - 1]) * t };
+  }
+  return best;
+}
+
+/**
+ * A system's usual distance from one stop to the next: the median over every pair of stops that follow each other on
+ * one of its lines (two platforms of one stop aside). Whole metres; undefined for a system with no such pair.
+ */
+export function spacingOf(lines: { stops: { alongM: number }[] }[]): number | undefined {
+  const gaps: number[] = [];
+  for (const l of lines) for (let i = 1; i < l.stops.length; i++) if (l.stops[i].alongM - l.stops[i - 1].alongM >= SAME_STOP_METRES) gaps.push(l.stops[i].alongM - l.stops[i - 1].alongM);
+  gaps.sort((a, b) => a - b);
+  return gaps.length ? Math.round(gaps[gaps.length >> 1]) : undefined;
+}
+
+/**
+ * The other systems a rider can change to at each station, by station id, as the network builder ranks a place to
+ * change (tools/map/lib/network.mjs › ranks): Caltrain's are the file's `interchanges`; another system's station
+ * changes to each system with a station within 450 m, and to Caltrain where a Caltrain station that lists its system
+ * is within 450 m or has it as that system's nearest (the hand list's additions).
+ */
+export function changesOf(n: Network): Map<string, SystemId[]> {
+  const found = new Map<string, Set<SystemId>>();
+  const add = (id: string, to: SystemId) => found.set(id, (found.get(id) ?? new Set()).add(to));
+  const caltrain = n.systems.find((s) => s.id === "caltrain")?.stations ?? [];
+  const others = n.systems.filter((s) => s.id !== "caltrain");
+  for (const s of others) {
+    for (const x of s.stations) {
+      const p: LngLat = [x.lon, x.lat];
+      for (const o of others) if (o !== s && o.stations.some((y) => distance(p, [y.lon, y.lat]) <= CHANGE_METRES)) add(x.id, o.id);
+      if (caltrain.some((c) => (n.interchanges[c.id] ?? []).includes(s.id) && distance(p, [c.lon, c.lat]) <= CHANGE_METRES)) add(x.id, "caltrain");
+    }
+  }
+  for (const c of caltrain) {
+    for (const id of n.interchanges[c.id] ?? []) {
+      add(c.id, id);
+      const near = (others.find((s) => s.id === id)?.stations ?? [])
+        .map((x) => [x.id, distance([c.lon, c.lat], [x.lon, x.lat])] as const)
+        .sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))[0];
+      if (near) add(near[0], "caltrain");
+    }
+  }
+  return new Map([...found].map(([id, set]) => [id, SYSTEMS.filter((sys) => set.has(sys))]));
+}
+
+/** The page's network from the weekly file: no route or stop ids; each line's stops as indexes into the stations. */
 export function pageNetworkFrom(n: Network): PageNetwork {
   const caltrain = n.systems.find((s) => s.id === "caltrain")?.lines[0]?.shape as LngLat[] | undefined;
   const place = soloPlaces(n.systems.flatMap((s) => s.lines.map((l) => ({ id: l.id, system: s.id, name: l.name, shape: l.shape as LngLat[] }))));
   const lines: PageLine[] = [];
   const stations: PageStation[] = [];
+  const change = changesOf(n);
+  const spacing: PageNetwork["spacing"] = {};
   for (const s of n.systems) {
+    const gap = spacingOf(s.lines);
+    if (gap) spacing[s.id] = gap;
+    const first = lines.length, index = new Map(s.stations.map((st, i) => [st.id, stations.length + i]));
+    const on = new Map<string, [number, number][]>();
     for (const l of s.lines) {
       const shape = l.shape as LngLat[];
       // `side` is where to nudge the line in its own direction: away from Caltrain, so the opposite of the side
       // Caltrain lies on, seen from this line.
       const side = s.id === "caltrain" || !caltrain ? 0 : ((-sideOf(caltrain, shape) || 0) as -1 | 0 | 1);
       const { slot, facing } = place.get(l.id) ?? { slot: 0, facing: 1 };
-      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, slot, facing, lengthM: l.lengthM });
+      for (const stop of l.stops) on.set(stop.station, [...(on.get(stop.station) ?? []), [lines.length, stop.alongM]]);
+      lines.push({ id: l.id, system: s.id, name: l.name, color: l.color, shape, side, slot, facing, lengthM: l.lengthM, stops: l.stops.flatMap((stop) => index.get(stop.station) ?? []) });
     }
-    for (const st of s.stations) stations.push({ id: st.id, system: s.id, name: st.name, at: [st.lon, st.lat], rank: st.rank });
+    const measured = s.lines.map((l) => measure(l.shape as LngLat[]));
+    for (const st of s.stations) {
+      const at: LngLat = [st.lon, st.lat];
+      const listed = on.get(st.id);
+      // A platform no line's stop list names is on the lines that run past it, and the twin of the nearest listed stop there.
+      const beside = listed ? [] : measured.flatMap((m, i): [number, number][] => {
+        const near = nearestOn(m, at);
+        return near.d <= ON_LINE_METRES ? [[first + i, Math.round(near.alongM)]] : [];
+      });
+      let twin: { station: number; d: number } | undefined;
+      for (const [line, alongM] of beside) {
+        for (const stop of s.lines[line - first].stops) {
+          const d = Math.abs(stop.alongM - alongM), station = index.get(stop.station);
+          if (d <= TWIN_METRES && station !== undefined && (!twin || d < twin.d)) twin = { station, d };
+        }
+      }
+      stations.push({ id: st.id, system: s.id, name: st.name, at, rank: st.rank, on: listed ?? beside, change: change.get(st.id) ?? [], ...(twin && { twin: twin.station }) });
+    }
   }
   const withLines = new Set(lines.map((l) => l.system));
-  return { about: n.about, lines, stations, interchanges: n.interchanges, empty: SYSTEMS.filter((id) => !withLines.has(id)) };
+  return { about: n.about, lines, stations, interchanges: n.interchanges, empty: SYSTEMS.filter((id) => !withLines.has(id)), spacing };
 }
 
 let cached: PageNetwork | null = null;
