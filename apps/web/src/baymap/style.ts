@@ -46,6 +46,8 @@ export const LAYER = {
   systemNames: "system-names",
   caltrainCasing: "caltrain-casing",
   caltrain: "caltrain",
+  soloStopCasing: "solo-stop-casing", // one system on: its stations' dots on their own lines (soloStops.ts)
+  soloStops: "solo-stops",
   systemStops: "system-stops",
   systemStopNames: "system-stop-names",
   stations: "stations",
@@ -112,6 +114,11 @@ export const SOLO_GAP_PX = 5;
 export const NEAR_SIDE_PX = 4;
 /** A solo line's width, and its casing's on each side. */
 const SOLO_LINE_PX = 4, SOLO_CASING_PX = 1.5;
+/**
+ * A station's dot on a solo line: `surface` inside the casing's ink, a little wider than the line it sits on; a
+ * place to change or a line's end (rank 0) larger. Dots on neighbouring lines, 5 px apart, touch into one bar.
+ */
+export const SOLO_DOT_PX = { inner: 4.5, outer: 7.5, inner0: 5.5, outer0: 9 } as const;
 
 /**
  * The system lines' line-offset with the solo lines `parted` of the way apart (0 on the centreline, 1 side by side):
@@ -234,19 +241,34 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
     // Caltrain: the thick ink line, cased in surface so crossing lines read as passing under it.
     { id: LAYER.caltrainCasing, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.surface, "line-width": byZoom(8, 6, 14, 9) } },
     { id: LAYER.caltrain, type: "line", source: "caltrain", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.ink, "line-width": byZoom(8, 3.5, 14, 5.5) } },
+    // One system on: each of its stations is a dot on every line that stops there, drawn as a pixel of that line at the
+    // line's own offset, the casing of every dot under the surface of every dot so neighbours join into one bar.
+    {
+      id: LAYER.soloStopCasing, type: "line", source: "solo-stops",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.casing, "line-width": ["match", ["get", "rank"], 0, SOLO_DOT_PX.outer0, SOLO_DOT_PX.outer], "line-offset": lineOffset },
+    },
+    {
+      id: LAYER.soloStops, type: "line", source: "solo-stops",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.surface, "line-width": ["match", ["get", "rank"], 0, SOLO_DOT_PX.inner0, SOLO_DOT_PX.inner], "line-offset": lineOffset },
+    },
     // Other systems' stations and their names, as many as their rank shows at this zoom (the controller pushes them,
     // labels.ts › SHOW_FROM): symbols, so each fades in over the Roll as it arrives (the map's fadeDuration).
     {
       id: LAYER.systemStops, type: "symbol", source: "stops",
       layout: {
-        "icon-image": ["concat", STOP_ICON, ["get", "system"], `-${theme}`], "icon-allow-overlap": true, "icon-ignore-placement": true,
+        // A station drawn on its lines (`solo`) has no image here: its dots are the solo layers'.
+        "icon-image": ["case", ["boolean", ["get", "solo"], false], "", ["concat", STOP_ICON, ["get", "system"], `-${theme}`]], "icon-allow-overlap": true, "icon-ignore-placement": true,
         "icon-size": byZoom(9.5, 0.56, 15, 1),
       },
     },
     {
       id: LAYER.systemStopNames, type: "symbol", source: "stops", filter: ["boolean", ["get", "named"], false],
       layout: {
-        "text-field": ["get", "name"], "text-font": FONT.label, "text-size": 11, "text-variable-anchor": ["right", "left", "top", "bottom"], "text-radial-offset": 0.7, "text-padding": 3, "text-max-width": 8,
+        "text-field": ["get", "name"], "text-font": FONT.label, "text-size": 11, "text-variable-anchor": ["right", "left", "top", "bottom"],
+        // Further out for a station drawn across several lines (`pad`, soloStops.ts › namePlace).
+        "text-radial-offset": ["to-number", ["get", "pad"], 0.7], "text-padding": 3, "text-max-width": 8,
         // Where two names would collide, the lower rank keeps its place.
         "symbol-sort-key": ["get", "rank"],
       },
@@ -287,6 +309,8 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       basemap: { type: "vector", url: tiles },
       lines: { type: "geojson", data: empty },
       stops: { type: "geojson", data: empty },
+      // No simplifying: each feature is a piece of line about a pixel long, which a tolerance would drop.
+      "solo-stops": { type: "geojson", data: empty, tolerance: 0 },
       caltrain: { type: "geojson", data: empty },
       stations: { type: "geojson", data: empty, promoteId: "id" },
       corridors: { type: "geojson", data: empty },

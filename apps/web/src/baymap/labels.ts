@@ -3,6 +3,7 @@
 // each rank's mark and name are drawn (SHOW_FROM, the one table). Where a station connects is a fact about the
 // station, so its mark and words don't follow the system switches; only when it shows does (one system on, below).
 import { SYSTEM_NAME, type StationRank, type SystemId } from "@caltrip/data/network";
+import { metersPerPixel } from "../map/geo";
 import type { MapStation } from "../map/model";
 import { ZOOM } from "./camera";
 import type { FeatureCollection, Point } from "./network";
@@ -22,20 +23,51 @@ export const SHOW_FROM = {
 } as const satisfies Record<string, Record<"mark" | "name", readonly [number, number, number]>>;
 
 export type Shows = "mark" | "name";
+/** From which zoom each rank's mark and name show. */
+export type Row = Record<Shows, readonly [number, number, number]>;
 
-/** Caltrain's row for Caltrain, and for a system that is the only one on (it is treated as Caltrain is); else the others'. */
-export const rowOf = (system: SystemId, solo: SystemId | null) => (system === "caltrain" || system === solo ? SHOW_FROM.caltrain : SHOW_FROM.other);
+/**
+ * With one system on alone (not Caltrain), its stations show by how far apart its stops are on the screen: a rank's
+ * marks and names from the zoom at which the system's usual distance between stops (the network file's `spacing`) is
+ * this many pixels. Rank 0, the places to change, line ends and where lines part, always. So Muni alone opens on
+ * its places to change and fills in a zoom step at a time, while BART, its stations kilometres apart, shows nearly
+ * all of them at once (docs/map.md › Stations by rank).
+ */
+export const SOLO_SPACING_PX = { mark: [0, 24, 40], name: [0, 40, 80] } as const satisfies Row;
+/** The Bay's latitude, for turning a distance on the ground into pixels at a zoom. */
+const BAY_LAT = 37.6;
+/** No rank waits for a closer zoom than this, however tightly a system's stops are packed. */
+const SOLO_LATEST = { mark: 13, name: 14 } as const;
 
-/** Whether a station of `system` and `rank` shows its mark or name at `zoom`, with `solo` the one system on (or null). */
-export function showsAt(what: Shows, system: SystemId, rank: StationRank, zoom: number, solo: SystemId | null): boolean {
-  return zoom >= rowOf(system, solo)[what][rank];
+/** The solo system's row from its stop spacing in metres, each zoom rounded to a tenth. */
+export function soloRow(spacingM: number): Row {
+  const from = (what: Shows, px: number) => {
+    if (!px) return ALWAYS;
+    const zoom = Math.log2((metersPerPixel(BAY_LAT, 0) * px) / spacingM);
+    return Math.min(SOLO_LATEST[what], Math.max(ALWAYS, Math.round(zoom * 10) / 10));
+  };
+  const row = (what: Shows) => SOLO_SPACING_PX[what].map((px) => from(what, px)) as unknown as Row[Shows];
+  return { mark: row("mark"), name: row("name") };
+}
+
+/**
+ * Caltrain's row for Caltrain; for another system that is the only one on, the row its stop spacing gives (`solo`,
+ * from soloRow), or Caltrain's where the network file has no spacing (a device's copy from before it did); else the others'.
+ */
+export const rowOf = (system: SystemId, solo: SystemId | null, soloShows?: Row): Row =>
+  system === "caltrain" ? SHOW_FROM.caltrain : system === solo ? (soloShows ?? SHOW_FROM.caltrain) : SHOW_FROM.other;
+
+/** Whether a station of `system` and `rank` shows its mark or name at `zoom`, with `solo` the one system on (or null) and its row. */
+export function showsAt(what: Shows, system: SystemId, rank: StationRank, zoom: number, solo: SystemId | null, soloShows?: Row): boolean {
+  return zoom >= rowOf(system, solo, soloShows)[what][rank];
 }
 
 /** Every zoom at which something starts to show, ascending: the controller pushes the stations again as it crosses one. */
 export const THRESHOLDS: number[] = [...new Set(Object.values(SHOW_FROM).flatMap((r) => [...r.mark, ...r.name]))].filter((z) => z > ALWAYS).sort((a, b) => a - b);
 
-/** How many thresholds `zoom` has passed: what's shown changes only when this does. */
-export const stageOf = (zoom: number) => THRESHOLDS.filter((z) => zoom >= z).length;
+/** How many thresholds `zoom` has passed (the table's, and a solo system's row's): what's shown changes only when this does. */
+export const stageOf = (zoom: number, soloShows?: Row) =>
+  THRESHOLDS.filter((z) => zoom >= z).length + (soloShows ? [...soloShows.mark, ...soloShows.name].filter((z) => z > ALWAYS && zoom >= z).length : 0);
 
 export const SHORT_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferry", rail: "Rail" };
 
