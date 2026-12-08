@@ -33,13 +33,14 @@ const TIMETABLE = "Train positions are estimated from the published timetable";
 
 /**
  * With no position from 511, what the page knows of 511 (#240): that it has none only once it has answered with a
- * current view; that its last report had none when that isn't current; that its last report is too old to use once
+ * current view; that its live positions aren't current when the view isn't; that its last report is too old to use once
  * the map has set it aside (#234); that nothing has come from it yet while the stream is connecting or hasn't
  * answered; nothing at all without a live service (or a caller that doesn't say).
  */
 function noneFrom511(heard: Heard | undefined, replay: boolean): string {
   if (heard === "answered") return replay ? `${TIMETABLE}; the replayed 511 recording has none at this point.` : `${TIMETABLE}; 511 has none right now.`;
-  if (heard === "stale") return `${TIMETABLE}; 511 had none when it last reported.`;
+  // Not "had none": a stale Caltrain feed's positions are left out of the view, however many its last report had.
+  if (heard === "stale") return `${TIMETABLE}; 511's live positions aren't current.`;
   if (heard === "old") return `${TIMETABLE}; 511's last report is more than ${SET_ASIDE_MINUTES} minutes old, so it isn't used.`;
   if (heard === "waiting" || heard === "unheard") return `${TIMETABLE}; live positions from 511 haven't reached the page yet.`;
   return `${TIMETABLE}.`;

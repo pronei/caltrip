@@ -224,6 +224,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   liveRef.current = liveVehicles;
   const netRef = useRef<NetworkView | null>(null);
   netRef.current = netView;
+  /** The last live update drew a network view: once it goes, with no timetable, what it drew is cleared. */
+  const drewNetRef = useRef(false);
   const feedRef = useRef<TimetableFeed | null>(null);
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
@@ -385,10 +387,13 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (SCENARIO) return;
     const at = pageClock();
     if (!feed) {
-      // The network view before the timetable: its Caltrain trains, as Locals until the timetable says otherwise.
-      if (netView) setPositions(present([], at));
+      // The network view before the timetable: its Caltrain trains, as Locals until the timetable says otherwise. With
+      // no timetable, a view that goes (set aside for its age, #234) takes its marks with it: nothing is left drawn.
+      if (netView || drewNetRef.current) setPositions(present([], at));
+      drewNetRef.current = Boolean(netView);
       return;
     }
+    drewNetRef.current = Boolean(netView);
     setPositions(present(vehiclesAt(feed.schedule, feed.realtime, new Date(at)), at));
     setClock(at);
     // eslint-disable-next-line react-hooks/exhaustive-deps

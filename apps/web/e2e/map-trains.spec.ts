@@ -501,3 +501,23 @@ test.describe("a network view days from the page's clock", () => {
     await ctx.close();
   });
 });
+
+// Review on #254: with no timetable, the live update path drew the view but never cleared it once it went. The
+// service worker is blocked so the timetable's failed load can't be served from its cache instead.
+test.describe("a network view that ages with no timetable", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  test("with no timetable, a view that ages past 10 minutes in an open tab takes its marks and rows with it", async ({ page }) => {
+    await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
+    await page.clock.install({ time: EVENING });
+    await routeLive(page, { network: EVENING_NETWORK });
+    await page.goto("/map/");
+    await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
+    const drawnNow = () => page.evaluate(() => (window as unknown as W).__caltripTrains().length);
+    await expect.poll(drawnNow, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.locator("[data-trains] button[data-train-row]").first()).toBeVisible();
+    await page.clock.runFor(11 * 60_000);
+    await expect.poll(drawnNow, { timeout: 15_000 }).toBe(0);
+    await expect(page.locator("[data-trains] button[data-train-row]")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator("[data-trains]")).toContainText("The timetable couldn’t load here.");
+  });
+});

@@ -55,7 +55,7 @@ describe("the Area sheet's connecting departures", () => {
     const quiet = view({ systems: [{ ...view().systems[0], system: "vta", feed: "511", stale: true, asOf: at(-9), departures: [] }] });
     const d = doc({ view: quiet, status: "live", now: NOW, timetables: { vta: [{ label: "VTA light rail timetable", href: "https://www.vta.org" }] } });
     expect(d.querySelector("[data-change-source]")?.textContent).toBe("No live times right now");
-    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its feed has sent nothing for 9 minutes, so no times are shown. VTA light rail timetable");
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its last usable report is 9 minutes old, so no times are shown. VTA light rail timetable");
     const a = d.querySelector("[data-change-quiet] a");
     expect([a?.getAttribute("href"), a?.textContent]).toEqual(["https://www.vta.org", "VTA light rail timetable"]);
   });
@@ -73,13 +73,13 @@ describe("the Area sheet's connecting departures", () => {
     expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("BART timetable");
   });
   // #240: the service always sent its words as the note, so the page never said how long a feed had been silent.
-  it("a silent feed says how long it has sent nothing, from this service (no note) or one from before #240 (its words as the note)", () => {
+  it("a silent feed says how old its last usable report is, from this service (no note) or one from before #240 (its words as the note)", () => {
     const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
     for (const note of [undefined, "No live times right now"]) {
       const silent = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [], note }] });
       const d = doc({ view: silent, status: "live", now: NOW, timetables: tt });
       expect(d.querySelector("[data-change-source]")?.textContent, String(note)).toBe("No live times right now");
-      expect(d.querySelector("[data-change-quiet]")?.textContent, String(note)).toBe("Its feed has sent nothing for 9 minutes, so no times are shown. BART timetable");
+      expect(d.querySelector("[data-change-quiet]")?.textContent, String(note)).toBe("Its last usable report is 9 minutes old, so no times are shown. BART timetable");
     }
   });
   it("a fresh feed with nothing to show never says it has gone quiet", () => {
@@ -89,7 +89,7 @@ describe("the Area sheet's connecting departures", () => {
   it("a system with no timetable link in the data gets the line without a link", () => {
     const quiet = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [] }] });
     const d = doc({ view: quiet, status: "live", now: NOW });
-    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its feed has sent nothing for 9 minutes, so no times are shown.");
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("Its last usable report is 9 minutes old, so no times are shown.");
     expect(d.querySelector("[data-change-quiet] a")).toBeNull();
   });
   it("rows, or times on their way, show no quiet line", () => {

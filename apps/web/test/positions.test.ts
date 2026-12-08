@@ -24,7 +24,9 @@ describe("positionsNote", () => {
     for (const heard of ["waiting", "unheard"] as const) {
       expect(said(heard), heard).toEqual({ source: "schedule", detail: "Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet." });
     }
-    expect(said("stale").detail).toBe("Train positions are estimated from the published timetable; 511 had none when it last reported.");
+    // Not "511 had none": a stale feed's positions are left out of the view whatever its last report held.
+    expect(said("stale").detail).toBe("Train positions are estimated from the published timetable; 511's live positions aren't current.");
+    expect(said("stale").detail).not.toContain("had none");
     // No live service on the page, or a caller that doesn't say: the timetable alone.
     for (const heard of ["none", undefined] as const) expect(said(heard).detail, String(heard)).toBe("Train positions are estimated from the published timetable.");
     expect(positionsNote(n(3, timetable), "replay", undefined, "answered").detail).toBe("Train positions are estimated from the published timetable; the replayed 511 recording has none at this point.");

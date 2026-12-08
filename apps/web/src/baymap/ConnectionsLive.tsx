@@ -39,12 +39,13 @@ const reasonOf = (sys: ConnectionSystem): string | undefined => (sys.note && sys
 
 /**
  * Why a system with no rows has none, when the view says more than the source line: a stale feed that has reported
- * before has sent nothing since. With a reason of the service's own, a feed never heard from, or a fresh feed with
- * nothing to show, the source line says it alone.
+ * before has had no usable report since. Not "sent nothing": the service also marks a feed stale when its latest
+ * response was rejected. With a reason of the service's own, a feed never heard from, or a fresh feed with nothing to
+ * show, the source line says it alone.
  */
 function quietWords(sys: ConnectionSystem, now: number): string | undefined {
   const since = !reasonOf(sys) && sys.stale ? sinceWords(sys.asOf, now) : null;
-  return since ? `Its feed has sent nothing for ${since}, so no times are shown.` : undefined;
+  return since ? `Its last usable report is ${since} old, so no times are shown.` : undefined;
 }
 
 export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
