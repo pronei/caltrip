@@ -4,14 +4,16 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCorridor } from "../map/corridor";
+import type { MapDeparture } from "../map/model";
 import { mapStations } from "../map/server";
 
-const state = vi.hoisted(() => ({ now: 0, station: null as unknown, network: null as unknown }));
+const state = vi.hoisted(() => ({ now: 0, station: null as unknown, network: null as unknown, failed: false, heard: "answered" }));
 vi.mock("../lib/live", () => ({
   useLive: (topic: string | null) => (topic === "network" ? state.network : topic ? state.station : null),
   useNow: () => new Date(state.now),
+  heardFrom: () => state.heard,
 }));
-vi.mock("./timetable", () => ({ useTimetable: () => null }));
+vi.mock("./timetable", () => ({ useTimetable: () => ({ timetable: null, failed: state.failed }) }));
 const { StationView } = await import("./station");
 
 const corridor = createCorridor(mapStations());
@@ -23,19 +25,19 @@ const DEP: LiveDeparture = {
   scheduledAt: "2026-10-22T18:38:00-07:00", expectedAt: iso(A), arrivesAt: iso(A), leavesAt: iso(D), delayMinutes: 0, status: "scheduled", provenance: "live",
 };
 const NB: LiveDeparture = { ...DEP, train: 425, service: "limited", direction: "nb", destination: "san-francisco", departs: "18:51", scheduledAt: iso(A + 13 * 60_000), expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, delayMinutes: undefined, provenance: "schedule" };
-const live = (departures: LiveDeparture[], stale = false) => ({
-  view: { source: "511", stale, asOf: iso(A - 20_000), station: "palo-alto", departures, alerts: [] } as unknown as LiveStationView,
-  stale, asOf: A - 20_000, source: "511", cached: false, offsetMs: 0,
+const live = (departures: LiveDeparture[], stale = false, more: Record<string, unknown> = {}) => ({
+  view: { source: "511", stale, asOf: iso(A - 20_000), station: "palo-alto", departures, alerts: [], ...more } as unknown as LiveStationView,
+  stale, asOf: A - 20_000, source: "511", cached: false, offsetMs: 0, status: "live",
 });
 const network = (standing: string | undefined, stale = false) => ({
   view: { source: "511", stale, everySeconds: 30, systems: [], vehicles: [{ id: "522", system: "caltrain", line: "caltrain", alongM: 0, asOf: iso(A), source: "reported", standing, provenance: "live" }] } as unknown as NetworkView,
   stale, asOf: A, source: "511", cached: false, offsetMs: 0,
 });
 
-const render = () => {
+const render = (board?: MapDeparture[]) => {
   const station = corridor.station("palo-alto")!;
   const html = renderToString(createElement(StationView, {
-    station, corridor, first: { now: null, vehicles: [] }, notices: [], timetableUrl: "/map/timetable.json", trains: [], sheet: { height: "half" as never, onHeightChange: () => {} },
+    station, corridor, first: { now: null, vehicles: [], board }, notices: [], timetableUrl: "/map/timetable.json", trains: [], sheet: { height: "half" as never, onHeightChange: () => {} },
   }));
   return new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
 };
@@ -46,6 +48,8 @@ beforeEach(() => {
   state.now = A - 30_000;
   state.station = live([DEP, NB]);
   state.network = null;
+  state.failed = false;
+  state.heard = "answered";
 });
 
 describe("the Station view", () => {
@@ -137,5 +141,63 @@ describe("the Station view without the live service", () => {
     const d = render();
     expect(d.body.textContent).not.toContain("Live times are out of date");
     expect(d.body.textContent).not.toContain("No train at the platforms right now.");
+  });
+  // #240: "No live times from 511" only once the station's stream has answered (or there is no live service).
+  it("with a board and no view, says 511 has no live times only once its stream has answered", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    const board: MapDeparture[] = [{ train: 425, service: "limited", departs: "18:51", status: "scheduled", provenance: "schedule", direction: "nb", destination: "San Francisco" }];
+    for (const heard of ["waiting", "unheard"]) {
+      state.heard = heard;
+      const t = render(board).body.textContent;
+      expect(t, heard).toContain("Live times from 511 haven’t reached the page yet, so no train is shown at the platforms.");
+      expect(t, heard).not.toContain("No live times from 511 right now");
+    }
+    for (const heard of ["answered", "none"]) {
+      state.heard = heard;
+      expect(render(board).body.textContent, heard).toContain("No live times from 511 right now, so no train is shown at the platforms.");
+    }
+  });
+});
+
+// #240: the Station view's own timetable load said "Loading the timetable…" for ever when it failed.
+describe("the Station view's timetable", () => {
+  it("says it is loading while it is on its way, and that it couldn't load once it has failed", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    expect(render().body.textContent).toContain("Loading the timetable…");
+    state.failed = true;
+    const t = render().body.textContent;
+    expect(t).toContain("The timetable couldn’t load here. Every train is on the Timetable page.");
+    expect(t).not.toContain("Loading the timetable…");
+  });
+});
+
+// #224: the sheet's notices said "From 511" however old the alerts copy behind them was.
+describe("the Station view's notices", () => {
+  const NOTICE = { id: "pa-1", severity: "minor", title: "The east elevator is out of service", body: "", startsAt: iso(A - 3_600_000), provenance: "live", affects: { stationIds: ["palo-alto"], trainNumbers: [], routeIds: [] } };
+  const notice = (d: Document) => d.querySelector("[class*='notice'] a[href='/alerts']")?.textContent;
+  const provenance = (d: Document) => d.body.textContent ?? "";
+  it("a current alerts copy says From 511, in the link and the Provenance line", () => {
+    state.station = live([DEP, NB], false, { alerts: [NOTICE], alertsAsOf: iso(A - 120_000), alertsStale: false });
+    const d = render();
+    expect(notice(d)).toBe("From 511");
+    expect(provenance(d)).toContain("notices are from 511;");
+  });
+  it("an alerts copy the service says is stale says how old, though the trips are current", () => {
+    state.now = A;
+    state.station = live([DEP, NB], false, { alerts: [NOTICE], alertsAsOf: iso(A - 125 * 60_000), alertsStale: true });
+    const d = render();
+    expect(notice(d)).toBe("From 511 · Stale · 125 min");
+    expect(provenance(d)).toContain("notices are from 511 · Stale · 125 min;");
+  });
+  it("this device's copy says so, with its age", () => {
+    state.now = A;
+    state.station = { ...live([DEP, NB], true, { alerts: [NOTICE], alertsAsOf: iso(A - 12 * 60_000), alertsStale: false }), cached: true, status: "fallback" };
+    expect(notice(render())).toBe("This device's last copy from 511 · Stale · 12 min");
+  });
+  it("a service that doesn't send the alerts' age claims none", () => {
+    state.station = live([DEP, NB], false, { alerts: [NOTICE] });
+    expect(notice(render())).toBe("From 511");
   });
 });

@@ -39,8 +39,7 @@ const NAME_PX = 11;
 export function soloStops(n: PageNetwork, system: SystemId, measured: Map<string, Measured>, placeOf: (line: string) => { offset: number; side: number } | undefined): SoloStop[] {
   const out: SoloStop[] = [];
   for (const s of n.stations as (PageStation & { on?: PageStation["on"] })[]) {
-    // A platform that is the other side of a listed stop is drawn as that stop.
-    if (s.system !== system || s.twin !== undefined) continue;
+    if (s.system !== system) continue;
     const dots: SoloDot[] = [];
     for (const [i, alongM] of s.on ?? []) {
       const line = n.lines[i];

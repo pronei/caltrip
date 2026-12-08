@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { NETWORK } from "./fixtures/marks";
+import { EVENING_NETWORK as NETWORK } from "./fixtures/marks";
 import { EVENING, routeLive } from "./live";
 
 type LngLat = [number, number];
@@ -858,19 +858,34 @@ test.describe("before its data comes, and without script", () => {
     for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(/, Getting live data…$/);
   });
 
-  test("a timetable that can't load: the header, the trains and Caltrain's card say so, never loading for ever", async ({ page }) => {
+  // #240: a stream that hasn't answered in 3 s counts as answered by the client (browser.ts › the fallback timer); the
+  // page's words don't: it has heard nothing of the feed.
+  test("a stream that hasn't answered: the cards and the positions line say live data hasn't reached the page, never that there is none", async ({ page }) => {
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    // The network stream never answers.
+    await page.route(/\/sse\/network(\?|$)/, () => {});
+    await page.goto("/map/");
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Live data hasn’t reached the page yet$/, { timeout: 15_000 });
+    await expect(page.locator("[data-trains]")).toContainText("Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet.");
+    await expect(page.locator("#map-pane")).not.toContainText("No live data right now");
+    await expect(page.locator("#map-pane")).not.toContainText("511 has none right now");
+  });
+
+  test("a timetable that can't load: the header, the trains and Caltrain's card say the timetable failed, never loading for ever", async ({ page }) => {
     await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
     await page.clock.install({ time: EVENING });
     await routeLive(page);
     await page.goto("/map/");
-    await expect(page.locator("[data-trains]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[data-trains]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
     await expect(page.locator("[data-trains] a[href='/timetable']")).toBeVisible();
-    await expect(head(page, "caltrain")).toHaveText(/, Train positions couldn’t load here$/);
+    await expect(head(page, "caltrain")).toHaveText(/, The timetable couldn’t load here$/);
     await expect(page.locator("#map-pane")).not.toContainText("Loading the timetable…");
+    await expect(page.locator("#map-pane")).not.toContainText("Train positions couldn’t load");
     // The Area's lists too.
     await page.goto("/map/millbrae/");
-    await expect(page.locator("[aria-labelledby=area-caltrain]")).toContainText("Departures couldn’t load here. The timetable has every train.");
-    await expect(page.locator("[aria-labelledby=area-near]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[aria-labelledby=area-caltrain]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
+    await expect(page.locator("[aria-labelledby=area-near]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
   });
 });
 

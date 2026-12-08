@@ -79,8 +79,6 @@ export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number, placed
   for (const s of n.stations) {
     if (s.system === "caltrain" || !on[s.system]) continue;
     const rank = s.rank ?? 2;
-    // On alone, a stop's two platforms are one mark: the one its line lists (server.ts › twin).
-    if (s.twin !== undefined && only === s.system) continue;
     if (!showsAt("mark", s.system, rank, zoom, only, row)) continue;
     const place = placed?.(s.id);
     features.push({

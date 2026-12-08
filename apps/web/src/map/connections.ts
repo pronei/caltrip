@@ -6,6 +6,7 @@ import json from "./data/connections.json";
 
 interface GtfsCard {
   agency: string;
+  operator: string;
   abbr: string;
   kind: Connection["kind"];
   name: string;

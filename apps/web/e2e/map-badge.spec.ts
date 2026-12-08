@@ -138,10 +138,11 @@ test.describe("the picked train's badge", () => {
         await expect(mark).toHaveAttribute("data-picked", "");
         await expect(mark).not.toHaveAttribute("data-state", "picked");
         await expect(mark.locator(".ct-signal")).toHaveCount(0);
-        // 7px off the disc: right of it southbound, left of it northbound.
+        // 7px off the disc, on whichever side of it keeps clear of the station names (#187).
         const chip = (await mark.locator('[class*="_trainLabel_"]').boundingBox())!, disc = (await badge.boundingBox())!;
-        const gap = (await mark.getAttribute("data-direction")) === "nb" ? disc.x - (chip.x + chip.width) : chip.x - (disc.x + disc.width);
-        expect(gap).toBeCloseTo(7, 0);
+        const cx = disc.x + disc.width / 2, cy = disc.y + disc.height / 2;
+        const dx = Math.max(chip.x - cx, 0, cx - (chip.x + chip.width)), dy = Math.max(chip.y - cy, 0, cy - (chip.y + chip.height));
+        expect(Math.hypot(dx, dy) - disc.width / 2).toBeCloseTo(7, 0);
       }
       await page.getByRole("button", { name: /Stop following/ }).click();
       await expect(badge).toBeHidden();
@@ -164,7 +165,7 @@ test.describe("the picked train's badge", () => {
     // on, it has reached San Jose and is on neither.
     await page.clock.fastForward("01:00:00");
     await expect(page.locator("[data-badge]")).toBeHidden();
-    await expect(page.getByText("Train 614 isn't on the line right now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Train 614 isn’t on the line right now").filter({ visible: true })).toBeVisible();
   });
 
   test("another system's picked train that leaves the map takes its badge with it", async ({ page }) => {

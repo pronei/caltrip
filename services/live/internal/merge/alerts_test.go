@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 	"testing"
@@ -203,7 +204,13 @@ func TestViewAlertsCarryTheirOwnFreshness(t *testing.T) {
 			t.Errorf("%s fresh: header %+v, alerts %+v (alerts feed %s)", name, v.h, v.af, in.Alerts.AsOf)
 		}
 	}
-	if b := string(mustJSON(smt)); !strings.Contains(b, `"alertsAsOf":"`+in.Alerts.AsOf.UTC().Format(time.RFC3339)) || !strings.Contains(b, `"alertsStale":false`) {
+	// The wire carries the instant in whatever zone the clock is in, so compare
+	// instants, not strings (#233).
+	var wire struct {
+		AlertsAsOf  time.Time `json:"alertsAsOf"`
+		AlertsStale *bool     `json:"alertsStale"`
+	}
+	if b := mustJSON(smt); json.Unmarshal(b, &wire) != nil || !wire.AlertsAsOf.Equal(in.Alerts.AsOf) || wire.AlertsStale == nil || *wire.AlertsStale {
 		t.Errorf("station JSON lacks the alerts' freshness: %s", b)
 	}
 

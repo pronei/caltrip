@@ -65,7 +65,7 @@ type SystemStatus struct {
 	// How often its feed is fetched now; absent when the budget has switched it off.
 	EverySeconds float64 `json:"everySeconds,omitempty"`
 	Note         string  `json:"note,omitempty"`
-	// The next timetabled departure when the system is on the map with nothing running; only for systems with a timetable (ferry, rail).
+	// The next timetabled departure when the view has none of the system's vehicles (no positions from 511 right now); only for systems with a timetable (ferry, rail).
 	NextAt *time.Time `json:"nextAt,omitempty"`
 }
 

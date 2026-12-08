@@ -1107,7 +1107,7 @@
     "at": "2026-11-26T19:41:55Z"
    },
    "next": {
-    "station": "muni:16996",
+    "station": "muni:15419",
     "alongM": 3351,
     "at": "2026-11-26T19:43:42Z"
    },
@@ -1205,7 +1205,7 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:15793",
+    "station": "muni:15787",
     "alongM": 11753,
     "at": "2026-11-26T19:43:07Z"
    },
@@ -1245,12 +1245,12 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:16996",
+    "station": "muni:15419",
     "alongM": 3657,
     "at": "2026-11-26T19:41:47Z"
    },
    "next": {
-    "station": "muni:16998",
+    "station": "muni:15726",
     "alongM": 4898,
     "at": "2026-11-26T19:44:01Z"
    },
@@ -1504,7 +1504,7 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:15825",
+    "station": "muni:13717",
     "alongM": 15272,
     "at": "2026-11-26T19:44:43Z"
    },
@@ -1525,12 +1525,12 @@
    "source": "reported",
    "standing": "muni:16996",
    "prev": {
-    "station": "muni:16996",
+    "station": "muni:15419",
     "alongM": 5515,
     "at": "2026-11-26T19:42:31Z"
    },
    "next": {
-    "station": "muni:16998",
+    "station": "muni:15726",
     "alongM": 6756,
     "at": "2026-11-26T19:45:01Z"
    },
@@ -1798,7 +1798,7 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "next": {
-    "station": "muni:14447",
+    "station": "muni:14006",
     "alongM": 9617,
     "at": "2026-11-26T19:45:30Z"
    },
@@ -1855,12 +1855,12 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:17878",
+    "station": "muni:17873",
     "alongM": 9087,
     "at": "2026-11-26T19:41:35Z"
    },
    "next": {
-    "station": "muni:17877",
+    "station": "muni:17874",
     "alongM": 9811,
     "at": "2026-11-26T19:43:35Z"
    },
@@ -1915,7 +1915,7 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:17399",
+    "station": "muni:17395",
     "alongM": 458,
     "at": "2026-11-26T19:40:41Z"
    },
@@ -2009,7 +2009,7 @@
    "asOf": "2026-11-26T19:42:56Z",
    "source": "reported",
    "prev": {
-    "station": "muni:17166",
+    "station": "muni:15239",
     "alongM": 8131,
     "at": "2026-11-26T19:43:07Z"
    },

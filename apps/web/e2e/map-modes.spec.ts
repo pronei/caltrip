@@ -231,3 +231,33 @@ for (const [route, own] of [["/map/", "bay"], ["/map/palo-alto/", "area"], ["/ma
     expect([...modes]).toEqual([own]);
   });
 }
+
+/** The first script's text: every module `firstScript` finds, joined. */
+function firstScriptText(route: string): string {
+  const dist = new URL("../dist/", import.meta.url);
+  return firstScript(route).map((u) => readFileSync(new URL(`.${u}`, dist), "utf8")).join("\n");
+}
+
+// What each page's first script carries of the pane (#242). A literal from each part stands for it: the trains list's
+// "switched off" line (pane/TrainsNow), the picked card's "no report" line (pane/Picked, which pane/Glance imports) and
+// the kit's system chip (class chipName), which only the Area's "On the map" uses.
+const TRAINS_LIST = "Caltrain is switched off.";
+const PICKED_CARD = "No report from this train yet.";
+const CHIP = "chipName";
+
+test("the Station page's first script carries none of the pane: no trains list, picked card, glance or chips", () => {
+  const text = firstScriptText("/map/palo-alto/platforms/");
+  for (const part of [TRAINS_LIST, PICKED_CARD, CHIP]) expect(text, part).not.toContain(part);
+});
+
+test("the Bay and Area pages' first scripts carry the trains list and the picked card they render", () => {
+  for (const route of ["/map/", "/map/palo-alto/"]) {
+    const text = firstScriptText(route);
+    for (const part of [TRAINS_LIST, PICKED_CARD]) expect(text, `${route} ${part}`).toContain(part);
+  }
+});
+
+test("the system chips are in the Area's first script and not the Bay's", () => {
+  expect(firstScriptText("/map/palo-alto/")).toContain(CHIP);
+  expect(firstScriptText("/map/")).not.toContain(CHIP);
+});

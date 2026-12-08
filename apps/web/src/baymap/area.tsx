@@ -6,8 +6,8 @@
 // or in a part only this file imports; what the Bay's first paint needs too belongs in the core (islands/BayMap.tsx,
 // ./pane). Everything here renders on the server too: without script the lists and links are in the HTML.
 import type { Connection } from "@caltrip/data";
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
-import { Button, ConnectionCard, DepartureRow, Provenance } from "@caltrip/ui";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { Button, ConnectionCard, DepartureRow, Provenance, SystemRow } from "@caltrip/ui";
 import { useState, type ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -21,6 +21,9 @@ import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
 import { ChangeHere } from "./pane/ChangeHere";
 import { PickedCard, type NextStop } from "./pane/Picked";
+import { ShowUsual } from "./pane/Usual";
+import { isUsual, type SystemsOn } from "./systems";
+import { panePart } from "./pane/part";
 import { CALTRAIN_OFF_LIST, TrainList } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
 import a from "./pane/area.module.css";
@@ -54,6 +57,8 @@ const arrowRight = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="
 export type AreaSheetProps = {
   station: MapStation;
   systems: SystemId[];
+  /** Each system's 511 operator ids: a connection card's timetable link goes to the system its operator is read into. */
+  operators: SystemOperators;
   trains: MapVehicle[];
   picked: Picked;
   onPick(id: string | null): void;
@@ -65,8 +70,12 @@ export type AreaSheetProps = {
   /** The connecting systems' next departures, from the live service's view (./ConnectionsLive renders them here). */
   live?: Omit<ConnectionsLiveProps, "timetables">;
   next?: NextStop | null;
-  /** The system switches, so they can be reached while snapped. */
-  switches?: ReactNode;
+  /** The system switches (the chips after the pane), so they can be reached while snapped. */
+  systemsOn: SystemsOn;
+  /** Systems with no lines in this week's data: their chips are disabled. */
+  empty: SystemId[];
+  onSystem(id: SystemId, on: boolean): void;
+  onUsual(): void;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
   feedOf?: (system: SystemId) => string;
@@ -84,21 +93,27 @@ function boardNote(rows: MapDeparture[]): { source: "schedule" | "illustrative";
   return { source: "schedule" };
 }
 
-/** A rail or light rail card's system, for Change here; null for a bus or shuttle. */
-function systemOf(c: Connection): SystemId | null {
-  if (c.kind === "bus") return null;
-  if (c.kind === "lightrail") return c.agency === "Muni" ? "muni" : c.agency === "VTA" ? "vta" : null;
-  return c.agency === "BART" ? "bart" : "rail";
+/** Each system's 511 operator ids, from the network file (`systems[].operators`). */
+export type SystemOperators = Partial<Record<SystemId, string[]>>;
+
+/**
+ * A rail or light rail card's system, for Change here, by 511's operator id on the card (#240): never by the agency's
+ * name, which can be renamed. Null for a bus or shuttle, or a card whose operator no system is read from.
+ */
+function systemOf(c: Connection, operators: SystemOperators): SystemId | null {
+  if (c.kind === "bus" || !c.operator) return null;
+  const found = (Object.keys(operators) as SystemId[]).find((id) => id !== "caltrain" && operators[id]?.includes(c.operator!));
+  return found ?? null;
 }
 
 /**
  * Each connecting system's published timetables, from its cards' links: "BART timetable"; regional rail by agency,
  * "ACE timetable", "Capitol Corridor timetable". A card without a link gives none; nothing here is made up.
  */
-export function timetablesOf(connections: Connection[], systems: SystemId[]): Timetables {
+export function timetablesOf(connections: Connection[], systems: SystemId[], operators: SystemOperators): Timetables {
   const out: Timetables = {};
   for (const c of connections) {
-    const id = systemOf(c);
+    const id = systemOf(c, operators);
     if (!id || !c.href || !systems.includes(id)) continue;
     const label = `${id === "rail" ? c.agency : SYSTEM_NAME[id]} timetable`;
     const list = (out[id] ??= []);
@@ -115,7 +130,7 @@ export function AreaSheet(p: AreaSheetProps) {
   const near = trainsNear(p.corridor, st.id, p.trains);
   // Rail and light rail are under Change here (every station with one connects to its system); buses stay as cards.
   const buses = p.connections.filter((c) => c.kind === "bus");
-  const timetables = timetablesOf(p.connections, p.systems);
+  const timetables = timetablesOf(p.connections, p.systems, p.operators);
   const illustrative = buses.some((c) => c.provenance === "illustrative");
   const rows = (p.board ?? []).filter((d) => d.status !== "departed").slice(0, 4);
   const note = boardNote(rows);
@@ -213,15 +228,18 @@ export function AreaSheet(p: AreaSheetProps) {
           {after ? <a href={shortcutPath("area", after.id)}><span className="ct-sr">Towards Gilroy: </span>{after.name}{arrowRight}</a> : <span />}
         </nav>
       </div>
-      {p.switches ? (
-        <section className={pane.sec} aria-labelledby={SYSTEMS_HEADING.area}>
-          <h3 id={SYSTEMS_HEADING.area} className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1}>On the map</h3>
-          {p.switches}
-        </section>
-      ) : null}
+      <section className={pane.sec} aria-labelledby={SYSTEMS_HEADING.area}>
+        <h3 id={SYSTEMS_HEADING.area} className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1}>On the map</h3>
+        <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">
+          {SYSTEMS.map((id) => (
+            <SystemRow key={id} variant="chip" system={id} name={SYSTEM_NAME[id]} on={p.systemsOn[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => p.onSystem(id, on)} />
+          ))}
+        </div>
+        {isUsual(p.systemsOn) ? null : <ShowUsual onClick={p.onUsual} />}
+      </section>
     </>
   );
 }
 
 /** The Area mode, as the island takes it (./modes.ts). */
-export const area: AreaMode = { AreaSheet, areaHeader };
+export const area: AreaMode = { AreaSheet, areaHeader, pane: panePart };
