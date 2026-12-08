@@ -11,6 +11,7 @@ import { mercX, mercY, metersPerPixel } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
 import type { Measured } from "./along";
+import { chooseSides, homeSide, type Box, type ChipAsk, type ChipSide } from "./chips";
 import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
 import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
@@ -162,14 +163,51 @@ export function screenOf(container: HTMLElement, project: (p: LngLat) => { x: nu
   };
 }
 
-/** Each of Caltrain's chips (`data-train`) over its train, hidden when it isn't drawn or is off the map. Writes only. */
-export function placeChips(trains: HTMLElement, at: Map<string, LngLat>, on: (p: LngLat) => { x: number; y: number } | null): void {
-  for (const el of trains.querySelectorAll<HTMLElement>("[data-train]")) {
+/** Each chip's width, measured once (its number doesn't change): 0 while it isn't laid out, as in dot mode. */
+const chipWidths = new WeakMap<HTMLElement, number>();
+function chipWidth(el: HTMLElement): number {
+  let w = chipWidths.get(el);
+  if (w === undefined) {
+    w = (el.lastElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+    if (w) chipWidths.set(el, w);
+  }
+  return w;
+}
+
+/**
+ * Each of Caltrain's chips (`data-train`) over its train, hidden when it isn't drawn or is off the map. With
+ * `namesUnder` (how many station names a box on the screen covers) each chip also takes a spot beside its dot that
+ * keeps clear of the names and of the other chips (chips.ts › chooseSides; the picked train's first), written as
+ * `data-side`. Widths are read before any write.
+ */
+export function placeChips(trains: HTMLElement, at: Map<string, LngLat>, on: (p: LngLat) => { x: number; y: number } | null, namesUnder?: ((b: Box) => number) | null): void {
+  const els = [...trains.querySelectorAll<HTMLElement>("[data-train]")];
+  const qs = els.map((el) => {
     const p = at.get(el.dataset.train ?? "");
-    const q = p ? on(p) : null;
+    return p ? on(p) : null;
+  });
+  const sides = new Map<HTMLElement, ChipSide>();
+  if (namesUnder) {
+    const asks: { el: HTMLElement; ask: ChipAsk }[] = [];
+    els.forEach((el, i) => {
+      const q = qs[i];
+      const w = q && el.dataset.mode !== "dot" ? chipWidth(el) : 0;
+      if (!q || !w) return;
+      const picked = el.dataset.picked !== undefined;
+      const ask: ChipAsk = { x: q.x, y: q.y, w, home: homeSide(el.dataset.direction), was: el.dataset.side as ChipSide | undefined, picked };
+      if (picked) asks.unshift({ el, ask });
+      else asks.push({ el, ask });
+    });
+    const chosen = chooseSides(asks.map((a) => a.ask), namesUnder);
+    asks.forEach((a, i) => sides.set(a.el, chosen[i]));
+  }
+  els.forEach((el, i) => {
+    const q = qs[i];
     el.style.visibility = q ? "" : "hidden";
     if (q) el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
-  }
+    const side = sides.get(el);
+    if (side && el.dataset.side !== side) el.dataset.side = side;
+  });
 }
 
 /**
@@ -201,6 +239,18 @@ export function lineInBox(shape: LngLat[], project: (p: LngLat) => { x: number; 
   return false;
 }
 
+/**
+ * The chips look for names under them at most this often while the map is still (each look asks the map for its
+ * placed labels: a few milliseconds for a screenful of trains), and once more each time it goes idle.
+ */
+const JUDGE_MS = 1000;
+/** After the map goes idle, the look waits this long: a burst of idles (each redraw of the trains) is one look. */
+const IDLE_LOOK_MS = 250;
+/** The station names' `text-padding` (style.ts), which MapLibre counts in the box a query meets. */
+const NAME_PADDING = 3;
+/** What a chip keeps off: every system's station names. */
+const CHIPS_KEEP_OFF = [LAYER.stationNames, LAYER.systemStopNames];
+
 class Controller implements BayMapController {
   readonly map: MapLibreMap;
   readonly ready: Promise<void>;
@@ -229,6 +279,10 @@ class Controller implements BayMapController {
    * last placed for. */
   private picked: string | null = null;
   private caltrainAt = new Map<string, LngLat>();
+  /** When the chips last took their spots beside their dots (clear of the names): at most every JUDGE_MS, and again once the map is idle. */
+  private judgedAt = -Infinity;
+  private judgeLater: ReturnType<typeof setTimeout> | undefined;
+  private judgeDue = false;
   private badgeFor: string | null = null;
   /** Hides the host once the badge has had time to Depart from a train no longer drawn. */
   private badgeGone: ReturnType<typeof setTimeout> | undefined;
@@ -341,6 +395,14 @@ class Controller implements BayMapController {
       this.kick();
     });
     this.map.on("move", this.kick);
+    // The names are placed again after a move or a new set of stations: the chips look again once they have been.
+    this.map.on("idle", () => {
+      clearTimeout(this.judgeLater);
+      this.judgeLater = setTimeout(() => {
+        this.judgeDue = true;
+        this.kick();
+      }, IDLE_LOOK_MS);
+    });
     this.map.on("zoom", () => {
       const z = this.map.getZoom();
       const stage = this.stageAt(z), half = Math.floor(z * 2);
@@ -768,9 +830,23 @@ class Controller implements BayMapController {
       : new Map(trains.map((t) => [String(t.position.train), t.at]));
     // The map's size is read once, before any write: a read after a write would make the browser lay out again.
     const on = screenOf(this.o.container, (p) => this.map.project(p));
-    placeChips(this.o.trains, this.caltrainAt, this.systems.caltrain ? on : () => null);
+    // Not while the map moves (a pan carries the names and the chips together; the look on idle follows a zoom).
+    const judge = this.judgeDue || (!this.moving && now - this.judgedAt >= JUDGE_MS);
+    if (judge) (this.judgedAt = now), (this.judgeDue = false);
+    placeChips(this.o.trains, this.caltrainAt, this.systems.caltrain ? on : () => null, judge ? this.namesUnder : null);
     this.placeBadge(on);
     if (moving || this.moving) this.kick();
+  };
+
+  /** How many station names (any system's, as the map placed them) a box on the screen meets. */
+  private namesUnder = (b: Box): number => {
+    try {
+      // Less the names' own padding (style.ts, `text-padding`): a chip may touch the air round a name, not its letters.
+      const p = NAME_PADDING;
+      return this.map.queryRenderedFeatures([[b.left + p, b.top + p], [b.right - p, b.bottom - p]], { layers: CHIPS_KEEP_OFF }).length;
+    } catch {
+      return 0; // the style isn't loaded yet
+    }
   };
 
   /** Where the picked train was drawn on the last frame: any system's from the layers, or Caltrain's from the animator. */
@@ -814,6 +890,7 @@ class Controller implements BayMapController {
   destroy(): void {
     this.removed = true;
     clearTimeout(this.badgeGone);
+    clearTimeout(this.judgeLater);
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.partRaf) cancelAnimationFrame(this.partRaf);
     this.trainLayers?.remove();
