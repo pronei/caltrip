@@ -146,7 +146,7 @@ Three more asks, recorded so they aren't lost. None belongs inside WP21 to WP24:
 | --- | --- | --- | --- |
 | **Alerts: filter when there are many.** "Filter per service if there are multiple alerts (more than 5, perhaps)." | When the page holds more than 5 alerts, a row of filter chips appears above the groups; 5 or fewer, no chips. The groups (On your trips, Across the line, Planned) stay. | The open alerts issues, as one "Alerts, second pass" package: #131 (blank without script), #157 and #158 (hours-old copies labelled as 511's) | Settled (owner, 2026-11-27): by subject, meaning what an alert is about (trains, a station, an elevator, planned work). |
 | **Stations: every system, filtered by system.** "Filter by System but show all the stations with the appropriate System tag (logo if permitted), since the default view will be all stations." | The Stations page lists every drawn system's stations, each with a tag for its system, and chips to filter by system; all shown at first. The data is already in `network.json`. | After WP22 (every station gets a rank, which can order the list) and WP23 (the four vehicle glyphs and the system colours, which are the tag) | **Logos are not permitted**: the repo's rule is no agency logo or wordmark, and they are trademarks. The tag is the system's colour, its vehicle glyph and its name. Also open: what a BART or Muni station's row links to, since only Caltrain stations have pages (a proposal: the map, centred on it). |
-| **Timetable: reversing direction moves.** "Motion grammar for reversing the directions." | When the swap button is pressed, the two station names Carry past each other to their new places and the timetable's rows Depart and Arrive in the new direction; figures swap at once and never fade; a reduced-motion twin. The same bar is on Plan, so it gets it too. | #169 (the StationPicker on Now), as one small "station bar" package: both are the From / To bar | Designed: [`docs/design/station-picker/`](design/station-picker/README.md) boards 15 to 21, spec on board 17. Its three questions for the owner: Now's hero reverse button, the arrows' half turn, #169's budget call. |
+| **Timetable: reversing direction moves.** "Motion grammar for reversing the directions." | When the swap button is pressed, the two station names Carry past each other to their new places and the timetable's rows Depart and Arrive in the new direction; figures swap at once and never fade; a reduced-motion twin. The same bar is on Plan, so it gets it too. | #169 (the StationPicker on Now), as one small "station bar" package: both are the From / To bar | Designed: [`docs/design/station-picker/`](design/station-picker/README.md) boards 15 to 21, spec on board 17. Its three questions for the owner: Now's hero reverse button, the arrows' half turn, #169's budget call. The budget call was answered on 2026-12-07 and #169 is cut as WP28 (below); the motion still waits on the other two. |
 
 ## Map: any station can be picked, 2026-12-01: one package
 
@@ -158,8 +158,29 @@ The owner's ask on 2026-12-01: stations of the other systems (BART, VTA, Muni, f
 
 Owner steps:
 
-- **Before WP25 starts:** confirm the six lines the spec board marks "proposed" (one pick at a time; `?stop=` in the address; the phone's placement; the sheet lowering to its peek; the stations list in each system's card; the new view in the service). The brief has no issue yet: create it from the brief once those are settled.
+- **Before WP25 starts:** done. The issue is #232. The six lines the spec board marks "proposed" were confirmed on 2026-12-06, and on 2026-12-07 the phone's two changed: under 900px the card is in the bottom sheet, with a Back to the view before the pick (the section below; the brief is edited to match).
 - It needs no new secret and no new 511 requests: the feeds it reads are already polled.
+
+## The owner's rulings, 2026-12-06 and 12-07: three packages, and WP25's phone
+
+The owner ruled on five open issues: #236 (other systems' trains as buttons), #232 (the station card on a phone, and the phone's sheet), #167 and #169 (Now), and #72 (the release check). The rulings, each set against what `main` does and with what follows, are in [`docs/superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md`](superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md). No canvas was drawn for any of it: each package builds plainly from the kit and shows the result in its handoff.
+
+| id | package | notes | issue | starts after |
+| --- | --- | --- | --- | --- |
+| WP25 | [A card for any station](roadmap/wp25-station-cards.md), **changed**: under 900px the card is in the sheet, with Back; the stations list and the stop lists are #244's | 2 | #232 | WP24's page half, to share the card's shell |
+| WP26 | [A system's trains and stations by line, in its card](roadmap/wp26-system-lists.md): line chips, one line at a time, every train a button, a stop's other lines switching the group | 1 | #236 | now |
+| WP27 | [The phone's sheet, easier to use](roadmap/wp27-phone-sheet.md): Systems closes what it opened; the handle drags; the step goes both ways; a tap on the map lowers it | 3 | the issue created from the brief | now |
+| WP28 | [Now: the StationPicker in both places, and each train once](roadmap/wp28-now-picker.md) | 4 | #169 #167 | now |
+
+WP26, WP27 and WP28 can start now and run side by side. WP28 owns Now and touches nothing of the map's. WP25, WP26 and WP27 each touch a few lines of `apps/web/src/islands/BayMap.tsx`; WP25 and WP26 meet at `pane/SystemStations.tsx`, where the seam is its `onStop` prop (WP25 changes what it does, WP26 where the list is drawn); WP25 and WP27 meet at the sheet's height. Whoever merges second rebases. #239 and #241 keep their own items in the kit's Sheet.
+
+To hand one off: `Do issue #<n>. Read CLAUDE.md first, then the issue and the brief it names; together they are your whole brief.` For #236, #232 and #169 the issue's body predates the rulings: the comment of 2026-12-07 on each records the owner's rulings, says what changed and names the brief, and where they disagree the brief wins.
+
+**The release check (WP6, #72) waits**, by the owner's ruling: "let there be substantial work to be designed first." It follows these packages and whatever is designed next.
+
+**D2 is relaxed for #169** (owner, 2026-12-07: "Ignore the script budget for now, raise it and we shall circle back to it later"): Now may grow by the two pickers' closed fields. WP28 reports the figure and opens the issue to come back to it.
+
+Not cut, and why: Caltrain's own lists moving into its card (the owner's "eventually", note 1); reversing direction with motion (two questions open, above); #235, #238 to #243 and the bugs keep their own issues.
 
 ## After the first release
 
