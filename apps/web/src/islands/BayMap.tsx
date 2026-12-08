@@ -258,12 +258,6 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (paneButton.current) paneButton.current.focus();
     else focusButtonRef.current = true;
   };
-  /**
-   * The pane went away under the focus, and the browser dropped it before the island heard. A window widened past
-   * 900px can be restyled (the pane hidden, the focused link blurred to the body) in a task before the frame that
-   * delivers `resize` and the media query's change event, so the layout effect below finds focus already gone. A
-   * focusout to nothing from an element now hidden is that drop.
-   */
   /** A train's row in the pane focused from the keyboard shows its card beside it on the map; anything else, none. */
   const onPaneFocus = useCallback((e: FocusEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
@@ -271,6 +265,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (row || cardByFocus.current) controller.current?.showCard(row ?? null);
     cardByFocus.current = Boolean(row);
   }, []);
+  /**
+   * The pane went away under the focus, and the browser dropped it before the island heard. A window widened past
+   * 900px can be restyled (the pane hidden, the focused link blurred to the body) in a task before the frame that
+   * delivers `resize` and the media query's change event, so the layout effect below finds focus already gone. A
+   * focusout to nothing from an element now hidden is that drop.
+   */
   const onPaneBlur = useCallback((e: FocusEvent<HTMLDivElement>) => {
     if (cardByFocus.current && !(e.relatedTarget as Element | null)?.closest?.("[data-train-row]")) controller.current?.showCard(null);
     if (e.relatedTarget || getComputedStyle(e.target as Element).visibility !== "hidden") return;

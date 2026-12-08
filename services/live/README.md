@@ -50,6 +50,10 @@ Go 1.25 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `TRAFFIC_TILES_PER_DAY` | `13000` | the daily tile cap (UTC day). On start the day's spend so far is assumed, not zero, so restarts can't exceed it. Keep 25 × (24 h ÷ `TRAFFIC_EVERY`) under it, or traffic stops for part of each day (the service warns at start) |
 | `TRAFFIC_SAMPLE` | `testdata/traffic/illustrative.json` | the hand-drawn sample a replay serves without a key |
 | `TRAFFIC_BASE_URL` | `https://api.tomtom.com` | tests only |
+| `R2_ACCOUNT_ID` | — | history (below): the Cloudflare account of the R2 bucket. A Fly secret, set by the owner; never logged |
+| `R2_HISTORY_BUCKET` | — | the private bucket the days are kept in (`caltrip-history`) |
+| `R2_HISTORY_ACCESS_KEY_ID` | — | an R2 API token scoped to that bucket (object read and write): its access key id |
+| `R2_HISTORY_SECRET_ACCESS_KEY` | — | …and its secret. Without all four (or in a replay) history is kept in memory only and `/healthz` says so; with some, the missing ones are named in a warning (never a value) |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
 | `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one 511 request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
@@ -121,7 +125,8 @@ The budget is **0.9 of what the usable keys allow** (`server.Quota`: ⌊0.9 × u
 | `GET /sse/connections/{id}` | `text/event-stream` of the next departures of each system the Caltrain station `{id}` connects to |
 | `GET /now/connections/{id}` | same as JSON |
 | `GET /traffic` | GeoJSON of the motorways and major roads slower than usual (below); `ETag`, `Cache-Control: public, max-age=60`, gzip when accepted, 304 on a matching `If-None-Match`. 503 `{"error":"traffic unavailable"}` when there's no key, the cap is reached or the last complete copy is over 15 minutes old |
-| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `traffic` (`enabled`, `asOf`, `tilesToday`, `cap`, `capped`, `lastError`, never the key or a URL); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
+| `GET /history/trains` | each Caltrain train's last 7 and 30 days (below): `{"asOf","source","since","onTimeUnderMinutes":6,"trains":{"522":{"d7":{"days","onTime","cancelled","medianLate"},"d30":{…}}}}`. From memory, never waiting on the store; `ETag` (changes only with a figure), `Cache-Control: public, max-age=3600`, gzip when accepted, 304 on a matching `If-None-Match` |
+| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `traffic` (`enabled`, `asOf`, `tilesToday`, `cap`, `capped`, `lastError`, never the key or a URL); `history` (`kept`, and `note` saying why not; `days` and `since` in memory, `unread` days of the last 30 not read from the store yet, `pending` days not written, `lastWrite`, `writes`, `failures`, `lastError`: never the account, a key, a URL or a signature); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
 
 Without the network file, the network and connections routes answer 404 `"network data not loaded"`. Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
@@ -237,6 +242,14 @@ The map's traffic layer comes from TomTom's vector flow tiles (Traffic API, `rel
 - **Errors:** every error is stripped of its URL and query before it reaches a log line, Sentry or `/healthz`.
 - **Replay:** without a key, `testdata/traffic/illustrative.json` (`"source":"replay"`, `"attribution":"Illustrative"`), traced by hand from OpenStreetMap. TomTom's data is never committed.
 
+### History
+
+How each Caltrain train has run, for the map's train card (WP24, #205). `internal/history`:
+
+- **What:** per train and service day (Pacific; a run after midnight is its start day's), from the trip views each merge makes: the lateness at its last stop from 511's last prediction for it made **before the time it predicted** (`lateSec`, `predictedAt`, `arrivesAt`), the worst lateness at a stop reached, each stop's taken the same way (`worstSec`), and `cancelled` (511's `CANCELED`, or its last stop `SKIPPED`: terminated mid-run). Only trains 511 named that day; the same copy (`asOf`) is folded once, and an older copy than one already folded (a replay looping, a restart) is ignored.
+- **Counted:** a run is done once cancelled or past its predicted arrival. Per span (the last 7 and 30 service days, today included): `days` done, `onTime` (under 6 minutes late at the last stop, Caltrain's definition, `docs/facts.md`), `cancelled`, `medianLate` in whole minutes over the days it ran (mean of the middle two for an even count, half away from zero; null when none).
+- **Kept:** in R2, `days/YYYY-MM-DD.json`, with the four `R2_*` variables above: the last 30 read on start (each retried at every tick until read), the days that changed written every 5 minutes and once more on shutdown, never a day not yet read. GetObject and PutObject only, signed with SigV4 by hand (`r2.go`; `TestSignMatchesAWSExample` pins AWS's worked example), 20 s per call, off the poll path: a slow or hanging bucket holds only the writer (`TestHistoryHangingStoreDelaysNothing`). Errors carry the operation, the object and the HTTP status only (`TestHistoryFailureLeaksNoSecret`). A replay is never written.
+
 ### Data honesty
 
 - `provenance: "schedule"`: from the published GTFS, no realtime said otherwise.
@@ -310,6 +323,7 @@ internal/netdata/    load network.json and the timetables; lookups by any feed's
 internal/place/      placing along a line: from a position, between two stops, approaching the next; per-trip memory
 internal/netview/    the network and connections views and their diffs
 internal/traffic/    TomTom flow tiles: which, fetching (key never in an error), reducing to slow roads; the refresh, cap and file
+internal/history/    how each Caltrain train has run: the record from each merge, the R2 store (SigV4 by hand) and its fake, /history/trains
 cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn, write BART's crosswalk
 scripts/record.sh    record polls into testdata/recorded (OUT= for another directory; FEEDS=all for every feed)
 testdata/            recorded feeds (see testdata/README.md)
