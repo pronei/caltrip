@@ -242,7 +242,7 @@ function firstScriptText(route: string): string {
 // "switched off" line (pane/TrainsNow), the picked card's "no report" line (pane/Picked, which pane/Glance imports) and
 // the kit's system chip (class chipName), which only the Area's "On the map" uses.
 const TRAINS_LIST = "Caltrain is switched off.";
-const PICKED_CARD = "No report from this train yet.";
+const PICKED_CARD = "No current report from this train.";
 const CHIP = "chipName";
 
 test("the Station page's first script carries none of the pane: no trains list, picked card, glance or chips", () => {
