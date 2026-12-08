@@ -89,6 +89,81 @@ test("a mode that can't load says so, with the page that has it", async ({ page 
   await expect(page.locator("[data-station-view]")).toBeVisible();
 });
 
+// The same two for the other modes (#238): the Area a rider snaps to before its chunk has come, and the Bay reached from a
+// station's page before its own (BayMap.tsx › ModeMissing). Each mode's chunk is `_astro/<mode>.<hash>.js`.
+const chunk = (mode: "bay" | "area" | "station") => new RegExp(`/_astro/${mode}\\.[\\w-]+\\.js$`);
+
+test("an Area snapped to before its chunk has loaded shows a skeleton, then the content", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(chunk("area"), async (r) => {
+    await held;
+    await r.continue();
+  });
+  await open(page, "/map/");
+  await page.locator(`${sheet} nav[data-stations]`).getByRole("link", { name: /^Millbrae/ }).click();
+  await expect(page.locator(shell)).toHaveAttribute("data-snapped", "millbrae");
+  await expect(page).toHaveURL(/\/map\/millbrae\/$/);
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toBeVisible();
+  // The sheet already says where it is; what isn't here yet is the Area's own lists.
+  await expect(page.locator(sheet).getByRole("heading", { name: "Millbrae", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Caltrain from here" })).toHaveCount(0);
+  release();
+  await expect(page.getByRole("heading", { name: "Caltrain from here" })).toBeVisible();
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+});
+
+test("an Area that can't load says so, with the page that has it", async ({ page }) => {
+  await page.route(chunk("area"), (r) => r.abort());
+  await open(page, "/map/");
+  await page.locator(`${sheet} nav[data-stations]`).getByRole("link", { name: /^Millbrae/ }).click();
+  await expect(page.locator(shell)).toHaveAttribute("data-snapped", "millbrae");
+  await expect(page.locator(sheet)).toContainText("Millbrae's trains and connections couldn't load here");
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+  const link = page.locator(sheet).getByRole("link", { name: "Open Millbrae on the map" });
+  await expect(link).toHaveAttribute("href", "/map/millbrae/");
+  await expect(link).toHaveAttribute("data-load", "");
+  // The link loads the page itself, whose server render has the Area, rather than moving the map in place.
+  await page.unroute(chunk("area"));
+  await link.click();
+  await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+  await expect(page.getByRole("heading", { name: "Caltrain from here" })).toBeVisible();
+});
+
+test("the Bay reached from a station's page before its chunk has loaded shows a skeleton, then the content", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(chunk("bay"), async (r) => {
+    await held;
+    await r.continue();
+  });
+  await hydrated(page, "/map/millbrae/platforms/");
+  await views(page).getByRole("link", { name: "Bay", exact: true }).click();
+  await expect(page).toHaveURL(/\/map\/$/);
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toBeVisible();
+  await expect(page.locator(sheet).getByRole("heading", { name: "Trains on the Bay now", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toHaveCount(0);
+  release();
+  await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeVisible();
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+});
+
+test("a Bay that can't load says so, with the page that has it", async ({ page }) => {
+  await page.route(chunk("bay"), (r) => r.abort());
+  await hydrated(page, "/map/millbrae/platforms/");
+  await views(page).getByRole("link", { name: "Bay", exact: true }).click();
+  await expect(page).toHaveURL(/\/map\/$/);
+  await expect(page.locator(sheet)).toContainText("The Bay's trains and stations couldn't load here");
+  await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+  const link = page.locator(sheet).getByRole("link", { name: "Open the Bay map" });
+  await expect(link).toHaveAttribute("href", "/map/");
+  await expect(link).toHaveAttribute("data-load", "");
+  await page.unroute(chunk("bay"));
+  await link.click();
+  await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+  await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeVisible();
+});
+
 /** Records every layout shift on the page, as a `layout-shift` PerformanceObserver sees it: how much, and what moved. */
 async function observeShifts(page: Page) {
   await page.addInitScript(() => {
