@@ -5,6 +5,8 @@ import { noDirect, type Pair } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
+import type { BarStation } from "../components/StationBar";
+import { StationFields } from "./StationFields";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -12,7 +14,8 @@ type Props = {
   /** Scenario only: the hero the page rendered for the default pair at the fixture moment, `now` as an ISO string. */
   trip?: Hero["trip"] & { now: string; ageSeconds?: number };
   saved: Pair;
-  stations: { id: string; name: string }[];
+  /** The line in order, as the pickers need it (lib/schedule.ts `PICKER_STATIONS`). */
+  stations: BarStation[];
   /** Trains with a /ride page. */
   rides: number[];
   /** Scenario only: static HTML from the page (the route status and any tip), shown under the page's own hero. */
@@ -167,11 +170,12 @@ export function TipCard({ tip, to }: { tip: Tip; to: string }) {
 }
 
 function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; onSave: (p: Pair) => void }) {
+  // Empty is drawn only after hydration (the server's HTML holds the loading card), so the fields are the kit's pickers
+  // from the start; the native selects the picker falls back to are for the pickers' own failure.
+  const [chosen, setChosen] = useState<Pair>(pair ?? saved);
   const save = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const next = { from: String(f.get("from")), to: String(f.get("to")) };
-    if (next.from !== next.to) onSave(next);
+    if (chosen.from !== chosen.to) onSave(chosen);
   };
   const title = reason === "none" ? "Save the trip you ride most"
     : reason === "offline" ? `Can't load the timetable for ${name(pair!.from)} → ${name(pair!.to)}`
@@ -185,12 +189,7 @@ function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none"
       title={title}
       body={body}
       action={<form className={s.picker} action="/plan" method="get" onSubmit={save}>
-        <label className={s.field}><span className="ct-text-label">From</span>
-          <select name="from" defaultValue={pair?.from ?? saved.from} className={s.select}>{stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </label>
-        <label className={s.field}><span className="ct-text-label">To</span>
-          <select name="to" defaultValue={pair?.to ?? saved.to} className={s.select}>{stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </label>
+        <StationFields stations={stations} pair={chosen} onChange={setChosen} hydrated />
         <Button type="submit" variant="primary">Save this trip</Button>
       </form>}
     />
