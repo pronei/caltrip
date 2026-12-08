@@ -11,7 +11,7 @@ import { mercX, mercY, metersPerPixel } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
 import type { Measured } from "./along";
-import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
+import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, zoomGoal, type Band, type Camera, type Viewport } from "./camera";
 import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
@@ -213,6 +213,8 @@ class Controller implements BayMapController {
   private snapped: string | null;
   /** The next move is the rider's (a zoom button, locate), though no input event started it. */
   private intent = false;
+  /** Where the zoom button's ease now running ends: the next tap steps from here, not from the frame last drawn (zoomGoal). */
+  private zoomHeading: number | null = null;
   private byUser = false;
   private moving = false;
   /** Counts moves, so a snap judged at the end of one is dropped when another has already started. */
@@ -392,6 +394,7 @@ class Controller implements BayMapController {
   }
 
   private onMoveEnd = () => {
+    this.zoomHeading = null;
     const byUser = this.byUser;
     this.byUser = this.moving = false;
     this.kick();
@@ -454,7 +457,12 @@ class Controller implements BayMapController {
 
   zoomBy(steps: 1 | -1): void {
     this.intent = true;
-    this.map.easeTo({ zoom: this.map.getZoom() + steps, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+    // Only while a zooming ease is running: any other move ends it first (moveend clears the heading), and with none
+    // running, or one that never ran (reduced motion, or the end of the range), the drawn zoom is the place to start from.
+    const zoom = zoomGoal(this.map.getZoom(), this.map.isZooming() ? this.zoomHeading : null, steps);
+    this.map.easeTo({ zoom, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+    // After easeTo: starting it ends the ease it replaces, and that moveend must not clear this one's heading.
+    this.zoomHeading = this.map.isZooming() ? zoom : null;
   }
 
   resetBearing(to: number): void {

@@ -308,6 +308,33 @@ test.describe("with motion", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto", { timeout: 10_000 });
     await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
   });
+
+  // The flake behind #229, made deterministic: both taps in one task, so no frame is drawn between them, which is what a
+  // busy main thread does to two Playwright clicks. Two taps mean +2 from where the first one was heading, not +1 from
+  // the last frame drawn (11 here, which would aim the second ease at 12, under the snap's 12.5).
+  test("two taps before a single frame is drawn still mean two steps in", async ({ page }) => {
+    await open(page);
+    const pa = at("palo-alto");
+    await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.003, c[1]], zoom: 11 }), pa);
+    await expect(page.locator(shell)).toHaveAttribute("data-zoom", "11.0");
+    await page.getByRole("button", { name: "Zoom in" }).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto", { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
+    expect(Number(await data(page, "zoom"))).toBeGreaterThanOrEqual(13);
+  });
+
+  test("a tap the other way turns the ease round from where it was heading", async ({ page }) => {
+    await open(page);
+    const pa = at("palo-alto");
+    await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.003, c[1]], zoom: 11 }), pa);
+    await expect(page.locator(shell)).toHaveAttribute("data-zoom", "11.0");
+    // In, in, out, all before a frame: 11 → 12 → 13 → 12. Never one step short of the end, never two.
+    await page.evaluate(() => {
+      const click = (name: string) => (document.querySelector(`button[aria-label="${name}"]`) as HTMLButtonElement).click();
+      click("Zoom in"); click("Zoom in"); click("Zoom out");
+    });
+    await expect.poll(async () => Number(await data(page, "zoom")), { timeout: 10_000 }).toBeCloseTo(12, 1);
+  });
 });
 
 test.describe("on a phone", () => {
