@@ -147,7 +147,7 @@ func TestHistoryHangingStoreDelaysNothing(t *testing.T) {
 		wall.add(61 * time.Second)
 	}
 	client := &http.Client{Timeout: 2 * time.Second}
-	for _, path := range []string{"/healthz", "/now/vehicles", "/now/trip/" + firstTrain(t, p)} {
+	for _, path := range []string{"/healthz", "/history/trains", "/now/vehicles", "/now/trip/" + firstTrain(t, p)} {
 		resp, err := client.Get(srv.URL + path)
 		if err != nil {
 			t.Fatalf("%s with the store hanging: %v", path, err)

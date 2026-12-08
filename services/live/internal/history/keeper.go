@@ -50,6 +50,8 @@ type Keeper struct {
 	// The served file, rebuilt when the record has changed.
 	file      []byte
 	etag      string
+	content   []byte // the file's figures, to tell a change from a new asOf
+	built     time.Time
 	fileVer   int
 	ver       int // bumped on every change to any day
 	lastWrite *time.Time

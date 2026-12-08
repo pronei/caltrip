@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -80,5 +82,48 @@ func TestHistoryRecordsTheEveningReplay(t *testing.T) {
 	t.Logf("%d trains recorded, %d with their last stop predicted", len(trains), predicted)
 	if predicted == 0 {
 		t.Errorf("no train's last stop predicted in the evening's copies")
+	}
+}
+
+func TestHistoryTrainsRoute(t *testing.T) {
+	s := eveningSchedule(t)
+	// After the evening, at 1 AM, every train recorded has finished.
+	var later time.Time
+	k, _ := replayHistory(t, s, func(now func() time.Time) *history.Keeper {
+		return history.New(history.Options{Location: s.Location, Replay: true, Now: func() time.Time {
+			if !later.IsZero() {
+				return later
+			}
+			return now()
+		}})
+	}, 0, 12)
+	later = time.Date(2026, 10, 30, 8, 0, 0, 0, time.UTC)
+	b := sse.NewBroker(16)
+	p := NewPoller(Options{Schedule: s, Source: feed.Mux{}, Broker: b, History: k, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv := httptest.NewServer(Handler(p, b, s, nil, nil))
+	defer srv.Close()
+
+	var f history.File
+	resp := getJSON(t, srv.URL+"/history/trains", &f)
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Cache-Control") != "public, max-age=3600" || resp.Header.Get("ETag") == "" {
+		t.Fatalf("status %d, headers %v", resp.StatusCode, resp.Header)
+	}
+	if f.Source != "replay" || f.Since == nil || *f.Since != "2026-10-29" || f.OnTimeUnderMinutes != 6 || len(f.Trains) == 0 {
+		t.Errorf("file = %+v", f)
+	}
+	for n, tr := range f.Trains {
+		if tr.D7.Days != 1 || tr.D30.Days != 1 {
+			t.Errorf("train %s = %+v, want one day in each span", n, tr)
+		}
+	}
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/history/trains", nil)
+	req.Header.Set("If-None-Match", resp.Header.Get("ETag"))
+	again, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Body.Close()
+	if again.StatusCode != http.StatusNotModified {
+		t.Errorf("revalidation = %d, want 304", again.StatusCode)
 	}
 }

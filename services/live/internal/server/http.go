@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pronei/caltrip/services/live/internal/history"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/sse"
 	"github.com/pronei/caltrip/services/live/internal/traffic"
@@ -33,6 +34,7 @@ import (
 //	GET /sse/connections/{id}  text/event-stream of the next departures of each system a Caltrain station connects to
 //	GET /now/connections/{id}  JSON snapshot
 //	GET /traffic            GeoJSON of the slow motorways and major roads (TomTom), ETag and gzip; 503 when off, capped or stale
+//	GET /history/trains     JSON: each Caltrain train's last 7 and 30 days (internal/history), cached an hour, ETag and gzip
 //	GET /healthz            JSON feed freshness; 200 while the process is up, 503 once every 511 key is retired
 //
 // Without the network file the network and connections routes answer 404
@@ -116,6 +118,7 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 	mux.HandleFunc("GET /sse/connections/{id}", stream(connections))
 	mux.HandleFunc("GET /now/connections/{id}", now(connections))
 	mux.Handle("GET /traffic", trafficHandler(tr))
+	mux.Handle("GET /history/trains", historyHandler(p.History()))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		h := p.Health()
 		if tr != nil {
@@ -163,6 +166,49 @@ func trafficHandler(tr *traffic.Service) http.HandlerFunc {
 		h := w.Header()
 		h.Set("Content-Type", "application/geo+json")
 		h.Set("Cache-Control", "public, max-age=60")
+		h.Set("ETag", etag)
+		h.Add("Vary", "Accept-Encoding")
+		if inm := r.Header.Get("If-None-Match"); inm != "" && (inm == etag || inm == "W/"+etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			mu.Lock()
+			if gzEtag != etag {
+				var buf bytes.Buffer
+				zw := gzip.NewWriter(&buf)
+				zw.Write(body)
+				zw.Close()
+				gzEtag, gzBody = etag, buf.Bytes()
+			}
+			gz := gzBody
+			mu.Unlock()
+			h.Set("Content-Encoding", "gzip")
+			w.Write(gz)
+			return
+		}
+		w.Write(body)
+	}
+}
+
+// historyHandler serves the history file from memory: it never waits on the
+// store. It changes a few times an hour at most, so browsers and the edge keep
+// it an hour and revalidate by ETag.
+func historyHandler(k *history.Keeper) http.HandlerFunc {
+	var (
+		mu     sync.Mutex
+		gzEtag string
+		gzBody []byte
+	)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if k == nil {
+			writeError(w, http.StatusServiceUnavailable, "history unavailable")
+			return
+		}
+		body, etag := k.File()
+		h := w.Header()
+		h.Set("Content-Type", "application/json")
+		h.Set("Cache-Control", "public, max-age=3600")
 		h.Set("ETag", etag)
 		h.Add("Vary", "Accept-Encoding")
 		if inm := r.Header.Get("If-None-Match"); inm != "" && (inm == etag || inm == "W/"+etag) {
