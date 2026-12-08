@@ -1,5 +1,6 @@
 // The positions' source line, shared by the live map and Now's line at a glance (#120): three sources, one interval.
 import { describe, expect, it } from "vitest";
+import type { Heard } from "../src/lib/heard";
 import { positionsNote, type PositionSource } from "../src/lib/positions";
 
 const live: PositionSource = { provenance: "live" };
@@ -15,7 +16,23 @@ describe("positionsNote", () => {
     expect(positionsNote([...n(6, live), ...n(11, timetable)], "511")).toEqual({ source: "live", detail: "6 of 17 positions are from 511, which reports them about every minute; the rest are estimated from the published timetable." });
   });
   it("says the timetable when 511 has none", () => {
-    expect(positionsNote(n(17, timetable), "511")).toEqual({ source: "schedule", detail: "Train positions are estimated from the published timetable; 511 has none right now." });
+    expect(positionsNote(n(17, timetable), "511", undefined, "answered")).toEqual({ source: "schedule", detail: "Train positions are estimated from the published timetable; 511 has none right now." });
+  });
+  // #240: "511 has none right now" is a statement about 511; it is made only once 511 has answered with a current view.
+  it("says 511 has none only once it has answered; before then, nothing about 511's positions", () => {
+    const said = (heard?: Heard) => positionsNote(n(17, timetable), "511", undefined, heard);
+    for (const heard of ["waiting", "unheard"] as const) {
+      expect(said(heard), heard).toEqual({ source: "schedule", detail: "Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet." });
+    }
+    expect(said("stale").detail).toBe("Train positions are estimated from the published timetable; 511 had none when it last reported.");
+    // No live service on the page, or a caller that doesn't say: the timetable alone.
+    for (const heard of ["none", undefined] as const) expect(said(heard).detail, String(heard)).toBe("Train positions are estimated from the published timetable.");
+    expect(positionsNote(n(3, timetable), "replay", undefined, "answered").detail).toBe("Train positions are estimated from the published timetable; the replayed 511 recording has none at this point.");
+  });
+  it("what was heard changes nothing once some positions are 511's", () => {
+    for (const heard of ["waiting", "unheard", "answered", "stale", "none"] as const) {
+      expect(positionsNote(n(3, live), "511", 60, heard).detail, heard).toBe("All 3 positions are from 511, which reports them about every minute.");
+    }
   });
   it("labels a replay illustrative", () => {
     expect(positionsNote(n(13, { provenance: "illustrative" }), "replay")).toEqual({ source: "illustrative", detail: "All 13 positions are from a replayed 511 recording, on its clock." });

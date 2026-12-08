@@ -511,7 +511,7 @@ func TestNextAtForAQuietTimetabledSystem(t *testing.T) {
 	now := time.Date(2026, 12, 1, 3, 10, 0, 0, time.FixedZone("PST", -8*3600))
 	v := builder(t).Network(quietFerries(now))
 	ferry := system(v, "ferry")
-	// The page calls a system quiet (on, nothing running) by exactly these: not stale, an asOf, positions not "none",
+	// The page calls a system quiet (on, no positions from 511 right now) by exactly these: not stale, an asOf, positions not "none",
 	// no vehicles. Pinned here against what the builder sends for a healthy ferry row with no boats.
 	if ferry.Stale || ferry.AsOf == nil || ferry.Positions == PositionsNone || ferry.Vehicles != 0 {
 		t.Fatalf("quiet ferry row %+v", ferry)

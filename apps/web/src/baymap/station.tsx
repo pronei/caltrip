@@ -13,7 +13,7 @@ import { chipService, type MapDeparture, type MapFirstPaint, type MapStation, ty
 import { BY_DIRECTION, PLANS } from "../map/plans";
 import { boardAt, formatWhen, minutesUntil } from "../map/timetable";
 import { stationNotices } from "../lib/alerts";
-import { useLive, useNow } from "../lib/live";
+import { heardFrom, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import { shortcutPath } from "./camera";
 import type { StationMode } from "./modes";
@@ -62,7 +62,7 @@ function rowFor(t: PlatformTrain, board: MapDeparture[] | null, departures: Live
   return { ...d, destination: d.destination ? (corridor.station(d.destination)?.name ?? d.destination) : "" };
 }
 
-function StationSheet({ stationId, board, here, notices, from, clock, stale, noLive }: {
+function StationSheet({ stationId, board, here, notices, from, clock, stale, noLive, unheard = false, failed = false }: {
   stationId: string;
   board: MapDeparture[] | null;
   /** The trains on the plan, each with its row and its state's words. */
@@ -73,6 +73,10 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
   stale: boolean;
   /** No view from the live service at all. */
   noLive: boolean;
+  /** With no view: the station's stream is connecting or hasn't answered, so nothing is said about 511's times (#240). */
+  unheard?: boolean;
+  /** The timetable couldn't load: with no board, the sheet says that rather than that it is loading. */
+  failed?: boolean;
 }) {
   const rows = board ?? [];
   const drawn = new Set(here.map((h) => String(h.row.train)));
@@ -100,7 +104,7 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
       <section className={s.section} aria-labelledby="station-here">
         <h3 id="station-here" className={cx(s.sectionTitle, "ct-text-label")}>At the platforms</h3>
         {here.length ? <ul className={s.rows}>{here.map((h) => row(h.row, h.words))}</ul>
-          : <p className={s.empty}>{stale ? "Live times are out of date, so no train is shown at the platforms." : noLive && board ? "No live times from 511 right now, so no train is shown at the platforms." : board ? "No train at the platforms right now." : untilTimetable("The platforms")}</p>}
+          : <p className={s.empty}>{stale ? "Live times are out of date, so no train is shown at the platforms." : noLive && board ? (unheard ? "Live times from 511 haven’t reached the page yet, so no train is shown at the platforms." : "No live times from 511 right now, so no train is shown at the platforms.") : board ? "No train at the platforms right now." : untilTimetable("The platforms", failed)}</p>}
       </section>
       <section className={s.section} aria-labelledby="station-next">
         <h3 id="station-next" className={cx(s.sectionTitle, "ct-text-label")}>Next departures</h3>
@@ -145,7 +149,7 @@ export function StationView(p: StationViewProps) {
   // The passing states change on the second, so this view's clock ticks every second.
   const wall = useNow(live, 1000);
   const [opened] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
-  const timetable = useTimetable(p.timetableUrl);
+  const { timetable, failed } = useTimetable(p.timetableUrl);
   // The scenario's clock runs from its 5:57 PM, from when the page opened; otherwise the service's (useNow: 511's
   // real time, or a replay's), so a device whose clock is wrong still sees trains pass when they do.
   const clock = wall === null ? (first.now ? Date.parse(first.now) : null) : SCENARIO && first.now ? Date.parse(first.now) + (performance.now() - opened) : wall.getTime();
@@ -162,6 +166,7 @@ export function StationView(p: StationViewProps) {
   // A stale view can't claim a train is there; nor can a stale position. No view at all is "no live data", not stale.
   const stale = !SCENARIO && Boolean(live?.view) && live!.stale;
   const noLive = !SCENARIO && !live?.view;
+  const heard = SCENARIO ? "none" : heardFrom(live);
   // Stopped here by 511's position: a live departure the service marks boarding (its reported fix at the platform,
   // the stop still predicted), or a Caltrain vehicle the network view reports standing here. An estimated place
   // (#122) is not a position and never holds a train at the platform.
@@ -226,7 +231,7 @@ export function StationView(p: StationViewProps) {
         position="absolute"
         className={p.sheet.className}
       >
-        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} noLive={noLive} />
+        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} noLive={noLive} unheard={heard === "waiting" || heard === "unheard"} failed={failed} />
         {p.foot ? <p className={cx(s.sheetFoot, "ct-text-small")}>{p.foot}</p> : null}
       </Sheet>
     </>

@@ -93,11 +93,21 @@ describe("each system's key", () => {
     expect(legendFor("ferry", { ...base, replay: true }).how).toBe("No live data right now");
   });
   it("while the stream is still connecting, the last line says live data is on its way, and no key says there is none", () => {
-    expect(legendFor("bart", { ...base, waiting: true }).how).toBe("Getting live data…");
-    expect(legendFor("bart", { ...base, waiting: true }).noLive).toBeUndefined();
-    expect(legendFor("caltrain", { ...base, positions: TIMETABLE, waiting: true }).how).toBe("Getting live data…");
+    expect(legendFor("bart", { ...base, heard: "waiting" }).how).toBe("Getting live data…");
+    expect(legendFor("bart", { ...base, heard: "waiting" }).noLive).toBeUndefined();
+    expect(legendFor("caltrain", { ...base, positions: TIMETABLE, heard: "waiting" }).how).toBe("Getting live data…");
     // A row that has come is the service's, whatever else is still on its way.
-    expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }), waiting: true }).how).toBe("BART’s stop times, about every 30 seconds");
+    expect(legendFor("bart", { ...base, status: row({ everySeconds: 30 }), heard: "waiting" }).how).toBe("BART’s stop times, about every 30 seconds");
+  });
+  // #240: 3 s without an answer, or a failure before the first view, is not an answer.
+  it("while the stream hasn't answered, the last line says live data hasn't reached the page, and no key says there is none", () => {
+    expect(legendFor("bart", { ...base, heard: "unheard" }).how).toBe("Live data hasn’t reached the page yet");
+    expect(legendFor("bart", { ...base, heard: "unheard" }).noLive).toBeUndefined();
+    // Caltrain's says what its positions note says, which words the same state (lib/positions.ts).
+    expect(legendFor("caltrain", { ...base, positions: TIMETABLE, heard: "unheard" }).how).toBe(TIMETABLE);
+    // Once the stream has answered without a row: none.
+    expect(legendFor("bart", { ...base, heard: "answered" }).how).toBe("No live data right now");
+    expect(legendFor("bart", { ...base, heard: "answered" }).noLive).toBe("No live data right now: its lines and stations show, and no trains.");
   });
   it("says when an on system has no live data, and never for Caltrain or a system that is off", () => {
     const silent = row({ system: "muni", feed: "511", positions: "none", asOf: null, stale: true, vehicles: 0 });

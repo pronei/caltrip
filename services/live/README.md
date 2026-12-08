@@ -215,7 +215,7 @@ Connections view (`/now/connections/{id}`): for each system the Caltrain station
                                  "at": "…", "source": "estimated", "provenance": "live" }] }] }
 ```
 
-`source` is `live` (511's predictions), `estimated` (BART's own stop times) or `timetable`. Ferries and regional rail fill from their timetables (`network-timetables.json`) where the feed is silent; BART, VTA and Muni show no rows then, `stale: true` and `note: "No live times right now"`. The header is the stalest connecting system's.
+`source` is `live` (511's predictions), `estimated` (BART's own stop times) or `timetable`. Ferries and regional rail fill from their timetables (`network-timetables.json`) where the feed is silent; BART, VTA and Muni show no rows then and `stale: true`, with no `note`: the page has the words ("No live times right now", and how long the feed has sent nothing, `apps/web/src/baymap/ConnectionsLive.tsx`); `note` carries only a reason of the service's own (#240). The header is the stalest connecting system's.
 
 Alerts view: the header plus `alerts`, every current and planned alert on the line by id, whatever it names (station views and trip views carry only the alerts that touch them). An empty feed is `"alerts": []`; 511 often has none. It is built from the service-alerts copy the poller already holds: the topic costs no 511 requests.
 

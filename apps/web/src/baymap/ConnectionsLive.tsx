@@ -11,6 +11,10 @@ import { ageWords, feedOwner, sinceWords } from "./words";
 
 /** A departure this long gone (ms) has left; the next view drops it. */
 const GONE_MS = 60_000;
+/**
+ * A system with no rows says this, the page's words alone (#240): the service sends a row's `note` only for a reason
+ * of its own (the budget switched a feed off), and a service from before then sent these words as the note.
+ */
 export const NO_LIVE_TIMES = "No live times right now";
 
 const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -30,12 +34,16 @@ export type Timetables = Partial<Record<SystemId, { label: string; href: string 
 
 export type ConnectionsLiveProps = { view: ConnectionsView | null; status: LiveStatus; now: number; expected?: SystemId[]; timetables?: Timetables };
 
+/** The row's note, if it is the service's own reason: a service from before #240 sent the page's words as its note. */
+const reasonOf = (sys: ConnectionSystem): string | undefined => (sys.note && sys.note !== NO_LIVE_TIMES ? sys.note : undefined);
+
 /**
- * Why a system with no rows has none, when the view says more than its note: a stale feed with no note has sent
- * nothing since its last report. With a note, or a fresh feed with nothing to show, the source line says it alone.
+ * Why a system with no rows has none, when the view says more than the source line: a stale feed that has reported
+ * before has sent nothing since. With a reason of the service's own, a feed never heard from, or a fresh feed with
+ * nothing to show, the source line says it alone.
  */
 function quietWords(sys: ConnectionSystem, now: number): string | undefined {
-  const since = !sys.note && sys.stale ? sinceWords(sys.asOf, now) : null;
+  const since = !reasonOf(sys) && sys.stale ? sinceWords(sys.asOf, now) : null;
   return since ? `Its feed has sent nothing for ${since}, so no times are shown.` : undefined;
 }
 
@@ -60,7 +68,7 @@ export function ConnectionsLive(p: ConnectionsLiveProps): ReactElement | null {
     return {
       id: sys.system,
       name: SYSTEM_NAME[sys.system],
-      source: rows.length ? sourceLine(rows, sys, p.now) : (sys.note ?? NO_LIVE_TIMES),
+      source: rows.length ? sourceLine(rows, sys, p.now) : (reasonOf(sys) ?? NO_LIVE_TIMES),
       quiet: rows.length ? undefined : quietWords(sys, p.now),
       timetables: p.timetables?.[sys.system],
       rows: rows.map((d): ChangeRow => {

@@ -59,12 +59,27 @@ describe("the Area sheet's connecting departures", () => {
     const a = d.querySelector("[data-change-quiet] a");
     expect([a?.getAttribute("href"), a?.textContent]).toEqual(["https://www.vta.org", "VTA light rail timetable"]);
   });
-  it("with the service's note, or no view at all, its words come first and the quiet line is the link alone", () => {
+  it("with a reason of the service's own, its words come first and the quiet line is the link alone", () => {
     const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
-    const noted = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [], note: "No live times right now" }] });
-    for (const d of [doc({ view: noted, status: "live", now: NOW, timetables: tt }), doc({ view: null, status: "fallback", now: NOW, expected: ["bart"], timetables: tt })]) {
-      expect(d.querySelector("[data-change-source]")?.textContent).toBe("No live times right now");
-      expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("BART timetable");
+    const noted = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [], note: "BART’s feed is switched off for now" }] });
+    const d = doc({ view: noted, status: "live", now: NOW, timetables: tt });
+    expect(d.querySelector("[data-change-source]")?.textContent).toBe("BART’s feed is switched off for now");
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("BART timetable");
+  });
+  it("with no view at all, No live times right now, and the quiet line is the link alone", () => {
+    const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
+    const d = doc({ view: null, status: "fallback", now: NOW, expected: ["bart"], timetables: tt });
+    expect(d.querySelector("[data-change-source]")?.textContent).toBe("No live times right now");
+    expect(d.querySelector("[data-change-quiet]")?.textContent).toBe("BART timetable");
+  });
+  // #240: the service always sent its words as the note, so the page never said how long a feed had been silent.
+  it("a silent feed says how long it has sent nothing, from this service (no note) or one from before #240 (its words as the note)", () => {
+    const tt = { bart: [{ label: "BART timetable", href: "https://www.bart.gov/" }] };
+    for (const note of [undefined, "No live times right now"]) {
+      const silent = view({ systems: [{ ...view().systems[0], stale: true, asOf: at(-9), departures: [], note }] });
+      const d = doc({ view: silent, status: "live", now: NOW, timetables: tt });
+      expect(d.querySelector("[data-change-source]")?.textContent, String(note)).toBe("No live times right now");
+      expect(d.querySelector("[data-change-quiet]")?.textContent, String(note)).toBe("Its feed has sent nothing for 9 minutes, so no times are shown. BART timetable");
     }
   });
   it("a fresh feed with nothing to show never says it has gone quiet", () => {
@@ -82,8 +97,8 @@ describe("the Area sheet's connecting departures", () => {
     expect(doc({ view: view(), status: "live", now: NOW, timetables: tt }).querySelector("[data-change-quiet]")).toBeNull();
     expect(doc({ view: null, status: "connecting", now: NOW, expected: ["bart"], timetables: tt }).querySelector("[data-change-quiet]")).toBeNull();
   });
-  it("a silent BART says No live times right now", () => {
-    const silent = view({ systems: [{ ...view().systems[0], stale: true, departures: [], note: "No live times right now" }] });
+  it("a silent BART says No live times right now: the page's words, the service sending none (#240)", () => {
+    const silent = view({ systems: [{ ...view().systems[0], stale: true, departures: [] }] });
     const d = doc({ view: silent, status: "live", now: NOW });
     expect(rows(d)).toHaveLength(0);
     expect(d.body.textContent).toContain("No live times right now");

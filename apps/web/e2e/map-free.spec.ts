@@ -234,7 +234,7 @@ test.describe("on a wide screen", () => {
 
   test("/map/?train=9999 says the train isn't on the line", async ({ page }) => {
     await open(page, "/map/?train=9999");
-    await expect(page.getByText("Train 9999 isn't on the line right now.")).toBeVisible();
+    await expect(page.getByText("Train 9999 isn’t on the line right now.")).toBeVisible();
     await expect(page.locator("button[data-train][data-picked]")).toHaveCount(0);
     await expect(page.locator("[data-badge]")).toHaveCount(0);
     await page.getByRole("button", { name: "Stop following the 9999" }).click();
@@ -243,7 +243,7 @@ test.describe("on a wide screen", () => {
 
   test("?train that isn't a train is ignored", async ({ page }) => {
     await open(page, "/map/?train=%3Cscript%3E");
-    await expect(page.getByText(/isn't on the line right now/)).toHaveCount(0);
+    await expect(page.getByText(/isn’t on the line right now/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Stop following/ })).toHaveCount(0);
   });
 

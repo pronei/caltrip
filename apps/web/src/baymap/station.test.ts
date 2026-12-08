@@ -4,14 +4,16 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCorridor } from "../map/corridor";
+import type { MapDeparture } from "../map/model";
 import { mapStations } from "../map/server";
 
-const state = vi.hoisted(() => ({ now: 0, station: null as unknown, network: null as unknown }));
+const state = vi.hoisted(() => ({ now: 0, station: null as unknown, network: null as unknown, failed: false, heard: "answered" }));
 vi.mock("../lib/live", () => ({
   useLive: (topic: string | null) => (topic === "network" ? state.network : topic ? state.station : null),
   useNow: () => new Date(state.now),
+  heardFrom: () => state.heard,
 }));
-vi.mock("./timetable", () => ({ useTimetable: () => null }));
+vi.mock("./timetable", () => ({ useTimetable: () => ({ timetable: null, failed: state.failed }) }));
 const { StationView } = await import("./station");
 
 const corridor = createCorridor(mapStations());
@@ -32,10 +34,10 @@ const network = (standing: string | undefined, stale = false) => ({
   stale, asOf: A, source: "511", cached: false, offsetMs: 0,
 });
 
-const render = () => {
+const render = (board?: MapDeparture[]) => {
   const station = corridor.station("palo-alto")!;
   const html = renderToString(createElement(StationView, {
-    station, corridor, first: { now: null, vehicles: [] }, notices: [], timetableUrl: "/map/timetable.json", trains: [], sheet: { height: "half" as never, onHeightChange: () => {} },
+    station, corridor, first: { now: null, vehicles: [], board }, notices: [], timetableUrl: "/map/timetable.json", trains: [], sheet: { height: "half" as never, onHeightChange: () => {} },
   }));
   return new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
 };
@@ -46,6 +48,8 @@ beforeEach(() => {
   state.now = A - 30_000;
   state.station = live([DEP, NB]);
   state.network = null;
+  state.failed = false;
+  state.heard = "answered";
 });
 
 describe("the Station view", () => {
@@ -137,5 +141,34 @@ describe("the Station view without the live service", () => {
     const d = render();
     expect(d.body.textContent).not.toContain("Live times are out of date");
     expect(d.body.textContent).not.toContain("No train at the platforms right now.");
+  });
+  // #240: "No live times from 511" only once the station's stream has answered (or there is no live service).
+  it("with a board and no view, says 511 has no live times only once its stream has answered", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    const board: MapDeparture[] = [{ train: 425, service: "limited", departs: "18:51", status: "scheduled", provenance: "schedule", direction: "nb", destination: "San Francisco" }];
+    for (const heard of ["waiting", "unheard"]) {
+      state.heard = heard;
+      const t = render(board).body.textContent;
+      expect(t, heard).toContain("Live times from 511 haven’t reached the page yet, so no train is shown at the platforms.");
+      expect(t, heard).not.toContain("No live times from 511 right now");
+    }
+    for (const heard of ["answered", "none"]) {
+      state.heard = heard;
+      expect(render(board).body.textContent, heard).toContain("No live times from 511 right now, so no train is shown at the platforms.");
+    }
+  });
+});
+
+// #240: the Station view's own timetable load said "Loading the timetable…" for ever when it failed.
+describe("the Station view's timetable", () => {
+  it("says it is loading while it is on its way, and that it couldn't load once it has failed", () => {
+    state.station = { view: null, stale: true, asOf: null, source: null, cached: false, offsetMs: 0 };
+    state.now = A;
+    expect(render().body.textContent).toContain("Loading the timetable…");
+    state.failed = true;
+    const t = render().body.textContent;
+    expect(t).toContain("The timetable couldn’t load here. Every train is on the Timetable page.");
+    expect(t).not.toContain("Loading the timetable…");
   });
 });

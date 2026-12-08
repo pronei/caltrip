@@ -54,6 +54,8 @@ const arrowRight = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="
 export type AreaSheetProps = {
   station: MapStation;
   systems: SystemId[];
+  /** Each system's 511 operator ids: a connection card's timetable link goes to the system its operator is read into. */
+  operators: SystemOperators;
   trains: MapVehicle[];
   picked: Picked;
   onPick(id: string | null): void;
@@ -84,21 +86,27 @@ function boardNote(rows: MapDeparture[]): { source: "schedule" | "illustrative";
   return { source: "schedule" };
 }
 
-/** A rail or light rail card's system, for Change here; null for a bus or shuttle. */
-function systemOf(c: Connection): SystemId | null {
-  if (c.kind === "bus") return null;
-  if (c.kind === "lightrail") return c.agency === "Muni" ? "muni" : c.agency === "VTA" ? "vta" : null;
-  return c.agency === "BART" ? "bart" : "rail";
+/** Each system's 511 operator ids, from the network file (`systems[].operators`). */
+export type SystemOperators = Partial<Record<SystemId, string[]>>;
+
+/**
+ * A rail or light rail card's system, for Change here, by 511's operator id on the card (#240): never by the agency's
+ * name, which can be renamed. Null for a bus or shuttle, or a card whose operator no system is read from.
+ */
+function systemOf(c: Connection, operators: SystemOperators): SystemId | null {
+  if (c.kind === "bus" || !c.operator) return null;
+  const found = (Object.keys(operators) as SystemId[]).find((id) => id !== "caltrain" && operators[id]?.includes(c.operator!));
+  return found ?? null;
 }
 
 /**
  * Each connecting system's published timetables, from its cards' links: "BART timetable"; regional rail by agency,
  * "ACE timetable", "Capitol Corridor timetable". A card without a link gives none; nothing here is made up.
  */
-export function timetablesOf(connections: Connection[], systems: SystemId[]): Timetables {
+export function timetablesOf(connections: Connection[], systems: SystemId[], operators: SystemOperators): Timetables {
   const out: Timetables = {};
   for (const c of connections) {
-    const id = systemOf(c);
+    const id = systemOf(c, operators);
     if (!id || !c.href || !systems.includes(id)) continue;
     const label = `${id === "rail" ? c.agency : SYSTEM_NAME[id]} timetable`;
     const list = (out[id] ??= []);
@@ -115,7 +123,7 @@ export function AreaSheet(p: AreaSheetProps) {
   const near = trainsNear(p.corridor, st.id, p.trains);
   // Rail and light rail are under Change here (every station with one connects to its system); buses stay as cards.
   const buses = p.connections.filter((c) => c.kind === "bus");
-  const timetables = timetablesOf(p.connections, p.systems);
+  const timetables = timetablesOf(p.connections, p.systems, p.operators);
   const illustrative = buses.some((c) => c.provenance === "illustrative");
   const rows = (p.board ?? []).filter((d) => d.status !== "departed").slice(0, 4);
   const note = boardNote(rows);

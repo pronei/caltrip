@@ -10,6 +10,7 @@
 import { useEffect, useReducer, useState } from "react";
 import type { LiveState, LiveStatus, LiveSubscription, LiveView, ResolvedTopic } from "@caltrip/data/live/browser";
 import { onMinute } from "@caltrip/ui";
+import type { Heard } from "./heard";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "./mode";
 
 export interface Live<V extends LiveView = LiveView> {
@@ -180,3 +181,15 @@ export function useNow(live?: Partial<Pick<Live, "offsetMs" | "clockOffsetMs">> 
 /** Seconds since the view's feed was published, at `now`. */
 export const ageSeconds = (live: Live | null, now: Date | null): number | null =>
   live?.asOf != null && now ? Math.max(0, Math.round((now.getTime() - live.asOf) / 1000)) : null;
+
+/**
+ * What the page has heard on a stream (`lib/heard.ts`): before hydration and while connecting, `waiting`; a view of
+ * the service's own, `answered` or `stale`; the service says the topic doesn't exist, `none`; otherwise it hasn't
+ * answered, `unheard` (this device's copy included). Without a live service on the page, always `none`.
+ */
+export function heardFrom(live: Live | null, service = Boolean(LIVE_URL)): Heard {
+  if (!service) return "none";
+  if (!live || live.status === "connecting") return "waiting";
+  if (live.view && !live.cached) return live.stale ? "stale" : "answered";
+  return live.status === "not-found" ? "none" : "unheard";
+}

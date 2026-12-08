@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { act } from "preact/test-utils";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { nowOffsetMs, useNow, type Live } from "./live";
+import { heardFrom, nowOffsetMs, useNow, type Live } from "./live";
 
 /** The service's real time in the test: a weekday evening. */
 const SERVICE = Date.parse("2026-12-01T17:51:50-08:00");
@@ -22,6 +22,30 @@ describe("nowOffsetMs: the service's clock, as an offset to add to the device's"
     expect(nowOffsetMs(null)).toBe(0);
     expect(nowOffsetMs(undefined)).toBe(0);
     expect(Object.is(nowOffsetMs({ offsetMs: 0, clockOffsetMs: -200 }), 0)).toBe(true);
+  });
+});
+
+// #240: what the page has heard decides what a sentence may say about 511.
+describe("heardFrom: what the page has heard on a stream", () => {
+  const view = { source: "511", stale: false, asOf: "2026-12-01T17:51:00-08:00" } as unknown as Live["view"];
+  const at = (o: Partial<Live>): Live => ({ view: null, stale: true, asOf: null, source: null, status: "connecting", offsetMs: 0, clockOffsetMs: null, cached: false, ...o });
+  it("before hydration and while connecting, waiting", () => {
+    expect(heardFrom(null, true)).toBe("waiting");
+    expect(heardFrom(at({}), true)).toBe("waiting");
+  });
+  it("a stream that hasn't answered (3 s gone, or failed once before its first view) is unheard, not answered", () => {
+    expect(heardFrom(at({ status: "fallback" }), true)).toBe("unheard");
+    // This device's own copy, shown while the service can't be reached, is not the service answering.
+    expect(heardFrom(at({ status: "fallback", view, cached: true }), true)).toBe("unheard");
+  });
+  it("a view of the service's own: answered, or stale when it isn't current", () => {
+    expect(heardFrom(at({ status: "live", view, stale: false }), true)).toBe("answered");
+    expect(heardFrom(at({ status: "reconnecting", view, stale: true }), true)).toBe("stale");
+  });
+  it("no such topic, or no live service on the page: none", () => {
+    expect(heardFrom(at({ status: "not-found" }), true)).toBe("none");
+    expect(heardFrom(at({ status: "live", view }), false)).toBe("none");
+    expect(heardFrom(null, false)).toBe("none");
   });
 });
 

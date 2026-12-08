@@ -135,7 +135,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
   if (picked.kind === "missing") {
     return (
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
-        <p className={p.pickedGone}>{words ? `${words.that} isn’t on the map right now.` : `Train ${id} isn't on the line right now.`}</p>
+        <p className={p.pickedGone}>{words ? `${words.that} isn’t on the map right now.` : `Train ${id} isn’t on the line right now.`}</p>
         <div className={p.actions}>
           <Button variant="ghost" onClick={onClose}>Stop following {whom}</Button>
         </div>

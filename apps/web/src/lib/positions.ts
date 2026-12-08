@@ -5,6 +5,7 @@
  * the published timetable (`provenance: "schedule"`). Safe in islands: no runtime imports.
  */
 import type { ProvenanceSource } from "@caltrip/ui";
+import type { Heard } from "./heard";
 
 /**
  * How often the live service fetches positions, in words (#161): it depends on how many keys it has, so it comes from
@@ -24,12 +25,30 @@ export type PositionSource = { provenance: string; estimated?: string | boolean 
 /** A position placed from 511's stop times rather than reported. */
 export const fromStopTimes = (p: PositionSource) => p.provenance !== "schedule" && Boolean(p.estimated);
 
-export function positionsNote(positions: readonly PositionSource[], source?: string | null, everySeconds?: number): { source: ProvenanceSource; detail: string } {
+const TIMETABLE = "Train positions are estimated from the published timetable";
+
+/**
+ * With no position from 511, what the page knows of 511 (#240): that it has none only once it has answered with a
+ * current view; that its last report had none when that isn't current; that nothing has come from it yet while the
+ * stream is connecting or hasn't answered; nothing at all without a live service (or a caller that doesn't say).
+ */
+function noneFrom511(heard: Heard | undefined, replay: boolean): string {
+  if (heard === "answered") return replay ? `${TIMETABLE}; the replayed 511 recording has none at this point.` : `${TIMETABLE}; 511 has none right now.`;
+  if (heard === "stale") return `${TIMETABLE}; 511 had none when it last reported.`;
+  if (heard === "waiting" || heard === "unheard") return `${TIMETABLE}; live positions from 511 haven't reached the page yet.`;
+  return `${TIMETABLE}.`;
+}
+
+/**
+ * The positions' source line. `heard` is what the page has heard on the stream the positions come from
+ * (`lib/live.ts` › `heardFrom`): it decides what is said about 511 when none of the positions are 511's.
+ */
+export function positionsNote(positions: readonly PositionSource[], source?: string | null, everySeconds?: number, heard?: Heard): { source: ProvenanceSource; detail: string } {
   const total = positions.length;
   const estimated = positions.filter(fromStopTimes).length;
   const reported = positions.filter((p) => p.provenance !== "schedule").length - estimated;
-  if (!reported && !estimated) return { source: "schedule", detail: "Train positions are estimated from the published timetable; 511 has none right now." };
   const replay = source === "replay";
+  if (!reported && !estimated) return { source: "schedule", detail: noneFrom511(heard, replay) };
   const from = replay ? "a replayed 511 recording, on its clock" : `511, which reports them ${reportInterval(everySeconds)}`;
   const times = replay ? "the recording's stop times" : "511's stop times";
   const rest = total - reported - estimated;

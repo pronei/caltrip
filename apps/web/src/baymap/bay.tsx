@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
+import type { Heard } from "../lib/heard";
 import { positionsNote, type PositionSource } from "../lib/positions";
 import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
@@ -83,8 +84,13 @@ export type BaySheetProps = {
   traffic?: ReactNode;
   /** The timetable isn't here yet, or couldn't load: a list with nothing in it says that, not that nothing is there. */
   timetable?: TimetableWait;
-  /** The network view hasn't answered yet: the cards say live data is on its way, never that there is none. */
-  waiting?: boolean;
+  /**
+   * What the page has heard on the network stream: until it has answered, the cards say live data is on its way or
+   * hasn't reached the page, never that there is none.
+   */
+  heard?: Heard;
+  /** What the page has heard on the stream Caltrain's positions come from: the positions note says no more than that. */
+  positionsHeard?: Heard;
   /** /map/network.json, once the map has it: with one system on (not Caltrain), its stations are listed by line. */
   network?: PageNetwork | null;
   /** A station chosen in that list: bring it to the middle of the map. */
@@ -92,7 +98,7 @@ export type BaySheetProps = {
 };
 
 export function BaySheet(p: BaySheetProps) {
-  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
+  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds, p.positionsHeard);
   // No trains until the timetable comes: the list says it is on its way, and no line says where nothing came from.
   const wait = p.trains.length ? undefined : p.timetable;
   const row = (id: SystemId) => p.status?.find((x) => x.system === id);
@@ -124,7 +130,7 @@ export function BaySheet(p: BaySheetProps) {
         traffic={p.traffic}
         headingId={SYSTEMS_HEADING.bay}
         now={p.now}
-        waiting={p.waiting}
+        heard={p.heard}
       />
       {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />

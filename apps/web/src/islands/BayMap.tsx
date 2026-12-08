@@ -36,7 +36,7 @@ import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { ageSeconds, heardFrom, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
@@ -55,6 +55,8 @@ export type BayMapProps = {
   /** The 30 stations, from @caltrip/data, with their places on the line. */
   stations: MapStation[];
   interchanges: Record<string, SystemId[]>;
+  /** Each system's 511 operator ids, from the network file: the Area matches a connection card to its system by them. */
+  operators: Partial<Record<SystemId, string[]>>;
   /** Each on-at-first system's lines, thinned, for the first-paint SVG. */
   preview: { system: SystemId; d: LngLat[] }[];
   /** Each system's lines inside the ring of the Bay, as a hull: what Bay frames, before the network file loads. */
@@ -776,9 +778,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: null });
   // Until the timetable is here (or once it has failed), a list with no trains says that, not that none are running.
   const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
-  // The network view hasn't answered yet (on the server too): no card says a system has no live data. Once the stream
-  // has answered, gone to the device's copy or said the topic doesn't exist, a system without a row has none.
-  const liveWaiting = Boolean(LIVE_URL) && (!net || net.status === "connecting");
+  // What the page has heard on the network stream (on the server too: waiting): until it has answered, no card says a
+  // system has no live data (#240). Once it has, or has said the topic doesn't exist, a system without a row has none.
+  const netHeard = heardFrom(net);
+  // Caltrain's positions come from the vehicles stream with a service older than the network view.
+  const positionsHeard = heardFrom(netGone ? live : net);
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
   const age = ageSeconds(shown, liveNow);
@@ -980,6 +984,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
               areaMode ? <areaMode.AreaSheet
                 station={snappedStation}
                 systems={interchanges[snappedStation.id] ?? []}
+                operators={p.operators}
                 trains={systems.caltrain ? positions : []}
                 caltrainOn={systems.caltrain}
                 timetable={timetableWait}
@@ -1027,7 +1032,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 lineOf={lineOf}
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
                 timetable={timetableWait}
-                waiting={liveWaiting}
+                heard={netHeard}
+                positionsHeard={positionsHeard}
                 network={network}
                 onStop={onStop}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />

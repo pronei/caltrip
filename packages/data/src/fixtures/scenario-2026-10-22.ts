@@ -157,6 +157,7 @@ export const fareChange: FareChange = {
 export const diridonConnections: Connection[] = [
   {
     agency: "VTA",
+    operator: "SC",
     abbr: "VTA",
     name: "VTA Light Rail · Green Line",
     kind: "lightrail",
@@ -170,6 +171,7 @@ export const diridonConnections: Connection[] = [
   },
   {
     agency: "VTA",
+    operator: "SC",
     abbr: "VTA",
     name: "VTA buses",
     kind: "bus",
@@ -180,6 +182,7 @@ export const diridonConnections: Connection[] = [
   },
   {
     agency: "ACE",
+    operator: "CE",
     abbr: "ACE",
     name: "ACE",
     kind: "rail",
@@ -190,6 +193,7 @@ export const diridonConnections: Connection[] = [
   },
   {
     agency: "Capitol Corridor",
+    operator: "AM",
     abbr: "CAP COR",
     name: "Capitol Corridor",
     kind: "rail",

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, LiveDot, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
 import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { ageSeconds, heardFrom, useLive, useNow } from "../lib/live";
 import { positionsNote } from "../lib/positions";
 import type { Pair } from "../lib/trips";
 import type { Schedule, RealtimeSnapshot } from "@caltrip/data";
@@ -132,7 +132,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
                 {placed && fleetAge !== null ? <LiveDot ageSeconds={fleetAge} stale={fleet!.stale} /> : null}
                 {/* The same words as the live map's Line sheet (lib/positions.ts). */}
                 <Provenance
-                  {...positionsNote(trains, fleet?.source)}
+                  {...positionsNote(trains, fleet?.source, undefined, heardFrom(fleet))}
                   asOf={placed && fleet?.asOf && fleet.source !== "replay" ? new Date(fleet.asOf) : undefined}
                   now={now ?? undefined}
                 />
