@@ -45,9 +45,17 @@ export function howKnown(v: MapVehicle, now: number): string {
   return age ? `reported ${age}` : "reported by 511";
 }
 
-/** "Southbound Local 150, between Hillsdale and Belmont, reported 40 seconds ago" */
+/** Each Caltrain train's history in a sentence, once the file has loaded: the island sets it from the lazy chunk. */
+let historySaid: ((train: number) => string | undefined) | null = null;
+export const sayHistory = (f: typeof historySaid): void => void (historySaid = f);
+
+/**
+ * "Southbound Local 150, between Hillsdale and Belmont, reported 40 seconds ago", and once the history has loaded, how
+ * it has run: the train's card is hidden from a screen reader, and this is everything it says.
+ */
 export function trainSaid(corridor: Corridor, v: MapVehicle, now: number): string {
-  return `${v.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[v.service]} ${v.train}, ${whereIs(corridor, v)}, ${howKnown(v, now)}`;
+  const h = historySaid?.(v.train);
+  return `${v.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[v.service]} ${v.train}, ${whereIs(corridor, v)}, ${howKnown(v, now)}${h ? `. ${h}` : ""}`;
 }
 
 /**

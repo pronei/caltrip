@@ -38,6 +38,7 @@ import {
 } from "./views.ts";
 
 export * from "./views.ts";
+export * from "./history.ts";
 
 /** The fixture scenario as a `fallback` (development and the labelled scenario only), loaded on demand. */
 export async function loadFixtureView(): Promise<(topic: ResolvedTopic) => LiveView | undefined> {
