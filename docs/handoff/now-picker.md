@@ -19,7 +19,7 @@ Now's two station choosers use the kit's StationPicker, as Plan and Timetable do
 
 ## Deviations from the spec
 - Brief: "without script the native selects remain" for the saved-trip form. The form is client-rendered only (the server HTML holds the loading card and the page's `<noscript>` day list), so it never had a no-script state; only the card does, and it is tested. The picker's own native fallback (list can't load) still applies.
-- Brief: "on a phone the list expands in place". The form is not in a dialog, so it opens the kit Sheet as on Plan (board 13 §3's in-place expansion is for a form inside a dialog, which doesn't exist: #169's note in `station-picker.md`).
+- Brief: "on a phone the list expands in place". The form is not in a dialog, so it opens the kit Sheet as on Plan (board 13 §3's in-place expansion is for a form inside a dialog, and this one isn't in a dialog; `docs/handoff/station-picker.md` says the same).
 - Milestones 2 and 3 are one commit.
 - The card's pickers have no "Saved trip" shortcut (the card's default pair is the saved trip) and the form's neither.
 
