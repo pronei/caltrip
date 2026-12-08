@@ -37,7 +37,7 @@ Written by the thread in its final PR. Scan-able, specific, with file paths. Del
 - **"Usually late at the worst stop" isn't served.** The worst lateness is recorded (`worstSec`) but the file serves only the brief's four figures.
 - **The card's place keeps a side within its 12px of room**, where the canvas says it flips "only after 24px of overlap": 24px into a 12px margin would put it on the control. It never goes past the room.
 - **The picked card's block lives in `pane/Picked.tsx`'s slot**, passed through `bay.tsx` and `area.tsx`. The brief named `sheets.tsx`, which WP23 emptied of the picked card. Those two files gained one prop each.
-- **`CARD_PARTS`.** The island hands the lazy card the pane's parts it uses, instead of the card importing them, because Rolldown splits any module the lazy chunk reaches out of the pane's shared chunk into a chunk of its own (about 500 B each on `pnpm check`'s measure). Without it `/map/`'s first script grew 1.3 KB; with it, 762 B.
+- **`CARD_PARTS`.** The island hands the lazy card the pane's parts it uses, instead of the card importing them, because Rolldown splits any module the lazy chunk reaches out of the pane's shared chunk into a chunk of its own (about 500 B each on `pnpm check`'s measure). Without it `/map/`'s first script grew 1.3 KB; with it, 0.7 KB (68.1 to 68.8 KB on `pnpm check`'s measure).
 - **`@caltrip/data/live/history` is a new package entry**, for the same reason: exported from `live/browser`, the client sat in the first script.
 
 ## Known bugs and rough edges
@@ -47,4 +47,4 @@ Written by the thread in its final PR. Scan-able, specific, with file paths. Del
 
 ## Noticed outside scope
 
-- #242 (the Station page's first script carries the pane) was still open when the page milestones began; it was noted on #205. This package didn't need its room: `/map/` is 67,144 B of 71,680 after it.
+- #242 (the Station page's first script carries the pane) was still open when the page milestones began; it was noted on #205. This package didn't need its room: `/map/` is 68.8 KB of the 70 KB cap after it.
