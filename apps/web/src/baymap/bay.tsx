@@ -17,7 +17,8 @@ import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
 import type { PageNetwork } from "./server";
 import { solo, type SystemsOn } from "./systems";
-import { BAY_TITLE } from "./pane/Glance";
+import { BAY_TITLE } from "./pane/labels";
+import { panePart } from "./pane/part";
 import { OnTheMap } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
@@ -133,4 +134,4 @@ export function BaySheet(p: BaySheetProps) {
 }
 
 /** The Bay mode, as the island takes it (./modes.ts). */
-export const bay: BayMode = { BaySheet, bayHeader };
+export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };

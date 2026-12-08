@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export type TimetableWait = "loading" | "failed";
 
 /** Where every Caltrain train is when the page can't show them. */
-const TIMETABLE = <>The <a href="/timetable">timetable</a> has every train.</>;
+export const TIMETABLE = <>The <a href="/timetable">timetable</a> has every train.</>;
 
 /**
  * Before the timetable arrives: "Loading…" where script runs; without script, what needs it and where the times are.
@@ -21,9 +21,4 @@ export function untilTimetable(what: string, failed = false): ReactNode {
       <span className="ct-nojs-only">{what} need script. {TIMETABLE}</span>
     </>
   );
-}
-
-/** Without script, in untilTimetable's words: what needs it, and (`timetable`, for Caltrain's) where its times are. */
-export function needsScript(what: string, timetable = false): ReactNode {
-  return timetable ? <>{what} need script. {TIMETABLE}</> : `${what} need script.`;
 }
