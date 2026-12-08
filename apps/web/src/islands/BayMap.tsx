@@ -788,6 +788,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   useLayoutEffect(() => {
     controller.current?.redraw();
   }, [cardId]);
+  const timeliness = chrome && pickedTrain !== null ? <chrome.Timeliness train={pickedTrain} file={runs} span={span} onSpan={setSpan} now={now} /> : undefined;
   const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
   // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
@@ -1049,6 +1050,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 corridor={corridor}
                 now={now}
                 next={next}
+                timeliness={timeliness}
                 reduced={reduced}
                 stationName={stationName}
                 feedOf={feedOf}
@@ -1078,6 +1080,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 source={shown?.source}
                 note={note}
                 next={next}
+                timeliness={timeliness}
                 status={netView?.systems}
                 everySeconds={netView?.everySeconds}
                 reduced={reduced}
