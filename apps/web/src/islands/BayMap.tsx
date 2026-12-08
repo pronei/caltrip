@@ -11,7 +11,7 @@ import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, TrainMark, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -82,9 +82,10 @@ export function mapTitle(shortcut: Shortcut, name?: string): string {
 
 /**
  * What a train's card (lazy, in ../baymap/chrome) shares with the pane, handed in so its chunk imports none of the pane's
- * modules. The kind tile and the next stop come from the modes' `pane` (../baymap/pane/part.ts), which the core never imports.
+ * modules. The kind tile, the kit's TrainMark and the next stop come from the modes' `pane` (../baymap/pane/part.ts): the core
+ * imports none of them, or the pane's stylesheet would be cut differently for the page and for its script, and load twice.
  */
-const CARD_PARTS = { TrainMark, caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
+const CARD_PARTS = { caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
 const MAP_FAILED = "The map couldn't load here. The lists below have everything it shows.";
 const LOCATE_SAID: Record<LocateError, string> = {
   refused: "Location is turned off for this site. Allow it in your browser’s settings to see where you are.",
@@ -936,7 +937,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
               corridor={corridor}
               timetable={timetable}
               now={now}
-              parts={{ ...CARD_PARTS, Kind: pane.KindTile, timetableNext: (v) => pane.nextStopOf(v, timetable, null, corridor, SCENARIO) }}
+              parts={{ ...CARD_PARTS, Kind: pane.KindTile, TrainMark: pane.TrainMark, timetableNext: (v) => pane.nextStopOf(v, timetable, null, corridor, SCENARIO) }}
               stationName={stationName}
               lineOf={lineOf}
               feedOf={feedOf}
