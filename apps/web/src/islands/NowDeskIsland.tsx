@@ -34,6 +34,8 @@ const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as
  */
 export default function NowDeskIsland({ saved, stations, rides, line, timetableUrl }: Props) {
   const [pair, setPair] = useState<Pair>(saved);
+  // Whether the page shows a hero for this pair: not with `?trip=none` (the empty saved-trip form), where the board keeps all its trains.
+  const [hasHero, setHasHero] = useState(true);
   const [loaded, setLoaded] = useState<Loaded | "offline" | null>(null);
   const [lineModule, setLineModule] = useState<LineModule | null>(null);
   const [glance, setGlance] = useState<Glance | "offline" | null>(null);
@@ -49,6 +51,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     let p = saved;
     try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && index(v.from) >= 0 && index(v.to) >= 0) p = v; } catch { /* the default */ }
     setPair(p);
+    setHasHero(new URLSearchParams(location.search).get("trip") !== "none");
     Promise.all([import("../lib/board"), import("../lib/hero"), import("../lib/trips")])
       .then(([board, hero, t]) => t.loadOrigin(p.from).then((o) => ({ board, hero, fares: o.fares, srcs: { [p.from]: o.src } })))
       .then(setLoaded, () => setLoaded("offline"));
@@ -69,9 +72,9 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     if (!loaded || loaded === "offline" || !now) return null;
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
     // The hero's train is the hero, so the board lists the four after it (docs/screens.md › Now).
-    const h = loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides);
+    const h = hasHero ? loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides) : null;
     return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
-  }, [loaded, minute, live?.view, pair.from, direction]);
+  }, [loaded, minute, live?.view, pair.from, pair.to, direction, hasHero]);
   // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
   // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
   // service asks depends on its keys (`everySeconds`, on the network view; this island holds only the vehicles view,
