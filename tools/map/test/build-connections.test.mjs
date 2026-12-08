@@ -30,6 +30,12 @@ test("a route is listed with the days it serves the station", () => {
   assert.equal(shuttle.days, "weekends"); // was dropped before
   assert.equal(shuttle.kind, "bus"); // the fixture files it under a rail route type, as 511 does
 });
+test("each card carries 511's operator id, which the map matches its system by", () => {
+  const cards = builtCards["palo-alto"];
+  assert.equal(cards.find((c) => c.name === "SamTrans buses").operator, "SM");
+  assert.equal(cards.find((c) => c.name === "Commute.org shuttles").operator, "CM");
+  for (const list of Object.values(builtCards)) for (const c of list) assert.match(c.operator, /^[A-Z0-9]{2}$/, c.name);
+});
 test("buses beyond the six drawn are counted", () => {
   const card = builtCards["san-jose-diridon"].find((c) => c.kind === "bus");
   assert.equal(card.more, 2);

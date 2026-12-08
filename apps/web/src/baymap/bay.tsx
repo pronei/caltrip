@@ -11,13 +11,15 @@ import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
+import type { Heard } from "../lib/heard";
 import { positionsNote, type PositionSource } from "../lib/positions";
 import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
 import type { PageNetwork } from "./server";
 import { solo, type SystemsOn } from "./systems";
-import { BAY_TITLE } from "./pane/Glance";
+import { BAY_TITLE } from "./pane/labels";
+import { panePart } from "./pane/part";
 import { OnTheMap } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
@@ -76,7 +78,7 @@ export type BaySheetProps = {
   timeliness?: ReactNode;
   /** The network view's rows, one per system; absent with the vehicles stream or no live service. */
   status?: NetworkSystemStatus[];
-  /** Caltrain's positions interval, from the network view. */
+  /** Caltrain's positions interval, from the network view's own field: read only when Caltrain's row carries none. */
   everySeconds?: number;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
@@ -85,8 +87,13 @@ export type BaySheetProps = {
   traffic?: ReactNode;
   /** The timetable isn't here yet, or couldn't load: a list with nothing in it says that, not that nothing is there. */
   timetable?: TimetableWait;
-  /** The network view hasn't answered yet: the cards say live data is on its way, never that there is none. */
-  waiting?: boolean;
+  /**
+   * What the page has heard on the network stream: until it has answered, the cards say live data is on its way or
+   * hasn't reached the page, never that there is none.
+   */
+  heard?: Heard;
+  /** What the page has heard on the stream Caltrain's positions come from: the positions note says no more than that. */
+  positionsHeard?: Heard;
   /** /map/network.json, once the map has it: with one system on (not Caltrain), its stations are listed by line. */
   network?: PageNetwork | null;
   /** A station chosen in that list: bring it to the middle of the map. */
@@ -94,10 +101,13 @@ export type BaySheetProps = {
 };
 
 export function BaySheet(p: BaySheetProps) {
-  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds);
+  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
+  // Caltrain's interval in one place (#219): its row's, which its card's key reads too; the view's own field for a
+  // service whose rows don't carry one.
+  const every = row("caltrain")?.everySeconds ?? p.everySeconds;
+  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, every, p.positionsHeard);
   // No trains until the timetable comes: the list says it is on its way, and no line says where nothing came from.
   const wait = p.trains.length ? undefined : p.timetable;
-  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   const only = solo(p.systems);
   return (
@@ -126,7 +136,7 @@ export function BaySheet(p: BaySheetProps) {
         traffic={p.traffic}
         headingId={SYSTEMS_HEADING.bay}
         now={p.now}
-        waiting={p.waiting}
+        heard={p.heard}
       />
       {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
@@ -135,4 +145,4 @@ export function BaySheet(p: BaySheetProps) {
 }
 
 /** The Bay mode, as the island takes it (./modes.ts). */
-export const bay: BayMode = { BaySheet, bayHeader };
+export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };

@@ -2,11 +2,12 @@
 import Base from "../layouts/Base.astro";
 import SavedTripIsland, { TipCard } from "../islands/SavedTripIsland";
 import NowDeskIsland, { GlanceTip } from "../islands/NowDeskIsland";
+import PlanCardIsland from "../islands/PlanCardIsland";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
-import { Button, DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
+import { DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
 import {
-  FEED_END, LIVE_AGE_SECONDS, NOW, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
+  FEED_END, LIVE_AGE_SECONDS, NOW, PICKER_STATIONS, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
   board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 import { tipFor } from "../lib/hero";
@@ -55,7 +56,7 @@ const day = (date: string) => pairDay(from, to, date);
   <div class="frame stack now">
     <div class="stack trip">
     {sc ? (
-    <SavedTripIsland client:load trip={sc.trip} saved={SAVED_TRIP} rides={rides} stations={stations}>
+    <SavedTripIsland client:load trip={sc.trip} saved={SAVED_TRIP} rides={rides} stations={PICKER_STATIONS}>
     <Fragment slot="below">
       <StatusStrip
         status={sc.mine.length ? sc.mine[0].alert.severity === "major" ? "major" : "minor" : "ok"}
@@ -68,7 +69,7 @@ const day = (date: string) => pairDay(from, to, date);
     </SavedTripIsland>
     ) : (
       <>
-        <SavedTripIsland client:load saved={SAVED_TRIP} rides={rides} stations={stations} />
+        <SavedTripIsland client:load saved={SAVED_TRIP} rides={rides} stations={PICKER_STATIONS} />
         <NoScript>
           <div class="card stack nojs">
             <h1 class="ct-text-title">{stationName(from)} to {stationName(to)}</h1>
@@ -86,15 +87,7 @@ const day = (date: string) => pairDay(from, to, date);
 
     <section class="card desk" aria-labelledby="desk-plan">
       <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
-      <form class="plan-form" action="/plan" method="get">
-        <label><span class="ct-text-label">From</span>
-          <select name="from">{STATIONS.map((x) => <option value={x.id} selected={x.id === from}>{x.name}</option>)}</select>
-        </label>
-        <label><span class="ct-text-label">To</span>
-          <select name="to">{STATIONS.map((x) => <option value={x.id} selected={x.id === to}>{x.name}</option>)}</select>
-        </label>
-        <Button type="submit" variant="secondary">Show trains</Button>
-      </form>
+      <PlanCardIsland client:media="(min-width: 960px)" stations={PICKER_STATIONS} pair={SAVED_TRIP} />
     </section>
 
     {sc ? (
@@ -146,9 +139,6 @@ const day = (date: string) => pairDay(from, to, date);
   @media (min-width: 960px) {
     .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
     .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
-    .plan-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: var(--ct-space-2); }
-    .plan-form label { display: flex; flex-direction: column; gap: var(--ct-space-1); color: var(--ct-ink-3); }
-    .plan-form select { height: var(--ct-target); padding: 0 var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-weight: 700; }
     .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
     .rows li + li { border-top: 1px solid var(--ct-hairline); }
     .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }

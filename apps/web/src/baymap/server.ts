@@ -38,18 +38,13 @@ export interface PageStation {
   rank: StationRank;
   /**
    * The lines that stop here and where: `[index into lines, metres along it]`. From each line's stop list; for a
-   * platform no stop list names (Muni's other-direction platforms, #225), the lines running within 60 m. With its
-   * system on alone, the station's mark sits on each of these lines, where the line is drawn (soloStops.ts).
+   * stop no stop list names (a stop only the other direction's trips call at: a line's stop list is one direction's), the
+   * lines running within 60 m. With its system on alone, the station's mark sits on each of these lines, where the line
+   * is drawn (soloStops.ts).
    */
   on: [line: number, alongM: number][];
   /** The other systems a rider can change to here, in the systems' order (`changesOf`): the pane's station list says them. */
   change: SystemId[];
-  /**
-   * For a platform no stop list names: the index (into `stations`) of the stop on one of its lines within 120 m along
-   * it, which is the same stop's other platform (Muni's "Metro Castro Station/Outbound" beside ".../Downtown"). With
-   * its system on alone the pair is drawn once, as the listed stop.
-   */
-  twin?: number;
 }
 export interface PageNetwork {
   about: Network["about"];
@@ -182,12 +177,10 @@ export function soloPlaces(lines: { id: string; system: SystemId; name: string; 
   return out;
 }
 
-/** A platform this close to a line's shape is on it, where no stop list names the platform. */
+/** A stop this close to a line's shape is on it, where no stop list names the stop. */
 const ON_LINE_METRES = 60;
 /** Two platforms of one stop, listed as two stops: closer than this they aren't a gap between stops. */
 const SAME_STOP_METRES = 60;
-/** A platform this close along a line to one of the line's listed stops is that stop's other platform. */
-const TWIN_METRES = 120;
 /** A station of another system this close is a place to change (tools/map/lib/network.mjs › INTERCHANGE_METRES). */
 const CHANGE_METRES = 450;
 
@@ -271,19 +264,12 @@ export function pageNetworkFrom(n: Network): PageNetwork {
     for (const st of s.stations) {
       const at: LngLat = [st.lon, st.lat];
       const listed = on.get(st.id);
-      // A platform no line's stop list names is on the lines that run past it, and the twin of the nearest listed stop there.
+      // A stop no line's stop list names is on the lines that run past it.
       const beside = listed ? [] : measured.flatMap((m, i): [number, number][] => {
         const near = nearestOn(m, at);
         return near.d <= ON_LINE_METRES ? [[first + i, Math.round(near.alongM)]] : [];
       });
-      let twin: { station: number; d: number } | undefined;
-      for (const [line, alongM] of beside) {
-        for (const stop of s.lines[line - first].stops) {
-          const d = Math.abs(stop.alongM - alongM), station = index.get(stop.station);
-          if (d <= TWIN_METRES && station !== undefined && (!twin || d < twin.d)) twin = { station, d };
-        }
-      }
-      stations.push({ id: st.id, system: s.id, name: st.name, at, rank: st.rank, on: listed ?? beside, change: change.get(st.id) ?? [], ...(twin && { twin: twin.station }) });
+      stations.push({ id: st.id, system: s.id, name: st.name, at, rank: st.rank, on: listed ?? beside, change: change.get(st.id) ?? [] });
     }
   }
   const withLines = new Set(lines.map((l) => l.system));
@@ -294,6 +280,11 @@ let cached: PageNetwork | null = null;
 /** What /map/network.json serves. */
 export function pageNetwork(): PageNetwork {
   return (cached ??= pageNetworkFrom(NETWORK));
+}
+
+/** Each system's 511 operator ids, from the network file: how a connection card is matched to its system (area.tsx). */
+export function systemOperators(): Partial<Record<SystemId, string[]>> {
+  return Object.fromEntries(NETWORK.systems.map((s) => [s.id, s.operators]));
 }
 
 /** Caltrain station id → the systems a rider can change to there. Small: passed to the island as a prop. */

@@ -9,10 +9,6 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/netdata"
 )
 
-// NoLiveTimes is the row of a system with no timetable here whose feed is
-// silent: nothing is guessed in its place.
-const NoLiveTimes = "No live times right now"
-
 // connectionRows is how many departures each system lists.
 const connectionRows = 4
 
@@ -151,9 +147,11 @@ func (b *Builder) connection(sys string, st *netdata.Station, in Input) Connecti
 			}
 			cs.Departures = append(cs.Departures, c)
 		}
-	} else if cs.Stale {
-		cs.Note = NoLiveTimes
 	}
+	// A silent feed of a system with no timetable here (BART, VTA, Muni) has no
+	// departures and stale: true; nothing is guessed in their place. Its words
+	// are the page's (ConnectionsLive.tsx › NO_LIVE_TIMES): Note carries only a
+	// reason of the service's own, such as the budget switching a feed off.
 	sort.SliceStable(cs.Departures, func(i, j int) bool { return cs.Departures[i].At.Before(cs.Departures[j].At) })
 	if len(cs.Departures) > connectionRows {
 		cs.Departures = cs.Departures[:connectionRows]

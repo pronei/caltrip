@@ -5,15 +5,19 @@
 // The page's entry hands the island its own mode; after hydration the island calls loadModes for the other two, which
 // are usually there before a rider switches (until then the island shows the kit's Skeleton in their place).
 // What belongs where: a part only one mode shows goes in that mode's module (or a file only it imports). A part that
-// both the Bay's and the Area's first paint need (the glance, the picked card, the trains list) stays in the core:
-// islands/BayMap.tsx and ./pane. The core never imports a mode's module, and each entry imports only its own.
+// both the Bay's and the Area's first paint need (the glance, the picked card, the trains list) is imported by both
+// modules, so it is one shared chunk, and the Station page doesn't carry it: the core reads the glance and the next
+// stop from `pane` on whichever of the two has arrived (./pane/part.ts). The core never imports a mode's module or
+// ./pane/{Glance,Picked,TrainsNow}, and each entry imports only its own mode.
 import type { ComponentType } from "react";
 import type { AreaSheetProps, areaHeader } from "./area";
 import type { BaySheetProps, bayHeader } from "./bay";
+import type { PanePart } from "./pane/part";
 import type { StationViewProps } from "./station";
 
-export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader };
-export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader };
+/** `pane`: the glance and next stop both the Bay and the Area need (./pane/part.ts), from whichever mode has arrived. */
+export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader; pane: PanePart };
+export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader; pane: PanePart };
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; area?: AreaMode; station?: StationMode };
 

@@ -3,7 +3,7 @@ import { mapStations } from "../map/server";
 import { mercX, mercY } from "../map/geo";
 import type { LngLat } from "../map/model";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { areaFraming, band, BAND, bayFraming, bayPoints, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, type Camera, type Viewport } from "./camera";
+import { areaFraming, band, BAND, bayFraming, bayPoints, constrain, parsePath, RING, shortcutAt, shortcutPath, snapTarget, startBearing, ZOOM, zoomGoal, type Camera, type Viewport } from "./camera";
 import { ringExtents } from "./server";
 
 const STATIONS = mapStations();
@@ -207,5 +207,26 @@ describe("paths", () => {
   });
   it("the retired Line view's address, /map/#line, is Bay", () => {
     expect(parsePath(new URL("https://x/map/#line").pathname)).toEqual({ shortcut: "bay" });
+  });
+});
+
+describe("where a zoom button's ease ends", () => {
+  it("is a step from the drawn zoom when no ease is running", () => {
+    expect(zoomGoal(11, null, 1)).toBe(12);
+    expect(zoomGoal(11.3, null, -1)).toBeCloseTo(10.3, 10);
+  });
+  it("is a step from where the running ease is heading, however little of it is drawn", () => {
+    // 11 → 12 is under way and has drawn up to 11.3: the second tap means 13, not 12.3 (#229).
+    expect(zoomGoal(11.3, 12, 1)).toBe(13);
+    expect(zoomGoal(11.3, 12, -1)).toBe(11);
+  });
+  it("two taps from just under the snap's reach end at the snap's reach or beyond, whatever frame was drawn between", () => {
+    for (const drawn of [11, 11.05, 11.3, 11.6, 11.99]) expect(zoomGoal(drawn, zoomGoal(11, null, 1), 1)).toBeGreaterThanOrEqual(12.5);
+  });
+  it("stays inside the map's zoom range", () => {
+    expect(zoomGoal(ZOOM.max, null, 1)).toBe(ZOOM.max);
+    expect(zoomGoal(14.6, ZOOM.max, 1)).toBe(ZOOM.max);
+    expect(zoomGoal(ZOOM.min, null, -1)).toBe(ZOOM.min);
+    expect(zoomGoal(8.4, ZOOM.min, -1)).toBe(ZOOM.min);
   });
 });

@@ -3,12 +3,20 @@
 // Bay mode's chunk and stay out of the first script of the pages that don't show the cards.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SET_ASIDE_MINUTES, type Heard } from "../lib/heard";
 import { reportInterval } from "../lib/positions";
 import type { SystemsOn } from "./systems";
 import { NO_LIVE_DATA, systemNote } from "./words";
 
-/** A card's note, and its key's last line, while the network view hasn't answered yet. */
+/** A card's note, and its key's last line, while the network stream is connecting. */
 export const GETTING_LIVE = "Getting live data…";
+/**
+ * The same once the stream has gone 3 s without answering, or failed once before its first view (#240): the page
+ * has heard nothing, so nothing is said about the feed. It still may answer, and the card's words change when it does.
+ */
+export const LIVE_UNHEARD = "Live data hasn’t reached the page yet";
+/** The same once the page has set aside a view far behind its clock (#234): there was live data, and it is old. */
+export const LIVE_OLD = `Live data is more than ${SET_ASIDE_MINUTES} minutes old`;
 const OFF: Partial<Record<SystemId, string>> = { ferry: "Off · San Francisco Bay Ferry, Golden Gate Ferry", rail: "Off · ACE, Capitol Corridor" };
 /**
  * A fresh feed with nothing on it says only that: zero positions isn't nothing running (one poll had 6 ferry trips
@@ -19,17 +27,21 @@ const QUIET: Partial<Record<SystemId, string>> = { bart: "On · no trains in BAR
 const NEXT: Partial<Record<SystemId, string>> = { ferry: "Next sailing", rail: "Next" };
 
 /**
- * A card's second line. Without a row: "Getting live data…" while the stream is connecting (`waiting`), "No live data
- * right now" once it has answered without one, or with no live service. A quiet ferry or regional-rail card adds its next departure by the timetable when the service
- * sends one (`status.nextAt`) and it is still ahead of the page's clock (`now`), as `format` prints a clock time;
- * otherwise it stops at "no positions from 511 right now".
+ * A card's second line. Without a row, by what the page has heard on the network stream (`heard`): "Getting live
+ * data…" while it is connecting, "Live data hasn’t reached the page yet" while it hasn't answered, "Live data is more
+ * than 10 minutes old" once the page has set its view aside (#234), "No live data right now" once it has answered
+ * without one, or with no live service. A quiet ferry or regional-rail card adds its next
+ * departure by the timetable when the service sends one (`status.nextAt`) and it is still ahead of the page's clock
+ * (`now`), as `format` prints a clock time; otherwise it stops at "no positions from 511 right now".
  */
-export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; waiting?: boolean }): string {
-  if (o.missing) return "Not in this week's data";
+export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
+  if (o.missing) return "Not in this week’s data";
   if (!o.on) return OFF[id] ?? "Off";
   const s = o.status;
-  // No row yet is not no row: while the stream is connecting, nothing is said about live data.
-  if (!s && o.waiting) return GETTING_LIVE;
+  // No row yet is not no row: until the stream has answered, nothing is said about live data.
+  if (!s && o.heard === "waiting") return GETTING_LIVE;
+  if (!s && o.heard === "unheard") return LIVE_UNHEARD;
+  if (!s && o.heard === "old") return LIVE_OLD;
   const note = s ? systemNote(s, o.replay) : NO_LIVE_DATA;
   // The row's own rule says when there is no live data; a fresh feed with nothing on it is a quiet system instead.
   const fresh = s && !s.stale && s.asOf !== null && s.positions !== "none";

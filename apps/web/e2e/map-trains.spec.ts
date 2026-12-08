@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { NetworkView } from "@caltrip/data/live/browser";
 import BOARDS from "./fixtures/boards-network.json" with { type: "json" };
 import { EVENING, LIVE, routeLive } from "./live";
-import { AS_OF, CONNECTIONS_MILLBRAE, NETWORK, withFerries, withMarks } from "./fixtures/marks";
+import { AS_OF, CONNECTIONS_MILLBRAE, EVENING_NETWORK, NETWORK, withFerries, withMarks } from "./fixtures/marks";
 
 type Drawn = { id: string; system: string; at: [number, number]; alongM: number; standing: boolean; picked: boolean; source: string };
 type W = Window & { __caltripTrains(): Drawn[]; __caltripMap: { project(p: [number, number]): { x: number; y: number }; getContainer(): HTMLElement; getPaintProperty(l: string, p: string): unknown; queryRenderedFeatures(o: object): { properties: Record<string, unknown> }[] } };
@@ -18,10 +18,10 @@ const VIEWPORTS = [
 
 /**
  * The live service for these tests: /now and /sse for each view, the stream a snapshot and then a heartbeat with the
- * service's clock (`serviceAt` ms, moving on in real time from when this is called), and `network: null` answering
+ * service's clock (`serviceAt` ms, moving on in real time from when this is called, or held there if `held`), and `network: null` answering
  * `not-found`, as a service older than the network view does.
  */
-async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_OF) {
+async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_OF, held = false) {
   const started = Date.now();
   await page.route(`${LIVE}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -35,7 +35,8 @@ async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_
     const view = views[topic];
     if (!view) return route.fulfill({ status: 503, body: "test: no live service" });
     if (now) return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(view) });
-    const clock = new Date(serviceAt + (Date.now() - started)).toISOString();
+    // Held: the service's clock stays at `serviceAt` whenever the stream is read.
+    const clock = new Date(serviceAt + (held ? 0 : Date.now() - started)).toISOString();
     return route.fulfill({
       status: 200,
       headers: { ...headers, "cache-control": "no-cache" },
@@ -45,9 +46,12 @@ async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_
   });
 }
 
-async function open(page: Page, path: string, o: { views?: Record<string, unknown>; deviceAt?: number; serviceAt?: number } = {}) {
+async function open(page: Page, path: string, o: { views?: Record<string, unknown>; deviceAt?: number; serviceAt?: number; held?: boolean } = {}) {
   await page.clock.install({ time: o.deviceAt ?? AS_OF });
-  await serve(page, o.views ?? { network: NETWORK }, o.serviceAt ?? AS_OF);
+  // Held: the device's Date.now() stands still (timers and frames still run) and so does the service's clock, so the
+  // page's offset from it is exactly serviceAt - deviceAt however late the heartbeat is read (#221).
+  if (o.held) await page.clock.setFixedTime(o.deviceAt ?? AS_OF);
+  await serve(page, o.views ?? { network: NETWORK }, o.serviceAt ?? AS_OF, o.held);
   await page.goto(path);
   await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
 }
@@ -115,6 +119,15 @@ async function soloOffsets(page: Page, system: string) {
   }, system);
 }
 
+/**
+ * The dots of `system` that carry a colour of their own on screen (its parted lines' colours; none on the shared
+ * centreline). The colour is read from what is rendered, which follows the controller's state by the GeoJSON worker's
+ * round trip and a GL frame, in real time, and `run()` moves only the page's clock: so a read straight after it can
+ * still see the last state (#221). Wait for it with `expect.poll` rather than reading once. Positions need no wait:
+ * they are the controller's own, as drawn on its last frame.
+ */
+const colouredDots = async (page: Page, system: string) => (await soloOffsets(page, system)).filter((o) => o.color !== undefined);
+
 for (const vp of VIEWPORTS) {
   test.describe(`${vp.name} ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
@@ -164,13 +177,13 @@ for (const vp of VIEWPORTS) {
       const offs = await soloOffsets(page, "bart");
       expect(offs.length).toBeGreaterThan(10);
       for (const o of offs) expect(o.off, `${o.id}: ${o.off.toFixed(1)} px from its line drawn at ${o.want} px`).toBeLessThan(1.5);
-      const coloured = offs.filter((o) => o.color !== undefined);
-      expect(coloured.length).toBeGreaterThan(0);
-      for (const o of coloured) expect(o.color, o.id).toBe(o.lineColor);
+      await expect.poll(async () => (await colouredDots(page, "bart")).length, { timeout: 15_000 }).toBeGreaterThan(0);
+      for (const o of await colouredDots(page, "bart")) expect(o.color, o.id).toBe(o.lineColor);
       // Several on again: back on the shared centreline, in BART's colour.
       await switchOff(page, vp.name === "phone", ["VTA"]);
       await run(page, 1500);
-      for (const o of await soloOffsets(page, "bart")) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
+      for (const o of await soloOffsets(page, "bart")) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5);
+      await expect.poll(async () => (await colouredDots(page, "bart")).map((o) => o.id), { timeout: 15_000 }).toEqual([]);
     });
 
     test("with only Regional rail on, its train lies on its own line, in Regional rail's colour", async ({ page }) => {
@@ -253,10 +266,13 @@ for (const vp of VIEWPORTS) {
         const take = async (deviceAt: number) => {
           const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, reducedMotion: "no-preference" });
           const page = await ctx.newPage();
-          await open(page, "/map/", { deviceAt, serviceAt: AS_OF });
+          // Both clocks held until the moment is chosen: the page's offset from the service's is then exactly the
+          // device's error. Left running, the offset also carries however long the heartbeat took to be read, which a
+          // busy runner stretches by seconds, and a train covers 20-40 m of every one of them (#221).
+          await open(page, "/map/", { deviceAt, serviceAt: AS_OF, held: true });
           await marks(page, 50);
           // The same moment on the service's clock in both runs: 20 s after the fixture.
-          await page.clock.pauseAt(deviceAt + 20_000);
+          await page.clock.setFixedTime(deviceAt + 20_000);
           await run(page, 200);
           const out = new Map((await drawn(page)).map((d) => [d.id, d.alongM]));
           await ctx.close();
@@ -452,13 +468,9 @@ for (const vp of VIEWPORTS) {
 
 // A network view whose moment is days from the page's clock (the fixture is Thanksgiving 11:43 AM; the page's clock
 // here is Tuesday, Dec 1, 5:57 PM). The page has no heartbeat to correct its clock by, so the view is days old to it.
-// What it should draw is what it draws with no live service: the timetable's Caltrain trains for the minute, and no
-// other system's days-old places as if they were now.
-// DEFECT (#234, found in Task 15, not fixed here): the page draws the view's trains anyway, beside the timetable's:
-// the fixture's Weekend Locals "reported 7574 minutes ago" in the same list as the evening's trains, and every other
-// system's days-old marks. This test pins the defect as it is, so a broken setup can't pass for it. When #234 is
-// fixed it goes red: invert it then, to the page setting such a view aside (the list and the map as with no live
-// service, no row saying "reported").
+// #234: past 10 minutes behind the page's clock a view is set aside, and the page draws what it draws with no live
+// service: the timetable's Caltrain trains for the minute, no row saying "reported", and no other system's days-old
+// places as if they were now; the header still says how old the last report is.
 test.describe("a network view days from the page's clock", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   /** The trains list's numbers and the ids drawn on the map, a moment after the map is up. */
@@ -474,24 +486,54 @@ test.describe("a network view days from the page's clock", () => {
       drawn: (window as unknown as W).__caltripTrains().map((d) => d.id).sort(),
       // The rows' own words (the train key under them says "Just reported" whatever is drawn).
       reported: [...document.querySelectorAll("[data-trains] button[data-train-row]")].some((b) => /\breported\b/.test(b.textContent ?? "")),
+      header: document.querySelector("header h1")?.parentElement?.textContent ?? "",
+      positions: document.querySelector("[data-trains]")?.textContent ?? "",
     }));
   }
 
-  test("is drawn as now (#234): its days-old trains are listed as reported beside the timetable's, and other systems' marks drawn", async ({ browser }) => {
+  test("is set aside (#234): the timetable's trains alone, no row says reported, no other system's marks, and the header keeps its age", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const without = await seen(await ctx.newPage(), {});
     expect(without.rows.length, "the timetable places trains at 5:57 PM").toBeGreaterThan(5);
     expect(without.reported, "with no live service, no row says reported").toBe(false);
-    const withOld = await seen(await ctx.newPage(), { network: NETWORK });
+    const page = await ctx.newPage();
+    const withOld = await seen(page, { network: NETWORK });
     const old = NETWORK.vehicles.filter((v) => v.system === "caltrain").map((v) => v.id);
     expect(old.length, "the fixture has Caltrain trains").toBeGreaterThan(0);
-    // The defect, as it is: the view's days-old Caltrain trains are in the list and say they were reported...
-    expect(withOld.rows.filter((n) => old.includes(n)).length, "the view's days-old trains are listed").toBeGreaterThan(0);
-    expect(withOld.reported, "a row says it was reported").toBe(true);
-    // ...beside the timetable's for the evening...
-    expect(withOld.rows.filter((n) => without.rows.includes(n)).length, "the timetable's trains are listed too").toBeGreaterThan(0);
-    // ...and every other system's days-old marks are drawn.
-    expect(withOld.drawn.filter((id) => id.includes(":")).length, "other systems' days-old marks are drawn").toBeGreaterThan(0);
+    // The list and the map are what they are with no live service.
+    expect(withOld.rows, "the timetable's trains, and only those").toEqual(without.rows);
+    expect(withOld.reported, "no row says it was reported").toBe(false);
+    expect(withOld.drawn.filter((id) => id.includes(":")), "no other system's days-old marks").toEqual([]);
+    // What the page shows instead is said: the header's age, and why the positions are the timetable's.
+    expect(withOld.header).toMatch(/Stale · \d+ min/);
+    expect(withOld.positions).toContain("511's last report is more than 10 minutes old, so it isn't used.");
+    for (const id of ["bart", "vta", "muni"]) {
+      await expect(page.locator(`[data-system-card='${id}'] button[aria-expanded]`), id).toHaveText(/, Live data is more than 10 minutes old$/);
+    }
+    // The same view, current (moved to the page's clock), is drawn as before.
+    const now = await seen(await ctx.newPage(), { network: EVENING_NETWORK });
+    expect(now.reported, "a current view's trains say reported").toBe(true);
+    expect(now.drawn.filter((id) => id.includes(":")).length, "other systems' marks are drawn").toBeGreaterThan(0);
     await ctx.close();
+  });
+});
+
+// Review on #254: with no timetable, the live update path drew the view but never cleared it once it went. The
+// service worker is blocked so the timetable's failed load can't be served from its cache instead.
+test.describe("a network view that ages with no timetable", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  test("with no timetable, a view that ages past 10 minutes in an open tab takes its marks and rows with it", async ({ page }) => {
+    await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
+    await page.clock.install({ time: EVENING });
+    await routeLive(page, { network: EVENING_NETWORK });
+    await page.goto("/map/");
+    await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
+    const drawnNow = () => page.evaluate(() => (window as unknown as W).__caltripTrains().length);
+    await expect.poll(drawnNow, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.locator("[data-trains] button[data-train-row]").first()).toBeVisible();
+    await page.clock.runFor(11 * 60_000);
+    await expect.poll(drawnNow, { timeout: 15_000 }).toBe(0);
+    await expect(page.locator("[data-trains] button[data-train-row]")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator("[data-trains]")).toContainText("The timetable couldn’t load here.");
   });
 });

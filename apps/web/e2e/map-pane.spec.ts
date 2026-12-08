@@ -5,8 +5,8 @@
 // Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { NETWORK } from "./fixtures/marks";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { EVENING_NETWORK as NETWORK } from "./fixtures/marks";
 import { EVENING, routeLive } from "./live";
 
 type LngLat = [number, number];
@@ -229,6 +229,44 @@ test.describe("a wide screen whose island's script is late or never comes", () =
     await expect(millbrae).toHaveAttribute("href", "/map/millbrae/");
   });
 
+  test("a tab hidden past the wait and then brought to the front, its script never come, gets the pane back 5 s after it was shown", async ({ page }) => {
+    await page.addInitScript((k) => {
+      localStorage.setItem(k, "away");
+      // A tab opened in the background, which the test brings to the front, sends back, and brings to the front again.
+      let hidden = true;
+      Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => hidden });
+      Object.assign(window, { show: (v: boolean) => { hidden = !v; document.dispatchEvent(new Event("visibilitychange")); } });
+    }, PANE_KEY);
+    // The island's entry never arrives, so nothing but the head's script could bring the pane back.
+    await page.route(/\/_astro\/BayMapBay\.[^/?]*\.js(\?|$)/, (route) => route.abort());
+    await page.clock.install({ time: EVENING });
+    await page.clock.pauseAt(EVENING.getTime() + 1_000);
+    await page.goto("/map/");
+    const pane = page.locator("#map-pane > section");
+    const show = (visible: boolean) => page.evaluate((v) => (window as unknown as { show(v: boolean): void }).show(v), visible);
+    // Hidden for far longer than the wait: it never started.
+    await page.clock.runFor(30_000);
+    await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await expect(pane).toBeHidden();
+    // Shown: the wait starts then, not at load. Short of 5 s the pane is still away...
+    await show(true);
+    await page.clock.runFor(4_900);
+    await expect(pane).toBeHidden();
+    // ...and hidden again, the wait is dropped: whole minutes pass and the pane stays away.
+    await show(false);
+    await page.clock.runFor(60_000);
+    await expect(page.locator("html")).toHaveAttribute("data-map-pane", "away");
+    await expect(pane).toBeHidden();
+    // Shown again, it starts over: 5 s from now, not from the first time.
+    await show(true);
+    await page.clock.runFor(4_900);
+    await expect(pane).toBeHidden();
+    await page.clock.runFor(200);
+    await expect(pane).toBeInViewport();
+    await expect(page.locator("html")).not.toHaveAttribute("data-map-pane");
+  });
+
   test("the head's wait counts only while the page is visible: hidden past it, the pane stays away, and in front the island keeps it away", async ({ page }) => {
     await page.addInitScript((k) => {
       localStorage.setItem(k, "away");
@@ -260,6 +298,41 @@ test.describe("a wide screen whose island's script is late or never comes", () =
     await expect(page.locator("#map-pane > section")).toBeHidden();
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
+  });
+});
+
+// The pane going away under the focus, in the order that used to fail (BayMap.tsx › onPaneBlur): the browser restyles the
+// pane hidden and drops the focus from a link in it in a task before the island hears the resize, so what arrives is a
+// focusout to nothing from an element that is now hidden. Dispatched here, so it never depends on that race.
+test.describe("a focusout to nothing from the pane, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const link = "#map-pane nav[data-stations] a";
+  const focusout = (page: Page, related: boolean) => page.evaluate(([sel, related]) => {
+    document.querySelector(sel as string)!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: related ? document.body : null }));
+  }, [link, related] as const);
+
+  test("from a link in the hidden pane sends focus to the pane's button", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    expect(await page.locator(link).first().evaluate((a) => getComputedStyle(a).visibility), "the pane is hidden").toBe("hidden");
+    const show = page.getByRole("button", { name: "Show panel" });
+    await expect(show).not.toBeFocused();
+    await focusout(page, false);
+    await expect(show).toBeFocused();
+  });
+
+  test("to another element leaves focus where it goes", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    await focusout(page, true);
+    await expect(page.getByRole("button", { name: "Show panel" })).not.toBeFocused();
+  });
+
+  test("from a link in the open pane, where focus has only gone to the page, doesn't pull it to the pane's button", async ({ page }) => {
+    await open(page, "/map/");
+    expect(await page.locator(link).first().evaluate((a) => getComputedStyle(a).visibility), "the pane is showing").toBe("visible");
+    await focusout(page, false);
+    await expect(page.getByRole("button", { name: "Hide panel" })).not.toBeFocused();
   });
 });
 
@@ -743,12 +816,16 @@ test.describe("before its data comes, and without script", () => {
     await ctx.close();
   });
 
-  test("with the stream connecting the cards say live data is on its way; answered without BART's row, BART has none", async ({ page }) => {
+  // The page's clock is held from before the page opens, and stepped by hand: the client gives up on a stream that hasn't
+  // answered after 3 s (packages/data/src/live/browser.ts, `fallbackAfterMs`), and on a slow runner a clock left running
+  // would take the cards past "connecting" before the test looked (#238). Held, nothing a timer or a frame schedules
+  // runs unless the test steps it, so the island is brought up a frame at a time.
+  async function connecting(page: Page, views: Record<string, unknown>) {
     let answer!: () => void;
     const answered = new Promise<void>((done) => (answer = done));
-    const view = { ...NETWORK, systems: NETWORK.systems.filter((x) => x.system !== "bart"), vehicles: NETWORK.vehicles.filter((v) => v.system !== "bart") };
     await page.clock.install({ time: EVENING });
-    await routeLive(page, { network: view });
+    await page.clock.pauseAt(EVENING.getTime() + 1_000);
+    await routeLive(page, views);
     // The network stream answers only when the test says: until then it is connecting.
     await page.route(/\/sse\/network(\?|$)/, async (route) => {
       await answered;
@@ -756,26 +833,59 @@ test.describe("before its data comes, and without script", () => {
     });
     await page.goto("/map/");
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+    // Effects wait for a frame or a 100 ms timer: step 400 ms of the page's time, well short of the 3 s.
+    for (let i = 0; i < 4; i++) await page.clock.runFor(100);
+    return answer;
+  }
+
+  test("with the stream connecting the cards say live data is on its way; answered without BART's row, BART has none", async ({ page }) => {
+    const view = { ...NETWORK, systems: NETWORK.systems.filter((x) => x.system !== "bart"), vehicles: NETWORK.vehicles.filter((v) => v.system !== "bart") };
+    const answer = await connecting(page, { network: view });
     for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
     answer();
     // VTA's row came: the view arrived. BART's didn't: it has none.
-    await expect(head(page, "vta")).toHaveText(/positions from 511$/);
+    await expect.poll(async () => { await page.clock.runFor(50); return head(page, "vta").textContent(); }).toMatch(/positions from 511$/);
     await expect(head(page, "bart")).toHaveText(/, No live data right now$/);
   });
 
-  test("a timetable that can't load: the header, the trains and Caltrain's card say so, never loading for ever", async ({ page }) => {
+  test("a stream that hasn't answered by the client's 3 s stops saying live data is on its way", async ({ page }) => {
+    await connecting(page, { network: NETWORK });
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    // Just short of the client's fallback timer: still connecting.
+    await page.clock.runFor(2_000);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    await page.clock.runFor(1_500);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(/, Getting live data…$/);
+  });
+
+  // #240: a stream that hasn't answered in 3 s counts as answered by the client (browser.ts › the fallback timer); the
+  // page's words don't: it has heard nothing of the feed.
+  test("a stream that hasn't answered: the cards and the positions line say live data hasn't reached the page, never that there is none", async ({ page }) => {
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    // The network stream never answers.
+    await page.route(/\/sse\/network(\?|$)/, () => {});
+    await page.goto("/map/");
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Live data hasn’t reached the page yet$/, { timeout: 15_000 });
+    await expect(page.locator("[data-trains]")).toContainText("Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet.");
+    await expect(page.locator("#map-pane")).not.toContainText("No live data right now");
+    await expect(page.locator("#map-pane")).not.toContainText("511 has none right now");
+  });
+
+  test("a timetable that can't load: the header, the trains and Caltrain's card say the timetable failed, never loading for ever", async ({ page }) => {
     await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
     await page.clock.install({ time: EVENING });
     await routeLive(page);
     await page.goto("/map/");
-    await expect(page.locator("[data-trains]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[data-trains]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
     await expect(page.locator("[data-trains] a[href='/timetable']")).toBeVisible();
-    await expect(head(page, "caltrain")).toHaveText(/, Train positions couldn’t load here$/);
+    await expect(head(page, "caltrain")).toHaveText(/, The timetable couldn’t load here$/);
     await expect(page.locator("#map-pane")).not.toContainText("Loading the timetable…");
+    await expect(page.locator("#map-pane")).not.toContainText("Train positions couldn’t load");
     // The Area's lists too.
     await page.goto("/map/millbrae/");
-    await expect(page.locator("[aria-labelledby=area-caltrain]")).toContainText("Departures couldn’t load here. The timetable has every train.");
-    await expect(page.locator("[aria-labelledby=area-near]")).toContainText("Train positions couldn’t load here. The timetable has every train.");
+    await expect(page.locator("[aria-labelledby=area-caltrain]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
+    await expect(page.locator("[aria-labelledby=area-near]")).toContainText("The timetable couldn’t load here. Every train is on the Timetable page.");
   });
 });
 
@@ -1047,6 +1157,30 @@ for (const width of [900, 1440]) {
   });
 }
 
+// The site's service worker fetches a mode's chunk itself once it controls the page, past page.route: held here, it is held.
+test.describe("a phone whose Area chunk is held", () => {
+  test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+
+  // Decided by what main does: the heading belongs to the Area's chunk, so while that hasn't loaded there is nothing to
+  // focus. The sheet still rises to half, focus stays on the button that was pressed, and nothing throws.
+  test("with the Area not loaded yet the Systems button still raises the sheet, and focus stays on the button", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/\/_astro\/area\.[\w-]+\.js$/, () => {});
+    await open(page, "/map/", { network: NETWORK });
+    await page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Area", exact: true }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", /.+/);
+    await expect(page.locator('section[class*="_sheet_"] [aria-busy="true"]')).toBeVisible();
+    await expect(page.locator("#area-systems")).toHaveCount(0);
+    const button = page.locator("button[data-systems-button]");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await button.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect(button).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the cards and the sheet, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -1070,6 +1204,19 @@ test.describe("the cards and the sheet, on a phone", () => {
     await ctx.close();
   });
 
+  // On a station's Area the button goes to the Area's own switches (BayMap.tsx › toSystems), which the Bay's pane doesn't have.
+  test("phone: on a station's Area the Systems button raises the sheet to half and puts focus on the Area's systems heading", async ({ page }) => {
+    await open(page, "/map/millbrae/", { network: NETWORK });
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await page.locator("button[data-systems-button]").click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    const heading = page.locator("#area-systems");
+    await expect(heading).toBeFocused();
+    await expect(page.locator("#bay-systems")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+  });
+
   // The browser scrolls the focused element into the sheet's body before the focus event, so the kit's Sheet judges
   // the fold in the body's content, not on screen.
   test("at half, Tab moving focus below the fold opens the sheet fully", async ({ page }) => {
@@ -1084,6 +1231,93 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(heads(page).first()).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
+
+  // Stop following with the sheet at half (BayMap.tsx › onPick): focus goes to the train's row, or to the heading its card's
+  // place goes to. Where the sheet ends up is the kit Sheet's rule, which main applies as it does today and these pin: the
+  // keyboard moving focus to something that was below the fold when it moved opens the sheet fully, and a tap or click
+  // doesn't. The row is below the fold for that moment, since the picked card is still above it.
+  test.describe("Stop following, with the sheet at half", () => {
+    const row = (page: Page) => page.locator("[data-trains] button[data-train-row='614']");
+    const toHalf = async (page: Page, path: string) => {
+      await open(page, path, { network: NETWORK });
+      await page.getByRole("button", { name: "Show more of the sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    };
+    const touch = async (browser: Browser) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce", serviceWorkers: "block" });
+      return { ctx, page: await ctx.newPage() };
+    };
+
+    test("by tap, a Caltrain train's row takes focus and the sheet stays at half", async ({ browser }) => {
+      const { ctx, page } = await touch(browser);
+      await toHalf(page, "/map/?train=614");
+      await page.getByRole("button", { name: "Stop following the 614" }).tap();
+      await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
+      await expect(row(page)).toBeFocused();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      await expect(row(page)).toBeInViewport({ ratio: 1 });
+      await ctx.close();
+    });
+
+    test("by tap, a train with no row sends focus to Caltrain trains now, and the sheet stays at half", async ({ browser }) => {
+      const { ctx, page } = await touch(browser);
+      await toHalf(page, "/map/?train=bart%3A1973133");
+      await page.getByRole("button", { name: "Stop following this train" }).tap();
+      await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeFocused();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      await expect(page.getByRole("heading", { name: "Caltrain trains now" })).toBeInViewport({ ratio: 1 });
+      await ctx.close();
+    });
+
+    test("by keyboard, the row takes focus and the sheet opens fully, where the row is in view", async ({ page }) => {
+      await toHalf(page, "/map/?train=614");
+      await page.getByRole("button", { name: "Stop following the 614" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(row(page)).toBeFocused();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
+      await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+      await expect(row(page)).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  // The fold is the body's own height, a whole number of pixels, and a layout's boxes end on fractions of one (a 20.8px
+  // line): an element that ends flush with the fold, or a sliver of a pixel past it, has nothing below the fold that a rider
+  // could see. Built in the page, since no natural layout is flush on demand: a spacer before one of the first links
+  // puts its bottom at the fold plus `over`, then the keyboard focuses it.
+  for (const [over, opens] of [[0, false], [0.4, false], [3, true]] as const) {
+    test(`at half, keyboard focus on an element ending ${over ? `${over}px past` : "flush with"} the fold ${opens ? "opens" : "leaves"} the sheet ${opens ? "fully" : "at half"}`, async ({ page }) => {
+      await open(page, "/map/");
+      await page.getByRole("button", { name: "Show more of the sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+      const end = await page.evaluate((over) => {
+        const body = document.querySelector('section[class*="_sheet_"] [class*="_body_"]') as HTMLElement;
+        const bottom = (e: HTMLElement) => e.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop;
+        const fold = body.clientHeight;
+        const links = [...body.querySelectorAll<HTMLElement>("a[href], button")].filter((e) => e.getBoundingClientRect().height > 0 && bottom(e) > 20 && bottom(e) < fold - 10);
+        const target = links.at(-1)!;
+        const spacer = document.createElement("div");
+        target.before(spacer);
+        // Each pass takes up what the last left over (boxes are laid out to 1/64px).
+        let h = 0;
+        for (let i = 0; i < 4; i++) spacer.style.height = `${(h += fold + over - bottom(target))}px`;
+        target.dataset.fold = "";
+        return { fold, bottom: bottom(target) };
+      }, over);
+      expect(end.bottom - end.fold, "the element ends where the test says").toBeCloseTo(over, 1);
+      // Keyboard modality, then focus without a scroll: the browser's own scroll-into-view is not what is under test.
+      await page.keyboard.press("Tab");
+      await page.evaluate(() => (document.querySelector("[data-fold]") as HTMLElement).focus({ preventScroll: true }));
+      await expect(page.locator("[data-fold]")).toBeFocused();
+      expect(await page.locator("[data-fold]").evaluate((e) => e.matches(":focus-visible")), "keyboard focus").toBe(true);
+      if (opens) await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
+      else {
+        await page.waitForTimeout(400);
+        await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      }
+    });
+  }
 
   test("at half, a mouse click on a link the rider scrolled to below the fold leaves the sheet at half", async ({ page }) => {
     await open(page, "/map/");

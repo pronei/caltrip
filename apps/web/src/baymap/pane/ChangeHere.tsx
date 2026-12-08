@@ -35,7 +35,7 @@ export type ChangeSystem = {
   rows: ChangeRow[];
   /** The times are on their way: a skeleton under the source line. */
   loading?: boolean;
-  /** With no rows: why, when it is known ("Its feed has sent nothing for 9 minutes, so no times are shown."). */
+  /** With no rows: why, when it is known ("Its last usable report is 9 minutes old, so no times are shown."). */
   quiet?: string;
   /** With no rows: the system's published timetables, from the connection data ("BART timetable"); never made up. */
   timetables?: { label: string; href: string }[];

@@ -10,15 +10,14 @@ import { chipService, SERVICE_NAME, type MapDeparture, type MapStation } from ".
 import type { Picked } from "../selection";
 import { howKnown, otherTrainParts, systemOfPick, vehicleWords, whereIs } from "../words";
 import { capital, KindTile, type NextStop } from "./Picked";
+import { TIMETABLE_FAILED } from "../sheets";
 import { CALTRAIN_OFF } from "./TrainsNow";
+import { BAY_TITLE } from "./labels";
 import p from "./pane.module.css";
 
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
 const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 const dot = <> <span aria-hidden="true">·</span> </>;
-
-/** The Bay pane's title, which the glance's button name starts with. */
-export const BAY_TITLE = "Trains on the Bay now";
 
 export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, lineOf, surface = "sheet", failed = false }: {
   picked: Picked;
@@ -41,7 +40,7 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
   lineOf?: (id: string) => { name: string } | undefined;
   /** What the pane is called where this glance opens it: the phone's sheet, or the desktop's panel (the floating glance). */
   surface?: "sheet" | "panel";
-  /** The timetable couldn't load: the glance says so rather than that it is loading. */
+  /** The timetable couldn't load: the glance says that, by name, rather than that it is loading. */
   failed?: boolean;
 }) {
   const title = station ? station.name : BAY_TITLE;
@@ -90,12 +89,12 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
     return (
       <>
         {named}
-        <span className={p.g1}>{other ? `${other.that} isn’t on the map right now` : `Train ${picked.id} isn't on the line right now`}</span>{" "}
+        <span className={p.g1}>{other ? `${other.that} isn’t on the map right now` : `Train ${picked.id} isn’t on the line right now`}</span>{" "}
         <span className={p.g2}>{`Open the ${surface} to stop following it`}</span>
       </>
     );
   }
-  const loading = failed ? `${station ? "Departures" : "Train positions"} couldn’t load here` : (
+  const loading = failed ? TIMETABLE_FAILED : (
     <>
       <span className="ct-js-only">Loading the timetable…</span>
       <span className="ct-nojs-only">Train positions need script</span>

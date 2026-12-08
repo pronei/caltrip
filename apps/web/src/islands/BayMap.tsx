@@ -10,8 +10,8 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, TrainMark, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, TrainMark, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -21,12 +21,10 @@ import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
-import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
-import { KindTile, nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
+import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, isUsual, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
-import { ShowUsual } from "../baymap/pane/Usual";
+import { defaults, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import type { TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
@@ -38,7 +36,7 @@ import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
@@ -57,6 +55,8 @@ export type BayMapProps = {
   /** The 30 stations, from @caltrip/data, with their places on the line. */
   stations: MapStation[];
   interchanges: Record<string, SystemId[]>;
+  /** Each system's 511 operator ids, from the network file: the Area matches a connection card to its system by them. */
+  operators: Partial<Record<SystemId, string[]>>;
   /** Each on-at-first system's lines, thinned, for the first-paint SVG. */
   preview: { system: SystemId; d: LngLat[] }[];
   /** Each system's lines inside the ring of the Bay, as a hull: what Bay frames, before the network file loads. */
@@ -80,8 +80,11 @@ export function mapTitle(shortcut: Shortcut, name?: string): string {
   return shortcut === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
 }
 
-/** What a train's card (lazy, in ../baymap/chrome) shares with the pane, handed in so its chunk imports none of the pane's modules. */
-const CARD_PARTS = { Kind: KindTile, TrainMark, caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
+/**
+ * What a train's card (lazy, in ../baymap/chrome) shares with the pane, handed in so its chunk imports none of the pane's
+ * modules. The kind tile and the next stop come from the modes' `pane` (../baymap/pane/part.ts), which the core never imports.
+ */
+const CARD_PARTS = { TrainMark, caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
 const MAP_FAILED = "The map couldn't load here. The lists below have everything it shows.";
 const LOCATE_SAID: Record<LocateError, string> = {
   refused: "Location is turned off for this site. Allow it in your browser’s settings to see where you are.",
@@ -214,20 +217,28 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   // Without the scenario: every system's trains from the live service's network view. A service older than it
   // (`not-found`) gives Caltrain's from the vehicles stream, over the timetable's estimates, as before.
   const net = useLive<NetworkView>(SCENARIO ? null : "network");
-  const netView = net?.view && !net.cached ? net.view : null;
   const netGone = net?.status === "not-found";
   const live = useLive<VehiclesView>(SCENARIO || !netGone ? null : "vehicles");
-  const liveVehicles = live?.view && !live.cached ? live.view.vehicles : null;
-  const liveRef = useRef<typeof liveVehicles>(null);
-  liveRef.current = liveVehicles;
-  const netRef = useRef<NetworkView | null>(null);
-  netRef.current = netView;
   // The page's clock: the service's (a replay's evening, or 511's real time on a device whose clock is wrong).
   const offsetRef = useRef(0);
   const pageOffset = pageOffsetMs(net, live);
   offsetRef.current = pageOffset;
   const pageClock = useCallback(() => Date.now() + offsetRef.current, []);
   const liveNow = useNow(netGone ? live : net);
+  // A view more than SET_ASIDE_MINUTES behind the page's clock is set aside (#234): the map and the list draw the
+  // timetable, as with no live service, and the header keeps its age. Judged at each render (the clock above
+  // re-renders every 15 s), on the page's clock, so a view that ages while the tab stays open is set aside too.
+  const judgedAt = net?.view || live?.view ? Date.now() + pageOffset : null;
+  // The device's own copy is never drawn whatever its age, and isn't the service answering: it isn't "set aside".
+  const netOld = !net?.cached && tooOld(net, judgedAt), liveOld = !live?.cached && tooOld(live, judgedAt);
+  const netView = net?.view && !net.cached && !netOld ? net.view : null;
+  const liveVehicles = live?.view && !live.cached && !liveOld ? live.view.vehicles : null;
+  const liveRef = useRef<typeof liveVehicles>(null);
+  liveRef.current = liveVehicles;
+  const netRef = useRef<NetworkView | null>(null);
+  netRef.current = netView;
+  /** The last live update drew a network view: once it goes, with no timetable, what it drew is cleared. */
+  const drewNetRef = useRef(false);
   const feedRef = useRef<TimetableFeed | null>(null);
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
@@ -397,10 +408,13 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     if (SCENARIO) return;
     const at = pageClock();
     if (!feed) {
-      // The network view before the timetable: its Caltrain trains, as Locals until the timetable says otherwise.
-      if (netView) setPositions(present([], at));
+      // The network view before the timetable: its Caltrain trains, as Locals until the timetable says otherwise. With
+      // no timetable, a view that goes (set aside for its age, #234) takes its marks with it: nothing is left drawn.
+      if (netView || drewNetRef.current) setPositions(present([], at));
+      drewNetRef.current = Boolean(netView);
       return;
     }
+    drewNetRef.current = Boolean(netView);
     setPositions(present(vehiclesAt(feed.schedule, feed.realtime, new Date(at)), at));
     setClock(at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -790,7 +804,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     controller.current?.redraw();
   }, [cardId]);
   const timeliness = chrome && pickedTrain !== null ? <chrome.Timeliness train={pickedTrain} file={runs} span={span} onSpan={setSpan} now={now} /> : undefined;
-  const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
+  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
+  // The glance and next stop both the Bay and the Area need: from whichever of the two has arrived (Station shows neither).
+  const pane = (bayMode ?? areaMode)?.pane;
+  const next = picked.kind === "train" && pane ? pane.nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
   // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
   const selected: Shortcut | null = mode === "station" ? "station"
@@ -808,19 +825,22 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
   const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
   const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
-  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
   // A mode not here yet has its title alone; its own header follows it.
   const header = snappedStation
     ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
     : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: null });
   // Until the timetable is here (or once it has failed), a list with no trains says that, not that none are running.
   const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
-  // The network view hasn't answered yet (on the server too): no card says a system has no live data. Once the stream
-  // has answered, gone to the device's copy or said the topic doesn't exist, a system without a row has none.
-  const liveWaiting = Boolean(LIVE_URL) && (!net || net.status === "connecting");
+  // What the page has heard on the network stream (on the server too: waiting): until it has answered, no card says a
+  // system has no live data (#240). Once it has, or has said the topic doesn't exist, a system without a row has none.
+  const netHeard = heardFrom(net, { now: judgedAt });
+  // Caltrain's positions come from the vehicles stream with a service older than the network view.
+  const positionsHeard = heardFrom(netGone ? live : net, { now: judgedAt });
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
-  const age = ageSeconds(shown, liveNow);
+  // A view set aside (#234) draws nothing, but the header still says how old the last report is, as stale.
+  const setAside = netGone ? liveOld : netOld;
+  const age = ageSeconds(setAside ? (netGone ? live : net) : shown, liveNow);
   const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
   const lineOf = (id: string) => lines.get(id);
@@ -836,8 +856,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
   // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.
-  const glance = (surface?: "panel") => (
-    <Glance
+  const glance = (surface?: "panel") => pane ? (
+    <pane.Glance
       surface={surface}
       picked={picked}
       corridor={corridor}
@@ -853,10 +873,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       lineOf={lineOf}
       failed={timetableFailed}
     />
-  );
-  const chips = SYSTEMS.map((id) => (
-    <SystemRow key={id} variant="chip" system={id} name={SYSTEM_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
-  ));
+  ) : null;
 
   return (
     <div
@@ -910,7 +927,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
           : null}
         {/* The card for the train under the pointer (or its focused row): the controller moves this host beside it. */}
         <div ref={cardEl} className={s.cardHost}>
-          {chrome && mapReady && mode === "map" && lastCard.current ? (
+          {chrome && pane && mapReady && mode === "map" && lastCard.current ? (
             <chrome.TrainCard
               open={cardId !== null}
               reduced={reduced}
@@ -919,7 +936,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
               corridor={corridor}
               timetable={timetable}
               now={now}
-              parts={{ ...CARD_PARTS, timetableNext: (v) => nextStopOf(v, timetable, null, corridor, SCENARIO) }}
+              parts={{ ...CARD_PARTS, Kind: pane.KindTile, timetableNext: (v) => pane.nextStopOf(v, timetable, null, corridor, SCENARIO) }}
               stationName={stationName}
               lineOf={lineOf}
               feedOf={feedOf}
@@ -946,7 +963,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
           {SCENARIO && first.now && clock !== null
             ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
-            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={shown!.stale} /> : null}
+            : (placedLive || setAside) && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={setAside || Boolean(shown?.stale)} /> : null}
         </div>
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
         {mode === "map" ? (
@@ -1040,6 +1057,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
               areaMode ? <areaMode.AreaSheet
                 station={snappedStation}
                 systems={interchanges[snappedStation.id] ?? []}
+                operators={p.operators}
                 trains={systems.caltrain ? positions : []}
                 caltrainOn={systems.caltrain}
                 timetable={timetableWait}
@@ -1057,10 +1075,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 feedOf={feedOf}
                 lineOf={lineOf}
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
-                switches={<>
-                  <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>
-                  {isUsual(systems) ? null : <ShowUsual onClick={onUsual} />}
-                </>}
+                systemsOn={systems}
+                empty={p.empty}
+                onSystem={onSystem}
+                onUsual={onUsual}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
               bayMode ? <bayMode.BaySheet
@@ -1089,7 +1107,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 lineOf={lineOf}
                 traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
                 timetable={timetableWait}
-                waiting={liveWaiting}
+                heard={netHeard}
+                positionsHeard={positionsHeard}
                 network={network}
                 onStop={onStop}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />

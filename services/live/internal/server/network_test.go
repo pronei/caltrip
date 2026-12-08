@@ -121,8 +121,8 @@ func TestConnectionsRoute(t *testing.T) {
 	if c.Station != "millbrae" || len(c.Systems) != 1 || c.Systems[0].System != "bart" || c.Systems[0].Station != "bart:millbrae-bart" {
 		t.Errorf("millbrae %+v", c)
 	}
-	// No BART feed in this recording: no rows, and the row says so.
-	if s := c.Systems[0]; !s.Stale || len(s.Departures) != 0 || s.Note != netview.NoLiveTimes {
+	// No BART feed in this recording: no rows and stale, with no note (the page words it, #240).
+	if s := c.Systems[0]; !s.Stale || len(s.Departures) != 0 || s.Note != "" {
 		t.Errorf("bart at millbrae %+v", s)
 	}
 	// Stanford (game days only) is in the schedule but not the network file: it connects to nothing, and says so.

@@ -77,3 +77,16 @@ export const LATE_SLACK = 60;
 
 export const minutesUntil = (r: Pick<BoardRow, "departsAt" | "expectedAt">, at: Date | number): number =>
   Math.round(((r.expectedAt ?? r.departsAt) - new Date(at).getTime()) / 60_000);
+
+/** A train as the hero names it: its number and scheduled departure. */
+export type HeroTrain = { train: number; departsAt: number };
+
+/**
+ * The desk board's rows: the trains still to leave in the trip's direction, without the hero's train (it is already
+ * the hero, and each departure appears once), then the first `limit`. With no hero train, the board is the first `limit`.
+ */
+export function deskRows(rows: BoardRow[], direction: Direction, hero: HeroTrain | null | undefined, limit = 4): BoardRow[] {
+  return rows
+    .filter((r) => r.direction === direction && r.status !== "departed" && !(hero && r.train === hero.train && r.departsAt === hero.departsAt))
+    .slice(0, limit);
+}

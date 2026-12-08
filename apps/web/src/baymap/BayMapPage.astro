@@ -9,7 +9,7 @@ import BayMapArea from "../islands/BayMapArea";
 import BayMapBay from "../islands/BayMapBay";
 import BayMapStation from "../islands/BayMapStation";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
-import { emptySystems, interchanges, previewLines, ringExtents, systemLines } from "./server";
+import { emptySystems, interchanges, previewLines, ringExtents, systemLines, systemOperators } from "./server";
 import { ISLAND_ATTR, ISLAND_WAIT_MS, PANE_ATTR, PANE_KEY } from "./paneState";
 import { SCENARIO } from "../lib/mode";
 
@@ -37,6 +37,7 @@ const props: BayMapProps = {
   tilesWhole,
   stations,
   interchanges: interchanges(),
+  operators: systemOperators(),
   preview: previewLines(),
   extents: ringExtents(),
   empty: emptySystems(),

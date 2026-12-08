@@ -10,7 +10,8 @@ import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
-import { needsScript, type TimetableWait } from "../sheets";
+import type { Heard } from "../../lib/heard";
+import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
 import { systemNote } from "../words";
@@ -48,13 +49,19 @@ export type OnTheMapProps = {
   headingId: string;
   /** The page's clock: a quiet card's next departure is said only while it is still ahead of it. */
   now: number;
-  /** The network view hasn't answered yet: no card says a system has no live data. */
-  waiting?: boolean;
+  /** What the page has heard on the network stream: until it has answered, no card says a system has no live data. */
+  heard?: Heard;
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
 
 const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Without script, in untilTimetable's words: what needs it and (`timetable`, for Caltrain's) where its times are. Only On the map says it, so it ships with the Bay. */
+function needsScript(what: string, timetable = false): ReactNode {
+  return timetable ? <>{what} need script. {TIMETABLE}</> : `${what} need script.`;
+}
+
 /** "6:25 AM": a time from the service, on the line's clock, as the page prints clock times; "" if it doesn't parse. */
 const clockOf = (iso: string) => {
   const t = Date.parse(iso);
@@ -67,7 +74,7 @@ const clockOf = (iso: string) => {
  */
 function caltrainNote(c: OnTheMapProps["caltrain"], o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean }): string {
   if (o.missing || !o.on) return cardNote("caltrain", o);
-  if (c.wait) return c.wait === "failed" ? "Train positions couldn’t load here" : "Loading the timetable…";
+  if (c.wait) return c.wait === "failed" ? TIMETABLE_FAILED : "Loading the timetable…";
   if (o.status && c.count - c.fromTimetable > 0) {
     return [systemNote({ ...o.status, vehicles: c.count }, o.replay), c.fromTimetable ? `${c.fromTimetable} from the timetable` : ""].filter(Boolean).join(" · ");
   }
@@ -116,8 +123,8 @@ export function OnTheMap(props: OnTheMapProps) {
     const missing = props.empty.includes(id);
     const on = props.systems[id] && !missing;
     const status = row(id);
-    const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail, waiting: props.waiting });
-    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now, waiting: props.waiting };
+    const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail, heard: props.heard });
+    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now, heard: props.heard };
     // Without script there is never a row: the plain key says live positions need it (Caltrain's, where its times are).
     const plainHow = status ? legend.how : needsScript("Live positions", id === "caltrain");
     return { id, on, missing, legend, plainHow, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };

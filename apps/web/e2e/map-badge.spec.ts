@@ -138,10 +138,11 @@ test.describe("the picked train's badge", () => {
         await expect(mark).toHaveAttribute("data-picked", "");
         await expect(mark).not.toHaveAttribute("data-state", "picked");
         await expect(mark.locator(".ct-signal")).toHaveCount(0);
-        // 7px off the disc: right of it southbound, left of it northbound.
+        // 7px off the disc, on whichever side of it keeps clear of the station names (#187).
         const chip = (await mark.locator('[class*="_trainLabel_"]').boundingBox())!, disc = (await badge.boundingBox())!;
-        const gap = (await mark.getAttribute("data-direction")) === "nb" ? disc.x - (chip.x + chip.width) : chip.x - (disc.x + disc.width);
-        expect(gap).toBeCloseTo(7, 0);
+        const cx = disc.x + disc.width / 2, cy = disc.y + disc.height / 2;
+        const dx = Math.max(chip.x - cx, 0, cx - (chip.x + chip.width)), dy = Math.max(chip.y - cy, 0, cy - (chip.y + chip.height));
+        expect(Math.hypot(dx, dy) - disc.width / 2).toBeCloseTo(7, 0);
       }
       await page.getByRole("button", { name: /Stop following/ }).click();
       await expect(badge).toBeHidden();
@@ -164,7 +165,7 @@ test.describe("the picked train's badge", () => {
     // on, it has reached San Jose and is on neither.
     await page.clock.fastForward("01:00:00");
     await expect(page.locator("[data-badge]")).toBeHidden();
-    await expect(page.getByText("Train 614 isn't on the line right now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Train 614 isn’t on the line right now").filter({ visible: true })).toBeVisible();
   });
 
   test("another system's picked train that leaves the map takes its badge with it", async ({ page }) => {
@@ -185,8 +186,56 @@ test.describe("the picked train's badge", () => {
     await page.getByRole("switch", { name: "BART on the map" }).click();
     await expect(badge).toBeHidden();
     await page.getByRole("switch", { name: "BART on the map" }).click();
-    await page.waitForTimeout(500);
+    // Its train is drawn again: the moment a badge would come back, if it were going to.
+    await drawn(page, "bart:1973133");
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(badge).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  // A host left where its train was is what the badge would Arrive at when the train comes back (controller.ts ›
+  // placeBadge: a host whose train stays undrawn past a Depart is hidden). The train is picked again after its system
+  // is switched off and on, with the map moved meanwhile so the old place is nowhere near the new one: the first frame
+  // the badge is painted in has it on its train, in both axes, never at the place it left.
+  test("a train let go with its system and picked again when it comes back first appears on its train, not where it was", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page, "/map/?train=614");
+    const host = page.locator('[class*="_badgeHost_"]');
+    const before = await drawn(page, "614");
+    await expect(page.locator("[data-badge]")).toBeVisible();
+    await page.getByRole("switch", { name: "Caltrain on the map" }).click();
+    await expect(page.locator("[data-badge]")).toBeHidden();
+    // Once it has had time to Depart the host is hidden, not left where the train was.
+    await expect(host).toHaveCSS("visibility", "hidden");
+    // The rider moves the map (a drag, which the Bay's framing no longer follows), so the switch leaves it where it is.
+    await page.mouse.move(500, 450);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(500 - 25 * i, 450 - 10 * i);
+    await page.mouse.up();
+    await page.getByRole("switch", { name: "Caltrain on the map" }).click();
+    const after = await drawn(page, "614");
+    expect(Math.hypot(after.x - before.x, after.y - before.y), "the old place is well away from the train now").toBeGreaterThan(40);
+    // From here, every painted frame with the badge in a shown host is recorded; the first is the one that counts.
+    await page.evaluate(() => {
+      const w = window as unknown as { __caltripTrains(): { id: string; at: [number, number] }[]; __caltripMap: { project(p: [number, number]): { x: number; y: number }; getContainer(): HTMLElement }; __first?: { dx: number; dy: number } };
+      const tick = () => {
+        const h = document.querySelector('[class*="_badgeHost_"]') as HTMLElement;
+        const d = w.__caltripTrains().find((t) => t.id === "614");
+        if (!w.__first && d && h.style.visibility !== "hidden" && h.querySelector("[data-badge]")) {
+          const box = w.__caltripMap.getContainer().getBoundingClientRect(), p = w.__caltripMap.project(d.at), at = h.getBoundingClientRect();
+          w.__first = { dx: at.left - (box.left + p.x), dy: at.top - (box.top + p.y) };
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.locator("[data-trains] button[data-train-row='614']").click();
+    await expect(page.locator("[data-badge]")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __first?: unknown }).__first !== undefined)).toBe(true);
+    const first = await page.evaluate(() => (window as unknown as { __first: { dx: number; dy: number } }).__first);
+    expect(Math.abs(first.dx), JSON.stringify(first)).toBeLessThanOrEqual(2);
+    expect(Math.abs(first.dy), JSON.stringify(first)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
   });
 
