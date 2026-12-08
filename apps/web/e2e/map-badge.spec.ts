@@ -165,7 +165,7 @@ test.describe("the picked train's badge", () => {
     // on, it has reached San Jose and is on neither.
     await page.clock.fastForward("01:00:00");
     await expect(page.locator("[data-badge]")).toBeHidden();
-    await expect(page.getByText("Train 614 isn't on the line right now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Train 614 isn’t on the line right now").filter({ visible: true })).toBeVisible();
   });
 
   test("another system's picked train that leaves the map takes its badge with it", async ({ page }) => {

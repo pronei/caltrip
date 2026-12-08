@@ -98,6 +98,11 @@ export interface Alert {
 
 export interface Connection {
   agency: string;
+  /**
+   * 511's operator id for the agency ("BA", "SC"), the key a card is matched to its system by (`systems[].operators`
+   * in the network file); `agency` is only its name. Absent for an agency 511 doesn't carry.
+   */
+  operator?: string;
   /** Abbreviation for the dashed logo well ("VTA", "CAP COR"). Never a real mark. */
   abbr?: string;
   name: string;

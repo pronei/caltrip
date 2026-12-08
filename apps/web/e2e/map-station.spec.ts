@@ -131,7 +131,9 @@ test.describe("Station view states", () => {
     // The timetable still outlines the next train, and says it is only scheduled.
     const next = page.locator('[data-status="next"]');
     if (await next.count()) await expect(next.first()).toContainText("scheduled");
-    await expect(page.getByText("No live times from 511 right now, so no train is shown at the platforms.")).toBeVisible();
+    // The station's stream never answers here (503): the page says 511's times haven't come, not that 511 has none (#240).
+    await expect(page.getByText("Live times from 511 haven’t reached the page yet, so no train is shown at the platforms.")).toBeVisible();
+    await expect(page.getByText("No live times from 511 right now")).toHaveCount(0);
   });
 });
 

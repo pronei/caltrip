@@ -148,7 +148,7 @@ describe("a system's card in words", () => {
     expect(cardNote("ferry", { on: false, missing: false })).toBe("Off · San Francisco Bay Ferry, Golden Gate Ferry");
     expect(cardNote("rail", { on: false, missing: false })).toBe("Off · ACE, Capitol Corridor");
     expect(cardNote("bart", { on: false, missing: false, status: row({}) })).toBe("Off");
-    expect(cardNote("bart", { on: true, missing: true })).toBe("Not in this week's data");
+    expect(cardNote("bart", { on: true, missing: true })).toBe("Not in this week’s data");
     expect(cardNote("muni", { on: true, missing: false, status: row({ system: "muni", positions: "none", asOf: null, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("bart", { on: true, missing: false, status: row({ stale: true, vehicles: 0 }) })).toBe("No live data right now");
     expect(cardNote("vta", { on: true, missing: false })).toBe("No live data right now");

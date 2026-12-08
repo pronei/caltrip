@@ -115,7 +115,8 @@ func TestFerryLiveReplacesItsTimetableTrip(t *testing.T) {
 
 func TestBARTSilentHasNoRows(t *testing.T) {
 	s := millbrae(t, input(t0))
-	if !s.Stale || s.Note != "No live times right now" || len(s.Departures) != 0 || s.Departures == nil {
+	// The words are the page's (#240): the row says only that it is stale, with no note.
+	if !s.Stale || s.Note != "" || len(s.Departures) != 0 || s.Departures == nil {
 		t.Errorf("system %+v", s)
 	}
 }

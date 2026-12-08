@@ -282,6 +282,11 @@ export function pageNetwork(): PageNetwork {
   return (cached ??= pageNetworkFrom(NETWORK));
 }
 
+/** Each system's 511 operator ids, from the network file: how a connection card is matched to its system (area.tsx). */
+export function systemOperators(): Partial<Record<SystemId, string[]>> {
+  return Object.fromEntries(NETWORK.systems.map((s) => [s.id, s.operators]));
+}
+
 /** Caltrain station id → the systems a rider can change to there. Small: passed to the island as a prop. */
 export function interchanges(): Record<string, SystemId[]> {
   return NETWORK.interchanges;

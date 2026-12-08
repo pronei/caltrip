@@ -4,7 +4,8 @@
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { ConnectionMark, TrainChip, TrainMark, type SystemLegend, type TrainMarkState } from "@caltrip/ui";
-import { cardNote, GETTING_LIVE, systemHow } from "../cardWords";
+import type { Heard } from "../../lib/heard";
+import { cardNote, GETTING_LIVE, LIVE_OLD, LIVE_UNHEARD, systemHow } from "../cardWords";
 import { NO_LIVE_DATA } from "../words";
 import p from "./OnTheMap.module.css";
 
@@ -32,17 +33,18 @@ const ring = (id: SystemId) => <span className={p.ring} style={{ ["--sys" as str
  * One system's key. `interchangeNames` are the Caltrain stations where a rider can change to it, in line order;
  * `on` (default true) says whether it is on the map, for the line about a system with no live data. Without a row
  * from the service (`status`), the last line claims no 511 figure: "Getting live data…" while the stream is still
- * connecting (`waiting`); then Caltrain's is `positions`, the sentence its trains' positions note gives (the
- * timetable's, or the scenario's illustrative words), and every other system's is "No live data right now".
+ * connecting (`heard`); then Caltrain's is `positions`, the sentence its trains' positions note gives (the
+ * timetable's, or the scenario's illustrative words), and every other system's is "Live data hasn’t reached the page
+ * yet" while the stream hasn't answered, "No live data right now" once it has.
  */
 export function legendFor(
   id: SystemId,
-  o: { lines?: { name: string; color: string }[]; solo: boolean; status?: NetworkSystemStatus; replay?: boolean; interchangeNames: string[]; on?: boolean; positions?: string; waiting?: boolean },
+  o: { lines?: { name: string; color: string }[]; solo: boolean; status?: NetworkSystemStatus; replay?: boolean; interchangeNames: string[]; on?: boolean; positions?: string; heard?: Heard },
 ): SystemLegend {
   const name = SYSTEM_NAME[id];
   const marks = MARKS[id].map(([state, label]) => ({ mark: <TrainMark state={state} system={id} />, label }));
   // Caltrain's trains are drawn from the timetable when nothing reports them, so they never go missing.
-  const silent = id !== "caltrain" && (o.on ?? true) && cardNote(id, { on: true, missing: false, status: o.status, replay: o.replay, waiting: o.waiting }) === NO_LIVE_DATA;
+  const silent = id !== "caltrain" && (o.on ?? true) && cardNote(id, { on: true, missing: false, status: o.status, replay: o.replay, heard: o.heard }) === NO_LIVE_DATA;
   const lines = id === "caltrain" ? undefined : o.lines;
   return {
     services: id === "caltrain" ? (
@@ -70,6 +72,6 @@ export function legendFor(
           ...(o.interchangeNames.length ? [{ mark: <ConnectionMark size={20} systems={[id]} />, label: `Change for Caltrain at ${listed(o.interchangeNames)}` }] : []),
         ],
     noLive: silent ? "No live data right now: its lines and stations show, and no trains." : undefined,
-    how: systemHow(id, o.status, o.replay, o.waiting ? GETTING_LIVE : id === "caltrain" ? o.positions : NO_LIVE_DATA),
+    how: systemHow(id, o.status, o.replay, o.heard === "waiting" ? GETTING_LIVE : id === "caltrain" ? o.positions : o.heard === "unheard" ? LIVE_UNHEARD : o.heard === "old" ? LIVE_OLD : NO_LIVE_DATA),
   };
 }

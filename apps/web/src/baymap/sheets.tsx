@@ -10,11 +10,18 @@ export type TimetableWait = "loading" | "failed";
 export const TIMETABLE = <>The <a href="/timetable">timetable</a> has every train.</>;
 
 /**
+ * What failed when the map's timetable couldn't load: the timetable, by name (#240). Not the positions or the
+ * departures: 511's positions may still be in the list beside it.
+ */
+export const TIMETABLE_FAILED = "The timetable couldn’t load here";
+
+/**
  * Before the timetable arrives: "Loading…" where script runs; without script, what needs it and where the times are.
- * Once it has failed to load (`failed`), that, with the same link, so nothing says it is loading for ever.
+ * Once it has failed to load (`failed`), that it failed, and where every train is, so nothing says it is loading for
+ * ever and nothing blames what did load.
  */
 export function untilTimetable(what: string, failed = false): ReactNode {
-  if (failed) return <>{what} couldn’t load here. {TIMETABLE}</>;
+  if (failed) return <>{TIMETABLE_FAILED}. Every train is on the <a href="/timetable">Timetable page</a>.</>;
   return (
     <>
       <span className="ct-js-only">Loading the timetable…</span>
