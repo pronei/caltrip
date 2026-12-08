@@ -1,4 +1,4 @@
-<!-- @dsCard group="Navigation" height=640 -->
+<!-- @dsCard group="Navigation" height=700 -->
 <div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-surface)"></div></div>
 <script>
@@ -9,6 +9,7 @@
     const shortcuts = [{ label: "Bay", href: "#bay" }, { label: "Area", href: "#area" }, { label: "Station", href: "#station" }];
     return h(React.Fragment, null,
       h(SegmentedControl, { label: "Map tier", items: [{ id: "bay", label: "Bay" }, { id: "area", label: "Area" }, { id: "station", label: "Station" }], value: tier, onChange: setTier }),
+      h("div", { "aria-hidden": "true" }, h(SegmentedControl, { label: "How far back, pointer only", items: [{ id: "7", label: "7 days" }, { id: "30", label: "30 days" }], value: tier === "bay" ? "7" : "30", onChange: (id) => setTier(id === "7" ? "bay" : "area"), pointerOnly: true })),
       h(SegmentedControl, { label: "Schedule", items: [{ label: "Weekday", href: "#weekday" }, { label: "Weekend", href: "#weekend" }], active: 0 }),
       h(SegmentedControl, { label: "Map view, moved away from every shortcut", items: shortcuts, active: -1 }),
       h("div", { style: { display: "grid", gap: "8px" } },

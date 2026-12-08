@@ -74,6 +74,8 @@ export type BaySheetProps = {
   /** Overrides the note worked out from the trains (the scenario's words). */
   note?: PositionsNote;
   next?: NextStop | null;
+  /** How the picked Caltrain train has run lately (#205): the block the picked card carries. */
+  timeliness?: ReactNode;
   /** The network view's rows, one per system; absent with the vehicles stream or no live service. */
   status?: NetworkSystemStatus[];
   /** Caltrain's positions interval, from the network view's own field: read only when Caltrain's row carries none. */
@@ -110,7 +112,7 @@ export function BaySheet(p: BaySheetProps) {
   const only = solo(p.systems);
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
         <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>

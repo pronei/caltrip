@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/history"
 	"github.com/pronei/caltrip/services/live/internal/merge"
 	"github.com/pronei/caltrip/services/live/internal/netview"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
@@ -40,6 +41,7 @@ type Poller struct {
 	positions map[string]string
 	notes     map[string]string
 	refit     chan struct{} // Run restarts its tickers when the intervals change
+	history   *history.Keeper
 
 	polls metric.Int64Counter
 
@@ -83,6 +85,9 @@ type Options struct {
 	NewTicker func(time.Duration) (<-chan time.Time, func())
 	Broker    *sse.Broker
 	Log       *slog.Logger
+	// History, when set, is handed every merge's trip views and records how
+	// each Caltrain train ran (internal/history). It never waits on its store.
+	History *history.Keeper
 }
 
 func wallTicker(d time.Duration) (<-chan time.Time, func()) {
@@ -105,7 +110,7 @@ func NewPoller(o Options) *Poller {
 	}
 	p := &Poller{
 		sched: o.Schedule, source: o.Source, replay: o.Replay, base: o.Every, now: o.Now, tick: o.NewTicker, broker: o.Broker, log: o.Log,
-		net: o.Network, positions: o.Positions, notes: o.Notes, refit: make(chan struct{}, 1),
+		net: o.Network, positions: o.Positions, notes: o.Notes, refit: make(chan struct{}, 1), history: o.History,
 		feeds: map[feed.Kind]*feedState{},
 	}
 	p.kinds = append([]feed.Kind{}, feed.Kinds...)
@@ -148,6 +153,9 @@ func NewPoller(o Options) *Poller {
 	}, age, stale)
 	return p
 }
+
+// History is the history keeper, or nil.
+func (p *Poller) History() *history.Keeper { return p.history }
 
 // HasNetwork is whether the network and connections views are built.
 func (p *Poller) HasNetwork() bool { return p.net != nil }
@@ -422,6 +430,10 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 		in.Alerts = f
 	}
 	next := merge.Merge(p.sched, in)
+	if in.Trips != nil {
+		// Each new trip-updates copy is handed to the history: in memory, no I/O.
+		p.history.Observe(next.AsOf, next.Trips)
+	}
 	mspan.SetAttributes(attribute.Bool("stale", next.Stale), attribute.Int("positions", len(next.Positions)), attribute.Int("alerts", len(next.Alerts)))
 	mspan.End()
 
@@ -581,6 +593,9 @@ type Health struct {
 	// Traffic is the traffic layer's refresh: on or off, the file's age, the
 	// day's tile spend against its cap. Never the key or a URL.
 	Traffic *traffic.Health `json:"traffic,omitempty"`
+	// History is whether Caltrain's runs are being kept, and how the store is
+	// doing. Never a key, a URL or a signature.
+	History *history.Health `json:"history,omitempty"`
 }
 
 func (p *Poller) Health() Health {
@@ -629,6 +644,10 @@ func (p *Poller) Health() Health {
 	}
 	if down {
 		h.Status = "down"
+	}
+	if p.history != nil {
+		hh := p.history.Health()
+		h.History = &hh
 	}
 	return h
 }

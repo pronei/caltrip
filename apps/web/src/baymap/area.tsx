@@ -70,6 +70,8 @@ export type AreaSheetProps = {
   /** The connecting systems' next departures, from the live service's view (./ConnectionsLive renders them here). */
   live?: Omit<ConnectionsLiveProps, "timetables">;
   next?: NextStop | null;
+  /** How the picked Caltrain train has run lately (#205): the block the picked card carries. */
+  timeliness?: ReactNode;
   /** The system switches (the chips after the pane), so they can be reached while snapped. */
   systemsOn: SystemsOn;
   /** Systems with no lines in this week's data: their chips are disabled. */
@@ -136,7 +138,7 @@ export function AreaSheet(p: AreaSheetProps) {
   const note = boardNote(rows);
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} lineOf={p.lineOf} />
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={p.feedOf} lineOf={p.lineOf} />
       {p.notices.map((n) => <p key={n} className={cx(s.notice, a.notice)}>{n}</p>)}
       <section className={pane.sec} aria-labelledby="area-caltrain">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}

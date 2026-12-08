@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
 )
@@ -132,6 +133,51 @@ func TestTrafficWarnsWhenTheIntervalOutspendsTheCap(t *testing.T) {
 		newTraffic(slog.New(slog.NewTextHandler(&buf, nil)), false)
 		if got := strings.Contains(buf.String(), "level=WARN"); got != warn {
 			t.Errorf("TRAFFIC_EVERY=%s: warned %v, want %v:\n%s", every, got, warn, buf.String())
+		}
+	}
+}
+
+func TestHistoryInMemoryWithoutTheSecrets(t *testing.T) {
+	for _, k := range historyEnv {
+		t.Setenv(k, "")
+	}
+	var logs bytes.Buffer
+	h := newHistory(slog.New(slog.NewTextHandler(&logs, nil)), time.UTC, false, nil).Health()
+	if h.Kept || !strings.Contains(h.Note, "memory only") {
+		t.Errorf("health = %+v, want history not kept, and why", h)
+	}
+}
+
+func TestHistoryWithSomeSecretsNamesTheMissingOnes(t *testing.T) {
+	t.Setenv("R2_ACCOUNT_ID", "acct-test")
+	t.Setenv("R2_HISTORY_BUCKET", "bucket-test")
+	t.Setenv("R2_HISTORY_ACCESS_KEY_ID", "")
+	t.Setenv("R2_HISTORY_SECRET_ACCESS_KEY", "")
+	var logs bytes.Buffer
+	h := newHistory(slog.New(slog.NewTextHandler(&logs, nil)), time.UTC, false, nil).Health()
+	if h.Kept || !strings.Contains(h.Note, "R2_HISTORY_ACCESS_KEY_ID, R2_HISTORY_SECRET_ACCESS_KEY not set") {
+		t.Errorf("health = %+v", h)
+	}
+	if strings.Contains(logs.String(), "acct-test") || strings.Contains(h.Note, "acct-test") {
+		t.Errorf("a value was logged: %s", logs.String())
+	}
+}
+
+func TestHistoryInR2WithTheSecrets(t *testing.T) {
+	t.Setenv("R2_ACCOUNT_ID", "acct-test")
+	t.Setenv("R2_HISTORY_BUCKET", "bucket-test")
+	t.Setenv("R2_HISTORY_ACCESS_KEY_ID", "key-id-test")
+	t.Setenv("R2_HISTORY_SECRET_ACCESS_KEY", "secret-test")
+	var logs bytes.Buffer
+	if h := newHistory(slog.New(slog.NewTextHandler(&logs, nil)), time.UTC, false, nil).Health(); !h.Kept {
+		t.Errorf("health = %+v, want kept", h)
+	}
+	if h := newHistory(slog.New(slog.NewTextHandler(&logs, nil)), time.UTC, true, nil).Health(); h.Kept {
+		t.Errorf("a replay's history is written: %+v", h)
+	}
+	for _, v := range []string{"acct-test", "bucket-test", "key-id-test", "secret-test"} {
+		if strings.Contains(logs.String(), v) {
+			t.Errorf("logs hold %q", v)
 		}
 	}
 }

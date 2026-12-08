@@ -17,6 +17,15 @@ export const BOUNDS: [LngLat, LngLat] = [[-123.1, 36.9], [-121.2, 38.3]];
  */
 export const RING: [LngLat, LngLat] = [[-122.52, 37.3], [-121.85, 37.86]];
 export const ZOOM = { min: 8, max: 15 } as const;
+/**
+ * Where a zoom button's ease should end. A tap adds a step to where the camera is heading, not to the last frame drawn:
+ * while an ease from the buttons is running, that frame is only part of the way, so two quick taps would aim the second
+ * ease at the first one's frame plus one, short of the second step (and of the snap at 12.5). `heading` is the end of
+ * the ease running now, or null when none is; the result stays inside the zoom range.
+ */
+export function zoomGoal(drawn: number, heading: number | null, steps: 1 | -1): number {
+  return Math.min(ZOOM.max, Math.max(ZOOM.min, (heading ?? drawn) + steps));
+}
 /** Far is under `middle`; middle runs to `near`; near is over it. */
 export const BAND = { middle: 10.6, near: 12.5 } as const;
 /** A gesture that ends at this zoom or closer, with a Caltrain station this near the centre, settles on it. */

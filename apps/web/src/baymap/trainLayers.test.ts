@@ -249,6 +249,7 @@ describe("the layers' timer", () => {
       on: () => {},
       off: () => {},
       getCanvas: () => ({ style: {} }),
+      getCanvasContainer: () => new EventTarget(),
     };
     return { map, paint };
   }

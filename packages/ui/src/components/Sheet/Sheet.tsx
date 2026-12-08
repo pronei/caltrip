@@ -129,13 +129,15 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const resize = (to: SheetHeight) => { tick("land"); onHeightChange?.(to); };
   // At half, the keyboard reaching something below the fold opens the sheet fully. Not where `auto` is the side pane (its
   // handle is hidden), and not for a click or tap. The fold is judged in the body's content, not on screen: a browser
-  // scrolls the focused element into view before the focus event, so its place on screen says nothing by then.
+  // scrolls the focused element into view before the focus event, so its place on screen says nothing by then. The
+  // body's height is a whole number of pixels and a box's bottom is not: under a pixel past the fold is a sliver nobody
+  // could see, not something below it.
   const onFocus = (e: FocusEvent<Element>) => {
     const el = body.current;
     if (!stepped || height !== "half" || !el || e.target === el || !handle.current) return;
     if (getComputedStyle(handle.current).display === "none" || !byKeyboard(e.target)) return;
     const bottomInContent = e.target.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
-    if (bottomInContent > el.clientHeight) onHeightChange?.("full");
+    if (bottomInContent > el.clientHeight + 1) onHeightChange?.("full");
   };
   return (
     <section

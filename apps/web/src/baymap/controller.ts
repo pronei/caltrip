@@ -12,7 +12,7 @@ import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
 import type { Measured } from "./along";
 import { chooseSides, homeSide, type Box, type ChipAsk, type ChipSide } from "./chips";
-import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, type Band, type Camera, type Viewport } from "./camera";
+import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, zoomGoal, type Band, type Camera, type Viewport } from "./camera";
 import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
@@ -20,6 +20,7 @@ import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopI
 import { namePlace, soloDotFeatures, soloStops, type SoloStop } from "./soloStops";
 import { solo, type SystemsOn } from "./systems";
 import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
+import { CardIntent, placeCard, type Point, type Rect, type Side } from "./TrainCard.place";
 
 export interface BayMapOptions {
   container: HTMLElement;
@@ -60,6 +61,15 @@ export interface BayMapOptions {
   clock?(): number;
   /** A train of any system tapped on the map (Caltrain's chips are the island's own buttons). */
   onPickVehicle?(id: string): void;
+  /**
+   * The train's card (#205): one element the controller keeps beside the train the card is for, clear of what `avoid`
+   * selects (in the map's shell: the header, the controls, the shortcuts) and of the visible map's edges. The pointer
+   * resting on a train's dot or chip shows it (CardIntent); `showCard` does at once, for keyboard focus.
+   */
+  card?: HTMLElement;
+  avoid?: string;
+  /** The train the card is for now, or null: the island draws the card in `card`. */
+  onCard?(id: string | null): void;
 }
 
 export interface BayMapController {
@@ -100,12 +110,15 @@ export interface BayMapController {
   redraw(): void;
   /** The dashed bus corridors for one station, drawn in the near band; null clears them. */
   setCorridors(station: string | null): void;
+  /** A train's card at once (its button has keyboard focus), or none (focus gone, Escape). */
+  showCard(id: string | null): void;
   destroy(): void;
 }
 
 let protocol: import("pmtiles").Protocol | null = null;
 const READY_TIMEOUT_MS = 30_000;
 const GLIDE_MS = 2000;
+const GLIDE_CURVE = curveFn("glide");
 const ICON_PX = 28;
 const ICON_RATIO = 2;
 /** Another system's stop mark, at its largest (style.ts scales it down by zoom). */
@@ -263,6 +276,8 @@ class Controller implements BayMapController {
   private snapped: string | null;
   /** The next move is the rider's (a zoom button, locate), though no input event started it. */
   private intent = false;
+  /** Where the zoom button's ease now running ends: the next tap steps from here, not from the frame last drawn (zoomGoal). */
+  private zoomHeading: number | null = null;
   private byUser = false;
   private moving = false;
   /** Counts moves, so a snap judged at the end of one is dropped when another has already started. */
@@ -298,6 +313,17 @@ class Controller implements BayMapController {
   private measured: Map<string, Measured> | null = null;
   private soloMarks = new Map<SystemId, SoloStop[]>();
   private caltrainRank: Map<string, StationRank>;
+  /** The train's card: which train, the side and place it was last given, and a Glide between two places. */
+  private cardIntent = new CardIntent((id) => {
+    this.cardFor = id;
+    this.o.onCard?.(id);
+    this.kick();
+  });
+  private cardFor: string | null = null;
+  private cardSide: Side | undefined;
+  private cardAt: Point | null = null;
+  private cardGlide: { from: Point; start: number; ms: number } | null = null;
+  private cardOff: (() => void) | null = null;
 
   constructor(
     ml: typeof import("maplibre-gl"),
@@ -370,6 +396,7 @@ class Controller implements BayMapController {
             clock: o.clock ?? (() => Date.now()),
             onPick: (id) => o.onPickVehicle?.(id),
             onFrame: this.kick,
+            onHover: (id) => this.cardIntent.hover(id),
           });
           this.applyPart();
           if (this.pendingVehicles) this.setVehicles(this.pendingVehicles.vehicles, this.pendingVehicles.picked);
@@ -429,6 +456,40 @@ class Controller implements BayMapController {
       canvas.style.cursor = this.stationNear(e.point) ? "pointer" : "";
     });
     this.map.on("resize", this.kick);
+    this.cardOff = this.listenForCard();
+  }
+
+  /**
+   * The pointer over Caltrain's chips (the island's buttons over the map) and over the card itself, for CardIntent;
+   * a touch never shows a card (a tap picks). Other systems' dots report through the train layers' onHover.
+   */
+  private listenForCard(): () => void {
+    const { trains, card } = this.o;
+    if (!card) return () => {};
+    const chip = (e: Event) => (e.target as Element | null)?.closest?.<HTMLElement>("[data-train]")?.dataset.train ?? null;
+    const over = (e: PointerEvent) => {
+      const id = chip(e);
+      if (id && e.pointerType !== "touch") this.cardIntent.hover(id);
+    };
+    const out = (e: PointerEvent) => {
+      if (chip(e) && e.pointerType !== "touch" && !(e.relatedTarget as Element | null)?.closest?.("[data-train]")) this.cardIntent.hover(null);
+    };
+    const enter = (e: PointerEvent) => e.pointerType !== "touch" && this.cardIntent.card(true);
+    const leave = (e: PointerEvent) => e.pointerType !== "touch" && this.cardIntent.card(false);
+    trains.addEventListener("pointerover", over);
+    trains.addEventListener("pointerout", out);
+    card.addEventListener("pointerenter", enter);
+    card.addEventListener("pointerleave", leave);
+    return () => {
+      trains.removeEventListener("pointerover", over);
+      trains.removeEventListener("pointerout", out);
+      card.removeEventListener("pointerenter", enter);
+      card.removeEventListener("pointerleave", leave);
+    };
+  }
+
+  showCard(id: string | null): void {
+    this.cardIntent.focus(id);
   }
 
   // ── Camera ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -454,6 +515,7 @@ class Controller implements BayMapController {
   }
 
   private onMoveEnd = () => {
+    this.zoomHeading = null;
     const byUser = this.byUser;
     this.byUser = this.moving = false;
     this.kick();
@@ -516,7 +578,12 @@ class Controller implements BayMapController {
 
   zoomBy(steps: 1 | -1): void {
     this.intent = true;
-    this.map.easeTo({ zoom: this.map.getZoom() + steps, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+    // Only while a zooming ease is running: any other move ends it first (moveend clears the heading), and with none
+    // running, or one that never ran (reduced motion, or the end of the range), the drawn zoom is the place to start from.
+    const zoom = zoomGoal(this.map.getZoom(), this.map.isZooming() ? this.zoomHeading : null, steps);
+    this.map.easeTo({ zoom, duration: this.reduced ? 0 : brakeZoom(1), easing: curveFn("glide") });
+    // After easeTo: starting it ends the ease it replaces, and that moveend must not clear this one's heading.
+    this.zoomHeading = this.map.isZooming() ? zoom : null;
   }
 
   resetBearing(to: number): void {
@@ -835,8 +902,67 @@ class Controller implements BayMapController {
     if (judge) (this.judgedAt = now), (this.judgeDue = false);
     placeChips(this.o.trains, this.caltrainAt, this.systems.caltrain ? on : () => null, judge ? this.namesUnder : null);
     this.placeBadge(on);
-    if (moving || this.moving) this.kick();
+    const gliding = this.placeCard(now);
+    if (moving || this.moving || gliding) this.kick();
   };
+
+  /** Where the card's train was drawn on the last frame, any system's. */
+  private drawnAt(id: string): LngLat | undefined {
+    if (this.fromNetwork) return this.vehiclePositions().find((d) => d.id === id)?.at;
+    return this.systems.caltrain ? this.caltrainAt.get(id) : undefined;
+  }
+
+  /**
+   * The card's host beside its train (placeCard), every frame: hidden when its train isn't in the visible map. A new
+   * train or a flip Glides there, its length from the distance; under reduced motion it jumps. True while gliding.
+   */
+  private placeCard(now: number): boolean {
+    const el = this.o.card;
+    if (!el) return false;
+    const id = this.cardFor;
+    const at = id ? this.drawnAt(id) : undefined;
+    const card = el.firstElementChild as HTMLElement | null;
+    if (!id || !at || !card) {
+      // No train: the host stays where it was while its card Departs (usePresence), then holds nothing.
+      if (id) el.style.visibility = "hidden";
+      else {
+        // The next card Arrives where its own train is, not gliding from this one's place.
+        this.cardSide = undefined;
+        this.cardAt = this.cardGlide = null;
+      }
+      return false;
+    }
+    // Reads first (the card's size, the things it keeps clear of), then the one write.
+    const box = this.o.container.getBoundingClientRect();
+    const rel = (r: DOMRect): Rect => ({ left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top });
+    const avoid = this.o.avoid ? [...(this.o.container.parentElement?.querySelectorAll(this.o.avoid) ?? [])].map((a) => rel(a.getBoundingClientRect())).filter((r) => r.right > r.left && r.bottom > r.top) : [];
+    const { width, height, padding: p } = this.viewport;
+    const mark = this.map.project(at);
+    const marks = this.vehiclePositions().filter((d) => d.id !== id).map((d) => this.map.project(d.at));
+    const place = placeCard({ mark, width: card.offsetWidth || 296, height: card.offsetHeight || 240, bounds: { left: p.left, top: p.top, right: width - p.right, bottom: height - p.bottom }, avoid, marks, was: this.cardSide });
+    if (!place) {
+      el.style.visibility = "hidden";
+      return false;
+    }
+    const moved = this.cardAt && (place.side !== this.cardSide || el.dataset.cardFor !== id);
+    if (moved && !this.reduced && this.cardAt) this.cardGlide = { from: this.cardAt, start: now, ms: brake(Math.hypot(place.x - this.cardAt.x, place.y - this.cardAt.y)) };
+    this.cardSide = place.side;
+    let q: Point = place;
+    let gliding = false;
+    if (this.cardGlide) {
+      const t = Math.min(1, (now - this.cardGlide.start) / this.cardGlide.ms);
+      const k = GLIDE_CURVE(t);
+      q = { x: this.cardGlide.from.x + (place.x - this.cardGlide.from.x) * k, y: this.cardGlide.from.y + (place.y - this.cardGlide.from.y) * k };
+      if (t >= 1) this.cardGlide = null;
+      else gliding = true;
+    }
+    this.cardAt = q;
+    el.dataset.cardFor = id;
+    el.dataset.cardSide = place.side;
+    el.style.visibility = "visible";
+    el.style.transform = `translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, 0)`;
+    return gliding;
+  }
 
   /** How many station names (any system's, as the map placed them) a box on the screen meets. */
   private namesUnder = (b: Box): number => {
@@ -889,6 +1015,8 @@ class Controller implements BayMapController {
 
   destroy(): void {
     this.removed = true;
+    this.cardIntent.dispose();
+    this.cardOff?.();
     clearTimeout(this.badgeGone);
     clearTimeout(this.judgeLater);
     if (this.raf) cancelAnimationFrame(this.raf);

@@ -12,6 +12,11 @@ export type SegmentedTabsProps = Common & {
   items: { id: string; label: string; controls?: string }[];
   value: string;
   onChange: (id: string) => void;
+  /**
+   * Every tab out of the tab order (tabIndex -1), for a copy of a choice inside something hidden from assistive tech
+   * (aria-hidden) whose real, focusable choice is elsewhere: the pointer still uses it, the keyboard uses the other.
+   */
+  pointerOnly?: boolean;
 };
 export type SegmentedLinksProps = Common & {
   /**
@@ -39,7 +44,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const thumb = selected ? <span className={cx(s.thumb, "ct-motion")} aria-hidden="true" /> : null;
 
   if (isTabs) {
-    const { items, value, onChange, label, className } = props;
+    const { items, value, onChange, label, className, pointerOnly } = props;
     const onKey = (e: KeyboardEvent) => {
       const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       const jump = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
@@ -61,7 +66,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
             className={s.item}
             aria-selected={it.id === value}
             aria-controls={it.controls}
-            tabIndex={it.id === value ? 0 : -1}
+            tabIndex={it.id === value && !pointerOnly ? 0 : -1}
             onClick={() => onChange(it.id)}
           >
             {it.label}
