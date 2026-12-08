@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/pronei/caltrip/services/live/internal/feed"
+	"github.com/pronei/caltrip/services/live/internal/history"
 	"github.com/pronei/caltrip/services/live/internal/netdata"
 	"github.com/pronei/caltrip/services/live/internal/netview"
 	"github.com/pronei/caltrip/services/live/internal/otel"
@@ -152,6 +153,9 @@ func run(log *slog.Logger) error {
 		log.Info("polling 511", "keys", pool.Len(), "perKeyPerHour", perKey, "quotaPerHour", opts.Quota,
 			"requestsPerHour", int(math.Round(fitted.RequestsPerHour())), "intervals", describe(fitted))
 	}
+	// The history of Caltrain's runs, on the poller's clock (a replay's own).
+	hist := newHistory(log, sched.Location, replay, opts.Now)
+	opts.History = hist
 	p := server.NewPoller(opts)
 	if pool != nil {
 		// #154: fit the intervals to the keys that can be used now.
@@ -168,6 +172,7 @@ func run(log *slog.Logger) error {
 	p.Poll(first)
 	cancel()
 	go p.Run(ctx, envDuration("REFRESH_INTERVAL", 15*time.Second))
+	go hist.Run(ctx)
 	tr := newTraffic(log, replay)
 	go tr.Run(ctx)
 
@@ -203,6 +208,41 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+// historyEnv are the four Fly secrets the history store needs (the owner
+// sets them; docs/roadmap/wp24-train-card.md). Their values are never logged.
+var historyEnv = []string{"R2_ACCOUNT_ID", "R2_HISTORY_BUCKET", "R2_HISTORY_ACCESS_KEY_ID", "R2_HISTORY_SECRET_ACCESS_KEY"}
+
+// newHistory keeps Caltrain's runs in the R2 bucket when all four secrets
+// are set, and in memory otherwise (lost on restart, and /healthz says so). A
+// replay is never written: its values are illustrative.
+func newHistory(log *slog.Logger, loc *time.Location, replay bool, now func() time.Time) *history.Keeper {
+	o := history.Options{Location: loc, Replay: replay, Log: log, Now: now}
+	var missing []string
+	for _, k := range historyEnv {
+		if os.Getenv(k) == "" {
+			missing = append(missing, k)
+		}
+	}
+	switch {
+	case replay:
+		o.Why = "a replay is kept in memory only, never written: its values are illustrative"
+	case len(missing) == len(historyEnv):
+		o.Why = "kept in memory only and lost on restart: the R2 history secrets aren't set"
+	case len(missing) > 0:
+		o.Why = "kept in memory only and lost on restart: " + strings.Join(missing, ", ") + " not set"
+		log.Warn("history: some R2 secrets are set but not all; keeping history in memory only", "missing", missing)
+	default:
+		o.Store = &history.R2{AccountID: os.Getenv("R2_ACCOUNT_ID"), Bucket: os.Getenv("R2_HISTORY_BUCKET"),
+			AccessKeyID: os.Getenv("R2_HISTORY_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("R2_HISTORY_SECRET_ACCESS_KEY")}
+	}
+	if o.Store != nil {
+		log.Info("history: keeping Caltrain's runs in R2", "every", history.DefaultEvery.String())
+	} else {
+		log.Info("history: " + o.Why)
+	}
+	return history.New(o)
 }
 
 const defaultBARTFeed = "https://api.bart.gov/gtfsrt/tripupdate.aspx"

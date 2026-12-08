@@ -13,6 +13,14 @@
 # flow tiles every 3 minutes, only while someone has asked for /traffic in the last 15, capped at 13,000 tiles a
 # UTC day (TRAFFIC_EVERY, TRAFFIC_TILES_PER_DAY in [env] to change them; keep 25 × 24h/TRAFFIC_EVERY under the cap). The key is never logged, sent to Sentry
 # or put in /healthz. Before setting it here, read docs/handoff/traffic.md › 2b (TomTom's terms, clause 11.4).
+# History (how each Caltrain train has run, for the map's train card) is kept in a private R2 bucket, one small object
+# per service day. The owner creates the bucket (caltrip-history) and an API token scoped to it (object read and
+# write), and sets four secrets:  fly secrets set R2_ACCOUNT_ID=… R2_HISTORY_BUCKET=caltrip-history \
+#   R2_HISTORY_ACCESS_KEY_ID=… R2_HISTORY_SECRET_ACCESS_KEY=…
+# Without all four the service keeps history in memory only (lost on every deploy) and /healthz says so. Today's
+# object is rewritten every 5 minutes while trains run (about 250 writes a day); the last 30 are read on start. R2 being
+# slow or down never delays a poll or a stream. No value, signed URL or signature is logged, sent to Sentry or put in
+# /healthz.
 # Optional: fly secrets set SENTRY_DSN=…  (project caltrip-live) sends errors, panics, traces and Warn/Error logs to
 # Sentry, including an alert when 511 keeps refusing a key and it is retired.
 app = "caltrip-live"
