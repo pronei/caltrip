@@ -1,5 +1,5 @@
 {
-"about": {"feed":"RG","version":"sha256:ac94ec39aada","built":"2026-12-08","weekday":"20261209","saturday":"20261212"},
+"about": {"feed":"RG","version":"sha256:9c7de36ee092","built":"2026-12-08","weekday":"20261209","saturday":"20261212"},
 "systems": [
   {"id": "caltrain", "operators": ["CT"],
   "lines": [
