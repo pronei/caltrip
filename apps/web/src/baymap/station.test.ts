@@ -25,9 +25,9 @@ const DEP: LiveDeparture = {
   scheduledAt: "2026-10-22T18:38:00-07:00", expectedAt: iso(A), arrivesAt: iso(A), leavesAt: iso(D), delayMinutes: 0, status: "scheduled", provenance: "live",
 };
 const NB: LiveDeparture = { ...DEP, train: 425, service: "limited", direction: "nb", destination: "san-francisco", departs: "18:51", scheduledAt: iso(A + 13 * 60_000), expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, delayMinutes: undefined, provenance: "schedule" };
-const live = (departures: LiveDeparture[], stale = false) => ({
-  view: { source: "511", stale, asOf: iso(A - 20_000), station: "palo-alto", departures, alerts: [] } as unknown as LiveStationView,
-  stale, asOf: A - 20_000, source: "511", cached: false, offsetMs: 0,
+const live = (departures: LiveDeparture[], stale = false, more: Record<string, unknown> = {}) => ({
+  view: { source: "511", stale, asOf: iso(A - 20_000), station: "palo-alto", departures, alerts: [], ...more } as unknown as LiveStationView,
+  stale, asOf: A - 20_000, source: "511", cached: false, offsetMs: 0, status: "live",
 });
 const network = (standing: string | undefined, stale = false) => ({
   view: { source: "511", stale, everySeconds: 30, systems: [], vehicles: [{ id: "522", system: "caltrain", line: "caltrain", alongM: 0, asOf: iso(A), source: "reported", standing, provenance: "live" }] } as unknown as NetworkView,
@@ -170,5 +170,34 @@ describe("the Station view's timetable", () => {
     const t = render().body.textContent;
     expect(t).toContain("The timetable couldn’t load here. Every train is on the Timetable page.");
     expect(t).not.toContain("Loading the timetable…");
+  });
+});
+
+// #224: the sheet's notices said "From 511" however old the alerts copy behind them was.
+describe("the Station view's notices", () => {
+  const NOTICE = { id: "pa-1", severity: "minor", title: "The east elevator is out of service", body: "", startsAt: iso(A - 3_600_000), provenance: "live", affects: { stationIds: ["palo-alto"], trainNumbers: [], routeIds: [] } };
+  const notice = (d: Document) => d.querySelector("[class*='notice'] a[href='/alerts']")?.textContent;
+  const provenance = (d: Document) => d.body.textContent ?? "";
+  it("a current alerts copy says From 511, in the link and the Provenance line", () => {
+    state.station = live([DEP, NB], false, { alerts: [NOTICE], alertsAsOf: iso(A - 120_000), alertsStale: false });
+    const d = render();
+    expect(notice(d)).toBe("From 511");
+    expect(provenance(d)).toContain("notices are from 511;");
+  });
+  it("an alerts copy the service says is stale says how old, though the trips are current", () => {
+    state.now = A;
+    state.station = live([DEP, NB], false, { alerts: [NOTICE], alertsAsOf: iso(A - 125 * 60_000), alertsStale: true });
+    const d = render();
+    expect(notice(d)).toBe("From 511 · Stale · 125 min");
+    expect(provenance(d)).toContain("notices are from 511 · Stale · 125 min;");
+  });
+  it("this device's copy says so, with its age", () => {
+    state.now = A;
+    state.station = { ...live([DEP, NB], true, { alerts: [NOTICE], alertsAsOf: iso(A - 12 * 60_000), alertsStale: false }), cached: true, status: "fallback" };
+    expect(notice(render())).toBe("This device's last copy from 511 · Stale · 12 min");
+  });
+  it("a service that doesn't send the alerts' age claims none", () => {
+    state.station = live([DEP, NB], false, { alerts: [NOTICE] });
+    expect(notice(render())).toBe("From 511");
   });
 });

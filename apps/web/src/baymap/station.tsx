@@ -12,7 +12,7 @@ import { cx } from "../map/format";
 import { chipService, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { BY_DIRECTION, PLANS } from "../map/plans";
 import { boardAt, formatWhen, minutesUntil } from "../map/timetable";
-import { stationNotices } from "../lib/alerts";
+import { alertsFrom, stationNotices } from "../lib/alerts";
 import { heardFrom, useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import { shortcutPath } from "./camera";
@@ -68,6 +68,7 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
   /** The trains on the plan, each with its row and its state's words. */
   here: { row: MapDeparture; words: string }[];
   notices: string[];
+  /** Where the notices came from and, for a copy that isn't current, how old: `lib/alerts.ts` › `alertsFrom`. */
   from: string;
   clock: number;
   stale: boolean;
@@ -112,11 +113,11 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
         <Provenance
           source={illustrative || (SCENARIO && notices.length) ? "illustrative" : "schedule"}
           detail={SCENARIO && (illustrative || notices.length) ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values."
-            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are from ${from}` : "", illustrative ? "" : "a train is shown at the platforms only from 511's live times"].filter(Boolean).join("; ")}.`}
+            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are ${from.charAt(0).toLowerCase()}${from.slice(1)}` : "", illustrative ? "" : "a train is shown at the platforms only from 511's live times"].filter(Boolean).join("; ")}.`}
         />
       </section>
       {/* Under the board, not over it: 511's notices arrive after the timetable, and here they move only the links below. */}
-      {notices.map((n) => <p key={n} className={s.notice}>{n}{SCENARIO ? null : <> <a href="/alerts">From {from}</a></>}</p>)}
+      {notices.map((n) => <p key={n} className={s.notice}>{n}{SCENARIO ? null : <> <a href="/alerts">{from}</a></>}</p>)}
       <div className={s.section}>
         <div className={s.actions}>
           <a className={s.actionLink} href={shortcutPath("area", stationId)}>Map of the area</a>
@@ -159,7 +160,9 @@ export function StationView(p: StationViewProps) {
     [timetable, minute, station.id, first.board],
   );
   const notices = SCENARIO ? p.notices : live?.view ? stationNotices(live.view.alerts, station.id).map((a) => a.title) : [];
-  const from = live?.cached ? "this device's last copy from 511, not current" : live?.source === "replay" ? "a replayed 511 recording" : "511";
+  // The notices' own age, not the trips': the alerts copy can be hours older than the trip updates (#158, #224). The
+  // link and the Provenance line both say it, in the station page's words ("From 511 · Stale · 125 min").
+  const from = live ? alertsFrom(live, wall) : "From 511";
   const { illustrative, ...layout } = stationPlan(corridor, station.id);
 
   const departures = live?.view?.departures ?? [];
