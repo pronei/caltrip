@@ -1,0 +1,58 @@
+{
+  "base": "dist/",
+  "at": null,
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22a",
+    "wcag22aa"
+  ],
+  "rows": [
+    {
+      "route": "/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/now-picker/home-390-light.png"
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/now-picker/home-390-dark.png"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/now-picker/home-1440-light.png"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "consoleErrors": [],
+      "error": null,
+      "shot": "/home/boxes/caltrip/docs/handoff/now-picker/home-1440-dark.png"
+    }
+  ]
+}

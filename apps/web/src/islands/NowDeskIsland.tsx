@@ -70,7 +70,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
     // The hero's train is the hero, so the board lists the four after it (docs/screens.md › Now).
     const h = loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides);
-    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: h.trip.train, departsAt: h.departsAt } : null);
+    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
   }, [loaded, minute, live?.view, pair.from, direction]);
   // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
   // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
