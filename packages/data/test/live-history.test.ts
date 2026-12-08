@@ -24,7 +24,7 @@ describe("the history file", () => {
 
   it("fetches /history/trains, and a replay's only when asked", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify(body)));
-    expect((await fetchTrainHistory({ baseUrl: "https://live.example/", fetch }))?.trains["522"].d7.onTime).toBe(4);
+    expect((await fetchTrainHistory({ baseUrl: "https://live.example/", fetch }))?.trains["522"]?.d7.onTime).toBe(4);
     expect(fetch).toHaveBeenCalledWith("https://live.example/history/trains", expect.anything());
     const replay = vi.fn(async () => new Response(JSON.stringify({ ...body, source: "replay" })));
     expect(await fetchTrainHistory({ baseUrl: "https://live.example", fetch: replay })).toBeNull();
