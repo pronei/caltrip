@@ -60,7 +60,7 @@ export function Timeliness({ train, file, span, onSpan, now, pointerOnly, flush 
         )}
         {w && "extra" in w && w.extra ? <p className={s.extra}>{w.extra}</p> : null}
       </div>
-      <p className={s.src}>{file?.source === "replay" ? REPLAY_SOURCE : HISTORY_SOURCE}</p>
+      {file ? <p className={s.src}>{file.source === "replay" ? REPLAY_SOURCE : HISTORY_SOURCE}</p> : null}
     </section>
   );
 }

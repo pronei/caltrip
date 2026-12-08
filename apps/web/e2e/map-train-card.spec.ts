@@ -267,6 +267,8 @@ test.describe("a card for any train, at 1440 × 900", () => {
   test("without the history file the card and the block say so, and the rest still shows", async ({ page }) => {
     await open(page, "/map/?train=614", { history: null });
     await expect(page.locator("#map-pane [data-timeliness] [data-history]")).toHaveText("How it has run isn’t available right now.");
+    // Nothing is said to come from 511's predictions when no figure is shown.
+    await expect(page.locator("#map-pane [data-timeliness]")).not.toContainText("From 511’s predictions");
   });
 
   for (const scheme of ["light", "dark"] as const) {
