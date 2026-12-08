@@ -268,6 +268,8 @@ export interface TrainLayerOptions {
   onPick(id: string): void;
   /** After every frame, so the controller can move Caltrain's chips and the picked train's badge onto their dots. */
   onFrame?(): void;
+  /** The pointer (never a touch) came over a train's dot (its id) or off every dot, for the train's card. */
+  onHover?(id: string | null): void;
 }
 
 /** Adds the four layers and two sources, and starts the timer. Paused while the document is hidden. */
@@ -344,9 +346,24 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
     const id = layers.hit(e.point);
     if (id) o.onPick(id);
   };
-  const onMove = (e: MapMouseEvent) => {
-    if (layers.hit(e.point)) map.getCanvas().style.cursor = "pointer";
+  // A touch's compatibility mouse events don't hover: the last pointer's kind is kept from the pointer events before them.
+  let touch = false;
+  const onPointer = (e: PointerEvent) => void (touch = e.pointerType === "touch");
+  const container = map.getCanvasContainer();
+  container.addEventListener("pointerdown", onPointer, { capture: true, passive: true });
+  container.addEventListener("pointermove", onPointer, { capture: true, passive: true });
+  let hovered: string | null = null;
+  const hover = (id: string | null) => {
+    if (id === hovered) return;
+    hovered = id;
+    o.onHover?.(id);
   };
+  const onMove = (e: MapMouseEvent) => {
+    const id = layers.hit(e.point);
+    if (id) map.getCanvas().style.cursor = "pointer";
+    if (!touch) hover(id);
+  };
+  const onOut = () => hover(null);
   // Parted, a dot's offset is in pixels, so a zoom moves it in metres: redraw with the map, once a frame.
   const onZoom = () => {
     if (!parted || zoomRaf) return;
@@ -357,6 +374,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   };
   map.on("click", onClick);
   map.on("mousemove", onMove);
+  map.on("mouseout", onOut);
   map.on("zoom", onZoom);
 
   const layers: TrainLayers = {
@@ -409,6 +427,9 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
       document.removeEventListener("visibilitychange", onVisible);
       map.off("click", onClick);
       map.off("mousemove", onMove);
+      map.off("mouseout", onOut);
+      container.removeEventListener("pointerdown", onPointer, { capture: true });
+      container.removeEventListener("pointermove", onPointer, { capture: true });
       map.off("zoom", onZoom);
       if (zoomRaf) cancelAnimationFrame(zoomRaf);
       for (const id of [...VEHICLE_LAYERS].reverse()) if (map.getLayer(id)) map.removeLayer(id);

@@ -45,6 +45,9 @@ export function howKnown(v: MapVehicle, now: number): string {
   return age ? `reported ${age}` : "reported by 511";
 }
 
+/** "Southbound Express": a Caltrain train's direction and service, as its cards head it. */
+export const caltrainTitle = (v: MapVehicle): string => `${v.direction === "nb" ? "Northbound" : "Southbound"} ${SERVICE_NAME[v.service]}`;
+
 /** Each Caltrain train's history in a sentence, once the file has loaded: the island sets it from the lazy chunk. */
 let historySaid: ((train: number) => string | undefined) | null = null;
 export const sayHistory = (f: typeof historySaid): void => void (historySaid = f);

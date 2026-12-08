@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchTrainHistory, parseTrainHistory } from "../src/live/browser.ts";
+import { fetchTrainHistory, parseTrainHistory } from "../src/live/history.ts";
 
 // The figures are made up for the test.
 const body = {

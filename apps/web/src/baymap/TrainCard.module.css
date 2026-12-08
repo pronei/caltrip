@@ -1,0 +1,39 @@
+/* A card for any train (Map pane canvas, board 75 HoverCard, board 74 Timeliness): 296 wide, the kit's card surface. */
+.card {
+  width: 296px;
+  box-sizing: border-box;
+  padding: var(--ct-space-3) 14px;
+  border-radius: var(--ct-radius-card);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
+  color: var(--ct-ink);
+  font-family: var(--ct-font-sans);
+  pointer-events: auto;
+  /* Doors (220 in, 165 out), 8px toward its train: from the right of a card on the right, the left of one on the left. */
+  --ct-from-x: 8px;
+  --ct-from-y: 0px;
+}
+:global([data-card-side="left"]) > .card { --ct-from-x: -8px; }
+.head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 24px; }
+.title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; }
+.swatch { flex: none; width: 16px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ct-ink); }
+.where { margin: 6px 0 0; font-size: 14px; line-height: 20px; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ct-space-2); margin-top: 6px; font-size: 14px; line-height: 20px; }
+.nextLabel { color: var(--ct-ink-3); }
+.stop { font-weight: 800; }
+.quiet { color: var(--ct-ink-2); }
+.early { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
+.how { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; }
+.none { margin: var(--ct-space-3) 0 0; padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-border); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+
+/* How it has run: in the card under a rule; in the picked card flush, under the card's own. */
+.tl { margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-border); }
+.flush { margin-top: var(--ct-space-3); }
+.tlHead { display: grid; gap: 6px; }
+.tlH { margin: 0; color: var(--ct-ink-3); }
+.seg { width: 100%; max-width: 220px; }
+.line { margin: var(--ct-space-2) 0 0; font-size: 14px; line-height: 20px; }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+.extra { margin: 2px 0 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.src { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }

@@ -73,7 +73,7 @@ describe("loadHistory", () => {
   });
 
   it("fetches once", async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify(file)));
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify(file)));
     vi.stubGlobal("fetch", fetch);
     const [a, b] = await Promise.all([loadHistory("https://live.example", false), loadHistory("https://live.example", false)]);
     await loadHistory("https://live.example", false);

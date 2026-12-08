@@ -1,7 +1,7 @@
 // How a Caltrain train has run lately, in words: the live service's history file (/history/trains), fetched once, the
 // first time a train's card or a picked card's block shows, and said for a span of 7 or 30 days. It loads with the
 // map's lazy chunk (./chrome.ts); nothing here is in a map page's first script.
-import { fetchTrainHistory, type HistorySpan, type TrainHistoryFile } from "@caltrip/data/live/browser";
+import { fetchTrainHistory, type HistorySpan, type TrainHistoryFile } from "@caltrip/data/live/history";
 
 export type Span = "7" | "30";
 
