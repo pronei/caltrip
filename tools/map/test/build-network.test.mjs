@@ -94,6 +94,48 @@ test("BART's own platform ids join the regional ones; parents, entrances and cod
   assert.ok(ids(withIds, "bart:mlbr").includes("BA:MLBR-1"));
   assert.equal(JSON.stringify(await bart({ ...opts, bartIds })), JSON.stringify(withIds));
 });
+test("a stop's two platforms are one station whatever they are called; neighbouring stops stay two (#225)", async () => {
+  const csv = (rows) => `${rows.join("\n")}\n`;
+  const lat = 37.76, lon = (m) => (-122.5 + m / 88000).toFixed(6); // metres east of the first stop, near enough
+  const stops = [
+    ["SF:V1", "Metro Van Ness Station", lat, lon(0)],
+    ["SF:V2", "Van Ness Station Outbound", (lat + 0.00012).toFixed(6), lon(0)], // 13 m away, the other way: one station
+    ["SF:J1", "Judah St & 15th Ave", lat, lon(1000)],
+    ["SF:J2", "Judah St & 16th Ave", lat, lon(1075)], // 75 m on, the other way: a neighbour, not a twin
+    ["SF:K1", "King St & 4th St", lat, lon(2000)],
+    ["SF:K2", "4th St & King St", (lat + 0.0009).toFixed(6), lon(2000)], // 100 m away, the same junction named the other way round
+    ["SF:W1", "Far Stop", lat, lon(3000)],
+    ["SF:W2", "Another Name", (lat + 0.0009).toFixed(6), lon(3000)], // 100 m away, other direction, other streets: two stations
+    ["SF:X1", "Along St & 1st Ave", lat, lon(4000)],
+    ["SF:X2", "Along St & 2nd Ave", lat, lon(4030)], // 30 m on but the same way: two stations
+    ["SF:C1", "Church St & 18th St", lat, lon(5000)],
+    ["SF:C2", "Right Of Way/18th St", (lat + 0.00034).toFixed(6), lon(5000)], // 38 m away, the other way, named nothing alike: one station
+  ].map(([id, name, la, lo]) => `${id},"${name}",${la},${lo},0,`);
+  const trip = (id, dir, ids) => ids.map((st, i) => `${id},${i + 1},${st},08:${String(i).padStart(2, "0")}:00,08:${String(i).padStart(2, "0")}:00,0,0`);
+  const z = makeZip({
+    "routes.txt": csv(["route_id,agency_id,route_short_name,route_long_name,route_type,route_color", "SF:N,SF,N,Judah,0,005B95"]),
+    "calendar.txt": csv(["service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date", "wk,1,1,1,1,1,1,1,20261101,20270131"]),
+    "trips.txt": csv(["route_id,service_id,trip_id,direction_id,shape_id", "SF:N,wk,out,0,", "SF:N,wk,back,1,"]),
+    "stop_times.txt": csv(["trip_id,stop_sequence,stop_id,arrival_time,departure_time,pickup_type,drop_off_type", ...trip("out", 0, ["SF:V1", "SF:J1", "SF:K1", "SF:W1", "SF:X1", "SF:X2", "SF:C1"]), ...trip("back", 1, ["SF:C2", "SF:W2", "SF:K2", "SF:J2", "SF:V2"])]),
+    "stops.txt": csv(["stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station", ...stops]),
+  });
+  const path = join(dir, "muni-only.zip");
+  writeFileSync(path, z);
+  const only = await openZip(path);
+  const muni = (await readNetwork(only, opts)).network.systems.find((s) => s.id === "muni");
+  await only.close();
+  assert.deepEqual(muni.stations.map((st) => [st.name, st.stopIds]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), [
+    ["Another Name", ["SF:W2"]],
+    ["Along St & 1st Ave", ["SF:X1"]],
+    ["Along St & 2nd Ave", ["SF:X2"]],
+    ["Church St & 18th St", ["SF:C1", "SF:C2"]],
+    ["Far Stop", ["SF:W1"]],
+    ["Judah St & 15th Ave", ["SF:J1"]],
+    ["Judah St & 16th Ave", ["SF:J2"]],
+    ["King St & 4th St", ["SF:K1", "SF:K2"]],
+    ["Van Ness Station", ["SF:V1", "SF:V2"]], // "Metro " and " Outbound" are not part of the name
+  ].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+});
 test("platforms of one name within 250 m are one station", async () => {
   const muni = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni");
   assert.deepEqual(muni.stations.find((s) => s.id === "muni:a").stopIds, ["SF:A", "SF:A1"]);

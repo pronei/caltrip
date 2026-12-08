@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { openArchive } from "./lib/archive.mjs";
+import { distance } from "./lib/geo.mjs";
+import { OPPOSITE_PLATFORM_METRES } from "./lib/network.mjs";
 import { gzipSync } from "node:zlib";
 import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
 
@@ -132,6 +134,9 @@ if (existsSync(networkFile)) {
       const without = s.stations.find((x) => !x.stopIds.some((id) => /^[A-Z]\d{2}(-\d+)?$/.test(id)));
       expect(!without, `network.json: BART station ${without?.id} has none of BART's own platform ids (like W40-3, or H40 for the airport); did build-network.mjs read BART's own GTFS?`);
     }
+    // A stop's two platforms are one station (#225): no two stations of a system are closer than the build's reach.
+    const close = s.stations.flatMap((a, i) => s.stations.slice(i + 1).filter((b) => distance([a.lon, a.lat], [b.lon, b.lat]) < OPPOSITE_PLATFORM_METRES).map((b) => `${a.id} and ${b.id}`))[0];
+    expect(!close, `network.json: ${s.id} has two stations under ${OPPOSITE_PLATFORM_METRES} m apart (${close}), which are one stop's two platforms`);
     const ends = new Set(s.lines.flatMap((l) => [l.stops[0]?.station, l.stops.at(-1)?.station]));
     const wrongEnd = s.stations.find((x) => ends.has(x.id) && x.rank !== 0);
     expect(!wrongEnd, `network.json: ${wrongEnd?.id} ends a line but is not rank 0`);

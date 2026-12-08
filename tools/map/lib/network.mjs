@@ -26,6 +26,13 @@ export const SOURCES = [
 export const INTERCHANGE_METRES = 450;
 /** Stops of one system sharing a name this close are one station (a platform per direction). */
 export const SAME_STATION_METRES = 250;
+/**
+ * Stops of one system that a route serves in opposite directions this close are one station, whatever they are called
+ * (Muni names a stop's two platforms differently: "Metro Van Ness Station" and "Van Ness Station Outbound"; #225).
+ */
+export const OPPOSITE_PLATFORM_METRES = 60;
+/** …and this close when they also name the same streets, in either order ("4th St & King St", "King St & 4th St"): a far-side stop across a junction. */
+export const OPPOSITE_CROSS_METRES = 150;
 export const SIMPLIFY_METRES = 15;
 /**
  * Rank (docs/data.md › Network › Rank): 0 a place to change between systems, a line's first or last stop, or where two
@@ -51,7 +58,10 @@ const fold = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().re
 /** Names that are one station's: folded, without a last word "station" ("Fremont Station" and "Fremont", ACE's and the Capitol Corridor's stops 4 m apart). */
 const sameName = (a, b) => fold(a).replace(/ station$/, "") === fold(b).replace(/ station$/, "");
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
-const stationName = (s) => titleCase(s.trim()).replace(/ \((northbound|southbound|eastbound|westbound|inbound|outbound)\)$/i, "");
+// A platform's direction is not part of its station's name: "(Northbound)", " Outbound", "/Downtown", and Muni's "Metro " before a subway station.
+const stationName = (s) => titleCase(s.trim()).replace(/ \((northbound|southbound|eastbound|westbound|inbound|outbound)\)$/i, "").replace(/(\/| )(downtown|inbound|outbound|northbound|southbound|eastbound|westbound)$/i, "").replace(/^metro (?=\S)/i, "");
+/** The streets a stop's name joins, folded and in one order: "King St & 4th St" and "4th St & King St" are the same junction. */
+const crossOf = (name) => (name.includes("&") ? name.split("&").map(fold).sort().join("|") : "");
 const inside = (bbox, [lon, lat]) => lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3];
 const agencyOf = (r) => r.agency_id || r.route_id.split(":")[0];
 const isDir0 = (t) => t.direction_id === "0" || t.direction_id === "";
@@ -103,10 +113,13 @@ function drawn(coords, bbox, proj) {
 }
 
 /**
- * Stations of one system from the stops its trips serve: a stop's top parent station where it has one; parents and
- * parentless stops sharing a name (`sameName`) within SAME_STATION_METRES are one station. Ids and positions never depend on row order.
+ * Stations of one system from the stops its trips serve: a stop's top parent station where it has one; those and
+ * parentless stops are one station when they share a name (`sameName`) within SAME_STATION_METRES, or when a route
+ * pass them in opposite directions (`dirsOf`: stop id → the directions, 0 and 1, trips pass it in) within OPPOSITE_PLATFORM_METRES, or
+ * OPPOSITE_CROSS_METRES where they name the same streets: the two platforms of one stop, called differently (#225).
+ * Ids and positions never depend on row order.
  */
-function stationsOf(system, served, stopById, bbox) {
+function stationsOf(system, served, stopById, bbox, dirsOf = new Map()) {
   const rootOf = (s) => {
     for (let i = 0; i < 3 && s.parent_station && stopById.has(s.parent_station); i++) s = stopById.get(s.parent_station);
     return s;
@@ -119,14 +132,27 @@ function stationsOf(system, served, stopById, bbox) {
     const m = members.get(root.stop_id) ?? members.set(root.stop_id, new Set([root.stop_id])).get(root.stop_id);
     m.add(id);
   }
-  const groups = [];
-  for (const id of [...members.keys()].sort(byCode)) {
+  const roots = [...members.keys()].sort(byCode).map((id) => {
     const s = stopById.get(id);
-    const p = [+s.stop_lon, +s.stop_lat];
-    const twin = groups.find((g) => sameName(g.name, stationName(s.stop_name)) && distance(g.at, p) < SAME_STATION_METRES);
-    if (twin) twin.roots.push(s);
-    else groups.push({ name: stationName(s.stop_name), at: p, roots: [s] });
-  }
+    const dirs = new Set([...members.get(id)].flatMap((m) => [...(dirsOf.get(m) ?? [])]));
+    return { s, p: [+s.stop_lon, +s.stop_lat], name: stationName(s.stop_name), dirs };
+  });
+  // The two platforms of one stop: trips run past one in direction 0 and past the other in direction 1. Not the same
+  // route: at a junction one platform is the J's and the other's the N's (Church St & Duboce Ave, Duboce Ave & Church St).
+  const opposite = (a, b) => (a.dirs.has(0) && b.dirs.has(1)) || (a.dirs.has(1) && b.dirs.has(0));
+  const same = (a, b) => {
+    const d = distance(a.p, b.p);
+    if (sameName(a.name, b.name) && d < SAME_STATION_METRES) return true;
+    if (!opposite(a, b)) return false;
+    return d < OPPOSITE_PLATFORM_METRES || (d < OPPOSITE_CROSS_METRES && crossOf(a.name) !== "" && crossOf(a.name) === crossOf(b.name));
+  };
+  // Single linkage over the roots in id order (union-find): the groups don't depend on row order or on which root came first.
+  const parent = roots.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < roots.length; i++) for (let j = i + 1; j < roots.length; j++) if (same(roots[i], roots[j])) parent[find(j)] = find(i);
+  const byGroup = new Map();
+  roots.forEach((r, i) => (byGroup.get(find(i)) ?? byGroup.set(find(i), []).get(find(i))).push(r));
+  const groups = [...byGroup.values()].map((rs) => ({ roots: rs.map((r) => r.s) }));
   const stations = [];
   const taken = new Set();
   for (const g of groups) {
@@ -322,7 +348,10 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   const notes = [];
   for (const src of SOURCES) {
     const sysTrips = [...trips.values()].filter((t) => sourceOf.get(t.route) === src);
-    const stations = stationsOf(src.system, new Set(sysTrips.flatMap((t) => t.stops.map((s) => s[1]))), stopById, bbox);
+    // Which way trips pass each stop (direction 0, 1 or both), so a stop and its opposite platform can be told from neighbours.
+    const dirsOf = new Map();
+    for (const t of sysTrips) for (const [, id] of t.stops) (dirsOf.get(id) ?? dirsOf.set(id, new Set()).get(id)).add(t.direction_id === "1" ? 1 : 0);
+    const stations = stationsOf(src.system, new Set(sysTrips.flatMap((t) => t.stops.map((s) => s[1]))), stopById, bbox, dirsOf);
     if (src.system === "bart" && bartIds) {
       for (const st of stations) st.stopIds = [...new Set([...st.stopIds, ...st.stopIds.flatMap((id) => bartIds.get(id) ?? [])])].sort(byCode);
     }
