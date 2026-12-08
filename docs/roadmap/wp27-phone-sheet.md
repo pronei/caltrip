@@ -1,6 +1,6 @@
 # WP27 Map: the phone's sheet, easier to use
 
-Labels: `map`, `kit`, `screen`, `a11y`. Branch: `thread/phone-sheet` from `main`. Agent: any; it needs a real phone at the end.
+Labels: `map`, `kit`, `screen`, `a11y`. Branch: `thread/phone-sheet` from `main`. Agent: any; it needs a real phone at the end. Issue: #247.
 
 You are one thread making the map's bottom sheet behave the way a thumb expects. The owner's report: the phone's Systems button opens the sheet and can't close it; and the sheet in general wants refining. Today its height changes only by its handle, a button that steps peek → half → full → peek; it can't be dragged, and half back to peek takes two presses by way of full. Read `CLAUDE.md` (Component rules, Motion), `docs/map.md` › The sheet, `packages/ui/src/components/Sheet/README.md`, `docs/handoff/map-pane.md`, and the design: [`docs/superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md`](../superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md) › note 3. The Systems button is the owner's; the other five changes are the notes' (call)s: build them as written and name each in your handoff.
 

@@ -169,7 +169,7 @@ The owner ruled on five open issues: #236 (other systems' trains as buttons), #2
 | --- | --- | --- | --- | --- |
 | WP25 | [A card for any station](roadmap/wp25-station-cards.md), **changed**: under 900px the card is in the sheet, with Back; the stations list and the stop lists are #244's | 2 | #232 | WP24's page half, to share the card's shell |
 | WP26 | [A system's trains and stations by line, in its card](roadmap/wp26-system-lists.md): line chips, one line at a time, every train a button, a stop's other lines switching the group | 1 | #236 | now |
-| WP27 | [The phone's sheet, easier to use](roadmap/wp27-phone-sheet.md): Systems closes what it opened; the handle drags; the step goes both ways; a tap on the map lowers it | 3 | the issue created from the brief | now |
+| WP27 | [The phone's sheet, easier to use](roadmap/wp27-phone-sheet.md): Systems closes what it opened; the handle drags; the step goes both ways; a tap on the map lowers it | 3 | #247 | now |
 | WP28 | [Now: the StationPicker in both places, and each train once](roadmap/wp28-now-picker.md) | 4 | #169 #167 | now |
 
 WP26, WP27 and WP28 can start now and run side by side. WP28 owns Now and touches nothing of the map's. WP25, WP26 and WP27 each touch a few lines of `apps/web/src/islands/BayMap.tsx`; WP25 and WP26 meet at `pane/SystemStations.tsx`, where the seam is its `onStop` prop (WP25 changes what it does, WP26 where the list is drawn); WP25 and WP27 meet at the sheet's height. Whoever merges second rebases. #239 and #241 keep their own items in the kit's Sheet.

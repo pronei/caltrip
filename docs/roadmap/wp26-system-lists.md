@@ -6,7 +6,7 @@ You are one thread giving every other system's trains a way in without a pointer
 
 **No canvas was drawn.** Build plainly from the kit's tokens and components, beside the Map pane boards that show a system's card (`docs/design/map-pane/`, boards 33, 51, 62, 66, 67, 76) and #244's stations list, and show the result in both themes at both sizes in the handoff so the owner can ask for a design pass.
 
-**Depends on:** nothing unmerged. #237 (the cards, the modes, `otherTrainParts`) and #244 (the stations list, the page network's stop lists) are in. **Runs beside WP25 (#232)**, which makes a station's button pick the station: the seam between you is `SystemStations`'s `onStop` prop. You change where the list is drawn and what a stop's other lines are; WP25 changes what `onStop` does. Whoever merges second rebases. WP27 (the phone's sheet) touches `islands/BayMap.tsx` too; rebase on `main` before the PR.
+**Depends on:** nothing unmerged. #237 (the cards, the modes, `otherTrainParts`) and #244 (the stations list, the page network's stop lists) are in. **Runs beside WP25 (#232)**, which makes a station's button pick the station: the seam between you is `SystemStations`'s `onStop` prop. You change where the list is drawn and what a stop's other lines are; WP25 changes what `onStop` does. Whoever merges second rebases. WP27 (#247, the phone's sheet) touches `islands/BayMap.tsx` too; rebase on `main` before the PR.
 
 ## What to build
 
