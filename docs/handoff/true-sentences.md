@@ -94,4 +94,5 @@ other system's marks, the header's "Stale · N min"), and the same view moved to
 
 ## Noticed outside scope
 
-- Nothing new filed.
+- #256: Lighthouse's LCP ≤ 2 s fails on `/ride/526/` and `/stations/san-jose-diridon/` on several recent deploys, this
+  PR's among them, by up to about 150 ms: noise around the line, as #136 says of `/`. Not this package's pages.
