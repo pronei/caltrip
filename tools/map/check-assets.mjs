@@ -127,6 +127,11 @@ if (existsSync(networkFile)) {
       // Rank (lib/network.mjs › ranks): the map shows stations by it as a rider zooms in.
       if (![0, 1, 2].includes(x.rank)) { expect(false, `network.json: station ${x.id} has no rank 0, 1 or 2; rebuild it with build-network.mjs`); break; }
     }
+    // BART's own real-time feed names platforms by BART's own ids ("W40-3"): every BART station carries at least one beside the regional ones (#189).
+    if (s.id === "bart") {
+      const without = s.stations.find((x) => !x.stopIds.some((id) => /^[A-Z]\d{2}(-\d+)?$/.test(id)));
+      expect(!without, `network.json: BART station ${without?.id} has none of BART's own platform ids (like W40-3, or H40 for the airport); did build-network.mjs read BART's own GTFS?`);
+    }
     const ends = new Set(s.lines.flatMap((l) => [l.stops[0]?.station, l.stops.at(-1)?.station]));
     const wrongEnd = s.stations.find((x) => ends.has(x.id) && x.rank !== 0);
     expect(!wrongEnd, `network.json: ${wrongEnd?.id} ends a line but is not rank 0`);

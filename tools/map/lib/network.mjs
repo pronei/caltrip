@@ -242,12 +242,28 @@ export function ranks(systems, interchanges) {
 }
 
 /**
+ * BART's own platform ids from its own GTFS (#189): each platform (`location_type` 0) with a `stop_code` gives
+ * `stop_code → [stop_id]`. The code is the id 511's regional feed uses for the same platform ("906403"), and the
+ * stop_id ("W40-3") is what BART's own real-time feed names it by. Parents, entrances and rows with no code are left out.
+ */
+export async function bartPlatformIds(zip) {
+  const out = new Map();
+  for await (const r of rows(zip, "stops.txt")) {
+    const code = r.stop_code?.trim();
+    if (!code || !r.stop_id || (r.location_type || "0") !== "0") continue;
+    (out.get(code) ?? out.set(code, []).get(code)).push(r.stop_id.trim());
+  }
+  return out;
+}
+
+/**
  * `zip` from openZip. `caltrain` is `{ line: LngLat[], stations: { id, name, at, measure, express }[] }`. Dates are "YYYYMMDD".
  * `overrides` is tools/map/interchanges.json: `{ add, remove }`, each `{ [caltrainStationId]: SystemId[] }`.
+ * `bartIds` is `bartPlatformIds`' answer: each BART station gets its platforms' own ids beside the regional ones.
  * `version` names the feed where its feed_info.txt has no feed_version (build-network.mjs passes the zip's fingerprint).
  * Returns `{ network, timetables, notes }`; `notes` are things worth printing (a line with no colour of its own).
  */
-export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, overrides = { add: {}, remove: {} }, built, bbox, version: fallbackVersion }) {
+export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, overrides = { add: {}, remove: {} }, built, bbox, version: fallbackVersion, bartIds }) {
   const proj = projector(37.7);
   // The feed's version: feed_info.txt's, else the one given, else its service range (feed_info's dates or the calendar's span).
   let info = {};
@@ -307,6 +323,9 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   for (const src of SOURCES) {
     const sysTrips = [...trips.values()].filter((t) => sourceOf.get(t.route) === src);
     const stations = stationsOf(src.system, new Set(sysTrips.flatMap((t) => t.stops.map((s) => s[1]))), stopById, bbox);
+    if (src.system === "bart" && bartIds) {
+      for (const st of stations) st.stopIds = [...new Set([...st.stopIds, ...st.stopIds.flatMap((id) => bartIds.get(id) ?? [])])].sort(byCode);
+    }
     const stationOf = new Map();
     for (const st of stations) for (const id of st.stopIds) stationOf.set(id, st.id);
     // Weekday trips calling at each station (a trip counted once however often it passes), for rank's busiest third.
