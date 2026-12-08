@@ -63,3 +63,19 @@ describe("SegmentedControl, dimmed links", () => {
     expect(el.querySelectorAll("a")[1].getAttribute("aria-current")).toBeNull();
   });
 });
+
+describe("SegmentedControl, tabs out of the tab order", () => {
+  const SPANS = [{ id: "7", label: "7 days" }, { id: "30", label: "30 days" }];
+  it("keeps the selected tab in the tab order", () => {
+    const c = render(createElement(SegmentedControl, { label: "Span", items: SPANS, value: "30", onChange: () => {} }));
+    expect([...c.querySelectorAll("button")].map((b) => b.tabIndex)).toEqual([-1, 0]);
+  });
+  it("pointerOnly takes every tab out of it, and a click still chooses", () => {
+    let chose = "";
+    const c = render(createElement(SegmentedControl, { label: "Span", items: SPANS, value: "7", onChange: (id: string) => (chose = id), pointerOnly: true }));
+    const tabs = [...c.querySelectorAll("button")];
+    expect(tabs.map((b) => b.tabIndex)).toEqual([-1, -1]);
+    act(() => tabs[1].click());
+    expect(chose).toBe("30");
+  });
+});
