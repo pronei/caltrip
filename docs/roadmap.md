@@ -180,6 +180,8 @@ To hand one off: `Do issue #<n>. Read CLAUDE.md first, then the issue and the br
 
 **D2 is relaxed for #169** (owner, 2026-12-07: "Ignore the script budget for now, raise it and we shall circle back to it later"): Now may grow by the two pickers' closed fields. WP28 reports the figure and opens the issue to come back to it.
 
+**The design pass for these** is one brief, [`docs/design/map-lists-and-sheet-brief.md`](design/map-lists-and-sheet-brief.md), for Claude Design on the Map pane canvas as its fourth pass: the line chips (and the Alerts filter chip, #235), a system's card with its lists, the station card in the phone's sheet, the sheet's drag, and eight small rulings left open by the map pane's handoff. WP26, WP27, WP25's phone milestone and #235 start after its answer is exported.
+
 Not cut, and why: Caltrain's own lists moving into its card (the owner's "eventually", note 1); reversing direction with motion (two questions open, above); #235, #238 to #243 and the bugs keep their own issues.
 
 ## After the first release
