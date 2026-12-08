@@ -21,7 +21,7 @@ type Props = {
   /** /map/timetable.json: the timetable the map estimates positions from. */
   timetableUrl: string;
 };
-type Loaded = { board: typeof import("../lib/board"); srcs: Record<string, Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"]> };
+type Loaded = { board: typeof import("../lib/board"); hero: typeof import("../lib/hero"); fares: Record<string, number>; srcs: Record<string, Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"]> };
 /** The line at a glance, loaded after hydration: the strip and its positions code, and the timetable the map uses. */
 type LineModule = typeof import("../lib/line");
 type Glance = { schedule: Schedule; realtime: RealtimeSnapshot };
@@ -49,8 +49,8 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     let p = saved;
     try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && index(v.from) >= 0 && index(v.to) >= 0) p = v; } catch { /* the default */ }
     setPair(p);
-    Promise.all([import("../lib/board"), import("../lib/trips")])
-      .then(([board, t]) => t.loadOrigin(p.from).then((o) => ({ board, srcs: { [p.from]: o.src } })))
+    Promise.all([import("../lib/board"), import("../lib/hero"), import("../lib/trips")])
+      .then(([board, hero, t]) => t.loadOrigin(p.from).then((o) => ({ board, hero, fares: o.fares, srcs: { [p.from]: o.src } })))
       .then(setLoaded, () => setLoaded("offline"));
     // The line at a glance: the strip, and the timetable the map estimates positions from, after hydration (none of
     // it is in the page's first script; its box is, at its final height).
@@ -68,7 +68,9 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
   const rows: BoardRow[] | null = useMemo(() => {
     if (!loaded || loaded === "offline" || !now) return null;
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
-    return loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180).filter((r) => r.direction === direction && r.status !== "departed").slice(0, 4);
+    // The hero's train is the hero, so the board lists the four after it (docs/screens.md › Now).
+    const h = loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides);
+    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h);
   }, [loaded, minute, live?.view, pair.from, direction]);
   // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
   // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
