@@ -1,5 +1,5 @@
 {
-"about": {"feed":"RG","version":"sha256:ac94ec39aada","built":"2026-12-08","weekday":"20261209","saturday":"20261212"},
+"about": {"feed":"RG","version":"sha256:9c7de36ee092","built":"2026-12-08","weekday":"20261209","saturday":"20261212"},
 "trips": [
 {"id":"GF:9508096","system":"ferry","line":"ferry:aisf","days":["weekday"],"stops":[["ferry:san-francisco-ferry-terminal","09:25"],["ferry:43002","09:55"]]},
 {"id":"GF:9508095","system":"ferry","line":"ferry:aisf","days":["weekday"],"stops":[["ferry:43002","10:10"],["ferry:san-francisco-ferry-terminal","10:40"]]},
