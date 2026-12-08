@@ -115,27 +115,11 @@ func TestMeasureCountsTripsPerSystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := measure(dir, n, nil)
+	out, err := measure(dir, n)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "| vta | 1 | 1 |") {
 		t.Errorf("no row `| vta | 1 | 1 |` in:\n%s", out)
-	}
-}
-
-func TestBARTStopsFromStopsTxt(t *testing.T) {
-	in := `"stop_id","stop_code","stop_name","stop_desc","stop_lat","stop_lon","zone_id","stop_url","location_type","parent_station","platform_code"
-"W40-3","906403","Millbrae (Caltrain Transfer Platform)","","37.6","-122.38","MLBR","","0","MLBR","3"
-"MLBR","906409","Millbrae","","37.6","-122.38","MLBR","","1","",""
-"MLBR_1","","Main Entrance","","37.6","-122.38","MLBR","","2","MLBR",""
-`
-	var b strings.Builder
-	if err := bartStops(strings.NewReader(in), &b, "72"); err != nil {
-		t.Fatal(err)
-	}
-	got := b.String()
-	if !strings.Contains(got, "W40-3,906403\n") || strings.Contains(got, "MLBR_1") || strings.Contains(got, "MLBR,") {
-		t.Errorf("want only the platform row W40-3,906403:\n%s", got)
 	}
 }

@@ -54,7 +54,7 @@ func TestStationByStop(t *testing.T) {
 			t.Errorf("StationIn(bart, %q) = %v, %v; want bart:millbrae", id, s, ok)
 		}
 	}
-	// BART's own platform id, through the crosswalk from BART's stops.txt.
+	// BART's own platform id, which the network file holds beside the regional ones (#189).
 	if s, ok := n.StationByStop("W40-3"); !ok || s.ID != "bart:millbrae" {
 		t.Errorf("StationByStop(W40-3) = %v, %v", s, ok)
 	}
@@ -188,7 +188,7 @@ func TestRealNetworkLoads(t *testing.T) {
 	if _, ok := n.LineByRoute("BA:Red-S"); !ok {
 		t.Error("BA:Red-S not found")
 	}
-	// Every platform in the BART crosswalk that the network's BART stations hold resolves.
+	// BART's own platform id is in the real file, beside the regional ones.
 	s, ok := n.StationByStop("W40-3")
 	if !ok || s.System != "bart" || s.Name == "" {
 		t.Errorf("W40-3 = %v, %v", s, ok)

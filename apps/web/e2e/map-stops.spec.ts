@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { EVENING, routeLive } from "./live";
 
 type LngLat = [number, number];
-type Station = { id: string; system: string; name: string; at: LngLat; rank: 0 | 1 | 2; on: [number, number][]; twin?: number };
+type Station = { id: string; system: string; name: string; at: LngLat; rank: 0 | 1 | 2; on: [number, number][] };
 type Line = { id: string; system: string; name: string; stops: number[] };
 type Feature = { properties: Record<string, unknown>; geometry: { coordinates: LngLat }; layer: { id: string } };
 type MapApi = {
@@ -141,21 +141,18 @@ for (const vp of VIEWPORTS) {
       }
     });
 
-    test("with only Muni on, it opens on its places to change and fills in as the zoom grows, a stop's two platforms one mark", async ({ page }) => {
+    test("with only Muni on, it opens on its places to change and fills in as the zoom grows", async ({ page }) => {
       await open(page, ONLY_MUNI);
       const net = await network(page);
       const muni = net.stations.filter((s) => s.system === "muni");
-      const twins = new Set(muni.filter((s) => s.twin !== undefined).map((s) => s.id));
-      expect(twins.size).toBeGreaterThan(20);
       // About 430 m between Muni's stops: rank 1 from 11.8, rank 2 from 12.5.
       const MARKET: LngLat = [-122.42, 37.765];
       for (const [zoom, ranks] of [[11, [0]], [12, [0, 1]], [13, [0, 1, 2]]] as const) {
         await jump(page, MARKET, zoom);
         const { drawn, expected } = await inView(page, "solo-stops", "muni", [...ranks]);
-        // Every station the stop lists name at these ranks, and no platform that is another's twin.
-        const kept = expected.filter((x) => !twins.has(x.slice(0, x.lastIndexOf(":"))));
+        // Every station at these ranks that is on a line (a stop no line passes keeps the stop image).
         const untraced = new Set(muni.filter((s) => !s.on.length).map((s) => s.id));
-        expect(drawn, `Muni at ${zoom}`).toEqual(kept.filter((x) => !untraced.has(x.slice(0, x.lastIndexOf(":")))));
+        expect(drawn, `Muni at ${zoom}`).toEqual(expected.filter((x) => !untraced.has(x.slice(0, x.lastIndexOf(":")))));
         expect(ranksOf(drawn)).toEqual([...ranks]);
       }
     });

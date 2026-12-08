@@ -8,7 +8,7 @@ Builds the live map's static assets (docs/map.md). None of this runs in `pnpm bu
 | `pnpm --filter @caltrip/map-tools tiles` | `tools/map/dist/caltrain-corridor.pmtiles`: the Bay at z7–14 for Cloudflare R2, ≤ 40 MB (now 8.3 MB) | network |
 | `pnpm --filter @caltrip/map-tools glyphs` | `apps/web/public/map/fonts/<stack>/<range>.pbf` and the font's `OFL.txt` | network |
 | `pnpm --filter @caltrip/map-tools corridor` | `apps/web/src/map/data/corridor.json`: the drawn line and each station's place on it | `TRANSIT_511_API_KEY` |
-| `pnpm --filter @caltrip/map-tools network` | `packages/data/generated/network.json` (≤ 150 KB gzip), `network-timetables.json` (≤ 60 KB gzip) and `apps/web/public/places/stops.json` (≤ 15 KB gzip); committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`; run `corridor` first |
+| `pnpm --filter @caltrip/map-tools network` | `packages/data/generated/network.json` (≤ 150 KB gzip), `network-timetables.json` (≤ 60 KB gzip) and `apps/web/public/places/stops.json` (≤ 15 KB gzip); committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`, and BART's own public GTFS (no key; `--gtfs-bart=<zip>` for a local copy), whose platform ids go into BART's stations; run `corridor` first |
 | `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json`; committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`; run `corridor` first |
 | `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB) | network (or the cached z7–14 extract and Gazetteer) |
 | `pnpm --filter @caltrip/map-tools check` | nothing: checks the committed assets against the budgets | nothing |
@@ -71,7 +71,7 @@ What it leaves out: buses; VTA's `Event-*` services (they run on the regular lin
 
 The `network-refresh` workflow (`.github/workflows/network-refresh.yml`, Mondays 13:00 UTC and by hand) runs `network` and `connections` with the `TRANSIT_511_API_KEY` secret (one request: `connections` reads the feed `network` cached), rebuilds from the cache and fails unless the bytes match, runs `pnpm build && pnpm check`, and opens or updates one PR from `data/network-refresh` with lines and stations per system and connections added and removed per station (`network-summary.mjs`). A run that only moves the service dates opens none.
 
-`check-assets.mjs` holds, without network: every budget; Caltrain, BART, VTA and Muni each with at least one line; every line with at least 2 stops in order along it and no further than its length; every stop a station of its system; every coordinate inside the Bay box; interchanges keyed by Caltrain stations; the timetables from the same build.
+`check-assets.mjs` holds, without network: every budget; Caltrain, BART, VTA and Muni each with at least one line; every line with at least 2 stops in order along it and no further than its length; every stop a station of its system; every BART station with one of BART's own platform ids; every coordinate inside the Bay box; interchanges keyed by Caltrain stations; the timetables from the same build.
 
 Tests: `pnpm --filter @caltrip/map-tools test` builds a small invented regional feed in a temp folder (`test/fixture-zip.mjs`) and runs the builders on it, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
 

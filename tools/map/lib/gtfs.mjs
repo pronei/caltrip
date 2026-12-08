@@ -35,6 +35,30 @@ export async function feed(operator) {
   return file;
 }
 
+/** BART's own GTFS: public, no key, about 1 MB. Its stops.txt carries each platform's own id beside the regional one (#189). */
+export const BART_GTFS_URL = "https://www.bart.gov/dev/schedules/google_transit.zip";
+
+/**
+ * Path to BART's own GTFS zip (cached per day like `feed`; `--gtfs-bart=<path>` uses a local file, `--refresh` downloads
+ * again). Needs no key. A failed download stops the build rather than leave BART's stations without their own ids.
+ */
+export async function bartFeed() {
+  const local = process.argv.find((a) => a.startsWith("--gtfs-bart="));
+  if (local) return local.split("=")[1];
+  const day = new Date().toISOString().slice(0, 10);
+  const file = join(CACHE, "gtfs", `BART-${day}.zip`);
+  if (existsSync(file) && !process.argv.includes("--refresh")) return file;
+  console.log("Downloading BART's own GTFS feed");
+  const res = await fetch(BART_GTFS_URL);
+  if (!res.ok) throw new Error(`BART's GTFS: HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error("BART's GTFS: the response is not a zip archive");
+  mkdirSync(join(CACHE, "gtfs"), { recursive: true });
+  writeFileSync(`${file}.part`, buf);
+  renameSync(`${file}.part`, file);
+  return file;
+}
+
 /** Rows of one GTFS table as objects keyed by the header. Quoted fields may hold commas, quotes and line breaks. */
 export async function* rows(zip, table) {
   let header = null;

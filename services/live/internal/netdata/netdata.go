@@ -7,12 +7,10 @@
 package netdata
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
-	"strings"
 )
 
 // Stop is a station on a line, metres from the line's start.
@@ -65,28 +63,6 @@ type Network struct {
 	bySystemStop map[string]map[string]*Station // system → stop id → station
 	interchanges map[string][]string
 }
-
-// bartStops is BART's platform stop_id → stop_code from BART's own GTFS: the
-// code is the id 511's regional feed (and so the network file) uses for the
-// same platform. BART's own GTFS-RT feed names platforms by stop_id ("W40-3").
-// #189 moves these into network.json's stopIds; then this table goes.
-//
-//go:embed bart-stops.csv
-var bartStops string
-
-var bartCode = func() map[string]string {
-	out := map[string]string{}
-	for _, line := range strings.Split(bartStops, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || line == "stop_id,stop_code" {
-			continue
-		}
-		if id, code, ok := strings.Cut(line, ","); ok {
-			out[id] = code
-		}
-	}
-	return out
-}()
 
 // Load reads the network file. A missing file is an error: the caller runs
 // without the views that need it.
@@ -168,14 +144,11 @@ func (n *Network) Station(id string) (*Station, bool) {
 }
 
 // StationByStop finds the station a feed's stop id belongs to: the id as
-// written (the first system in the file's order that has it), then BART's own
-// platform id through BART's stop codes.
+// written, in the first system of the file's order that has it. BART's own
+// platform ids ("W40-3") are in the file beside the regional ones.
 func (n *Network) StationByStop(stopID string) (*Station, bool) {
 	if s, ok := n.byStop[stopID]; ok {
 		return s, true
-	}
-	if code, ok := bartCode[stopID]; ok {
-		return n.StationIn("bart", code)
 	}
 	return nil, false
 }
@@ -183,17 +156,8 @@ func (n *Network) StationByStop(stopID string) (*Station, bool) {
 // StationIn is StationByStop inside one system. Parents shared between
 // systems ("mtc:millbrae-bart") find that system's own station.
 func (n *Network) StationIn(system, stopID string) (*Station, bool) {
-	m := n.bySystemStop[system]
-	if s, ok := m[stopID]; ok {
-		return s, true
-	}
-	if system == "bart" {
-		if code, ok := bartCode[stopID]; ok {
-			s, ok := m[code]
-			return s, ok
-		}
-	}
-	return nil, false
+	s, ok := n.bySystemStop[system][stopID]
+	return s, ok
 }
 
 // StopOn is the station's stop on l and its index in l.Stops.

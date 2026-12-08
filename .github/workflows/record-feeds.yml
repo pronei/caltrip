@@ -49,9 +49,7 @@ jobs:
 
       - name: Measure
         run: |
-          stops=internal/netdata/bart-stops.csv
-          go run ./cmd/feedstat measure "$RUNNER_TEMP/bay" --network ../../packages/data/generated/network.json \
-            $( [ -f "$stops" ] && echo "--bart-stops $stops" ) > "$RUNNER_TEMP/measurement.md"
+          go run ./cmd/feedstat measure "$RUNNER_TEMP/bay" --network ../../packages/data/generated/network.json > "$RUNNER_TEMP/measurement.md"
           cat "$RUNNER_TEMP/measurement.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Trim to the systems drawn
