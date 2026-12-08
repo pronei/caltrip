@@ -18,10 +18,10 @@ const VIEWPORTS = [
 
 /**
  * The live service for these tests: /now and /sse for each view, the stream a snapshot and then a heartbeat with the
- * service's clock (`serviceAt` ms, moving on in real time from when this is called), and `network: null` answering
+ * service's clock (`serviceAt` ms, moving on in real time from when this is called, or held there if `held`), and `network: null` answering
  * `not-found`, as a service older than the network view does.
  */
-async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_OF) {
+async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_OF, held = false) {
   const started = Date.now();
   await page.route(`${LIVE}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -35,7 +35,8 @@ async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_
     const view = views[topic];
     if (!view) return route.fulfill({ status: 503, body: "test: no live service" });
     if (now) return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(view) });
-    const clock = new Date(serviceAt + (Date.now() - started)).toISOString();
+    // Held: the service's clock stays at `serviceAt` whenever the stream is read.
+    const clock = new Date(serviceAt + (held ? 0 : Date.now() - started)).toISOString();
     return route.fulfill({
       status: 200,
       headers: { ...headers, "cache-control": "no-cache" },
@@ -45,9 +46,12 @@ async function serve(page: Page, views: Record<string, unknown>, serviceAt = AS_
   });
 }
 
-async function open(page: Page, path: string, o: { views?: Record<string, unknown>; deviceAt?: number; serviceAt?: number } = {}) {
+async function open(page: Page, path: string, o: { views?: Record<string, unknown>; deviceAt?: number; serviceAt?: number; held?: boolean } = {}) {
   await page.clock.install({ time: o.deviceAt ?? AS_OF });
-  await serve(page, o.views ?? { network: NETWORK }, o.serviceAt ?? AS_OF);
+  // Held: the device's Date.now() stands still (timers and frames still run) and so does the service's clock, so the
+  // page's offset from it is exactly serviceAt - deviceAt however late the heartbeat is read (#221).
+  if (o.held) await page.clock.setFixedTime(o.deviceAt ?? AS_OF);
+  await serve(page, o.views ?? { network: NETWORK }, o.serviceAt ?? AS_OF, o.held);
   await page.goto(path);
   await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
 }
@@ -115,6 +119,15 @@ async function soloOffsets(page: Page, system: string) {
   }, system);
 }
 
+/**
+ * The dots of `system` that carry a colour of their own on screen (its parted lines' colours; none on the shared
+ * centreline). The colour is read from what is rendered, which follows the controller's state by the GeoJSON worker's
+ * round trip and a GL frame, in real time, and `run()` moves only the page's clock: so a read straight after it can
+ * still see the last state (#221). Wait for it with `expect.poll` rather than reading once. Positions need no wait:
+ * they are the controller's own, as drawn on its last frame.
+ */
+const colouredDots = async (page: Page, system: string) => (await soloOffsets(page, system)).filter((o) => o.color !== undefined);
+
 for (const vp of VIEWPORTS) {
   test.describe(`${vp.name} ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
@@ -164,13 +177,13 @@ for (const vp of VIEWPORTS) {
       const offs = await soloOffsets(page, "bart");
       expect(offs.length).toBeGreaterThan(10);
       for (const o of offs) expect(o.off, `${o.id}: ${o.off.toFixed(1)} px from its line drawn at ${o.want} px`).toBeLessThan(1.5);
-      const coloured = offs.filter((o) => o.color !== undefined);
-      expect(coloured.length).toBeGreaterThan(0);
-      for (const o of coloured) expect(o.color, o.id).toBe(o.lineColor);
+      await expect.poll(async () => (await colouredDots(page, "bart")).length, { timeout: 15_000 }).toBeGreaterThan(0);
+      for (const o of await colouredDots(page, "bart")) expect(o.color, o.id).toBe(o.lineColor);
       // Several on again: back on the shared centreline, in BART's colour.
       await switchOff(page, vp.name === "phone", ["VTA"]);
       await run(page, 1500);
-      for (const o of await soloOffsets(page, "bart")) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5), expect(o.color, o.id).toBeUndefined();
+      for (const o of await soloOffsets(page, "bart")) expect(Math.abs(o.signed), o.id).toBeLessThan(1.5);
+      await expect.poll(async () => (await colouredDots(page, "bart")).map((o) => o.id), { timeout: 15_000 }).toEqual([]);
     });
 
     test("with only Regional rail on, its train lies on its own line, in Regional rail's colour", async ({ page }) => {
@@ -253,10 +266,13 @@ for (const vp of VIEWPORTS) {
         const take = async (deviceAt: number) => {
           const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, reducedMotion: "no-preference" });
           const page = await ctx.newPage();
-          await open(page, "/map/", { deviceAt, serviceAt: AS_OF });
+          // Both clocks held until the moment is chosen: the page's offset from the service's is then exactly the
+          // device's error. Left running, the offset also carries however long the heartbeat took to be read, which a
+          // busy runner stretches by seconds, and a train covers 20-40 m of every one of them (#221).
+          await open(page, "/map/", { deviceAt, serviceAt: AS_OF, held: true });
           await marks(page, 50);
           // The same moment on the service's clock in both runs: 20 s after the fixture.
-          await page.clock.pauseAt(deviceAt + 20_000);
+          await page.clock.setFixedTime(deviceAt + 20_000);
           await run(page, 200);
           const out = new Map((await drawn(page)).map((d) => [d.id, d.alongM]));
           await ctx.close();
