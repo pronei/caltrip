@@ -6,8 +6,8 @@
 // or in a part only this file imports; what the Bay's first paint needs too belongs in the core (islands/BayMap.tsx,
 // ./pane). Everything here renders on the server too: without script the lists and links are in the HTML.
 import type { Connection } from "@caltrip/data";
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
-import { Button, ConnectionCard, DepartureRow, Provenance } from "@caltrip/ui";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { Button, ConnectionCard, DepartureRow, Provenance, SystemRow } from "@caltrip/ui";
 import { useState, type ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -21,6 +21,9 @@ import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
 import { ChangeHere } from "./pane/ChangeHere";
 import { PickedCard, type NextStop } from "./pane/Picked";
+import { ShowUsual } from "./pane/Usual";
+import { isUsual, type SystemsOn } from "./systems";
+import { panePart } from "./pane/part";
 import { CALTRAIN_OFF_LIST, TrainList } from "./pane/TrainsNow";
 import s from "./BayMap.module.css";
 import a from "./pane/area.module.css";
@@ -65,8 +68,12 @@ export type AreaSheetProps = {
   /** The connecting systems' next departures, from the live service's view (./ConnectionsLive renders them here). */
   live?: Omit<ConnectionsLiveProps, "timetables">;
   next?: NextStop | null;
-  /** The system switches, so they can be reached while snapped. */
-  switches?: ReactNode;
+  /** The system switches (the chips after the pane), so they can be reached while snapped. */
+  systemsOn: SystemsOn;
+  /** Systems with no lines in this week's data: their chips are disabled. */
+  empty: SystemId[];
+  onSystem(id: SystemId, on: boolean): void;
+  onUsual(): void;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
   feedOf?: (system: SystemId) => string;
@@ -213,15 +220,18 @@ export function AreaSheet(p: AreaSheetProps) {
           {after ? <a href={shortcutPath("area", after.id)}><span className="ct-sr">Towards Gilroy: </span>{after.name}{arrowRight}</a> : <span />}
         </nav>
       </div>
-      {p.switches ? (
-        <section className={pane.sec} aria-labelledby={SYSTEMS_HEADING.area}>
-          <h3 id={SYSTEMS_HEADING.area} className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1}>On the map</h3>
-          {p.switches}
-        </section>
-      ) : null}
+      <section className={pane.sec} aria-labelledby={SYSTEMS_HEADING.area}>
+        <h3 id={SYSTEMS_HEADING.area} className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1}>On the map</h3>
+        <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">
+          {SYSTEMS.map((id) => (
+            <SystemRow key={id} variant="chip" system={id} name={SYSTEM_NAME[id]} on={p.systemsOn[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => p.onSystem(id, on)} />
+          ))}
+        </div>
+        {isUsual(p.systemsOn) ? null : <ShowUsual onClick={p.onUsual} />}
+      </section>
     </>
   );
 }
 
 /** The Area mode, as the island takes it (./modes.ts). */
-export const area: AreaMode = { AreaSheet, areaHeader };
+export const area: AreaMode = { AreaSheet, areaHeader, pane: panePart };

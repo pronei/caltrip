@@ -9,8 +9,8 @@
 // ../baymap/pane.
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -20,12 +20,10 @@ import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
-import { BAY_TITLE, Glance } from "../baymap/pane/Glance";
-import { nextStopOf, PICKED_LABEL } from "../baymap/pane/Picked";
+import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, isUsual, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
-import { ShowUsual } from "../baymap/pane/Usual";
+import { defaults, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import type { TimetableWait } from "../baymap/sheets";
 import { pickSaid as pickWords, systemOfPick, trainSaid, vehicleWords } from "../baymap/words";
@@ -751,7 +749,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     ? lines.get(lastBadge.current.line)
     : undefined;
   const trip = useLive<TripView>(SCENARIO || pickedTrain === null ? null : pickedTrain);
-  const next = picked.kind === "train" ? nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
+  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
+  // The glance and next stop both the Bay and the Area need: from whichever of the two has arrived (Station shows neither).
+  const pane = (bayMode ?? areaMode)?.pane;
+  const next = picked.kind === "train" && pane ? pane.nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
   // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
   const selected: Shortcut | null = mode === "station" ? "station"
@@ -769,7 +770,6 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
   const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
   const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
-  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
   // A mode not here yet has its title alone; its own header follows it.
   const header = snappedStation
     ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
@@ -797,8 +797,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
   // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.
-  const glance = (surface?: "panel") => (
-    <Glance
+  const glance = (surface?: "panel") => pane ? (
+    <pane.Glance
       surface={surface}
       picked={picked}
       corridor={corridor}
@@ -814,10 +814,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       lineOf={lineOf}
       failed={timetableFailed}
     />
-  );
-  const chips = SYSTEMS.map((id) => (
-    <SystemRow key={id} variant="chip" system={id} name={SYSTEM_NAME[id]} on={systems[id] && !p.empty.includes(id)} disabled={p.empty.includes(id)} onChange={(on) => onSystem(id, on)} />
-  ));
+  ) : null;
 
   return (
     <div
@@ -996,10 +993,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 feedOf={feedOf}
                 lineOf={lineOf}
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
-                switches={<>
-                  <div className={cx(s.chipWrap, "ct-js-only")} role="group" aria-label="Systems">{chips}</div>
-                  {isUsual(systems) ? null : <ShowUsual onClick={onUsual} />}
-                </>}
+                systemsOn={systems}
+                empty={p.empty}
+                onSystem={onSystem}
+                onUsual={onUsual}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
               bayMode ? <bayMode.BaySheet
