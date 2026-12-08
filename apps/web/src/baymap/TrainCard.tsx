@@ -3,7 +3,8 @@
 // boards 53 to 58, 68 (every state), 74 (Timeliness) and 75 (HoverCard). The card is aria-hidden: a train's button
 // says all of it in its label, and the picked card has the 7 / 30 choice for the keyboard. It loads with the map's
 // lazy chunk (./chrome.ts); the controller places its host beside the train every frame (TrainCard.place.ts).
-import type { NetworkVehicle, TrainHistoryFile } from "@caltrip/data/live/browser";
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import type { TrainHistoryFile } from "@caltrip/data/live/history";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { DelayTag, SegmentedControl, TimeDisplay, TrainChip, usePresence, type TrainMark } from "@caltrip/ui";
 import { useId, type ComponentType } from "react";

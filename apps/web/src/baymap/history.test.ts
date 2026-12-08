@@ -1,4 +1,4 @@
-import type { TrainHistoryFile } from "@caltrip/data/live/browser";
+import type { TrainHistoryFile } from "@caltrip/data/live/history";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadHistory, monthDay, pacificDate, resetHistory, timeliness, timelinessSaid } from "./history";
 

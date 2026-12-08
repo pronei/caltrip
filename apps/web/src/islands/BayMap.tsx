@@ -8,7 +8,8 @@
 // in that mode; what both the Bay's and the Area's first paint need (the glance, the picked card) stays here or in
 // ../baymap/pane.
 import type { Connection } from "@caltrip/data";
-import type { ConnectionsView, NetworkVehicle, NetworkView, TrainHistoryFile, TripView, VehiclesView } from "@caltrip/data/live/browser";
+import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
+import type { TrainHistoryFile } from "@caltrip/data/live/history";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, SystemRow, TrainChip, TrainMark, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
