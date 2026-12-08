@@ -8,5 +8,13 @@
  * - `unheard`: the stream hasn't answered (3 s gone, or it failed once) and may still: the page knows nothing of the feed.
  * - `answered`: a current view from the service.
  * - `stale`: a view the service or the connection says isn't current.
+ * - `old`: a view more than `SET_ASIDE_MINUTES` behind the page's clock, set aside: not drawn as now (#234).
  */
-export type Heard = "none" | "waiting" | "unheard" | "answered" | "stale";
+export type Heard = "none" | "waiting" | "unheard" | "answered" | "stale" | "old";
+
+/**
+ * A view further behind the page's clock than this is set aside (#234): the map draws the timetable instead, as with no
+ * live service, and its header keeps saying how old the last report is. Ten minutes is well past any interval the
+ * live service polls at (about 3 minutes with one key) and short of a train covering much of the line.
+ */
+export const SET_ASIDE_MINUTES = 10;

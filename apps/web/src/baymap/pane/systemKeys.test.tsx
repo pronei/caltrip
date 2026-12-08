@@ -105,6 +105,9 @@ describe("each system's key", () => {
     expect(legendFor("bart", { ...base, heard: "unheard" }).noLive).toBeUndefined();
     // Caltrain's says what its positions note says, which words the same state (lib/positions.ts).
     expect(legendFor("caltrain", { ...base, positions: TIMETABLE, heard: "unheard" }).how).toBe(TIMETABLE);
+    // A view the page set aside for its age (#234): there was live data, and it is old.
+    expect(legendFor("bart", { ...base, heard: "old" }).how).toBe("Live data is more than 10 minutes old");
+    expect(legendFor("bart", { ...base, heard: "old" }).noLive).toBeUndefined();
     // Once the stream has answered without a row: none.
     expect(legendFor("bart", { ...base, heard: "answered" }).how).toBe("No live data right now");
     expect(legendFor("bart", { ...base, heard: "answered" }).noLive).toBe("No live data right now: its lines and stations show, and no trains.");

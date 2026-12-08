@@ -10,7 +10,7 @@
 import { useEffect, useReducer, useState } from "react";
 import type { LiveState, LiveStatus, LiveSubscription, LiveView, ResolvedTopic } from "@caltrip/data/live/browser";
 import { onMinute } from "@caltrip/ui";
-import type { Heard } from "./heard";
+import { SET_ASIDE_MINUTES, type Heard } from "./heard";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "./mode";
 
 export interface Live<V extends LiveView = LiveView> {
@@ -183,13 +183,21 @@ export const ageSeconds = (live: Live | null, now: Date | null): number | null =
   live?.asOf != null && now ? Math.max(0, Math.round((now.getTime() - live.asOf) / 1000)) : null;
 
 /**
- * What the page has heard on a stream (`lib/heard.ts`): before hydration and while connecting, `waiting`; a view of
- * the service's own, `answered` or `stale`; the service says the topic doesn't exist, `none`; otherwise it hasn't
- * answered, `unheard` (this device's copy included). Without a live service on the page, always `none`.
+ * The view is more than `SET_ASIDE_MINUTES` behind the page's clock (`now`, ms; null before hydration): too old to
+ * draw as now (#234). A view that doesn't say when it was published is never judged by age.
  */
-export function heardFrom(live: Live | null, service = Boolean(LIVE_URL)): Heard {
-  if (!service) return "none";
+export const tooOld = (live: Pick<Live, "asOf"> | null | undefined, now: number | null | undefined): boolean =>
+  live?.asOf != null && now != null && now - live.asOf > SET_ASIDE_MINUTES * 60_000;
+
+/**
+ * What the page has heard on a stream (`lib/heard.ts`): before hydration and while connecting, `waiting`; a view of
+ * the service's own, `answered` or `stale`, or `old` once it is more than `SET_ASIDE_MINUTES` behind the page's clock
+ * (`now`, ms, when the caller sets such views aside); the service says the topic doesn't exist, `none`; otherwise it
+ * hasn't answered, `unheard` (this device's copy included). Without a live service on the page, always `none`.
+ */
+export function heardFrom(live: Live | null, o: { now?: number | null; service?: boolean } = {}): Heard {
+  if (!(o.service ?? Boolean(LIVE_URL))) return "none";
   if (!live || live.status === "connecting") return "waiting";
-  if (live.view && !live.cached) return live.stale ? "stale" : "answered";
+  if (live.view && !live.cached) return tooOld(live, o.now) ? "old" : live.stale ? "stale" : "answered";
   return live.status === "not-found" ? "none" : "unheard";
 }

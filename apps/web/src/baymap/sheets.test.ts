@@ -329,6 +329,14 @@ describe("before anything has loaded, and without script", () => {
     // The same row-less cards once it has answered: the feed has none.
     expect(bayDoc({ heard: "answered" }).querySelector("[data-system-card='bart'] button[aria-expanded]")!.textContent).toBe("BART, No live data right now");
   });
+  // #234: a view far behind the page's clock is set aside; the island hands the sheet no rows and timetable trains.
+  it("with the view set aside for its age, the cards and the positions line say it is old, and no row says reported", () => {
+    const d = bayDoc({ trains: TIMETABLE_TRAINS, heard: "old", positionsHeard: "old" });
+    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent, id).toMatch(/, Live data is more than 10 minutes old$/);
+    expect(d.querySelector("[data-trains]")!.textContent).toContain("Train positions are estimated from the published timetable; 511's last report is more than 10 minutes old, so it isn't used.");
+    expect([...d.querySelectorAll("[data-trains] button[data-train-row]")].some((b) => /\breported\b/.test(b.textContent ?? ""))).toBe(false);
+    expect(d.body.textContent).not.toContain("No live data right now");
+  });
   it("the trains' positions line says 511 has none only once 511 has answered (#240)", () => {
     const line = (heard: Heard | undefined) => bayDoc({ trains: TIMETABLE_TRAINS, heard, positionsHeard: heard }).querySelector("[data-trains]")!.textContent;
     expect(line("answered")).toContain("Train positions are estimated from the published timetable; 511 has none right now.");
@@ -469,6 +477,8 @@ describe("the picked train's card", () => {
     expect(scenario.detail).toBe("The published timetable's time for this stop.");
     expect(scenario.detail).not.toContain("511");
     expect(nextStopOf(base, t, null, corridor, false)!.detail).toBe("511 has no expected time for this train yet.");
+    // Placed by the timetable: true whether it was never reported or its report was set aside for its age (#234).
+    expect(nextStopOf({ ...base, provenance: "schedule" }, t, null, corridor, false)!.detail).toBe("No current report from this train.");
   });
   it("is nothing when nothing is picked", () => {
     expect(renderToString(createElement(PickedCard, { picked: { kind: "none" }, corridor, now: NOW, onClose: () => {} }))).toBe("");

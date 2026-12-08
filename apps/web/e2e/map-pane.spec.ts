@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { NETWORK } from "./fixtures/marks";
+import { EVENING_NETWORK as NETWORK } from "./fixtures/marks";
 import { EVENING, routeLive } from "./live";
 
 type LngLat = [number, number];

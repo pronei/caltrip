@@ -56,7 +56,8 @@ export function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | 
     return { station: name, at: `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`, delayMinutes: late, source: "illustrative", detail: "The timetable's time with the fixture's illustrative delay." };
   }
   const detail = scenario ? "The published timetable's time for this stop."
-    : v.provenance === "schedule" ? "No report from this train yet."
+    // A train the timetable places may have had a report the map set aside for its age (#234): not "yet".
+    : v.provenance === "schedule" ? "No current report from this train."
     : "511 has no expected time for this train yet.";
   return { station: name, at: scheduled, source: "schedule", detail };
 }

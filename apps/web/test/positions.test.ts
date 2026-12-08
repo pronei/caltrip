@@ -29,6 +29,10 @@ describe("positionsNote", () => {
     for (const heard of ["none", undefined] as const) expect(said(heard).detail, String(heard)).toBe("Train positions are estimated from the published timetable.");
     expect(positionsNote(n(3, timetable), "replay", undefined, "answered").detail).toBe("Train positions are estimated from the published timetable; the replayed 511 recording has none at this point.");
   });
+  // #234: the map sets aside a view more than 10 minutes behind its clock and draws the timetable.
+  it("says 511's last report is too old to use once the map has set it aside", () => {
+    expect(positionsNote(n(17, timetable), "511", undefined, "old")).toEqual({ source: "schedule", detail: "Train positions are estimated from the published timetable; 511's last report is more than 10 minutes old, so it isn't used." });
+  });
   it("what was heard changes nothing once some positions are 511's", () => {
     for (const heard of ["waiting", "unheard", "answered", "stale", "none"] as const) {
       expect(positionsNote(n(3, live), "511", 60, heard).detail, heard).toBe("All 3 positions are from 511, which reports them about every minute.");

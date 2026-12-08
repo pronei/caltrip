@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { act } from "preact/test-utils";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { heardFrom, nowOffsetMs, useNow, type Live } from "./live";
+import { heardFrom, nowOffsetMs, tooOld, useNow, type Live } from "./live";
 
 /** The service's real time in the test: a weekday evening. */
 const SERVICE = Date.parse("2026-12-01T17:51:50-08:00");
@@ -30,22 +30,35 @@ describe("heardFrom: what the page has heard on a stream", () => {
   const view = { source: "511", stale: false, asOf: "2026-12-01T17:51:00-08:00" } as unknown as Live["view"];
   const at = (o: Partial<Live>): Live => ({ view: null, stale: true, asOf: null, source: null, status: "connecting", offsetMs: 0, clockOffsetMs: null, cached: false, ...o });
   it("before hydration and while connecting, waiting", () => {
-    expect(heardFrom(null, true)).toBe("waiting");
-    expect(heardFrom(at({}), true)).toBe("waiting");
+    expect(heardFrom(null, { service: true })).toBe("waiting");
+    expect(heardFrom(at({}), { service: true })).toBe("waiting");
   });
   it("a stream that hasn't answered (3 s gone, or failed once before its first view) is unheard, not answered", () => {
-    expect(heardFrom(at({ status: "fallback" }), true)).toBe("unheard");
+    expect(heardFrom(at({ status: "fallback" }), { service: true })).toBe("unheard");
     // This device's own copy, shown while the service can't be reached, is not the service answering.
-    expect(heardFrom(at({ status: "fallback", view, cached: true }), true)).toBe("unheard");
+    expect(heardFrom(at({ status: "fallback", view, cached: true }), { service: true })).toBe("unheard");
   });
   it("a view of the service's own: answered, or stale when it isn't current", () => {
-    expect(heardFrom(at({ status: "live", view, stale: false }), true)).toBe("answered");
-    expect(heardFrom(at({ status: "reconnecting", view, stale: true }), true)).toBe("stale");
+    expect(heardFrom(at({ status: "live", view, stale: false }), { service: true })).toBe("answered");
+    expect(heardFrom(at({ status: "reconnecting", view, stale: true }), { service: true })).toBe("stale");
+  });
+  // #234: a view far behind the page's clock is set aside, and said to be.
+  it("a view more than 10 minutes behind the page's clock is old; one that doesn't say when it was published never is", () => {
+    const asOf = Date.parse("2026-12-01T17:40:00-08:00");
+    const v = at({ status: "live", view, stale: false, asOf });
+    expect(heardFrom(v, { service: true, now: asOf + 10 * 60_000 })).toBe("answered");
+    expect(heardFrom(v, { service: true, now: asOf + 10 * 60_000 + 1 })).toBe("old");
+    expect(heardFrom({ ...v, stale: true }, { service: true, now: asOf + 7 * 86_400_000 })).toBe("old");
+    // Without the page's clock (a caller that doesn't set views aside), never old.
+    expect(heardFrom(v, { service: true })).toBe("answered");
+    expect(heardFrom({ ...v, asOf: null }, { service: true, now: asOf + 86_400_000 })).toBe("answered");
+    expect(tooOld(v, asOf + 11 * 60_000)).toBe(true);
+    expect(tooOld(v, null)).toBe(false);
   });
   it("no such topic, or no live service on the page: none", () => {
-    expect(heardFrom(at({ status: "not-found" }), true)).toBe("none");
-    expect(heardFrom(at({ status: "live", view }), false)).toBe("none");
-    expect(heardFrom(null, false)).toBe("none");
+    expect(heardFrom(at({ status: "not-found" }), { service: true })).toBe("none");
+    expect(heardFrom(at({ status: "live", view }), { service: false })).toBe("none");
+    expect(heardFrom(null, { service: false })).toBe("none");
   });
 });
 

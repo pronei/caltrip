@@ -36,7 +36,7 @@ import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
-import { ageSeconds, heardFrom, useLive, useNow } from "../lib/live";
+import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import { locate, type LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
@@ -204,20 +204,26 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   // Without the scenario: every system's trains from the live service's network view. A service older than it
   // (`not-found`) gives Caltrain's from the vehicles stream, over the timetable's estimates, as before.
   const net = useLive<NetworkView>(SCENARIO ? null : "network");
-  const netView = net?.view && !net.cached ? net.view : null;
   const netGone = net?.status === "not-found";
   const live = useLive<VehiclesView>(SCENARIO || !netGone ? null : "vehicles");
-  const liveVehicles = live?.view && !live.cached ? live.view.vehicles : null;
-  const liveRef = useRef<typeof liveVehicles>(null);
-  liveRef.current = liveVehicles;
-  const netRef = useRef<NetworkView | null>(null);
-  netRef.current = netView;
   // The page's clock: the service's (a replay's evening, or 511's real time on a device whose clock is wrong).
   const offsetRef = useRef(0);
   const pageOffset = pageOffsetMs(net, live);
   offsetRef.current = pageOffset;
   const pageClock = useCallback(() => Date.now() + offsetRef.current, []);
   const liveNow = useNow(netGone ? live : net);
+  // A view more than SET_ASIDE_MINUTES behind the page's clock is set aside (#234): the map and the list draw the
+  // timetable, as with no live service, and the header keeps its age. Judged at each render (the clock above
+  // re-renders every 15 s), on the page's clock, so a view that ages while the tab stays open is set aside too.
+  const judgedAt = net?.view || live?.view ? Date.now() + pageOffset : null;
+  // The device's own copy is never drawn whatever its age, and isn't the service answering: it isn't "set aside".
+  const netOld = !net?.cached && tooOld(net, judgedAt), liveOld = !live?.cached && tooOld(live, judgedAt);
+  const netView = net?.view && !net.cached && !netOld ? net.view : null;
+  const liveVehicles = live?.view && !live.cached && !liveOld ? live.view.vehicles : null;
+  const liveRef = useRef<typeof liveVehicles>(null);
+  liveRef.current = liveVehicles;
+  const netRef = useRef<NetworkView | null>(null);
+  netRef.current = netView;
   const feedRef = useRef<TimetableFeed | null>(null);
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
@@ -780,12 +786,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
   // What the page has heard on the network stream (on the server too: waiting): until it has answered, no card says a
   // system has no live data (#240). Once it has, or has said the topic doesn't exist, a system without a row has none.
-  const netHeard = heardFrom(net);
+  const netHeard = heardFrom(net, { now: judgedAt });
   // Caltrain's positions come from the vehicles stream with a service older than the network view.
-  const positionsHeard = heardFrom(netGone ? live : net);
+  const positionsHeard = heardFrom(netGone ? live : net, { now: judgedAt });
   const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
-  const age = ageSeconds(shown, liveNow);
+  // A view set aside (#234) draws nothing, but the header still says how old the last report is, as stale.
+  const setAside = netGone ? liveOld : netOld;
+  const age = ageSeconds(setAside ? (netGone ? live : net) : shown, liveNow);
   const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
   const lineOf = (id: string) => lines.get(id);
@@ -890,7 +898,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
           {SCENARIO && first.now && clock !== null
             ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
-            : placedLive && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={shown!.stale} /> : null}
+            : (placedLive || setAside) && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={setAside || Boolean(shown?.stale)} /> : null}
         </div>
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
         {mode === "map" ? (

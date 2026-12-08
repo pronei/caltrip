@@ -5,7 +5,7 @@ import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { ConnectionMark, TrainChip, TrainMark, type SystemLegend, type TrainMarkState } from "@caltrip/ui";
 import type { Heard } from "../../lib/heard";
-import { cardNote, GETTING_LIVE, LIVE_UNHEARD, systemHow } from "../cardWords";
+import { cardNote, GETTING_LIVE, LIVE_OLD, LIVE_UNHEARD, systemHow } from "../cardWords";
 import { NO_LIVE_DATA } from "../words";
 import p from "./OnTheMap.module.css";
 
@@ -72,6 +72,6 @@ export function legendFor(
           ...(o.interchangeNames.length ? [{ mark: <ConnectionMark size={20} systems={[id]} />, label: `Change for Caltrain at ${listed(o.interchangeNames)}` }] : []),
         ],
     noLive: silent ? "No live data right now: its lines and stations show, and no trains." : undefined,
-    how: systemHow(id, o.status, o.replay, o.heard === "waiting" ? GETTING_LIVE : id === "caltrain" ? o.positions : o.heard === "unheard" ? LIVE_UNHEARD : NO_LIVE_DATA),
+    how: systemHow(id, o.status, o.replay, o.heard === "waiting" ? GETTING_LIVE : id === "caltrain" ? o.positions : o.heard === "unheard" ? LIVE_UNHEARD : o.heard === "old" ? LIVE_OLD : NO_LIVE_DATA),
   };
 }
