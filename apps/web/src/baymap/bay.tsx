@@ -75,7 +75,7 @@ export type BaySheetProps = {
   next?: NextStop | null;
   /** The network view's rows, one per system; absent with the vehicles stream or no live service. */
   status?: NetworkSystemStatus[];
-  /** Caltrain's positions interval, from the network view. */
+  /** Caltrain's positions interval, from the network view's own field: read only when Caltrain's row carries none. */
   everySeconds?: number;
   reduced?: boolean;
   stationName?: (id: string) => string | undefined;
@@ -98,10 +98,13 @@ export type BaySheetProps = {
 };
 
 export function BaySheet(p: BaySheetProps) {
-  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, p.everySeconds, p.positionsHeard);
+  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
+  // Caltrain's interval in one place (#219): its row's, which its card's key reads too; the view's own field for a
+  // service whose rows don't carry one.
+  const every = row("caltrain")?.everySeconds ?? p.everySeconds;
+  const note = p.note ?? positionsNote(p.trains as PositionSource[], p.source, every, p.positionsHeard);
   // No trains until the timetable comes: the list says it is on its way, and no line says where nothing came from.
   const wait = p.trains.length ? undefined : p.timetable;
-  const row = (id: SystemId) => p.status?.find((x) => x.system === id);
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   const only = solo(p.systems);
   return (

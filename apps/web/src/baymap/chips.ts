@@ -12,7 +12,13 @@ export function chipMode(b: Band, wide: boolean, picked: boolean): ChipMode {
   return wide || b !== "far" || picked ? "chip" : "dot";
 }
 
-/** A report older than this is "getting old": 511 reports about every minute. */
+/**
+ * A report older than this is "getting old". It is the report's age, not the fetch interval, so it holds for any
+ * number of keys (#219): with three or more the service fetches positions about every minute and a mark is rarely
+ * past it; with one, about every 169 s (services/live README › The budget), so a mark spends the latter part of each
+ * interval "getting old", which it is: the train has gone on 90 s or more since. The key says it in time ("in the last
+ * 90 seconds"), never as an interval.
+ */
 export const AGEING_SECONDS = 90;
 
 /**

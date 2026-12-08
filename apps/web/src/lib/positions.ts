@@ -10,11 +10,15 @@ import type { Heard } from "./heard";
 /**
  * How often the live service fetches positions, in words (#161): it depends on how many keys it has, so it comes from
  * the network view's `everySeconds`. Under 45 s: "about every N seconds" (N to the nearest 5); up to 90 s: "about
- * every minute"; longer: "about every N minutes". Without it, "about every minute" (the default with three or more
- * keys).
+ * every minute"; longer: "about every N minutes". Without it (Now holds the `vehicles` view, which has no interval),
+ * words true for any number of keys (#219): "every minute or so, and sometimes less often", as Now's InfoTip says;
+ * with one key the service fetches about every 169 s (services/live README › The budget).
  */
+export const UNKNOWN_INTERVAL = "every minute or so, and sometimes less often";
+
 export function reportInterval(everySeconds?: number): string {
-  if (!everySeconds || !Number.isFinite(everySeconds) || (everySeconds >= 45 && everySeconds <= 90)) return "about every minute";
+  if (!everySeconds || !Number.isFinite(everySeconds)) return UNKNOWN_INTERVAL;
+  if (everySeconds >= 45 && everySeconds <= 90) return "about every minute";
   if (everySeconds < 45) return `about every ${Math.max(5, Math.round(everySeconds / 5) * 5)} seconds`;
   return `about every ${Math.round(everySeconds / 60)} minutes`;
 }

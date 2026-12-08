@@ -249,6 +249,16 @@ describe("the Bay sheet", () => {
     expect(lastPlain(live, "Caltrain")).toBe("Positions from 511, about every minute");
     expect(lastPlain(live, "BART")).toBe("BART’s stop times, about every 30 seconds");
   });
+  // #219: the positions line and Caltrain's key read one interval, the row's; the view's own field only without one.
+  it("the positions line and Caltrain's key give the same interval, from Caltrain's row", () => {
+    const status = [{ system: "caltrain", feed: "511", positions: "reported", asOf: null, stale: false, vehicles: 2, everySeconds: 169 }] as NetworkSystemStatus[];
+    const d = bayDoc({ status, everySeconds: 60, heard: "answered", positionsHeard: "answered" });
+    expect(d.querySelector("[data-trains]")!.textContent).toContain("from 511, which reports them about every 3 minutes");
+    expect(lastPlain(d, "Caltrain")).toBe("Positions from 511, about every 3 minutes");
+    expect(bayDoc({ everySeconds: 60 }).querySelector("[data-trains]")!.textContent).toContain("which reports them about every minute");
+    // Without either, words true for any number of keys.
+    expect(bayDoc({}).querySelector("[data-trains]")!.textContent).toContain("which reports them every minute or so, and sometimes less often");
+  });
   it("without script, each key ends by saying live positions need script, never with a claim about live data", () => {
     const d = bayDoc({ trains: [], timetable: "loading", heard: "waiting" });
     expect(lastPlain(d, "Caltrain")).toBe("Live positions need script. The timetable has every train.");
