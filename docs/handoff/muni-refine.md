@@ -1,5 +1,7 @@
 # Handoff — `map/muni-refine`
 
+> The platform "twin" described below was removed by `data/network-ids` (#225): the network build now makes one station of a stop's two platforms. See [network-ids.md](network-ids.md).
+
 Three things the owner asked for after looking at Muni Metro on its own: a stop's mark on its own line, fewer stops when zoomed out, and the system's stations listed in the pane. All three are built for any system that is the only one on, not for Muni by name. Screenshots are in [`muni-refine/`](muni-refine/), from `e2e/map-stops.spec.ts` with `STOPS_SHOTS` on the e2e build (fixture trains, the committed dev tiles); each is axe-clean (WCAG 2.2 A/AA) with Archivo loaded.
 
 ## Shipped

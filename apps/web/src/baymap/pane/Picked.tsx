@@ -13,6 +13,7 @@ import { markState, netMarkState } from "../chips";
 import { swatchColor } from "../network";
 import type { Picked } from "../selection";
 import { HHMM, howKnown, otherTrainParts, systemOfPick, vehicleWords, whereIs } from "../words";
+import { PICKED_LABEL } from "./labels";
 import p from "./pane.module.css";
 
 /** A picked train's next stop: its expected time (or the timetable's), its delay, and where that came from. */
@@ -77,9 +78,6 @@ export type PickedCardProps = {
   /** Any line's name and colour by its network id, for another system's train. */
   lineOf?: (id: string) => { name: string; color: string } | undefined;
 };
-
-/** The picked card's name. It takes focus (tabIndex -1) when the put-away pane is opened at the train (BayMap.tsx). */
-export const PICKED_LABEL = "The train you picked";
 
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

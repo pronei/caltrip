@@ -38,6 +38,28 @@ describe("one frame's placing", () => {
     expect(b.style.visibility).toBe("hidden");
     expect(c.style.visibility).toBe("hidden");
   });
+
+  it("with the names to keep clear of, writes each shown chip's spot beside its dot (#187)", () => {
+    const { container, trains, project } = scene(3);
+    trains.querySelectorAll<HTMLElement>("button").forEach((b, i) => {
+      const label = document.createElement("span");
+      Object.defineProperty(label, "offsetWidth", { value: 32 });
+      b.append(label);
+      b.dataset.direction = i === 1 ? "nb" : "sb";
+    });
+    trains.querySelectorAll<HTMLElement>("button")[2].dataset.mode = "dot";
+    // A name right of the first train's dot.
+    const namesUnder = (b: { left: number; right: number; top: number; bottom: number }) => (b.left < 170 && b.right > 110 && b.top < 58 && b.bottom > 42 ? 1 : 0);
+    const at = new Map<string, LngLat>([["600", [100, 50]], ["601", [400, 50]], ["602", [600, 50]]]);
+    placeChips(trains, at, screenOf(container, project), namesUnder);
+    const [a, b, c] = trains.querySelectorAll<HTMLElement>("button");
+    expect(a.dataset.side).toBe("left");
+    expect(b.dataset.side).toBe("left");
+    expect(c.dataset.side).toBeUndefined(); // a dot has no chip
+    // Without a look this frame, the spots stay as they were.
+    placeChips(trains, at, screenOf(container, project));
+    expect(a.dataset.side).toBe("left");
+  });
 });
 
 describe("whether a system's line is on screen", () => {

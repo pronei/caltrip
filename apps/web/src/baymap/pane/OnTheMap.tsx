@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
 import type { Heard } from "../../lib/heard";
-import { needsScript, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
+import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
 import { systemNote } from "../words";
@@ -56,6 +56,12 @@ export type OnTheMapProps = {
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
 
 const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Without script, in untilTimetable's words: what needs it and (`timetable`, for Caltrain's) where its times are. Only On the map says it, so it ships with the Bay. */
+function needsScript(what: string, timetable = false): ReactNode {
+  return timetable ? <>{what} need script. {TIMETABLE}</> : `${what} need script.`;
+}
+
 /** "6:25 AM": a time from the service, on the line's clock, as the page prints clock times; "" if it doesn't parse. */
 const clockOf = (iso: string) => {
   const t = Date.parse(iso);

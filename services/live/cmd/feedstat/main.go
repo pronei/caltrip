@@ -1,10 +1,9 @@
 // Command feedstat measures a recording of every feed (scripts/record.sh with
 // FEEDS=all) against the network file, trims its regional frames to the
-// systems the map draws, and writes BART's stop crosswalk.
+// systems the map draws.
 //
-//	go run ./cmd/feedstat measure <dir> --network <network.json> [--bart-stops <csv>]
+//	go run ./cmd/feedstat measure <dir> --network <network.json>
 //	go run ./cmd/feedstat trim <dir> --network <network.json>
-//	go run ./cmd/feedstat bart-stops <stops.txt> [--version <feed_version>] > internal/netdata/bart-stops.csv
 //
 // measure prints Markdown: the regional responses' sizes, which systems'
 // trips carry positions or predictions, how fresh Caltrain's entries in the
@@ -13,7 +12,6 @@
 package main
 
 import (
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -38,24 +36,15 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) < 2 {
-		return errors.New("usage: feedstat measure|trim <dir> --network <network.json>, or feedstat bart-stops <stops.txt>")
+		return errors.New("usage: feedstat measure|trim <dir> --network <network.json>")
 	}
 	cmd, target := args[0], args[1]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	networkPath := fs.String("network", "", "packages/data/generated/network.json")
-	bartPath := fs.String("bart-stops", "", "BART stop_id → stop_code crosswalk (CSV)")
-	version := fs.String("version", "", "BART's GTFS feed_version, for the header")
 	if err := fs.Parse(args[2:]); err != nil {
 		return err
 	}
 	switch cmd {
-	case "bart-stops":
-		f, err := os.Open(target)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		return bartStops(f, out, *version)
 	case "measure", "trim":
 	default:
 		return fmt.Errorf("unknown command %q", cmd)
@@ -70,13 +59,7 @@ func run(args []string, out io.Writer) error {
 	if cmd == "trim" {
 		return trim(target, n)
 	}
-	var codes map[string]string
-	if *bartPath != "" {
-		if codes, err = readBARTStops(*bartPath); err != nil {
-			return err
-		}
-	}
-	s, err := measure(target, n, codes)
+	s, err := measure(target, n)
 	if err != nil {
 		return err
 	}
@@ -282,9 +265,8 @@ func (c count) String() string {
 	return fmt.Sprintf("%.1f%% (%d of %d)", 100*float64(c.hit)/float64(c.all), c.hit, c.all)
 }
 
-// measure reports on every poll in dir. codes is BART's stop_id → stop_code
-// crosswalk, or nil.
-func measure(dir string, n *network, codes map[string]string) (string, error) {
+// measure reports on every poll in dir.
+func measure(dir string, n *network) (string, error) {
 	fs, err := frames(dir)
 	if err != nil {
 		return "", err
@@ -295,7 +277,7 @@ func measure(dir string, n *network, codes map[string]string) (string, error) {
 	routeShare := map[string]*count{}
 	stopShare := map[string]*count{}
 	var fresh []float64 // seconds, regional minus Caltrain's own
-	bart := map[string]*count{"as written or BA:+id": {}, "id before its first - or _": {}, "through BART's stop_code": {}}
+	bart := map[string]*count{"as written or BA:+id": {}, "id before its first - or _": {}}
 	bartTrips := 0
 	for _, f := range fs {
 		for _, name := range []string{"regional-tripupdates", "regional-vehiclepositions"} {
@@ -376,11 +358,6 @@ func measure(dir string, n *network, codes map[string]string) (string, error) {
 					if n.inSys["bart"][base] || n.inSys["bart"]["BA:"+base] {
 						c.hit++
 					}
-					c = bart["through BART's stop_code"]
-					c.all++
-					if code, ok := codes[id]; ok && n.inSys["bart"][code] {
-						c.hit++
-					}
 				}
 			}
 			bartTrips = max(bartTrips, t)
@@ -418,11 +395,7 @@ func measure(dir string, n *network, codes map[string]string) (string, error) {
 	}
 	b.WriteString("\nThe first column counts buses and other routes the map doesn't draw against the operator; only the stop share says whether the file's ids are right.\n")
 	b.WriteString("\n### BART's own feed: stop ids found\n\n| Matched | Share |\n| --- | --- |\n")
-	for _, k := range []string{"as written or BA:+id", "id before its first - or _", "through BART's stop_code"} {
-		if k == "through BART's stop_code" && codes == nil {
-			fmt.Fprintf(&b, "| %s | (no --bart-stops) |\n", k)
-			continue
-		}
+	for _, k := range []string{"as written or BA:+id", "id before its first - or _"} {
 		fmt.Fprintf(&b, "| %s | %s |\n", k, *bart[k])
 	}
 	b.WriteString("\n### Caltrain in the regional feed against its own\n\n")
@@ -492,70 +465,4 @@ func median(s []float64) float64 {
 		return s[len(s)/2]
 	}
 	return math.Round((s[len(s)/2-1] + s[len(s)/2]) / 2)
-}
-
-// bartStops writes BART's platform stop_id → stop_code (the regional feed's id
-// for the same platform) from BART's GTFS stops.txt. Parents, entrances and
-// rows without a code are left out.
-func bartStops(in io.Reader, out io.Writer, version string) error {
-	r := csv.NewReader(in)
-	head, err := r.Read()
-	if err != nil {
-		return err
-	}
-	col := map[string]int{}
-	for i, h := range head {
-		col[strings.TrimPrefix(h, "\ufeff")] = i
-	}
-	for _, c := range []string{"stop_id", "stop_code"} {
-		if _, ok := col[c]; !ok {
-			return fmt.Errorf("stops.txt has no %s column", c)
-		}
-	}
-	type row struct{ id, code string }
-	var rows []row
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
-		}
-		if lt, ok := col["location_type"]; ok && rec[lt] != "" && rec[lt] != "0" {
-			continue
-		}
-		if id, code := rec[col["stop_id"]], rec[col["stop_code"]]; id != "" && code != "" {
-			rows = append(rows, row{id, code})
-		}
-	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].id < rows[j].id })
-	if version != "" {
-		version = ", feed_version " + version
-	}
-	fmt.Fprintf(out, "# BART platform stop_id → stop_code (the regional feed's id), from BART's GTFS stops.txt%s.\n", version)
-	fmt.Fprintln(out, "# Regenerate: go run ./cmd/feedstat bart-stops stops.txt --version <feed_version> > internal/netdata/bart-stops.csv")
-	fmt.Fprintln(out, "stop_id,stop_code")
-	for _, r := range rows {
-		fmt.Fprintf(out, "%s,%s\n", r.id, r.code)
-	}
-	return nil
-}
-
-func readBARTStops(path string) (map[string]string, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	for _, line := range strings.Split(string(b), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || line == "stop_id,stop_code" {
-			continue
-		}
-		if id, code, ok := strings.Cut(line, ","); ok {
-			out[id] = code
-		}
-	}
-	return out, nil
 }

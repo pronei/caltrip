@@ -290,7 +290,7 @@ describe("before anything has loaded, and without script", () => {
   const ABSENT = ["No Caltrain trains", "0 trains", "No live data right now"];
   const st = corridor.station("millbrae")!;
   const areaFirst = (over: Partial<Parameters<typeof AreaSheet>[0]> = {}) => createElement(AreaSheet, {
-    station: st, systems: ["bart"], operators: OPERATORS, trains: [], picked: { kind: "none" }, onPick: () => {}, board: null, connections: [], notices: [], corridor, now: NOW, timetable: "loading", ...over,
+    station: st, systems: ["bart"], operators: OPERATORS, trains: [], picked: { kind: "none" }, onPick: () => {}, board: null, connections: [], notices: [], corridor, now: NOW, timetable: "loading", systemsOn: defaults(), empty: [], onSystem: () => {}, onUsual: () => {}, ...over,
   });
   it("the server's Bay and Area panes say what is on its way, never that something is absent", () => {
     const html = [bay(first), renderToString(areaFirst())];
@@ -575,7 +575,7 @@ describe("the Area sheet", () => {
   const st = corridor.station("millbrae")!;
   type AreaProps = Parameters<typeof AreaSheet>[0];
   const areaEl = (over: Partial<AreaProps> = {}) =>
-    createElement(AreaSheet, { station: st, systems: ["bart"], operators: OPERATORS, trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW, switches: createElement("div", { "data-chips": "" }), ...over });
+    createElement(AreaSheet, { station: st, systems: ["bart"], operators: OPERATORS, trains: TRAINS, picked: { kind: "none" }, onPick: () => {}, board: [], connections: [], notices: [], corridor, now: NOW, systemsOn: defaults(), empty: [], onSystem: () => {}, onUsual: () => {}, ...over });
   /** The Area pane as static markup, to read its order. */
   const area = (over: Partial<AreaProps> = {}) => renderToString(areaEl(over));
   const areaDoc = (over: Partial<AreaProps> = {}) => doc(areaEl(over));

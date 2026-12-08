@@ -4,6 +4,7 @@
 //                                                packages/data/generated/network-timetables.json
 //                                                apps/web/public/places/stops.json
 //   --gtfs-rg=<zip>    a local feed instead of downloading one (TRANSIT_511_API_KEY; --refresh downloads again)
+//   --gtfs-bart=<zip>  the same for BART's own GTFS (no key), whose platform ids go beside the regional ones
 //   --out=<dir>        writes the three files into one folder instead (the tests do)
 //   --today=YYYY-MM-DD the day the service dates are counted from (default: today in California)
 //
@@ -15,8 +16,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
-import { feed, openZip, serviceDates } from "./lib/gtfs.mjs";
-import { readNetwork, searchStops } from "./lib/network.mjs";
+import { bartFeed, feed, openZip, serviceDates } from "./lib/gtfs.mjs";
+import { bartPlatformIds, readNetwork, searchStops } from "./lib/network.mjs";
 import { BAY_BBOX, BBOX, DATA_GENERATED, MAP_DATA, REPO, TOOLS, WEB } from "./lib/paths.mjs";
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -38,11 +39,19 @@ const overrides = json(join(TOOLS, "interchanges.json"));
 const file = await feed("RG");
 // 511's regional bundle has no feed_info.txt version: its fingerprint names it instead.
 const fingerprint = `sha256:${createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12)}`;
+// BART's own GTFS (public, no key): its platform ids, which its real-time feed names stops by (#189).
+const bartZip = await openZip(await bartFeed());
+let bartIds;
+try {
+  bartIds = await bartPlatformIds(bartZip);
+} finally {
+  await bartZip.close();
+}
 const zip = await openZip(file);
 let built;
 try {
   const dates = await serviceDates(zip, new Date(`${today}T12:00:00Z`));
-  built = await readNetwork(zip, { caltrain, ...dates, overrides, built: today, bbox: BAY_BBOX, version: fingerprint });
+  built = await readNetwork(zip, { caltrain, ...dates, overrides, built: today, bbox: BAY_BBOX, version: fingerprint, bartIds });
 } finally {
   await zip.close();
 }

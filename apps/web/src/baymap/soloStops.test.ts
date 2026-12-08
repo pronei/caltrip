@@ -1,5 +1,5 @@
-// One system on alone: what the network file gives each station (its lines, the systems to change to, a platform's
-// twin, each system's stop spacing), and the dots a station is drawn as on its own lines.
+// One system on alone: what the network file gives each station (its lines, the systems to change to, each system's
+// stop spacing), and the dots a station is drawn as on its own lines.
 import { SYSTEMS } from "@caltrip/data/network";
 import raw from "@caltrip/data/generated/network.json";
 import type { Network } from "@caltrip/data/network";
@@ -37,24 +37,22 @@ describe("what the page's network says of each station", () => {
     expect(powell.on.map(([i]) => N.lines[i].name).sort()).toEqual(["J", "K", "L", "M", "N"]);
     for (const [i, alongM] of powell.on) expect(distance(powell.at, nearestPoint(i, alongM))).toBeLessThan(150);
   });
-  it("a platform no stop list names is on the lines running past it, and the twin of the listed stop beside it", () => {
-    const unlisted = N.stations.filter((s) => !N.lines.some((l) => l.stops.includes(N.stations.indexOf(s))));
-    // Only Muni has them (#225): the other direction's platform of a stop.
-    expect(new Set(unlisted.map((s) => s.system))).toEqual(new Set(["muni"]));
-    const twins = unlisted.filter((s) => s.twin !== undefined);
-    expect(twins.length).toBeGreaterThan(20);
-    for (const s of twins) {
-      const other = N.stations[s.twin!];
-      expect(other.system).toBe("muni");
-      expect(other.twin).toBeUndefined();
-      expect(distance(s.at, other.at), `${s.name} and ${other.name}`).toBeLessThan(250);
+  it("a stop's two platforms are one station, so no system has two stations 60 m apart (#225)", () => {
+    for (const system of SYSTEMS) {
+      const mine = N.stations.filter((s) => s.system === system);
+      for (const a of mine) for (const b of mine) if (a.id < b.id) expect(distance(a.at, b.at), `${a.name} and ${b.name}`).toBeGreaterThan(60);
     }
-    // Castro's two platforms: whichever the stop lists leave out is the twin of the other.
-    const castro = [named("muni", "Metro Castro Station/Outbound"), named("muni", "Metro Castro Station/Downtown")];
-    const [twin, kept] = castro[0].twin !== undefined ? castro : [castro[1], castro[0]];
-    expect(N.stations[twin.twin!]).toBe(kept);
-    // A station a stop list names is never a twin.
-    expect(N.stations.filter((s) => s.twin !== undefined && N.lines.some((l) => l.stops.includes(N.stations.indexOf(s))))).toEqual([]);
+    // Castro's, Van Ness's and Church & Duboce's platforms are named differently in the feed, and are one station each.
+    for (const name of ["Castro Station", "Van Ness Station", "Church St & Duboce Ave"]) expect(N.stations.filter((s) => s.system === "muni" && s.name === name), name).toHaveLength(1);
+    // Neighbouring stops are not twins: they stay two stations, whatever the distance.
+    expect(named("muni", "Judah St & 15th Ave").id).not.toBe(named("muni", "Judah St & 16th Ave").id);
+  });
+  it("a stop no stop list names (one only the other direction calls at) is on the lines running past it", () => {
+    const unlisted = N.stations.filter((s) => !N.lines.some((l) => l.stops.includes(N.stations.indexOf(s))));
+    // Only Muni has them, and few: a line's stop list is one direction's.
+    expect(new Set(unlisted.map((s) => s.system))).toEqual(new Set(["muni"]));
+    expect(unlisted.length).toBeLessThan(15);
+    for (const s of unlisted) for (const [i, alongM] of s.on) expect(distance(s.at, nearestPoint(i, alongM)), s.name).toBeLessThan(60);
   });
   it("says where a rider can change systems, both ways round, by the rule that ranks a place to change", () => {
     const n = raw as unknown as Network;
@@ -95,10 +93,10 @@ describe("a station's dots on its own lines", () => {
     // Five different places across the subway: the dots sit side by side, 5 px apart.
     expect(new Set(powell.dots.map((d) => d.offset)).size).toBe(5);
   });
-  it("for every system: each dot is on its line's shape, and a twin platform has no mark of its own", () => {
+  it("for every system: each dot is on its line's shape, and every station has a mark", () => {
     for (const system of SYSTEMS.filter((id) => id !== "caltrain")) {
       const marks = marksOf(system);
-      expect(marks.length).toBe(N.stations.filter((s) => s.system === system && s.twin === undefined).length);
+      expect(marks.length).toBe(N.stations.filter((s) => s.system === system).length);
       for (const m of marks) for (const d of m.dots) expect(nearestOn(MEASURED.get(d.line)!, d.at).d, `${m.id} on ${d.line}`).toBeLessThan(1);
     }
     // Every station of a system whose stop lists name all its stations has a dot.
@@ -138,14 +136,14 @@ describe("a station's dots on its own lines", () => {
 });
 
 describe("stopFeatures with one system on", () => {
-  it("leaves out a twin platform, and shows by the system's own spacing", () => {
+  it("shows by the system's own spacing", () => {
     const row = soloShows(N, "muni")!;
     const at = (zoom: number) => stopFeatures(N, only("muni"), zoom).features;
-    expect(at(15).length).toBe(N.stations.filter((s) => s.system === "muni" && s.twin === undefined).length);
+    expect(at(15).length).toBe(N.stations.filter((s) => s.system === "muni").length);
     expect(at(8).every((f) => f.properties.rank === 0)).toBe(true);
     expect(new Set(at(row.mark[1]).map((f) => f.properties.rank))).toEqual(new Set([0, 1]));
     expect(new Set(at(row.mark[2]).map((f) => f.properties.rank))).toEqual(new Set([0, 1, 2]));
-    // With another system on as well, the twins are back: nothing changes there.
+    // With another system on as well, the same stations show.
     expect(stopFeatures(N, { ...only("muni"), bart: true }, 15).features.filter((f) => f.properties.system === "muni").length).toBe(N.stations.filter((s) => s.system === "muni").length);
   });
   it("a placed station takes the place and the distance given, and says its mark is drawn on its lines", () => {

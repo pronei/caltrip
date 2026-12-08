@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { distance } from "../lib/geo.mjs";
 import { openZip } from "../lib/gtfs.mjs";
-import { partings, ranks, readNetwork, searchStops } from "../lib/network.mjs";
+import { bartPlatformIds, partings, ranks, readNetwork, searchStops } from "../lib/network.mjs";
 import { BAY_BBOX, BBOX } from "../lib/paths.mjs";
-import { regional } from "./fixture-zip.mjs";
+import { regional, zip as makeZip } from "./fixture-zip.mjs";
 
 // Five invented Caltrain stations; Millbrae is 60 m north of the fixture's BART parent station; Hillsdale is an Express stop.
 const at = { "san-francisco": [-122.3942, 37.7766], millbrae: [-122.4, 37.60054], belmont: [-122.2766, 37.5203], hillsdale: [-122.2975, 37.5375], "palo-alto": [-122.1649, 37.4436] };
@@ -68,6 +68,74 @@ test("a platform's stop_id leads to its station, and ids don't depend on row ord
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.ok(a.systems.find((s) => s.id === "bart").stations[0].stopIds.includes("BA:MLBR-1"));
 });
+test("BART's own platform ids join the regional ones; parents, entrances and codeless rows add nothing (#189)", async () => {
+  const stops = [
+    "stop_id,stop_code,stop_name,location_type,parent_station",
+    "MLBR,,Millbrae,1,", // a parent
+    "MLBR-1,BA:MLBR-1,Millbrae,0,MLBR",
+    "MLBR-2,BA:MLBR-2,Millbrae,0,MLBR",
+    "MLBR-E,BA:MLBR-E,Millbrae entrance,2,MLBR", // an entrance
+    "WARM-1,,Warm Springs,0,WARM", // no code
+    "SBRN-1,BA:SBRN,San Bruno,0,",
+  ].join("\n");
+  const bartPath = join(dir, "bart.zip");
+  writeFileSync(bartPath, makeZip({ "stops.txt": `${stops}\n` }));
+  const bartZip = await openZip(bartPath);
+  const bartIds = await bartPlatformIds(bartZip);
+  await bartZip.close();
+  assert.deepEqual([...bartIds], [["BA:MLBR-1", ["MLBR-1"]], ["BA:MLBR-2", ["MLBR-2"]], ["BA:SBRN", ["SBRN-1"]]]);
+  const bart = (opts2) => readNetwork(zip, opts2).then((r) => r.network.systems.find((s) => s.id === "bart"));
+  const without = await bart(opts), withIds = await bart({ ...opts, bartIds });
+  const ids = (sys, id) => sys.stations.find((s) => s.id === id).stopIds;
+  assert.deepEqual(ids(withIds, "bart:mlbr"), [...ids(without, "bart:mlbr"), "MLBR-1", "MLBR-2"].sort());
+  assert.deepEqual(ids(withIds, "bart:sbrn"), [...ids(without, "bart:sbrn"), "SBRN-1"].sort());
+  assert.deepEqual(ids(withIds, "bart:ssan"), ids(without, "bart:ssan"), "no BART platform names it");
+  // The same bytes from either order, and the regional ids stay.
+  assert.ok(ids(withIds, "bart:mlbr").includes("BA:MLBR-1"));
+  assert.equal(JSON.stringify(await bart({ ...opts, bartIds })), JSON.stringify(withIds));
+});
+test("a stop's two platforms are one station whatever they are called; neighbouring stops stay two (#225)", async () => {
+  const csv = (rows) => `${rows.join("\n")}\n`;
+  const lat = 37.76, lon = (m) => (-122.5 + m / 88000).toFixed(6); // metres east of the first stop, near enough
+  const stops = [
+    ["SF:V1", "Metro Van Ness Station", lat, lon(0)],
+    ["SF:V2", "Van Ness Station Outbound", (lat + 0.00012).toFixed(6), lon(0)], // 13 m away, the other way: one station
+    ["SF:J1", "Judah St & 15th Ave", lat, lon(1000)],
+    ["SF:J2", "Judah St & 16th Ave", lat, lon(1075)], // 75 m on, the other way: a neighbour, not a twin
+    ["SF:K1", "King St & 4th St", lat, lon(2000)],
+    ["SF:K2", "4th St & King St", (lat + 0.0009).toFixed(6), lon(2000)], // 100 m away, the same junction named the other way round
+    ["SF:W1", "Far Stop", lat, lon(3000)],
+    ["SF:W2", "Another Name", (lat + 0.0009).toFixed(6), lon(3000)], // 100 m away, other direction, other streets: two stations
+    ["SF:X1", "Along St & 1st Ave", lat, lon(4000)],
+    ["SF:X2", "Along St & 2nd Ave", lat, lon(4030)], // 30 m on but the same way: two stations
+    ["SF:C1", "Church St & 18th St", lat, lon(5000)],
+    ["SF:C2", "Right Of Way/18th St", (lat + 0.00034).toFixed(6), lon(5000)], // 38 m away, the other way, named nothing alike: one station
+  ].map(([id, name, la, lo]) => `${id},"${name}",${la},${lo},0,`);
+  const trip = (id, dir, ids) => ids.map((st, i) => `${id},${i + 1},${st},08:${String(i).padStart(2, "0")}:00,08:${String(i).padStart(2, "0")}:00,0,0`);
+  const z = makeZip({
+    "routes.txt": csv(["route_id,agency_id,route_short_name,route_long_name,route_type,route_color", "SF:N,SF,N,Judah,0,005B95"]),
+    "calendar.txt": csv(["service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date", "wk,1,1,1,1,1,1,1,20261101,20270131"]),
+    "trips.txt": csv(["route_id,service_id,trip_id,direction_id,shape_id", "SF:N,wk,out,0,", "SF:N,wk,back,1,"]),
+    "stop_times.txt": csv(["trip_id,stop_sequence,stop_id,arrival_time,departure_time,pickup_type,drop_off_type", ...trip("out", 0, ["SF:V1", "SF:J1", "SF:K1", "SF:W1", "SF:X1", "SF:X2", "SF:C1"]), ...trip("back", 1, ["SF:C2", "SF:W2", "SF:K2", "SF:J2", "SF:V2"])]),
+    "stops.txt": csv(["stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station", ...stops]),
+  });
+  const path = join(dir, "muni-only.zip");
+  writeFileSync(path, z);
+  const only = await openZip(path);
+  const muni = (await readNetwork(only, opts)).network.systems.find((s) => s.id === "muni");
+  await only.close();
+  assert.deepEqual(muni.stations.map((st) => [st.name, st.stopIds]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), [
+    ["Another Name", ["SF:W2"]],
+    ["Along St & 1st Ave", ["SF:X1"]],
+    ["Along St & 2nd Ave", ["SF:X2"]],
+    ["Church St & 18th St", ["SF:C1", "SF:C2"]],
+    ["Far Stop", ["SF:W1"]],
+    ["Judah St & 15th Ave", ["SF:J1"]],
+    ["Judah St & 16th Ave", ["SF:J2"]],
+    ["King St & 4th St", ["SF:K1", "SF:K2"]],
+    ["Van Ness Station", ["SF:V1", "SF:V2"]], // "Metro " and " Outbound" are not part of the name
+  ].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+});
 test("platforms of one name within 250 m are one station", async () => {
   const muni = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni");
   assert.deepEqual(muni.stations.find((s) => s.id === "muni:a").stopIds, ["SF:A", "SF:A1"]);
@@ -113,7 +181,8 @@ test("the CLI writes the network, its timetables and the search stops, the same 
   const { spawnSync } = await import("node:child_process");
   const { readFileSync } = await import("node:fs");
   const script = new URL("../build-network.mjs", import.meta.url).pathname;
-  const run = (out) => spawnSync("node", [script, `--gtfs-rg=${join(dir, "rg.zip")}`, `--out=${out}`, "--today=2026-11-24"], { encoding: "utf8", env: { ...process.env, TRANSIT_511_API_KEY: "" } });
+  writeFileSync(join(dir, "bart.zip"), makeZip({ "stops.txt": "stop_id,stop_code,stop_name,location_type,parent_station\nMLBR-1,BA:MLBR-1,Millbrae,0,MLBR\n" }));
+  const run = (out) => spawnSync("node", [script, `--gtfs-rg=${join(dir, "rg.zip")}`, `--gtfs-bart=${join(dir, "bart.zip")}`, `--out=${out}`, "--today=2026-11-24"], { encoding: "utf8", env: { ...process.env, TRANSIT_511_API_KEY: "" } });
   const [a, b] = [join(dir, "a"), join(dir, "b")];
   for (const out of [a, b]) {
     const r = run(out);
@@ -126,6 +195,7 @@ test("the CLI writes the network, its timetables and the search stops, the same 
   }
   const n = JSON.parse(readFileSync(join(a, "network.json"), "utf8"));
   assert.deepEqual([n.about.weekday, n.about.saturday], ["20261125", "20261128"]);
+  assert.ok(n.systems.find((s) => s.id === "bart").stations.some((st) => st.stopIds.includes("MLBR-1")), "BART's own ids are in the file");
 });
 
 test("a feed with no feed_info.txt is versioned by its calendar's span", async () => {

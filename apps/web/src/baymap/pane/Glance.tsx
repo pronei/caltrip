@@ -12,14 +12,12 @@ import { howKnown, otherTrainParts, systemOfPick, vehicleWords, whereIs } from "
 import { capital, KindTile, type NextStop } from "./Picked";
 import { TIMETABLE_FAILED } from "../sheets";
 import { CALTRAIN_OFF } from "./TrainsNow";
+import { BAY_TITLE } from "./labels";
 import p from "./pane.module.css";
 
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
 const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 const dot = <> <span aria-hidden="true">·</span> </>;
-
-/** The Bay pane's title, which the glance's button name starts with. */
-export const BAY_TITLE = "Trains on the Bay now";
 
 export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock, station, next, stationName, departure, feedOf, lineOf, surface = "sheet", failed = false }: {
   picked: Picked;
