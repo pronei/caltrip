@@ -57,7 +57,7 @@ Measured at the end of WP1 (#67), against the `main` column above (KB gzip):
 
 Every page is within the 2 KB rule. What kept it there:
 
-- **Kit tree-shaking.** `astro.config.mjs` marks the kit's component modules free of side effects. Without that, importing from the `@caltrip/ui` barrel put the whole kit (27.7 KB raw) into every island page, and the stub swap alone grew pages by up to 7 KB gzip.
+- **Kit tree-shaking.** `astro.config.mjs` marks the kit's component modules free of side effects. Without that, importing from the `@caltrip/ui` barrel put the whole kit (27.7 KB raw) into every island page, and the stub swap alone grew pages by up to 7 KB gzip. Tree-shaking drops unused components' script, not their CSS: Astro picks a page's stylesheets from its module graph before tree-shaking, and the barrel reaches every component, so every page carried the whole kit's CSS (11–12 render-blocking sheets and ~32 KB of inline styles, ~22 KB brotli). `apps/web/kit-imports.mjs`, a build-only Vite plugin, rewrites the app's named imports from the barrel to the modules that define them, so a page carries only its components' CSS (5–12 KB brotli; #256).
 - **Lazy pair code.** Other station pairs and `?at=` moments load `lib/trips.ts` (1.8 KB gzip) or `lib/hero.ts` (0.8 KB) with `import()`, and only when needed. The cost is Vite's preload helper (0.8 KB gzip) in the initial script of Now, Plan and Timetable.
 - **Fewer islands.** StatusStrip on Now and the Cadence on Plan are no longer islands of their own: the strip is static HTML, and the Cadence lives inside the Plan island.
 - **A plain line for an empty Timetable panel** instead of EmptyState, which saves 0.7 KB on that page.
