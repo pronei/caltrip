@@ -647,6 +647,140 @@
    "w": 1280,
    "h": 1100,
    "title": "Spec · third pass: switching systems on and off"
+  },
+  "CardsChips.dc.html": {
+   "x": 17000,
+   "y": 0,
+   "w": 1640,
+   "h": 1560,
+   "title": "Parts · the chip, every state, and each system’s lines",
+   "is_interactive": true
+  },
+  "AlertsFilter.dc.html": {
+   "x": 18720,
+   "y": 0,
+   "w": 1960,
+   "h": 1900,
+   "title": "Parts · Alerts, filtered by subject, at 390 and 1440",
+   "is_interactive": true
+  },
+  "Chip.dc.html": {
+   "x": 17000,
+   "y": 20760,
+   "w": 120,
+   "h": 44,
+   "title": "Component · Chip",
+   "is_interactive": true
+  },
+  "LineChips.dc.html": {
+   "x": 17200,
+   "y": 20760,
+   "w": 368,
+   "h": 96,
+   "title": "Component · LineChips",
+   "is_interactive": true
+  },
+  "CardsLists.dc.html": {
+   "x": 17000,
+   "y": 2020,
+   "w": 1840,
+   "h": 5880,
+   "title": "Parts · a system’s card with its lists · Daylight",
+   "is_interactive": true
+  },
+  "CardsListsDark.dc.html": {
+   "x": 18920,
+   "y": 2020,
+   "w": 1840,
+   "h": 5880,
+   "title": "Parts · a system’s card with its lists · Railroad Earth",
+   "is_interactive": true
+  },
+  "CardsCaltrainCard.dc.html": {
+   "x": 20840,
+   "y": 2020,
+   "w": 1000,
+   "h": 3700,
+   "title": "Parts · Caltrain’s card, if its lists move in (later)",
+   "is_interactive": true
+  },
+  "SystemLists.dc.html": {
+   "x": 17648,
+   "y": 20760,
+   "w": 368,
+   "h": 3020,
+   "title": "Component · SystemLists",
+   "is_interactive": true
+  },
+  "PhoneStHalf.dc.html": {
+   "x": 17000,
+   "y": 8020,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Rockridge picked · its card in the sheet at half · Daylight",
+   "is_interactive": true
+  },
+  "PhoneStHalfDark.dc.html": {
+   "x": 17470,
+   "y": 8020,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Rockridge picked · half · Railroad Earth",
+   "is_interactive": true
+  },
+  "PhoneStPeek.dc.html": {
+   "x": 17940,
+   "y": 8020,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Rockridge picked · the glance at peek · Daylight",
+   "is_interactive": true
+  },
+  "PhoneStPeekDark.dc.html": {
+   "x": 18410,
+   "y": 8020,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Rockridge picked · peek · Railroad Earth",
+   "is_interactive": true
+  },
+  "CardsStationSheet.dc.html": {
+   "x": 18880,
+   "y": 8020,
+   "w": 1960,
+   "h": 1460,
+   "title": "Parts · the station’s card in the sheet, every state",
+   "is_interactive": true
+  },
+  "CardsSheet.dc.html": {
+   "x": 17000,
+   "y": 9600,
+   "w": 2700,
+   "h": 1420,
+   "title": "Parts · the sheet: its handle, a drag, and Systems as a toggle",
+   "is_interactive": true
+  },
+  "Spec4.dc.html": {
+   "x": 21240,
+   "y": 0,
+   "w": 1280,
+   "h": 2560,
+   "title": "Spec · fourth pass: lists by line, the station card in the sheet, the sheet"
+  },
+  "StationInSheet.dc.html": {
+   "x": 18096,
+   "y": 20760,
+   "w": 358,
+   "h": 260,
+   "title": "Component · StationInSheet"
+  },
+  "PhoneSheet4.dc.html": {
+   "x": 18534,
+   "y": 20760,
+   "w": 390,
+   "h": 844,
+   "title": "Component · PhoneSheet4",
+   "is_interactive": true
   }
  },
  "order": [
@@ -731,7 +865,24 @@
   "CardsSet.dc.html",
   "CardsSysButton.dc.html",
   "CardsLines.dc.html",
-  "SpecSystems.dc.html"
+  "SpecSystems.dc.html",
+  "CardsChips.dc.html",
+  "AlertsFilter.dc.html",
+  "Chip.dc.html",
+  "LineChips.dc.html",
+  "CardsLists.dc.html",
+  "CardsListsDark.dc.html",
+  "CardsCaltrainCard.dc.html",
+  "SystemLists.dc.html",
+  "PhoneStHalf.dc.html",
+  "PhoneStHalfDark.dc.html",
+  "PhoneStPeek.dc.html",
+  "PhoneStPeekDark.dc.html",
+  "CardsStationSheet.dc.html",
+  "CardsSheet.dc.html",
+  "Spec4.dc.html",
+  "StationInSheet.dc.html",
+  "PhoneSheet4.dc.html"
  ],
  "notes": {
   "t-desk": {
@@ -826,6 +977,26 @@
    "y": 0,
    "w": 380,
    "text": "Answers docs/design/map-systems-brief.md (PR 215). The owner chose on Dec 5: the one-system view stays what is left when the others are off, and is announced; every system may be switched off, with a way back; a returning rider gets their own choice, marked only on the Systems button. The rest is on the spec board, each line the design proposes marked so. SystemCard gained one state (on, nothing running) and Layers a status line and “Show the usual systems”. Not drawn: the map itself in each set. This canvas’s maps are pictures of the built site and none exists for these sets. Illustrative: train counts and the two “next” times."
+  },
+  "t-fourth": {
+   "x": 17000,
+   "y": -300,
+   "text": "Fourth pass · lists by line, the station card in the sheet, the sheet",
+   "kind": "title1",
+   "maxW": 5520
+  },
+  "t-fourth-comp": {
+   "x": 17000,
+   "y": 20460,
+   "text": "Fourth pass · components",
+   "kind": "title1",
+   "maxW": 3600
+  },
+  "n-fourth": {
+   "x": 22600,
+   "y": 0,
+   "w": 380,
+   "text": "Answers docs/design/map-lists-and-sheet-brief.md (#236, #232, #247, #235). All five asks are drawn; decisions, measurements, keyboard, screen-reader lines, motion and the small rulings are on the spec board to the left, each line the design proposes marked so. Owner, Dec 8: a chip carries the line’s name as riders say it (Green, N, ACE), not a two-letter code. SystemCard gained one optional prop, lists; no earlier board sets it and none changed. From the data: lines, names, colours, stops in line order, other lines at a stop, places to change (network file, 511 regional GTFS, Dec 8). Illustrative: every train in the lists, Rockridge’s times, the alerts. Not drawn: the desktop’s station card (the Station card canvas, boards 3 and 4, still stands) and the map moving under a drag."
   }
  },
  "designSystems": [

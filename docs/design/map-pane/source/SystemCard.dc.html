@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="ds/caltrain/components/bundle.css">
 <script src="ds/caltrain/components/bundle.js"></script>
 <link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
 </head>
 <body>
 <x-dc>
@@ -83,11 +84,16 @@ body{margin:0}
 <p class="mp-sc-how"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>{{d.how}}</p>
 </div>
 </sc-if>
+<sc-if value="{{showLists}}" hint-placeholder-val="{{false}}">
+<div class="mp4-sc-lists">
+<dc-import name="SystemLists" theme="{{theme}}" system="{{system}}" line="{{line}}" state="{{listState}}" picked="{{listPicked}}" max="{{listMax}}" at="{{listAt}}" hint-size="100%,1200px"></dc-import>
+</div>
+</sc-if>
 </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"bart"},"state":{"editor":"enum","options":["rest","hover","peek","pinned"],"default":"rest"},"mode":{"editor":"enum","options":["on","off","nolive","missing","solo","quiet"],"default":"on"},"up":{"editor":"boolean","default":false},"focus":{"editor":"boolean","default":false},"pointer":{"editor":"boolean","default":false},"onEnter":{"editor":null},"onLeave":{"editor":null},"onToggle":{"editor":null},"onSwitch":{"editor":null},"pointerAt":{"editor":null},"fading":{"editor":"boolean","default":false},"$preview":{"width":368,"height":300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"bart"},"state":{"editor":"enum","options":["rest","hover","peek","pinned"],"default":"rest"},"mode":{"editor":"enum","options":["on","off","nolive","missing","solo","quiet"],"default":"on"},"up":{"editor":"boolean","default":false},"focus":{"editor":"boolean","default":false},"pointer":{"editor":"boolean","default":false},"onEnter":{"editor":null},"onLeave":{"editor":null},"onToggle":{"editor":null},"onSwitch":{"editor":null},"pointerAt":{"editor":null},"fading":{"editor":"boolean","default":false},"lists":{"editor":"boolean","default":false},"line":{"editor":"text","default":""},"listState":{"editor":"enum","options":["live","none","loading","silent"],"default":"live"},"listPicked":{"editor":"int","default":-1},"listMax":{"editor":"int","default":0},"listAt":{"editor":"text","default":""},"$preview":{"width":368,"height":300}}'>
 // Names, lines and their colours: the weekly network file (511 regional GTFS, 2026-11-25). Train counts are
 // illustrative. Rates are the service's: positions every 60 s, BART's stop times every 30 s (they stretch when keys
 // are short, which the general key's halo says in time).
@@ -127,17 +133,20 @@ class Component extends DCLogic {
     const own = !this.props.onToggle;
     const note = missing ? 'Not in this week’s data' : !on ? d.off : mode === 'nolive' ? 'No live data right now' : mode === 'quiet' ? (d.quiet || 'On · nothing running right now') : d.on;
     const open = st === 'peek' || st === 'pinned';
+    // Fourth pass: with its system on alone, a pinned card holds its lists, and the chips stand in for the key's Lines.
+    const lists = !!this.props.lists && (sys === 'bart' || sys === 'muni' || sys === 'ferry');
     return {
       theme: this.props.theme === 'dark' ? 'dark' : 'light',
       system: sys, d, cls: 'mp-sc mp-sys-' + sys, state: st,
       on: on ? 'true' : 'false', missing: missing ? 'true' : 'false', isMissing: missing,
       up: this.props.up ? 'true' : 'false', focus: this.props.focus ? 'true' : 'false', fading: this.props.fading ? 'true' : 'false',
       pointer: !!this.props.pointer, pointerX: (this.props.pointerAt || 150) + 'px',
+      showLists: lists && st === 'pinned', line: this.props.line || '', listState: this.props.listState || 'live', listPicked: this.props.listPicked === undefined ? -1 : Number(this.props.listPicked), listMax: Number(this.props.listMax) || 0, listAt: this.props.listAt || '',
       note, open, expanded: st === 'pinned' ? 'true' : 'false',
       keyId: 'key-' + sys, keyLabel: d.name + ' on the map',
       checked: on ? 'true' : 'false', switchLabel: d.name + ' on the map',
       isCaltrain: sys === 'caltrain', isOther: sys !== 'caltrain',
-      hasLines: !!d.lines, linesHead: sys === 'ferry' ? 'Routes' : 'Lines', lines: (d.lines || []).map(([n, c]) => ({ name: n, color: c })),
+      hasLines: !!d.lines && !lists, linesHead: sys === 'ferry' ? 'Routes' : 'Lines', lines: (d.lines || []).map(([n, c]) => ({ name: n, color: c })),
       linesNote: mode === 'solo' ? 'Each in its own colour now: ' + d.name + ' is the only system on.' : 'Each in its own colour while ' + d.name + ' is the only system on.',
       marksHead: sys === 'ferry' ? 'Boats' : 'Trains', stopsHead: sys === 'caltrain' ? 'Stations' : sys === 'muni' ? 'Stops' : 'Stations',
       marks: MARKS[sys].map(([state, label]) => ({ state, label, system: sys === 'caltrain' ? undefined : sys, cls: label.length > 24 ? 'mp-wide' : '' })),

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The phone’s sheet: a station’s card in it, the drag, the Systems toggle</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-screen" data-theme="{{theme}}" style="width: 390px; height: 844px;">
+<img class="mp-map" src="{{map}}" alt="{{mapAlt}}">
+<button type="button" class="mp-fab mp4-sys" aria-expanded="{{sysOpen}}" aria-controls="p4-sheet" onClick="{{toSystems}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 16l9 5 9-5"></path></svg>Systems</button>
+<p class="mp-tag ct-text-badge" style="left: 16px; top: 68px; margin: 0; max-width: 300px; line-height: 14px;">{{tag}}</p>
+<sc-if value="{{hasMark}}" hint-placeholder-val="{{false}}">
+<span class="mp4-pick" style="left: 30px; top: 311px;" aria-hidden="true"><span class="mp4-pick-ring"></span><span class="mp4-pick-name">Rockridge</span></span>
+</sc-if>
+<dc-import name="MapChrome" theme="{{theme}}" device="phone" sheet="{{chromeSheet}}" bearing="{{bearing}}" meters="{{meters}}" pixels="{{pixels}}" shortcut="{{shortcut}}" disabled="{{away}}" hint-size="390px,844px"></dc-import>
+<sc-if value="{{guides}}" hint-placeholder-val="{{false}}">
+<span class="mp4-guide" style="bottom: 772px;" aria-hidden="true"><i>full · 72px under the top</i></span>
+<span class="mp4-guide" style="bottom: 422px;" aria-hidden="true"><i>half · 50dvh</i></span>
+<span class="mp4-guide" style="bottom: 92px;" aria-hidden="true"><i>peek · 92px</i></span>
+</sc-if>
+<div class="mp-sheet" id="p4-sheet" style="height: {{sheetH}};">
+<sc-if value="{{isPeek}}" hint-placeholder-val="{{false}}">
+<div class="mp-pane mp-pane-sheet">
+<button type="button" class="mp-glance mp4-grab" aria-expanded="false" onClick="{{step}}">
+<span class="mp-bar" aria-hidden="true"></span>
+<sc-if value="{{isStation}}" hint-placeholder-val="{{false}}">
+<span class="mp-g1"><span class="mp-gtile mp-sys-bart" aria-hidden="true"><dc-import name="Kind" system="bart" size="17px" hint-size="17px,17px"></dc-import></span><span>Rockridge</span><span class="mp4-g-sys">BART</span><span class="mp-push"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="17:59"></x-import></span></span>
+<span class="mp-g2">Next: Yellow line to Millbrae<span aria-hidden="true">·</span>in 2 min<span aria-hidden="true">·</span>estimated</span>
+</sc-if>
+<sc-if value="{{notStation}}" hint-placeholder-val="{{true}}">
+<span class="mp-g1">Trains on the Bay now</span>
+<span class="mp-g2">11 Caltrain trains<span aria-hidden="true">·</span>Tue, Dec 1<span class="mp-mono">5:57 PM</span></span>
+</sc-if>
+</button>
+</div>
+</sc-if>
+<sc-if value="{{isUp}}" hint-placeholder-val="{{true}}">
+<div class="mp-pane mp-pane-sheet">
+<button type="button" class="mp-handle mp4-grab" data-drag="{{drag}}" aria-label="{{stepLabel}}" onClick="{{step}}"><span class="mp-bar" aria-hidden="true"></span><sc-if value="{{dragging}}" hint-placeholder-val="{{false}}"><span class="mp4-touch" aria-hidden="true"></span></sc-if></button>
+<div class="mp-head"><h2 class="ct-text-title mp-title">Trains on the Bay now</h2><p class="mp-sub">Tuesday, Dec 1 · <span class="mp-mono">5:57 PM</span></p></div>
+<div class="mp-body">
+<sc-if value="{{isStation}}" hint-placeholder-val="{{false}}">
+<dc-import name="StationInSheet" theme="{{theme}}" state="live" hint-size="100%,260px"></dc-import>
+<div style="height: 24px;"></div>
+<dc-import name="TrainsNow" theme="{{theme}}" state="live" hint-size="100%,1120px"></dc-import>
+</sc-if>
+<sc-if value="{{isSystems}}" hint-placeholder-val="{{false}}">
+<dc-import name="Layers" theme="{{theme}}" systems="default" hint-size="100%,620px"></dc-import>
+</sc-if>
+<sc-if value="{{isBay}}" hint-placeholder-val="{{true}}">
+<dc-import name="TrainsNow" theme="{{theme}}" state="live" hint-size="100%,1120px"></dc-import>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"scene":{"editor":"enum","options":["bay","station","systems"],"default":"bay"},"height":{"editor":"enum","options":["peek","half","full","drag"],"default":"half"},"guides":{"editor":"boolean","default":false},"down":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+// Backdrops are this canvas's own (PhoneScreen): the Bay, and the Berkeley and Oakland hills for a picked BART
+// station, whose stop at the left is Rockridge. The built map brings a picked mark to the middle of the map above
+// the sheet; this picture can't move. Times and trains: illustrative.
+const MAPS = {
+  bay: ['/_blob/45d9a8d16dc1f1f0e3df5dc6475189cd', '/_blob/4e79953fbe541c01c77502bfe53423cc'],
+  hills: ['/_blob/c22662d6e279406c1ea2570ed1fbc692', '/_blob/d405477df297a5bf358e29e038fa6709']
+};
+const H = { peek: 92, half: 422, full: 772, drag: 300 };
+// The handle steps to the nearer height in the direction it last went: peek, half, full, then half, peek.
+const UP = { peek: 'half', half: 'full', full: 'half' };
+const DOWN = { full: 'half', half: 'peek', peek: 'half' };
+const SAYS = { half: 'Show half the sheet', full: 'Show the whole sheet', peek: 'Show less of the sheet' };
+
+class Component extends DCLogic {
+  state = { height: null, scene: null, down: null };
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    const scene = this.state.scene || this.props.scene || 'bay';
+    const height = this.state.height || this.props.height || 'half';
+    const down = this.state.down !== null ? this.state.down : (!!this.props.down || height === 'full');
+    const station = scene === 'station';
+    const next = height === 'drag' ? 'half' : (down ? DOWN : UP)[height];
+    const open = scene === 'systems' && height !== 'peek';
+    return {
+      theme: dark ? 'dark' : 'light',
+      map: MAPS[station ? 'hills' : 'bay'][dark ? 1 : 0],
+      mapAlt: station ? 'Map of the Berkeley and Oakland hills, with BART’s line and Rockridge picked' : 'Map of the Bay, turned so the Peninsula runs down the screen',
+      tag: station ? 'Illustrative times' : 'Illustrative: BART, VTA and Muni trains, report ages, delays',
+      hasMark: station && height !== 'full',
+      chromeSheet: height === 'drag' ? 'half' : height, bearing: station ? 0 : -30, meters: station ? 1000 : 10000, pixels: station ? 50 : 69,
+      shortcut: station ? 'none' : 'bay', away: station,
+      guides: !!this.props.guides, sheetH: H[height] + 'px',
+      isPeek: height === 'peek', isUp: height !== 'peek',
+      isStation: station, notStation: !station, isSystems: scene === 'systems', isBay: scene === 'bay',
+      drag: height === 'drag' ? 'dragging' : 'rest', dragging: height === 'drag',
+      sysOpen: open ? 'true' : 'false', stepLabel: SAYS[next],
+      step: () => this.setState({ height: next, down: next === 'full' ? true : next === 'peek' ? false : down }),
+      // A toggle: opens to On the map at half; pressed again there, lowers the sheet to its peek.
+      toSystems: () => this.setState(open ? { height: 'peek', scene: station ? 'station' : 'bay', down: false } : { height: 'half', scene: 'systems' })
+    };
+  }
+}
+</script>
+</body>
+</html>

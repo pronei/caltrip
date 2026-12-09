@@ -90,10 +90,33 @@ Design system on the canvas: Caltrip (https://claude.ai/artifact/WS6jHvPxkWhoULN
 | 80 | Parts · the phone’s Systems button says when the set isn’t the usual one | 1180 × 360 | [80-CardsSysButton.png](80-CardsSysButton.png) |
 | 81 | Parts · one system’s lines in both themes, and shared track | 1440 × 680 | [81-CardsLines.png](81-CardsLines.png) |
 | 82 | Spec · third pass: switching systems on and off | 1280 × 1100 | [82-SpecSystems.png](82-SpecSystems.png) |
+| 83 | Parts · the chip, every state, and each system’s lines (interactive) | 1640 × 1560 | [83-CardsChips.png](83-CardsChips.png) |
+| 84 | Parts · Alerts, filtered by subject, at 390 and 1440 (interactive) | 1960 × 1900 | [84-AlertsFilter.png](84-AlertsFilter.png) |
+| 85 | Component · Chip (interactive) | 120 × 44 | [85-Chip.png](85-Chip.png) |
+| 86 | Component · LineChips (interactive) | 368 × 96 | [86-LineChips.png](86-LineChips.png) |
+| 87 | Parts · a system’s card with its lists · Daylight (interactive) | 1840 × 5880 | [87-CardsLists.png](87-CardsLists.png) |
+| 88 | Parts · a system’s card with its lists · Railroad Earth (interactive) | 1840 × 5880 | [88-CardsListsDark.png](88-CardsListsDark.png) |
+| 89 | Parts · Caltrain’s card, if its lists move in (later) (interactive) | 1000 × 3700 | [89-CardsCaltrainCard.png](89-CardsCaltrainCard.png) |
+| 90 | Component · SystemLists (interactive) | 368 × 3020 | [90-SystemLists.png](90-SystemLists.png) |
+| 91 | Phone 390 · Rockridge picked · its card in the sheet at half · Daylight (interactive) | 390 × 844 | [91-PhoneStHalf.png](91-PhoneStHalf.png) |
+| 92 | Phone 390 · Rockridge picked · half · Railroad Earth (interactive) | 390 × 844 | [92-PhoneStHalfDark.png](92-PhoneStHalfDark.png) |
+| 93 | Phone 390 · Rockridge picked · the glance at peek · Daylight (interactive) | 390 × 844 | [93-PhoneStPeek.png](93-PhoneStPeek.png) |
+| 94 | Phone 390 · Rockridge picked · peek · Railroad Earth (interactive) | 390 × 844 | [94-PhoneStPeekDark.png](94-PhoneStPeekDark.png) |
+| 95 | Parts · the station’s card in the sheet, every state (interactive) | 1960 × 1460 | [95-CardsStationSheet.png](95-CardsStationSheet.png) |
+| 96 | Parts · the sheet: its handle, a drag, and Systems as a toggle (interactive) | 2700 × 1420 | [96-CardsSheet.png](96-CardsSheet.png) |
+| 97 | Spec · fourth pass: lists by line, the station card in the sheet, the sheet | 1280 × 2560 | [97-Spec4.png](97-Spec4.png) |
+| 98 | Component · StationInSheet | 358 × 260 | [98-StationInSheet.png](98-StationInSheet.png) |
+| 99 | Component · PhoneSheet4 (interactive) | 390 × 844 | [99-PhoneSheet4.png](99-PhoneSheet4.png) |
+
+**Boards 83 to 99 were added on 2026-12-08** (the fourth pass, answering [`../map-lists-and-sheet-brief.md`](../map-lists-and-sheet-brief.md): the chip, a system’s card with its lists, the station’s card in the phone’s sheet, the sheet’s drag, and the spec on board 97) and are the only pictures taken that day; no earlier board’s markup changed except `SystemCard.dc.html`, which gained an optional `lists` prop no earlier board sets. `source/pass4.css` holds the pass’s styles. Board 99 (Component · PhoneSheet4) asked for `/{{map}}` while rendering: the raw `<img src>` before the runtime filled it in, not a missing file.
 
 **Boards 79 to 82 were added on 2026-12-05** (the third pass, answering [`../map-systems-brief.md`](../map-systems-brief.md)) and are the only pictures taken that day; boards 1 to 78 are the 2026-11-29 export. `source/` is current for the files the third pass changed (`canvas.json`, `pane.css`, `SystemCard.dc.html`, `Layers.dc.html`) and its four new boards. SystemCard gained one state (on, nothing running) and Layers a status line and "Show the usual systems"; the earlier boards that mount them look as they did, but were not rendered again.
 
 ## Notes on the canvas
+
+- **Fourth pass · lists by line, the station card in the sheet, the sheet**
+- Answers docs/design/map-lists-and-sheet-brief.md (#236, #232, #247, #235). All five asks are drawn; decisions, measurements, keyboard, screen-reader lines, motion and the small rulings are on the spec board to the left, each line the design proposes marked so. Owner, Dec 8: a chip carries the line’s name as riders say it (Green, N, ACE), not a two-letter code. SystemCard gained one optional prop, lists; no earlier board sets it and none changed. From the data: lines, names, colours, stops in line order, other lines at a stop, places to change (network file, 511 regional GTFS, Dec 8). Illustrative: every train in the lists, Rockridge’s times, the alerts. Not drawn: the desktop’s station card (the Station card canvas, boards 3 and 4, still stands) and the map moving under a drag.
+- **Fourth pass · components**
 
 - **Third pass · switching systems on and off**
 - Answers docs/design/map-systems-brief.md (PR 215). The owner chose on Dec 5: the one-system view stays what is left when the others are off, and is announced; every system may be switched off, with a way back; a returning rider gets their own choice, marked only on the Systems button. The rest is on the spec board, each line the design proposes marked so. Not drawn: the map itself in each set. Illustrative: train counts and the two “next” times.
