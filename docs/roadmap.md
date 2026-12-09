@@ -184,6 +184,20 @@ To hand one off: `Do issue #<n>. Read CLAUDE.md first, then the issue and the br
 
 Not cut, and why: Caltrain's own lists moving into its card (the owner's "eventually", note 1); reversing direction with motion (two questions open, above); #235, #238 to #243 and the bugs keep their own issues.
 
+## The fourth pass, drawn, 2026-12-08: the order to build it
+
+The design pass is on the Map pane canvas as boards 83 to 99 (`docs/design/map-pane/`, the spec on board 97). The owner ruled that a chip carries the line's name as riders say it, not a code; the briefs are edited to match and now name their boards. The packages share the kit's Sheet, `islands/BayMap.tsx` and `pane/SystemStations.tsx`, so the map's run one after another:
+
+| Order | Package | Issues | Starts after |
+| --- | --- | --- | --- |
+| 1 | [WP29 Kit groundwork](roadmap/wp29-kit-groundwork.md): the Chip, and the pane's loose ends | #241 #239 #243 | now |
+| 2 | [WP27 The phone's sheet](roadmap/wp27-phone-sheet.md) | #247 | WP29 |
+| 3 | [WP26 A system's lists by line](roadmap/wp26-system-lists.md) | #236 | WP27 |
+| 4 | [WP25 A card for any station](roadmap/wp25-station-cards.md) | #232 | WP26 |
+| beside 2 to 4 | Alerts filter, with the Chip (board 84) | #235 | WP29 |
+| any time | First paint and layout shift: Now, Ride, Station, Plan | #136 #256 #250 #226 | now |
+| any time | The two CI flakes | #221 | now |
+
 ## After the first release
 
 Unchanged from `docs/threads.md` › Phase 5. Don't build any of it without the owner.
