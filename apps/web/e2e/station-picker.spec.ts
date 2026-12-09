@@ -146,6 +146,8 @@ test.describe("station picker on Now", () => {
     await page.setViewportSize(DESKTOP);
     await page.clock.install({ time: MORNING });
     await page.goto("/");
+    // The card's live fields are a chunk fetched as it hydrates (#250): a press before then is handed over, a key isn't.
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
     const to = field(page, "To");
     await to.focus();
     await page.keyboard.press("ArrowDown");
