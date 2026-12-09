@@ -1,0 +1,122 @@
+name: coderabbit-findings
+# Keeps a pull request's `coderabbit-findings` commit status red while one of CodeRabbit's review threads has no answer:
+# not resolved, and CodeRabbit's comment still the last in it. Green once every thread is resolved or has a reply, and
+# while CodeRabbit has found nothing. The thread that owns the PR answers each finding (CLAUDE.md › Shipping a work
+# package). GitHub can't require a check on this repository (that needs GitHub Pro for a private repository), so red
+# is a signal to the owner and the thread, not a lock.
+#
+# A status rather than this job's own result: the job runs on three events, and the PR lists each event's latest run
+# apart, so a red run from before the replies would stay beside the green one after them. A status context keeps only
+# its latest value. Every run reads the threads as they are when it runs, not as its event saw them, and sets the
+# status on the PR's head at that moment.
+#
+# Resolving a thread starts no workflow (Actions has no event for it). A reply re-runs this; resolving alone doesn't,
+# so after resolving by hand, re-run the job from the status's Details link. Like ci and deploy, it doesn't run on the
+# pushes of a PR that changes only docs/ and the root's Markdown, which CodeRabbit doesn't review either
+# (.coderabbit.yaml). It checks out no code.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore: ["docs/**", "*.md"]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created, deleted]
+
+permissions:
+  pull-requests: read
+  statuses: write
+
+jobs:
+  report:
+    # The token can't set a status on a pull request from a fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Count CodeRabbit's unanswered threads and set the status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          threads="$RUNNER_TEMP/threads.json"
+          gh api graphql --paginate \
+            -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
+            -f query='
+              query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $pr) {
+                    headRefOid
+                    reviewThreads(first: 100, after: $endCursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        isResolved
+                        isOutdated
+                        path
+                        line
+                        originalLine
+                        opener: comments(first: 1) { nodes { author { login } url body } }
+                        latest: comments(last: 1) { nodes { author { login } } }
+                      }
+                    }
+                  }
+                }
+              }' |
+          # One JSON page per 100 threads. A thread is CodeRabbit's when it opened it, and unanswered while it isn't
+          # resolved and CodeRabbit wrote its last comment. The title, for the summary only, is the finding's first
+          # line set wholly in bold (the line above it holds severity, category and effort, bold apiece).
+          jq -s '
+            def rabbit: (. // "") | test("^coderabbitai(\\[bot\\])?$");
+            [.[].data.repository.pullRequest.reviewThreads.nodes[] | select(.opener.nodes[0].author.login | rabbit)]
+            as $mine
+            | {
+                sha: .[-1].data.repository.pullRequest.headRefOid,
+                total: ($mine | length),
+                open: [
+                  $mine[]
+                  | select((.isResolved | not) and (.latest.nodes[0].author.login | rabbit))
+                  | (.line // .originalLine) as $line
+                  | {
+                      where: (.path + (if $line then ":\($line)" else "" end)),
+                      url: .opener.nodes[0].url,
+                      outdated: .isOutdated,
+                      title: (
+                        [ .opener.nodes[0].body | gsub("<[^>]*>"; "") | splits("\r?\n")
+                          | capture("^\\s*\\*\\*(?<t>[^*]+)\\*\\*\\s*$").t | select(split(" ") | length >= 3) ]
+                        | first // ""
+                      )
+                    }
+                ]
+              }' > "$threads"
+
+          sha=$(jq -r .sha "$threads")
+          total=$(jq .total "$threads")
+          open=$(jq '.open | length' "$threads")
+          if (( open > 0 )); then
+            state=failure
+            if (( total == 1 )); then description="CodeRabbit's finding has no answer"
+            else description="$open of $total CodeRabbit findings have no answer"; fi
+          elif (( total > 0 )); then
+            state=success
+            if (( total == 1 )); then description="CodeRabbit's finding has an answer"
+            else description="All $total CodeRabbit findings have an answer"; fi
+          else
+            state=success
+            description="No CodeRabbit findings so far"
+          fi
+
+          {
+            echo "### $description"
+            jq -r '.open[] | "- [\(.where)](\(.url))" + (if .outdated then " (outdated)" else "" end)
+              + (if .title != "" then ": \(.title)" else "" end)' "$threads"
+            if (( open > 0 )); then
+              echo
+              echo "Answer each in its thread: the commit that fixes it, the issue it went to, or why the code stands."
+              echo "Then resolve it. A reply re-runs this check; resolving alone doesn't."
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state="$state" -f context=coderabbit-findings \
+            -f description="$description" -f target_url="$RUN_URL" > /dev/null
