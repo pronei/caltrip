@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts, filtered by subject</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" style="width: 1960px; min-height: 1900px; display: grid; grid-template-columns: 390px 390px 1fr; gap: 40px; padding: 40px; box-sizing: border-box; align-items: start; background: var(--ct-surface-2);" data-theme="light">
+<div><p class="ct-text-label mp4-cap">Phone 390 · more than five alerts, nothing filtered · Daylight</p><div class="mp4-alerts" data-theme="light" style="width: 390px; padding: 16px;">
+<div class="mp4-alerts-h"><h3 class="ct-text-title">Alerts</h3><span class="mp4-tag ct-text-badge">Illustrative alerts</span></div>
+<ul class="mp4-chips" role="group" aria-label="Show alerts about">
+<li><dc-import name="Chip" theme="light" label="All" name="All alerts" plain="{{ true }}" count="7" pressed="{{ true }}" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Trains" name="Trains" plain="{{ true }}" count="3" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Stations" name="Stations" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Planned work" name="Planned work" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+</ul>
+<p class="mp4-said" role="status">Showing all 7 alerts.</p>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">On your trips · San Francisco → Palo Alto</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" affects-you="{{ yes }}" title="Train 154 running 4 minutes late" body="Southbound 154 left San Francisco 4 minutes behind schedule." impact="The 6:25 still reaches Palo Alto before 7:20."></x-import>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" affects-you="{{ yes }}" title="Elevator out of service at Palo Alto" when="Elevator at Palo Alto, southbound platform" body="Use the ramp at the north end of the platform."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Across the line</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="major" title="Construction at San Jose Diridon" when="Through Dec 31, 2026" body="Some trains use different tracks. Check the track on the board before boarding."></x-import>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" title="Elevator out of service at San Mateo" when="Elevator at San Mateo, northbound platform" body="The other platform’s elevator is working."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Planned</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="planned" title="Weekend track work, Dec 12 and 13" when="Sat Dec 12 to Sun Dec 13" body="Trains single-track between Hillsdale and Belmont and may run up to 15 minutes late."></x-import>
+</div>
+<p class="mp4-said">Two more train alerts follow on the page.</p>
+</div>
+</div>
+<div><p class="ct-text-label mp4-cap">Phone 390 · Elevators pressed · Railroad Earth</p><div class="mp4-alerts" data-theme="dark" style="width: 390px; padding: 16px;">
+<div class="mp4-alerts-h"><h3 class="ct-text-title">Alerts</h3><span class="mp4-tag ct-text-badge">Illustrative alerts</span></div>
+<ul class="mp4-chips" role="group" aria-label="Show alerts about">
+<li><dc-import name="Chip" theme="dark" label="All" name="All alerts" plain="{{ true }}" count="7" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Trains" name="Trains" plain="{{ true }}" count="3" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Stations" name="Stations" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Planned work" name="Planned work" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+</ul>
+<p class="mp4-said" role="status">Showing 2 of 7 alerts: elevators.</p>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">On your trips · San Francisco → Palo Alto</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" affects-you="{{ yes }}" title="Elevator out of service at Palo Alto" when="Elevator at Palo Alto, southbound platform" body="Use the ramp at the north end of the platform."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Across the line</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" title="Elevator out of service at San Mateo" when="Elevator at San Mateo, northbound platform" body="The other platform’s elevator is working."></x-import>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 40px;">
+<div><p class="ct-text-label mp4-cap">Desktop 1440 · the page’s 960 column · Elevators pressed · Daylight</p><div class="mp4-alerts" data-theme="light" style="width: 960px; padding: 24px;">
+<div class="mp4-alerts-h"><h3 class="ct-text-title">Alerts</h3><span class="mp4-tag ct-text-badge">Illustrative alerts</span></div>
+<ul class="mp4-chips" role="group" aria-label="Show alerts about">
+<li><dc-import name="Chip" theme="light" label="All" name="All alerts" plain="{{ true }}" count="7" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Trains" name="Trains" plain="{{ true }}" count="3" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Stations" name="Stations" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="light" label="Planned work" name="Planned work" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+</ul>
+<p class="mp4-said" role="status">Showing 2 of 7 alerts: elevators.</p>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">On your trips · San Francisco → Palo Alto</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" affects-you="{{ yes }}" title="Elevator out of service at Palo Alto" when="Elevator at Palo Alto, southbound platform" body="Use the ramp at the north end of the platform."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Across the line</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" title="Elevator out of service at San Mateo" when="Elevator at San Mateo, northbound platform" body="The other platform’s elevator is working."></x-import>
+</div>
+</div>
+</div>
+<div><p class="ct-text-label mp4-cap">Desktop 1440 · nothing filtered · Railroad Earth</p><div class="mp4-alerts" data-theme="dark" style="width: 960px; padding: 24px;">
+<div class="mp4-alerts-h"><h3 class="ct-text-title">Alerts</h3><span class="mp4-tag ct-text-badge">Illustrative alerts</span></div>
+<ul class="mp4-chips" role="group" aria-label="Show alerts about">
+<li><dc-import name="Chip" theme="dark" label="All" name="All alerts" plain="{{ true }}" count="7" pressed="{{ true }}" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Trains" name="Trains" plain="{{ true }}" count="3" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Stations" name="Stations" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" hint-size="96px,36px"></dc-import></li>
+<li><dc-import name="Chip" theme="dark" label="Planned work" name="Planned work" plain="{{ true }}" count="1" hint-size="96px,36px"></dc-import></li>
+</ul>
+<p class="mp4-said" role="status">Showing all 7 alerts.</p>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">On your trips · San Francisco → Palo Alto</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" affects-you="{{ yes }}" title="Train 154 running 4 minutes late" body="Southbound 154 left San Francisco 4 minutes behind schedule." impact="The 6:25 still reaches Palo Alto before 7:20."></x-import>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" affects-you="{{ yes }}" title="Elevator out of service at Palo Alto" when="Elevator at Palo Alto, southbound platform" body="Use the ramp at the north end of the platform."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Across the line</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="major" title="Construction at San Jose Diridon" when="Through Dec 31, 2026" body="Some trains use different tracks. Check the track on the board before boarding."></x-import>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="minor" label="Elevator" title="Elevator out of service at San Mateo" when="Elevator at San Mateo, northbound platform" body="The other platform’s elevator is working."></x-import>
+</div>
+<div class="mp4-group"><h4 class="ct-text-label mp4-group-h">Planned</h4>
+<x-import component-from-global-scope="Caltrain.AlertCard" severity="planned" title="Weekend track work, Dec 12 and 13" when="Sat Dec 12 to Sun Dec 13" body="Trains single-track between Hillsdale and Belmont and may run up to 15 minutes late."></x-import>
+</div>
+<p class="mp4-said">Two more train alerts follow on the page.</p>
+</div>
+</div>
+<div class="mp4-card"><p class="ct-text-label mp4-cap">Five alerts or fewer</p><p class="mp4-note" style="margin: 0;">No chips. The groups read as they do today.</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() { return { yes: true }; }
+}
+</script>
+</body>
+</html>

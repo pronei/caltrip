@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caltrain’s card, if its trains and stations move into it</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-board" style="width: 1000px; min-height: 3700px;">
+<div class="mp4-col" data-theme="light" style="width: 500px;">
+<h2>Daylight</h2>
+<div>
+<p class="ct-text-label mp4-cap">Proposed for later · Caltrain’s card holds its own lists</p>
+<div class="mp4-card" style="width: 420px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="caltrain" state="pinned" mode="on" hint-size="100%,300px"></dc-import>
+<div class="mp4-sc-lists">
+<dc-import name="TrainsNow" theme="light" state="live" hint-size="100%,1120px"></dc-import>
+<div style="height: 24px;"></div>
+<dc-import name="Stations" theme="light" hint-size="100%,1640px"></dc-import>
+</div>
+</div>
+<p class="mp4-note" style="max-width: 420px;">Not in WP26. Caltrain’s card would open by itself while Caltrain is on, so the trains list still leads the pane’s cards; the top of the pane then holds only the picked train’s card and the systems.</p>
+</div>
+</div>
+<div class="mp4-col" data-theme="dark" style="width: 500px;">
+<h2>Railroad Earth</h2>
+<div>
+<p class="ct-text-label mp4-cap">Proposed for later · Caltrain’s card holds its own lists</p>
+<div class="mp4-card" style="width: 420px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="dark" system="caltrain" state="pinned" mode="on" hint-size="100%,300px"></dc-import>
+<div class="mp4-sc-lists">
+<dc-import name="TrainsNow" theme="dark" state="live" hint-size="100%,1120px"></dc-import>
+<div style="height: 24px;"></div>
+<dc-import name="Stations" theme="dark" hint-size="100%,1640px"></dc-import>
+</div>
+</div>
+<p class="mp4-note" style="max-width: 420px;">Not in WP26. Caltrain’s card would open by itself while Caltrain is on, so the trains list still leads the pane’s cards; the top of the pane then holds only the picked train’s card and the systems.</p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":3700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

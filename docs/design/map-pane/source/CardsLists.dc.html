@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A system’s card with its lists · Daylight</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-col" data-theme="light" style="width: 1840px; min-height: 5880px;">
+<div style="display: flex; align-items: baseline; gap: 16px;"><h2>Daylight · one system on, its card open with its lists</h2><span class="mp4-tag ct-text-badge">Illustrative: every train, its place and report age</span></div>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp4-cap">BART alone · Green chosen at first · the whole list</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="solo" lists="{{ true }}" hint-size="100%,3300px"></dc-import>
+</div>
+<p class="mp4-note" style="max-width: 400px;">The chips stand in for the key’s Lines. One line shows at a time. A stop’s other lines are chips: pressing one shows that line with the same stop in view.</p>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Muni Metro alone · the N · first 10 of 32 stops</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="muni" state="pinned" mode="solo" lists="{{ true }}" list-max="{{ 10 }}" hint-size="100%,1900px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Ferries alone · Vallejo · a terminal on nine other routes</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="ferry" state="pinned" mode="solo" lists="{{ true }}" hint-size="100%,1300px"></dc-import>
+</div>
+<p class="mp4-note" style="max-width: 400px;">A stop on many lines wraps its chips. The systems to change to stay words.</p>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A train picked from its row</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="solo" lists="{{ true }}" list-picked="{{ 1 }}" list-max="{{ 5 }}" hint-size="100%,1500px"></dc-import>
+</div>
+<p class="mp4-note" style="max-width: 400px;">Pressed like Caltrain’s rows: the row’s ring, its kind turned over, the picked mark. Its card heads the pane.</p>
+</div>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp4-cap">No trains on the chosen line</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="solo" lists="{{ true }}" line="Grey" list-state="none" hint-size="100%,700px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">The network view hasn’t come yet</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="solo" lists="{{ true }}" list-state="loading" list-max="{{ 4 }}" hint-size="100%,800px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A silent feed: no trains listed, the stations stay</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="nolive" lists="{{ true }}" list-state="silent" list-max="{{ 4 }}" hint-size="100%,800px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">After Bay Fair’s Orange chip: Orange shows, focus on the same stop</p>
+<div class="mp4-card" style="width: 400px; padding: var(--ct-space-2);">
+<dc-import name="SystemCard" theme="light" system="bart" state="pinned" mode="solo" lists="{{ true }}" line="Orange" list-max="{{ 10 }}" list-at="Bay Fair" hint-size="100%,1900px"></dc-import>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1840,"height":5880}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

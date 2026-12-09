@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A picked station’s card, in the phone’s sheet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="mp-picked mp4-st" role="group" aria-label="Rockridge, BART station">
+<div class="mp4-st-head">
+<sc-if value="{{back}}" hint-placeholder-val="{{true}}"><button type="button" class="mp4-ic" aria-label="Back to the map as it was"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button></sc-if>
+<span class="mp-gtile mp-sys-bart" aria-hidden="true"><dc-import name="Kind" system="bart" size="17px" hint-size="17px,17px"></dc-import></span>
+<div class="mp4-st-names"><h3 class="mp4-st-name">Rockridge</h3><p class="mp-sub">BART · 1 line</p></div>
+<button type="button" class="mp4-ic" aria-label="Close Rockridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<sc-if value="{{isLive}}" hint-placeholder-val="{{true}}">
+<ul class="mp4-st-rows">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<li><span class="mp4-st-dest">{{r.dest}}</span><span class="mp4-st-time"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="{{ r.time }}"></x-import></span><span class="mp4-st-line"><span class="mp-lsw" style="background: {{r.color}};" aria-hidden="true"></span>{{r.line}}</span><span class="mp4-st-in">{{r.inWords}}</span></li>
+</sc-for>
+</ul>
+<p class="mp4-src"><b>Estimated</b> from BART’s stop times, 20 seconds ago</p>
+</sc-if>
+<sc-if value="{{isStale}}" hint-placeholder-val="{{false}}"><p class="mp4-st-empty"><b>Live times are out of date</b>BART’s stop times last came 9 minutes ago, so no times are shown.</p></sc-if>
+<sc-if value="{{isSilent}}" hint-placeholder-val="{{false}}"><p class="mp4-st-empty"><b>No live times right now</b>BART’s feed has sent nothing, and Caltrip has no BART timetable to fall back on.</p></sc-if>
+<sc-if value="{{isQuiet}}" hint-placeholder-val="{{false}}"><p class="mp4-st-empty"><b>Nothing expected in the next hour</b>From BART’s stop times, 20 seconds ago.</p></sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}"><div class="mp4-st-wait"><x-import component-from-global-scope="Caltrain.Skeleton" variant="row" count="{{n2}}"></x-import></div></sc-if>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"state":{"editor":"enum","options":["live","stale","silent","quiet","loading"],"default":"live"},"back":{"editor":"boolean","default":true},"$preview":{"width":358,"height":260}}'>
+// Rockridge and its one line: the network file. Every time is illustrative (BART has no timetable in Caltrip), as on
+// the Station card canvas. Three rows under 900px.
+const ROWS = [['Millbrae', '17:59', 'in 2 min'], ['Antioch', '18:02', 'in 5 min'], ['Millbrae', '18:14', 'in 17 min']];
+class Component extends DCLogic {
+  renderVals() {
+    const state = this.props.state || 'live';
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      back: this.props.back === undefined ? true : !!this.props.back, n2: 2,
+      isLive: state === 'live', isStale: state === 'stale', isSilent: state === 'silent', isQuiet: state === 'quiet', isLoading: state === 'loading',
+      rows: ROWS.map(([dest, time, inWords]) => ({ dest, time, inWords, line: 'Yellow line', color: '#ffff33' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

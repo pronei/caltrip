@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The station’s card in the sheet, every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-board" style="width: 1960px; min-height: 1460px;">
+<div class="mp4-col" data-theme="light" style="width: 980px;">
+<div style="display: flex; align-items: baseline; gap: 16px;"><h2>Daylight</h2><span class="mp4-tag ct-text-badge">Illustrative times</span></div>
+<div style="display: grid; grid-template-columns: 390px 390px; gap: 32px 40px; align-items: start;">
+<div>
+<p class="ct-text-label mp4-cap">Picked on the map: Back, then Close</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Opened at a ?stop= address: nothing to go back to, so no Back</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" back="{{ false }}" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">The feed is silent</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" state="silent" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Live, and nothing due</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" state="quiet" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">The feed is late</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" state="stale" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Until the view comes</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" state="loading" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">One pick at a time · the 522 is picked…</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="Picked" theme="light" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">…then Rockridge: the train is let go and its card gives way</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="light" hint-size="100%,260px"></dc-import>
+</div>
+<p class="mp4-note">Said once, politely: “Stopped following the 522. Rockridge, BART station. Next: Yellow line to Millbrae, 5:59 PM, in 2 minutes. Estimated from BART’s stop times.”</p>
+</div>
+</div>
+</div>
+<div class="mp4-col" data-theme="dark" style="width: 980px;">
+<div style="display: flex; align-items: baseline; gap: 16px;"><h2>Railroad Earth</h2><span class="mp4-tag ct-text-badge">Illustrative times</span></div>
+<div style="display: grid; grid-template-columns: 390px 390px; gap: 32px 40px; align-items: start;">
+<div>
+<p class="ct-text-label mp4-cap">Picked on the map: Back, then Close</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Opened at a ?stop= address: nothing to go back to, so no Back</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" back="{{ false }}" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">The feed is silent</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" state="silent" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Live, and nothing due</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" state="quiet" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">The feed is late</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" state="stale" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Until the view comes</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" state="loading" hint-size="100%,260px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">One pick at a time · the 522 is picked…</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="Picked" theme="dark" hint-size="100%,300px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">…then Rockridge: the train is let go and its card gives way</p>
+<div class="mp4-card" style="width: 390px;">
+<dc-import name="StationInSheet" theme="dark" hint-size="100%,260px"></dc-import>
+</div>
+<p class="mp4-note">Said once, politely: “Stopped following the 522. Rockridge, BART station. Next: Yellow line to Millbrae, 5:59 PM, in 2 minutes. Estimated from BART’s stop times.”</p>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":1460}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

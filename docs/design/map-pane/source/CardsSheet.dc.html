@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sheet: its handle, a drag, and Systems as a toggle</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-col" data-theme="light" style="width: 2700px; min-height: 1420px; background: var(--ct-surface-2);">
+<h2>The sheet can be dragged by its handle and header, and Systems closes what it opened</h2>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Mid-drag · follows the finger; let go, it settles on the nearest height</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="light" scene="bay" height="drag" guides="{{ true }}" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Mid-drag · Railroad Earth</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="dark" scene="bay" height="drag" guides="{{ true }}" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Systems pressed: the sheet at half, On the map, the button turned over</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="light" scene="systems" height="half" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Systems pressed · Railroad Earth</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="dark" scene="systems" height="half" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Pressed again: back to its peek, focus stays on the button</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="light" scene="bay" height="peek" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap" style="max-width: 390px; min-height: 32px;">Pressed again · Railroad Earth</p>
+<div style="width: 390px; height: 844px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--ct-border);">
+<dc-import name="PhoneSheet4" theme="dark" scene="bay" height="peek" hint-size="390px,844px"></dc-import>
+</div>
+</div>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 40px;">
+<div data-theme="light">
+<p class="ct-text-label mp4-cap">Handle · rest</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="rest" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="light">
+<p class="ct-text-label mp4-cap">Pointer over it</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="hover" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="light">
+<p class="ct-text-label mp4-cap">Keyboard focus</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="focus" aria-label="Show the whole sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="light">
+<p class="ct-text-label mp4-cap">Held</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="dragging" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="dark">
+<p class="ct-text-label mp4-cap">Handle · rest</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="rest" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="dark">
+<p class="ct-text-label mp4-cap">Pointer over it</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="hover" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="dark">
+<p class="ct-text-label mp4-cap">Keyboard focus</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="focus" aria-label="Show the whole sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+<div data-theme="dark">
+<p class="ct-text-label mp4-cap">Held</p>
+<div class="mp-pane mp-pane-sheet" style="width: 280px; height: 64px;"><button type="button" class="mp-handle mp4-grab" data-drag="dragging" aria-label="Show half the sheet"><span class="mp-bar" aria-hidden="true"></span></button><p class="mp-sub" style="margin: 14px 16px 0;">Trains on the Bay now</p></div>
+</div>
+</div>
+<p class="mp4-note" style="max-width: 1200px;">The handle stays a button that steps, so nothing depends on the drag: peek, half, full, then half, peek. Only the handle and the header drag; the body scrolls.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2700,"height":1420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A system’s lines as chips</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<ul class="mp4-chips" role="group" aria-label="{{groupLabel}}">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="6">
+<li><dc-import name="Chip" theme="{{theme}}" label="{{l.label}}" name="{{l.name}}" color="{{l.color}}" pressed="{{l.pressed}}" on-press="{{l.press}}" hint-size="72px,36px"></dc-import></li>
+</sc-for>
+</ul>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["bart","vta","muni","rail","ferry"],"default":"bart"},"line":{"editor":"text","default":""},"onLine":{"editor":null},"$preview":{"width":368,"height":96}}'>
+// Lines, their names and colours: the weekly network file (511 regional GTFS, 2026-12-08), in the key's order.
+// What a chip says is the line's name as riders say it: BART's and VTA's colour words (a trailing "Line" dropped),
+// Muni's letters, ACE by its own initials. A ferry route keeps its name, less "- San Francisco Ferry". The chip's
+// accessible name is the full name. [label, full name, colour ("" = the system's token)]
+const LINES = {
+  bart: [['Yellow', 'Yellow line', '#ffff33'], ['Orange', 'Orange line', '#ff9933'], ['Green', 'Green line', '#339933'], ['Red', 'Red line', '#ff0000'], ['Blue', 'Blue line', '#0099cc'], ['Grey', 'Grey line', '#b0bec7']],
+  vta: [['Orange', 'Orange Line', '#cc6600'], ['Green', 'Green Line', '#379400'], ['Blue', 'Blue Line', '#007acc'], ['Holly Trolley', 'Holly Trolley', '#9c6b3e']],
+  muni: [['J', 'J', '#a96614'], ['K', 'K', '#437c93'], ['L', 'L', '#942d83'], ['M', 'M', '#008547'], ['N', 'N', '#005b95'], ['T', 'T', '#bf2b45']],
+  rail: [['ACE', 'Altamont Commuter Express', '#77297d'], ['Capitol Corridor', 'Capitol Corridor', '']],
+  ferry: [['Alameda Seaplane', 'Alameda Seaplane', '#df7a1c'], ['Angel Island', 'Angel Island - San Francisco Ferry', '#cc3333'], ['Harbor Bay', 'Harbor Bay', '#c74a5d'], ['Larkspur', 'Larkspur - San Francisco Ferry', '#cc3333'], ['Oakland & Alameda', 'Oakland & Alameda', '#4fab47'], ['Water Shuttle', 'Oakland Alameda Water Shuttle', '#ffd400'], ['Richmond', 'Richmond', '#004576'], ['Sausalito', 'Sausalito - San Francisco Ferry', '#cc3333'], ['South San Francisco', 'South San Francisco', '#851f83'], ['Tiburon', 'Tiburon - San Francisco Ferry', '#cc3333'], ['Triangle', 'Triangle Ferry', '#cc3333'], ['Vallejo', 'Vallejo', '#008c99']]
+};
+const NAME = { bart: 'BART', vta: 'VTA light rail', muni: 'Muni Metro', rail: 'Regional rail', ferry: 'Ferries' };
+
+class Component extends DCLogic {
+  state = { line: null };
+  renderVals() {
+    const sys = LINES[this.props.system] ? this.props.system : 'bart';
+    const rows = LINES[sys];
+    const chosen = this.state.line || this.props.line || rows[0][0];
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      groupLabel: NAME[sys] + (sys === 'ferry' ? ' routes' : ' lines'),
+      lines: rows.map(([label, name, color]) => ({
+        label, name, color: color || 'var(--ct-system-' + sys + ')',
+        pressed: label === chosen,
+        press: () => { if (this.props.onLine) this.props.onLine(label); else this.setState({ line: label }); }
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

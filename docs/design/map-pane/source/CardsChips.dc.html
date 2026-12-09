@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The chip, every state, and each system’s lines</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-board" style="width: 1640px; min-height: 1560px;">
+<div class="mp4-col" data-theme="light" style="width: 820px;">
+<h2>Daylight</h2>
+<div>
+<p class="ct-text-label mp4-cap">A line’s chip · every state</p>
+<div class="mp4-card"><div class="mp4-states">
+<small>Rest</small><small>Hover</small><small>Focus</small><small>Pressed</small><small>Pressed, focus</small><small>Unavailable</small>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" state="hover" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" state="focus" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" pressed="{{ true }}" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" pressed="{{ true }}" state="focus" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Green" name="Green line" color="#339933" disabled="{{ true }}" hint-size="72px,36px"></dc-import></span>
+</div>
+<p class="mp4-note">The dot is the line’s own colour, as its line is drawn with its system on alone. Pressed turns the chip over and the dot stays.</p></div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A filter’s chip · no colour, an optional count</p>
+<div class="mp4-card"><div class="mp4-states">
+<small>Rest</small><small>Hover</small><small>Focus</small><small>Pressed</small><small>Pressed, focus</small><small>Unavailable</small>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" state="hover" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" state="focus" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" state="focus" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="light" label="Elevators" name="Elevators" plain="{{ true }}" count="2" disabled="{{ true }}" hint-size="110px,36px"></dc-import></span>
+</div></div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">BART · lines named by a colour keep the word</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="light" system="bart" line="Green" hint-size="100%,96px"></dc-import>
+<p class="mp4-note">Six chips, two rows at the pane’s 368px.</p>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">VTA light rail</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="light" system="vta" line="Orange" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Muni Metro · letters</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="light" system="muni" line="N" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Regional rail · ACE by its own initials; a line with no colour of its own takes its system’s</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="light" system="rail" line="ACE" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Ferries · twelve routes share five colours, so a route keeps its name and the row wraps</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="light" system="ferry" line="Vallejo" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A system with one line</p>
+<div class="mp4-card" style="width: 400px;"><p class="mp4-note" style="margin: 0;">No chips: Caltrain’s one line needs no choosing.</p></div>
+</div>
+</div>
+<div class="mp4-col" data-theme="dark" style="width: 820px;">
+<h2>Railroad Earth</h2>
+<div>
+<p class="ct-text-label mp4-cap">A line’s chip · every state</p>
+<div class="mp4-card"><div class="mp4-states">
+<small>Rest</small><small>Hover</small><small>Focus</small><small>Pressed</small><small>Pressed, focus</small><small>Unavailable</small>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" state="hover" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" state="focus" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" pressed="{{ true }}" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" pressed="{{ true }}" state="focus" hint-size="72px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Green" name="Green line" color="#339933" disabled="{{ true }}" hint-size="72px,36px"></dc-import></span>
+</div>
+<p class="mp4-note">The dot is the line’s own colour, as its line is drawn with its system on alone. Pressed turns the chip over and the dot stays.</p></div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A filter’s chip · no colour, an optional count</p>
+<div class="mp4-card"><div class="mp4-states">
+<small>Rest</small><small>Hover</small><small>Focus</small><small>Pressed</small><small>Pressed, focus</small><small>Unavailable</small>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" state="hover" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" state="focus" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" pressed="{{ true }}" state="focus" hint-size="110px,36px"></dc-import></span>
+<span><dc-import name="Chip" theme="dark" label="Elevators" name="Elevators" plain="{{ true }}" count="2" disabled="{{ true }}" hint-size="110px,36px"></dc-import></span>
+</div></div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">BART · lines named by a colour keep the word</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="dark" system="bart" line="Green" hint-size="100%,96px"></dc-import>
+<p class="mp4-note">Six chips, two rows at the pane’s 368px.</p>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">VTA light rail</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="dark" system="vta" line="Orange" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Muni Metro · letters</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="dark" system="muni" line="N" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Regional rail · ACE by its own initials; a line with no colour of its own takes its system’s</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="dark" system="rail" line="ACE" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">Ferries · twelve routes share five colours, so a route keeps its name and the row wraps</p>
+<div class="mp4-card" style="width: 400px;">
+<dc-import name="LineChips" theme="dark" system="ferry" line="Vallejo" hint-size="100%,96px"></dc-import>
+</div>
+</div>
+<div>
+<p class="ct-text-label mp4-cap">A system with one line</p>
+<div class="mp4-card" style="width: 400px;"><p class="mp4-note" style="margin: 0;">No chips: Caltrain’s one line needs no choosing.</p></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1640,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec · fourth pass: lists by line, the station card in the sheet, the sheet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp-p3" data-theme="light" style="width: 1280px; min-height: 2560px; box-sizing: border-box; background: var(--ct-surface);">
+<h1>Spec · fourth pass: lists by line, the station card in the sheet, the sheet</h1>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2);">Answers docs/design/map-lists-and-sheet-brief.md (#236, #232, #247, #235). Lines marked <span class="mp-prop">proposed</span> are the design’s and the owner’s to confirm.</p>
+<div class="mp-spec3">
+<section>
+<h2>Decided by the owner</h2>
+<ul>
+<li><b>Dec 6 and 7:</b> another system’s trains are buttons when it is the only system on; the lists live in that system’s card, grouped by line; a stop’s other lines switch the group; Caltrain keeps its list whatever is on.</li>
+<li><b>Dec 7:</b> under 900px a picked station’s card is in the sheet, with a Back to the view before the pick. The Systems button closes what it opened.</li>
+<li><b>Dec 8:</b> a chip carries the line’s name as riders say it (Green, N, ACE), not a two-letter code.</li>
+</ul>
+</section>
+<section>
+<h2>The chip (new for the kit)</h2>
+<ul>
+<li>One control, pressed or not (<b>aria-pressed</b>). With a colour it is a line’s chip, led by a 14px dot in the line’s own colour, cased 1.5px in the theme’s ink; plain, it is a filter, with an optional count in the mono face.</li>
+<li>36px tall in a 44px hit area; <code>radius-pill</code>; 14/20 700; <code>border</code> on <code>surface</code>. Rows wrap with <code>space-2</code> between chips and rows.</li>
+<li><b>Pressed turns it over:</b> <code>ink</code> ground, <code>surface</code> words, the dot kept and cased in <code>surface</code>. No word ever sits on a line’s colour, so every chip holds 4.5:1 in both themes whatever the agency chose.</li>
+<li>Hover: <code>surface-2</code> and an <code>ink-3</code> border. Focus: the 3px <code>link</code> ring, 2px off. Unavailable: dashed border, <code>ink-3</code> words, not focusable.</li>
+<li>What it says: a colour word with “Line” dropped (BART, VTA); the letter (Muni); ACE by its initials and Capitol Corridor whole; a ferry route’s name less “- San Francisco Ferry”. The accessible name is the full name.</li>
+<li>A system with one line shows no chips. A line with no colour of its own takes its system’s token. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>A system’s card with its lists (#236)</h2>
+<ul>
+<li>With exactly one system on that isn’t Caltrain, its card is pinned open. Under the key: the chips, then the chosen line’s heading (dot, name, count), its trains, its stations. The chips stand in for the key’s Lines.</li>
+<li>First line chosen: the first in the key’s order, or the picked train’s. The choice isn’t stored. <span class="mp-prop">proposed</span></li>
+<li><b>A train’s row</b> is Caltrain’s row with the kind’s tile where the chip was: 28px tile, where it is 15/20, how its place is known 13/18 <code>ink-2</code> with its TrainMark. Picked: the row’s 2px ink ring, the tile turned over, the picked mark.</li>
+<li>Rows are grouped by destination, each group in the order the line runs. No trains: “No trains on this line right now.” Until the view comes: two Skeleton rows. A silent feed: no rows, and the stations stay.</li>
+<li><b>A stop’s row:</b> its ConnectionMark on the line drawn down the list, its name as a 44px button (800 where lines meet), the systems to change to in words, then its other lines as chips.</li>
+<li>Pressing a stop’s chip chooses that line, scrolls its list to the same stop and puts focus on that stop’s name. <span class="mp-prop">proposed</span></li>
+<li>Board “Caltrain’s card, if its lists move in”: Caltrain’s card pinned by itself while Caltrain is on, holding Caltrain trains now and its stations. Not in WP26. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>Alerts, filtered by subject (#235)</h2>
+<ul>
+<li>More than five alerts: one row of plain chips above the groups: All, Trains, Stations, Elevators, Planned work, each with its count. One pressed at a time; All at first. Five or fewer: no chips.</li>
+<li>The groups (On your trips, Across the line, Planned) stay; a group with nothing left is left out. One polite status line under the chips says what is shown: “Showing 2 of 7 alerts: elevators.”</li>
+<li>The filter isn’t stored and isn’t in the address. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>The station’s card in the sheet (#232, under 900px)</h2>
+<ul>
+<li>At the top of the sheet’s body, where a picked train’s card goes; the two never show together. <code>surface-2</code>, <code>radius-card</code>, inset <code>hairline</code>, as the picked train’s.</li>
+<li>Head, 44px: Back (36px in a 44px area, “Back to the map as it was”), the kind’s tile, the name 16/22 800 over “BART · 1 line” 13/18, Close. Three rows: destination 15/20 800, TimeDisplay, the line’s swatch and name, “in 2 min”. Then the source line.</li>
+<li>A pick at peek raises the sheet to half; at half or full the body scrolls to the card. The camera Glides so the mark is in the map above the sheet.</li>
+<li><b>Back</b> closes the card, Glides the camera to the centre, zoom and bearing before the pick, and returns the sheet to its height. <b>Close</b> leaves both where they are. Opened at a <code>?stop=</code> address there is no Back.</li>
+<li>The phone’s own Back does what the card’s does: a pick adds one history entry. <span class="mp-prop">proposed</span></li>
+<li><b>At peek</b> the glance is two lines: tile, name, system and the next time; then “Next: Yellow line to Millbrae · in 2 min · estimated”.</li>
+<li><b>A half sheet doesn’t shrink to fit.</b> The trains list carries on under the card, so there is no empty half. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>The sheet (#247)</h2>
+<ul>
+<li><b>The handle</b> is a 44 × 5 bar in <code>ink-3</code> (was 36 × 4 in <code>border</code>, which read as a rule, not a grip). Pointer over it: <code>ink-2</code>. Held: <code>ink</code>, 56px wide. <span class="mp-prop">proposed</span></li>
+<li>The handle and the header drag; the sheet’s top follows the finger between peek and full. Let go, it settles on the nearest of the three, or the next one in the direction of travel above 0.5px/ms. Under 8px of travel it is a press. <span class="mp-prop">proposed</span></li>
+<li><b>The step goes both ways:</b> peek, half, full, then half, peek. The handle’s name says the step it will take. <span class="mp-prop">proposed</span></li>
+<li><b>Systems is a toggle</b> (<code>aria-expanded</code>, <code>aria-controls</code>). Closed, it opens the sheet to half at On the map. Open, it is turned over like a pressed chip, and a press lowers the sheet to its peek with focus kept on the button.</li>
+<li>A tap on empty map lowers a half or full sheet to its peek. A drag or pinch on the map leaves it. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>Motion</h2>
+<ul>
+<li>A drag has no motion of its own: the sheet is where the finger is. Let go, it is Doors from there: up is Arrive, down is Depart, the length from the distance left (<code>brake</code>).</li>
+<li>By the handle’s button: peek to half, 330px, about 374ms; half to full, 350px, about 385ms; each way down at three quarters of that. The move to full animates like the others (#239).</li>
+<li>A chip pressed: Roll, 180ms, on its ground and words. The line’s group swaps at once; nothing slides. A row picked: as Caltrain’s.</li>
+<li>The station’s card Arrives in the sheet without a fade on its figures (8px, 220ms) and Departs in 165ms. Back’s Glide takes its length from the distance, as every camera move.</li>
+<li>Reduced motion: every height change, card and Glide is instant.</li>
+</ul>
+</section>
+<section>
+<h2>Keyboard, and what a screen reader hears</h2>
+<ul>
+<li>Tab: the switches, then in the open card the chips (each a stop), the trains’ rows, each stop’s name and its chips. Enter or Space presses. Nothing is focusable that isn’t visible.</li>
+<li>“BART lines, group. Green line, toggle button, pressed.” “Green line to Daly City, between Union City and South Hayward, estimated, 20 seconds ago, toggle button, not pressed.”</li>
+<li>“Lake Merritt, button. Lake Merritt is also on, group. Show Lake Merritt on the Orange line, button.”</li>
+<li>“Systems, button, expanded.” A height changed by a drag, by Systems or by a tap on the map is said once: “Sheet half open”, “Sheet closed to its two lines”.</li>
+<li>“Rockridge, BART station, group. Back to the map as it was, button.” The card’s opening line is said once; later changes to its times aren’t.</li>
+</ul>
+</section>
+<section>
+<h2>The small rulings the brief asked for</h2>
+<ul>
+<li><b>Toggle’s on colour: as the canvas.</b> Ink with a tick. Red is Express and disruption here; a switch that is on is neither. A kit change with its own issue. <span class="mp-prop">proposed</span></li>
+<li><b>TrainChip’s width (D10): as built.</b> The kit’s chip fits its figures; the boards’ 46px was a picture of an older chip. <span class="mp-prop">proposed</span></li>
+<li><b>Estimated trains on the map (D1): as the canvas</b> in the far band, a small dot with a faint glow; the halo that widens with age from the middle band in, where there is room to read it. <span class="mp-prop">proposed</span></li>
+<li><b>The source line under Caltrain trains now (D4): as the canvas.</b> Each row already says how its place is known, so the line needn’t count them. <span class="mp-prop">proposed</span></li>
+<li><b>Caltrain from here’s service day (D9): as built.</b> No day is named unless the timetable’s own calendar gives its name. <span class="mp-prop">proposed</span></li>
+<li><b>The camera on a phone at half (D11): as built.</b> A station in the map above the sheet beats matching the picture. <span class="mp-prop">proposed</span></li>
+<li><b>Peninsula names at the opening zoom (D12): as built.</b> Names by rank; the boards’ backdrop is older. <span class="mp-prop">proposed</span></li>
+<li><b>The Roads row (#243):</b> the switch stays enabled while traffic is unavailable, as built, so it can always be switched off; an old copy is worded as the canvas, “From TomTom, 14 min ago · may be out of date”. Only a change of state is announced, never the ticking age. <span class="mp-prop">proposed</span></li>
+<li><b>The peek glance’s next-stop time (#240): as the canvas.</b> No source at peek; the card at half says it. A station’s glance does end with its source word, since its times are never the timetable’s. <span class="mp-prop">proposed</span></li>
+</ul>
+</section>
+<section>
+<h2>New for the kit</h2>
+<ul>
+<li><b>Chip</b>: <code>label</code>, <code>name</code>, <code>color</code> (none for a filter), <code>count</code>, <code>pressed</code>, <code>disabled</code>, <code>onPress</code>. Used by the line chips and the Alerts filter.</li>
+<li><b>SystemCard</b>: a slot under its key for its system’s lists, shown while pinned.</li>
+<li><b>Sheet</b> (persistent, bottom): the handle’s drag and its settle; the step’s direction; the 44 × 5 grip.</li>
+<li><b>Toggle</b>: on in ink with a tick (its own issue).</li>
+<li>Nothing new in the tokens. The map’s <code>rest</code> duration (150ms) is #241’s.</li>
+</ul>
+</section>
+<section>
+<h2>Data on these boards</h2>
+<ul>
+<li><b>From the data:</b> every line, its name and colour, its stops in line order, the other lines at each stop and the systems to change to (network file, 511 regional GTFS, Dec 8).</li>
+<li><b>Illustrative:</b> every train in a list, its place and report age; Rockridge’s three times; the seven alerts. Each board that shows them says so.</li>
+<li><b>Backdrops:</b> this canvas’s own phone pictures. Rockridge is the stop at the left of the hills picture; the built map brings a picked mark to the middle.</li>
+</ul>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
