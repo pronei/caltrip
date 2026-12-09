@@ -1,5 +1,5 @@
-/* From, swap, To on one row, as on Plan's bar. Each StationPicker spans two subgrid rows (label, field), so a long name
-   that wraps grows both fields together. */
+/* From, swap, To on one row: Plan's and Timetable's bar, and Now's forms. Each StationPicker spans two subgrid rows
+   (label, field), so a long name that wraps grows both fields together. */
 .od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--ct-space-2); row-gap: 2px; align-items: stretch; width: 100%; text-align: left; }
 .from { grid-column: 1; }
 .to { grid-column: 3; }
