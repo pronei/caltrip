@@ -52,7 +52,7 @@ In Lantern's model the island-painted pages are bound by bytes on one connection
 
 **After, CI** (#264's preview of 6d787ff, median of 3, within the Budgets board): `/` 1.21 s, `/plan/` 1.21, `/timetable/` 0.98, `/stations/` 0.91, `/stations/san-jose-diridon/` 1.96, `/ride/526/` 1.39, `/alerts/` 1.85.
 
-**Locally against Pages** (the same settings, 5 runs a page; production `main` in the morning, #264's preview at night, both Pacific night): `/` 1235 → 1230, `/plan/` 1280 → 1006, `/timetable/` 1222 → 1226, `/stations/` 1269 → 952, a station 2096 → 1942, Ride 2050 → 1908 (1461–2073), Alerts 1926 → 1774; FCP about −150 ms on most pages. `/` and `/timetable/` don't move: their largest paint is inside an island, after Astro's bootstrap scripts, where the first frame can still split (#136).
+**Locally against Pages** (the same settings, 5 runs a page; production `main` at 00:40 and #264's preview at 02:35 Pacific, 2026-12-09): `/` 1235 → 1230, `/plan/` 1280 → 1006, `/timetable/` 1222 → 1226, `/stations/` 1269 → 952, a station 2096 → 1942, Ride 2050 → 1908 (1461–2073), Alerts 1926 → 1774; FCP about −150 ms on most pages. `/` and `/timetable/` don't move: their largest paint is inside an island, after Astro's bootstrap scripts, where the first frame can still split (#136).
 
 **Local, Lighthouse 13.6 with `lighthouserc.cjs`'s settings, 5 runs a page, builds made as `deploy.yml` makes them, at night Pacific (both)** (absolute values run lower than CI's: local server, no Sentry):
 
