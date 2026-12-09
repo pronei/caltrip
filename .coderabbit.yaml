@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# CodeRabbit here reviews each pull request automatically once, when it opens,
+# and on request fixes failing CI and resolves merge conflicts. Its findings are
+# review threads: the thread that owns the PR answers each one (CLAUDE.md ›
+# Shipping a work package), and .github/workflows/coderabbit-findings.yml keeps
+# the PR's `coderabbit-findings` status red until every one has an answer. No
+# summary in the PR description, no status of its own, no replies unless
+# mentioned.
+#
+# Later pushes aren't reviewed on their own, so fixes can't start round after
+# round of findings. A thread that pushed fixes asks once for a review of them
+# with a PR comment, `@coderabbitai review` (only the commits since the last
+# review); more rounds are the owner's call.
+#
+# Resolving conflicts: comment `@coderabbitai resolve merge conflict` on the PR.
+# It reads what both sides meant and commits a resolution to the PR's branch.
+#
+# Fixing CI:
+#   - on a PR, comment `@coderabbitai fix-ci` (stacked PR into the branch) or
+#     `@coderabbitai fix-ci commit` (commit on the branch). It never edits
+#     .github/workflows/, lock files or other build config; it lists them instead.
+#   - to run without a comment, CodeRabbit's web app has a PR Automation,
+#     "Auto-fix PRs": set Address to "Failed CI checks" only.
+# Both need a paid CodeRabbit plan (or the trial); the Free plan does neither.
+
+reviews:
+  # Docs (specs, plans, briefs, handoffs) and the root's Markdown are never
+  # reviewed, even on request: the same paths CI's paths-ignore skips. `*` stops
+  # at `/`, so the kit's component READMEs still count.
+  path_filters:
+    - "!docs/**"
+    - "!*.md"
+  auto_review:
+    enabled: true # when the PR opens, or leaves draft
+    auto_incremental_review: false # later pushes only on request
+    description_keyword: ""
+    labels: []
+    drafts: false
+  high_level_summary: false
+  review_status: false # no "review skipped" comment on every PR
+  review_progress: false # no `CodeRabbit` check run
+  commit_status: false # and no `CodeRabbit` commit status in its place
+  in_progress_fortune: false
+  poem: false
+  finishing_touches:
+    fix_ci:
+      enabled: true
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: true
+
+chat:
+  # Answers only when @coderabbitai is mentioned, so a reply to a finding stays
+  # its thread's last word: coderabbit-findings counts on that.
+  auto_reply: false
+  art: false
+
+issue_enrichment:
+  auto_enrich:
+    enabled: false
+  planning:
+    auto_planning:
+      enabled: false # no plans posted on new issues; `@coderabbitai plan` still works
