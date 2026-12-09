@@ -196,7 +196,6 @@ The design pass is on the Map pane canvas as boards 83 to 99 (`docs/design/map-p
 | 4 | [WP25 A card for any station](roadmap/wp25-station-cards.md) | #232 | WP26 |
 | beside 2 to 4 | Alerts filter, with the Chip (board 84) | #235 | WP29 |
 | any time | First paint and layout shift: Now, Ride, Station, Plan | #136 #256 #250 #226 | now |
-| any time | The two CI flakes | #221 | now |
 
 ## After the first release
 

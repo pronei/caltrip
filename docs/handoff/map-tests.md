@@ -13,7 +13,7 @@ By issue, one commit each.
 - Reproduced without timing by putting both taps in one task (no frame between them): zoom ended at 12.0 and nothing snapped. That is now a test (`two taps before a single frame is drawn still mean two steps in`), with in-in-out (`a tap the other way turns the ease round…`, which used to end at 10 and now ends at 12). Both fail on the old code.
 - The issue suggested `map.isEasing()`. MapLibre 6.15's `Map` doesn't have it (only the private camera does); the controller uses the public `isZooming()`. The heading is dropped at `moveend`, kept inside zoom 8 to 15, and ignored when no zooming ease is running (reduced motion included).
 
-**#221, the map-trains half** (`e2e/map-trains.spec.ts`). Both failures were the test sampling something real time moves while it moves only the page's clock. Each was reproduced on a quiet box by simulating the slow runner, and the old test fails under the simulation:
+**#221, the map-trains half** (`e2e/map-trains.spec.ts`). Both failures were the test sampling something real time moves while it moves only the page's clock. (The device-clock test had a second one of the same kind, still failing 11 of 20 desktop runs after this: `docs/handoff/ci-flakes.md`.) Each was reproduced on a quiet box by simulating the slow runner, and the old test fails under the simulation:
 - `with only BART on…`: the dots' colour is read from `queryRenderedFeatures`, which follows the controller by the GeoJSON worker's round trip and a GL frame, in real time; `run()` moves only the fake clock. With the marks source held back 400 ms, 39 of 42 dots still carried the solo colour right after `run()`, as on CI (`#ffff33`). The test now waits for the rendered state with `expect.poll`. Passes at 0, 400 and 2000 ms of lag.
 - `a device clock five minutes fast…`: the fixture stamps the service's heartbeat in Node; the page reads it later; that gap is part of the page's clock offset, and a train covers 20 to 40 m of every second of it (CI: 61 m against 50). With the heartbeat delayed 1 s the two pages were up to 240 m apart. The test now holds the device's `Date.now()` (`setFixedTime`) and the service's clock, so the offset is exactly the device's error: 0.0 m at any delay, and 396 m when the app ignores the service's clock (checked by making `pageClock` return `Date.now()`).
 
@@ -48,7 +48,7 @@ One thing changed that main didn't do: the **Sheet's fold now has a 1px toleranc
 
 ## Stubbed or deferred
 
-- **#221's other half, `qa:browser --no-js` "Unable to capture screenshot": cause not found, nothing changed.** What the CI logs show (runs 47503530719 attempt 1 and 46745743798): it isn't per page. All four contexts fail together on the first row or first few rows of the no-script pass (`/` ×4 in one run; `/`, `/plan/` and most of `/timetable/` in the other), then every later row passes; the scripted pass was clean both times and the whole script took 39 s and 55 s. What I tried on a devbox, none of which reproduced it (0 failures in over 500 no-script screenshots): the no-script pass on its own, four contexts at once, repeated; the same pinned to one core with two busy loops; the real script three times on two loaded cores; the renderer's CPU throttled 8× and 30× through CDP; a crashed GPU process (`Browser.crashGpuProcess`: screenshots work again in 100 ms); and four WebGL `/map/` pages torn down and the no-script pass started at once, on a loaded core. So it is not "screenshot straight after `load` on a slow machine" as the issue guessed, nor a GPU restart, as far as this box can tell. Left alone because `apps/web/scripts/qa-browser.mjs` isn't in this package's paths, and a retry would hide the next occurrence rather than explain it. The next CI failure should keep `qa-output/report.json` (it is uploaded on failure); what would settle it is the failing run's timing: whether the failing rows are the first seconds after the scripted pass's `/map/` contexts close. If the owner wants it quieter meanwhile, running the no-script pass's contexts one after another is the smaller of the two suggestions in #221, but I could not test it as a fix, since I could not make the error happen. **#221 stays open for this half.**
+- **#221's other half, `qa:browser --no-js` "Unable to capture screenshot": cause found and fixed in the `ci-flakes` thread** (`docs/handoff/ci-flakes.md`). What this thread tried on a devbox (the no-script pass on its own, four contexts at once, one pinned core, throttled renderers, a crashed GPU process) leaves out the part that matters: the scripted pass's four WebGL `/map/` pages running and then torn down just before.
 - The keyboard-opens-full choice above, if the owner prefers half.
 
 ## Deviations from the spec
@@ -58,9 +58,8 @@ None. `docs/` states no behaviour changed here. The Sheet README's one sentence 
 ## Known bugs and rough edges
 
 - `e2e/map-free.spec.ts` › `two quick zoom taps still settle on the station they end near` is kept as it was: it passes however the second click lands now that taps step from the heading, but it no longer proves quick taps by itself. The deterministic pair beside it does.
-- The no-script screenshot error above (#221).
 
 ## Noticed outside scope
 
-- `scripts/qa-browser.mjs`: the no-script pass runs after a scripted pass that ends on `/map/` in four WebGL contexts; nothing here changed that.
+- `scripts/qa-browser.mjs`: the no-script pass runs after a scripted pass that ends on `/map/` in four WebGL contexts. That was it: see `docs/handoff/ci-flakes.md`.
 - `docs/handoff/map-pane.md` › Left over still lists the pane's tests (#238) and the flake (#229) as open; delete those lines when this merges.
