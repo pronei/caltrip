@@ -51,6 +51,9 @@ const connectionDays = wkDate && saDate ? ` on ${inWords(wkDate)} and ${inWords(
 const f = station.facilities;
 ---
 <Base title={`Caltrip · ${station.name}`} tab="stations">
+  {/* The board's rows come from this file; fetching it with the page, not after hydration and two chunks, brings them
+      (and the page's largest paint) sooner, as on Plan (#256). Only where script runs: without it nothing reads it. */}
+  {SCENARIO ? null : <link slot="head" rel="preload" href={`/schedule/${station.id}.json`} as="fetch" crossorigin="anonymous" media="(scripting: enabled)" />}
   <div class="frame station">
     <header class="head">
       <a class="back" href="/stations"><span aria-hidden="true">←</span> Stations</a>
@@ -66,7 +69,8 @@ const f = station.facilities;
 
     <section class="board" aria-labelledby="departures">
       <h2 id="departures" class="ct-text-heading">Departures</h2>
-      <StationBoardIsland client:visible stationId={station.id} panels={panels} initial={initial} names={names} />
+      {/* client:load: the board is on the first screen at every width (client:visible waited a frame and a round trip). */}
+      <StationBoardIsland client:load stationId={station.id} panels={panels} initial={initial} names={names} />
       {SCENARIO ? (
         <Provenance
           source={hasLive ? "illustrative" : "schedule"}
