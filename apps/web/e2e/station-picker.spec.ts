@@ -162,7 +162,8 @@ test.describe("station picker on Now", () => {
     await expect(field(page, "From")).toHaveAccessibleName("From Millbrae");
   });
 
-  test("a press on the card's From before its fields are live opens the picker once they are", async ({ browser }) => {
+  /** Now at 1440 with the card hydrated and its live fields' chunk held until `release()`. */
+  async function cardWithFieldsHeld(browser: import("@playwright/test").Browser) {
     // The service worker would answer the chunk itself, past page.route.
     const ctx = await browser.newContext({ viewport: DESKTOP, serviceWorkers: "block" });
     const page = await ctx.newPage();
@@ -172,10 +173,47 @@ test.describe("station picker on Now", () => {
     await page.clock.install({ time: MORNING });
     await page.goto("/");
     await expect(page.locator('astro-island[component-url*="PlanCardIsland"]:not([ssr])')).toHaveCount(1);
+    return { ctx, page, release };
+  }
+
+  test("a press on the card's From before its fields are live opens the picker once they are", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
     await field(page, "From").click();
     await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
     release();
     await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
+    await ctx.close();
+  });
+
+  test("a press on From that the rider has tabbed away from isn't replayed", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await field(page, "From").click();
+    await page.keyboard.press("Tab");
+    const swap = page.getByRole("button", { name: "Swap origin and destination" });
+    await expect(swap).toBeFocused();
+    release();
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="from"]')).toHaveCount(1);
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
+    await expect(swap).toBeFocused();
+    await ctx.close();
+  });
+
+  test("a swap before the card's fields are live goes with Show trains", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await page.getByRole("button", { name: "Swap origin and destination" }).click();
+    await page.getByRole("button", { name: "Show trains" }).click();
+    await expect(page).toHaveURL(/\/plan\/?\?from=palo-alto&to=san-francisco/);
+    release();
+    await ctx.close();
+  });
+
+  test("a swap before the card's fields are live is on screen once they are", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await page.getByRole("button", { name: "Swap origin and destination" }).click();
+    release();
+    await expect(field(page, "From")).toHaveAccessibleName("From Palo Alto");
+    await expect(field(page, "To")).toHaveAccessibleName("To San Francisco");
     await ctx.close();
   });
 
