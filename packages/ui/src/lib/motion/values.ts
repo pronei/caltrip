@@ -6,8 +6,11 @@ export type Curve = "arrive" | "depart" | "glide" | "roll";
 type Bezier = readonly [number, number, number, number];
 
 export const EASE = motion.ease as unknown as Record<Curve, Bezier>;
-/** Durations in ms. */
-export const DUR = motion.dur as { roll: number; doors: number; stop: number; run: number; signal: number };
+/**
+ * Durations in ms. `rest` is not a motion's length but the wait before something shown on hover appears: a pointer
+ * resting that long means it (a system card's peek, a control's name beside it), and a sweep past opens nothing.
+ */
+export const DUR = motion.dur as { roll: number; doors: number; stop: number; run: number; signal: number; rest: number };
 /** The only distances (px) a figure or card may travel. */
 export const TRAVEL = motion.travel as readonly number[];
 
