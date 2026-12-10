@@ -14,7 +14,7 @@ import type { Heard } from "../../lib/heard";
 import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
-import { systemNote } from "../words";
+import { HHMM, systemNote } from "../words";
 import { legendFor } from "./systemKeys";
 import { ShowUsual } from "./Usual";
 import p from "./OnTheMap.module.css";
@@ -54,8 +54,6 @@ export type OnTheMapProps = {
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
-
-const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** Without script, in untilTimetable's words: what needs it and (`timetable`, for Caltrain's) where its times are. Only On the map says it, so it ships with the Bay. */
 function needsScript(what: string, timetable = false): ReactNode {
