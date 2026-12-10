@@ -203,6 +203,40 @@ test.describe("on a wide screen", () => {
   });
 });
 
+// A pane toggle while a shortcut's Glide is still running (#239): the controller re-aims the move with the new padding
+// (controller.ts › repad), so the camera lands where the page says it is, not where it was mid-flight.
+test.describe("a pane toggle during a shortcut's Glide, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+  for (const [from, press] of [["open", "Hide panel"], ["away", "Show panel"]] as const) {
+    test(`${press} while Area's Glide runs: the camera still lands on the Area's station`, async ({ page }) => {
+      if (from === "away") await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+      await open(page, "/map/");
+      const area = page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Area", exact: true });
+      const id = (await area.getAttribute("href"))!.split("/")[2];
+      // Area, then the pane's button as its Glide starts: in one task in the page, so a busy machine (software WebGL,
+      // slow frames) can't let the Glide end first. Whether it was running is the precondition.
+      const moving = await page.evaluate((name) => {
+        [...document.querySelectorAll<HTMLElement>('nav[aria-label="Map views"] a')].find((a) => a.textContent?.trim() === "Area")!.click();
+        const was = (window as unknown as W).__caltripMap.isMoving();
+        document.querySelector<HTMLElement>(`button[aria-label^="${name}"]`)!.click();
+        return was;
+      }, press);
+      expect(moving, "the Glide was running").toBe(true);
+      await settled(page);
+      await expect(page.locator(shell)).toHaveAttribute("data-snapped", id);
+      await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "area");
+      // The camera's centre (the middle of the padded, visible map) on the station, to the pixel.
+      const px = await page.evaluate((p) => {
+        const m = (window as unknown as W).__caltripMap, c = m.getCenter();
+        const a = m.project([c.lng, c.lat]), b = m.project(p);
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }, at(id));
+      expect(px, "the camera's centre is the station").toBeLessThanOrEqual(1);
+    });
+  }
+});
+
 test.describe("a wide screen whose island's script is late or never comes", () => {
   // The service worker the page registers would fetch Astro's retry past page.route.
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
