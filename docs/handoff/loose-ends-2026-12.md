@@ -13,14 +13,14 @@ One PR to `main`: "loose ends: the map's script budget, Sheet and SystemCard, th
 
 | build | page | `main` @ a7b10d5 | this branch | change |
 | --- | --- | --- | --- | --- |
-| no `PUBLIC_LIVE_URL` (CI before this PR) | `/map/` | 8,707 / 59,418 / 3,322 / **71,447** | 8,707 / 58,146 / 3,322 / **70,175** | −1,272 |
-| | `/map/22nd-street/` | 69,461 | 68,140 | −1,321 |
-| | `/map/22nd-street/platforms/` | 66,463 | 65,170 | −1,293 |
-| `PUBLIC_LIVE_URL=http://live.test` (CI now; the deploy's script) | `/map/` | 8,707 / 59,944 / 3,322 / **71,973** | 8,707 / 58,665 / 3,322 / **70,694** | −1,279 |
-| | `/map/22nd-street/` | 69,988 | 68,658 | −1,330 |
-| | `/map/22nd-street/platforms/` | 66,992 | 65,691 | −1,301 |
+| no `PUBLIC_LIVE_URL` (CI before this PR) | `/map/` | 8,707 / 59,418 / 3,322 / **71,447** | 8,707 / 58,134 / 3,322 / **70,163** | −1,284 |
+| | `/map/22nd-street/` | 69,461 | 68,126 | −1,335 |
+| | `/map/22nd-street/platforms/` | 66,463 | 65,160 | −1,303 |
+| `PUBLIC_LIVE_URL=http://live.test` (CI now; the deploy's script) | `/map/` | 8,707 / 59,944 / 3,322 / **71,973** | 8,707 / 58,655 / 3,322 / **70,684** | −1,289 |
+| | `/map/22nd-street/` | 69,988 | 68,652 | −1,336 |
+| | `/map/22nd-street/platforms/` | 66,992 | 65,681 | −1,311 |
 
-The cap is 71,680 B; the live `/map/` has 986 B to spare. By step, in the live build: `locate` out 71,973 → 70,547; #239's fixes +162 → 70,709; the housekeeping refactors −18 → 70,691; the last build 70,694 (a few bytes move with chunk names). The issue's 71,980 used the production URL, seven characters longer than `http://live.test`.
+The cap is 71,680 B; the live `/map/` has 996 B to spare. By step, in the live build: `locate` out 71,973 → 70,547; #239's fixes +162 → 70,709; the housekeeping refactors −18 → 70,691; the final build 70,684 (a few bytes move with chunk names). The issue's 71,980 used the production URL, 12 characters longer than `http://live.test`, which gzips to 7 bytes more.
 
 ### #241: Sheet and SystemCard (all seven boxes done; kit only, one commit each, README and preview updated)
 
@@ -41,7 +41,7 @@ React 18 and 19: nothing new beyond refs and effect cleanups. The kit's tests ru
 3. **"Show it" with nothing to show.** A system with no extent points inside the ring is left out of the off-screen list (`baymap/systems.ts` › `newlyOffScreen`, unit-tested). Fitting its line shapes instead was not done. None is like that this week.
 4. **The dimmed shortcuts' reason** shows on `:focus-visible`, `:hover` and `:active` (`BayMap.module.css`, its reduced-motion twin too). Browser test in `e2e/map-shortcuts.spec.ts`: after a mouse click it goes with the pointer; the keyboard shows it.
 5. **Two timetable links on a quiet line** (Capitol Corridor's and ACE's at Santa Clara and San Jose Diridon): `pane/ChangeHere.tsx` and `pane/area.module.css` put the links in one inline, wrapping flex row whose rows are 44px apart; side by side they are the same 20px line. Browser test at 390×844, narrowed in the page so they wrap (this week's words fit a phone): each link's hit area is 44px and clear of the other's; it failed first.
-6. **The sheet's move to full.** Kit commit: `.persistent.full` is a height (`calc(100% - 72px)`, `top: auto`), and the kit gives a persistent bottom sheet `transition: height` with Doors (below 900px for `auto`), none under reduced motion, none of its own for the side pane. App commit: the map's duplicate height transition goes. Browser tests: half to full runs a height transition and ends 72px below the top; with reduced motion it doesn't.
+6. **The sheet's move to full.** Kit commit: `.persistent.full` is a height (`calc(100% - 72px)`, `top: auto`), and the kit gives a persistent bottom sheet `transition: height` with Doors (below 900px for `auto`), none under reduced motion, none of its own for the side pane. App commit: the map's duplicate height transition goes. Its query is `max-width: 899.98px` rather than range syntax, for the Design System bundle's older browsers (the app's minifier writes a range either way). The reduced-motion twin is `.persistent:is(.bottom, .auto)`, which keeps the module's minified CSS under Astro's 4 KB inline limit (4,106 B with the two selectors written out, which linked `Sheet.css` from all 280 pages instead of inlining it as `main` does); the build inlines it again. Browser tests: half to full runs a height transition and ends 72px below the top; with reduced motion it doesn't.
 
 ### Housekeeping (three items; the others found are below)
 
