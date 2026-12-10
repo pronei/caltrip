@@ -370,6 +370,44 @@ test.describe("a focusout to nothing from the pane, on a wide screen", () => {
   });
 });
 
+// The pane's button takes focus as it mounts only while focus is still where the pane left it (#239, BayMap.tsx ›
+// paneButtonRef). On a phone there is no pane button: a focusout to nothing from a link made hidden raises the flag, as
+// the browser's drop does when a window widens past 900px before the island hears (above); the window then widens.
+test.describe("the pane's button, mounting after the pane went away with focus", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const link = "#map-pane nav[data-stations] a";
+  const dropFocus = (page: Page) => page.evaluate((sel) => {
+    const a = document.querySelector<HTMLElement>(sel)!;
+    a.focus();
+    a.style.visibility = "hidden";
+    a.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    a.style.visibility = "";
+  }, link);
+
+  test("with focus moved on meanwhile, it leaves focus there", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    await expect(page.getByRole("button", { name: /panel/ })).toHaveCount(0);
+    await dropFocus(page);
+    const home = page.getByRole("link", { name: "Caltrip home" });
+    await home.focus();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const show = page.getByRole("button", { name: "Show panel" });
+    await expect(show).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(home).toBeFocused();
+  });
+
+  test("with focus nowhere, it takes focus", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    await dropFocus(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole("button", { name: "Show panel" })).toBeFocused();
+  });
+});
+
 for (const theme of ["light", "dark"] as const) {
   test.describe(`put away, a train picked (${theme})`, () => {
     test.use({ viewport: { width: 1440, height: 900 }, colorScheme: theme });

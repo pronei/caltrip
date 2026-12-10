@@ -256,14 +256,17 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const paneButton = useRef<HTMLButtonElement>(null);
   /** The floating glance opened the pane: focus goes to the picked card once the pane takes focus again. */
   const toPickedRef = useRef(false);
-  /** The pane went away with focus inside it before its button was there: the button takes focus when it mounts. */
+  /**
+   * The pane went away with focus inside it before its button was there: the button takes focus when it mounts, if
+   * focus is still where the pane left it (nowhere, or in the pane). A rider who has moved on keeps their place.
+   */
   const focusButtonRef = useRef(false);
   const paneButtonRef = useCallback((b: HTMLButtonElement | null) => {
     paneButton.current = b;
-    if (b && focusButtonRef.current) {
-      focusButtonRef.current = false;
-      b.focus();
-    }
+    if (!b || !focusButtonRef.current) return;
+    focusButtonRef.current = false;
+    const at = document.activeElement;
+    if (!at || at === document.body || paneEl.current?.contains(at)) b.focus();
   }, []);
   /** Focus to the pane's button: now, or as it mounts. */
   const toPaneButton = () => {
