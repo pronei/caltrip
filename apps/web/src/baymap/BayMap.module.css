@@ -215,8 +215,8 @@
 .control svg .fill { fill: currentColor; stroke: none; }
 
 /* The pane's own button (wide screens): a rounded square on top of the column, 8px further from the round controls
-   than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after a rest (--rest,
-   from the island, with --pane-ms: the grammar keeps literal times out of stylesheets). */
+   than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after the kit's rest
+   (--ct-dur-rest, as a system card's peek waits). */
 .paneButton { position: absolute; z-index: 3; top: 16px; display: none; border-radius: var(--ct-radius-control); }
 .chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 .paneButton[aria-expanded="false"] .chevron { transform: rotate(180deg); }
@@ -226,7 +226,7 @@
   white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0;
 }
 .paneButton:is(:hover, :focus-visible) .tip {
-  visibility: visible; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll) var(--rest), visibility 0s linear var(--rest);
+  visibility: visible; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll) var(--ct-dur-rest), visibility 0s linear var(--ct-dur-rest);
 }
 
 /* Put away with a train picked: the glance floats at the top right beside the column (360 wide, top 16, right 72). */
@@ -332,6 +332,6 @@
   .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation, .chevron { transition: none; }
   /* The pane and everything riding its edge jump; the tip still waits its rest, then shows without the Roll. */
   .column, .paneButton, :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) .sheet { transition: none; }
-  .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--rest); }
+  .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--ct-dur-rest); }
 }
 

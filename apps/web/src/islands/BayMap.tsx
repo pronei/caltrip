@@ -111,10 +111,10 @@ function storage(): Storage | undefined {
 
 /**
  * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
- * three quarters of it, there), and its button's name shows after the same rest as a system card's peek
- * (useSystemCards). Handed over as values, as the kit hands brake() times to its own CSS (--ct-ms).
+ * three quarters of it, there). Handed over as a value, as the kit hands brake() times to its own CSS (--ct-ms). Its
+ * button's name waits the kit's rest (--ct-dur-rest), as a system card's peek does.
  */
-const PANE_TIMES = { "--pane-ms": `${brake(400)}ms`, "--rest": "150ms" } as CSSProperties;
+const PANE_TIMES = { "--pane-ms": `${brake(400)}ms` } as CSSProperties;
 
 /**
  * The pane's choice on the document element, where the page's head put it before first paint (BayMapPage.astro):
