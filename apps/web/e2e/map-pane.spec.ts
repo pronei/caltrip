@@ -1395,6 +1395,27 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
   });
 
+  // The move to full is the kit Sheet's Doors, as peek to half is (#239): a height, ending 72px below the top.
+  for (const motion of ["no-preference", "reduce"] as const) {
+    test(`half to full ${motion === "reduce" ? "jumps, under reduced motion" : "moves its height with Doors"}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await open(page, "/map/");
+      await page.getByRole("button", { name: "Show more of the sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      const sheet = page.locator('section[class*="_sheet_"]');
+      await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      await page.getByRole("button", { name: "Show the whole sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
+      const moving = await sheet.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty));
+      if (motion === "reduce") expect(moving).not.toContain("height");
+      else expect(moving).toContain("height");
+      await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      const box = (await sheet.boundingBox())!;
+      expect(Math.round(box.y)).toBe(72);
+      expect(Math.round(box.y + box.height)).toBe(844);
+    });
+  }
+
   // Stop following with the sheet at half (BayMap.tsx › onPick): focus goes to the train's row, or to the heading its card's
   // place goes to. Where the sheet ends up is the kit Sheet's rule, which main applies as it does today and these pin: the
   // keyboard moving focus to something that was below the fold when it moved opens the sheet fully, and a tap or click

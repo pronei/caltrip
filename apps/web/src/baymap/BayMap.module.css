@@ -70,7 +70,7 @@
 .shell[data-sheet="half"], .shell[data-sheet="full"] { --sheet-h: 50dvh; }
 /* The camera keeps the peek's framing while the sheet is up, at half and at full. */
 .shell:not([data-sheet="peek"]) .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
-.sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The sheet's height moves with Doors between peek, half and full: the kit's (Sheet.module.css), with its reduced-motion twin. */
 /* The pane's header: a hairline under the title and its line. */
 .shell .sheet > header { padding-bottom: var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
 /* The pane is part of the page, there at first paint and never opened later, so it doesn't Arrive: the kit's Sheet
