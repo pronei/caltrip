@@ -250,6 +250,76 @@ describe("Sheet heights", () => {
   });
 });
 
+describe("Sheet at peek, with a keyboard", () => {
+  // The live map's sheet at peek on a phone: its body has no height under the glance, so nothing Tab reaches in it shows.
+  function Peek({ onHeight, glance = <span>11 Caltrain trains</span>, persistent = true }: { onHeight: (h: SheetHeight) => void; glance?: ReactNode; persistent?: boolean }) {
+    const [height, setHeight] = useState<SheetHeight>("peek");
+    return (
+      <Sheet open persistent={persistent} onClose={() => {}} title="Trains on the Bay now" height={height} glance={glance} side="auto" position="absolute" onHeightChange={(h) => { onHeight(h); setHeight(h); }}>
+        <a href="#a">a link in the body</a>
+      </Sheet>
+    );
+  }
+  const link = () => host.querySelector<HTMLAnchorElement>('a[href="#a"]')!;
+  const keyboard = (el: Element, yes: boolean) => { el.matches = (q: string) => (q === ":focus-visible" ? yes : Element.prototype.matches.call(el, q)); };
+
+  it("keyboard focus entering the body opens the sheet to half, once", () => {
+    const seen: string[] = [];
+    render(<Peek onHeight={(h) => seen.push(h)} />);
+    keyboard(link(), true);
+    act(() => link().focus());
+    expect(seen).toEqual(["half"]);
+    expect(host.querySelector("[data-sheet-glance]")).toBeNull();
+    // At half the link is above the fold (jsdom's boxes are all zero): nothing more is asked for.
+    link().blur(); act(() => link().focus());
+    expect(seen).toEqual(["half"]);
+  });
+
+  it("the body itself, focused from the keyboard (it scrolls, so it is in the tab order), opens it too", () => {
+    const seen: string[] = [];
+    render(<Peek onHeight={(h) => seen.push(h)} />);
+    const body = link().parentElement!;
+    body.tabIndex = 0;
+    keyboard(body, true);
+    act(() => body.focus());
+    expect(seen).toEqual(["half"]);
+  });
+
+  it("without a glance the handle stands at peek, and the rule is the same", () => {
+    const seen: string[] = [];
+    render(<Peek glance={null} onHeight={(h) => seen.push(h)} />);
+    expect(host.querySelector("[data-sheet-handle]")).not.toBeNull();
+    keyboard(link(), true);
+    act(() => link().focus());
+    expect(seen).toEqual(["half"]);
+  });
+
+  it("a click or tap leaves it at peek", () => {
+    const seen: string[] = [];
+    render(<Peek onHeight={(h) => seen.push(h)} />);
+    keyboard(link(), false);
+    act(() => link().focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("where `auto` is the side pane (the glance is hidden) it stays as it is", () => {
+    const seen: string[] = [];
+    render(<Peek onHeight={(h) => seen.push(h)} />);
+    host.querySelector<HTMLElement>("[data-sheet-glance]")!.style.display = "none";
+    keyboard(link(), true);
+    act(() => link().focus());
+    expect(seen).toEqual([]);
+  });
+
+  it("a sheet that isn't persistent stays at peek", () => {
+    const seen: string[] = [];
+    render(<Peek persistent={false} onHeight={(h) => seen.push(h)} />);
+    keyboard(link(), true);
+    act(() => link().focus());
+    expect(seen).toEqual([]);
+  });
+});
+
 describe("Toast", () => {
   const toast = (t: { message: string } | null) => createElement(Toast, { toast: t, onDismiss: () => {} });
 

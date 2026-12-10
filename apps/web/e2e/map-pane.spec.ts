@@ -1232,6 +1232,47 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
 
+  // At peek the body has no height under the glance (#241): Tab from the glance would walk every link in it unseen. The
+  // kit's Sheet opens to half when keyboard focus enters the body; a click on the glance opens it too, by its own rule.
+  test("at peek, Tab from the glance into the body opens the sheet to half, with what has focus in view", async ({ page }) => {
+    await open(page, "/map/");
+    const glance = page.locator("[data-sheet-glance]");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await glance.focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    const inSheet = () => page.evaluate(() => {
+      const el = document.activeElement!, r = el.getBoundingClientRect();
+      return { inBody: Boolean(el.closest('section[class*="_sheet_"] [class*="_body_"]')), visible: r.bottom > 0 && r.top < innerHeight && r.height > 0 };
+    });
+    expect(await inSheet()).toEqual({ inBody: true, visible: true });
+    // On to the first link: in view at half, and the sheet stays there.
+    for (let i = 0; i < 5 && !(await page.evaluate(() => document.activeElement?.matches("a[href], button") ?? false)); i++) await page.keyboard.press("Tab");
+    expect(await inSheet()).toEqual({ inBody: true, visible: true });
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+  });
+
+  test("at peek, a pointer's focus on a link in the body leaves the sheet at peek", async ({ page }) => {
+    await open(page, "/map/");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    // A pointer's focus on a link in the body: the body has no height at peek, so after a real click elsewhere (the
+    // modality is the mouse's) the link is focused and clicked from the script. The click is kept from moving the map.
+    await page.getByRole("heading", { name: "Live map" }).click();
+    await page.evaluate(() => addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true }));
+    // The first link in the body that is rendered (the no-script keys are hidden).
+    await page.evaluate(() => {
+      const links = document.querySelectorAll<HTMLElement>('section[class*="_sheet_"] [class*="_body_"] a[href]');
+      [...links].find((a) => a.getClientRects().length && getComputedStyle(a).visibility !== "hidden")!.dataset.peekLink = "";
+    });
+    const link = page.locator("[data-peek-link]");
+    await link.evaluate((a: HTMLElement) => { a.focus(); a.click(); });
+    await expect(link).toBeFocused();
+    expect(await link.evaluate((a) => a.matches(":focus-visible")), "not the keyboard's focus").toBe(false);
+    await page.waitForTimeout(300);
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+  });
+
   // Stop following with the sheet at half (BayMap.tsx › onPick): focus goes to the train's row, or to the heading its card's
   // place goes to. Where the sheet ends up is the kit Sheet's rule, which main applies as it does today and these pin: the
   // keyboard moving focus to something that was below the fold when it moved opens the sheet fully, and a tap or click
