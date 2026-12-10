@@ -208,6 +208,34 @@ describe("useSystemCards and SystemCard", () => {
     expect(keydowns(remove)[0][1]).toBe(keydowns(add)[0][1]);
   });
 
+  it("unmounted during a pending rest: no timer is left and nothing fires", () => {
+    const el = render(<Cards />);
+    mouse(heads(el)[1], "pointerenter");
+    expect(vi.getTimerCount()).toBe(1);
+    const errors = vi.spyOn(console, "error");
+    const h = hosts.splice(0)[0];
+    act(() => h.root.unmount());
+    h.el.remove();
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => vi.advanceTimersByTime(500));
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it("unmounted during a peek: the Escape listener goes with it", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const keydowns = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const el = render(<Cards />);
+    mouse(heads(el)[1], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(card(el, 1).dataset.state).toBe("peek");
+    expect(keydowns(add)).toHaveLength(1);
+    const h = hosts.splice(0)[0];
+    act(() => h.root.unmount());
+    h.el.remove();
+    expect(keydowns(remove).map(([, fn]) => fn)).toContain(keydowns(add)[0][1]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("missing: the switch is disabled and the key still opens", () => {
     const el = render(<Cards missing={2} />);
     expect((el.querySelectorAll('[role="switch"]')[2] as HTMLButtonElement).disabled).toBe(true);
