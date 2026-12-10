@@ -241,6 +241,22 @@ describe("Sheet heights", () => {
     expect(seen).toEqual(["full"]);
   });
 
+  // The body's height is a whole number of pixels and a box's bottom often isn't (a 20.8px line): up to a pixel past the
+  // fold is a sliver nobody could see. map-pane.spec.ts builds the same in a browser (0, 0.4 and 3px past the fold).
+  it("at half, an element ending flush with the fold or under a pixel past it leaves it at half; more opens it", () => {
+    for (const [bottom, opens] of [[844, false], [844.4, false], [845, false], [845.5, true], [847, true]] as const) {
+      const seen: string[] = [];
+      const { above, below } = halfSheet((h) => seen.push(h));
+      from(below, "keyboard");
+      below.getBoundingClientRect = rect(bottom - 44, bottom);
+      act(() => below.focus());
+      expect(seen, `bottom ${bottom}, ${bottom - 480}px into a 364px fold`).toEqual(opens ? ["full"] : []);
+      above.focus();
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
   it("at half, a click on something the rider scrolled to below the fold leaves it at half", () => {
     const seen: string[] = [];
     const { below, scroll } = halfSheet((h) => seen.push(h));
