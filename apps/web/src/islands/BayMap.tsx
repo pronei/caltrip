@@ -39,7 +39,7 @@ import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFee
 import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import type { LocateError } from "../lib/places";
-import type { Theme } from "../baymap/style";
+import { currentTheme, storage } from "../baymap/device";
 
 /** The Compass, the ScaleBar and the picked train's badge: drawn only once MapLibre has a camera, so they load with it. */
 type Chrome = typeof import("../baymap/chrome");
@@ -94,20 +94,6 @@ const LOCATE_SAID: Record<LocateError, string> = {
   unsupported: "This browser can’t share your location.",
   offline: "Your device couldn’t tell where you are. Try again in a moment.",
 };
-
-function currentTheme(): Theme {
-  const forced = document.documentElement.dataset.theme;
-  if (forced === "light" || forced === "dark") return forced;
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function storage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
