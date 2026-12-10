@@ -1,0 +1,40 @@
+---
+import { SAVED_TRIP } from "../lib/schedule";
+import { ACCEPT_REPLAY, LIVE_URL } from "../lib/mode";
+---
+{/* The Alerts tab's count: current alerts on the rider's saved trip, from the live service's /now/alerts, fetched once
+    after load, into the header's badge template (SiteHeader.astro). The same rule as lib/alerts.ts `onTrip`: either
+    station, a train serving the pair (the trains the device last worked out, lib/alerts.ts `loadPairTrains` in hero.ts),
+    or the whole line. Pages that work it out themselves (Alerts) send `caltrip:alerts`. No service, offline or nothing on
+    the trip: no badge. At the end of <body> (Base.astro), not under the header: an inline script there let the browser
+    paint the header alone and the page's content a frame later, which made Lighthouse time the largest paint against
+    everything loaded by then instead of the first paint (#136). */}
+{LIVE_URL ? (
+  <script is:inline define:vars={{ u: LIVE_URL, r: ACCEPT_REPLAY, d: SAVED_TRIP }}>
+      (() => {
+        const tab = document.querySelector('.site-nav a[href="/alerts"]'), tpl = document.getElementById("ct-alerts-badge");
+        if (!tab || !tpl) return;
+        const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+        const p = get("caltrip.savedTrip") || d;
+        const show = (n) => {
+          tab.querySelectorAll("[data-n]").forEach((e) => e.remove());
+          if (!n) return;
+          const b = tpl.content.querySelector("a span span").cloneNode(), s = document.createElement("span");
+          b.textContent = n;
+          s.className = "ct-sr";
+          s.textContent = ", " + n + " on your trip";
+          b.dataset.n = s.dataset.n = "";
+          tab.firstElementChild.append(b);
+          tab.append(s);
+        };
+        addEventListener("caltrip:alerts", (e) => show(e.detail));
+        if (/^\/alerts/.test(location.pathname)) return;
+        addEventListener("load", () => fetch(u + "/now/alerts").then((x) => (x.ok ? x.json() : null)).then((v) => {
+          if (!v || !(v.source === "511" || (r && v.source === "replay"))) return;
+          const c = get("caltrip.pairTrains"), t = c && c.from === p.from && c.to === p.to && Date.now() - c.at < 108e5 ? c.trains : [];
+          const has = (a, x) => a.affects.stationIds.includes(x);
+          show(v.alerts.filter((a) => a.severity !== "planned" && (a.affects.agencyWide || has(a, p.from) || has(a, p.to) || a.affects.trainNumbers.some((n) => t.includes(+n)))).length);
+        }).catch(() => {}));
+      })();
+  </script>
+) : null}

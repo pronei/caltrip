@@ -6,11 +6,15 @@ import { expect, test, type Page } from "@playwright/test";
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 const field = (page: Page, label: "From" | "To") => page.getByRole("button", { name: new RegExp(`^${label} `) });
+/** The bar's island has hydrated (Astro drops `ssr`): the server draws its closed fields too (#226), so they are on
+    screen before they work. */
+const hydrated = (page: Page) => expect(page.locator("astro-island:not([ssr]) form")).toHaveCount(1, { timeout: 20_000 });
 
 test.describe("station picker on Plan", () => {
   test("a phone opens a sheet on the line, focused on the field's own station", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/plan/");
+    await hydrated(page);
     const to = field(page, "To");
     await expect(to).toHaveAccessibleName("To Palo Alto");
     await to.click();
@@ -31,6 +35,7 @@ test.describe("station picker on Plan", () => {
   test("from 960px a popover opens with focus in the filter, and the keyboard chooses", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/plan/");
+    await hydrated(page);
     const from = field(page, "From");
     await from.focus();
     await page.keyboard.press("l");
@@ -54,6 +59,7 @@ test.describe("station picker on Plan", () => {
   test("a name the line doesn't have goes to place search", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/plan/");
+    await hydrated(page);
     await field(page, "To").click();
     await page.getByRole("combobox", { name: "Find a station" }).fill("berkeley");
     await expect(page.getByText("No station called “berkeley”")).toBeVisible();
@@ -63,6 +69,7 @@ test.describe("station picker on Plan", () => {
   test("Stanford stays on the line but can't be chosen", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/plan/");
+    await hydrated(page);
     await field(page, "To").click();
     const stanford = page.getByRole("option", { name: /^Stanford/ });
     await expect(stanford).toHaveAttribute("aria-disabled", "true");
@@ -74,12 +81,37 @@ test.describe("station picker on Plan", () => {
   });
 });
 
+// #226: the bar's fields used to be native selects until hydration and the kit's closed fields after, about 10px
+// taller, so hydrating moved the swap button, the bar's own line and everything under it. The server now draws the
+// closed fields for readers with script, so hydration keeps the boxes it found. A phone, 6× slower, so the server's
+// fields are on screen well before the island hydrates.
+test.describe("the station bar hydrates in place", () => {
+  for (const [page_, path] of [["Plan", "/plan/"], ["Timetable", "/timetable/"]] as const) {
+    test(`${page_}'s bar doesn't move when it hydrates`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      const page = await ctx.newPage();
+      await observeFormShifts(page);
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await page.clock.install({ time: MORNING });
+      await page.goto(path);
+      await hydrated(page);
+      await page.waitForTimeout(1000);
+      expect(await formShifts(page)).toBe(0);
+      await ctx.close();
+    });
+  }
+});
+
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
+  // The server draws the kit's closed fields too, for readers with script (#226); without it they are hidden, so the
+  // selects are found by role, which skips hidden elements.
   test("Plan's bar is native selects in a GET form", async ({ page }) => {
     await page.goto("/plan/");
-    await expect(page.getByLabel("From", { exact: true })).toHaveJSProperty("tagName", "SELECT");
-    await expect(page.getByLabel("To", { exact: true })).toHaveValue("palo-alto");
+    await expect(page.getByRole("combobox", { name: "From" })).toHaveJSProperty("tagName", "SELECT");
+    await expect(page.getByRole("combobox", { name: "To" })).toHaveValue("palo-alto");
+    await expect(page.getByRole("button", { name: /^From / })).toBeHidden();
     await expect(page.getByRole("button", { name: "Show trains" })).toBeVisible();
   });
 });
@@ -130,6 +162,61 @@ test.describe("station picker on Now", () => {
     await expect(field(page, "From")).toHaveAccessibleName("From Millbrae");
   });
 
+  /** Now at 1440 with the card hydrated and its live fields' chunk held until `release()`. */
+  async function cardWithFieldsHeld(browser: import("@playwright/test").Browser) {
+    // The service worker would answer the chunk itself, past page.route.
+    const ctx = await browser.newContext({ viewport: DESKTOP, serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/_astro\/StationFields\.[^/]+\.js$/, async (route) => { await held; await route.continue(); });
+    await page.clock.install({ time: MORNING });
+    await page.goto("/");
+    await expect(page.locator('astro-island[component-url*="PlanCardIsland"]:not([ssr])')).toHaveCount(1);
+    return { ctx, page, release };
+  }
+
+  test("a press on the card's From before its fields are live opens the picker once they are", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await field(page, "From").click();
+    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
+    release();
+    await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
+    await ctx.close();
+  });
+
+  test("a press on From that the rider has tabbed away from isn't replayed", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await field(page, "From").click();
+    await page.keyboard.press("Tab");
+    const swap = page.getByRole("button", { name: "Swap origin and destination" });
+    await expect(swap).toBeFocused();
+    release();
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="from"]')).toHaveCount(1);
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
+    await expect(swap).toBeFocused();
+    await ctx.close();
+  });
+
+  test("a swap before the card's fields are live goes with Show trains", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await page.getByRole("button", { name: "Swap origin and destination" }).click();
+    await page.getByRole("button", { name: "Show trains" }).click();
+    await expect(page).toHaveURL(/\/plan\/?\?from=palo-alto&to=san-francisco/);
+    release();
+    await ctx.close();
+  });
+
+  test("a swap before the card's fields are live is on screen once they are", async ({ browser }) => {
+    const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await page.getByRole("button", { name: "Swap origin and destination" }).click();
+    release();
+    await expect(field(page, "From")).toHaveAccessibleName("From Palo Alto");
+    await expect(field(page, "To")).toHaveAccessibleName("To San Francisco");
+    await ctx.close();
+  });
+
   test("the card's swap button swaps the two", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.clock.install({ time: MORNING });
@@ -146,6 +233,8 @@ test.describe("station picker on Now", () => {
     await page.setViewportSize(DESKTOP);
     await page.clock.install({ time: MORNING });
     await page.goto("/");
+    // The card's live fields are a chunk fetched as it hydrates (#250): a press before then is handed over, a key isn't.
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
     const to = field(page, "To");
     await to.focus();
     await page.keyboard.press("ArrowDown");
@@ -214,8 +303,8 @@ test.describe("Now without script", () => {
   test.use({ javaScriptEnabled: false, viewport: DESKTOP });
   test("the Plan a trip card is native selects and still GETs /plan", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByLabel("From", { exact: true })).toHaveJSProperty("tagName", "SELECT");
-    await page.getByLabel("To", { exact: true }).selectOption("mountain-view");
+    await expect(page.getByRole("combobox", { name: "From" })).toHaveJSProperty("tagName", "SELECT");
+    await page.getByRole("combobox", { name: "To" }).selectOption("mountain-view");
     await page.getByRole("button", { name: "Show trains" }).click();
     await expect(page).toHaveURL(/\/plan\/?\?from=san-francisco&to=mountain-view/);
   });

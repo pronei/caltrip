@@ -6,7 +6,6 @@ import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
 import type { BarStation } from "../components/StationBar";
-import { StationFields } from "./StationFields";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -22,6 +21,7 @@ type Props = {
   below?: ReactNode;
 };
 type HeroModule = typeof import("../lib/hero");
+type Fields = typeof import("./StationFields").StationFields;
 type Loaded = { pair: Pair; src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>; m: HeroModule };
 type View = { kind: "page" } | { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "empty"; reason: "none" | "no-trains" | "offline" };
 
@@ -87,11 +87,21 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     if (t) setReminded(localStorage.getItem(`caltrip.remind.${t.train}`) === "1");
   }, [view, hero?.trip.train]);
 
-  if (view.kind === "loading" || (view.kind === "ready" && hero === undefined)) {
+  // The saved-trip form's fields are a chunk of their own, fetched only when the form is drawn: most visits never draw
+  // it, so Now's first script doesn't carry the pickers (#250). The loading card stays until they are here, so the
+  // form doesn't arrive after the card around it; if they can't load (offline), the card goes without the form.
+  const empty = view.kind === "empty" || (view.kind === "ready" && hero === null);
+  const [fields, setFields] = useState<Fields | "failed" | null>(null);
+  useEffect(() => {
+    if (empty && fields === null) import("./StationFields").then((m) => setFields(() => m.StationFields), () => setFields("failed"));
+  }, [empty]);
+  const Fields = typeof fields === "function" ? fields : null;
+
+  if (view.kind === "loading" || (view.kind === "ready" && hero === undefined) || (empty && fields === null)) {
     return <p className={`card ${s.loading} ct-js-only`} role="status">{pair ? `Finding the next train from ${name(pair.from)} to ${name(pair.to)}…` : "Finding your trip…"}</p>;
   }
   if (view.kind === "ready" && hero === null) {
-    return <Empty reason="no-trains" pair={view.loaded.pair} saved={saved} stations={stations} name={name} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+    return <Empty reason="no-trains" pair={view.loaded.pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
   }
   if (view.kind === "page" || view.kind === "ready") {
     const t = view.kind === "page" ? trip! : hero!.trip;
@@ -144,7 +154,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
       </>
     );
   }
-  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
 }
 
 const Service = ({ s: x }: { s: string }) => <>{x[0]!.toUpperCase() + x.slice(1)}</>;
@@ -169,7 +179,7 @@ export function TipCard({ tip, to }: { tip: Tip; to: string }) {
   );
 }
 
-function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; onSave: (p: Pair) => void }) {
+function Empty({ reason, pair, saved, stations, name, Fields, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; Fields: Fields | null; onSave: (p: Pair) => void }) {
   // Empty is drawn only after hydration (the server's HTML holds the loading card), so the fields are the kit's pickers
   // from the start; the native selects the picker falls back to are for the pickers' own failure.
   const [chosen, setChosen] = useState<Pair>(pair ?? saved);
@@ -188,10 +198,10 @@ function Empty({ reason, pair, saved, stations, name, onSave }: { reason: "none"
       headingLevel={1}
       title={title}
       body={body}
-      action={<form className={s.picker} action="/plan" method="get" onSubmit={save}>
-        <StationFields stations={stations} pair={chosen} onChange={setChosen} hydrated />
+      action={Fields ? <form className={s.picker} action="/plan" method="get" onSubmit={save}>
+        <Fields stations={stations} pair={chosen} onChange={setChosen} hydrated />
         <Button type="submit" variant="primary">Save this trip</Button>
-      </form>}
+      </form> : undefined}
     />
   );
 }

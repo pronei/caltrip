@@ -1,8 +1,10 @@
 // @ts-check
 import { createRequire } from "node:module";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import preact from "@astrojs/preact";
+import kitImports from "./kit-imports.mjs";
 
 const require = createRequire(import.meta.url);
 const preactDir = dirname(require.resolve("preact/package.json"));
@@ -13,6 +15,8 @@ export default defineConfig({
   // `.onboxes.dev` lets boxes.dev public links and Project URLs reach the dev and preview servers.
   server: { host: true, port: 4321, allowedHosts: [".onboxes.dev"] },
   vite: {
+    // Each page gets the CSS of the kit components it uses, not the whole kit's (kit-imports.mjs, #256).
+    plugins: [kitImports(fileURLToPath(new URL("../../packages/ui", import.meta.url)))],
     css: { modules: { localsConvention: "camelCase" } },
     // Preact, its hooks, compat and the JSX runtime in one chunk, cached once across pages and counted as framework.
     build: {
