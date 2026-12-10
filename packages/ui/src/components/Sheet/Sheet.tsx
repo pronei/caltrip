@@ -23,7 +23,8 @@ export type SheetProps = {
   label?: string;
   /**
    * peek (a strip over the map), half, or full (modal: aria-modal, focus moves in; a persistent sheet's full is not
-   * modal and starts 72px below the top). Peek is `--ct-sheet-peek` tall, 148px unless set.
+   * modal and reaches to 72px below the top). Peek is `--ct-sheet-peek` tall, 148px unless set. A persistent bottom
+   * sheet moves between the three with Doors (none under reduced motion).
    */
   height?: SheetHeight;
   /**
