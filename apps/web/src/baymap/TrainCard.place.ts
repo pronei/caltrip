@@ -1,5 +1,6 @@
 // Where a train's card sits, and when it shows (docs/design/map-pane, spec board "Where the train's card sits" and
 // "Train's card"). Pure, so it is tested without a map; the controller calls it every frame. In the lazy chunk.
+import { DUR } from "@caltrip/ui";
 
 export type Point = { x: number; y: number };
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -11,8 +12,8 @@ export const GAP_PX = 16;
 export const CLEAR_PX = 12;
 /** A card on one side stays there until it would come this far into the room it keeps (never onto what it avoids). */
 export const STAY_PX = CLEAR_PX;
-/** Resting on a train this long shows its card. */
-export const REST_MS = 150;
+/** Resting on a train this long shows its card: the kit's rest (150 ms), as a system card's peek waits. */
+export const REST_MS = DUR.rest;
 /** The card stays this long after the pointer leaves the train and the card. */
 export const LINGER_MS = 300;
 
