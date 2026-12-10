@@ -271,8 +271,14 @@ for (const vp of VIEWPORTS) {
           // busy runner stretches by seconds, and a train covers 20-40 m of every one of them (#221).
           await open(page, "/map/", { deviceAt, serviceAt: AS_OF, held: true });
           await marks(page, 50);
-          // The same moment on the service's clock in both runs: 20 s after the fixture.
+          // The same moment on the service's clock in both runs: 20 s after the fixture. The map redraws its marks when
+          // the fastest has moved a pixel or two, at least every MAX_FRAME_MS (10 s) at this zoom, so a page only shows
+          // that moment once a frame has been drawn after it. Two pages at different points of that timer, one frame
+          // in and one not, differ by what the trains did in 20 s (a train 396 m from its next stop, #221). Jump the
+          // page's timers past the longest wait, so the next frames are due in both, and let them run. (`run` for the
+          // whole 11 s draws every frame of it: a minute of software GL at 1440×900.)
           await page.clock.setFixedTime(deviceAt + 20_000);
+          await page.clock.fastForward(11_000);
           await run(page, 200);
           const out = new Map((await drawn(page)).map((d) => [d.id, d.alongM]));
           await ctx.close();

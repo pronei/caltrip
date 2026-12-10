@@ -83,6 +83,35 @@ mkdirSync(out, { recursive: true });
 const slug = (route) => route.replace(/^\/|\/$/g, "").replace(/[^a-z0-9]+/gi, "-") || "home";
 const rows = [];
 
+// Chromium's Page.captureScreenshot doesn't wait for a page to have something to copy. A page with no surface yet gets
+// "Unable to capture screenshot" at once: the browser asks the compositor for a copy, the copy fails, is tried five more
+// times in the same task, and is reported (content/browser/renderer_host/render_widget_host_impl.cc). Right after the
+// scripted pass's four WebGL maps are torn down, a runner with two vCPUs can leave a new page without one for a second or
+// more (#221: 14 of 60 looped runs on CI lost rows in the pass's first 0.6 to 1.5 s, 39 rows in all; squeezed onto one busy
+// core a page waited up to 8 s). The scripted pass never asks that early (fonts, hydration, 400 ms and axe come first); the
+// no-script pass asks as soon as `load` fires, and with script off there is nothing to wait on from the page
+// (requestAnimationFrame never runs). A fixed delay doesn't do it: two seconds still lost 28 of 60 when squeezed. So ask
+// again, for this error only, until the page has a surface. A page still without one after SHOT_PATIENCE_MS is a real
+// failure. How long a page made it wait is in the report and the summary, so a runner that gets slower shows.
+const SHOT_PATIENCE_MS = 20_000;
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+async function capture(page, path) {
+  const began = Date.now();
+  for (let attempts = 1; ; attempts++) {
+    try {
+      await page.screenshot({ path, fullPage: true });
+      return { attempts, waitedMs: Date.now() - began };
+    } catch (e) {
+      const waitedMs = Date.now() - began;
+      if (!/Unable to capture screenshot/.test(String(e.message)) || waitedMs > SHOT_PATIENCE_MS) {
+        e.message = `${String(e.message ?? e).split("\n")[0]} (${attempts} attempt${attempts === 1 ? "" : "s"} over ${waitedMs} ms)`;
+        throw e;
+      }
+      await pause(Math.min(50 * 2 ** (attempts - 1), 1000));
+    }
+  }
+}
+
 async function pass({ width, height }, theme, js) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce", javaScriptEnabled: js });
   if (at && js) await context.clock.setFixedTime(new Date(at));
@@ -116,7 +145,8 @@ async function pass({ width, height }, theme, js) {
         row.axe = result.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: v.nodes[0]?.target?.join(" ") }));
       }
       row.shot = join(out, `${slug(route)}-${width}-${theme}${js ? "" : "-nojs"}.png`);
-      await page.screenshot({ path: row.shot, fullPage: true });
+      const taken = await capture(page, row.shot);
+      if (taken.attempts > 1) Object.assign(row, { shotAttempts: taken.attempts, shotWaitedMs: taken.waitedMs });
     } catch (e) {
       row.error = String(e.message ?? e).split("\n")[0];
     }
@@ -136,8 +166,10 @@ rows.sort((a, b) => { const x = order(a), y = order(b); return x.reduce((d, v, i
 const failed = rows.filter((r) => r.error || r.axe.length || (r.js && r.archivo === false));
 for (const r of rows) {
   const verdict = r.error ? `ERROR ${r.error}` : !r.js ? "no script: screenshot only" : `${r.axe.length ? r.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : "axe clean"}${r.archivo ? "" : ", ARCHIVO NOT LOADED"}`;
-  console.log(`${r.route.padEnd(24)} ${String(r.width).padStart(4)} ${r.theme.padEnd(5)} ${verdict}${r.consoleErrors.length ? ` · ${r.consoleErrors.length} console error(s)` : ""}`);
+  console.log(`${r.route.padEnd(24)} ${String(r.width).padStart(4)} ${r.theme.padEnd(5)} ${verdict}${r.shotWaitedMs ? ` · screenshot waited ${r.shotWaitedMs} ms` : ""}${r.consoleErrors.length ? ` · ${r.consoleErrors.length} console error(s)` : ""}`);
 }
+const waited = rows.filter((r) => r.shotWaitedMs);
+if (waited.length) console.log(`\n${waited.length} screenshot(s) waited for their page to have a surface to copy (Chromium says "Unable to capture screenshot" until it does), the longest ${Math.max(...waited.map((r) => r.shotWaitedMs))} ms.`);
 writeFileSync(join(out, "report.json"), JSON.stringify({ base: "dist/", at: at ?? null, tags: TAGS, rows }, null, 2));
 const errors = [...new Set(rows.flatMap((r) => r.consoleErrors))];
 if (errors.length) console.log(`\nConsole errors (${errors.length} distinct):\n${errors.slice(0, 10).map((e) => `  ${e.slice(0, 200)}`).join("\n")}`);
