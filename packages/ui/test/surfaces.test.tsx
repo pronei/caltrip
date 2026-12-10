@@ -161,6 +161,17 @@ describe("Sheet heights", () => {
     expect(handle()).not.toBeNull();
   });
 
+  it("a falsy glance is none: the handle and the header, not an empty button", () => {
+    for (const glance of [false, "", null, 0]) {
+      render(<Harness start="peek" glance={glance} onHeight={() => {}} />);
+      expect(host.querySelector("[data-sheet-glance]"), `glance=${JSON.stringify(glance)}`).toBeNull();
+      expect(handle().getAttribute("aria-label")).toBe("Show more of the sheet");
+      expect(host.querySelector("section")!.className).not.toMatch(/glancing/);
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
   it("a sheet that isn't persistent still only offers peek and half", () => {
     const seen: string[] = [];
     render(<Harness persistent={false} glance={<span>11 Caltrain trains</span>} onHeight={(h) => seen.push(h)} />);

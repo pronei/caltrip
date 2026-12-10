@@ -31,7 +31,11 @@ export type SheetProps = {
    * persistent sheet, steps peek → half → full → peek; there, focus moving below the fold at half also asks for full.
    */
   onHeightChange?: (height: SheetHeight) => void;
-  /** A persistent bottom sheet's two lines at peek: with `onHeightChange`, the header becomes one button holding them that opens the sheet to half. */
+  /**
+   * A persistent bottom sheet's two lines at peek: with `onHeightChange`, the header becomes one button holding them that
+   * opens the sheet to half. Phrasing content only (text, spans, images; no links, buttons, headings or blocks), since it
+   * sits inside that button. A falsy glance (`false`, `""`, `null`) is none: the handle and the header show instead.
+   */
   glance?: ReactNode;
   /** `bottom` on phones; `right` renders the same content as a desktop side panel; `auto` is bottom below 900px and right from 900px. */
   side?: "bottom" | "right" | "auto";
@@ -125,7 +129,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const bottom = side !== "right";
   const expanded = height !== "peek";
   const stepped = persistent && bottom && !!onHeightChange;
-  const glancing = stepped && height === "peek" && glance != null;
+  const glancing = stepped && height === "peek" && Boolean(glance);
   const next: SheetHeight = stepped ? NEXT[height] : expanded ? "peek" : "half";
   const resize = (to: SheetHeight) => { tick("land"); onHeightChange?.(to); };
   // At peek, keyboard focus entering the body (the body itself, or anything in it) opens the sheet to half: at peek the
