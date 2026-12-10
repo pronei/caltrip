@@ -1,6 +1,6 @@
 # The `caltrip` Zeroshot profile
 
-`caltrip.profile.json` is the built-in "Software change" graph (merge delivery) with a `planner`
+`caltrip.profile.json` is the built-in "Software change" graph (pull-request delivery) with a `planner`
 step in front of the change loop and one reviewer instead of two, all on Claude Code. It is imported
 into Zeroshot Platform as the personal profile `caltrip` (New profile → Personal → Blank profile →
 Import a file).
@@ -15,8 +15,10 @@ Import a file).
 
 Neither the CLI nor the browser pane was signed in to Platform when this was built, so the base was
 not downloaded from Profiles → `default`. Its graph is `zeroshot template show software-change
---ship --json` from CLI 17.6.2, which matches the export as described: 11 state records of 20
-fields (before the edits below), `deliver` on `builtin.git-delivery.merge@3`, `maxIterations` 10. Its runtime is the
+--pr --json` from CLI 17.6.2: `deliver` on `builtin.git-delivery.pr@2`, `maxIterations` 10. The
+first version used `--ship` (merge delivery, as the handoff described the org default); it was
+switched on 2026-12-10 because `CLAUDE.md` leaves merging to the owner and `main` deploys. A run
+now ends with an open pull request, so CI, the Pages preview and CodeRabbit all see it. Its runtime is the
 `codex`/`openai`/`medium` plan with `gpt-5.6` on each agent node. The envelope is the editor's own
 (`ui/src/App.tsx` writes `{name, graph, runtime}`, two-space indent).
 
@@ -41,7 +43,7 @@ Graph:
   then the code review, then the title and description rules, then the tail both reviewers
   shared. Its label is `caltrip.agent.reviewer@1` because its contract changed. `parallel_reviews`
   is replaced by `code` itself, `review_result` reads only `code`, and `acceptanceFeedback` leaves
-  the state (10 records of 20 fields: minus `acceptanceFeedback`, plus `plan`), the worker's input
+  the state (10 records of 19 fields: minus `acceptanceFeedback`, plus `plan`), the worker's input
   and the promoted paths. The worker's instructions name `codeFeedback` and "the independent
   reviewer".
 
@@ -102,8 +104,7 @@ executable nodes (`planner`, `worker`, `code`, `deliver`) each have a runtime bi
 else does; no `acceptance` or `gemini` string is left in the file.
 
 Local trials, each the same edits on the `--delivery none` template with no connections (native
-logins), in a scratch repository, task "append one line to README.md". Merge delivery was not
-exercised.
+logins), in a scratch repository, task "append one line to README.md". Delivery was not exercised.
 
 - Two reviewers (the earlier version, Gemini on `acceptance`), run
   `01a25ee9-9e6c-7a50-8e08-7fd7a66016bb`: succeeded on the first round; the planner returned
@@ -118,5 +119,10 @@ editor reported "Profile valid" and 4 activities. After saving, the profile list
 Configured, and "Connections it uses" lists `claude` (`CLAUDE_CODE_OAUTH_TOKEN`) and `github`
 (`GH_TOKEN`), both Personal, nothing Missing. No Gemini connection is needed.
 
-Re-importing under the same name is refused ("This profile already exists"): delete the saved
-profile first, or paste the new JSON into the editor of the existing one.
+That import was the merge-delivery version. On 2026-12-10 the saved profile's graph was replaced
+with this file's `graph` through the editor's Graph JSON dialog and saved: "Profile valid", 4
+activities, delivery "Pull request", the same two connections. The runtime needed no change.
+
+Re-importing under the same name is refused ("This profile already exists"). To update the saved
+profile, paste the new `graph` into its Graph JSON dialog (`{ }` in the editor's toolbar), apply,
+and save; a runtime change goes through the Runtime panel.
