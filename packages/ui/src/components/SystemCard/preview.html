@@ -67,7 +67,10 @@
   const cell = (caption, body, after) => h("div", { style: { display: "grid", gap: 8, width: 400, alignContent: "start" } }, cap(caption), body, after ? note(after) : null);
   const row = (...cells) => h("div", { style: { display: "flex", flexWrap: "wrap", gap: "32px 24px", alignItems: "flex-start" } }, ...cells);
 
-  /** The sweep, live: point down the list, rest on a head, click, Enter or Space to pin, flip a switch. */
+  /**
+   * The sweep, live: point down the list, rest on a head, click, Enter or Space to pin, flip a switch. A card removed
+   * under the pointer calls onHead(false) as it unmounts, so the hook never peeks a card that isn't there.
+   */
   function Live() {
     const cards = useSystemCards();
     const [on, setOn] = useState(USUAL);
