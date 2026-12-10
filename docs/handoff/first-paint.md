@@ -24,7 +24,7 @@
 - `/plan/?from=millbrae&to=san-jose-diridon` keeps a 0.0003 shift at hydration (a heading in Plan's options, y 140 → 132), on `main` too; not the bar.
 
 ## Noticed outside scope
-- #263: `/map/`'s first script is 71,980 bytes gzip in the deployed build (with `PUBLIC_LIVE_URL`), over 70 KB; CI's `pnpm check` builds without the live URL (71,447) and doesn't see it.
+- #263: `/map/`'s first script is 71,980 bytes gzip in the deployed build (with `PUBLIC_LIVE_URL`), over 70 KB; CI's `pnpm check` builds without the live URL (71,447) and doesn't see it. Fixed on `main` since (#267): rebased onto it, this branch's `/map/` is 70,508 bytes in a build with `PUBLIC_LIVE_URL=http://live.test`, and `e2e/script-size.spec.ts` holds the budget on that build.
 
 ## Measurements
 How: CI's Lighthouse artifacts (`gh run download <run>`, lhr JSON: LCP element, its breakdown, the requests before it); Lighthouse 13.6 with `lighthouserc.cjs`'s settings run locally (5 runs a page) against production and against local builds made as `deploy.yml` makes them (`PUBLIC_LIVE_URL` set) and served over HTTP/2 with brotli and a 70 ms document delay; Lantern's own simulation traces (`LANTERN_DEBUG=1 --save-assets`); a Playwright probe listing every LCP candidate; a CLS probe with #226's repro (390×844, CPU 6×, Tue Dec 1 2026 5:57 PM); full-page screenshots of `main` and the branch compared pixel by pixel (64 pairs: 8 pages, 2 widths, 2 themes, with and without script: identical).
