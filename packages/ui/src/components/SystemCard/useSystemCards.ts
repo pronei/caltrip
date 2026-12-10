@@ -5,7 +5,8 @@ import type { SystemCardState } from "./SystemCard";
  * The state of a list of SystemCards: which one peeks and which are pinned. A mouse resting on a head for `restMs`
  * peeks that card, and leaving the head ends the peek at once; one card peeks at a time, so a sweep down the list
  * opens nothing. `toggle` pins or unpins, and that card then waits for the pointer to leave its head before it can
- * peek again; so does a card whose peek Escape ended. A pinned card never peeks; several can be pinned.
+ * peek again; so does a card whose peek Escape ended. A pinned card never peeks; several can be pinned. Which way a
+ * peek opens is the card's to measure (SystemCard), once, as it starts to peek.
  */
 export function useSystemCards<K extends string>(restMs = 150): {
   stateOf(id: K): SystemCardState;

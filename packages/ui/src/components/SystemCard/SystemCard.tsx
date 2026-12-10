@@ -132,7 +132,8 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
     };
   }, []);
 
-  // A peek whose foot would pass the visible foot of its scroll parent opens upward, where there is more room.
+  // A peek whose foot would pass the visible foot of its scroll parent opens upward, where there is more room. Measured
+  // when the state changes, not on a scroll or when a card above pins: an open key never flips under the pointer.
   useIsoLayoutEffect(() => {
     if (state !== "peek" || !root.current || !key.current) return;
     const r = root.current.getBoundingClientRect();
