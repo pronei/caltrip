@@ -29,12 +29,6 @@
       "state": {
         "kind": "record",
         "fields": {
-          "acceptanceFeedback": {
-            "type": {
-              "kind": "string"
-            },
-            "required": true
-          },
           "codeFeedback": {
             "type": {
               "kind": "string"
@@ -298,12 +292,6 @@
           "state": {
             "kind": "record",
             "fields": {
-              "acceptanceFeedback": {
-                "type": {
-                  "kind": "string"
-                },
-                "required": true
-              },
               "codeFeedback": {
                 "type": {
                   "kind": "string"
@@ -510,12 +498,6 @@
             "state": {
               "kind": "record",
               "fields": {
-                "acceptanceFeedback": {
-                  "type": {
-                    "kind": "string"
-                  },
-                  "required": true
-                },
                 "codeFeedback": {
                   "type": {
                     "kind": "string"
@@ -721,16 +703,10 @@
                 "kind": "step",
                 "name": "worker",
                 "worker": "builtin.agent.software-worker@1",
-                "instructions": "Implement the requested software change fully in the shared workspace. Follow the repository's guidance, keep the change focused, and add useful regression coverage where relevant. Prepare documented prerequisites and candidate builds for review; run relevant checks with reasonable effort. Do not repeat unchanged setup failures. Return fresh reviewContext with shared paths, completed checks and remaining gaps on every visit. Delivery runs `git add --all`; do not leave unrelated unignored files in the repository checkout. Use current input on every visit. An empty phase means implementation; phase.after accepted or rejected means repair required fixes in the latest acceptanceFeedback and codeFeedback; advisory notes are optional; ci_failed, conflict, or repair_required means repair deliveryFeedback. Other feedback is historical. Resolve Git/CI issues without weakening the task; preserve integrated upstream changes. sourceRevision is original provenance, reviewBaseRevision the captured target. Do not restore files merely to match sourceRevision. Run relevant checks after repairs. Delivery owns remote publication; do not push branches or weaken forge restrictions. For each delivery conversation you address, return reviewResponses with its exact threadId and version, disposition addressed or declined, and a concise response explaining the fix or reason. Return an empty array when no conversation was addressed. Both independent reviewers verify these responses before trusted delivery posts them and resolves those exact unchanged threads. Never resolve threads yourself. The `plan` input is the implementation plan written before the first round: follow it unless the repository or current feedback contradicts it, and say in reviewContext where you deviated and why.",
+                "instructions": "Implement the requested software change fully in the shared workspace. Follow the repository's guidance, keep the change focused, and add useful regression coverage where relevant. Prepare documented prerequisites and candidate builds for review; run relevant checks with reasonable effort. Do not repeat unchanged setup failures. Return fresh reviewContext with shared paths, completed checks and remaining gaps on every visit. Delivery runs `git add --all`; do not leave unrelated unignored files in the repository checkout. Use current input on every visit. An empty phase means implementation; phase.after accepted or rejected means repair required fixes in the latest codeFeedback; advisory notes are optional; ci_failed, conflict, or repair_required means repair deliveryFeedback. Other feedback is historical. Resolve Git/CI issues without weakening the task; preserve integrated upstream changes. sourceRevision is original provenance, reviewBaseRevision the captured target. Do not restore files merely to match sourceRevision. Run relevant checks after repairs. Delivery owns remote publication; do not push branches or weaken forge restrictions. For each delivery conversation you address, return reviewResponses with its exact threadId and version, disposition addressed or declined, and a concise response explaining the fix or reason. Return an empty array when no conversation was addressed. The independent reviewer verifies these responses before trusted delivery posts them and resolves those exact unchanged threads. Never resolve threads yourself. The `plan` input is the implementation plan written before the first round: follow it unless the repository or current feedback contradicts it, and say in reviewContext where you deviated and why.",
                 "input": {
                   "kind": "record",
                   "fields": {
-                    "acceptanceFeedback": {
-                      "type": {
-                        "kind": "string"
-                      },
-                      "required": true
-                    },
                     "codeFeedback": {
                       "type": {
                         "kind": "string"
@@ -854,17 +830,6 @@
                   },
                   {
                     "target": [
-                      "acceptanceFeedback"
-                    ],
-                    "value": {
-                      "source": "state",
-                      "path": [
-                        "acceptanceFeedback"
-                      ]
-                    }
-                  },
-                  {
-                    "target": [
                       "codeFeedback"
                     ],
                     "value": {
@@ -931,12 +896,6 @@
                 "state": {
                   "kind": "record",
                   "fields": {
-                    "acceptanceFeedback": {
-                      "type": {
-                        "kind": "string"
-                      },
-                      "required": true
-                    },
                     "codeFeedback": {
                       "type": {
                         "kind": "string"
@@ -1166,12 +1125,6 @@
                   "state": {
                     "kind": "record",
                     "fields": {
-                      "acceptanceFeedback": {
-                        "type": {
-                          "kind": "string"
-                        },
-                        "required": true
-                      },
                       "codeFeedback": {
                         "type": {
                           "kind": "string"
@@ -1374,136 +1327,17 @@
                   },
                   "children": [
                     {
-                      "kind": "par",
-                      "name": "parallel_reviews",
-                      "state": {
+                      "kind": "verifier",
+                      "name": "code",
+                      "worker": "caltrip.agent.reviewer@1",
+                      "input": {
                         "kind": "record",
                         "fields": {
-                          "acceptanceFeedback": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": true
-                          },
-                          "codeFeedback": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": true
-                          },
-                          "continueItems": {
-                            "type": {
-                              "kind": "array",
-                              "items": {
-                                "kind": "null"
-                              }
-                            },
-                            "required": true
-                          },
                           "deliveryFeedback": {
                             "type": {
                               "kind": "string"
                             },
                             "required": true
-                          },
-                          "description": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": true
-                          },
-                          "headRevision": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": false
-                          },
-                          "issueNumber": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": true
-                          },
-                          "links": {
-                            "type": {
-                              "kind": "record",
-                              "fields": {
-                                "commitUrl": {
-                                  "type": {
-                                    "kind": "string"
-                                  },
-                                  "required": false
-                                },
-                                "url": {
-                                  "type": {
-                                    "kind": "string"
-                                  },
-                                  "required": false
-                                }
-                              }
-                            },
-                            "required": false
-                          },
-                          "mergeRevision": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": false
-                          },
-                          "mode": {
-                            "type": {
-                              "kind": "enum",
-                              "values": [
-                                "merge"
-                              ]
-                            },
-                            "required": false
-                          },
-                          "outcome": {
-                            "type": {
-                              "kind": "enum",
-                              "values": [
-                                "ci_failed",
-                                "conflict",
-                                "merged",
-                                "repair_required"
-                              ]
-                            },
-                            "required": false
-                          },
-                          "phase": {
-                            "type": {
-                              "kind": "record",
-                              "fields": {
-                                "after": {
-                                  "type": {
-                                    "kind": "enum",
-                                    "values": [
-                                      "accepted",
-                                      "ci_failed",
-                                      "conflict",
-                                      "merged",
-                                      "rejected",
-                                      "repair_required"
-                                    ]
-                                  },
-                                  "required": false
-                                }
-                              }
-                            },
-                            "required": true
-                          },
-                          "pullRequestId": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": false
-                          },
-                          "repository": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": false
                           },
                           "reviewContext": {
                             "type": {
@@ -1550,13 +1384,18 @@
                             },
                             "required": true
                           },
-                          "targetBranch": {
+                          "task": {
                             "type": {
                               "kind": "string"
                             },
-                            "required": false
-                          },
-                          "task": {
+                            "required": true
+                          }
+                        }
+                      },
+                      "output": {
+                        "kind": "record",
+                        "fields": {
+                          "description": {
                             "type": {
                               "kind": "string"
                             },
@@ -1567,395 +1406,125 @@
                               "kind": "string"
                             },
                             "required": true
-                          },
-                          "version": {
-                            "type": {
-                              "kind": "enum",
-                              "values": [
-                                "v3"
-                              ]
-                            },
-                            "required": false
-                          },
-                          "plan": {
-                            "required": true,
-                            "type": {
-                              "kind": "string"
-                            }
                           }
                         }
                       },
-                      "branches": [
+                      "inputBindings": [
                         {
-                          "kind": "verifier",
-                          "name": "acceptance",
-                          "worker": "builtin.agent.acceptance-verifier@1",
-                          "input": {
-                            "kind": "record",
-                            "fields": {
-                              "deliveryFeedback": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              },
-                              "reviewContext": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              },
-                              "reviewResponses": {
-                                "type": {
-                                  "kind": "array",
-                                  "items": {
-                                    "kind": "record",
-                                    "fields": {
-                                      "disposition": {
-                                        "type": {
-                                          "kind": "enum",
-                                          "values": [
-                                            "addressed",
-                                            "declined"
-                                          ]
-                                        },
-                                        "required": true
-                                      },
-                                      "response": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      },
-                                      "threadId": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      },
-                                      "version": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      }
-                                    }
-                                  }
-                                },
-                                "required": true
-                              },
-                              "task": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              }
-                            }
-                          },
-                          "output": {
-                            "kind": "record",
-                            "fields": {
-                              "description": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              },
-                              "title": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              }
-                            }
-                          },
-                          "inputBindings": [
-                            {
-                              "target": [
-                                "task"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "task"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "deliveryFeedback"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "deliveryFeedback"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "reviewResponses"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "reviewResponses"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "reviewContext"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "reviewContext"
-                                ]
-                              }
-                            }
+                          "target": [
+                            "task"
                           ],
-                          "writeBindings": [
-                            {
-                              "value": {
-                                "node": "acceptance",
-                                "channel": "signal",
-                                "path": [
-                                  "verdict"
-                                ]
-                              },
-                              "target": [
-                                "phase",
-                                "after"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "node": "acceptance",
-                                "channel": "out",
-                                "path": [
-                                  "title"
-                                ]
-                              },
-                              "target": [
-                                "title"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "node": "acceptance",
-                                "channel": "out",
-                                "path": [
-                                  "description"
-                                ]
-                              },
-                              "target": [
-                                "description"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "node": "acceptance",
-                                "channel": "diagnostic",
-                                "path": [
-                                  "message"
-                                ]
-                              },
-                              "target": [
-                                "acceptanceFeedback"
-                              ]
-                            }
-                          ],
-                          "attempts": 2,
-                          "signals": {
-                            "verdict": [
-                              "accepted",
-                              "rejected"
+                          "value": {
+                            "source": "state",
+                            "path": [
+                              "task"
                             ]
-                          },
-                          "diagnostic": {
-                            "kind": "record",
-                            "fields": {
-                              "message": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              }
-                            }
-                          },
-                          "instructions": "Check the explicit requested behavior independently against the implementation, relevant test assertions and documentation. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. Keep the description focused on information useful to reviewers. If mentioning validation, use only results stated directly by command output and do not infer counts. Do not add issue-closing references because delivery owns them. Use reviewContext as setup hints, not proof. Run relevant available checks with reasonable effort; report results and gaps. Reject only a material defect caused or exposed by the change, or an unmet explicit requirement, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject repairs that publish outside delivery or weaken forge restrictions. Verify repairs against deliveryFeedback and independently verify every reviewResponses disposition, response, thread identity and version before accepting. Delivery feedback's sourceRevision is immutable checkout provenance. When reviewBaseRevision is provided, assess the change against that captured target revision and preserve integrated upstream changes. Never restore original-source files solely because they differ. If the review base is unavailable, do not infer that a rollback is needed."
+                          }
                         },
                         {
-                          "kind": "verifier",
-                          "name": "code",
-                          "worker": "builtin.agent.code-verifier@1",
-                          "input": {
-                            "kind": "record",
-                            "fields": {
-                              "deliveryFeedback": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              },
-                              "reviewContext": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              },
-                              "reviewResponses": {
-                                "type": {
-                                  "kind": "array",
-                                  "items": {
-                                    "kind": "record",
-                                    "fields": {
-                                      "disposition": {
-                                        "type": {
-                                          "kind": "enum",
-                                          "values": [
-                                            "addressed",
-                                            "declined"
-                                          ]
-                                        },
-                                        "required": true
-                                      },
-                                      "response": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      },
-                                      "threadId": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      },
-                                      "version": {
-                                        "type": {
-                                          "kind": "string"
-                                        },
-                                        "required": true
-                                      }
-                                    }
-                                  }
-                                },
-                                "required": true
-                              },
-                              "task": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              }
-                            }
-                          },
-                          "output": {
-                            "kind": "null"
-                          },
-                          "inputBindings": [
-                            {
-                              "target": [
-                                "task"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "task"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "deliveryFeedback"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "deliveryFeedback"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "reviewResponses"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "reviewResponses"
-                                ]
-                              }
-                            },
-                            {
-                              "target": [
-                                "reviewContext"
-                              ],
-                              "value": {
-                                "source": "state",
-                                "path": [
-                                  "reviewContext"
-                                ]
-                              }
-                            }
+                          "target": [
+                            "deliveryFeedback"
                           ],
-                          "writeBindings": [
-                            {
-                              "value": {
-                                "node": "code",
-                                "channel": "diagnostic",
-                                "path": [
-                                  "message"
-                                ]
-                              },
-                              "target": [
-                                "codeFeedback"
-                              ]
-                            }
-                          ],
-                          "attempts": 2,
-                          "signals": {
-                            "verdict": [
-                              "accepted",
-                              "rejected"
+                          "value": {
+                            "source": "state",
+                            "path": [
+                              "deliveryFeedback"
                             ]
-                          },
-                          "diagnostic": {
-                            "kind": "record",
-                            "fields": {
-                              "message": {
-                                "type": {
-                                  "kind": "string"
-                                },
-                                "required": true
-                              }
-                            }
-                          },
-                          "instructions": "Review the current change and affected callers independently, riskiest first. Trace contracts, state, errors, trust boundaries and resource use. Construct concrete failure scenarios, then try to disprove them through callers, guards and tests. Use reviewContext as setup hints, not proof. Run relevant available checks with reasonable effort; report results and gaps. Reject only a material defect caused or exposed by the change, or an unmet explicit requirement, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject repairs that publish outside delivery or weaken forge restrictions. Verify repairs against deliveryFeedback and independently verify every reviewResponses disposition, response, thread identity and version before accepting. Delivery feedback's sourceRevision is immutable checkout provenance. When reviewBaseRevision is provided, assess the change against that captured target revision and preserve integrated upstream changes. Never restore original-source files solely because they differ. If the review base is unavailable, do not infer that a rollback is needed."
+                          }
+                        },
+                        {
+                          "target": [
+                            "reviewResponses"
+                          ],
+                          "value": {
+                            "source": "state",
+                            "path": [
+                              "reviewResponses"
+                            ]
+                          }
+                        },
+                        {
+                          "target": [
+                            "reviewContext"
+                          ],
+                          "value": {
+                            "source": "state",
+                            "path": [
+                              "reviewContext"
+                            ]
+                          }
                         }
                       ],
-                      "promotedStatePaths": [
-                        [
-                          "acceptanceFeedback"
-                        ],
-                        [
-                          "codeFeedback"
-                        ],
-                        [
-                          "phase"
-                        ],
-                        [
-                          "title"
-                        ],
-                        [
-                          "description"
-                        ]
+                      "writeBindings": [
+                        {
+                          "value": {
+                            "node": "code",
+                            "channel": "signal",
+                            "path": [
+                              "verdict"
+                            ]
+                          },
+                          "target": [
+                            "phase",
+                            "after"
+                          ]
+                        },
+                        {
+                          "value": {
+                            "node": "code",
+                            "channel": "out",
+                            "path": [
+                              "title"
+                            ]
+                          },
+                          "target": [
+                            "title"
+                          ]
+                        },
+                        {
+                          "value": {
+                            "node": "code",
+                            "channel": "out",
+                            "path": [
+                              "description"
+                            ]
+                          },
+                          "target": [
+                            "description"
+                          ]
+                        },
+                        {
+                          "value": {
+                            "node": "code",
+                            "channel": "diagnostic",
+                            "path": [
+                              "message"
+                            ]
+                          },
+                          "target": [
+                            "codeFeedback"
+                          ]
+                        }
                       ],
-                      "join": {
-                        "kind": "all"
-                      }
+                      "attempts": 2,
+                      "signals": {
+                        "verdict": [
+                          "accepted",
+                          "rejected"
+                        ]
+                      },
+                      "diagnostic": {
+                        "kind": "record",
+                        "fields": {
+                          "message": {
+                            "type": {
+                              "kind": "string"
+                            },
+                            "required": true
+                          }
+                        }
+                      },
+                      "instructions": "You are the only reviewer of this change. First check the explicit requested behavior independently against the implementation, relevant test assertions and documentation. Then review the current change and affected callers, riskiest first. Trace contracts, state, errors, trust boundaries and resource use. Construct concrete failure scenarios, then try to disprove them through callers, guards and tests. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. Keep the description focused on information useful to reviewers. If mentioning validation, use only results stated directly by command output and do not infer counts. Do not add issue-closing references because delivery owns them. Use reviewContext as setup hints, not proof. Run relevant available checks with reasonable effort; report results and gaps. Reject only a material defect caused or exposed by the change, or an unmet explicit requirement, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject repairs that publish outside delivery or weaken forge restrictions. Verify repairs against deliveryFeedback and independently verify every reviewResponses disposition, response, thread identity and version before accepting. Delivery feedback's sourceRevision is immutable checkout provenance. When reviewBaseRevision is provided, assess the change against that captured target revision and preserve integrated upstream changes. Never restore original-source files solely because they differ. If the review base is unavailable, do not infer that a rollback is needed."
                     },
                     {
                       "kind": "choice",
@@ -1963,12 +1532,6 @@
                       "state": {
                         "kind": "record",
                         "fields": {
-                          "acceptanceFeedback": {
-                            "type": {
-                              "kind": "string"
-                            },
-                            "required": true
-                          },
                           "codeFeedback": {
                             "type": {
                               "kind": "string"
@@ -2177,20 +1740,6 @@
                               {
                                 "kind": "in",
                                 "value": {
-                                  "name": "acceptance",
-                                  "source": "error",
-                                  "field": null
-                                },
-                                "labels": [
-                                  "crash",
-                                  "malformed",
-                                  "refusal",
-                                  "timeout"
-                                ]
-                              },
-                              {
-                                "kind": "in",
-                                "value": {
                                   "name": "code",
                                   "source": "error",
                                   "field": null
@@ -2217,17 +1766,6 @@
                               {
                                 "kind": "in",
                                 "value": {
-                                  "name": "acceptance",
-                                  "source": "signal",
-                                  "field": "verdict"
-                                },
-                                "labels": [
-                                  "accepted"
-                                ]
-                              },
-                              {
-                                "kind": "in",
-                                "value": {
                                   "name": "code",
                                   "source": "signal",
                                   "field": "verdict"
@@ -2244,12 +1782,6 @@
                             "state": {
                               "kind": "record",
                               "fields": {
-                                "acceptanceFeedback": {
-                                  "type": {
-                                    "kind": "string"
-                                  },
-                                  "required": true
-                                },
                                 "codeFeedback": {
                                   "type": {
                                     "kind": "string"
@@ -2810,12 +2342,6 @@
                                 "state": {
                                   "kind": "record",
                                   "fields": {
-                                    "acceptanceFeedback": {
-                                      "type": {
-                                        "kind": "string"
-                                      },
-                                      "required": true
-                                    },
                                     "codeFeedback": {
                                       "type": {
                                         "kind": "string"
@@ -3058,12 +2584,6 @@
                                       "state": {
                                         "kind": "record",
                                         "fields": {
-                                          "acceptanceFeedback": {
-                                            "type": {
-                                              "kind": "string"
-                                            },
-                                            "required": true
-                                          },
                                           "codeFeedback": {
                                             "type": {
                                               "kind": "string"
@@ -3490,12 +3010,6 @@
                         "state": {
                           "kind": "record",
                           "fields": {
-                            "acceptanceFeedback": {
-                              "type": {
-                                "kind": "string"
-                              },
-                              "required": true
-                            },
                             "codeFeedback": {
                               "type": {
                                 "kind": "string"
@@ -3722,9 +3236,6 @@
                   ],
                   "promotedStatePaths": [
                     [
-                      "acceptanceFeedback"
-                    ],
-                    [
                       "codeFeedback"
                     ],
                     [
@@ -3736,9 +3247,6 @@
                   ]
                 },
                 "promotedStatePaths": [
-                  [
-                    "acceptanceFeedback"
-                  ],
                   [
                     "codeFeedback"
                   ],
@@ -3753,9 +3261,6 @@
             ],
             "promotedStatePaths": [
               [
-                "acceptanceFeedback"
-              ],
-              [
                 "codeFeedback"
               ],
               [
@@ -3768,9 +3273,6 @@
           },
           "maxIterations": 10,
           "promotedStatePaths": [
-            [
-              "acceptanceFeedback"
-            ],
             [
               "codeFeedback"
             ],
@@ -3796,20 +3298,6 @@
     "provider": "anthropic",
     "size": "medium",
     "nodes": {
-      "acceptance": {
-        "kind": "agent",
-        "lane": {
-          "harness": "antigravity",
-          "provider": "google"
-        },
-        "model": "gemini-4-neon",
-        "effort": "xhigh",
-        "connections": {
-          "google": [
-            "GEMINI_API_KEY"
-          ]
-        }
-      },
       "code": {
         "kind": "agent",
         "model": "claude-opus-5-5",

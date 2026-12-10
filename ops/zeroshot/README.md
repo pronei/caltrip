@@ -1,8 +1,9 @@
 # The `caltrip` Zeroshot profile
 
 `caltrip.profile.json` is the built-in "Software change" graph (merge delivery) with a `planner`
-step in front of the change loop, for import into Zeroshot Platform: New profile → Personal → Blank
-profile → name `caltrip` → Import a file.
+step in front of the change loop and one reviewer instead of two, all on Claude Code. It is imported
+into Zeroshot Platform as the personal profile `caltrip` (New profile → Personal → Blank profile →
+Import a file).
 
 | File                        | What it is                                                                      |
 | --------------------------- | ------------------------------------------------------------------------------- |
@@ -15,7 +16,7 @@ profile → name `caltrip` → Import a file.
 Neither the CLI nor the browser pane was signed in to Platform when this was built, so the base was
 not downloaded from Profiles → `default`. Its graph is `zeroshot template show software-change
 --ship --json` from CLI 17.6.2, which matches the export as described: 11 state records of 20
-fields, `deliver` on `builtin.git-delivery.merge@3`, `maxIterations` 10. Its runtime is the
+fields (before the edits below), `deliver` on `builtin.git-delivery.merge@3`, `maxIterations` 10. Its runtime is the
 `codex`/`openai`/`medium` plan with `gpt-5.6` on each agent node. The envelope is the editor's own
 (`ui/src/App.tsx` writes `{name, graph, runtime}`, two-space indent).
 
@@ -25,27 +26,42 @@ committed file; that diff is the thing to read.
 
 ## Edits
 
-Graph: a `plan` string on all 11 state records; `planner` as `root.children[0]`; `plan` added to
-`worker`'s input, bindings and instructions.
+Graph:
 
-One change from the handoff: `planner`'s `worker` label is `caltrip.agent.planner@1`, not
-`builtin.agent.software-worker@1`. A label names one contract per graph, and the CLI rejects the
-handoff's version with `worker builtin.agent.software-worker@1 is reused with inconsistent
-executable declarations (planner, worker)`. The hosted editor would have reported the same once the
-missing runtime binding was out of the way. Labels are local to the graph and add no behaviour
-(`docs/guides/review-loop.md`).
+- A `plan` string on every state record; `planner` as `root.children[0]`; `plan` added to
+  `worker`'s input, bindings and instructions.
+- `planner`'s `worker` label is `caltrip.agent.planner@1`, not the handoff's
+  `builtin.agent.software-worker@1`. A label names one contract per graph, and the CLI rejects the
+  reuse with `worker builtin.agent.software-worker@1 is reused with inconsistent executable
+  declarations (planner, worker)`. Labels are local to the graph and add no behaviour
+  (`docs/guides/review-loop.md`).
+- The `acceptance` reviewer is gone and `code` is the only reviewer. `acceptance` was the node
+  that judged the task against the request and wrote the pull request title and description and
+  `phase.after`, so `code` now does all of that: its instructions open with the acceptance check,
+  then the code review, then the title and description rules, then the tail both reviewers
+  shared. Its label is `caltrip.agent.reviewer@1` because its contract changed. `parallel_reviews`
+  is replaced by `code` itself, `review_result` reads only `code`, and `acceptanceFeedback` leaves
+  the state (10 records of 20 fields: minus `acceptanceFeedback`, plus `plan`), the worker's input
+  and the promoted paths. The worker's instructions name `codeFeedback` and "the independent
+  reviewer".
 
-Runtime: default lane `claude`/`anthropic`; `size` and `deliver` untouched.
+Nothing checks the reviewer's work now: one Opus pass decides both "is the task met" and "is the
+code sound". To get the second opinion back, delete the `drop_acceptance(root)` line in
+`build_profile.py` and give `acceptance` a binding in `RUNTIME_NODES`.
 
-| Node         | Lane                 | Model              | Effort | Connection                           |
-| ------------ | -------------------- | ------------------ | ------ | ------------------------------------ |
-| `planner`    | default              | `claude-fable-5-2` | medium | `claude`: `CLAUDE_CODE_OAUTH_TOKEN`  |
-| `worker`     | default              | `claude-opus-5-5`  | high   | `claude`: `CLAUDE_CODE_OAUTH_TOKEN`  |
-| `code`       | default              | `claude-opus-5-5`  | max    | `claude`: `CLAUDE_CODE_OAUTH_TOKEN`  |
-| `acceptance` | `antigravity`/`google` | `gemini-4-neon`  | xhigh  | `google`: `GEMINI_API_KEY`           |
-| `deliver`    | (git delivery)       |                    |        | `github`: `GH_TOKEN`                 |
+Runtime: default lane `claude`/`anthropic`, no per-node lanes; `size` and `deliver` untouched.
+
+| Node      | Model              | Effort | Connection                          |
+| --------- | ------------------ | ------ | ----------------------------------- |
+| `planner` | `claude-fable-5-2` | medium | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
+| `worker`  | `claude-opus-5-5`  | high   | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
+| `code`    | `claude-opus-5-5`  | max    | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
+| `deliver` | (git delivery)     |        | `github`: `GH_TOKEN`                |
 
 ## Open questions, settled from the zeroshot source (`origin/main`, 2026-12-09)
+
+Questions 1 and 3 and the Gemini half of 5 no longer apply to this profile; they are kept for
+the day a second lane comes back.
 
 1. **Per-node harness.** The key is `lane: {"harness", "provider"}` on an `agent` binding
    (`docs/reference/runtime-plan.md`, "Per-node lanes"). The target must advertise
@@ -81,20 +97,26 @@ $ zeroshot run --title "caltrip profile check" --graph graph.json --runtime-conf
 `host` size, so `size: "medium"` was left out of `runtime.json` for this command; with it the only
 error is `this target does not offer run size medium`.
 
-By script: 11 state records each carry `plan`; the five executable nodes (`planner`, `worker`,
-`acceptance`, `code`, `deliver`) each have a runtime binding and nothing else does; with the edits
-undone the graph is byte-identical to the base.
+By script: all 10 state records carry `plan` and none carries `acceptanceFeedback`; the four
+executable nodes (`planner`, `worker`, `code`, `deliver`) each have a runtime binding and nothing
+else does; no `acceptance` or `gemini` string is left in the file.
 
-Local trial, run `01a25ee9-9e6c-7a50-8e08-7fd7a66016bb`: the same edits on the `--delivery none`
-template, no connections (native logins), in a scratch repository, task "append one line to
-README.md". It succeeded on the first round. The planner returned `plan`, and the worker's
-`reviewContext` ends "I made no deviations from the plan". Merge delivery was not exercised.
+Local trials, each the same edits on the `--delivery none` template with no connections (native
+logins), in a scratch repository, task "append one line to README.md". Merge delivery was not
+exercised.
 
-## Before importing
+- Two reviewers (the earlier version, Gemini on `acceptance`), run
+  `01a25ee9-9e6c-7a50-8e08-7fd7a66016bb`: succeeded on the first round; the planner returned
+  `plan` and the worker's `reviewContext` ends "I made no deviations from the plan".
+- One reviewer (this version): run `01a25ef4-215e-7d22-867f-0a18b62b9744`: succeeded on the first
+  round, with `code` returning the verdict, title and description on its own.
 
-- A Gemini connection named `google` with the field `GEMINI_API_KEY` (there is none yet).
-- The personal `claude` connection with `CLAUDE_CODE_OAUTH_TOKEN` (exists).
-- `github` with `GH_TOKEN` for delivery, as the default profile already uses.
+## Import
 
-Accept when the editor says "Profile valid", shows 5 activities, and "Connections it uses" lists
-nothing as Missing.
+Imported on 2026-12-09 through Chrome as the personal profile `caltrip` in the org "atropos". The
+editor reported "Profile valid" and 4 activities. After saving, the profile list shows it as
+Configured, and "Connections it uses" lists `claude` (`CLAUDE_CODE_OAUTH_TOKEN`) and `github`
+(`GH_TOKEN`), both Personal, nothing Missing. No Gemini connection is needed.
+
+Re-importing under the same name is refused ("This profile already exists"): delete the saved
+profile first, or paste the new JSON into the editor of the existing one.
