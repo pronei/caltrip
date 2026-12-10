@@ -48,6 +48,15 @@ export function isUsual(on: SystemsOn): boolean {
   return SYSTEMS.every((id) => on[id] === SYSTEM_DEFAULT_ON[id]);
 }
 
+/**
+ * The systems a switch has just turned on that offer "Show it" on their card: on now and not before, with lines this
+ * week (not `empty`), none of them in view, and somewhere to show: a system with no extent points inside the ring of
+ * the Bay has nothing "Show it" could fit, so it gets no button that does nothing (#239).
+ */
+export function newlyOffScreen(next: SystemsOn, was: SystemsOn, o: { empty: readonly SystemId[]; extents: Partial<Record<SystemId, readonly unknown[]>>; onScreen: (id: SystemId) => boolean }): SystemId[] {
+  return SYSTEMS.filter((id) => next[id] && !was[id] && !o.empty.includes(id) && Boolean(o.extents[id]?.length) && !o.onScreen(id));
+}
+
 /** The Systems button: its word, the count it carries when the set isn't the usual one, and the name it is heard by. */
 export function systemsLabel(on: SystemsOn): { text: string; count: string | null; label: string } {
   if (isUsual(on)) return { text: "Systems", count: null, label: "Systems" };

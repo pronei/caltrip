@@ -203,6 +203,40 @@ test.describe("on a wide screen", () => {
   });
 });
 
+// A pane toggle while a shortcut's Glide is still running (#239): the controller re-aims the move with the new padding
+// (controller.ts › repad), so the camera lands where the page says it is, not where it was mid-flight.
+test.describe("a pane toggle during a shortcut's Glide, on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+  for (const [from, press] of [["open", "Hide panel"], ["away", "Show panel"]] as const) {
+    test(`${press} while Area's Glide runs: the camera still lands on the Area's station`, async ({ page }) => {
+      if (from === "away") await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+      await open(page, "/map/");
+      const area = page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Area", exact: true });
+      const id = (await area.getAttribute("href"))!.split("/")[2];
+      // Area, then the pane's button as its Glide starts: in one task in the page, so a busy machine (software WebGL,
+      // slow frames) can't let the Glide end first. Whether it was running is the precondition.
+      const moving = await page.evaluate((name) => {
+        [...document.querySelectorAll<HTMLElement>('nav[aria-label="Map views"] a')].find((a) => a.textContent?.trim() === "Area")!.click();
+        const was = (window as unknown as W).__caltripMap.isMoving();
+        document.querySelector<HTMLElement>(`button[aria-label^="${name}"]`)!.click();
+        return was;
+      }, press);
+      expect(moving, "the Glide was running").toBe(true);
+      await settled(page);
+      await expect(page.locator(shell)).toHaveAttribute("data-snapped", id);
+      await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "area");
+      // The camera's centre (the middle of the padded, visible map) on the station, to the pixel.
+      const px = await page.evaluate((p) => {
+        const m = (window as unknown as W).__caltripMap, c = m.getCenter();
+        const a = m.project([c.lng, c.lat]), b = m.project(p);
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }, at(id));
+      expect(px, "the camera's centre is the station").toBeLessThanOrEqual(1);
+    });
+  }
+});
+
 test.describe("a wide screen whose island's script is late or never comes", () => {
   // The service worker the page registers would fetch Astro's retry past page.route.
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
@@ -333,6 +367,44 @@ test.describe("a focusout to nothing from the pane, on a wide screen", () => {
     expect(await page.locator(link).first().evaluate((a) => getComputedStyle(a).visibility), "the pane is showing").toBe("visible");
     await focusout(page, false);
     await expect(page.getByRole("button", { name: "Hide panel" })).not.toBeFocused();
+  });
+});
+
+// The pane's button takes focus as it mounts only while focus is still where the pane left it (#239, BayMap.tsx ›
+// paneButtonRef). On a phone there is no pane button: a focusout to nothing from a link made hidden raises the flag, as
+// the browser's drop does when a window widens past 900px before the island hears (above); the window then widens.
+test.describe("the pane's button, mounting after the pane went away with focus", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const link = "#map-pane nav[data-stations] a";
+  const dropFocus = (page: Page) => page.evaluate((sel) => {
+    const a = document.querySelector<HTMLElement>(sel)!;
+    a.focus();
+    a.style.visibility = "hidden";
+    a.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    a.style.visibility = "";
+  }, link);
+
+  test("with focus moved on meanwhile, it leaves focus there", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    await expect(page.getByRole("button", { name: /panel/ })).toHaveCount(0);
+    await dropFocus(page);
+    const home = page.getByRole("link", { name: "Caltrip home" });
+    await home.focus();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const show = page.getByRole("button", { name: "Show panel" });
+    await expect(show).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(home).toBeFocused();
+  });
+
+  test("with focus nowhere, it takes focus", async ({ page }) => {
+    await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
+    await open(page, "/map/");
+    await dropFocus(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole("button", { name: "Show panel" })).toBeFocused();
   });
 });
 
@@ -785,6 +857,56 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
   });
 });
 
+// Two timetable links on a quiet line under Change here (#239): on one line as before; wrapped (a narrow window, a
+// larger text size, a quiet sentence before them), each link's 44px hit area is its own. Narrowed in the page, since
+// this week's words fit a phone's line.
+test.describe("a quiet line with two timetable links, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const quiet = '[data-connecting] .ct-js-only [data-change-system="rail"] [data-change-quiet]';
+
+  test("side by side it is one 20px line; wrapped, each link's 44px hit area is clear of the other's", async ({ page }) => {
+    await open(page, "/map/santa-clara/");
+    await page.getByRole("button", { name: "Show more of the sheet" }).click();
+    await page.getByRole("button", { name: "Show the whole sheet" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const line = page.locator(quiet);
+    await expect(line).toHaveText("Capitol Corridor timetable · ACE timetable");
+    const measure = () => line.evaluate((el) => {
+      // In the middle of the sheet's list, as a rider's wheel would put it.
+      let p = el.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2;
+      const links = [...el.querySelectorAll("a")];
+      return {
+        height: el.getBoundingClientRect().height,
+        links: links.map((a) => {
+          const r = a.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 16), mid = Math.round(r.top + r.height / 2);
+          const at = (y: number) => document.elementFromPoint(x, y)?.closest("a");
+          let top = mid, bottom = mid;
+          while (at(top - 1) === a && mid - top < 60) top--;
+          while (at(bottom + 1) === a && bottom - mid < 60) bottom++;
+          let clash = false;
+          for (let y = mid - 22; y < mid + 22; y++) if (at(y) && at(y) !== a) clash = true;
+          return { top: Math.round(r.top), text: r.height, hit: bottom - top + 1, clash };
+        }),
+      };
+    });
+    const one = await measure();
+    expect(one.height, "one line").toBe(20);
+    expect(one.links[0].top).toBe(one.links[1].top);
+    // Narrowed so that ACE's link wraps under Capitol Corridor's.
+    await line.evaluate((el) => (el.style.width = "200px"));
+    const two = await measure();
+    expect(two.links[1].top, "wrapped").toBeGreaterThan(two.links[0].top);
+    for (const l of two.links) {
+      expect(l.text, "a link is a line of text").toBeLessThan(30);
+      expect(l.hit, "its hit area").toBeGreaterThanOrEqual(44);
+      expect(l.clash, "no other link inside its 44px").toBe(false);
+    }
+  });
+});
+
 // Before its data comes, and for ever without script, the pane says what is on its way or what needs script: never
 // that a train, a count or live data is absent when it can't know (the whole-branch review's B).
 const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];
@@ -1231,6 +1353,68 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(heads(page).first()).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
+
+  // At peek the body has no height under the glance (#241): Tab from the glance would walk every link in it unseen. The
+  // kit's Sheet opens to half when keyboard focus enters the body; a click on the glance opens it too, by its own rule.
+  test("at peek, Tab from the glance into the body opens the sheet to half, with what has focus in view", async ({ page }) => {
+    await open(page, "/map/");
+    const glance = page.locator("[data-sheet-glance]");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await glance.focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
+    const inSheet = () => page.evaluate(() => {
+      const el = document.activeElement!, r = el.getBoundingClientRect();
+      return { inBody: Boolean(el.closest('section[class*="_sheet_"] [class*="_body_"]')), visible: r.bottom > 0 && r.top < innerHeight && r.height > 0 };
+    });
+    expect(await inSheet()).toEqual({ inBody: true, visible: true });
+    // On to the first link: in view at half, and the sheet stays there.
+    for (let i = 0; i < 5 && !(await page.evaluate(() => document.activeElement?.matches("a[href], button") ?? false)); i++) await page.keyboard.press("Tab");
+    expect(await inSheet()).toEqual({ inBody: true, visible: true });
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+  });
+
+  test("at peek, a pointer's focus on a link in the body leaves the sheet at peek", async ({ page }) => {
+    await open(page, "/map/");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    // A pointer's focus on a link in the body: the body has no height at peek, so after a real click elsewhere (the
+    // modality is the mouse's) the link is focused and clicked from the script. The click is kept from moving the map.
+    await page.getByRole("heading", { name: "Live map" }).click();
+    await page.evaluate(() => addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true }));
+    // The first link in the body that is rendered (the no-script keys are hidden).
+    await page.evaluate(() => {
+      const links = document.querySelectorAll<HTMLElement>('section[class*="_sheet_"] [class*="_body_"] a[href]');
+      [...links].find((a) => a.getClientRects().length && getComputedStyle(a).visibility !== "hidden")!.dataset.peekLink = "";
+    });
+    const link = page.locator("[data-peek-link]");
+    await link.evaluate((a: HTMLElement) => { a.focus(); a.click(); });
+    await expect(link).toBeFocused();
+    expect(await link.evaluate((a) => a.matches(":focus-visible")), "not the keyboard's focus").toBe(false);
+    await page.waitForTimeout(300);
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+  });
+
+  // The move to full is the kit Sheet's Doors, as peek to half is (#239): a height, ending 72px below the top.
+  for (const motion of ["no-preference", "reduce"] as const) {
+    test(`half to full ${motion === "reduce" ? "jumps, under reduced motion" : "moves its height with Doors"}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await open(page, "/map/");
+      await page.getByRole("button", { name: "Show more of the sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+      const sheet = page.locator('section[class*="_sheet_"]');
+      await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      await page.getByRole("button", { name: "Show the whole sheet" }).click();
+      await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
+      const moving = await sheet.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty));
+      if (motion === "reduce") expect(moving).not.toContain("height");
+      else expect(moving).toContain("height");
+      await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      const box = (await sheet.boundingBox())!;
+      expect(Math.round(box.y)).toBe(72);
+      expect(Math.round(box.y + box.height)).toBe(844);
+    });
+  }
 
   // Stop following with the sheet at half (BayMap.tsx › onPick): focus goes to the train's row, or to the heading its card's
   // place goes to. Where the sheet ends up is the kit Sheet's rule, which main applies as it does today and these pin: the

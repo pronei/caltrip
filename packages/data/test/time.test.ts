@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMinutes, formatTime, localParts, serviceTimeToEpoch, toLocalIso, toWallClock } from "../src/time.ts";
+import { addMinutes, formatTime, fromMinutes, localParts, serviceTimeToEpoch, toLocalIso, toWallClock } from "../src/time.ts";
 
 describe("time", () => {
   it("reads a moment as Pacific local time", () => {
@@ -12,6 +12,15 @@ describe("time", () => {
     expect(formatTime("18:20")).toBe("6:20");
     expect(formatTime("24:38", { meridiem: true })).toBe("12:38 AM");
     expect(formatTime("12:05", { meridiem: true })).toBe("12:05 PM");
+  });
+
+  it("rounds a fraction of a minute to the nearest whole minute, carrying into the hour", () => {
+    expect(fromMinutes(1100)).toBe("18:20");
+    expect(fromMinutes(1100.4)).toBe("18:20");
+    // Half a minute or more before the hour is the hour, never minute 60.
+    expect(fromMinutes(119.6)).toBe("02:00");
+    expect(fromMinutes(1439.5)).toBe("24:00");
+    expect(addMinutes("17:59", 0.75)).toBe("18:00");
   });
 
   it("measures service-day times from noon minus 12 h, across the DST change", () => {

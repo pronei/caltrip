@@ -149,6 +149,32 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+// The reason shows on :focus-visible, not :focus (#239): a mouse click leaves the dimmed link focused, and the reason
+// used to stay up until focus moved, over the attribution on a phone.
+test.describe("the reason, after a mouse click", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("goes when the pointer leaves the dimmed shortcut it clicked, and shows for the keyboard", async ({ page }) => {
+    await open(page);
+    await jump(page, { center: OAKLAND, zoom: 12 });
+    await expect(link(page, "Area")).toHaveAttribute("aria-disabled", "true");
+    // aria-disabled reads as not enabled to Playwright: the click is forced (a real mouse press all the same).
+    await link(page, "Area").click({ force: true });
+    await expect(link(page, "Area")).toBeFocused();
+    expect(await link(page, "Area").evaluate((a) => a.matches(":focus-visible")), "a mouse's focus").toBe(false);
+    // Pressed and hovered, it shows; the pointer gone, it goes, though the link keeps focus.
+    await expect.poll(() => shown(page)).toBe(true);
+    await page.mouse.move(700, 200);
+    await expect.poll(() => shown(page)).toBe(false);
+    await expect(link(page, "Area")).toBeFocused();
+    // The keyboard reaching it: shown.
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(link(page, "Area")).toBeFocused();
+    await expect.poll(() => shown(page)).toBe(true);
+  });
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

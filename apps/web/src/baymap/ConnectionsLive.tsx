@@ -7,7 +7,7 @@ import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import type { ReactElement } from "react";
 import { swatchColor } from "./network";
 import { ChangeHere, CHANGE_ROWS, type ChangeRow, type ChangeSystem } from "./pane/ChangeHere";
-import { ageWords, feedOwner, sinceWords } from "./words";
+import { ageWords, feedOwner, HHMM, sinceWords } from "./words";
 
 /** A departure this long gone (ms) has left; the next view drops it. */
 const GONE_MS = 60_000;
@@ -16,8 +16,6 @@ const GONE_MS = 60_000;
  * of its own (the budget switched a feed off), and a service from before then sent these words as the note.
  */
 export const NO_LIVE_TIMES = "No live times right now";
-
-const HHMM = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** The system's source line: live beats estimated beats the timetable, with the times' age; a replay says it is illustrative. */
 function sourceLine(rows: ConnectionDeparture[], sys: ConnectionSystem, now: number): string {

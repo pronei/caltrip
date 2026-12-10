@@ -18,6 +18,7 @@ describe("motion variables in tokens.css", () => {
     "--ct-dur-stop: 320ms;",
     "--ct-dur-run: 600ms;",
     "--ct-dur-signal: 1600ms;",
+    "--ct-dur-rest: 150ms;",
     "--ct-travel-1: 2px;",
     "--ct-travel-2: 8px;",
     "--ct-travel-3: 16px;",

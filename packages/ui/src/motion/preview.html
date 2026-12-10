@@ -116,6 +116,7 @@ not load, and the card says so. Every changing value is illustrative. No agency 
           ${LANES.map((px) => `<div class="mc-lane"><div class="mc-track"><span class="mc-block" data-px="${px}" aria-hidden="true"></span></div><p class="mc-cap mc-mono">${px} px · ${brake(px)} ms</p></div>`).join("")}
         </div>
         <p class="mc-note" data-scale></p>
+        <p class="mc-note">Rest: <span class="mc-mono">${DUR.rest} ms</span> (<span class="mc-mono">--ct-dur-rest</span>), not a motion but the wait before something shown on hover appears, so a sweep past opens nothing: a system card's peek, the map's pane button's name.</p>
       </section>
 
       <section class="mc-row" aria-labelledby="${theme}-clock">

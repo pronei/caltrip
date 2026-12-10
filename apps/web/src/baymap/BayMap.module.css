@@ -70,7 +70,7 @@
 .shell[data-sheet="half"], .shell[data-sheet="full"] { --sheet-h: 50dvh; }
 /* The camera keeps the peek's framing while the sheet is up, at half and at full. */
 .shell:not([data-sheet="peek"]) .frame { bottom: calc(var(--ct-sheet-peek) + 96px); }
-.sheet { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+/* The sheet's height moves with Doors between peek, half and full: the kit's (Sheet.module.css), with its reduced-motion twin. */
 /* The pane's header: a hairline under the title and its line. */
 .shell .sheet > header { padding-bottom: var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
 /* The pane is part of the page, there at first paint and never opened later, so it doesn't Arrive: the kit's Sheet
@@ -215,8 +215,8 @@
 .control svg .fill { fill: currentColor; stroke: none; }
 
 /* The pane's own button (wide screens): a rounded square on top of the column, 8px further from the round controls
-   than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after a rest (--rest,
-   from the island, with --pane-ms: the grammar keeps literal times out of stylesheets). */
+   than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after the kit's rest
+   (--ct-dur-rest, as a system card's peek waits). */
 .paneButton { position: absolute; z-index: 3; top: 16px; display: none; border-radius: var(--ct-radius-control); }
 .chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 .paneButton[aria-expanded="false"] .chevron { transform: rotate(180deg); }
@@ -226,7 +226,7 @@
   white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0;
 }
 .paneButton:is(:hover, :focus-visible) .tip {
-  visibility: visible; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll) var(--rest), visibility 0s linear var(--rest);
+  visibility: visible; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll) var(--ct-dur-rest), visibility 0s linear var(--ct-dur-rest);
 }
 
 /* Put away with a train picked: the glance floats at the top right beside the column (360 wide, top 16, right 72). */
@@ -247,13 +247,14 @@
   translate: calc((var(--dock-left) - var(--dock-right)) / 2 - 50%) 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
 /* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It
-   shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, focused or pressed. */
+   shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, pressed or has keyboard
+   focus (:focus-visible: after a mouse click it goes with the pointer, rather than staying until focus moves). */
 .noStation {
   bottom: calc(100% + 40px); left: 50%; translate: -50% 0; padding: 6px 10px; border-radius: var(--ct-radius-control);
   background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
   font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); opacity: 0;
 }
-.shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation {
+.shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus-visible, :active)) .noStation {
   width: auto; height: auto; overflow: visible; clip-path: none; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll);
 }
 .scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
@@ -329,9 +330,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column,
-  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation, .chevron { transition: none; }
+  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus-visible, :active)) .noStation, .chevron { transition: none; }
   /* The pane and everything riding its edge jump; the tip still waits its rest, then shows without the Roll. */
   .column, .paneButton, :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) .sheet { transition: none; }
-  .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--rest); }
+  .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--ct-dur-rest); }
 }
 

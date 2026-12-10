@@ -4,7 +4,7 @@
 import { Toggle } from "@caltrip/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { Theme } from "./style";
+import { currentTheme, storage } from "./device";
 import { loadOn, saveOn, startTrafficPoll, STEP_WORDS, trafficNote, type TrafficFile, type TrafficState } from "./traffic";
 import s from "./BayMap.module.css";
 
@@ -28,20 +28,6 @@ export function TrafficRow(p: { state: TrafficState; on: boolean; onChange(on: b
       ) : null}
     </div>
   );
-}
-
-function storage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-function currentTheme(): Theme {
-  const forced = document.documentElement.dataset.theme;
-  if (forced === "light" || forced === "dark") return forced;
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 type Handle = ReturnType<typeof import("./trafficLayers").addTraffic>;

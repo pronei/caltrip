@@ -278,6 +278,12 @@ class Controller implements BayMapController {
   private intent = false;
   /** Where the zoom button's ease now running ends: the next tap steps from here, not from the frame last drawn (zoomGoal). */
   private zoomHeading: number | null = null;
+  /**
+   * Where the shortcut's Glide now running ends (go, showStation): a new padding mid-move (the pane put away or brought
+   * back) re-aims it rather than cutting it short (repad). An Area's station, since its framing's zoom follows the
+   * viewport. Cleared at moveend, so it is held only while that move runs.
+   */
+  private goHeading: { camera: Camera; station?: MapStation } | null = null;
   private byUser = false;
   private moving = false;
   /** Counts moves, so a snap judged at the end of one is dropped when another has already started. */
@@ -516,6 +522,7 @@ class Controller implements BayMapController {
 
   private onMoveEnd = () => {
     this.zoomHeading = null;
+    this.goHeading = null;
     const byUser = this.byUser;
     this.byUser = this.moving = false;
     this.kick();
@@ -552,6 +559,11 @@ class Controller implements BayMapController {
   }
 
   go(c: Camera, o: { instant?: boolean; viewport?: Viewport } = {}): void {
+    this.glide(c, o);
+  }
+
+  /** go, for an Area too: `station` is the one it frames, kept with the heading so a new viewport can frame it again. */
+  private glide(c: Camera, o: { instant?: boolean; viewport?: Viewport }, station?: MapStation): void {
     // Whatever a shortcut frames, the snap follows it: an Area framing is snapped, a Bay framing is not.
     this.snapped = snapTarget(c, this.o.stations);
     const v = o.viewport;
@@ -559,9 +571,20 @@ class Controller implements BayMapController {
     const duration = o.instant || this.reduced ? 0 : Math.max(this.durationTo(c), v ? brake(this.shiftTo(v)) : 0);
     if (v) this.viewport = v;
     this.map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, ...(v && { padding: v.padding }), duration, easing: curveFn("glide"), essential: true });
+    // After easeTo, as zoomHeading: starting it ends the move it replaces, and that moveend mustn't clear this heading.
+    this.goHeading = this.map.isMoving() ? { camera: c, station } : null;
   }
 
   repad(v: Viewport): void {
+    // A shortcut's Glide still running: re-aimed at its own end with the new padding, from where it is, so it lands
+    // where the page says it is (an Area framed again for the new viewport). The snap stays the one it is heading for.
+    const heading = this.map.isMoving() ? this.goHeading : null;
+    if (heading) {
+      const snapped = this.snapped;
+      this.glide(heading.station ? areaFraming(heading.station, v, heading.camera.bearing) : heading.camera, { viewport: v }, heading.station);
+      this.snapped = snapped;
+      return;
+    }
     // MapLibre keeps its centre at the middle of the padded box, so easing the padding alone keeps that place there.
     const duration = this.reduced ? 0 : brake(this.shiftTo(v));
     this.viewport = v;
@@ -571,7 +594,7 @@ class Controller implements BayMapController {
   showStation(id: string): void {
     const st = this.o.stations.find((s) => s.id === id);
     if (!st) return;
-    this.go(areaFraming(st, this.viewport, this.map.getBearing()));
+    this.glide(areaFraming(st, this.viewport, this.map.getBearing()), {}, st);
     this.snapped = id;
     this.o.onSnap(id);
   }

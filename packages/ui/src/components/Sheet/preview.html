@@ -18,7 +18,9 @@
     h(Provenance, { source: "schedule" })
   );
   // The live map's sheet: persistent (no Close), a subtitle under the title, and three heights from its handle.
-  // At peek its glance is one button that opens it to half; full stops 72px below the top.
+  // At peek its glance is one button that opens it to half, as Tab from the glance into the body does; full stops 72px
+  // below the top. Each step moves its height with Doors (at once under reduced motion).
+  // The glance sits inside a button: spans and text only (phrasing content); a falsy glance shows the handle instead.
   const glance = h("span", { style: { display: "flex", flexDirection: "column", gap: 4 } },
     h("span", { style: { fontSize: 16, lineHeight: "22px", fontWeight: 800 } }, "Trains on the Bay now"),
     h("span", { style: { fontSize: 13, lineHeight: "18px", color: "var(--ct-ink-2)" } }, "11 Caltrain trains · Tue, Dec 1 ", h("span", { style: { fontFamily: "var(--ct-font-mono)", fontVariantNumeric: "tabular-nums", fontWeight: 700 } }, "5:57 PM"))

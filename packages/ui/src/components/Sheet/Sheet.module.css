@@ -15,8 +15,17 @@
 .half { height: 50%; }
 .fixed.half { height: 50vh; }
 .full { top: var(--ct-space-6); }
-/* The live map's full sheet stops under the map's header. */
-.persistent.full { top: 72px; }
+/* The live map's full sheet stops under the map's header: a height, as peek and half are, so the move to it is Doors. */
+.persistent.full { top: auto; height: calc(100% - 72px); }
+/* A persistent bottom sheet moves between its heights with Doors (the Arrive curve, 220ms); the side pane (`auto` from
+   900px) has no height to move, and its page owns its transitions. Reduced motion: at once. */
+.persistent.bottom { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+@media (max-width: 899.98px) {
+  .persistent.auto { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .persistent:is(.bottom, .auto) { transition: none; }
+}
 
 .right {
   top: 0; right: 0; bottom: 0; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);

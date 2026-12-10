@@ -3,7 +3,7 @@ import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/bro
 import { cardNote, setStatus, systemHow } from "./cardWords";
 import { defaults, type SystemsOn } from "./systems";
 import type { MapVehicle } from "../map/model";
-import { ageWords, howKnownNet, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
+import { ageWords, HHMM, howKnownNet, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -265,5 +265,20 @@ describe("what the pane says about the pick", () => {
     expect(pickSaid("pick", { kind: "missing", id: "bart:1" })).toBe("Following this train");
     expect(pickSaid("pick", { kind: "none" })).toBe("");
     expect(pickSaid("stop", { kind: "none" })).toBe("");
+  });
+});
+
+// The pane's clock times (the Area's connection rows, a quiet card's next departure) used their own en-GB copy of this
+// formatter; they share this one now. Every minute of the two days the clocks change, and of a winter night, gives the
+// same 24-hour time either way: midnight is "00:05", never "24:05".
+describe("HHMM", () => {
+  const enGB = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  it("writes the same 24-hour Pacific time as the en-GB formatter it replaces, across midnight and both DST changes", () => {
+    for (const day of ["2026-03-08T00:00:00-08:00", "2026-11-01T00:00:00-07:00", "2026-12-10T00:00:00-08:00"]) {
+      const start = Date.parse(day) - 60 * 60_000;
+      for (let t = start; t < start + 26 * 60 * 60_000; t += 60_000) expect(HHMM.format(t)).toBe(enGB.format(t));
+    }
+    expect(HHMM.format(Date.parse("2026-12-10T00:05:00-08:00"))).toBe("00:05");
+    expect(HHMM.format(Date.parse("2026-12-10T18:02:00-08:00"))).toBe("18:02");
   });
 });

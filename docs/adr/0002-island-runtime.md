@@ -72,7 +72,7 @@ WP5 (#71) measured `main` @ `d2c7dad`, after WP4's live client and WP7's motion.
 
 **What did not change.** The kit is untouched. It still imports from `react`, its own tests (133) still run on React 19, and the Design canvas still mounts its bundle on React 18. The app's tests (vitest with Astro's Vite config) now run the islands on Preact, as shipped: the container renderer comes from `@astrojs/preact/container-renderer`, and `act` from `preact/test-utils`.
 
-**The budget is counted in gzip,** the stricter of the two and the one `CLAUDE.md` names. `node scripts/script-size.mjs dist --max 70` runs in `pnpm check` and fails the build if any page's first script is over 70 KB gzip.
+**The budget is counted in gzip,** the stricter of the two and the one `CLAUDE.md` names. `node scripts/script-size.mjs dist --max 70` runs in `pnpm check` and fails the build if any page's first script is over 70 KB gzip. A build with `PUBLIC_LIVE_URL` set, as the deploy's is, carries the live client and the header's alerts count, so it is the one that counts: CI's `build` job builds without it, and `apps/web/e2e/script-size.spec.ts` holds the same budget on the `e2e` job's build, which has `PUBLIC_LIVE_URL=http://live.test` (#263). Locally: `PUBLIC_LIVE_URL=http://live.test pnpm build && pnpm check`.
 
 **Measured** on the WP5 branch (KB, `pnpm --filter @caltrip/web size`):
 

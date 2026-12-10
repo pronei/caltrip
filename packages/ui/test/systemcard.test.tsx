@@ -41,12 +41,12 @@ const LEGEND: SystemLegend = {
   how: "BART’s stop times, every 30 seconds",
 };
 
-/** Three cards from one useSystemCards(): Caltrain, BART, VTA light rail. */
-function Cards({ onSwitch, missing }: { onSwitch?: (on: boolean) => void; missing?: number }) {
+/** Three cards from one useSystemCards(): Caltrain, BART, VTA light rail (less any in `without`). */
+function Cards({ onSwitch, missing, without = [] }: { onSwitch?: (on: boolean) => void; missing?: number; without?: SystemKey[] }) {
   const cards = useSystemCards<SystemKey>();
   return (
     <div>
-      {SYSTEMS.map((sys, i) => (
+      {SYSTEMS.filter((sys) => !without.includes(sys.id)).map((sys, i) => (
         <SystemCard
           key={sys.id}
           system={sys.id}
@@ -206,6 +206,75 @@ describe("useSystemCards and SystemCard", () => {
     mouse(head, "pointerleave");
     expect(keydowns(remove)).toHaveLength(1);
     expect(keydowns(remove)[0][1]).toBe(keydowns(add)[0][1]);
+  });
+
+  it("unmounted during a pending rest: no timer is left and nothing fires", () => {
+    const el = render(<Cards />);
+    mouse(heads(el)[1], "pointerenter");
+    expect(vi.getTimerCount()).toBe(1);
+    const errors = vi.spyOn(console, "error");
+    const h = hosts.splice(0)[0];
+    act(() => h.root.unmount());
+    h.el.remove();
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => vi.advanceTimersByTime(500));
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it("unmounted during a peek: the Escape listener goes with it", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const keydowns = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const el = render(<Cards />);
+    mouse(heads(el)[1], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+    expect(card(el, 1).dataset.state).toBe("peek");
+    expect(keydowns(add)).toHaveLength(1);
+    const h = hosts.splice(0)[0];
+    act(() => h.root.unmount());
+    h.el.remove();
+    expect(keydowns(remove).map(([, fn]) => fn)).toContain(keydowns(add)[0][1]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // A removed element never fires pointerleave: the card says the pointer has gone as it unmounts.
+  describe("a card removed while the pointer is on its head", () => {
+    const keydowns = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const rerender = (el: ReactElement) => act(() => hosts[0].root.render(el));
+
+    it("during its rest: it never peeks, and no timer or listener is left", () => {
+      const add = vi.spyOn(document, "addEventListener");
+      const el = render(<Cards />);
+      mouse(heads(el)[1], "pointerenter");
+      rerender(<Cards without={["bart"]} />);
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(150));
+      expect(keydowns(add)).toHaveLength(0);
+      // Back in the list, it is at rest, and the next pointing peeks as usual.
+      rerender(<Cards />);
+      expect(states(el)).toEqual(["rest", "rest", "rest"]);
+      mouse(heads(el)[1], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+      expect(states(el)).toEqual(["rest", "peek", "rest"]);
+    });
+
+    it("while it peeks: the peek ends and the Escape listener goes", () => {
+      const add = vi.spyOn(document, "addEventListener");
+      const remove = vi.spyOn(document, "removeEventListener");
+      const el = render(<Cards />);
+      mouse(heads(el)[1], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+      expect(keydowns(add)).toHaveLength(1);
+      rerender(<Cards without={["bart"]} />);
+      expect(keydowns(remove).map(([, fn]) => fn)).toContain(keydowns(add)[0][1]);
+      rerender(<Cards />);
+      expect(states(el)).toEqual(["rest", "rest", "rest"]);
+    });
+
+    it("another card's peek is left alone", () => {
+      const el = render(<Cards />);
+      mouse(heads(el)[2], "pointerenter"); act(() => vi.advanceTimersByTime(150));
+      // The pointer moved on from BART's head before BART went: only VTA's head has it.
+      rerender(<Cards without={["bart"]} />);
+      expect(el.querySelector('[data-system-card="vta"]')!.getAttribute("data-state")).toBe("peek");
+    });
   });
 
   it("missing: the switch is disabled and the key still opens", () => {

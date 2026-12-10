@@ -104,17 +104,22 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
     onHeadRef.current = onHead;
   });
   // Native listeners: React builds its pointerenter from pointerover, Preact listens for the real event. Only a mouse
-  // can point at a head; a touch or a pen goes straight to the click.
+  // can point at a head; a touch or a pen goes straight to the click. A card removed from the list under the pointer
+  // never hears pointerleave, so it says the pointer has gone as it unmounts: the hook drops its rest, its peek and the
+  // Escape listener with it.
   useEffect(() => {
     const el = head.current;
     if (!el) return undefined;
+    let over = false;
     const enter = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      over = true;
       setHover(true);
       onHeadRef.current(true);
     };
     const leave = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      over = false;
       setHover(false);
       onHeadRef.current(false);
     };
@@ -123,10 +128,12 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
     return () => {
       el.removeEventListener("pointerenter", enter);
       el.removeEventListener("pointerleave", leave);
+      if (over) onHeadRef.current(false);
     };
   }, []);
 
-  // A peek whose foot would pass the visible foot of its scroll parent opens upward, where there is more room.
+  // A peek whose foot would pass the visible foot of its scroll parent opens upward, where there is more room. Measured
+  // when the state changes, not on a scroll or when a card above pins: an open key never flips under the pointer.
   useIsoLayoutEffect(() => {
     if (state !== "peek" || !root.current || !key.current) return;
     const r = root.current.getBoundingClientRect();

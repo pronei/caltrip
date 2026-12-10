@@ -10,7 +10,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
@@ -24,7 +24,7 @@ import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { defaults, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import type { TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
@@ -38,8 +38,8 @@ import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type M
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
 import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
-import { locate, type LocateError } from "../lib/places";
-import type { Theme } from "../baymap/style";
+import type { LocateError } from "../lib/places";
+import { currentTheme, storage } from "../baymap/device";
 
 /** The Compass, the ScaleBar and the picked train's badge: drawn only once MapLibre has a camera, so they load with it. */
 type Chrome = typeof import("../baymap/chrome");
@@ -95,26 +95,12 @@ const LOCATE_SAID: Record<LocateError, string> = {
   offline: "Your device couldn’t tell where you are. Try again in a moment.",
 };
 
-function currentTheme(): Theme {
-  const forced = document.documentElement.dataset.theme;
-  if (forced === "light" || forced === "dark") return forced;
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function storage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
- * three quarters of it, there), and its button's name shows after the same rest as a system card's peek
- * (useSystemCards). Handed over as values, as the kit hands brake() times to its own CSS (--ct-ms).
+ * three quarters of it, there). Handed over as a value, as the kit hands brake() times to its own CSS (--ct-ms). Its
+ * button's name waits the kit's rest (--ct-dur-rest), as a system card's peek does.
  */
-const PANE_TIMES = { "--pane-ms": `${brake(400)}ms`, "--rest": "150ms" } as CSSProperties;
+const PANE_TIMES = { "--pane-ms": `${brake(400)}ms` } as CSSProperties;
 
 /**
  * The pane's choice on the document element, where the page's head put it before first paint (BayMapPage.astro):
@@ -256,14 +242,17 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const paneButton = useRef<HTMLButtonElement>(null);
   /** The floating glance opened the pane: focus goes to the picked card once the pane takes focus again. */
   const toPickedRef = useRef(false);
-  /** The pane went away with focus inside it before its button was there: the button takes focus when it mounts. */
+  /**
+   * The pane went away with focus inside it before its button was there: the button takes focus when it mounts, if
+   * focus is still where the pane left it (nowhere, or in the pane). A rider who has moved on keeps their place.
+   */
   const focusButtonRef = useRef(false);
   const paneButtonRef = useCallback((b: HTMLButtonElement | null) => {
     paneButton.current = b;
-    if (b && focusButtonRef.current) {
-      focusButtonRef.current = false;
-      b.focus();
-    }
+    if (!b || !focusButtonRef.current) return;
+    focusButtonRef.current = false;
+    const at = document.activeElement;
+    if (!at || at === document.body || paneEl.current?.contains(at)) b.focus();
   }, []);
   /** Focus to the pane's button: now, or as it mounts. */
   const toPaneButton = () => {
@@ -617,7 +606,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // and a system switched on with nothing of it in view offers the way there on its card.
     const v = followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
-    const away = c && !v ? SYSTEMS.filter((id) => next[id] && !systemsRef.current[id] && !p.empty.includes(id) && !c.systemOnScreen(id)) : [];
+    const away = c && !v ? newlyOffScreen(next, systemsRef.current, { empty: p.empty, extents: p.extents, onScreen: (id) => c.systemOnScreen(id) }) : [];
     setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
   }, [measure, p.extents, p.empty, setPickSaid]);
   /** "Show it": that system's lines fitted in the visible map at the bearing it has, in one Glide. The camera stays the rider's. */
@@ -760,14 +749,16 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     goTo(to.shortcut, to.station);
   }, [corridor, goTo]);
 
+  // `locate` comes with the chrome (loaded beside the controller, so already here once the button shows): the click
+  // asks for the position at once. Only if the chrome failed to load is it fetched first.
   const onLocate = useCallback(() => {
     setLocating(true);
     setLocateSaid(null);
-    locate()
+    (chrome ? chrome.locate() : import("../baymap/chrome").then((c) => c.locate()))
       .then(({ lat, lon }) => controller.current?.centerOn([lon, lat], 13))
       .catch((err: LocateError) => setLocateSaid(LOCATE_SAID[err] ?? LOCATE_SAID.unavailable))
       .finally(() => setLocating(false));
-  }, []);
+  }, [chrome]);
 
   // ── What the page shows ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1028,7 +1019,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       ) : null}
       <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
         <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid), ...(dimmed && x !== "bay" && { disabled: true, describedBy: "map-no-station" }) }))} />
-        {/* The dimmed links' description, shown above them while one is hovered, focused or pressed (BayMap.module.css). */}
+        {/* The dimmed links' description, shown above them while one is hovered, pressed or has keyboard focus (BayMap.module.css). */}
         {dimmed ? <span id="map-no-station" className={cx("ct-sr", s.noStation)}>No Caltrain station near the middle of the map.</span> : null}
       </div>
 

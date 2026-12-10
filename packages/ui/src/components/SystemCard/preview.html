@@ -67,7 +67,10 @@
   const cell = (caption, body, after) => h("div", { style: { display: "grid", gap: 8, width: 400, alignContent: "start" } }, cap(caption), body, after ? note(after) : null);
   const row = (...cells) => h("div", { style: { display: "flex", flexWrap: "wrap", gap: "32px 24px", alignItems: "flex-start" } }, ...cells);
 
-  /** The sweep, live: point down the list, rest on a head, click, Enter or Space to pin, flip a switch. */
+  /**
+   * The sweep, live: point down the list, rest on a head, click, Enter or Space to pin, flip a switch. A card removed
+   * under the pointer calls onHead(false) as it unmounts, so the hook never peeks a card that isn't there.
+   */
   function Live() {
     const cards = useSystemCards();
     const [on, setOn] = useState(USUAL);
@@ -95,7 +98,7 @@
       cell("Pointed at: BART, before 150 ms", h(Pointed), "The head takes the hover colour. No key yet.")),
     row(
       cell("Peek: pointing at BART, 150 ms on", six({ bart: "peek" }, {}, { minHeight: 500 }), "Nothing below moved: VTA, Muni and the rest are under the key, which lets the pointer through."),
-      cell("Peek opening upward: Regional rail, no room below", six({ rail: "peek" }, {}, { overflowY: "auto" }), "Where the key would pass the visible foot of the scroll parent it opens upward, over the cards above."),
+      cell("Peek opening upward: Regional rail, no room below", six({ rail: "peek" }, {}, { overflowY: "auto" }), "Where the key would pass the visible foot of the scroll parent it opens upward, over the cards above. Measured as the peek starts; a scroll while it is open doesn’t flip it."),
       cell("Pinned: Caltrain, a click, Enter, Space or a tap", six({ caltrain: "pinned" }), "Pinned, the key is in the list: the cards below make room (Carry).")),
     row(
       cell("Pinned, and another pointed at", six({ caltrain: "pinned", muni: "peek" }, {}, { minHeight: 880 }), "Caltrain stays open in place; Muni’s key lifts over Ferries and Regional rail."),

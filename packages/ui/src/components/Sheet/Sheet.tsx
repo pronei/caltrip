@@ -23,7 +23,8 @@ export type SheetProps = {
   label?: string;
   /**
    * peek (a strip over the map), half, or full (modal: aria-modal, focus moves in; a persistent sheet's full is not
-   * modal and starts 72px below the top). Peek is `--ct-sheet-peek` tall, 148px unless set.
+   * modal and reaches to 72px below the top). Peek is `--ct-sheet-peek` tall, 148px unless set. A persistent bottom
+   * sheet moves between the three with Doors (none under reduced motion).
    */
   height?: SheetHeight;
   /**
@@ -31,7 +32,11 @@ export type SheetProps = {
    * persistent sheet, steps peek → half → full → peek; there, focus moving below the fold at half also asks for full.
    */
   onHeightChange?: (height: SheetHeight) => void;
-  /** A persistent bottom sheet's two lines at peek: with `onHeightChange`, the header becomes one button holding them that opens the sheet to half. */
+  /**
+   * A persistent bottom sheet's two lines at peek: with `onHeightChange`, the header becomes one button holding them that
+   * opens the sheet to half. Phrasing content only (text, spans, images; no links, buttons, headings or blocks), since it
+   * sits inside that button. A falsy glance (`false`, `""`, `null`) is none: the handle and the header show instead.
+   */
   glance?: ReactNode;
   /** `bottom` on phones; `right` renders the same content as a desktop side panel; `auto` is bottom below 900px and right from 900px. */
   side?: "bottom" | "right" | "auto";
@@ -61,6 +66,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const returnTo = useRef<HTMLElement | null>(null);
   const modal = !persistent && height === "full" && side === "bottom";
   const body = useRef<HTMLDivElement>(null);
+  /** The handle's button, or at peek the glance's that stands in for it: both hidden where `auto` is the side pane. */
   const handle = useRef<HTMLButtonElement>(null);
   const [scrolls, setScrolls] = useState(false);
   const presence = usePresence(open);
@@ -124,18 +130,21 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   const bottom = side !== "right";
   const expanded = height !== "peek";
   const stepped = persistent && bottom && !!onHeightChange;
-  const glancing = stepped && height === "peek" && glance != null;
+  const glancing = stepped && height === "peek" && Boolean(glance);
   const next: SheetHeight = stepped ? NEXT[height] : expanded ? "peek" : "half";
   const resize = (to: SheetHeight) => { tick("land"); onHeightChange?.(to); };
-  // At half, the keyboard reaching something below the fold opens the sheet fully. Not where `auto` is the side pane (its
-  // handle is hidden), and not for a click or tap. The fold is judged in the body's content, not on screen: a browser
-  // scrolls the focused element into view before the focus event, so its place on screen says nothing by then. The
-  // body's height is a whole number of pixels and a box's bottom is not: under a pixel past the fold is a sliver nobody
-  // could see, not something below it.
+  // At peek, keyboard focus entering the body (the body itself, or anything in it) opens the sheet to half: at peek the
+  // body has little or no height, so whatever Tab reaches there can't be seen. At half, the keyboard reaching something
+  // below the fold opens the sheet fully. Neither where `auto` is the side pane (its handle or glance is hidden), nor for
+  // a click or tap. The fold is judged in the body's content, not on screen: a browser scrolls the focused element into
+  // view before the focus event, so its place on screen says nothing by then. The body's height is a whole number of
+  // pixels and a box's bottom is not: under a pixel past the fold is a sliver nobody could see, not something below it.
   const onFocus = (e: FocusEvent<Element>) => {
     const el = body.current;
-    if (!stepped || height !== "half" || !el || e.target === el || !handle.current) return;
+    if (!stepped || height === "full" || !el || !handle.current) return;
     if (getComputedStyle(handle.current).display === "none" || !byKeyboard(e.target)) return;
+    if (height === "peek") return onHeightChange?.("half");
+    if (e.target === el) return;
     const bottomInContent = e.target.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
     if (bottomInContent > el.clientHeight + 1) onHeightChange?.("full");
   };
@@ -151,7 +160,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) presence.done(); }}
     >
       {glancing ? (
-        <button type="button" className={s.glance} data-sheet-glance="" aria-expanded={false} onClick={() => resize("half")}>
+        <button ref={handle} type="button" className={s.glance} data-sheet-glance="" aria-expanded={false} onClick={() => resize("half")}>
           <span className={s.handle} aria-hidden="true" />
           {glance}
           <span className="ct-sr">. {STEP.peek}.</span>
