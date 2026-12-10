@@ -1033,7 +1033,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       ) : null}
       <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
         <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid), ...(dimmed && x !== "bay" && { disabled: true, describedBy: "map-no-station" }) }))} />
-        {/* The dimmed links' description, shown above them while one is hovered, focused or pressed (BayMap.module.css). */}
+        {/* The dimmed links' description, shown above them while one is hovered, pressed or has keyboard focus (BayMap.module.css). */}
         {dimmed ? <span id="map-no-station" className={cx("ct-sr", s.noStation)}>No Caltrain station near the middle of the map.</span> : null}
       </div>
 

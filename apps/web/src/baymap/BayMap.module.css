@@ -247,13 +247,14 @@
   translate: calc((var(--dock-left) - var(--dock-right)) / 2 - 50%) 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
 /* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It
-   shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, focused or pressed. */
+   shows above the shortcuts, over the scale and attribution, while a dimmed one is hovered, pressed or has keyboard
+   focus (:focus-visible: after a mouse click it goes with the pointer, rather than staying until focus moves). */
 .noStation {
   bottom: calc(100% + 40px); left: 50%; translate: -50% 0; padding: 6px 10px; border-radius: var(--ct-radius-control);
   background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
   font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); opacity: 0;
 }
-.shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation {
+.shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus-visible, :active)) .noStation {
   width: auto; height: auto; overflow: visible; clip-path: none; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll);
 }
 .scale { left: 12px; bottom: var(--row-bottom); margin-bottom: 4px; }
@@ -329,7 +330,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .map, .preview, .floating, .sheet, .shell[data-sheet="full"] .floating, .shell[data-sheet="full"] .column,
-  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus, :active)) .noStation, .chevron { transition: none; }
+  .shortcuts:has(a[aria-disabled="true"]:is(:hover, :focus-visible, :active)) .noStation, .chevron { transition: none; }
   /* The pane and everything riding its edge jump; the tip still waits its rest, then shows without the Roll. */
   .column, .paneButton, :root[data-map-pane="away"] .shell:not(.stationMode):not(.failed) .sheet { transition: none; }
   .paneButton:is(:hover, :focus-visible) .tip { transition: visibility 0s linear var(--ct-dur-rest); }
