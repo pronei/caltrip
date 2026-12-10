@@ -20,7 +20,7 @@
 /* A persistent bottom sheet moves between its heights with Doors (the Arrive curve, 220ms); the side pane (`auto` from
    900px) has no height to move, and its page owns its transitions. Reduced motion: at once. */
 .persistent.bottom { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
-@media (width < 900px) {
+@media (max-width: 899.98px) {
   .persistent.auto { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
 }
 @media (prefers-reduced-motion: reduce) {
