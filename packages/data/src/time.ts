@@ -9,10 +9,11 @@ export function toMinutes(t: HHMM): number {
   return Number(h) * 60 + Number(m);
 }
 
-/** 1100 → "18:20"; 1478 → "24:38". */
+/** 1100 → "18:20"; 1478 → "24:38". A fraction rounds to the nearest minute, into the next hour if need be (119.6 → "02:00"). */
 export function fromMinutes(minutes: number): HHMM {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes - h * 60);
+  const whole = Math.round(minutes);
+  const h = Math.floor(whole / 60);
+  const m = whole - h * 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
