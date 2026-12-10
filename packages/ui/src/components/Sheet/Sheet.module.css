@@ -24,7 +24,7 @@
   .persistent.auto { transition: height var(--ct-dur-doors) var(--ct-ease-doors); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .persistent.bottom, .persistent.auto { transition: none; }
+  .persistent:is(.bottom, .auto) { transition: none; }
 }
 
 .right {
