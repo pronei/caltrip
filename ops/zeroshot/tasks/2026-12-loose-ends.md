@@ -1,6 +1,6 @@
 Close three small open issues in pronei/caltrip and do a bounded round of housekeeping, as one pull request to `main`.
 
-Read `CLAUDE.md` first (Component rules, Data honesty, Runtime and commands), then each issue in full with `gh issue view <n>`; the issue is the brief for its part. This run ends in one pull request, so the "one PR per package" line in `CLAUDE.md` does not apply to it. Delivery owns the branch and the pull request, and the owner merges: do not push, open or merge a pull request, comment on issues or close them yourself. Everything else in `CLAUDE.md` holds.
+Read `CLAUDE.md` first (Component rules, Data honesty, Runtime and commands), then each issue in full; the issue is the brief for its part. Use `gh issue view <n> --repo pronei/caltrip`, or, if `gh` has no login here, `curl -s https://api.github.com/repos/pronei/caltrip/issues/<n>` (the repository is public). This run ends in one pull request, so the "one PR per package" line in `CLAUDE.md` does not apply to it. Delivery owns the branch and the pull request, and the owner merges: do not push, open or merge a pull request, comment on issues or close them yourself. Everything else in `CLAUDE.md` holds.
 
 ## Part 1: the issues, in this order, one or more commits each
 
