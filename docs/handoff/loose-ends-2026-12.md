@@ -6,21 +6,21 @@ One PR to `main`: "loose ends: the map's script budget, Sheet and SystemCard, th
 
 ### #263: `/map/`'s first script in the deployed build, and the check that missed it (both halves done)
 
-- **The check.** `.github/workflows/ci.yml` › `build`: `pnpm build` runs with `PUBLIC_LIVE_URL=http://live.test`, as `deploy.yml` builds with the repository variable, so `pnpm check`'s `script-size.mjs --max 70` measures the first script production ships. Locally: `PUBLIC_LIVE_URL=http://live.test pnpm build && pnpm check` (`docs/adr/0002-island-runtime.md`, `docs/map.md` › Performance budget). `deploy.yml` is untouched.
+- **The check.** `apps/web/e2e/script-size.spec.ts` runs `scripts/script-size.mjs` on the build the browser tests run against and fails if any page's first script is over 70 KB gzip (71,680 B), naming the pages and their bytes. CI's `e2e` job builds with `PUBLIC_LIVE_URL=http://live.test` (and `PUBLIC_E2E=1`, whose `__caltripMap` hook adds 45 B to `/map/`, so it errs on the strict side), as `deploy.yml` builds with the repository variable, so CI now measures the first script production ships. With the budget set to 70,000 B the test fails on this branch's `/map/` (70,729 B), so it bites. Locally: `PUBLIC_LIVE_URL=http://live.test pnpm build && pnpm check` (`docs/adr/0002-island-runtime.md`, `docs/map.md` › Performance budget). No workflow changed; see Deviations.
 - **The map.** `apps/web/src/islands/BayMap.tsx` imported `locate` from `lib/places` statically, which put the whole place-search chunk (1,440 B gzip: the gazetteer loaders, `LOCATE_COPY`, `planPair`) in `/map/`'s first script. `locate` is re-exported from `apps/web/src/baymap/chrome.ts`, which loads beside the controller; "Show where I am" calls `chrome.locate()` (the chrome is there once the button shows) or imports the chrome first if it failed to load. Nothing the map does changed, and the budget is still 70 KB.
 
 `pnpm --filter @caltrip/web size --json` (gzip bytes; framework / app / inline / total):
 
 | build | page | `main` @ a7b10d5 | this branch | change |
 | --- | --- | --- | --- | --- |
-| no `PUBLIC_LIVE_URL` (CI before this PR) | `/map/` | 8,707 / 59,418 / 3,322 / **71,447** | 8,707 / 58,134 / 3,322 / **70,163** | −1,284 |
+| no `PUBLIC_LIVE_URL` (CI's `build` job) | `/map/` | 8,707 / 59,418 / 3,322 / **71,447** | 8,707 / 58,134 / 3,322 / **70,163** | −1,284 |
 | | `/map/22nd-street/` | 69,461 | 68,126 | −1,335 |
 | | `/map/22nd-street/platforms/` | 66,463 | 65,160 | −1,303 |
-| `PUBLIC_LIVE_URL=http://live.test` (CI now; the deploy's script) | `/map/` | 8,707 / 59,944 / 3,322 / **71,973** | 8,707 / 58,655 / 3,322 / **70,684** | −1,289 |
+| `PUBLIC_LIVE_URL=http://live.test` (the deploy's script) | `/map/` | 8,707 / 59,944 / 3,322 / **71,973** | 8,707 / 58,655 / 3,322 / **70,684** | −1,289 |
 | | `/map/22nd-street/` | 69,988 | 68,652 | −1,336 |
 | | `/map/22nd-street/platforms/` | 66,992 | 65,681 | −1,311 |
 
-The cap is 71,680 B; the live `/map/` has 996 B to spare. By step, in the live build: `locate` out 71,973 → 70,547; #239's fixes +162 → 70,709; the housekeeping refactors −18 → 70,691; the final build 70,684 (a few bytes move with chunk names). The issue's 71,980 used the production URL, 12 characters longer than `http://live.test`, which gzips to 7 bytes more.
+The cap is 71,680 B; the live `/map/` has 996 B to spare. The `e2e` job's build (`PUBLIC_E2E=1` as well) puts `/map/` at 70,729 B, `/map/santa-clara/` at 68,696 B and `/map/santa-clara/platforms/` at 65,728 B. By step, in the live build: `locate` out 71,973 → 70,547; #239's fixes +162 → 70,709; the housekeeping refactors −18 → 70,691; the final build 70,684 (a few bytes move with chunk names). The issue's 71,980 used the production URL, 12 characters longer than `http://live.test`, which gzips to 7 bytes more.
 
 ### #241: Sheet and SystemCard (all seven boxes done; kit only, one commit each, README and preview updated)
 
@@ -56,7 +56,7 @@ React 18 and 19: nothing new beyond refs and effect cleanups. The kit's tests ru
 
 ## Deviations from the spec
 
-- **#263's commit order.** The plan put the CI change first; the map fix comes first here so no commit is red on its own.
+- **#263's check is a browser-suite test, not a change to `ci.yml`.** The plan (and the issue's first option) had CI's `build` job build with `PUBLIC_LIVE_URL=http://live.test`. Delivery's push was refused: the GitHub App that pushes this branch may not create or update `.github/workflows/*` without the `workflows` permission. So no commit here touches a workflow, and `e2e/script-size.spec.ts` holds the budget on the `e2e` job's build, which already has the live URL. If the owner also wants `pnpm check` itself to see the live build, they can add to `ci.yml` › `build`'s `pnpm build` step `env: { PUBLIC_LIVE_URL: http://live.test }`; the test then stays as a second guard.
 - **Housekeeping is three items, not six.** The plan's other candidates didn't qualify; see "Found, not done".
 - **#239 box 3** takes the issue's first option (leave such a system out), not fitting its line shapes. `docs/map.md` › Systems says so.
 
