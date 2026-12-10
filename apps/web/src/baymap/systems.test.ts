@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaults, isUsual, load, save, solo, STORAGE_KEY, systemsLabel, type SystemsOn } from "./systems";
+import { defaults, isUsual, load, newlyOffScreen, save, solo, STORAGE_KEY, systemsLabel, type SystemsOn } from "./systems";
 
 const store = (v: string) => ({ getItem: (k: string) => (k === STORAGE_KEY ? v : null) });
 const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
@@ -45,5 +45,25 @@ describe("systems", () => {
     const saved: Record<string, string> = {};
     save({ setItem: (k, v) => void (saved[k] = v) }, allOff);
     expect(load(store(saved[STORAGE_KEY]))).toEqual(allOff);
+  });
+});
+
+describe("newlyOffScreen", () => {
+  const at: [number, number][] = [[-122.4, 37.6]];
+  const was = defaults();
+  const next = { ...was, ferry: true, rail: true };
+  const offScreen = () => false;
+
+  it("a system just switched on with none of its lines in view offers Show it", () => {
+    expect(newlyOffScreen(next, was, { empty: [], extents: { ferry: at, rail: at }, onScreen: offScreen })).toEqual(["ferry", "rail"]);
+  });
+  it("one with no extent points inside the ring has nothing to show, so it isn't listed", () => {
+    expect(newlyOffScreen(next, was, { empty: [], extents: { ferry: at, rail: [] }, onScreen: offScreen })).toEqual(["ferry"]);
+    expect(newlyOffScreen(next, was, { empty: [], extents: { ferry: at }, onScreen: offScreen })).toEqual(["ferry"]);
+  });
+  it("nor one in view, one with no lines this week, or one that was already on", () => {
+    expect(newlyOffScreen(next, was, { empty: [], extents: { ferry: at, rail: at }, onScreen: (id) => id === "ferry" })).toEqual(["rail"]);
+    expect(newlyOffScreen(next, was, { empty: ["rail"], extents: { ferry: at, rail: at }, onScreen: offScreen })).toEqual(["ferry"]);
+    expect(newlyOffScreen(next, { ...was, ferry: true }, { empty: [], extents: { ferry: at, rail: at }, onScreen: offScreen })).toEqual(["rail"]);
   });
 });

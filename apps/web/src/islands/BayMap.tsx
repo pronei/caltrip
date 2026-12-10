@@ -10,7 +10,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import type { BayMapController } from "../baymap/controller";
@@ -24,7 +24,7 @@ import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, load, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { defaults, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import type { TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
@@ -620,7 +620,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // and a system switched on with nothing of it in view offers the way there on its card.
     const v = followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
-    const away = c && !v ? SYSTEMS.filter((id) => next[id] && !systemsRef.current[id] && !p.empty.includes(id) && !c.systemOnScreen(id)) : [];
+    const away = c && !v ? newlyOffScreen(next, systemsRef.current, { empty: p.empty, extents: p.extents, onScreen: (id) => c.systemOnScreen(id) }) : [];
     setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
   }, [measure, p.extents, p.empty, setPickSaid]);
   /** "Show it": that system's lines fitted in the visible map at the bearing it has, in one Glide. The camera stays the rider's. */
