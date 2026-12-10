@@ -38,7 +38,7 @@ import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type M
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
 import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
-import { locate, type LocateError } from "../lib/places";
+import type { LocateError } from "../lib/places";
 import type { Theme } from "../baymap/style";
 
 /** The Compass, the ScaleBar and the picked train's badge: drawn only once MapLibre has a camera, so they load with it. */
@@ -760,14 +760,16 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     goTo(to.shortcut, to.station);
   }, [corridor, goTo]);
 
+  // `locate` comes with the chrome (loaded beside the controller, so already here once the button shows): the click
+  // asks for the position at once. Only if the chrome failed to load is it fetched first.
   const onLocate = useCallback(() => {
     setLocating(true);
     setLocateSaid(null);
-    locate()
+    (chrome ? chrome.locate() : import("../baymap/chrome").then((c) => c.locate()))
       .then(({ lat, lon }) => controller.current?.centerOn([lon, lat], 13))
       .catch((err: LocateError) => setLocateSaid(LOCATE_SAID[err] ?? LOCATE_SAID.unavailable))
       .finally(() => setLocating(false));
-  }, []);
+  }, [chrome]);
 
   // ── What the page shows ──────────────────────────────────────────────────────────────────────────────────────────
 
