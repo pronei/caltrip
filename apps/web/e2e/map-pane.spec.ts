@@ -857,6 +857,56 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
   });
 });
 
+// Two timetable links on a quiet line under Change here (#239): on one line as before; wrapped (a narrow window, a
+// larger text size, a quiet sentence before them), each link's 44px hit area is its own. Narrowed in the page, since
+// this week's words fit a phone's line.
+test.describe("a quiet line with two timetable links, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const quiet = '[data-connecting] .ct-js-only [data-change-system="rail"] [data-change-quiet]';
+
+  test("side by side it is one 20px line; wrapped, each link's 44px hit area is clear of the other's", async ({ page }) => {
+    await open(page, "/map/santa-clara/");
+    await page.getByRole("button", { name: "Show more of the sheet" }).click();
+    await page.getByRole("button", { name: "Show the whole sheet" }).click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const line = page.locator(quiet);
+    await expect(line).toHaveText("Capitol Corridor timetable · ACE timetable");
+    const measure = () => line.evaluate((el) => {
+      // In the middle of the sheet's list, as a rider's wheel would put it.
+      let p = el.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2;
+      const links = [...el.querySelectorAll("a")];
+      return {
+        height: el.getBoundingClientRect().height,
+        links: links.map((a) => {
+          const r = a.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 16), mid = Math.round(r.top + r.height / 2);
+          const at = (y: number) => document.elementFromPoint(x, y)?.closest("a");
+          let top = mid, bottom = mid;
+          while (at(top - 1) === a && mid - top < 60) top--;
+          while (at(bottom + 1) === a && bottom - mid < 60) bottom++;
+          let clash = false;
+          for (let y = mid - 22; y < mid + 22; y++) if (at(y) && at(y) !== a) clash = true;
+          return { top: Math.round(r.top), text: r.height, hit: bottom - top + 1, clash };
+        }),
+      };
+    });
+    const one = await measure();
+    expect(one.height, "one line").toBe(20);
+    expect(one.links[0].top).toBe(one.links[1].top);
+    // Narrowed so that ACE's link wraps under Capitol Corridor's.
+    await line.evaluate((el) => (el.style.width = "200px"));
+    const two = await measure();
+    expect(two.links[1].top, "wrapped").toBeGreaterThan(two.links[0].top);
+    for (const l of two.links) {
+      expect(l.text, "a link is a line of text").toBeLessThan(30);
+      expect(l.hit, "its hit area").toBeGreaterThanOrEqual(44);
+      expect(l.clash, "no other link inside its 44px").toBe(false);
+    }
+  });
+});
+
 // Before its data comes, and for ever without script, the pane says what is on its way or what needs script: never
 // that a train, a count or live data is absent when it can't know (the whole-branch review's B).
 const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];

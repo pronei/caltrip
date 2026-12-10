@@ -44,3 +44,8 @@
 .chQuiet a { position: relative; color: var(--ct-link); font-weight: 700; }
 /* The link is a 20px line of text: its hit area is the 44px target, centred on it, with nothing drawn. */
 .chQuiet a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ct-target); transform: translateY(-50%); }
+/* Two timetables' links (Capitol Corridor and ACE): side by side they read as the one line they always were; wrapped,
+   their rows are the target apart, so each link's 44px hit area stays clear of the other's (#239). The separator keeps
+   its spaces, which a flex row would otherwise drop. */
+.chLinks { display: inline-flex; flex-wrap: wrap; align-items: baseline; row-gap: calc(var(--ct-target) - 20px); }
+.chSep { white-space: pre; }

@@ -79,7 +79,11 @@ export function ChangeHere(p: { systems: ChangeSystem[] }): ReactElement {
             <p className={a.chQuiet} data-change-quiet="">
               {sys.quiet}
               {sys.quiet && sys.timetables?.length ? " " : null}
-              {(sys.timetables ?? []).map((t, k) => <Fragment key={t.href}>{k ? " · " : null}<a href={t.href}>{t.label}</a></Fragment>)}
+              {sys.timetables?.length ? (
+                <span className={a.chLinks}>
+                  {sys.timetables.map((t, k) => <Fragment key={t.href}>{k ? <span className={a.chSep}>{" · "}</span> : null}<a href={t.href}>{t.label}</a></Fragment>)}
+                </span>
+              ) : null}
             </p>
           ) : null}
           {sys.loading ? <div className={a.chWait}><Skeleton variant="row" count={3} /></div> : null}
