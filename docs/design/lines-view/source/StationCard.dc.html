@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Station card · Millbrae, picked from the diagram</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+<link rel="stylesheet" href="lines.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="mp-picked" aria-labelledby="stc-h">
+<div class="mp-picked-head"><span class="mp-st-mark"><x-import component-from-global-scope="Caltrain.ConnectionMark" systems="{{bart}}" express="{{yes}}" size="{{n24}}"></x-import></span><h3 id="stc-h" class="ct-text-heading mp-picked-title">Millbrae</h3></div>
+<p class="mp-picked-where">Caltrain and BART stop here.</p>
+<p class="ct-text-label mp-label" style="margin-top: 12px;">Lines</p>
+<ul class="mp4-chips" role="group" aria-label="Lines at Millbrae">
+<li><button type="button" class="mp4-chip" aria-label="Show Millbrae on Caltrain" data-dot="true" style="--c: var(--ct-ink);"><span class="mp4-dot" aria-hidden="true"></span><span>Caltrain</span></button></li>
+<li><button type="button" class="mp4-chip" aria-label="Show Millbrae on the BART Red line" data-dot="true" style="--c: #ff0000;"><span class="mp4-dot" aria-hidden="true"></span><span>Red</span></button></li>
+<li><button type="button" class="mp4-chip" aria-label="Show Millbrae on the BART Yellow line" data-dot="true" style="--c: #ffff33;"><span class="mp4-dot" aria-hidden="true"></span><span>Yellow</span></button></li>
+</ul>
+<p class="mp-picked-how" style="margin-top: 10px;">Change for BART. Both lines end here.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;">
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary" size="sm" href="#area">Millbrae’s area</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary" size="sm" href="#station">Platforms</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="ghost" size="sm">Let it go</x-import>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":368,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme === 'dark' ? 'dark' : 'light', bart: ['bart'], yes: true, n24: 24 }; }
+}
+</script>
+</body>
+</html>

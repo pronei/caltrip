@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The strip · four lines and its states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+<link rel="stylesheet" href="lines.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root ln-board" data-theme="{{theme}}" style="width: 2700px;">
+<p class="ct-text-label ln-kicker">Map: Lines · one line, stop by stop</p><h1>The strip</h1>
+<p class="ln-lede">New for the kit, not the kit’s LineStrip turned upright: LineStrip is a level picture of one Caltrain train’s run, with no rows to press. This is a list (<code>&lt;ol&gt;</code>) of a line’s stops in the list’s order, with each train as a button between the two stops it is between. It is the diagram’s text alternative and works without it. Illustrative: every train, its place and report age.</p>
+<p class="ln-lede">Heading: the line’s name and its count, “Green line · 10 trains”. In the 400 px pane and in the phone sheet it is the same component at 368 px; the sheet at half shows the heading and about three rows.</p>
+<section class="ln-sec"><h2>Four lines</h2><div class="ln-row" style="gap: 40px;"><div class="ln-cell" style="width: 400px;"><h3>Caltrain · 30 stops</h3><p class="ln-cap" style="max-width: 400px;">Stops are links to their area, as in the Bay pane’s station list; trains are the kit’s TrainChip. Quieter stops are set smaller, never folded: 30 fit.</p><div class="ln-panel" style="width: 400px;"><dc-import name="Strip" theme="{{theme}}" line="caltrain" hint-size="368px,2300px"></dc-import></div></div><div class="ln-cell" style="width: 400px;"><h3>BART Green · 22 stops, ten trains</h3><p class="ln-cap" style="max-width: 400px;">A train sits between the two stops it is between, with an arrow on the stroke for its way. Shared stops carry the other lines’ chips; “change for” is in words.</p><div class="ln-panel" style="width: 400px;"><dc-import name="Strip" theme="{{theme}}" line="green" hint-size="368px,2000px"></dc-import></div></div><div class="ln-cell" style="width: 400px;"><h3>Muni Metro N · 32 stops</h3><p class="ln-cap" style="max-width: 400px;">Runs of three or more quiet street stops fold into one row that says how many and from where to where. A run never folds if a train is in it. Opening one is a plain disclosure.</p><div class="ln-panel" style="width: 400px;"><dc-import name="Strip" theme="{{theme}}" line="n" hint-size="368px,1700px"></dc-import></div></div><div class="ln-cell" style="width: 400px;"><h3>A ferry route · two stops</h3><p class="ln-cap" style="max-width: 400px;">The same strip, short. The stroke is dashed, as on the diagram.</p><div class="ln-panel" style="width: 400px;"><dc-import name="Strip" theme="{{theme}}" line="ferry" hint-size="368px,420px"></dc-import></div></div></div></section>
+<section class="ln-sec"><h2>States</h2><div class="ln-row" style="gap: 32px;"><div class="ln-cell" style="width: 368px;"><h3>Loading</h3><p class="ln-cap" style="max-width: 368px;">The heading and chooser are there at once; rows are the kit’s Skeleton.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" state="loading" hint-size="368px,330px"></dc-import></div></div><div class="ln-cell" style="width: 368px;"><h3>No trains</h3><p class="ln-cap" style="max-width: 368px;">Stops stay; the reason is in words, with <code>role=status</code>.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" state="none" max="{{n8}}" hint-size="368px,520px"></dc-import></div></div><div class="ln-cell" style="width: 368px;"><h3>No live data</h3><p class="ln-cap" style="max-width: 368px;">The count leaves the heading; nothing is placed by guesswork.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" state="silent" max="{{n8}}" hint-size="368px,540px"></dc-import></div></div><div class="ln-cell" style="width: 368px;"><h3>A train row picked</h3><p class="ln-cap" style="max-width: 368px;"><code>aria-pressed</code>; ink ground. The same train is picked on the diagram.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" picked="green-0" max="{{n10}}" chooser="{{no}}" hint-size="368px,620px"></dc-import></div></div><div class="ln-cell" style="width: 368px;"><h3>A stop row picked</h3><p class="ln-cap" style="max-width: 368px;">The stop’s mark turns over on the diagram; its card opens above.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" stop="bart:daly-city-bart" max="{{n10}}" chooser="{{no}}" hint-size="368px,620px"></dc-import></div></div><div class="ln-cell" style="width: 368px;"><h3>Focus ring</h3><p class="ln-cap" style="max-width: 368px;">3 px in the link colour, on the whole row.</p><div class="ln-panel" style="width: 368px;"><dc-import name="Strip" theme="{{theme}}" line="green" focus="green-0" max="{{n10}}" chooser="{{no}}" hint-size="368px,620px"></dc-import></div></div><div class="ln-cell" style="width: 300px;"><h3>The chooser, open</h3><p class="ln-cap" style="max-width: 300px;">A plain <code>&lt;select&gt;</code> with an <code>optgroup</code> per system, confirmed: 31 lines is too many for chips, and the system’s own picker is the best one on a phone. Systems that are switched off are listed, disabled, and say so. This picture is a sketch of the browser’s list, not a component.</p><div class="ln-open" aria-hidden="true"><b>Caltrain</b><span>Caltrain</span><b>BART</b><span>BART Blue line</span><span data-on="true">BART Green line</span><span>BART Grey line</span><span>BART Orange line</span><span>BART Red line</span><span>BART Yellow line</span><b>VTA light rail</b><span>VTA Blue line</span><span>VTA Green line</span><span>…</span><b>Ferries (switched off)</b></div></div></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":2700,"height":5160}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme === 'dark' ? 'dark' : 'light', yes: true, no: false, n8: 8, n10: 10, n28: 28 }; }
+}
+</script>
+</body>
+</html>

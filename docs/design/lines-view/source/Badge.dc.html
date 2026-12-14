@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The picked train's badge</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<span class="mp-root" data-theme="{{theme}}" style="display: inline-flex; padding: {{pad}};">
+<span class="{{cls}}" style="width: {{d}}; height: {{d}};" data-dot="{{dot}}" data-est="{{est}}" data-service="{{service}}" data-mix="{{mix}}" aria-hidden="true">
+<sc-if value="{{signal}}" hint-placeholder-val="{{false}}"><span class="mp-pulse ct-signal"></span></sc-if>
+<sc-if value="{{still}}" hint-placeholder-val="{{false}}"><span class="mp-pulse mp-pulse-still"></span></sc-if>
+<sc-if value="{{glyph}}" hint-placeholder-val="{{true}}"><dc-import name="Kind" system="{{system}}" size="{{g}}" hint-size="{{g}},{{g}}"></dc-import></sc-if>
+</span>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["caltrain","bart","vta","muni","ferry","rail"],"default":"caltrain"},"size":{"editor":"int","default":28,"min":8,"max":64},"glyph":{"editor":"boolean","default":true},"pulse":{"editor":"enum","options":["none","signal","still"],"default":"none"},"dot":{"editor":"boolean","default":false},"est":{"editor":"boolean","default":false},"service":{"editor":"enum","options":["","express","limited","local"],"default":""},"mix":{"editor":"enum","options":["","70","35"],"default":""},"pad":{"editor":null},"$preview":{"width":40,"height":40}}'>
+// The badge a picked train becomes: its system's colour (Caltrain's is ink), its kind's glyph in surface, a 2px
+// surface ring. `dot` draws the plain map dot it grows from (Caltrain's in its service colour); `mix` is a Caltrain
+// dot's colour part way through its Roll to ink; `pulse` is the Signal ring (still under reduced motion).
+class Component extends DCLogic {
+  renderVals() {
+    const sys = this.props.system || 'caltrain';
+    const d = Number(this.props.size) || 28;
+    const dot = !!this.props.dot;
+    const pulse = this.props.pulse || 'none';
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      system: sys, cls: 'mp-badge mp-sys-' + sys,
+      d: d + 'px', g: Math.round(d * 0.68) + 'px',
+      dot: dot ? 'true' : 'false', est: this.props.est ? 'true' : 'false', service: this.props.service || '', mix: this.props.mix || '',
+      glyph: !dot && this.props.glyph !== false, signal: pulse === 'signal', still: pulse === 'still',
+      pad: this.props.pad || (pulse === 'none' ? '0' : '12px')
+    };
+  }
+}
+</script>
+</body>
+</html>
