@@ -7,7 +7,9 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { shortcutPath } from "../camera";
 import { Diagram } from "./Diagram";
-import { defaultDrawn, SIZES } from "./model";
+import { buildMarks } from "./marks";
+import { defaultDrawn, SCALE, SIZES } from "./model";
+import { placeNames } from "./names";
 import { diagramModel } from "./server";
 
 const render = (node: ReactElement) => new DOMParser().parseFromString(renderToString(node), "text/html").body;
@@ -32,8 +34,19 @@ describe("Diagram markup contract", () => {
     const svg = root.querySelector("svg")!;
     expect(svg).not.toBeNull();
     expect(svg.getAttribute("viewBox")).toBe("0 0 1360 1440");
-    expect(svg.getAttribute("role")).toBe("img");
+    // A group, not an image, so the Caltrain links inside it stay reachable (an image's children are presentational).
+    expect(svg.getAttribute("role")).toBe("group");
     expect(svg.getAttribute("aria-label")).toBe("Diagram of Bay Area rail lines and ferries");
+    // Everything but the Caltrain links is hidden from assistive technology: water, strokes, ties, every word and chip,
+    // and every other stop's mark.
+    const hidden = (el: Element) => el.closest('[aria-hidden="true"]') !== null;
+    for (const el of svg.querySelectorAll("[data-water], path[data-line], [data-trunk], [data-tie], text, [data-end], [data-count]")) {
+      expect(hidden(el), el.outerHTML.slice(0, 80)).toBe(true);
+    }
+    for (const el of svg.querySelectorAll("[data-station]")) {
+      expect(el.tagName.toLowerCase() === "a" ? !hidden(el) : hidden(el), el.getAttribute("data-station")!).toBe(true);
+    }
+    expect(svg.querySelectorAll("a").length).toBe(30);
 
     // Children sit directly after the SVG inside the same root box.
     expect(root.children[0]?.tagName.toLowerCase()).toBe("svg");
@@ -56,7 +69,7 @@ describe("Diagram markup contract", () => {
     expect(svg.querySelectorAll("[data-count]").length).toBeGreaterThan(0);
   });
 
-  it("renders every Caltrain stop as an accessible link to its Area with a 44×44 hit target", () => {
+  it("renders every Caltrain stop as an accessible link to its Area", () => {
     const body = render(<Diagram model={model} />);
     const caltrainStops = model.stations.filter((st) => st.system === "caltrain");
     expect(caltrainStops).toHaveLength(30);
@@ -65,14 +78,49 @@ describe("Diagram markup contract", () => {
       expect(link, `Caltrain stop ${st.id} must be an <a>`).not.toBeNull();
       expect(link!.getAttribute("href")).toBe(shortcutPath("area", st.id));
       expect(link!.getAttribute("aria-label")).toBe(st.name);
-      const hit = link!.querySelector("rect");
-      expect(hit).not.toBeNull();
-      expect(hit!.getAttribute("width")).toBe("44");
-      expect(hit!.getAttribute("height")).toBe("44");
     }
   });
 
-  it("names every drawn line at least once in default 4-system, all 6-system, solo, and single-line subsets", () => {
+  it.each([
+    ["the usual four", def],
+    ["all six", all],
+  ] as const)("with %s on, tabs through the Caltrain links in the line's order, San Francisco first", (_label, drawn) => {
+    const body = render(<Diagram model={model} drawn={drawn} />);
+    const caltrain = model.lines.find((l) => l.id === "caltrain")!;
+    const order = caltrain.stops.map((sp) => model.stations[sp.station]!.id);
+    expect(order[0]).toBe("san-francisco");
+    expect([...body.querySelectorAll("a[data-station]")].map((a) => a.getAttribute("data-station"))).toEqual(order);
+  });
+
+  it.each([
+    ["the usual four", def],
+    ["all six", all],
+  ] as const)("with %s on, each link's target is at least 44px across at every size and holds its own mark and no other Caltrain stop", (_label, drawn) => {
+    const body = render(<Diagram model={model} drawn={drawn} />);
+    const marks = buildMarks(model, drawn, placeNames(model, drawn));
+    const caltrainMarks = marks.filter((mk) => mk.caltrainId);
+    expect(caltrainMarks).toHaveLength(30);
+    for (const mk of caltrainMarks) {
+      const link = body.querySelector(`a[data-station="${mk.caltrainId}"]`)!;
+      for (const size of SIZES) {
+        const rect = link.querySelector(`rect[data-hit="${size}"]`)!;
+        expect(rect, `${mk.caltrainId} ${size}`).not.toBeNull();
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(rect.getAttribute(k)));
+        const holds = (p: readonly [number, number]) => p[0] >= x! - 1e-6 && p[0] <= x! + w! + 1e-6 && p[1] >= y! - 1e-6 && p[1] <= y! + h! + 1e-6;
+        // At least 44 screen px across (more where a joined mark is wider); along the line it stops halfway to the
+        // next Caltrain stop, so at most 44.
+        expect(w! * SCALE[size], `${mk.caltrainId} ${size} width`).toBeGreaterThanOrEqual(44 - 1e-6);
+        expect(h! * SCALE[size], `${mk.caltrainId} ${size} height`).toBeLessThanOrEqual(44 + 1e-6);
+        expect(holds(mk.lane.a) && holds(mk.lane.b), `${mk.caltrainId} ${size} holds its mark`).toBe(true);
+        for (const other of caltrainMarks) {
+          if (other === mk) continue;
+          expect(holds([other.lane.cx, other.lane.cy]), `${mk.caltrainId} ${size} holds ${other.caltrainId}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("names every drawn line at least once, by a line name or an end chip, in default 4-system, all 6-system, solo, and single-line subsets", () => {
     const subsets: [string, ReadonlySet<string>][] = [
       ["default 4 systems", def],
       ["all 6 systems", all],
@@ -85,7 +133,7 @@ describe("Diagram markup contract", () => {
     for (const [label, drawn] of subsets) {
       const body = render(<Diagram model={model} drawn={drawn} />);
       for (const lineId of drawn) {
-        const el = body.querySelector(`[data-line-name="${lineId}"]`);
+        const el = body.querySelector(`[data-line-name="${lineId}"], [data-end="${lineId}"]`);
         expect(el, `${label}: missing [data-line-name="${lineId}"]`).not.toBeNull();
       }
     }

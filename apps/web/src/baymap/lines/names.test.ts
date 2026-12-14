@@ -1,5 +1,6 @@
 import { SYSTEMS } from "@caltrip/data/network";
 import { describe, expect, it } from "vitest";
+import { drawnSets } from "./testSets";
 import { linePictureName, lineShort, systemWord } from "./lineName";
 import { defaultDrawn, SIZES } from "./model";
 import {
@@ -36,19 +37,23 @@ describe("lineName", () => {
 describe("station name collision checks at all three sizes", () => {
   const m = diagramModel();
   const def = defaultDrawn(m);
-  const all = new Set(m.lines.map((l) => l.id));
 
-  it.each(SIZES)("default 4 systems at %s: zero name overlaps, zero stroke crossings, zero out-of-bounds", (size) => {
-    expect(findNameOverlaps(m, def, size)).toEqual([]);
-    expect(findNameStrokeCrossings(m, def, size)).toEqual([]);
-    expect(findNamesOutOfBounds(m, def, size)).toEqual([]);
-  });
+  // With BART off, Muni's own name for Balboa Park ("Balboa Park BART/Mezzanine Level", three lines at Whole network)
+  // reaches Bayshore's name across the Caltrain line; every other side for either collides with more (see labels.test.ts).
+  const KNOWN: Record<string, string[]> = {
+    "the usual four but bart network": ["bayshore/muni:15418"],
+    "all six but bart network": ["bayshore/muni:15418"],
+  };
 
-  it.each(SIZES)("all 6 systems at %s: zero name overlaps, zero stroke crossings, zero out-of-bounds", (size) => {
-    expect(findNameOverlaps(m, all, size)).toEqual([]);
-    expect(findNameStrokeCrossings(m, all, size)).toEqual([]);
-    expect(findNamesOutOfBounds(m, all, size)).toEqual([]);
-  });
+  it.each(drawnSets(m).flatMap(([label, drawn]) => SIZES.map((size) => [label, size, drawn] as const)))(
+    "%s at %s: zero name overlaps, zero stroke crossings, zero out-of-bounds",
+    (label, size, drawn) => {
+      const known = KNOWN[`${label} ${size}`] ?? [];
+      expect(findNameOverlaps(m, drawn, size).filter((o) => !known.includes(`${o.a}/${o.b}`))).toEqual([]);
+      expect(findNameStrokeCrossings(m, drawn, size)).toEqual([]);
+      expect(findNamesOutOfBounds(m, drawn, size)).toEqual([]);
+    },
+  );
 
   it("splits a join's name cleanly when one side is switched off and drops unserved stations", () => {
     const noBart = new Set([...def].filter((id) => !id.startsWith("bart:")));

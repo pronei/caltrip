@@ -263,17 +263,78 @@ export function lineSegmentLanes(m: DiagramModel, line: DiagramLine, drawn: Read
       }
       if (dir === 0) continue;
       const active = bundle.lines.filter((id) => drawn.has(id));
-      const idx = active.indexOf(line.id);
-      if (idx < 0 || active.length < 2) {
+      const slot = bundleSlots(m, drawn)[bi]!.get(line.id);
+      if (slot === undefined || active.length < 2) {
         matched = { offset: 0, inTrunk: false, bundleIndex: bi };
       } else {
-        const slot = idx - (active.length - 1) / 2;
         matched = { offset: slot * dir * LANE_GAP, inTrunk: true, bundleIndex: bi };
       }
       break;
     }
     result.push(matched);
   }
+  return result;
+}
+
+const slotMemo = new WeakMap<DiagramModel, Map<string, Map<string, number>[]>>();
+
+/**
+ * Each bundle's lanes for `drawn`, in lane widths left (negative) to right of its path. A bundle's drawn lines sit
+ * centred on it, except where they come straight on from a wider bundle as a contiguous run of its lanes and every
+ * line that leaves turns off there: then they keep the lanes they had, so nothing jogs into a lane just vacated.
+ */
+export function bundleSlots(m: DiagramModel, drawn: ReadonlySet<string>): Map<string, number>[] {
+  let byDrawn = slotMemo.get(m);
+  if (!byDrawn) slotMemo.set(m, (byDrawn = new Map()));
+  const key = drawnKey(drawn);
+  const hit = byDrawn.get(key);
+  if (hit) return hit;
+  if (byDrawn.size > 32) byDrawn.clear();
+
+  const same = (p: [number, number], q: [number, number]) => Math.abs(p[0] - q[0]) < EPS && Math.abs(p[1] - q[1]) < EPS;
+  const unit = (p: [number, number], q: [number, number]): [number, number] => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+  };
+  const active = m.bundles.map((b) => b.lines.filter((id) => drawn.has(id)));
+  const slots: (Map<string, number> | undefined)[] = m.bundles.map(() => undefined);
+  const resolve = (ci: number, seen: Set<number>): Map<string, number> => {
+    const done = slots[ci];
+    if (done) return done;
+    const c = m.bundles[ci]!;
+    const lines = active[ci]!;
+    let out = new Map(lines.map((id, i) => [id, i - (lines.length - 1) / 2]));
+    seen.add(ci);
+    for (let ai = 0; ai < m.bundles.length && lines.length >= 2; ai++) {
+      const a = m.bundles[ai]!;
+      const from = active[ai]!;
+      if (ai === ci || seen.has(ai) || from.length <= lines.length) continue;
+      const aEnd = a.points[a.points.length - 1]!;
+      if (!same(aEnd, c.points[0]!)) continue;
+      const da = unit(a.points[a.points.length - 2]!, aEnd);
+      const dc = unit(c.points[0]!, c.points[1]!);
+      if (Math.abs(da[0] - dc[0]) > 0.02 || Math.abs(da[1] - dc[1]) > 0.02) continue;
+      const at = from.indexOf(lines[0]!);
+      if (at < 0 || lines.some((id, i) => from[at + i] !== id)) continue;
+      const leaversTurn = from
+        .filter((id) => !lines.includes(id))
+        .every((id) => {
+          const pts = m.lines.find((l) => l.id === id)?.points ?? [];
+          const k = pts.findIndex((p) => same(p, aEnd));
+          if (k < 0 || k === pts.length - 1) return true;
+          const d = unit(pts[k]!, pts[k + 1]!);
+          return Math.abs(d[0] - da[0]) > 0.02 || Math.abs(d[1] - da[1]) > 0.02;
+        });
+      if (!leaversTurn) continue;
+      const before = resolve(ai, seen);
+      out = new Map(lines.map((id) => [id, before.get(id)!]));
+      break;
+    }
+    slots[ci] = out;
+    return out;
+  };
+  const result = m.bundles.map((_, i) => resolve(i, new Set()));
+  byDrawn.set(key, result);
   return result;
 }
 
@@ -294,8 +355,46 @@ export interface OffsetSegment {
   uy: number;
 }
 
-/** Computes exact mitered offset segments for `line`. When `collapseTrunks` is true, trunk offsets collapse to 0. */
+/** Memo of offset segments per model, per drawn set (by its sorted ids), per line and collapse flag. */
+const segmentMemo = new WeakMap<DiagramModel, Map<string, Map<string, OffsetSegment[]>>>();
+
+function drawnKey(drawn: ReadonlySet<string>): string {
+  return [...drawn].sort().join("|");
+}
+
+/**
+ * Exact mitered offset segments for `line` (see `computeOffsetSegments`), memoised per model and drawn set so the
+ * drawing, its names and labels, and stage 4's per-frame `pointAt` share one computation. Treat the result as read-only.
+ */
 export function buildOffsetSegments(
+  m: DiagramModel,
+  line: DiagramLine,
+  drawn: ReadonlySet<string>,
+  collapseTrunks: boolean,
+): OffsetSegment[] {
+  let byDrawn = segmentMemo.get(m);
+  if (!byDrawn) {
+    byDrawn = new Map();
+    segmentMemo.set(m, byDrawn);
+  }
+  const key = drawnKey(drawn);
+  let byLine = byDrawn.get(key);
+  if (!byLine) {
+    if (byDrawn.size >= 32) byDrawn.clear();
+    byLine = new Map();
+    byDrawn.set(key, byLine);
+  }
+  const lineKey = `${line.id}|${collapseTrunks ? 1 : 0}`;
+  let segs = byLine.get(lineKey);
+  if (!segs) {
+    segs = computeOffsetSegments(m, line, drawn, collapseTrunks);
+    byLine.set(lineKey, segs);
+  }
+  return segs;
+}
+
+/** Computes exact mitered offset segments for `line`. When `collapseTrunks` is true, trunk offsets collapse to 0. */
+function computeOffsetSegments(
   m: DiagramModel,
   line: DiagramLine,
   drawn: ReadonlySet<string>,
@@ -485,9 +584,32 @@ export function buildLineRuns(
   return runs;
 }
 
+/** The four octilinear axes (a direction and its reverse): level, falling 45°, upright, rising 45°. */
+const AXES: readonly [number, number][] = [
+  [1, 0],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [0, 1],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+];
+
+function axisOf(ux: number, uy: number): number {
+  let best = 0;
+  let bestDot = -1;
+  for (let i = 0; i < AXES.length; i++) {
+    const d = Math.abs(ux * AXES[i]![0] + uy * AXES[i]![1]);
+    if (d > bestDot) {
+      bestDot = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
 /**
- * Computes the lane point(s) for station `stIdx` across all drawn lines that stop there.
- * Returns one point per stopping line (at `lines`/`stops`/`solo` offsets).
+ * The lane point(s) of station `stIdx` for every drawn line that stops there, read off the station's corridor: the
+ * axis most of its lines run along through it. A line on that axis gives the point of its own lane level with the
+ * station (two where its lane steps across there); a line that only turns there gives its rounded corner's vertex.
+ * So the lanes of a straight run, or of a run that turns at the station, line up across it and one bar covers them.
  */
 export function stationLanePoints(
   m: DiagramModel,
@@ -495,41 +617,130 @@ export function stationLanePoints(
   drawn: ReadonlySet<string>,
   collapseTrunks = false,
 ): [number, number][] {
+  return stationLanes(m, stIdx, drawn, collapseTrunks).points;
+}
+
+function stationLanes(
+  m: DiagramModel,
+  stIdx: number,
+  drawn: ReadonlySet<string>,
+  collapseTrunks: boolean,
+): { points: [number, number][]; corridor: number | null } {
   const st = m.stations[stIdx];
-  if (!st) return [];
-  const out: [number, number][] = [];
+  if (!st) return { points: [], corridor: null };
+  type Leg = { axis: number; pt: [number, number] };
+  const stops: { legs: Leg[]; vertex: [number, number]; through: boolean }[] = [];
+  const votes = [0, 0, 0, 0];
   for (const line of m.lines) {
     if (!drawn.has(line.id)) continue;
-    const stopEntries = line.stops.filter((x) => x.station === stIdx);
-    if (!stopEntries.length) continue;
+    const entries = line.stops.filter((x) => x.station === stIdx);
+    if (!entries.length) continue;
     const segs = buildOffsetSegments(m, line, drawn, collapseTrunks);
-    if (!segs.length) {
-      out.push([st.x, st.y]);
-      continue;
-    }
-    for (const stop of stopEntries) {
-      // Find the segment starting or ending at this stop (or containing stop.s).
-      let pt: [number, number] | null = null;
-      for (let i = 0; i < segs.length; i++) {
-        const seg = segs[i]!;
-        if (Math.abs(seg.s0 - stop.s) < 0.1) {
-          pt = seg.start;
-          break;
-        }
-        if (Math.abs(seg.s1 - stop.s) < 0.1) {
-          pt = seg.end;
-          break;
-        }
-        if (stop.s > seg.s0 && stop.s < seg.s1) {
-          const t = (stop.s - seg.s0) / Math.max(EPS, seg.s1 - seg.s0);
-          pt = [seg.start[0] + (seg.end[0] - seg.start[0]) * t, seg.start[1] + (seg.end[1] - seg.start[1]) * t];
-          break;
+    for (const stop of entries) {
+      const legs: Leg[] = [];
+      let vertex: [number, number] | null = null;
+      for (const seg of segs) {
+        if (seg.s1 - seg.s0 < EPS) continue;
+        const atEnd = Math.abs(seg.s1 - stop.s) < 0.1;
+        const atStart = Math.abs(seg.s0 - stop.s) < 0.1;
+        const inside = !atEnd && !atStart && stop.s > seg.s0 && stop.s < seg.s1;
+        if (!atEnd && !atStart && !inside) continue;
+        legs.push({ axis: axisOf(seg.ux, seg.uy), pt: [st.x - seg.uy * seg.offset, st.y + seg.ux * seg.offset] });
+        if (!vertex) {
+          if (atEnd) vertex = seg.end;
+          else if (atStart) vertex = seg.start;
+          else {
+            const t = (stop.s - seg.s0) / (seg.s1 - seg.s0);
+            vertex = [seg.start[0] + (seg.end[0] - seg.start[0]) * t, seg.start[1] + (seg.end[1] - seg.start[1]) * t];
+          }
         }
       }
-      out.push(pt ?? [st.x, st.y]);
+      const through = legs.length >= 2 && legs.every((l) => l.axis === legs[0]!.axis);
+      for (const l of legs) votes[l.axis]! += through ? 2 : 1;
+      stops.push({ legs, vertex: vertex ?? [st.x, st.y], through });
     }
   }
-  return out;
+  if (!stops.length) return { points: [], corridor: null };
+  let corridor = 0;
+  for (let i = 1; i < votes.length; i++) if (votes[i]! > votes[corridor]!) corridor = i;
+
+  const points: [number, number][] = [];
+  const push = (p: [number, number]) => {
+    if (!points.some((q) => Math.abs(q[0] - p[0]) < 0.25 && Math.abs(q[1] - p[1]) < 0.25)) points.push(p);
+  };
+  for (const s of stops) {
+    const onAxis = s.legs.filter((l) => l.axis === corridor);
+    if (onAxis.length) for (const l of onAxis) push(l.pt);
+    else push(s.vertex);
+  }
+  return { points, corridor };
+}
+
+/** A station's mark: one dot, or one bar on a level, upright or 45° axis across every drawn lane that stops there. */
+export interface MarkGeometry {
+  a: [number, number];
+  b: [number, number];
+  cx: number;
+  cy: number;
+}
+
+/**
+ * The mark of a station, or of a join's drawn members together: the octilinear axis across which the lanes spread
+ * least sideways (across its corridor for one station), and the bar along it from the first lane to the last.
+ */
+export function markGeometry(
+  m: DiagramModel,
+  members: readonly number[],
+  drawn: ReadonlySet<string>,
+  collapseTrunks = false,
+): MarkGeometry {
+  const pts: [number, number][] = [];
+  let corridor: number | null = null;
+  for (const idx of members) {
+    const r = stationLanes(m, idx, drawn, collapseTrunks);
+    if (r.points.length) pts.push(...r.points);
+    else pts.push([m.stations[idx]!.x, m.stations[idx]!.y]);
+    if (corridor === null) corridor = r.corridor;
+  }
+  const first = m.stations[members[0]!]!;
+  if (pts.length <= 1) {
+    const [x, y] = pts[0] ?? [first.x, first.y];
+    return { a: [x, y], b: [x, y], cx: x, cy: y };
+  }
+  const across = corridor === null ? 0 : (corridor + 2) % 4;
+  const ox = pts[0]![0];
+  const oy = pts[0]![1];
+  let best: { axis: number; spread: number } | null = null;
+  for (const axis of [across, 0, 1, 2, 3]) {
+    const [ax, ay] = AXES[axis]!;
+    let qmin = Infinity;
+    let qmax = -Infinity;
+    for (const [px, py] of pts) {
+      const q = -(px - ox) * ay + (py - oy) * ax;
+      qmin = Math.min(qmin, q);
+      qmax = Math.max(qmax, q);
+    }
+    const spread = qmax - qmin;
+    if (!best || spread < best.spread - 0.5) best = { axis, spread };
+  }
+  const [ax, ay] = AXES[best!.axis]!;
+  let tmin = Infinity;
+  let tmax = -Infinity;
+  let qmin = Infinity;
+  let qmax = -Infinity;
+  for (const [px, py] of pts) {
+    const t = (px - ox) * ax + (py - oy) * ay;
+    const q = -(px - ox) * ay + (py - oy) * ax;
+    tmin = Math.min(tmin, t);
+    tmax = Math.max(tmax, t);
+    qmin = Math.min(qmin, q);
+    qmax = Math.max(qmax, q);
+  }
+  const qc = (qmin + qmax) / 2;
+  const at = (t: number): [number, number] => [ox + ax * t - ay * qc, oy + ay * t + ax * qc];
+  const a = at(tmin);
+  const b = at(tmax);
+  return { a, b, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 };
 }
 
 /**

@@ -108,7 +108,6 @@
 /* Trunks: drawn at Whole network only, unless one system is on alone (data-solo). */
 .trunk,
 .trunkCasing,
-.trunkLabel,
 .trunkMark {
   display: none;
 }
@@ -123,14 +122,19 @@
 
 .root[data-size="network"]:not([data-solo]) .trunk,
 .root[data-size="network"]:not([data-solo]) .trunkCasing,
-.root[data-size="network"]:not([data-solo]) .trunkLabel,
 .root[data-size="network"]:not([data-solo]) .trunkMark {
   display: inline;
 }
 
 .root[data-size="network"]:not([data-solo]) [data-in-trunk],
-.root[data-size="network"]:not([data-solo]) .bundleMark,
-.root[data-size="network"]:not([data-solo]) .bundleLabel {
+.root[data-size="network"]:not([data-solo]) .bundleMark {
+  display: none;
+}
+
+/* Line names, end chips and counts show at the sizes their place was found clear for (data-at). */
+.root[data-size="network"] [data-at]:not([data-at~="network"]),
+.root[data-size="lines"] [data-at]:not([data-at~="lines"]),
+.root[data-size="stops"] [data-at]:not([data-at~="stops"]) {
   display: none;
 }
 
@@ -220,7 +224,8 @@
   display: inline;
 }
 
-/* Caltrain station links: 44×44 px touch target at every size, visible focus ring. */
+/* Caltrain station links: a target 44 px across the line at every size, stopping halfway to the next Caltrain stop
+ * along it, one rect per size; the focused target is outlined 3 px in the link colour. */
 .stopLink {
   cursor: pointer;
 }
@@ -229,29 +234,25 @@
   outline: none;
 }
 
-.focusRing {
-  fill: none;
-  stroke: transparent;
+.hit {
+  display: none;
+  fill: transparent;
+  stroke: none;
   stroke-width: 3;
-  stroke-linecap: round;
 }
 
-.stopLink:focus-visible .focusRing {
+.root[data-size="network"] .hitNetwork,
+.root[data-size="lines"] .hitLines,
+.root[data-size="stops"] .hitStops {
+  display: inline;
+}
+
+.stopLink:focus-visible .hit {
   stroke: var(--ct-link);
 }
 
-.root[data-size="network"] .stopLink:focus-visible .focusRing { stroke-width: 6; }
-.root[data-size="stops"] .stopLink:focus-visible .focusRing { stroke-width: 1.5; }
-
-.hit {
-  fill: transparent;
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(1);
-}
-
-.root[data-size="network"] .hit { transform: scale(2); }
-.root[data-size="stops"] .hit { transform: scale(0.5); }
+.root[data-size="network"] .hit { stroke-width: 6; }
+.root[data-size="stops"] .hit { stroke-width: 1.5; }
 
 /* Station names: level, sans face, halo in canvas so names stay legible across water and grids. */
 .name {
@@ -352,21 +353,9 @@
   stroke-width: 1;
 }
 
-.ferrySolo {
-  display: inline;
-}
-
-.root[data-size="network"]:not([data-solo]) .ferrySolo {
-  display: none;
-}
-
 /* End chips: pill with dot and short name, never text on a line's colour; shown at Lines and Every stop. */
 .endChip {
   display: inline;
-}
-
-.root[data-size="network"] .endChip {
-  display: none;
 }
 
 .endBox {
@@ -400,11 +389,6 @@
   stroke: var(--ct-canvas);
   stroke-width: 3px;
   stroke-linejoin: round;
-}
-
-.root[data-size="network"] .count,
-.root[data-size="stops"] .count {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,8 +3,10 @@ import { changesOf as diagramChangesOf, layout } from "@caltrip/data/diagram";
 import { SYSTEM_DEFAULT_ON, SYSTEMS, type Network, type SystemId } from "@caltrip/data/network";
 import { describe, expect, it } from "vitest";
 import { changesOf as baymapChangesOf, pageNetwork } from "../server";
+import { buildMarks } from "./marks";
 import {
   buildDiagram,
+  buildLineRuns,
   buildOffsetSegments,
   CELL,
   defaultDrawn,
@@ -15,7 +17,9 @@ import {
   soloSystem,
   stationXY,
 } from "./model";
+import { placeNames } from "./names";
 import { diagramModel } from "./server";
+import { drawnSets } from "./testSets";
 
 const network = rawNetwork as unknown as Network;
 
@@ -293,5 +297,148 @@ describe("pointAt", () => {
     const soloRed = pointAt(m, "bart:red", sFor("bart:red"), { drawn: bartOnly, size: "network" })!;
     const soloGreen = pointAt(m, "bart:green", sFor("bart:green"), { drawn: bartOnly, size: "network" })!;
     expect(soloGreen.y - soloRed.y).toBeCloseTo(3 * LANE_GAP, 2);
+  });
+});
+
+describe("bundles keep their lines in order", () => {
+  const m = diagramModel();
+  const sets = drawnSets(m);
+
+  // Where lines pass from one bundle straight into the next, each keeps its side of every other line doing the same.
+  it.each(sets)("%s: lines passing from one bundle into the next keep their order across it", (_label, drawn) => {
+    // At each joint of two bundles: each line through it, with its offsets on the way in and out, in the frame of
+    // travel from the lower-numbered bundle to the higher.
+    const joints = new Map<string, { line: string; inOff: number; outOff: number }[]>();
+    for (const line of m.lines) {
+      if (!drawn.has(line.id)) continue;
+      const segs = buildOffsetSegments(m, line, drawn, false);
+      for (let k = 1; k < segs.length; k++) {
+        const a = segs[k - 1]!;
+        const b = segs[k]!;
+        if (a.bundleIndex < 0 || b.bundleIndex < 0 || a.bundleIndex === b.bundleIndex) continue;
+        const forward = a.bundleIndex < b.bundleIndex;
+        const [first, second] = forward ? [a, b] : [b, a];
+        const sign = forward ? 1 : -1;
+        const key = `${first.bundleIndex}>${second.bundleIndex} at ${line.points[k]!.join(",")}`;
+        const list = joints.get(key) ?? [];
+        list.push({ line: line.id, inOff: sign * first.offset, outOff: sign * second.offset });
+        joints.set(key, list);
+      }
+    }
+    const swapped: string[] = [];
+    for (const [key, list] of joints) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const p = list[i]!;
+          const q = list[j]!;
+          if (Math.sign(p.inOff - q.inOff) !== Math.sign(p.outOff - q.outOff)) swapped.push(`${p.line} / ${q.line}, bundles ${key}`);
+        }
+      }
+    }
+    expect(swapped).toEqual([]);
+  });
+
+  // Ferry Vallejo leaves San Francisco inside the loop the Triangle route draws (north to Tiburon, back by Angel
+  // Island) and ends outside it, so those two must cross. Nothing else may.
+  const MUST_CROSS = new Set(["ferry:tria ferry:vjo"]);
+  it.each(sets)("%s: lines of one system that share a bundle never cross outside a station mark", (_label, drawn) => {
+    const marks = buildMarks(m, drawn, placeNames(m, drawn));
+    const half = (mk: (typeof marks)[number]) => (mk.caltrainId ? 6.25 : mk.big ? 5.5 : 4.5);
+    const toBar = (p: [number, number], a: [number, number], b: [number, number]) => {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len2 = dx * dx + dy * dy;
+      const t = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    const underMark = (p: [number, number]) => marks.some((mk) => toBar(p, mk.lane.a, mk.lane.b) <= half(mk));
+    // A crossing, or one line's stroke stopping on another's (a jog that steps over it counts).
+    const cross = (a: [number, number], b: [number, number], c: [number, number], d: [number, number]): [number, number] | null => {
+      const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]);
+      if (Math.abs(den) < 1e-9) return null;
+      const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den;
+      const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den;
+      const inT = t > -1e-3 && t < 1 + 1e-3;
+      const inU = u > -1e-3 && u < 1 + 1e-3;
+      const endT = t < 1e-3 || t > 1 - 1e-3;
+      const endU = u < 1e-3 || u > 1 - 1e-3;
+      return inT && inU && !(endT && endU) ? [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] : null;
+    };
+    const lines = m.lines.filter((l) => drawn.has(l.id));
+    const polys = new Map(lines.map((l) => [l.id, buildLineRuns(m, l, drawn).flatMap((r) => r.points)]));
+    const share = (a: string, b: string) => m.bundles.some((bd) => bd.lines.includes(a) && bd.lines.includes(b));
+    const found: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const p = lines[i]!;
+        const q = lines[j]!;
+        if (p.system !== q.system || !share(p.id, q.id) || MUST_CROSS.has([p.id, q.id].sort().join(" "))) continue;
+        const A = polys.get(p.id)!;
+        const B = polys.get(q.id)!;
+        for (let a = 1; a < A.length; a++) {
+          for (let b = 1; b < B.length; b++) {
+            const x = cross(A[a - 1]!, A[a]!, B[b - 1]!, B[b]!);
+            if (x && !underMark(x)) found.push(`${p.id} x ${q.id} at cell ${x.map((v) => Math.round(v / CELL)).join(",")}`);
+          }
+        }
+      }
+    }
+    expect(found).toEqual([]);
+  });
+});
+
+describe("stop marks", () => {
+  const m = diagramModel();
+  const AXES = [0, 45, 90, 135];
+  const axisOf = (a: [number, number], b: [number, number]) => {
+    const deg = (((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI) % 180 + 180) % 180;
+    return AXES.find((x) => Math.abs(deg - x) < 0.5 || Math.abs(deg - x - 180) < 0.5) ?? deg;
+  };
+
+  type P = [number, number];
+  const toSeg = (p: P, a: P, b: P) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    const t = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const side = (p: P, a: P, b: P) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+  const segToSeg = (a: P, b: P, c: P, d: P) =>
+    side(c, a, b) * side(d, a, b) < 0 && side(a, c, d) * side(b, c, d) < 0
+      ? 0
+      : Math.min(toSeg(a, c, d), toSeg(b, c, d), toSeg(c, a, b), toSeg(d, a, b));
+
+  // A stop's mark is a dot or a bar on one of the four octilinear axes, and every line stopping there runs under its
+  // ink at Lines (the outline's half width: 4.5 a plain stop, 5.5 a large one, 6.25 a Caltrain stop).
+  it.each(drawnSets(m))("%s: every mark is a dot or an octilinear bar that every stopping line runs under", (_label, drawn) => {
+    const marks = buildMarks(m, drawn, placeNames(m, drawn));
+    const bad: string[] = [];
+    for (const mk of marks) {
+      const { a, b } = mk.lane;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3 && !AXES.includes(axisOf(a, b))) bad.push(`${mk.primaryId} tilted ${axisOf(a, b).toFixed(1)}°`);
+      const ink = mk.caltrainId ? 6.25 : mk.big ? 5.5 : 4.5;
+      for (const idx of mk.members) {
+        const st = m.stations[idx]!;
+        for (const line of m.lines) {
+          if (!drawn.has(line.id) || !line.stops.some((sp) => sp.station === idx)) continue;
+          const d = Math.min(...buildOffsetSegments(m, line, drawn, false).map((sg) => segToSeg(sg.start, sg.end, a, b)));
+          if (d > ink) bad.push(`${mk.primaryId}: ${line.id} at ${st.id} passes ${d.toFixed(1)} from the mark`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("draws the stops the review found tilted (Millbrae, Van Ness, Convention Center, West Portal, Santa Clara) as straight bars", () => {
+    const all = new Set(m.lines.map((l) => l.id));
+    const marks = buildMarks(m, all, placeNames(m, all));
+    for (const id of ["millbrae", "muni:15419", "vta:ps-conv", "muni:16739", "santa-clara"]) {
+      const mk = marks.find((x) => x.members.some((idx) => m.stations[idx]!.id === id));
+      expect(mk, id).toBeDefined();
+      const { a, b } = mk!.lane;
+      expect(Math.hypot(b[0] - a[0], b[1] - a[1]), `${id} is a bar`).toBeGreaterThan(1);
+      expect(AXES, `${id} bar angle`).toContain(axisOf(a, b));
+    }
   });
 });

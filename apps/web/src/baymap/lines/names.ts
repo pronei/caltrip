@@ -3,9 +3,9 @@
 import type { NameSide } from "@caltrip/data/diagram";
 import {
   buildOffsetSegments,
+  markGeometry,
   SCALE,
   soloSystem,
-  stationLanePoints,
   type DiagramModel,
   type DiagramSize,
   type DiagramStation,
@@ -198,20 +198,12 @@ export function placeNames(m: DiagramModel, drawn: ReadonlySet<string>): PlacedN
     }
     const big = minRank === 0 || isJoin || isTied || isEnd;
 
-    // Bounding box of the mark across all drawn stopping lanes of all members.
-    const markPts: [number, number][] = [];
-    for (const idx of members) {
-      const pts = stationLanePoints(m, idx, drawn, false);
-      if (pts.length) markPts.push(...pts);
-      else markPts.push([m.stations[idx]!.x, m.stations[idx]!.y]);
-    }
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const [px, py] of markPts) {
-      if (px < minX) minX = px;
-      if (px > maxX) maxX = px;
-      if (py < minY) minY = py;
-      if (py > maxY) maxY = py;
-    }
+    // Bounding box of the mark: the bar across every drawn stopping lane of every member.
+    const mark = markGeometry(m, members, drawn, false);
+    const minX = Math.min(mark.a[0], mark.b[0]);
+    const maxX = Math.max(mark.a[0], mark.b[0]);
+    const minY = Math.min(mark.a[1], mark.b[1]);
+    const maxY = Math.max(mark.a[1], mark.b[1]);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
 
