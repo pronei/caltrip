@@ -267,6 +267,18 @@ test("the line chips and their labels are in no map page's first script", () => 
   for (const route of ["/map/", "/map/lines/", "/map/palo-alto/", "/map/palo-alto/platforms/"]) expect(firstScriptText(route), route).not.toContain(LINE_CHIPS);
 });
 
+// The Lines strip and a picked station's card (WP31, lines/LineStrip.tsx and lines/StationCard.tsx) ride in the Lines
+// view's lazy part: a literal of each stands for it.
+const STRIP = "No trains on this line right now";
+const STATION_CARD = "That station isn’t on the diagram this week.";
+
+test("the Lines strip and the station card are in no map page's first script", () => {
+  for (const route of ["/map/", "/map/lines/", "/map/palo-alto/", "/map/palo-alto/platforms/"]) {
+    const text = firstScriptText(route);
+    for (const part of [STRIP, STATION_CARD]) expect(text, `${route} ${part}`).not.toContain(part);
+  }
+});
+
 test("the system chips are in the Area's first script and not the Bay's", () => {
   expect(firstScriptText("/map/palo-alto/")).toContain(CHIP);
   expect(firstScriptText("/map/")).not.toContain(CHIP);

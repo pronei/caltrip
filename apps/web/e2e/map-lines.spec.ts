@@ -1,7 +1,9 @@
 // Lines (WP30, #268): the Bay's six systems as one diagram at /map/lines/, the map's fourth view. It draws without
 // tiles or MapLibre, scrolls both ways by finger, pointer and keyboard, steps three sizes with Zoom in and out, follows
-// the system switches, and a Caltrain stop's link opens its Area. Without script the diagram is the page's HTML at the
-// Lines size. Nothing here reads window.__caltripMap, so it runs on any build; CI's e2e build is the usual one.
+// the system switches, and a Caltrain stop picked on it has its Area a link away on its card (WP31; its picks and the
+// strip are map-lines-live.spec.ts's). Without script the diagram is the page's HTML at the Lines size, and a Caltrain
+// stop's link opens its Area. Nothing here reads window.__caltripMap, so it runs on any build; CI's e2e build is the
+// usual one.
 import { readdirSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
@@ -264,8 +266,10 @@ test.describe("systems", () => {
 
   test("a system switched on while on Lines is drawn, and the pane says nothing about the hidden map: no Off screen, no Show it", async ({ page }) => {
     await open(page);
-    // Through an Area with the map up (the camera moves off the Bay framing), then back to Lines.
+    // Through an Area with the map up (the camera moves off the Bay framing), then back to Lines: Palo Alto picked on
+    // the drawing, then its card's link to its Area.
     await page.locator('[data-lines-region] a[data-station="palo-alto"]').click();
+    await page.locator("#map-pane").getByRole("link", { name: "Palo Alto’s area" }).click();
     await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
     await views(page).getByRole("link", { name: "Lines", exact: true }).click();
@@ -295,9 +299,14 @@ test.describe("systems", () => {
 test.describe("Caltrain stops", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a Caltrain stop's link opens its Area, in place", async ({ page }) => {
+  test("a Caltrain stop on the drawing picks the station; its card's link opens its Area, in place", async ({ page }) => {
     await open(page);
     await page.locator('[data-lines-region] a[data-station="palo-alto"]').click();
+    // With script the link picks the station (WP31): the address keeps Lines and says the pick.
+    await expect(page).toHaveURL(/\/map\/lines\/\?stop=caltrain(%3A|:)palo-alto$/);
+    const card = page.locator('#map-pane section[aria-label="The station you picked"]');
+    await expect(card.getByRole("heading", { name: "Palo Alto" })).toBeVisible();
+    await card.getByRole("link", { name: "Palo Alto’s area" }).click();
     await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
     await expect(page.getByRole("heading", { name: "Caltrain from here" })).toBeVisible();
     await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto");

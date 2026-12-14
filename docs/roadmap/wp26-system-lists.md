@@ -1,6 +1,6 @@
 # WP26 Map: a system's trains and stations by line, in its card
 
-> **Withdrawn, 2026-12-13.** The owner replaced this design before a thread started it: a system's trains and stations no longer go inside its card. They are the Lines view's strip ([WP31](wp31-lines-live.md), #269), which closes #236, and the line chips become switches ([WP32](wp32-line-switches.md), #270). What is kept from here: the Chip, `lineLabel`, a train's row and a stop's other-line chips (board 90). The notes are [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](../superpowers/specs/2026-12-13-map-lines-view-notes.md). Don't build from this brief.
+> **Withdrawn, 2026-12-13.** The owner replaced this design before a thread started it: a system's trains and stations no longer go inside its card. They are the Lines view's strip ([WP31](wp31-lines-live.md), #269), which closes #236, and the line chips become switches ([WP32](wp32-line-switches.md), #270). What is kept from here: the Chip, `lineLabel`, a train's row and a stop's other-line chips (board 90). The notes are [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](../superpowers/specs/2026-12-13-map-lines-view-notes.md). Don't build from this brief. As built in WP31: a train's row and a stop's other-line chips are the strip's (`apps/web/src/baymap/lines/LineStrip.tsx`, its rows in `lines/strip.ts`; `docs/map.md` › Lines), in the Lines view's pane rather than inside a system's card.
 
 Labels: `map`, `screen`, `a11y`, `live`. Branch: `thread/system-lists` from `main`. Agent: any. Issue: #236.
 

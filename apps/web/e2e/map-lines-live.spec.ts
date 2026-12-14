@@ -1,0 +1,277 @@
+// Lines with every system's trains and picks (WP31, #269 and #236): on the e2e build's fixture network
+// (fixtures/network.json), a BART train sits on its line between the two stops its row in the strip names; a tap on
+// the drawing picks it or a station and a second lets it go, one pick at a time in the address; the strip's select and
+// its stops' chips choose the line; a page opened with a pick shows it; the keyboard alone reaches a train and back.
+// Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job). The trains' layer is its own spec's
+// (map-lines-trains.spec.ts).
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { LIVE } from "./live";
+import { AS_OF, NETWORK } from "./fixtures/marks";
+
+test.use({ serviceWorkers: "block" });
+
+type Model = { stations: { id: string; name: string; system: string; lines: string[] }[]; lines: { id: string; system: string; stops: { station: number }[] }[] };
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const;
+
+/** The network view as a snapshot, and a heartbeat with the service's clock at the view's minute. */
+async function serve(page: Page) {
+  await page.route(`${LIVE}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const sse = /^\/sse\/(.+)$/.exec(path), now = /^\/now\/(.+)$/.exec(path);
+    const topic = decodeURIComponent((sse ?? now)?.[1] ?? "");
+    const headers = { "access-control-allow-origin": "*", "x-last-event-id": "1" };
+    if (topic !== "network") return route.fulfill({ status: 503, body: "test: no live service" });
+    if (now) return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(NETWORK) });
+    return route.fulfill({
+      status: 200,
+      headers: { ...headers, "cache-control": "no-cache" },
+      contentType: "text/event-stream",
+      body: `retry: 600000\nid: 1\nevent: snapshot\ndata: ${JSON.stringify(NETWORK)}\n\nevent: heartbeat\ndata: ${JSON.stringify({ now: new Date(AS_OF).toISOString() })}\n\n`,
+    });
+  });
+}
+
+async function open(page: Page, path = "/map/lines/") {
+  await page.clock.install({ time: AS_OF });
+  await serve(page);
+  await page.goto(path);
+  await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+  // The strip is here once the Bay's pane and the diagram are.
+  await expect(page.locator("#map-pane [data-strip]")).toBeAttached({ timeout: 20_000 });
+}
+const model = (page: Page) => page.evaluate(async () => (await (await fetch("/map/diagram.json")).json()) as Model);
+const stopsOf = (m: Model, line: string) => m.lines.find((l) => l.id === line)!.stops.map((s) => m.stations[s.station]!.id);
+
+/** A BART Green train between two stops next to each other on the line, both on the diagram. */
+async function greenTrain(page: Page) {
+  const m = await model(page);
+  const stops = stopsOf(m, "bart:green");
+  const v = NETWORK.vehicles.find((x) => x.line === "bart:green" && !x.standing && x.prev && x.next
+    && Math.abs(stops.indexOf(x.prev.station) - stops.indexOf(x.next.station)) === 1 && stops.includes(x.prev.station))!;
+  expect(v, "a Green train between two stops in the fixture").toBeTruthy();
+  return { v, m, stops };
+}
+
+const mark = (page: Page, id: string) => page.locator(`[data-lines-region] button[data-train="${id}"]`);
+const stationMark = (page: Page, id: string) => page.locator(`[data-lines-region] [data-station="${id}"], [data-lines-region] [data-join~="${id}"]`).first();
+const strip = (page: Page) => page.locator("#map-pane [data-strip]");
+const row = (page: Page, id: string) => page.locator(`#map-pane [data-train-row="${id}"]`);
+const card = (page: Page) => page.locator('#map-pane section[aria-label="The train you picked"]');
+const stationCard = (page: Page) => page.locator('#map-pane section[aria-label="The station you picked"]');
+const centre = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+const axe = async (page: Page, what: string) => {
+  const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), what).toEqual([]);
+};
+/** The part of the region a mark can be seen in: clear of the desktop pane, or above the phone's sheet. */
+async function inVisiblePart(page: Page, l: Locator) {
+  const c = await centre(l);
+  const vp = page.viewportSize()!;
+  const pane = await page.locator("#map-pane > *").first().boundingBox();
+  expect(c.x).toBeGreaterThan(0);
+  expect(c.y).toBeGreaterThan(72);
+  if (vp.width >= 900 && pane) expect(c.x).toBeLessThan(pane.x);
+  else if (pane) expect(c.y).toBeLessThan(pane.y);
+  else expect(c.x).toBeLessThan(vp.width);
+}
+
+for (const vp of VIEWPORTS) {
+  test.describe(`at ${vp.width}×${vp.height}`, () => {
+    test.use({ viewport: vp });
+
+    test("a BART train's mark is on its line between the two stops its row names; a tap picks it and a second lets it go", async ({ page }) => {
+      await open(page);
+      const { v } = await greenTrain(page);
+      const m = mark(page, v.id);
+      await expect(m).toBeAttached();
+      // The mark between its two stops' marks, on both axes (a little slack for the mark's own size).
+      const [a, b, t] = await Promise.all([centre(stationMark(page, v.prev!.station)), centre(stationMark(page, v.next!.station)), centre(m)]);
+      for (const k of ["x", "y"] as const) {
+        expect(t[k]).toBeGreaterThanOrEqual(Math.min(a[k], b[k]) - 16);
+        expect(t[k]).toBeLessThanOrEqual(Math.max(a[k], b[k]) + 16);
+      }
+      await m.scrollIntoViewIfNeeded();
+      await m.click();
+      await expect(page).toHaveURL(new RegExp(`[?&]train=${encodeURIComponent(v.id)}`));
+      await expect(m).toHaveAttribute("data-picked", "");
+      await expect(card(page)).toBeAttached();
+      await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
+      await expect(row(page, v.id)).toHaveAttribute("aria-pressed", "true");
+      // Its row is between the two stops: the stop rows either side of it are the ones it is between.
+      const around = await row(page, v.id).evaluate((el) => {
+        const li = el.closest("li")!;
+        const stopOf = (x: Element | null, dir: "previousElementSibling" | "nextElementSibling"): string | null => {
+          for (let at = x; at; at = at[dir]) {
+            const s = at.querySelector("[data-stop-row]");
+            if (s) return s.getAttribute("data-stop-row");
+          }
+          return null;
+        };
+        return [stopOf(li.previousElementSibling, "previousElementSibling"), stopOf(li.nextElementSibling, "nextElementSibling")];
+      });
+      expect(around.sort()).toEqual([v.prev!.station, v.next!.station].sort());
+      if (vp.width < 900) await expect(page.locator('[data-sheet="half"]')).toBeAttached();
+      await m.click();
+      await expect(page).not.toHaveURL(/[?&]train=/);
+      await expect(m).not.toHaveAttribute("data-picked", "");
+      await expect(row(page, v.id)).toHaveAttribute("aria-pressed", "false");
+    });
+
+    test("a station's mark picks it with ?stop= in the address, and picking a train clears it", async ({ page }) => {
+      await open(page);
+      const { v, stops } = await greenTrain(page);
+      const st = stops[Math.floor(stops.length / 2)]!;
+      const sm = stationMark(page, st);
+      await sm.scrollIntoViewIfNeeded();
+      await sm.click();
+      await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(st)}`));
+      await expect(stationCard(page)).toBeAttached();
+      await expect(sm).toHaveAttribute("data-picked", "");
+      await mark(page, v.id).scrollIntoViewIfNeeded();
+      await mark(page, v.id).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]train=${encodeURIComponent(v.id)}`));
+      await expect(page).not.toHaveURL(/[?&]stop=/);
+      await expect(stationCard(page)).toHaveCount(0);
+    });
+
+    test("a page opened with ?train= shows that train in the visible part of the region", async ({ page }) => {
+      // A train far from San Francisco, where Lines would open without one.
+      const far = NETWORK.vehicles.find((x) => x.line === "bart:yellow" && x.destination === "Pittsburg / Bay Point" && x.prev?.station === "bart:walnut-creek-bart")!;
+      await open(page, `/map/lines/?train=${encodeURIComponent(far.id)}`);
+      await expect(mark(page, far.id)).toHaveAttribute("data-picked", "");
+      await expect.poll(async () => {
+        try {
+          await inVisiblePart(page, mark(page, far.id));
+          return true;
+        } catch {
+          return false;
+        }
+      }, { timeout: 5_000 }).toBe(true);
+    });
+
+    for (const theme of ["light", "dark"] as const) {
+      test(`passes axe in ${theme} with a train picked and with a station picked`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await open(page);
+        const { v, stops } = await greenTrain(page);
+        await mark(page, v.id).scrollIntoViewIfNeeded();
+        await mark(page, v.id).click();
+        await expect(card(page)).toBeAttached();
+        await axe(page, `${theme}, a train picked`);
+        const sm = stationMark(page, stops[1]!);
+        await sm.scrollIntoViewIfNeeded();
+        await sm.click();
+        await expect(stationCard(page)).toBeAttached();
+        await axe(page, `${theme}, a station picked`);
+      });
+    }
+  });
+}
+
+test.describe("the strip", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("choosing BART Green shows Green's stops and trains and no other line's", async ({ page }) => {
+    await open(page);
+    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
+    const { m } = await greenTrain(page);
+    const stopRows = await strip(page).locator("[data-stop-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stop-row")));
+    expect(stopRows).toEqual(stopsOf(m, "bart:green"));
+    const trainRows = await strip(page).locator("[data-train-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-train-row")));
+    expect(trainRows.length).toBeGreaterThan(0);
+    const green = new Set(NETWORK.vehicles.filter((x) => x.line === "bart:green").map((x) => x.id));
+    for (const id of trainRows) expect(green.has(id!), id!).toBe(true);
+    await expect(strip(page).locator("h3")).toContainText("Green line");
+    await expect(strip(page).locator("h3")).toContainText(`${trainRows.length} train`);
+    // The drawing casts the chosen line.
+    await expect(page.locator('[data-lines-region] [data-chosen="bart:green"]').first()).toBeAttached();
+  });
+
+  test("a stop's Yellow chip switches to Yellow with that stop in view and focused", async ({ page }) => {
+    await open(page);
+    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    const m = await model(page);
+    const both = stopsOf(m, "bart:green").find((id) => m.stations.find((s) => s.id === id)!.lines.includes("bart:yellow"))!;
+    const chip = strip(page).locator(`li:has([data-stop-row="${both}"])`).getByRole("button", { name: "Show this stop on the Yellow line" });
+    await chip.click();
+    await expect(strip(page)).toHaveAttribute("data-strip", "bart:yellow");
+    const stop = strip(page).locator(`[data-stop-row="${both}"]`);
+    await expect(stop).toBeFocused();
+    await expect(stop).toBeInViewport();
+  });
+
+  test("a stroke on the drawing chooses its line", async ({ page }) => {
+    await open(page);
+    await page.locator('[data-lines-region] path[data-line="bart:orange"]').first().dispatchEvent("click");
+    await expect(strip(page)).toHaveAttribute("data-strip", "bart:orange");
+  });
+});
+
+test.describe("the keyboard alone", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("from the select to a BART train picked and back: every step visible, the mark ringed", async ({ page }) => {
+    await open(page);
+    const { v } = await greenTrain(page);
+    const select = page.getByLabel("Line", { exact: true });
+    await select.focus();
+    await select.selectOption("bart:green");
+    await expect(select).toBeFocused();
+    // Tab down the strip to the train's row: every stop on the way takes focus, visibly.
+    let n = 0;
+    while (!(await row(page, v.id).evaluate((el) => el === document.activeElement))) {
+      await page.keyboard.press("Tab");
+      const focused = page.locator(":focus");
+      await expect(focused).toBeInViewport();
+      expect(await focused.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return cs.outlineStyle !== "none" || cs.boxShadow !== "none";
+      }), "a visible focus ring").toBe(true);
+      expect(++n, "the row is reached by Tab").toBeLessThan(200);
+    }
+    await expect(mark(page, v.id)).toHaveAttribute("data-ringed", "");
+    await page.keyboard.press("Enter");
+    await expect(row(page, v.id)).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(new RegExp(`[?&]train=${encodeURIComponent(v.id)}`));
+    // The polite line says the pick once.
+    await expect(page.locator("[data-pick-said]")).toHaveText(new RegExp(`^Following the Green line train to ${v.destination}$`));
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/[?&]train=/);
+    await expect(row(page, v.id)).toBeFocused();
+    // "Stop following" returns focus to the row too.
+    await page.keyboard.press("Enter");
+    await card(page).getByRole("button", { name: /^Stop following/ }).click();
+    await expect(row(page, v.id)).toBeFocused();
+  });
+
+  test("a row is said in full", async ({ page }) => {
+    await open(page);
+    const { v, m } = await greenTrain(page);
+    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    const name = (id: string) => m.stations.find((s) => s.id === id)!.name;
+    await expect(row(page, v.id).locator("[data-said]")).toHaveText(new RegExp(`^Green line to ${v.destination}, between ${name(v.prev!.station)} and ${name(v.next!.station)}, estimated from BART’s stop times`));
+  });
+});
+
+test.describe("size by gesture", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("ctrl and the wheel step the size; the region keeps a pinch from zooming the page", async ({ page }) => {
+    await open(page);
+    const region = page.locator("[data-lines-region]");
+    expect(await region.evaluate((el) => getComputedStyle(el).touchAction)).toBe("pan-x pan-y");
+    const box = (await region.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up("Control");
+    await expect(page.locator("[data-lines-region] [data-diagram]")).toHaveAttribute("data-size", "stops");
+    expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  });
+});
