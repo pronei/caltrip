@@ -1134,9 +1134,21 @@ test.describe("the cards, with motion", () => {
   });
 
   test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
-    await open(page, "/map/", { network: NETWORK });
-    // BART's card at the foot of what the pane shows.
+    // On the map is near the pane's top now (board 27), under a pick's card: a train picked gives BART's card room
+    // above it for its key, and the window is made just short enough for the card to reach the pane's foot.
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await expect(page.locator('[aria-label="The train you picked"]')).toBeVisible();
     const bart = cardAt(page, 1);
+    const at = await bart.evaluate((card) => {
+      let p = card.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      const c = card.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { foot: c.bottom - b.top + p.scrollTop, top: b.top, under: innerHeight - b.bottom };
+    });
+    // The pane's view 40px shorter than the content down to BART's foot: scrolled there, the card is at its foot.
+    await page.setViewportSize({ width: 1440, height: Math.round(at.top + at.foot - 40 + at.under) });
+    await settled(page);
+    // BART's card at the foot of what the pane shows.
     await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
     await scrollStill(page);
     await heads(page).nth(1).hover();
@@ -1349,11 +1361,14 @@ test.describe("the cards and the sheet, on a phone", () => {
     await page.getByRole("button", { name: "Show more of the sheet" }).click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
-    // Caltrain's card is below the half sheet's fold: Tab walks down to it from the handle.
-    const below = await heads(page).first().evaluate((h) => h.getBoundingClientRect().top > innerHeight);
-    expect(below, "Caltrain's card starts below the fold").toBe(true);
-    for (let i = 0; i < 30 && !(await heads(page).first().evaluate((h) => h === document.activeElement)); i++) await page.keyboard.press("Tab");
-    await expect(heads(page).first()).toBeFocused();
+    // On the map comes first in the Bay pane now (board 27); the Lines link, under it and Caltrain's trains, is below
+    // the half sheet's fold: Tab walks down to it from the handle, past the cards and the trains.
+    const lines = page.locator("[data-lines-link]");
+    await expect(lines).toHaveAccessibleName("Every line, stop by stop");
+    const below = await lines.evaluate((a) => a.getBoundingClientRect().top > innerHeight);
+    expect(below, "the Lines link starts below the fold").toBe(true);
+    for (let i = 0; i < 80 && !(await lines.evaluate((a) => a === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(lines).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
 
