@@ -56,6 +56,7 @@ export type LiveDiagramProps = {
 
 export { attachSizeGesture } from "./gesture";
 export { StationCard } from "./StationCard";
+export { Strip } from "./LineStrip";
 
 /** Caltrain's chips by number: ../../map/model.ts › chipService, restated (importing it would cut it out of its chunk). */
 export function caltrainChips(trains: LiveTrains["caltrain"]): TrainsLayerProps["caltrain"] {

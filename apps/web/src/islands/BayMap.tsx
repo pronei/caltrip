@@ -1221,7 +1221,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 positionsHeard={positionsHeard}
                 network={network}
                 onStop={onStopAt}
-                linesPane={linesMode && linesLive ? { card: stop ? <linesMode.LinesPane part="card" diagramUrl={p.diagramUrl} systems={systems} off={linesOff} live={linesLive} kit={bayMode.kit} /> : undefined } : undefined}
+                linesPane={linesMode && linesLive ? {
+                  card: stop ? <linesMode.LinesPane part="card" diagramUrl={p.diagramUrl} systems={systems} off={linesOff} live={linesLive} kit={bayMode.kit} /> : undefined,
+                  strip: <linesMode.LinesPane part="strip" diagramUrl={p.diagramUrl} systems={systems} off={linesOff} live={linesLive} kit={bayMode.kit} />,
+                } : undefined}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" nojs={mode === "lines"} />
             )}
             {/* On Lines, while the Bay's pane is on its way, the footer waits (where script runs) so it doesn't move down

@@ -142,10 +142,14 @@ export function share(next: Partial<Shared>): void {
 }
 export function useShared(): Shared {
   const [, tick] = useState(0);
+  const seen = shared;
   useEffect(() => {
     const f = () => tick((n) => n + 1);
     listeners.add(f);
+    // A child's effect runs before this one: what it shared on mount, before anyone listened, is drawn now.
+    if (shared !== seen) f();
     return () => void listeners.delete(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return shared;
 }
@@ -532,8 +536,8 @@ export function LinesPane(p: LinesPaneProps) {
       ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
       : <Skeleton variant="row" count={3} />;
   }
-  const { StationCard } = live.part;
-  return p.part === "card" ? <StationCard {...p} model={live.model} shared={s} /> : null;
+  const { StationCard, Strip } = live.part;
+  return p.part === "card" ? <StationCard {...p} model={live.model} shared={s} /> : <Strip {...p} model={live.model} shared={s} />;
 }
 
 /** The Lines mode, as the island takes it (../modes.ts). */
