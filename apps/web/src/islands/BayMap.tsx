@@ -10,7 +10,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import type { SystemId } from "@caltrip/data/network";
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { BayMapController } from "../baymap/controller";
@@ -27,7 +27,7 @@ import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import { defaults, isUsual, load, loadLines, newlyOffScreen, save, saveLines, solo, switched, systemsLabel, type Drawn, type LineRef, type Switched, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { TIMETABLE, untilTimetable, type TimetableWait } from "../baymap/sheets";
-import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
+import { caltrainTitle, HHMM, howKnown, lineOffSaid, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
 import type { Span } from "../baymap/history";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
@@ -242,6 +242,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const pickRef = useRef<string | null>(null);
   /** The picked train's system, as the last render resolved it: a switch that turns it off lets the train go. */
   const pickedSystemRef = useRef<SystemId | null>(null);
+  /** ...and its line, as the view gives it: a chip that switches that line off lets the train go too. */
+  const pickedLineRef = useRef<string | null>(null);
 
   const shellEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -543,7 +545,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
         else c.setTrains(positionsRef.current);
         c.setPicked(pickRef.current);
         c.setCorridors(snappedRef.current);
-        c.setSystems(systemsRef.current);
+        c.setSystems(systemsRef.current, linesOffRef.current);
         setMapReady(true);
       })
       .catch((err) => {
@@ -604,29 +606,34 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   /**
    * A new set of systems and lines, from a system's switch, a line's chip or "Show the usual systems", always through
    * the one rule (../baymap/systems.ts › switched): kept on the device, drawn, and at Bay framed. The picked train's
-   * system switched off lets the train go, and the pane says so once.
+   * system or line switched off lets the train go, and the pane says so once.
    */
   const putDrawn = useCallback((d: Drawn) => {
     const next = d.systems;
-    const was = pickedSystemRef.current;
+    const was = pickedSystemRef.current, wasLine = pickedLineRef.current;
+    const systemsChanged = SYSTEMS.some((id) => next[id] !== systemsRef.current[id]);
     setSystems(next);
     setLinesOff(d.off);
     save(storage(), next);
     saveLines(storage(), d.off);
     const c = controller.current;
-    c?.setSystems(next);
+    c?.setSystems(next, d.off);
     if (was && systemsRef.current[was] && !next[was]) {
       // This sentence, not "Stopped following": the two updates land together, so the region changes once.
       onPickRef.current(null);
       setPickSaid(vehicleWords(was).off);
+    } else if (was && wasLine && next[was] && !linesOffRef.current.has(wasLine) && d.off.has(wasLine)) {
+      // Its line alone switched off (WP32): the same, in the line's words.
+      onPickRef.current(null);
+      setPickSaid(lineOffSaid(was, p.systemLines[was]?.find((l) => l.id === wasLine)?.name ?? ""));
     }
-    // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put,
-    // and a system switched on with nothing of it in view offers the way there on its card.
-    const v = followBayRef.current && !snappedRef.current ? measure() : null;
+    // At Bay, Bay follows the switches: a Glide to the new framing (it fits systems, not lines). Once the rider has
+    // moved the map, it stays put, and a system switched on with nothing of it in view offers the way there on its card.
+    const v = systemsChanged && followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
     const away = c && !v ? newlyOffScreen(next, systemsRef.current, { empty: p.empty, extents: p.extents, onScreen: (id) => c.systemOnScreen(id) }) : [];
     setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
-  }, [measure, p.extents, p.empty, setPickSaid]);
+  }, [measure, p.extents, p.empty, p.systemLines, setPickSaid]);
   /** "Show it": that system's lines fitted in the visible map at the bearing it has, in one Glide. The camera stays the rider's. */
   const onShow = useCallback((id: SystemId) => {
     const c = controller.current, v = measure(), points = p.extents[id];
@@ -807,9 +814,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const badgeOf = picked.kind === "train" ? { id: String(picked.train.train), system: "caltrain" as SystemId, service: chipService(picked.train.service), line: "caltrain" }
     : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined, line: picked.vehicle.line }
     : null;
-  const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
+  const badgeOn = Boolean(badgeOf && systems[badgeOf.system] && !linesOff.has(badgeOf.line));
   // A pick that isn't drawn (not here yet, or gone from the view) still belongs to the system its id names.
   pickedSystemRef.current = badgeOf?.system ?? (pick ? systemOfPick(pick) : null);
+  pickedLineRef.current = badgeOf?.line ?? null;
   const lastBadge = useRef(badgeOf);
   if (badgeOn) lastBadge.current = badgeOf;
   // While its system is the only one on, the badge's ring is its line's colour, as the map draws the line then (its

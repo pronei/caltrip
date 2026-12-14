@@ -53,6 +53,18 @@ export function soloStops(n: PageNetwork, system: SystemId, measured: Map<string
   return out;
 }
 
+/**
+ * The marks as drawn with some lines switched off (systems.ts › Drawn): each station keeps only its dots on lines
+ * still drawn, and a station left with none has no mark (network.ts › stopFeatures leaves its name out too).
+ */
+export function withoutLines(stops: SoloStop[], off: ReadonlySet<string>): SoloStop[] {
+  if (!off.size) return stops;
+  return stops.flatMap((s) => {
+    const dots = s.dots.filter((d) => !off.has(d.line));
+    return dots.length === s.dots.length ? [s] : dots.length ? [{ ...s, dots }] : [];
+  });
+}
+
 /** `at` moved `metres` on along `bearing`. */
 const ahead = (at: LngLat, bearing: number, metres: number): LngLat => offsetPoint(at, bearing - 90, metres);
 

@@ -3,7 +3,7 @@ import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/bro
 import { cardNote, setStatus, systemHow } from "./cardWords";
 import { defaults, type SystemsOn } from "./systems";
 import type { MapVehicle } from "../map/model";
-import { ageWords, HHMM, howKnownNet, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
+import { ageWords, HHMM, howKnownNet, lineOffSaid, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
 
 const NOW = Date.parse("2026-11-26T18:40:00-08:00");
 const iso = (t: number) => new Date(t).toISOString();
@@ -270,6 +270,11 @@ describe("what the pane says about the pick", () => {
     expect(vehicleWords("ferry")).toEqual({ name: "Ferry", title: "Ferry", a: "a ferry", this: "this boat", that: "That boat", off: "Ferries are off, so the boat is no longer followed." });
     expect(vehicleWords("bart")).toEqual({ name: "BART", title: "BART train", a: "a BART train", this: "this train", that: "That train", off: "BART is off, so its train is no longer followed." });
     expect(vehicleWords("caltrain").off).toBe("Caltrain is off, so its train is no longer followed.");
+    // Its line alone switched off (WP32), in the network file's name for it.
+    expect(lineOffSaid("bart", "Green")).toBe("BART’s Green line is off, so its train is no longer followed.");
+    expect(lineOffSaid("vta", "Blue Line")).toBe("VTA light rail’s Blue Line is off, so its train is no longer followed.");
+    expect(lineOffSaid("ferry", "Larkspur - San Francisco Ferry")).toBe("The Larkspur - San Francisco Ferry route is off, so the boat is no longer followed.");
+    expect(lineOffSaid("muni", "")).toBe("Muni Metro’s line is off, so its train is no longer followed.");
     expect(vehicleWords("rail").title).toBe("Regional rail train");
   });
   it("a pick's id names its system, drawn or not", () => {

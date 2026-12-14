@@ -21,6 +21,7 @@ export type LineProps = { id: string; system: SystemId; name: string; color: str
 export type StopProps = { id: string; system: SystemId; name: string; rank: StationRank; named: boolean; pad?: number; solo?: boolean };
 
 const KEY_ORDER = new Intl.Collator("en", { numeric: true });
+const NONE: ReadonlySet<string> = new Set();
 /**
  * The order of a system's lines: by name, as its key lists them (server.ts › systemLines) and as they sit side by
  * side with the system on alone, so a line keeps one place on the map and in the key.
@@ -34,10 +35,11 @@ export function byKeyName(a: { name: string }, b: { name: string }): number {
  * empty) and no offsets. With one on, each line takes its own colour (empty where the agency publishes none: the
  * style draws it in its system's) and its place side by side with the others, in the key's order (its `slot`, from
  * server.ts › soloPlaces) and on the hand its `facing` gives, so lines that share track all show, the opposite way
- * round too.
+ * round too. A line switched off on its own (`off`, systems.ts › Drawn) isn't drawn, nor its name; the others keep
+ * their places.
  */
-export function lineFeatures(n: PageNetwork, on: SystemsOn, solo: SystemId | null): FeatureCollection<LineString, LineProps> {
-  const lines = n.lines.filter((l) => on[l.system]);
+export function lineFeatures(n: PageNetwork, on: SystemsOn, solo: SystemId | null, off: ReadonlySet<string> = NONE): FeatureCollection<LineString, LineProps> {
+  const lines = n.lines.filter((l) => on[l.system] && !off.has(l.id));
   const mine = solo ? lines.filter((l) => l.system === solo).sort(byKeyName) : [];
   // A network file from before slots (a device's cached copy) has none: such a line sits on its centreline.
   const offset = new Map(mine.map((l) => [l.id, (l.slot ?? 0) * l.facing]));
@@ -71,13 +73,15 @@ export function soloShows(n: PageNetwork, only: SystemId | null): Row | undefine
  * on shows by its own stop spacing, soloRow), for systems that are on, each `named` where its name shows. Caltrain's
  * are the station marks, drawn from the corridor. A station with no rank (a device's network file from before WP22)
  * is a 2. `placed` gives a station drawn on its lines (one system on) the middle of its mark and its name's distance.
+ * A station only lines switched off serve (`off`) isn't drawn; one on no line at all still is.
  */
-export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number, placed?: (id: string) => { at: LngLat; pad: number } | undefined): FeatureCollection<Point, StopProps> {
+export function stopFeatures(n: PageNetwork, on: SystemsOn, zoom: number, placed?: (id: string) => { at: LngLat; pad: number } | undefined, off: ReadonlySet<string> = NONE): FeatureCollection<Point, StopProps> {
   const only = solo(on);
   const row = soloShows(n, only);
   const features: FeatureCollection<Point, StopProps>["features"] = [];
   for (const s of n.stations) {
     if (s.system === "caltrain" || !on[s.system]) continue;
+    if (off.size && s.on?.length && s.on.every(([i]) => off.has(n.lines[i]?.id ?? ""))) continue;
     const rank = s.rank ?? 2;
     if (!showsAt("mark", s.system, rank, zoom, only, row)) continue;
     const place = placed?.(s.id);

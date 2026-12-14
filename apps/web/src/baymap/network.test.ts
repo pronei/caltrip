@@ -59,6 +59,34 @@ describe("lineFeatures", () => {
   it("leaves out systems that are off", () => {
     expect(new Set(lineFeatures(N, { ...defaults(), bart: false }, null).features.map((f) => f.properties.system))).toEqual(new Set(["caltrain", "vta"]));
   });
+  it("leaves out a line switched off on its own, and keeps the others' places (WP32)", () => {
+    const N = pageNetwork();
+    const ids = (off?: ReadonlySet<string>) => lineFeatures(N, defaults(), null, off).features.map((f) => f.properties.id);
+    expect(ids()).toContain("bart:green");
+    expect(ids(new Set(["bart:green"]))).toEqual(ids().filter((id) => id !== "bart:green"));
+    // On alone, the lines left keep their own slots: nothing shifts sideways when a neighbour goes.
+    const solo = { ...Object.fromEntries(SYSTEMS.map((id) => [id, false])), bart: true } as SystemsOn;
+    const offsets = (off?: ReadonlySet<string>) => new Map(lineFeatures(N, solo, "bart", off).features.map((f) => [f.properties.id, f.properties.offset]));
+    const all = offsets(), some = offsets(new Set(["bart:green", "bart:red"]));
+    expect([...some.keys()].sort()).toEqual(["bart:blue", "bart:grey", "bart:orange", "bart:yellow"]);
+    for (const [id, o] of some) expect(o, id).toBe(all.get(id));
+  });
+});
+
+describe("stopFeatures with lines off", () => {
+  it("leaves out a station only a switched-off line serves, and keeps one another line still serves", () => {
+    const N = pageNetwork();
+    const names = (off?: ReadonlySet<string>) => new Set(stopFeatures(N, defaults(), 16, undefined, off).features.filter((f) => f.properties.system === "bart").map((f) => f.properties.name));
+    expect(names().has("Oak")).toBe(true);
+    const noGrey = names(new Set(["bart:grey"]));
+    expect(noGrey.has("Oak"), "Oak is on the Grey line alone").toBe(false);
+    // Coliseum is on the Grey line and others: it stays.
+    expect(noGrey.has("Oakland Coliseum BART")).toBe(true);
+    expect(names(new Set(["bart:yellow"])).has("Antioch")).toBe(false);
+  });
+});
+
+describe("lineFeatures, as before", () => {
   it("several systems on: no offsets, no line colours", () => {
     for (const f of lineFeatures(N, defaults(), null).features) expect([f.properties.offset, f.properties.solo, f.properties.color]).toEqual([0, false, ""]);
   });

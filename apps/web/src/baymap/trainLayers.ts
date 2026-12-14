@@ -47,6 +47,7 @@ export const QUIET_MS = 5000;
 export const HIT_PX = 22;
 /** The tail fades from nothing at its far end to MARK.tailOpacity at the mark, in this many pieces. */
 const TAIL_PIECES = 5;
+const NO_LINES: ReadonlySet<string> = new Set();
 
 export interface DrawnVehicle {
   id: string;
@@ -133,16 +134,17 @@ export function frameInterval(metersPerPx: number, fastest: number, animating: b
 
 /**
  * One frame, as data: what to draw for these vehicles at `now`. Pure but for `state`. Vehicles on a line the page
- * doesn't have, or of a system that is off, are left out. A new report that moves a mark less than `snapM` metres
- * (under STEP_PX on screen) puts it there at once: a Glide nobody can see would only cost frames.
+ * doesn't have, of a system that is off, or on a line switched off on its own (`off`), are left out. A new report
+ * that moves a mark less than `snapM` metres (under STEP_PX on screen) puts it there at once: a Glide nobody can see
+ * would only cost frames.
  */
-export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, on: SystemsOn, picked: string | null, now: number, state: FrameState, reduced: boolean, snapM = 0, parted?: Parted): Frame {
+export function frame(vehicles: NetworkVehicle[], lines: Map<string, Measured>, on: SystemsOn, picked: string | null, now: number, state: FrameState, reduced: boolean, snapM = 0, parted?: Parted, off: ReadonlySet<string> = NO_LINES): Frame {
   const jump = state.jump || state.last === undefined || now - state.last > GAP_MS || now < state.last - GAP_MS || (state.quietUntil !== undefined && now < state.quietUntil);
   const out: Frame = { drawn: [], tails: [], rings: [], animating: false, fastest: 0 };
   const present = new Set<string>();
   for (const v of vehicles) {
     const m = lines.get(v.line);
-    if (!m || !on[v.system]) continue;
+    if (!m || !on[v.system] || off.has(v.line)) continue;
     present.add(v.id);
     let p = state.per.get(v.id);
     if (!p || p.line !== v.line || jump) {
@@ -248,7 +250,8 @@ export function partedAt(parted: PartedLines, zoom: number, metersPerPx: number)
 }
 
 export interface TrainLayers {
-  set(vehicles: NetworkVehicle[], on: SystemsOn, picked: string | null): void;
+  /** `off`: lines switched off on their own (systems.ts › Drawn): their trains aren't drawn. */
+  set(vehicles: NetworkVehicle[], on: SystemsOn, picked: string | null, off?: ReadonlySet<string>): void;
   /** One system on: its marks ride its lines, `k` of the way out from the centreline; null with several on. */
   setParted(p: PartedLines | null): void;
   setTheme(t: Theme): void;
@@ -282,6 +285,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   const state = newFrameState();
   let vehicles: NetworkVehicle[] = [];
   let on: SystemsOn | null = null;
+  let linesOff: ReadonlySet<string> = NO_LINES;
   let picked: string | null = null;
   let reduced = o.reduced;
   let drawn: DrawnVehicle[] = [];
@@ -298,7 +302,7 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
     if (!on) return;
     const zoom = map.getZoom(), step = stepPx(zoom);
     const mpp = metersPerPixel(map.getCenter().lat, zoom);
-    const f = frame(vehicles, o.lines, on, picked, o.clock(), state, reduced, step * mpp, parted ? partedAt(parted, zoom, mpp) : undefined);
+    const f = frame(vehicles, o.lines, on, picked, o.clock(), state, reduced, step * mpp, parted ? partedAt(parted, zoom, mpp) : undefined, linesOff);
     drawn = f.drawn;
     interval = frameInterval(mpp, f.fastest, f.animating, reduced, step);
     const { marks, tails } = features(f);
@@ -378,9 +382,10 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   map.on("zoom", onZoom);
 
   const layers: TrainLayers = {
-    set(v, systems, p) {
+    set(v, systems, p, off = NO_LINES) {
       vehicles = v;
       on = systems;
+      linesOff = off;
       picked = p;
       draw();
       lastAt = performance.now();

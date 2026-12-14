@@ -9,7 +9,7 @@ import type { LngLat } from "../map/model";
 import { measure, pointAt } from "./along";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
 import { changesOf, nearestOn, pageNetwork, spacingOf } from "./server";
-import { dotAt, namePlace, NAME_PAD_EM, soloDotFeatures, soloStops } from "./soloStops";
+import { dotAt, namePlace, NAME_PAD_EM, soloDotFeatures, soloStops, withoutLines } from "./soloStops";
 import { measureLines } from "./trainLayers";
 import type { SystemsOn } from "./systems";
 
@@ -156,5 +156,22 @@ describe("stopFeatures with one system on", () => {
     expect(soloShows(N, "caltrain")).toBeUndefined();
     expect(soloShows(N, null)).toBeUndefined();
     expect(soloShows({ ...N, spacing: {} }, "muni")).toBeUndefined();
+  });
+});
+
+describe("withoutLines (WP32)", () => {
+  it("drops a switched-off line's dots, and a station left with none", () => {
+    const marks = marksOf("bart");
+    const oak = named("bart", "Oak").id, coliseum = named("bart", "Oakland Coliseum BART").id;
+    const kept = withoutLines(marks, new Set(["bart:grey"]));
+    expect(kept.some((m) => m.id === oak), "Oak is on the Grey line alone").toBe(false);
+    const c = kept.find((m) => m.id === coliseum)!;
+    expect(c.dots.map((d) => d.line)).not.toContain("bart:grey");
+    expect(c.dots.length).toBe(marks.find((m) => m.id === coliseum)!.dots.length - 1);
+    for (const m of kept) for (const d of m.dots) expect(d.line).not.toBe("bart:grey");
+  });
+  it("nothing off gives the same marks back", () => {
+    const marks = marksOf("muni");
+    expect(withoutLines(marks, new Set())).toBe(marks);
   });
 });
