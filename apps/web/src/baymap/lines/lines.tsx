@@ -127,8 +127,6 @@ export function LinesView(p: LinesViewProps) {
     const region = regionEl.current, el = root();
     if (!region || !el) return;
     el.setAttribute("data-size", size);
-    // Script runs: the strip (WP31) is the keyboard's way to every mark, so a Caltrain stop's link leaves the tab order.
-    for (const a of el.querySelectorAll("a[data-station]")) a.setAttribute("tabindex", "-1");
     if (!openedRef.current) {
       openedRef.current = true;
       const mark = el.querySelector(`[data-station="${OPEN_AT}"] path`) ?? el.querySelector(`[data-station="${OPEN_AT}"]`);
@@ -169,6 +167,13 @@ export function LinesView(p: LinesViewProps) {
     el.style.transform = "";
     timerRef.current = setTimeout(done, tokenMs(region, "--ct-dur-stop", 320));
   }, [size, live, say, step]);
+
+  // Script runs: the strip (WP31) is the keyboard's way to every mark, so a Caltrain stop's link leaves the tab order.
+  // Again whenever the drawing may have been made anew: a size, the live drawing arriving, a system switched (the live
+  // drawing re-creates the marks of a system switched off and on).
+  useLayoutEffect(() => {
+    for (const a of regionEl.current?.querySelectorAll("a[data-station]") ?? []) a.setAttribute("tabindex", "-1");
+  }, [size, live, p.systems, p.usual]);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 

@@ -16,7 +16,13 @@ import * as model from "./model";
 const loadDiagram = vi.fn();
 vi.mock("./live", () => ({
   loadDiagram: (url: string) => loadDiagram(url),
-  LiveDiagram: ({ size }: { size: string }) => createElement("div", { "data-diagram": "", "data-size": size, "data-live": "" }),
+  // As live.tsx's does, a system's stops are drawn anew when it is switched back on: a link for each system on.
+  LiveDiagram: ({ size, systems }: { size: string; systems: SystemsOn }) =>
+    createElement(
+      "div",
+      { "data-diagram": "", "data-size": size, "data-live": "" },
+      ...Object.entries(systems).filter(([, on]) => on).map(([id]) => createElement("a", { key: id, href: `/map/${id}/`, "data-station": id })),
+    ),
 }));
 
 /** A stand-in for the page's drawing: the root the view sizes, and San Francisco's Caltrain link. */
@@ -184,6 +190,18 @@ describe("the live drawing", () => {
     expect(host.querySelectorAll("[data-diagram]")).toHaveLength(1);
     expect($("[data-diagram]").hasAttribute("data-live")).toBe(true);
     expect(sizeNow()).toBe("network");
+  });
+
+  it("keeps every Caltrain stop's link out of the tab order when a system is switched off and on again", async () => {
+    loadDiagram.mockResolvedValue({ lines: [] });
+    show(props());
+    show(props({ systems: off("bart") }));
+    await settle();
+    show(props({ systems: off("bart", "caltrain") }));
+    show(props({ systems: off("bart") }));
+    const links = [...host.querySelectorAll("a[data-station]")];
+    expect(links.map((a) => a.getAttribute("data-station"))).toContain("caltrain");
+    for (const a of links) expect(a.getAttribute("tabindex"), a.getAttribute("data-station")!).toBe("-1");
   });
 
   it("is drawn where the page has no drawing (Lines reached from another view), with the kit's Skeleton until then", async () => {

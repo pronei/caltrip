@@ -132,6 +132,11 @@ for (const theme of ["light", "dark"] as const) {
       expect(await shown(page)).toBe(false);
       await link(page, "Bay").focus();
       expect(await shown(page)).toBe(false);
+      // Lines (WP30) comes next: a live one, which needs no station, so the reason stays hidden.
+      await page.keyboard.press("Tab");
+      await expect(link(page, "Lines")).toBeFocused();
+      await expect(link(page, "Lines")).not.toHaveAttribute("aria-disabled");
+      expect(await shown(page)).toBe(false);
       await page.keyboard.press("Tab");
       await expect(link(page, "Area")).toBeFocused();
       await expect.poll(() => shown(page)).toBe(true);
@@ -144,7 +149,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
       // Back to a live shortcut: hidden again.
       await page.keyboard.press("Shift+Tab");
-      await expect(link(page, "Bay")).toBeFocused();
+      await expect(link(page, "Lines")).toBeFocused();
       await expect.poll(() => shown(page)).toBe(false);
     });
   });
@@ -179,14 +184,16 @@ test.describe("the reason, after a mouse click", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("the reason above the dimmed shortcuts is wider than them and stays inside the screen's margins", async ({ page }) => {
+  // Since WP30 the control is 320 wide and the reason, on one line, is narrower than it: what matters is that it isn't
+  // squeezed (one line, nothing clipped), sits centred over the shortcuts and stays inside the screen's margins.
+  test("the reason above the dimmed shortcuts is one unclipped line, centred on them and inside the screen's margins", async ({ page }) => {
     await open(page);
     await jump(page, { center: OAKLAND, zoom: 12 });
     await expect(link(page, "Area")).toHaveAttribute("aria-disabled", "true");
     await link(page, "Area").focus();
     await expect.poll(() => shown(page)).toBe(true);
     const box = (await hint(page).boundingBox())!, nav = (await page.getByRole("navigation", { name: "Map views" }).boundingBox())!;
-    expect(box.width).toBeGreaterThan(nav.width);
+    expect(await hint(page).evaluate((h) => h.scrollWidth <= h.clientWidth), "the reason isn't clipped").toBe(true);
     expect(box.x).toBeGreaterThanOrEqual(12);
     expect(box.x + box.width).toBeLessThanOrEqual(390 - 12);
     expect(box.y + box.height).toBeLessThanOrEqual(nav.y);

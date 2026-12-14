@@ -135,7 +135,7 @@ test.describe("on a wide screen", () => {
     }, p);
     for (const p of [at("san-francisco"), at("san-jose-diridon"), OAKLAND, HAYWARD]) expect(await onMap(p)).toBe(true);
     for (const p of [at("gilroy"), ANTIOCH, RICHMOND]) expect(await onMap(p)).toBe(false);
-    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Area", "Station"]);
+    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Lines", "Area", "Station"]);
   });
 
   test("at Bay, switching a system re-frames; once the map is dragged, switches leave it alone", async ({ page }) => {
@@ -382,7 +382,9 @@ test.describe("without script", () => {
     await page.goto("/map/");
     const views = page.getByRole("navigation", { name: "Map views" });
     await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");
-    await expect(views.getByRole("link")).toHaveCount(3);
+    // Four since WP30: Lines goes to its own page.
+    await expect(views.getByRole("link")).toHaveCount(4);
+    await expect(views.getByRole("link", { name: "Lines" })).toHaveAttribute("href", "/map/lines/");
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);

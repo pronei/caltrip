@@ -86,7 +86,8 @@ test.describe("the four shortcuts", () => {
       await expect(region(page)).toHaveCount(0);
       await expect(page.getByText("© OpenStreetMap contributors")).toBeVisible();
 
-      // Back to Lines from the map: the drawing comes from /map/diagram.json, and the map waits hidden.
+      // Back to Lines from the map: on this page the island's own children (the page's drawing) are shown again, and
+      // the map waits hidden.
       await link("Lines").click();
       await expect(page).toHaveURL(/\/map\/lines\/$/);
       await expect(link("Lines")).toHaveAttribute("aria-current", "page");
@@ -221,6 +222,19 @@ test.describe("systems", () => {
     await expect(millbrae).not.toHaveAttribute("data-join");
     await page.getByRole("switch", { name: /^BART/ }).click();
     await expect(millbrae).toHaveAttribute("data-join", /\S+ \S+/);
+  });
+
+  test("Caltrain off and on again leaves its stops' links out of the tab order: the region stays one tab stop", async ({ page }) => {
+    await open(page);
+    const inTabOrder = page.locator('[data-lines-region] a[data-station]:not([tabindex="-1"])');
+    await expect(inTabOrder).toHaveCount(0);
+    await page.getByRole("switch", { name: /^Caltrain/ }).click();
+    await page.getByRole("switch", { name: /^Caltrain/ }).click();
+    await expect(page.locator('[data-lines-region] a[data-station="san-francisco"]')).toBeAttached();
+    await expect(inTabOrder).toHaveCount(0);
+    await region(page).focus();
+    await page.keyboard.press("Tab");
+    await expect(zoom(page, "Zoom in")).toBeFocused();
   });
 
   test("a rider's switches from an earlier visit are drawn after hydration", async ({ page }) => {
