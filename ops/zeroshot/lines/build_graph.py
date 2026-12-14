@@ -40,10 +40,11 @@ NEON_ARGS = json.loads(os.environ.get("LINES_NEON_ARGS", "[]"))
 MODELS = {
     "planner": {"model": "claude-fable-5-2", "effort": "high"},
     "claude_writer": {"model": "claude-opus-5-5", "effort": "high", "sessionScope": "node_instance"},
-    "neon_writer": {"lane": NEON, "model": "gemini-4-neon", "effort": "xhigh", "sessionScope": "node_instance",
-                    "harnessConfig": {"args": NEON_ARGS}},
+    # Part B's writer and the acceptance review were Neon until 2026-12-13: its quota ran out inside
+    # stage 1 (run 01a272ab-6483-77a1-8328-214d1d658c3b), and the owner moved both to Opus at xhigh.
+    "neon_writer": {"model": "claude-opus-5-5", "effort": "xhigh", "sessionScope": "node_instance"},
     "code": {"model": "claude-opus-5-5", "effort": "max"},
-    "acceptance": {"lane": NEON, "model": "gemini-4-neon", "effort": "xhigh", "harnessConfig": {"args": NEON_ARGS}},
+    "acceptance": {"model": "claude-opus-5-5", "effort": "xhigh"},
 }
 TRIAL_MODELS = {
     "planner": {"model": "claude-haiku-5-5", "effort": "low"},

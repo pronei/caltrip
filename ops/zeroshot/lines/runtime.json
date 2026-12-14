@@ -15,11 +15,7 @@
     },
     "writerB_s1": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh",
       "sessionScope": "node_instance"
     },
@@ -38,11 +34,7 @@
     },
     "acceptance_s1": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh"
     },
     "writer_s2": {
@@ -66,11 +58,7 @@
     },
     "acceptance_s2": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh"
     },
     "writer_s3": {
@@ -94,11 +82,7 @@
     },
     "acceptance_s3": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh"
     },
     "writerA_s4": {
@@ -109,11 +93,7 @@
     },
     "writerB_s4": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh",
       "sessionScope": "node_instance"
     },
@@ -132,11 +112,7 @@
     },
     "acceptance_s4": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh"
     },
     "writer_s5": {
@@ -160,11 +136,7 @@
     },
     "acceptance_s5": {
       "kind": "agent",
-      "lane": {
-        "harness": "antigravity",
-        "provider": "google"
-      },
-      "model": "gemini-4-neon",
+      "model": "claude-opus-5-5",
       "effort": "xhigh"
     }
   }

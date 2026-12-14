@@ -46,7 +46,7 @@ Up to 10 review rounds a stage, and inside each round up to 5 tries at a green g
 | Code review, each stage | claude / anthropic | claude-opus-5-5 | max | fresh each round |
 | Acceptance review, each stage | antigravity / google | gemini-4-neon | xhigh | fresh each round |
 
-All on this Mac's own logins (`claude`, `agy`); no connection is declared. Neon runs at `xhigh`, the highest effort `agy` 1.5.30 offers for it; it refuses `max`. `agy` gets no extra arguments: in a two-stage trial of this graph's shape in a scratch repository (run `01a27293-041e-75a1-8531-4fce8b4827c2`, small models) the Neon writer wrote, ran a shell and committed as it is.
+**Since late on 2026-12-13 no node runs on Neon.** Its quota ran out inside stage 1, and the owner moved part B's writer and the acceptance review to `claude-opus-5-5` at `xhigh`; the wording below still calls them Neon's, because a resumed run keeps its graph. All on this Mac's own logins (`claude`, `agy`); no connection is declared. Neon runs at `xhigh`, the highest effort `agy` 1.5.30 offers for it; it refuses `max`. `agy` gets no extra arguments: in a two-stage trial of this graph's shape in a scratch repository (run `01a27293-041e-75a1-8531-4fce8b4827c2`, small models) the Neon writer wrote, ran a shell and committed as it is.
 
 ## Stage lines
 
