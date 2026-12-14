@@ -1,5 +1,5 @@
 // The shortcuts (WP23): Area and Station go to the Caltrain station nearest the middle of the map, so with none on
-// screen they are dimmed, say why and do nothing; Bay always goes. And an upright phone opens the Bay turned 30°, its
+// screen they are dimmed, say why and do nothing; Bay and Lines (WP30) always go. And an upright phone opens the Bay turned 30°, its
 // first paint already where the map lands. Each test reads the map root's data-* or window.__caltripMap, which a
 // PUBLIC_E2E=1 build sets.
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ async function open(page: Page, path = "/map/") {
   await page.goto(path);
   await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
 }
-const link = (page: Page, name: "Bay" | "Area" | "Station") => page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name, exact: true });
+const link = (page: Page, name: "Bay" | "Lines" | "Area" | "Station") => page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name, exact: true });
 const camera = (page: Page) => page.evaluate(() => {
   const m = (window as unknown as { __caltripMap: MapApi }).__caltripMap;
   const c = m.getCenter();
@@ -37,7 +37,7 @@ test.describe("on a wide screen", () => {
 
   test("with no Caltrain station on screen, Area and Station are dimmed, say why and go nowhere", async ({ page }) => {
     await open(page);
-    for (const name of ["Bay", "Area", "Station"] as const) await expect(link(page, name)).not.toHaveAttribute("aria-disabled");
+    for (const name of ["Bay", "Lines", "Area", "Station"] as const) await expect(link(page, name)).not.toHaveAttribute("aria-disabled");
     const bay = await camera(page);
 
     // Over Oakland, closer in: BART, and no Caltrain station inside the map.
@@ -46,7 +46,8 @@ test.describe("on a wide screen", () => {
       await expect(link(page, name)).toHaveAttribute("aria-disabled", "true");
       await expect(link(page, name)).toHaveAccessibleDescription(WHY);
     }
-    await expect(link(page, "Bay")).not.toHaveAttribute("aria-disabled");
+    // Bay and Lines always go: neither needs a station.
+    for (const name of ["Bay", "Lines"] as const) await expect(link(page, name)).not.toHaveAttribute("aria-disabled");
 
     // Enter on the dimmed Area: its click goes nowhere (the kit's guard prevents it), so the address and the camera stay.
     const before = await camera(page);
@@ -92,21 +93,21 @@ const shortcutBoxes = (page: Page) => page.evaluate(() => {
   return { box: { x: box.x, y: box.y, width: box.width, height: box.height, centre: box.x + box.width / 2 }, track: { width: track.width, height: track.height }, links };
 });
 
-test.describe("the shortcuts are the canvas's 264 × 44 (three of 88), centred on the visible map", () => {
+test.describe("the shortcuts are 320 × 44 (four of 80, with Lines since WP30), centred on the visible map", () => {
   for (const vp of [{ width: 1440, height: 900, centre: 520 }, { width: 390, height: 844, centre: 195 }]) {
     test(`at ${vp.width}×${vp.height}`, async ({ page }) => {
       await page.setViewportSize(vp);
       await open(page);
       const { box, track, links } = await shortcutBoxes(page);
-      expect(box.width).toBeCloseTo(264, 0);
+      expect(box.width).toBeCloseTo(320, 0);
       expect(box.height).toBeCloseTo(44, 0);
-      expect(track.width).toBeCloseTo(264, 0);
+      expect(track.width).toBeCloseTo(320, 0);
       expect(track.height).toBeCloseTo(44, 0);
       expect(box.centre).toBeCloseTo(vp.centre, 0);
-      expect(links).toHaveLength(3);
-      // Each link is a third of the track inside the kit's 3px padding ((264 − 6) / 3 = 86), and its target is 44 tall.
+      expect(links).toHaveLength(4);
+      // Each link is a quarter of the track inside the kit's 3px padding ((320 − 6) / 4 = 78.5), and its target is 44 tall.
       for (const l of links) {
-        expect(l.width).toBeGreaterThanOrEqual(86);
+        expect(l.width).toBeGreaterThanOrEqual(78.5);
         expect(l.hits).toBe(true);
       }
       if (vp.width === 1440) {
