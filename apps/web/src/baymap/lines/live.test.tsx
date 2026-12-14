@@ -77,6 +77,11 @@ describe("LiveDiagram", () => {
     const leaving = host.querySelectorAll('[data-leaving="bart:grey"] path');
     expect(leaving.length).toBeGreaterThan(0);
     expect([...host.querySelectorAll("[data-leaving]")].every((g) => g.getAttribute("data-leaving") === "bart:grey")).toBe(true);
+    // Painted whole first; two frames on, going (the CSS fades and thins them from there).
+    expect(host.querySelector("[data-departing]")!.hasAttribute("data-going")).toBe(false);
+    act(() => void vi.advanceTimersToNextFrame());
+    act(() => void vi.advanceTimersToNextFrame());
+    expect(host.querySelector("[data-departing]")!.hasAttribute("data-going")).toBe(true);
     // Doors' length, as the kit's motion values have it (live.tsx restates it).
     expect(DOORS_MS).toBe(DUR.doors);
     act(() => void vi.advanceTimersByTime(DOORS_MS - 1));

@@ -30,9 +30,10 @@ export type DiagramProps = {
   size?: DiagramSize;
   /**
    * Lines switched off a moment ago (WP32, ./live.tsx): their runs as they were drawn with `drawn` then, over the rest,
-   * leaving in one Depart (fade and thin). Everything else is drawn for the new set at once.
+   * leaving in one Depart (fade and thin) once `going` is set, a frame after they were painted whole. Everything else
+   * is drawn for the new set at once.
    */
-  leaving?: { lines: ReadonlySet<string>; drawn: ReadonlySet<string> } | null;
+  leaving?: { lines: ReadonlySet<string>; drawn: ReadonlySet<string>; going?: boolean } | null;
   /** Drawn over the svg in the same box (stage 4's trains layer). */
   children?: ReactNode;
   className?: string;
@@ -284,7 +285,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
 
         {/* 3b. Lines switched off a moment ago, leaving: casing, stroke and rail core as they were, in one Depart. */}
         {departing.length ? (
-          <g aria-hidden="true" data-departing="">
+          <g aria-hidden="true" data-departing="" data-going={leaving?.going ? "" : undefined}>
             {departing.map(({ line, runs }) =>
               runs.map((run, rIdx) => (
                 <g key={`d:${line.id}:${rIdx}`} data-leaving={line.id} data-in-trunk={run.inTrunk ? "" : undefined}>

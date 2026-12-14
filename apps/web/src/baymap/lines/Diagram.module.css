@@ -392,21 +392,24 @@
 }
 
 /* A line switched off (WP32): its runs leave in one Depart, slow off the mark, fading and thinning to nothing from the
-   width their system's rule gives them, over Doors' 220 ms (motion.json); ./live.tsx then drops them. */
-@keyframes lineDepart {
-  to { opacity: 0; stroke-width: 0; }
-}
+   width their system's rule gives them, over Doors' 220 ms (motion.json). ./live.tsx paints them whole, then marks
+   their group going a frame later, and drops them once the Depart is done. A transition, not keyframes: those live
+   only in the kit's motion.css and the app's app.css. */
 .leaving {
-  animation: lineDepart var(--ct-dur-doors) var(--ct-ease-depart) both;
+  transition: opacity var(--ct-dur-doors) var(--ct-ease-depart), stroke-width var(--ct-dur-doors) var(--ct-ease-depart);
+}
+/* Above every size's width rule (.root[data-size] .line[data-system]). */
+.root [data-departing][data-going] path.leaving {
+  opacity: 0;
+  stroke-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .name {
     transition: none;
   }
-  /* The twin: gone at once (./live.tsx doesn't keep them under reduced motion either). */
+  /* The twin: no transition (./live.tsx doesn't keep the runs under reduced motion either, so they go at once). */
   .leaving {
-    animation: none;
-    opacity: 0;
+    transition: none;
   }
 }

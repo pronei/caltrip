@@ -32,7 +32,7 @@ export function drawnFor(m: DiagramModel, on: SystemsOn, off: ReadonlySet<string
 const NONE: ReadonlySet<string> = new Set();
 
 export type LiveDiagramProps = { model: DiagramModel; systems: SystemsOn; off?: ReadonlySet<string>; size: DiagramSize; reduced?: boolean };
-type Leaving = { lines: ReadonlySet<string>; drawn: ReadonlySet<string> };
+type Leaving = { lines: ReadonlySet<string>; drawn: ReadonlySet<string>; going: boolean };
 
 /**
  * Doors' length, motion.json's dur.doors, as the kit's DUR has it (live.test.tsx holds the two equal): importing the
@@ -50,7 +50,8 @@ export function LiveDiagram({ model, systems, off, size, reduced = false }: Live
   const drawn = useMemo(() => drawnFor(model, systems, off), [model, systems, off]);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const before = useRef(drawn);
-  // Before paint, so the line never blinks out between the new drawing and its Depart.
+  // Before paint, so the line never blinks out between the new drawing and its Depart. Its runs are painted whole
+  // first: two frames on (one to paint them, one to flip) they are going, and Doors' length later they are dropped.
   useLayoutEffect(() => {
     const was = before.current;
     before.current = drawn;
@@ -60,9 +61,18 @@ export function LiveDiagram({ model, systems, off, size, reduced = false }: Live
       setLeaving(null);
       return undefined;
     }
-    setLeaving({ lines: gone, drawn: was });
-    const t = setTimeout(() => setLeaving(null), DOORS_MS);
-    return () => clearTimeout(t);
+    setLeaving({ lines: gone, drawn: was, going: false });
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let f = requestAnimationFrame(() => {
+      f = requestAnimationFrame(() => {
+        setLeaving((l) => l && { ...l, going: true });
+        t = setTimeout(() => setLeaving(null), DOORS_MS);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(f);
+      clearTimeout(t);
+    };
   }, [drawn, reduced]);
   return <Diagram model={model} drawn={drawn} size={size} leaving={leaving} />;
 }
