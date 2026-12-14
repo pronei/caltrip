@@ -1154,7 +1154,9 @@ test.describe("the cards, with motion", () => {
     await heads(page).nth(1).hover();
     await expect(bart).toHaveAttribute("data-state", "peek");
     await expect(bart).toHaveAttribute("data-up", "true");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    // The card's own motion done (its key's Arrive). Not the document's: the picked train's badge pulses on the Signal
+    // loop for as long as it is picked (e2e/map-badge.spec.ts), so the document always has one animation running.
+    await expect.poll(() => bart.evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
     const inside = await bart.locator('[role="region"]').evaluate((key) => {
       let p = key.parentElement!;
       while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
