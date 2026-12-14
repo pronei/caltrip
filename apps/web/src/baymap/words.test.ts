@@ -200,6 +200,25 @@ describe("a system's card in words", () => {
     expect(cardNote("bart", { on: true, missing: false, status: row({}) })).toBe("38 trains · estimated from BART’s stop times");
     expect(cardNote("bart", { on: true, missing: false, status: row({}), replay: true })).toBe("38 trains · replayed recording, illustrative");
   });
+  it("a card of a system with several lines counts them first, and with some off counts the drawn lines' trains (board 27)", () => {
+    const all = { of: 6, on: 6 };
+    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: all })).toBe("6 lines · 38 trains · estimated from BART’s stop times");
+    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 3, trains: 31 } })).toBe("3 of 6 lines · 31 trains · estimated from BART’s stop times");
+    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 5, trains: 1 } })).toBe("5 of 6 lines · 1 train · estimated from BART’s stop times");
+    // No trains on the lines drawn, on a fresh feed: it has none there, never that nothing runs.
+    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 1, trains: 0 } })).toBe("1 of 6 lines · no trains in BART’s stop times right now");
+    expect(cardNote("ferry", { on: true, missing: false, status: row({ system: "ferry", feed: "511", positions: "reported", vehicles: 7 }), lines: { of: 12, on: 12 } })).toBe("12 routes · 7 boats · positions from 511");
+    expect(cardNote("vta", { on: true, missing: false, status: row({ system: "vta", feed: "511", positions: "reported", vehicles: 0 }), lines: { of: 4, on: 4 } })).toBe("4 lines · no positions from 511 right now");
+    expect(cardNote("muni", { on: true, missing: false, heard: "waiting", lines: { of: 6, on: 2 } })).toBe("2 of 6 lines · Getting live data…");
+    expect(cardNote("muni", { on: true, missing: false, lines: { of: 6, on: 6 } })).toBe("6 lines · No live data right now");
+  });
+  it("off, a card counts its lines or routes in place of its operators; one line isn't counted", () => {
+    expect(cardNote("bart", { on: false, missing: false, status: row({}), lines: { of: 6, on: 0 } })).toBe("Off · 6 lines");
+    expect(cardNote("ferry", { on: false, missing: false, lines: { of: 12, on: 0 } })).toBe("Off · 12 routes");
+    expect(cardNote("rail", { on: false, missing: false, lines: { of: 2, on: 0 } })).toBe("Off · 2 lines");
+    expect(cardNote("caltrain", { on: false, missing: false, lines: { of: 1, on: 0 } })).toBe("Off");
+    expect(cardNote("bart", { on: true, missing: true, lines: { of: 6, on: 6 } })).toBe("Not in this week’s data");
+  });
 });
 
 describe("how old, in words", () => {

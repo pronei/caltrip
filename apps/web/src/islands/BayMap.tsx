@@ -19,12 +19,12 @@ import { chipMode, markState, netMarkState } from "../baymap/chips";
 import { caltrainFrom, pageOffsetMs, swatchColor, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
-import type { PageNetwork } from "../baymap/server";
+import type { PageNetwork, SystemLine } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { defaults, isUsual, load, loadLines, newlyOffScreen, save, saveLines, solo, switched, systemsLabel, type Drawn, type LineRef, type Switched, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { TIMETABLE, untilTimetable, type TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
@@ -63,8 +63,8 @@ export type BayMapProps = {
   extents: Extents;
   /** Systems with no lines in this week's data. */
   empty: SystemId[];
-  /** Each system's lines by name and colour, for its key. */
-  systemLines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  /** Each system's lines by id, name and colour, for its key and its line chips. */
+  systemLines: Partial<Record<SystemId, SystemLine[]>>;
   first: MapFirstPaint;
   notices: Record<string, string[]>;
   connections: Record<string, Connection[]>;
@@ -90,6 +90,7 @@ export function mapTitle(shortcut: Shortcut, name?: string): string {
  */
 const CARD_PARTS = { caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
 const MAP_FAILED = "The map couldn't load here. The lists below have everything it shows.";
+const NO_LINES: ReadonlySet<string> = new Set();
 const LOCATE_SAID: Record<LocateError, string> = {
   refused: "Location is turned off for this site. Allow it in your browser’s settings to see where you are.",
   unavailable: "Your device couldn’t tell where you are. Try again in a moment.",
@@ -154,6 +155,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const [stationOf, setStationOf] = useState(p.stationId ?? home);
   const [snapped, setSnapped] = useState<string | null>(p.shortcut === "area" ? (p.stationId ?? null) : null);
   const [systems, setSystems] = useState<SystemsOn>(defaults);
+  /** The lines switched off one by one (WP32): with `systems`, what both pictures draw (../baymap/systems.ts › Drawn). */
+  const [linesOff, setLinesOff] = useState<ReadonlySet<string>>(NO_LINES);
+  /** Every line a chip can switch, by system: what the one rule (switched) keeps the two kinds of switch in step over. */
+  const lineRefs = useMemo<LineRef[]>(() => Object.entries(p.systemLines).flatMap(([system, ls]) => (ls ?? []).map((l) => ({ id: l.id, system: system as SystemId }))), [p.systemLines]);
   const [pick, setPick] = useState<string | null>(null);
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
   const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
@@ -300,6 +305,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   snappedRef.current = snapped;
   const systemsRef = useRef(systems);
   systemsRef.current = systems;
+  const linesOffRef = useRef(linesOff);
+  linesOffRef.current = linesOff;
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
   /**
@@ -329,7 +336,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
     document.documentElement.setAttribute(ISLAND_ATTR, "");
     setHydrated(true);
-    setSystems(load(storage()));
+    const on = load(storage());
+    setSystems(on);
+    setLinesOff(loadLines(storage(), lineRefs, on));
     // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
     const choice = loadPane(storage());
     setPaneChoice(choice);
@@ -593,13 +602,17 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   }, [sheet, measure]);
 
   /**
-   * A new set of systems, from a switch or "Show the usual systems": kept on the device, drawn, and at Bay framed. The
-   * picked train's system switched off lets the train go, and the pane says so once.
+   * A new set of systems and lines, from a system's switch, a line's chip or "Show the usual systems", always through
+   * the one rule (../baymap/systems.ts › switched): kept on the device, drawn, and at Bay framed. The picked train's
+   * system switched off lets the train go, and the pane says so once.
    */
-  const putSystems = useCallback((next: SystemsOn) => {
+  const putDrawn = useCallback((d: Drawn) => {
+    const next = d.systems;
     const was = pickedSystemRef.current;
     setSystems(next);
+    setLinesOff(d.off);
     save(storage(), next);
+    saveLines(storage(), d.off);
     const c = controller.current;
     c?.setSystems(next);
     if (was && systemsRef.current[was] && !next[was]) {
@@ -624,8 +637,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     followBayRef.current = false;
     controller.current?.showPlace(at, 14);
   }, []);
-  const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
-  const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
+  const onSwitched = useCallback((e: Switched) => putDrawn(switched({ systems: systemsRef.current, off: linesOffRef.current }, e, lineRefs)), [putDrawn, lineRefs]);
+  const onSystem = useCallback((id: SystemId, on: boolean) => onSwitched({ kind: "system", id, on }), [onSwitched]);
+  const onLine = useCallback((id: string, on: boolean) => onSwitched({ kind: "line", id, on }), [onSwitched]);
+  const onUsual = useCallback(() => onSwitched({ kind: "usual" }), [onSwitched]);
 
   /**
    * The Systems button: the sheet to half, its system switches' heading at the top of the sheet's list, and focus
@@ -1109,6 +1124,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 onShow={onShow}
                 empty={p.empty}
                 lines={p.systemLines}
+                off={linesOff}
+                onLine={onLine}
+                vehicles={netView?.vehicles}
                 trains={positions}
                 picked={picked}
                 onPick={onPick}

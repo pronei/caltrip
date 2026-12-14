@@ -260,6 +260,13 @@ test("the Bay and Area pages' first scripts carry the trains list and the picked
   }
 });
 
+// The line chips (pane/LineChips.tsx, with baymap/lineLabel.ts) load after hydration (WP32): a literal of theirs stands for them.
+const LINE_CHIPS = "Ferry routes on the map";
+
+test("the line chips and their labels are in no map page's first script", () => {
+  for (const route of ["/map/", "/map/lines/", "/map/palo-alto/", "/map/palo-alto/platforms/"]) expect(firstScriptText(route), route).not.toContain(LINE_CHIPS);
+});
+
 test("the system chips are in the Area's first script and not the Bay's", () => {
   expect(firstScriptText("/map/palo-alto/")).toContain(CHIP);
   expect(firstScriptText("/map/")).not.toContain(CHIP);

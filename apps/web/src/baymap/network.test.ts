@@ -246,7 +246,7 @@ describe("the page network", () => {
     const fixture: PageNetwork = { ...N, lines: [line("c", "caltrain", "Caltrain"), line("m:10", "muni", "Line 10"), line("m:9", "muni", "Line 9"), line("r:b", "rail", "Capitol Corridor", ""), line("r:a", "rail", "Altamont Commuter Express")] };
     const key = systemLines(fixture);
     expect(key.muni!.map((l) => l.name)).toEqual(["Line 9", "Line 10"]);
-    expect(key.rail).toEqual([{ name: "Altamont Commuter Express", color: "#123456" }, { name: "Capitol Corridor", color: "var(--ct-system-rail)" }]);
+    expect(key.rail).toEqual([{ id: "r:a", name: "Altamont Commuter Express", color: "#123456" }, { id: "r:b", name: "Capitol Corridor", color: "var(--ct-system-rail)" }]);
     expect(key.caltrain).toBeUndefined();
   });
   it("this week's keys are in that order too, and Caltrain has none", () => {

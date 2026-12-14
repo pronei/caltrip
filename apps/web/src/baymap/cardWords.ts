@@ -34,9 +34,30 @@ const NEXT: Partial<Record<SystemId, string>> = { ferry: "Next sailing", rail: "
  * departure by the timetable when the service sends one (`status.nextAt`) and it is still ahead of the page's clock
  * (`now`), as `format` prints a clock time; otherwise it stops at "no positions from 511 right now".
  */
-export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
+export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard; lines?: LinesCount }): string {
   if (o.missing) return "Not in this week’s data";
-  if (!o.on) return OFF[id] ?? "Off";
+  const l = o.lines && o.lines.of > 1 ? o.lines : undefined;
+  // A system with more than one line always counts them first (WP32, board 27): "Off · 6 lines", "12 routes · 7 boats ·
+  // positions from 511", "3 of 6 lines · 31 trains · …". Its own "On ·" goes: the count says it is on.
+  if (!o.on) return l ? `Off · ${l.of} ${linesWord(id, l.of)}` : (OFF[id] ?? "Off");
+  if (!l) return liveNote(id, o);
+  const some = l.on < l.of;
+  // With some lines off, the trains counted are the drawn lines' (from the view's vehicles), not the system's row.
+  const status = some && o.status && l.trains !== undefined ? { ...o.status, vehicles: l.trains } : o.status;
+  const note = liveNote(id, { ...o, status }).replace(/^On · /, "");
+  return `${some ? `${l.on} of ${l.of}` : l.of} ${linesWord(id, l.of)} · ${note}`;
+}
+
+/**
+ * A system's lines for its card: `of` it has, `on` of them drawn, and `trains`, the view's vehicles on the drawn ones
+ * (said in place of the row's count while some are off).
+ */
+export type LinesCount = { of: number; on: number; trains?: number };
+
+/** "lines", or "routes" for the ferries: what a system's card counts. */
+export const linesWord = (system: SystemId, n: number): string => (system === "ferry" ? (n === 1 ? "route" : "routes") : n === 1 ? "line" : "lines");
+
+function liveNote(id: SystemId, o: { status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
   const s = o.status;
   // No row yet is not no row: until the stream has answered, nothing is said about live data.
   if (!s && o.heard === "waiting") return GETTING_LIVE;

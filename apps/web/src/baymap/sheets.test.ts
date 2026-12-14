@@ -269,7 +269,7 @@ describe("the Bay sheet", () => {
     expect(lastPlain(bayDoc({ trains: [], timetable: "loading" }), "BART")).toBe("Live positions need script.");
   });
   it("each system's key lists its lines by name", () => {
-    const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ name: "Blue", color: "#0099cc" }, { name: "Red", color: "#ff0000" }] } });
+    const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ id: "bart:blue", name: "Blue", color: "#0099cc" }, { id: "bart:red", name: "Red", color: "#ff0000" }] } });
     expect([...d.querySelectorAll("ul[aria-label='BART lines'] li")].map((l) => l.textContent)).toEqual(["Blue", "Red"]);
   });
   it("with no trains, says so", () => {

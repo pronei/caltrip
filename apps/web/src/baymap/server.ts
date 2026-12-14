@@ -295,12 +295,15 @@ export function interchanges(): Record<string, SystemId[]> {
 /**
  * Each system's lines by name and colour for its key (Caltrain's has none), in the order they sit side by side with
  * the system on alone (byKeyName). A line with no colour of its own shows its system's token, as the map draws it.
+ * Each carries its id: the line switches (WP32) are kept by it, and work before /map/network.json has loaded.
  */
-export function systemLines(n: PageNetwork = pageNetwork()): Partial<Record<SystemId, { name: string; color: string }[]>> {
-  const out: Partial<Record<SystemId, { name: string; color: string }[]>> = {};
-  for (const l of [...n.lines].sort(byKeyName)) if (l.system !== "caltrain") (out[l.system] ??= []).push({ name: l.name, color: swatchColor(l.system, l.color) });
+export function systemLines(n: PageNetwork = pageNetwork()): Partial<Record<SystemId, SystemLine[]>> {
+  const out: Partial<Record<SystemId, SystemLine[]>> = {};
+  for (const l of [...n.lines].sort(byKeyName)) if (l.system !== "caltrain") (out[l.system] ??= []).push({ id: l.id, name: l.name, color: swatchColor(l.system, l.color) });
   return out;
 }
+/** A line in its system's key and among its chips. */
+export type SystemLine = { id: string; name: string; color: string };
 
 /** Systems with no lines this week. */
 export function emptySystems(): SystemId[] {
