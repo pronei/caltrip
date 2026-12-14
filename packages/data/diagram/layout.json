@@ -1,0 +1,3433 @@
+{
+  "version": 1,
+  "grid": {
+    "cols": 170,
+    "rows": 180
+  },
+  "stations": {
+    "22nd-street": {
+      "at": [
+        66,
+        56
+      ],
+      "name": "W"
+    },
+    "bayshore": {
+      "at": [
+        66,
+        66
+      ],
+      "name": "W"
+    },
+    "belmont": {
+      "at": [
+        66,
+        102
+      ],
+      "name": "W"
+    },
+    "blossom-hill": {
+      "at": [
+        66,
+        162
+      ],
+      "name": "W"
+    },
+    "broadway": {
+      "at": [
+        66,
+        82
+      ],
+      "name": "W"
+    },
+    "burlingame": {
+      "at": [
+        66,
+        86
+      ],
+      "name": "W"
+    },
+    "california-avenue": {
+      "at": [
+        66,
+        122
+      ],
+      "name": "W"
+    },
+    "capitol": {
+      "at": [
+        66,
+        158
+      ],
+      "name": "W"
+    },
+    "college-park": {
+      "at": [
+        66,
+        146
+      ],
+      "name": "W"
+    },
+    "gilroy": {
+      "at": [
+        66,
+        174
+      ],
+      "name": "W"
+    },
+    "hayward-park": {
+      "at": [
+        66,
+        94
+      ],
+      "name": "W"
+    },
+    "hillsdale": {
+      "at": [
+        66,
+        98
+      ],
+      "name": "E"
+    },
+    "lawrence": {
+      "at": [
+        66,
+        138
+      ],
+      "name": "W"
+    },
+    "menlo-park": {
+      "at": [
+        66,
+        114
+      ],
+      "name": "W"
+    },
+    "millbrae": {
+      "at": [
+        66,
+        78
+      ],
+      "name": "E"
+    },
+    "morgan-hill": {
+      "at": [
+        66,
+        166
+      ],
+      "name": "W"
+    },
+    "mountain-view": {
+      "at": [
+        66,
+        130
+      ],
+      "name": "W"
+    },
+    "palo-alto": {
+      "at": [
+        66,
+        118
+      ],
+      "name": "W"
+    },
+    "redwood-city": {
+      "at": [
+        66,
+        110
+      ],
+      "name": "W"
+    },
+    "san-antonio": {
+      "at": [
+        66,
+        126
+      ],
+      "name": "W"
+    },
+    "san-bruno": {
+      "at": [
+        66,
+        74
+      ],
+      "name": "W"
+    },
+    "san-carlos": {
+      "at": [
+        66,
+        106
+      ],
+      "name": "W"
+    },
+    "san-francisco": {
+      "at": [
+        66,
+        50
+      ],
+      "name": "NE"
+    },
+    "san-jose-diridon": {
+      "at": [
+        66,
+        150
+      ],
+      "name": "NW"
+    },
+    "san-martin": {
+      "at": [
+        66,
+        170
+      ],
+      "name": "W"
+    },
+    "san-mateo": {
+      "at": [
+        66,
+        90
+      ],
+      "name": "E"
+    },
+    "santa-clara": {
+      "at": [
+        66,
+        142
+      ],
+      "name": "W"
+    },
+    "south-san-francisco": {
+      "at": [
+        66,
+        70
+      ],
+      "name": "E"
+    },
+    "sunnyvale": {
+      "at": [
+        66,
+        134
+      ],
+      "name": "W"
+    },
+    "tamien": {
+      "at": [
+        66,
+        154
+      ],
+      "name": "W"
+    },
+    "bart:12th-st-oakland-city-center-bart": {
+      "at": [
+        120,
+        48
+      ],
+      "name": "NE"
+    },
+    "bart:19th-st-oakland-bart": {
+      "at": [
+        120,
+        44
+      ],
+      "name": "E"
+    },
+    "bart:901109": {
+      "at": [
+        114,
+        50
+      ],
+      "name": "SW"
+    },
+    "bart:901509": {
+      "at": [
+        54,
+        48
+      ],
+      "name": "E"
+    },
+    "bart:901609": {
+      "at": [
+        50,
+        52
+      ],
+      "name": "E"
+    },
+    "bart:901709": {
+      "at": [
+        46,
+        56
+      ],
+      "name": "NE"
+    },
+    "bart:901809": {
+      "at": [
+        42,
+        60
+      ],
+      "name": "NE"
+    },
+    "bart:902109": {
+      "at": [
+        120,
+        62
+      ],
+      "name": "E"
+    },
+    "bart:902409": {
+      "at": [
+        120,
+        86
+      ],
+      "name": "E"
+    },
+    "bart:902509": {
+      "at": [
+        120,
+        94
+      ],
+      "name": "E"
+    },
+    "bart:902609": {
+      "at": [
+        120,
+        100
+      ],
+      "name": "E"
+    },
+    "bart:902709": {
+      "at": [
+        120,
+        106
+      ],
+      "name": "E"
+    },
+    "bart:902909": {
+      "at": [
+        120,
+        118
+      ],
+      "name": "E"
+    },
+    "bart:903109": {
+      "at": [
+        123.83,
+        40
+      ],
+      "name": "E"
+    },
+    "bart:903209": {
+      "at": [
+        127.66,
+        40
+      ],
+      "name": "E"
+    },
+    "bart:903309": {
+      "at": [
+        131.05,
+        38.95
+      ],
+      "name": "E"
+    },
+    "bart:903609": {
+      "at": [
+        139.17,
+        30.83
+      ],
+      "name": "E"
+    },
+    "bart:903709": {
+      "at": [
+        141.88,
+        28.12
+      ],
+      "name": "E"
+    },
+    "bart:903809": {
+      "at": [
+        144.59,
+        25.41
+      ],
+      "name": "E"
+    },
+    "bart:904109": {
+      "at": [
+        120,
+        36
+      ],
+      "name": "E"
+    },
+    "bart:904209": {
+      "at": [
+        120,
+        32
+      ],
+      "name": "E"
+    },
+    "bart:904309": {
+      "at": [
+        120,
+        28
+      ],
+      "name": "E"
+    },
+    "bart:904409": {
+      "at": [
+        120,
+        24
+      ],
+      "name": "E"
+    },
+    "bart:905109": {
+      "at": [
+        128,
+        98
+      ],
+      "name": "E"
+    },
+    "bart:905209": {
+      "at": [
+        135,
+        98
+      ],
+      "name": "E"
+    },
+    "bart:906109": {
+      "at": [
+        43,
+        69
+      ],
+      "name": "W"
+    },
+    "bart:906209": {
+      "at": [
+        48,
+        74
+      ],
+      "name": "W"
+    },
+    "bart:906309": {
+      "at": [
+        55,
+        78
+      ],
+      "name": "N"
+    },
+    "bart:908209": {
+      "at": [
+        147.29,
+        22.71
+      ],
+      "name": "E"
+    },
+    "bart:908309": {
+      "at": [
+        150,
+        20
+      ],
+      "name": "E"
+    },
+    "bart:909509": {
+      "at": [
+        112,
+        132
+      ],
+      "name": "NW"
+    },
+    "bart:civic-center-bart": {
+      "at": [
+        64,
+        36
+      ],
+      "name": "N"
+    },
+    "bart:daly-city-bart": {
+      "at": [
+        38,
+        64
+      ],
+      "name": "SW"
+    },
+    "bart:dublin-pleasanton-bart": {
+      "at": [
+        142,
+        98
+      ],
+      "name": "N"
+    },
+    "bart:el-cerrito-del-norte-bart": {
+      "at": [
+        120,
+        20
+      ],
+      "name": "E"
+    },
+    "bart:embarcadero-bart": {
+      "at": [
+        94,
+        36
+      ],
+      "name": "N"
+    },
+    "bart:fruitvale": {
+      "at": [
+        120,
+        70
+      ],
+      "name": "E"
+    },
+    "bart:great-mall-milpitas-bart": {
+      "at": [
+        118,
+        126
+      ],
+      "name": "N"
+    },
+    "bart:macarthur-bart": {
+      "at": [
+        120,
+        40
+      ],
+      "name": "NE"
+    },
+    "bart:millbrae-bart": {
+      "at": [
+        64,
+        78
+      ],
+      "name": "E"
+    },
+    "bart:montgomery-bart": {
+      "at": [
+        84,
+        36
+      ],
+      "name": "S"
+    },
+    "bart:oak": {
+      "at": [
+        128,
+        78
+      ],
+      "name": "E"
+    },
+    "bart:oakland-coliseum-bart": {
+      "at": [
+        120,
+        78
+      ],
+      "name": "W"
+    },
+    "bart:pleasant-hill-bart": {
+      "at": [
+        136.46,
+        33.54
+      ],
+      "name": "E"
+    },
+    "bart:powell": {
+      "at": [
+        72,
+        36
+      ],
+      "name": "SE"
+    },
+    "bart:richmond-bart-amtrak": {
+      "at": [
+        120,
+        16
+      ],
+      "name": "E"
+    },
+    "bart:sfo": {
+      "at": [
+        60,
+        78
+      ],
+      "name": "S"
+    },
+    "bart:union-city-bart": {
+      "at": [
+        120,
+        112
+      ],
+      "name": "E"
+    },
+    "bart:walnut-creek-bart": {
+      "at": [
+        133.76,
+        36.24
+      ],
+      "name": "E"
+    },
+    "bart:warm-springs-south-fremont-bart": {
+      "at": [
+        120,
+        124
+      ],
+      "name": "NE"
+    },
+    "vta:64747": {
+      "at": [
+        84,
+        144
+      ],
+      "name": "E"
+    },
+    "vta:64748": {
+      "at": [
+        84,
+        142
+      ],
+      "name": "E"
+    },
+    "vta:64749": {
+      "at": [
+        84,
+        140
+      ],
+      "name": "E"
+    },
+    "vta:great-mall-milpitas-bart": {
+      "at": [
+        118,
+        128
+      ],
+      "name": "E"
+    },
+    "vta:mountain-view-station": {
+      "at": [
+        68,
+        130
+      ],
+      "name": "E"
+    },
+    "vta:ps-aldr": {
+      "at": [
+        99.93,
+        128
+      ],
+      "name": "E"
+    },
+    "vta:ps-alum": {
+      "at": [
+        118,
+        140
+      ],
+      "name": "E"
+    },
+    "vta:ps-basc": {
+      "at": [
+        61.41,
+        154.59
+      ],
+      "name": "E"
+    },
+    "vta:ps-bayp": {
+      "at": [
+        86,
+        118
+      ],
+      "name": "E"
+    },
+    "vta:ps-blsm": {
+      "at": [
+        72,
+        165.88
+      ],
+      "name": "E"
+    },
+    "vta:ps-bona": {
+      "at": [
+        84,
+        126
+      ],
+      "name": "E"
+    },
+    "vta:ps-borr": {
+      "at": [
+        72,
+        116.31
+      ],
+      "name": "E"
+    },
+    "vta:ps-brnm": {
+      "at": [
+        72,
+        160.46
+      ],
+      "name": "E"
+    },
+    "vta:ps-brrs": {
+      "at": [
+        118,
+        134
+      ],
+      "name": "E"
+    },
+    "vta:ps-cdms": {
+      "at": [
+        79.45,
+        150.55
+      ],
+      "name": "E"
+    },
+    "vta:ps-chmp": {
+      "at": [
+        84,
+        116
+      ],
+      "name": "NW"
+    },
+    "vta:ps-cisc": {
+      "at": [
+        92.39,
+        124.39
+      ],
+      "name": "E"
+    },
+    "vta:ps-civc": {
+      "at": [
+        84,
+        136
+      ],
+      "name": "E"
+    },
+    "vta:ps-cmbl": {
+      "at": [
+        56.47,
+        159.53
+      ],
+      "name": "E"
+    },
+    "vta:ps-comp": {
+      "at": [
+        84,
+        128
+      ],
+      "name": "E"
+    },
+    "vta:ps-conv": {
+      "at": [
+        84,
+        146
+      ],
+      "name": "E"
+    },
+    "vta:ps-cptl": {
+      "at": [
+        71.83,
+        157.83
+      ],
+      "name": "E"
+    },
+    "vta:ps-crop": {
+      "at": [
+        118,
+        130
+      ],
+      "name": "E"
+    },
+    "vta:ps-crss": {
+      "at": [
+        72,
+        113.75
+      ],
+      "name": "E"
+    },
+    "vta:ps-cttl": {
+      "at": [
+        72,
+        171.29
+      ],
+      "name": "E"
+    },
+    "vta:ps-curt": {
+      "at": [
+        69.91,
+        155.91
+      ],
+      "name": "E"
+    },
+    "vta:ps-fair": {
+      "at": [
+        72.57,
+        111.43
+      ],
+      "name": "E"
+    },
+    "vta:ps-frtd": {
+      "at": [
+        63.89,
+        152.11
+      ],
+      "name": "E"
+    },
+    "vta:ps-gish": {
+      "at": [
+        84,
+        134
+      ],
+      "name": "E"
+    },
+    "vta:ps-gram": {
+      "at": [
+        80,
+        112
+      ],
+      "name": "E"
+    },
+    "vta:ps-grml": {
+      "at": [
+        108.96,
+        128
+      ],
+      "name": "E"
+    },
+    "vta:ps-haml": {
+      "at": [
+        58.94,
+        157.06
+      ],
+      "name": "E"
+    },
+    "vta:ps-host": {
+      "at": [
+        118,
+        132
+      ],
+      "name": "E"
+    },
+    "vta:ps-japn": {
+      "at": [
+        84,
+        138
+      ],
+      "name": "E"
+    },
+    "vta:ps-krna": {
+      "at": [
+        84,
+        130
+      ],
+      "name": "E"
+    },
+    "vta:ps-lick": {
+      "at": [
+        82,
+        114
+      ],
+      "name": "E"
+    },
+    "vta:ps-lock": {
+      "at": [
+        72,
+        118.86
+      ],
+      "name": "E"
+    },
+    "vta:ps-metr": {
+      "at": [
+        84,
+        132
+      ],
+      "name": "E"
+    },
+    "vta:ps-midd": {
+      "at": [
+        71.62,
+        126.38
+      ],
+      "name": "E"
+    },
+    "vta:ps-mkee": {
+      "at": [
+        118,
+        138
+      ],
+      "name": "E"
+    },
+    "vta:ps-moff": {
+      "at": [
+        72,
+        121.42
+      ],
+      "name": "E"
+    },
+    "vta:ps-nasa": {
+      "at": [
+        72,
+        123.98
+      ],
+      "name": "E"
+    },
+    "vta:ps-ohlo": {
+      "at": [
+        72,
+        163.17
+      ],
+      "name": "E"
+    },
+    "vta:ps-oldi": {
+      "at": [
+        78,
+        110
+      ],
+      "name": "E"
+    },
+    "vta:ps-orch": {
+      "at": [
+        84,
+        124
+      ],
+      "name": "E"
+    },
+    "vta:ps-penc": {
+      "at": [
+        118,
+        136
+      ],
+      "name": "E"
+    },
+    "vta:ps-race": {
+      "at": [
+        64,
+        152
+      ],
+      "name": "E"
+    },
+    "vta:ps-ream": {
+      "at": [
+        76.19,
+        108.19
+      ],
+      "name": "E"
+    },
+    "vta:ps-roak": {
+      "at": [
+        84,
+        122
+      ],
+      "name": "E"
+    },
+    "vta:ps-sfnd": {
+      "at": [
+        75,
+        150
+      ],
+      "name": "E"
+    },
+    "vta:ps-snll": {
+      "at": [
+        72,
+        168.59
+      ],
+      "name": "E"
+    },
+    "vta:ps-tamn": {
+      "at": [
+        68,
+        154
+      ],
+      "name": "E"
+    },
+    "vta:ps-tasm": {
+      "at": [
+        84,
+        120
+      ],
+      "name": "W"
+    },
+    "vta:ps-trsa": {
+      "at": [
+        72,
+        174
+      ],
+      "name": "E"
+    },
+    "vta:ps-vien": {
+      "at": [
+        74.38,
+        109.62
+      ],
+      "name": "E"
+    },
+    "vta:ps-virg": {
+      "at": [
+        74.44,
+        154
+      ],
+      "name": "E"
+    },
+    "vta:ps-whis": {
+      "at": [
+        69.81,
+        128.19
+      ],
+      "name": "E"
+    },
+    "vta:ps-winc": {
+      "at": [
+        54,
+        162
+      ],
+      "name": "W"
+    },
+    "vta:san-jose-diridon-station": {
+      "at": [
+        70,
+        150
+      ],
+      "name": "E"
+    },
+    "muni:13266": {
+      "at": [
+        20,
+        38
+      ],
+      "name": "E"
+    },
+    "muni:13358": {
+      "at": [
+        26.62,
+        50.62
+      ],
+      "name": "E"
+    },
+    "muni:13376": {
+      "at": [
+        27.77,
+        51.77
+      ],
+      "name": "E"
+    },
+    "muni:13403": {
+      "at": [
+        25.46,
+        49.46
+      ],
+      "name": "E"
+    },
+    "muni:13537": {
+      "at": [
+        45.61,
+        52.39
+      ],
+      "name": "E"
+    },
+    "muni:13599": {
+      "at": [
+        10,
+        28
+      ],
+      "name": "E"
+    },
+    "muni:13600": {
+      "at": [
+        9,
+        27
+      ],
+      "name": "E"
+    },
+    "muni:13602": {
+      "at": [
+        8,
+        26
+      ],
+      "name": "E"
+    },
+    "muni:13715": {
+      "at": [
+        32.38,
+        56.38
+      ],
+      "name": "E"
+    },
+    "muni:13717": {
+      "at": [
+        31.23,
+        55.23
+      ],
+      "name": "E"
+    },
+    "muni:13718": {
+      "at": [
+        33.54,
+        57.54
+      ],
+      "name": "E"
+    },
+    "muni:13909": {
+      "at": [
+        54,
+        35.4
+      ],
+      "name": "E"
+    },
+    "muni:13912": {
+      "at": [
+        53.53,
+        32.53
+      ],
+      "name": "E"
+    },
+    "muni:13914": {
+      "at": [
+        54,
+        33.86
+      ],
+      "name": "E"
+    },
+    "muni:13984": {
+      "at": [
+        46,
+        41.14
+      ],
+      "name": "E"
+    },
+    "muni:13987": {
+      "at": [
+        46,
+        42.28
+      ],
+      "name": "E"
+    },
+    "muni:13994": {
+      "at": [
+        46,
+        46.84
+      ],
+      "name": "E"
+    },
+    "muni:13995": {
+      "at": [
+        46,
+        47.98
+      ],
+      "name": "E"
+    },
+    "muni:14004": {
+      "at": [
+        46,
+        51.41
+      ],
+      "name": "E"
+    },
+    "muni:14006": {
+      "at": [
+        54,
+        38.47
+      ],
+      "name": "E"
+    },
+    "muni:14506": {
+      "at": [
+        98,
+        46
+      ],
+      "name": "E"
+    },
+    "muni:14509": {
+      "at": [
+        98,
+        44
+      ],
+      "name": "SW"
+    },
+    "muni:14787": {
+      "at": [
+        44,
+        54
+      ],
+      "name": "E"
+    },
+    "muni:15118": {
+      "at": [
+        52.44,
+        31.44
+      ],
+      "name": "E"
+    },
+    "muni:15193": {
+      "at": [
+        49.19,
+        28.19
+      ],
+      "name": "E"
+    },
+    "muni:15195": {
+      "at": [
+        48.1,
+        27.1
+      ],
+      "name": "E"
+    },
+    "muni:15198": {
+      "at": [
+        45.93,
+        24.93
+      ],
+      "name": "E"
+    },
+    "muni:15199": {
+      "at": [
+        44.85,
+        23.85
+      ],
+      "name": "E"
+    },
+    "muni:15202": {
+      "at": [
+        43.76,
+        22.76
+      ],
+      "name": "E"
+    },
+    "muni:15203": {
+      "at": [
+        42.68,
+        21.68
+      ],
+      "name": "E"
+    },
+    "muni:15205": {
+      "at": [
+        41.59,
+        20.59
+      ],
+      "name": "E"
+    },
+    "muni:15207": {
+      "at": [
+        40.51,
+        19.51
+      ],
+      "name": "E"
+    },
+    "muni:15209": {
+      "at": [
+        39.42,
+        18.42
+      ],
+      "name": "E"
+    },
+    "muni:15211": {
+      "at": [
+        37.25,
+        16.25
+      ],
+      "name": "E"
+    },
+    "muni:15213": {
+      "at": [
+        36.17,
+        15.17
+      ],
+      "name": "E"
+    },
+    "muni:15215": {
+      "at": [
+        35.08,
+        14.08
+      ],
+      "name": "E"
+    },
+    "muni:15219": {
+      "at": [
+        47.02,
+        26.02
+      ],
+      "name": "E"
+    },
+    "muni:15223": {
+      "at": [
+        34,
+        13
+      ],
+      "name": "E"
+    },
+    "muni:15224": {
+      "at": [
+        38.34,
+        17.34
+      ],
+      "name": "E"
+    },
+    "muni:15234": {
+      "at": [
+        84,
+        50
+      ],
+      "name": "E"
+    },
+    "muni:15239": {
+      "at": [
+        68,
+        50
+      ],
+      "name": "E"
+    },
+    "muni:15418": {
+      "at": [
+        40,
+        58
+      ],
+      "name": "E"
+    },
+    "muni:15419": {
+      "at": [
+        54,
+        40
+      ],
+      "name": "SW"
+    },
+    "muni:15726": {
+      "at": [
+        46,
+        40
+      ],
+      "name": "NW"
+    },
+    "muni:15728": {
+      "at": [
+        38,
+        40
+      ],
+      "name": "E"
+    },
+    "muni:15730": {
+      "at": [
+        30,
+        40
+      ],
+      "name": "E"
+    },
+    "muni:15779": {
+      "at": [
+        29.17,
+        47.17
+      ],
+      "name": "E"
+    },
+    "muni:15784": {
+      "at": [
+        38.2,
+        56.2
+      ],
+      "name": "E"
+    },
+    "muni:15787": {
+      "at": [
+        32.78,
+        50.78
+      ],
+      "name": "E"
+    },
+    "muni:15788": {
+      "at": [
+        30.98,
+        48.98
+      ],
+      "name": "E"
+    },
+    "muni:15794": {
+      "at": [
+        36.39,
+        54.39
+      ],
+      "name": "E"
+    },
+    "muni:15797": {
+      "at": [
+        34.59,
+        52.59
+      ],
+      "name": "E"
+    },
+    "muni:15806": {
+      "at": [
+        27.1,
+        46
+      ],
+      "name": "E"
+    },
+    "muni:16172": {
+      "at": [
+        28.92,
+        52.92
+      ],
+      "name": "E"
+    },
+    "muni:16174": {
+      "at": [
+        30.08,
+        54.08
+      ],
+      "name": "E"
+    },
+    "muni:16214": {
+      "at": [
+        46,
+        43.42
+      ],
+      "name": "E"
+    },
+    "muni:16216": {
+      "at": [
+        46,
+        45.7
+      ],
+      "name": "E"
+    },
+    "muni:16219": {
+      "at": [
+        24.31,
+        48.31
+      ],
+      "name": "E"
+    },
+    "muni:16221": {
+      "at": [
+        46,
+        44.56
+      ],
+      "name": "E"
+    },
+    "muni:16223": {
+      "at": [
+        23.15,
+        47.15
+      ],
+      "name": "E"
+    },
+    "muni:16257": {
+      "at": [
+        34.69,
+        58.69
+      ],
+      "name": "E"
+    },
+    "muni:16265": {
+      "at": [
+        35.85,
+        59.85
+      ],
+      "name": "E"
+    },
+    "muni:16269": {
+      "at": [
+        37,
+        61
+      ],
+      "name": "W"
+    },
+    "muni:16274": {
+      "at": [
+        41,
+        57
+      ],
+      "name": "E"
+    },
+    "muni:16277": {
+      "at": [
+        44.81,
+        53.19
+      ],
+      "name": "E"
+    },
+    "muni:16284": {
+      "at": [
+        43,
+        55
+      ],
+      "name": "E"
+    },
+    "muni:16287": {
+      "at": [
+        42,
+        56
+      ],
+      "name": "E"
+    },
+    "muni:16503": {
+      "at": [
+        22,
+        46
+      ],
+      "name": "W"
+    },
+    "muni:16616": {
+      "at": [
+        19,
+        37
+      ],
+      "name": "E"
+    },
+    "muni:16620": {
+      "at": [
+        18,
+        36
+      ],
+      "name": "E"
+    },
+    "muni:16622": {
+      "at": [
+        17,
+        35
+      ],
+      "name": "E"
+    },
+    "muni:16626": {
+      "at": [
+        16,
+        34
+      ],
+      "name": "E"
+    },
+    "muni:16628": {
+      "at": [
+        15,
+        33
+      ],
+      "name": "E"
+    },
+    "muni:16632": {
+      "at": [
+        13,
+        31
+      ],
+      "name": "E"
+    },
+    "muni:16634": {
+      "at": [
+        12,
+        30
+      ],
+      "name": "E"
+    },
+    "muni:16636": {
+      "at": [
+        11,
+        29
+      ],
+      "name": "E"
+    },
+    "muni:16640": {
+      "at": [
+        14,
+        32
+      ],
+      "name": "E"
+    },
+    "muni:16739": {
+      "at": [
+        22,
+        40
+      ],
+      "name": "W"
+    },
+    "muni:16898": {
+      "at": [
+        22,
+        43
+      ],
+      "name": "E"
+    },
+    "muni:17113": {
+      "at": [
+        24.55,
+        46
+      ],
+      "name": "E"
+    },
+    "muni:17252": {
+      "at": [
+        54,
+        36.93
+      ],
+      "name": "E"
+    },
+    "muni:17342": {
+      "at": [
+        70,
+        64.5
+      ],
+      "name": "E"
+    },
+    "muni:17343": {
+      "at": [
+        70,
+        63.33
+      ],
+      "name": "E"
+    },
+    "muni:17345": {
+      "at": [
+        70,
+        62.17
+      ],
+      "name": "E"
+    },
+    "muni:17352": {
+      "at": [
+        70,
+        56.33
+      ],
+      "name": "E"
+    },
+    "muni:17353": {
+      "at": [
+        69.17,
+        56
+      ],
+      "name": "E"
+    },
+    "muni:17354": {
+      "at": [
+        68,
+        56
+      ],
+      "name": "E"
+    },
+    "muni:17355": {
+      "at": [
+        68,
+        54.8
+      ],
+      "name": "E"
+    },
+    "muni:17356": {
+      "at": [
+        68,
+        53.6
+      ],
+      "name": "E"
+    },
+    "muni:17357": {
+      "at": [
+        68,
+        52.4
+      ],
+      "name": "E"
+    },
+    "muni:17358": {
+      "at": [
+        68,
+        51.2
+      ],
+      "name": "E"
+    },
+    "muni:17390": {
+      "at": [
+        70,
+        57.5
+      ],
+      "name": "E"
+    },
+    "muni:17391": {
+      "at": [
+        70,
+        58.67
+      ],
+      "name": "E"
+    },
+    "muni:17392": {
+      "at": [
+        70,
+        59.83
+      ],
+      "name": "E"
+    },
+    "muni:17393": {
+      "at": [
+        70,
+        61
+      ],
+      "name": "E"
+    },
+    "muni:17394": {
+      "at": [
+        70,
+        65.67
+      ],
+      "name": "E"
+    },
+    "muni:17395": {
+      "at": [
+        69.17,
+        66
+      ],
+      "name": "E"
+    },
+    "muni:17396": {
+      "at": [
+        68,
+        66
+      ],
+      "name": "E"
+    },
+    "muni:17869": {
+      "at": [
+        7,
+        25
+      ],
+      "name": "E"
+    },
+    "muni:17872": {
+      "at": [
+        70,
+        46
+      ],
+      "name": "E"
+    },
+    "muni:17873": {
+      "at": [
+        70,
+        43
+      ],
+      "name": "E"
+    },
+    "muni:17874": {
+      "at": [
+        70,
+        30
+      ],
+      "name": "E"
+    },
+    "muni:17876": {
+      "at": [
+        70,
+        26
+      ],
+      "name": "E"
+    },
+    "muni:17999": {
+      "at": [
+        50.27,
+        29.27
+      ],
+      "name": "E"
+    },
+    "muni:18032": {
+      "at": [
+        51.36,
+        30.36
+      ],
+      "name": "E"
+    },
+    "muni:18136": {
+      "at": [
+        21,
+        39
+      ],
+      "name": "E"
+    },
+    "muni:18155": {
+      "at": [
+        46,
+        49.13
+      ],
+      "name": "E"
+    },
+    "muni:18157": {
+      "at": [
+        46,
+        50.27
+      ],
+      "name": "E"
+    },
+    "muni:civic-center-bart": {
+      "at": [
+        64,
+        40
+      ],
+      "name": "E"
+    },
+    "muni:embarcadero-bart": {
+      "at": [
+        94,
+        40
+      ],
+      "name": "E"
+    },
+    "muni:montgomery-bart": {
+      "at": [
+        84,
+        40
+      ],
+      "name": "E"
+    },
+    "muni:powell": {
+      "at": [
+        72,
+        40
+      ],
+      "name": "E"
+    },
+    "ferry:43002": {
+      "at": [
+        103,
+        23
+      ],
+      "name": "E"
+    },
+    "ferry:43003": {
+      "at": [
+        92,
+        16
+      ],
+      "name": "E"
+    },
+    "ferry:43004": {
+      "at": [
+        96,
+        12
+      ],
+      "name": "E"
+    },
+    "ferry:43007": {
+      "at": [
+        100,
+        16
+      ],
+      "name": "E"
+    },
+    "ferry:7205": {
+      "at": [
+        78,
+        74
+      ],
+      "name": "E"
+    },
+    "ferry:7206": {
+      "at": [
+        106,
+        72
+      ],
+      "name": "E"
+    },
+    "ferry:7207": {
+      "at": [
+        104,
+        62
+      ],
+      "name": "E"
+    },
+    "ferry:7208": {
+      "at": [
+        106,
+        60
+      ],
+      "name": "E"
+    },
+    "ferry:7209": {
+      "at": [
+        106,
+        56
+      ],
+      "name": "E"
+    },
+    "ferry:7211": {
+      "at": [
+        108,
+        27
+      ],
+      "name": "N"
+    },
+    "ferry:7213": {
+      "at": [
+        106,
+        8
+      ],
+      "name": "E"
+    },
+    "ferry:7215": {
+      "at": [
+        107,
+        64
+      ],
+      "name": "E"
+    },
+    "ferry:7216": {
+      "at": [
+        107,
+        67
+      ],
+      "name": "E"
+    },
+    "ferry:san-francisco-ferry-terminal": {
+      "at": [
+        100,
+        30
+      ],
+      "name": "NE"
+    },
+    "ferry:vallejo-ferry-terminal": {
+      "at": [
+        106,
+        12
+      ],
+      "name": "E"
+    },
+    "rail:73368": {
+      "at": [
+        98,
+        96
+      ],
+      "name": "NW"
+    },
+    "rail:73548": {
+      "at": [
+        115.12,
+        104
+      ],
+      "name": "E"
+    },
+    "rail:73586": {
+      "at": [
+        145.78,
+        104
+      ],
+      "name": "E"
+    },
+    "rail:73757": {
+      "at": [
+        105.23,
+        103.23
+      ],
+      "name": "E"
+    },
+    "rail:73758": {
+      "at": [
+        156,
+        104
+      ],
+      "name": "N"
+    },
+    "rail:73827": {
+      "at": [
+        125.34,
+        104
+      ],
+      "name": "E"
+    },
+    "rail:73872": {
+      "at": [
+        135.56,
+        104
+      ],
+      "name": "E"
+    },
+    "rail:74259": {
+      "at": [
+        110,
+        28
+      ],
+      "name": "E"
+    },
+    "rail:74338": {
+      "at": [
+        124,
+        6
+      ],
+      "name": "E"
+    },
+    "rail:74369": {
+      "at": [
+        110,
+        38
+      ],
+      "name": "E"
+    },
+    "rail:74429": {
+      "at": [
+        108,
+        88
+      ],
+      "name": "E"
+    },
+    "rail:74655": {
+      "at": [
+        110,
+        58
+      ],
+      "name": "E"
+    },
+    "rail:74689": {
+      "at": [
+        118.11,
+        11.89
+      ],
+      "name": "E"
+    },
+    "rail:74784": {
+      "at": [
+        121.06,
+        8.94
+      ],
+      "name": "E"
+    },
+    "rail:great-america": {
+      "at": [
+        82,
+        112
+      ],
+      "name": "E"
+    },
+    "rail:oakland-coliseum-bart": {
+      "at": [
+        118,
+        78
+      ],
+      "name": "E"
+    },
+    "rail:richmond-bart-amtrak": {
+      "at": [
+        118,
+        16
+      ],
+      "name": "E"
+    },
+    "rail:san-jose-diridon-station": {
+      "at": [
+        68,
+        150
+      ],
+      "name": "E"
+    },
+    "rail:santa-clara-caltrain": {
+      "at": [
+        68,
+        142
+      ],
+      "name": "E"
+    }
+  },
+  "omitted": {
+    "muni:13361": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:13999": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:14000": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:15197": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:15201": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:16262": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:16615": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:16619": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:16738": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:16932": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:17996": "On no line's stop list in network.json (opposite-direction platform stop)",
+    "muni:18031": "On no line's stop list in network.json (opposite-direction platform stop)"
+  },
+  "joins": [
+    {
+      "stations": [
+        "millbrae",
+        "bart:millbrae-bart"
+      ],
+      "name": "millbrae"
+    },
+    {
+      "stations": [
+        "mountain-view",
+        "vta:mountain-view-station"
+      ],
+      "name": "mountain-view"
+    },
+    {
+      "stations": [
+        "san-francisco",
+        "muni:15239"
+      ],
+      "name": "san-francisco"
+    },
+    {
+      "stations": [
+        "san-jose-diridon",
+        "vta:san-jose-diridon-station",
+        "rail:san-jose-diridon-station"
+      ],
+      "name": "san-jose-diridon"
+    },
+    {
+      "stations": [
+        "santa-clara",
+        "rail:santa-clara-caltrain"
+      ],
+      "name": "santa-clara"
+    },
+    {
+      "stations": [
+        "tamien",
+        "vta:ps-tamn"
+      ],
+      "name": "tamien"
+    },
+    {
+      "stations": [
+        "bart:901709",
+        "muni:14787"
+      ],
+      "name": "bart:901709"
+    },
+    {
+      "stations": [
+        "bart:901809",
+        "muni:15418"
+      ],
+      "name": "bart:901809"
+    },
+    {
+      "stations": [
+        "bart:civic-center-bart",
+        "muni:civic-center-bart"
+      ],
+      "name": "bart:civic-center-bart"
+    },
+    {
+      "stations": [
+        "bart:embarcadero-bart",
+        "muni:embarcadero-bart"
+      ],
+      "name": "bart:embarcadero-bart"
+    },
+    {
+      "stations": [
+        "bart:great-mall-milpitas-bart",
+        "vta:great-mall-milpitas-bart"
+      ],
+      "name": "bart:great-mall-milpitas-bart"
+    },
+    {
+      "stations": [
+        "bart:montgomery-bart",
+        "muni:montgomery-bart"
+      ],
+      "name": "bart:montgomery-bart"
+    },
+    {
+      "stations": [
+        "bart:oakland-coliseum-bart",
+        "rail:oakland-coliseum-bart"
+      ],
+      "name": "bart:oakland-coliseum-bart"
+    },
+    {
+      "stations": [
+        "bart:powell",
+        "muni:powell"
+      ],
+      "name": "bart:powell"
+    },
+    {
+      "stations": [
+        "bart:richmond-bart-amtrak",
+        "rail:richmond-bart-amtrak"
+      ],
+      "name": "bart:richmond-bart-amtrak"
+    }
+  ],
+  "ties": [
+    {
+      "stations": [
+        "22nd-street",
+        "muni:17354"
+      ]
+    },
+    {
+      "stations": [
+        "bayshore",
+        "muni:17396"
+      ]
+    },
+    {
+      "stations": [
+        "bart:embarcadero-bart",
+        "ferry:san-francisco-ferry-terminal"
+      ]
+    },
+    {
+      "stations": [
+        "vta:ps-lick",
+        "rail:great-america"
+      ]
+    }
+  ],
+  "lines": {
+    "caltrain": {
+      "path": [
+        "san-francisco",
+        "22nd-street",
+        "bayshore",
+        "south-san-francisco",
+        "san-bruno",
+        "millbrae",
+        "broadway",
+        "burlingame",
+        "san-mateo",
+        "hayward-park",
+        "hillsdale",
+        "belmont",
+        "san-carlos",
+        "redwood-city",
+        "menlo-park",
+        "palo-alto",
+        "california-avenue",
+        "san-antonio",
+        "mountain-view",
+        "sunnyvale",
+        "lawrence",
+        "santa-clara",
+        "college-park",
+        "san-jose-diridon",
+        "tamien",
+        "capitol",
+        "blossom-hill",
+        "morgan-hill",
+        "san-martin",
+        "gilroy"
+      ]
+    },
+    "bart:blue": {
+      "path": [
+        "bart:daly-city-bart",
+        "bart:901809",
+        "bart:901709",
+        "bart:901609",
+        "bart:901509",
+        [
+          58,
+          44
+        ],
+        [
+          58,
+          36
+        ],
+        "bart:civic-center-bart",
+        "bart:powell",
+        "bart:montgomery-bart",
+        "bart:embarcadero-bart",
+        [
+          100,
+          36
+        ],
+        "bart:901109",
+        [
+          120,
+          56
+        ],
+        "bart:902109",
+        "bart:fruitvale",
+        "bart:oakland-coliseum-bart",
+        "bart:902409",
+        "bart:902509",
+        [
+          124,
+          98
+        ],
+        "bart:905109",
+        "bart:905209",
+        "bart:dublin-pleasanton-bart"
+      ]
+    },
+    "bart:green": {
+      "path": [
+        "bart:daly-city-bart",
+        "bart:901809",
+        "bart:901709",
+        "bart:901609",
+        "bart:901509",
+        [
+          58,
+          44
+        ],
+        [
+          58,
+          36
+        ],
+        "bart:civic-center-bart",
+        "bart:powell",
+        "bart:montgomery-bart",
+        "bart:embarcadero-bart",
+        [
+          100,
+          36
+        ],
+        "bart:901109",
+        [
+          120,
+          56
+        ],
+        "bart:902109",
+        "bart:fruitvale",
+        "bart:oakland-coliseum-bart",
+        "bart:902409",
+        "bart:902509",
+        "bart:902609",
+        "bart:902709",
+        "bart:union-city-bart",
+        "bart:902909",
+        "bart:warm-springs-south-fremont-bart",
+        "bart:great-mall-milpitas-bart",
+        "bart:909509"
+      ]
+    },
+    "bart:grey": {
+      "path": [
+        "bart:oak",
+        "bart:oakland-coliseum-bart"
+      ]
+    },
+    "bart:orange": {
+      "path": [
+        "bart:909509",
+        "bart:great-mall-milpitas-bart",
+        "bart:warm-springs-south-fremont-bart",
+        "bart:902909",
+        "bart:union-city-bart",
+        "bart:902709",
+        "bart:902609",
+        "bart:902509",
+        "bart:902409",
+        "bart:oakland-coliseum-bart",
+        "bart:fruitvale",
+        "bart:902109",
+        "bart:12th-st-oakland-city-center-bart",
+        "bart:19th-st-oakland-bart",
+        "bart:macarthur-bart",
+        "bart:904109",
+        "bart:904209",
+        "bart:904309",
+        "bart:904409",
+        "bart:el-cerrito-del-norte-bart",
+        "bart:richmond-bart-amtrak"
+      ]
+    },
+    "bart:red": {
+      "path": [
+        "bart:millbrae-bart",
+        "bart:sfo",
+        "bart:906309",
+        [
+          52,
+          78
+        ],
+        "bart:906209",
+        "bart:906109",
+        "bart:daly-city-bart",
+        "bart:901809",
+        "bart:901709",
+        "bart:901609",
+        "bart:901509",
+        [
+          58,
+          44
+        ],
+        [
+          58,
+          36
+        ],
+        "bart:civic-center-bart",
+        "bart:powell",
+        "bart:montgomery-bart",
+        "bart:embarcadero-bart",
+        [
+          100,
+          36
+        ],
+        "bart:901109",
+        [
+          116,
+          52
+        ],
+        "bart:12th-st-oakland-city-center-bart",
+        "bart:19th-st-oakland-bart",
+        "bart:macarthur-bart",
+        "bart:904109",
+        "bart:904209",
+        "bart:904309",
+        "bart:904409",
+        "bart:el-cerrito-del-norte-bart",
+        "bart:richmond-bart-amtrak"
+      ]
+    },
+    "bart:yellow": {
+      "path": [
+        "bart:millbrae-bart",
+        "bart:sfo",
+        "bart:906309",
+        [
+          52,
+          78
+        ],
+        "bart:906209",
+        "bart:906109",
+        "bart:daly-city-bart",
+        "bart:901809",
+        "bart:901709",
+        "bart:901609",
+        "bart:901509",
+        [
+          58,
+          44
+        ],
+        [
+          58,
+          36
+        ],
+        "bart:civic-center-bart",
+        "bart:powell",
+        "bart:montgomery-bart",
+        "bart:embarcadero-bart",
+        [
+          100,
+          36
+        ],
+        "bart:901109",
+        [
+          116,
+          52
+        ],
+        "bart:12th-st-oakland-city-center-bart",
+        "bart:19th-st-oakland-bart",
+        "bart:macarthur-bart",
+        "bart:903109",
+        "bart:903209",
+        [
+          130,
+          40
+        ],
+        "bart:903309",
+        "bart:walnut-creek-bart",
+        "bart:pleasant-hill-bart",
+        "bart:903609",
+        "bart:903709",
+        "bart:903809",
+        "bart:908209",
+        "bart:908309"
+      ]
+    },
+    "vta:blue-line": {
+      "path": [
+        "vta:ps-trsa",
+        "vta:ps-cttl",
+        "vta:ps-snll",
+        "vta:ps-blsm",
+        "vta:ps-ohlo",
+        "vta:ps-brnm",
+        [
+          72,
+          158
+        ],
+        "vta:ps-cptl",
+        "vta:ps-curt",
+        "vta:ps-tamn",
+        "vta:ps-virg",
+        [
+          76,
+          154
+        ],
+        "vta:ps-cdms",
+        "vta:ps-conv",
+        "vta:64747",
+        "vta:64748",
+        "vta:64749",
+        "vta:ps-japn",
+        "vta:ps-civc",
+        "vta:ps-gish",
+        "vta:ps-metr",
+        "vta:ps-krna",
+        "vta:ps-comp",
+        "vta:ps-bona",
+        "vta:ps-orch",
+        "vta:ps-roak",
+        "vta:ps-tasm",
+        "vta:ps-bayp"
+      ]
+    },
+    "vta:green-line": {
+      "path": [
+        "vta:ps-winc",
+        "vta:ps-cmbl",
+        "vta:ps-haml",
+        "vta:ps-basc",
+        "vta:ps-frtd",
+        "vta:ps-race",
+        [
+          68,
+          152
+        ],
+        "vta:san-jose-diridon-station",
+        "vta:ps-sfnd",
+        [
+          80,
+          150
+        ],
+        "vta:ps-conv",
+        "vta:64747",
+        "vta:64748",
+        "vta:64749",
+        "vta:ps-japn",
+        "vta:ps-civc",
+        "vta:ps-gish",
+        "vta:ps-metr",
+        "vta:ps-krna",
+        "vta:ps-comp",
+        "vta:ps-bona",
+        "vta:ps-orch",
+        "vta:ps-roak",
+        "vta:ps-tasm",
+        "vta:ps-chmp",
+        "vta:ps-lick",
+        "vta:ps-gram",
+        "vta:ps-oldi"
+      ]
+    },
+    "vta:holly-trolley": {
+      "path": [
+        "vta:ps-conv",
+        "vta:64747",
+        "vta:64748",
+        "vta:64749",
+        "vta:ps-japn",
+        "vta:ps-civc"
+      ]
+    },
+    "vta:orange-line": {
+      "path": [
+        "vta:mountain-view-station",
+        "vta:ps-whis",
+        "vta:ps-midd",
+        [
+          72,
+          126
+        ],
+        "vta:ps-nasa",
+        "vta:ps-moff",
+        "vta:ps-lock",
+        "vta:ps-borr",
+        "vta:ps-crss",
+        [
+          72,
+          112
+        ],
+        "vta:ps-fair",
+        "vta:ps-vien",
+        [
+          75.81,
+          108.19
+        ],
+        "vta:ps-ream",
+        "vta:ps-oldi",
+        "vta:ps-gram",
+        "vta:ps-lick",
+        "vta:ps-chmp",
+        "vta:ps-bayp",
+        "vta:ps-cisc",
+        [
+          96,
+          128
+        ],
+        "vta:ps-aldr",
+        "vta:ps-grml",
+        "vta:great-mall-milpitas-bart",
+        "vta:ps-crop",
+        "vta:ps-host",
+        "vta:ps-brrs",
+        "vta:ps-penc",
+        "vta:ps-mkee",
+        "vta:ps-alum"
+      ]
+    },
+    "muni:j": {
+      "path": [
+        "muni:embarcadero-bart",
+        "muni:montgomery-bart",
+        "muni:powell",
+        "muni:civic-center-bart",
+        "muni:15419",
+        "muni:15726",
+        "muni:13984",
+        "muni:13987",
+        "muni:16214",
+        "muni:16221",
+        "muni:16216",
+        "muni:13994",
+        "muni:13995",
+        "muni:18155",
+        "muni:18157",
+        "muni:14004",
+        [
+          46,
+          52
+        ],
+        "muni:13537",
+        "muni:16277",
+        "muni:14787",
+        "muni:16284",
+        "muni:16287",
+        "muni:16274",
+        "muni:15418"
+      ]
+    },
+    "muni:k": {
+      "path": [
+        "muni:14509",
+        [
+          98,
+          42
+        ],
+        [
+          96,
+          40
+        ],
+        "muni:embarcadero-bart",
+        "muni:montgomery-bart",
+        "muni:powell",
+        "muni:civic-center-bart",
+        "muni:15419",
+        "muni:15726",
+        "muni:15728",
+        "muni:15730",
+        "muni:16739",
+        "muni:16898",
+        "muni:16503",
+        "muni:17113",
+        "muni:15806",
+        [
+          28,
+          46
+        ],
+        "muni:15779",
+        "muni:15788",
+        "muni:15787",
+        "muni:15797",
+        "muni:15794",
+        "muni:15784",
+        "muni:15418"
+      ]
+    },
+    "muni:l": {
+      "path": [
+        "muni:14509",
+        [
+          98,
+          42
+        ],
+        [
+          96,
+          40
+        ],
+        "muni:embarcadero-bart",
+        "muni:montgomery-bart",
+        "muni:powell",
+        "muni:civic-center-bart",
+        "muni:15419",
+        "muni:15726",
+        "muni:15728",
+        "muni:15730",
+        "muni:16739",
+        "muni:18136",
+        "muni:13266",
+        "muni:16616",
+        "muni:16620",
+        "muni:16622",
+        "muni:16626",
+        "muni:16628",
+        "muni:16640",
+        "muni:16632",
+        "muni:16634",
+        "muni:16636",
+        "muni:13599",
+        "muni:13600",
+        "muni:13602",
+        "muni:17869"
+      ]
+    },
+    "muni:m": {
+      "path": [
+        "muni:14509",
+        [
+          98,
+          42
+        ],
+        [
+          96,
+          40
+        ],
+        "muni:embarcadero-bart",
+        "muni:montgomery-bart",
+        "muni:powell",
+        "muni:civic-center-bart",
+        "muni:15419",
+        "muni:15726",
+        "muni:15728",
+        "muni:15730",
+        "muni:16739",
+        "muni:16898",
+        "muni:16503",
+        "muni:16223",
+        "muni:16219",
+        "muni:13403",
+        "muni:13358",
+        "muni:13376",
+        "muni:16172",
+        "muni:16174",
+        "muni:13717",
+        "muni:13715",
+        "muni:13718",
+        "muni:16257",
+        "muni:16265",
+        "muni:16269"
+      ]
+    },
+    "muni:n": {
+      "path": [
+        "muni:15239",
+        "muni:15234",
+        [
+          95,
+          50
+        ],
+        [
+          98,
+          47
+        ],
+        "muni:14506",
+        "muni:14509",
+        [
+          98,
+          42
+        ],
+        [
+          96,
+          40
+        ],
+        "muni:embarcadero-bart",
+        "muni:montgomery-bart",
+        "muni:powell",
+        "muni:civic-center-bart",
+        "muni:15419",
+        "muni:14006",
+        "muni:17252",
+        "muni:13909",
+        "muni:13914",
+        [
+          54,
+          33
+        ],
+        "muni:13912",
+        "muni:15118",
+        "muni:18032",
+        "muni:17999",
+        "muni:15193",
+        "muni:15195",
+        "muni:15219",
+        "muni:15198",
+        "muni:15199",
+        "muni:15202",
+        "muni:15203",
+        "muni:15205",
+        "muni:15207",
+        "muni:15209",
+        "muni:15224",
+        "muni:15211",
+        "muni:15213",
+        "muni:15215",
+        "muni:15223"
+      ]
+    },
+    "muni:t": {
+      "path": [
+        "muni:17396",
+        "muni:17395",
+        [
+          70,
+          66
+        ],
+        "muni:17394",
+        "muni:17342",
+        "muni:17343",
+        "muni:17345",
+        "muni:17393",
+        "muni:17392",
+        "muni:17391",
+        "muni:17390",
+        "muni:17352",
+        [
+          70,
+          56
+        ],
+        "muni:17353",
+        "muni:17354",
+        "muni:17355",
+        "muni:17356",
+        "muni:17357",
+        "muni:17358",
+        "muni:15239",
+        [
+          70,
+          48
+        ],
+        "muni:17872",
+        "muni:17873",
+        "muni:17874",
+        "muni:17876"
+      ]
+    },
+    "ferry:aisf": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          100,
+          26
+        ],
+        "ferry:43002"
+      ]
+    },
+    "ferry:hb": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          102,
+          32
+        ],
+        [
+          102,
+          68
+        ],
+        "ferry:7206"
+      ]
+    },
+    "ferry:lssf": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          100,
+          24
+        ],
+        [
+          96,
+          20
+        ],
+        "ferry:43004"
+      ]
+    },
+    "ferry:oa": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          102,
+          32
+        ],
+        [
+          102,
+          52
+        ],
+        "ferry:7209"
+      ]
+    },
+    "ferry:oas": {
+      "path": [
+        "ferry:7216",
+        "ferry:7215"
+      ]
+    },
+    "ferry:rch": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          102,
+          30
+        ],
+        [
+          105,
+          27
+        ],
+        "ferry:7211"
+      ]
+    },
+    "ferry:sea": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          102,
+          32
+        ],
+        [
+          102,
+          60
+        ],
+        "ferry:7207"
+      ]
+    },
+    "ferry:ssf": {
+      "path": [
+        "ferry:7205",
+        [
+          88,
+          74
+        ],
+        "ferry:7209",
+        "ferry:7208"
+      ]
+    },
+    "ferry:sssf": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          100,
+          24
+        ],
+        "ferry:43003"
+      ]
+    },
+    "ferry:tbsf": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        "ferry:43007"
+      ]
+    },
+    "ferry:tria": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        "ferry:43007",
+        [
+          103,
+          19
+        ],
+        "ferry:43002",
+        [
+          100,
+          26
+        ],
+        "ferry:san-francisco-ferry-terminal"
+      ]
+    },
+    "ferry:vjo": {
+      "path": [
+        "ferry:san-francisco-ferry-terminal",
+        [
+          100,
+          28
+        ],
+        [
+          106,
+          22
+        ],
+        "ferry:vallejo-ferry-terminal",
+        "ferry:7213"
+      ]
+    },
+    "rail:ace": {
+      "path": [
+        "rail:73758",
+        "rail:73586",
+        "rail:73872",
+        "rail:73827",
+        "rail:73548",
+        [
+          106,
+          104
+        ],
+        "rail:73757",
+        "rail:73368",
+        "rail:great-america",
+        [
+          76,
+          118
+        ],
+        [
+          76,
+          134
+        ],
+        "rail:santa-clara-caltrain",
+        "rail:san-jose-diridon-station"
+      ]
+    },
+    "rail:cc": {
+      "path": [
+        "rail:san-jose-diridon-station",
+        "rail:santa-clara-caltrain",
+        [
+          76,
+          134
+        ],
+        [
+          76,
+          118
+        ],
+        "rail:great-america",
+        "rail:73368",
+        [
+          100,
+          96
+        ],
+        "rail:74429",
+        "rail:oakland-coliseum-bart",
+        [
+          118,
+          72
+        ],
+        [
+          110,
+          64
+        ],
+        "rail:74655",
+        "rail:74369",
+        "rail:74259",
+        [
+          110,
+          24
+        ],
+        "rail:richmond-bart-amtrak",
+        [
+          118,
+          12
+        ],
+        "rail:74689",
+        "rail:74784",
+        "rail:74338"
+      ]
+    }
+  },
+  "bundles": [
+    {
+      "path": [
+        [
+          64,
+          78
+        ],
+        [
+          52,
+          78
+        ],
+        [
+          38,
+          64
+        ]
+      ],
+      "lines": [
+        "bart:red",
+        "bart:yellow"
+      ]
+    },
+    {
+      "path": [
+        [
+          38,
+          64
+        ],
+        [
+          58,
+          44
+        ],
+        [
+          58,
+          36
+        ],
+        [
+          94,
+          36
+        ],
+        [
+          100,
+          36
+        ],
+        [
+          114,
+          50
+        ]
+      ],
+      "lines": [
+        "bart:red",
+        "bart:yellow",
+        "bart:blue",
+        "bart:green"
+      ]
+    },
+    {
+      "path": [
+        [
+          114,
+          50
+        ],
+        [
+          116,
+          52
+        ],
+        [
+          120,
+          48
+        ]
+      ],
+      "lines": [
+        "bart:red",
+        "bart:yellow"
+      ]
+    },
+    {
+      "path": [
+        [
+          114,
+          50
+        ],
+        [
+          120,
+          56
+        ],
+        [
+          120,
+          62
+        ]
+      ],
+      "lines": [
+        "bart:blue",
+        "bart:green"
+      ]
+    },
+    {
+      "path": [
+        [
+          120,
+          48
+        ],
+        [
+          120,
+          40
+        ]
+      ],
+      "lines": [
+        "bart:red",
+        "bart:yellow",
+        "bart:orange"
+      ]
+    },
+    {
+      "path": [
+        [
+          120,
+          40
+        ],
+        [
+          120,
+          16
+        ]
+      ],
+      "lines": [
+        "bart:red",
+        "bart:orange"
+      ]
+    },
+    {
+      "path": [
+        [
+          120,
+          62
+        ],
+        [
+          120,
+          94
+        ]
+      ],
+      "lines": [
+        "bart:orange",
+        "bart:blue",
+        "bart:green"
+      ]
+    },
+    {
+      "path": [
+        [
+          120,
+          94
+        ],
+        [
+          120,
+          124
+        ],
+        [
+          112,
+          132
+        ]
+      ],
+      "lines": [
+        "bart:orange",
+        "bart:green"
+      ]
+    },
+    {
+      "path": [
+        [
+          22,
+          40
+        ],
+        [
+          46,
+          40
+        ]
+      ],
+      "lines": [
+        "muni:l",
+        "muni:k",
+        "muni:m"
+      ]
+    },
+    {
+      "path": [
+        [
+          46,
+          40
+        ],
+        [
+          54,
+          40
+        ]
+      ],
+      "lines": [
+        "muni:l",
+        "muni:k",
+        "muni:m",
+        "muni:j"
+      ]
+    },
+    {
+      "path": [
+        [
+          54,
+          40
+        ],
+        [
+          94,
+          40
+        ]
+      ],
+      "lines": [
+        "muni:n",
+        "muni:l",
+        "muni:k",
+        "muni:m",
+        "muni:j"
+      ]
+    },
+    {
+      "path": [
+        [
+          94,
+          40
+        ],
+        [
+          96,
+          40
+        ],
+        [
+          98,
+          42
+        ],
+        [
+          98,
+          44
+        ]
+      ],
+      "lines": [
+        "muni:n",
+        "muni:l",
+        "muni:k",
+        "muni:m"
+      ]
+    },
+    {
+      "path": [
+        [
+          22,
+          40
+        ],
+        [
+          22,
+          46
+        ]
+      ],
+      "lines": [
+        "muni:k",
+        "muni:m"
+      ]
+    },
+    {
+      "path": [
+        [
+          78,
+          110
+        ],
+        [
+          84,
+          116
+        ]
+      ],
+      "lines": [
+        "vta:orange-line",
+        "vta:green-line"
+      ]
+    },
+    {
+      "path": [
+        [
+          84,
+          120
+        ],
+        [
+          84,
+          136
+        ]
+      ],
+      "lines": [
+        "vta:green-line",
+        "vta:blue-line"
+      ]
+    },
+    {
+      "path": [
+        [
+          84,
+          136
+        ],
+        [
+          84,
+          146
+        ]
+      ],
+      "lines": [
+        "vta:holly-trolley",
+        "vta:green-line",
+        "vta:blue-line"
+      ]
+    },
+    {
+      "path": [
+        [
+          68,
+          150
+        ],
+        [
+          68,
+          142
+        ],
+        [
+          76,
+          134
+        ],
+        [
+          76,
+          118
+        ],
+        [
+          98,
+          96
+        ]
+      ],
+      "lines": [
+        "rail:ace",
+        "rail:cc"
+      ]
+    },
+    {
+      "path": [
+        [
+          100,
+          30
+        ],
+        [
+          100,
+          16
+        ]
+      ],
+      "lines": [
+        "ferry:tbsf",
+        "ferry:tria"
+      ]
+    },
+    {
+      "path": [
+        [
+          100,
+          30
+        ],
+        [
+          100,
+          26
+        ],
+        [
+          103,
+          23
+        ]
+      ],
+      "lines": [
+        "ferry:aisf",
+        "ferry:tria"
+      ]
+    }
+  ],
+  "water": [
+    [
+      [
+        86,
+        2
+      ],
+      [
+        86,
+        18
+      ],
+      [
+        95,
+        27
+      ],
+      [
+        99,
+        27
+      ],
+      [
+        101,
+        29
+      ],
+      [
+        101,
+        50
+      ],
+      [
+        77,
+        74
+      ],
+      [
+        77,
+        100
+      ],
+      [
+        83,
+        104
+      ],
+      [
+        95,
+        96
+      ],
+      [
+        112,
+        82
+      ],
+      [
+        114,
+        74
+      ],
+      [
+        108,
+        68
+      ],
+      [
+        108,
+        44
+      ],
+      [
+        104,
+        40
+      ],
+      [
+        104,
+        2
+      ]
+    ]
+  ]
+}
