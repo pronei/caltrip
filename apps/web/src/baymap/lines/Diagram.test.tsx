@@ -240,10 +240,14 @@ describe("the drawing imports nothing of the map's core at run time", () => {
   });
 
   it("value-imports only its own folder and the framework, from every module the lazy part carries", () => {
+    const values = (path: string) => [...readFileSync(path, "utf8").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
     for (const file of ["live.tsx", "Diagram.tsx", "model.ts", "names.ts", "labels.ts", "marks.ts", "lineName.ts"]) {
-      const src = readFileSync(resolve(HERE, file), "utf8");
-      const values = [...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
-      expect(values.filter((from) => !from.startsWith("./") && from !== "react"), file).toEqual([]);
+      // ../lineLabel (WP32) is the one exception: no core module imports it (the line chips and this drawing, both lazy).
+      expect(values(resolve(HERE, file)).filter((from) => !from.startsWith("./") && from !== "react" && from !== "../lineLabel"), file).toEqual([]);
+    }
+    expect(values(resolve(HERE, "../lineLabel.ts")), "lineLabel imports no value at all").toEqual([]);
+    for (const core of ["../../islands/BayMap.tsx", "../systems.ts", "../words.ts", "../cardWords.ts", "../pane/OnTheMap.tsx", "../bay.tsx"]) {
+      expect(values(resolve(HERE, core)).some((from) => /lineLabel$/.test(from)), core).toBe(false);
     }
   });
 });

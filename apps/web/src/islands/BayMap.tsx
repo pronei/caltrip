@@ -1014,7 +1014,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
 
       {/* Lines: the diagram's region and its zoom column, in place of the map (baymap/lines/lines.tsx). */}
       {mode === "lines" ? (
-        linesMode ? <linesMode.LinesView diagramUrl={p.diagramUrl} systems={systems} usual={isUsual(systems)} reduced={reduced} onLink={onMapLink}>{p.children}</linesMode.LinesView>
+        linesMode ? <linesMode.LinesView diagramUrl={p.diagramUrl} systems={systems} off={linesOff} usual={isUsual(systems, linesOff)} reduced={reduced} onLink={onMapLink}>{p.children}</linesMode.LinesView>
           : <div className={s.linesWait}><ModeMissing failed={modesTried} what="The Lines diagram" href={shortcutPath("lines")} page="Open Lines" /></div>
       ) : null}
 

@@ -1,6 +1,7 @@
 // How a line is worded on the Lines diagram: the system's word comes first ("BART Blue", "VTA Blue", "Muni N"),
-// with short forms for end chips and grouped bundle labels. Stage 3 makes this read baymap/lineLabel.ts.
+// with short forms for end chips and grouped bundle labels, from ../lineLabel.ts (WP32), as the line chips word them.
 import type { SystemId } from "@caltrip/data/network";
+import { lineLabel } from "../lineLabel";
 
 export type NamedLine = { id: string; system: SystemId; name: string };
 
@@ -22,20 +23,12 @@ export function systemWord(system: SystemId): string {
   }
 }
 
-/** Short label for end chips and alongside the system word ("Blue", "N", "ACE", "Larkspur", "Water Shuttle"). */
+/**
+ * Short label for end chips and alongside the system word ("Blue", "N", "ACE", "Larkspur", "Water Shuttle"): the line
+ * as riders say it, the same words its chip under On the map carries (../lineLabel.ts).
+ */
 export function lineShort(line: NamedLine): string {
-  if (line.system === "caltrain") return "Caltrain";
-  if (line.system === "vta") return line.name.replace(/\s+Line$/i, "");
-  if (line.system === "rail") {
-    if (line.id === "rail:ace" || /altamont commuter express/i.test(line.name)) return "ACE";
-    return line.name;
-  }
-  if (line.system === "ferry") {
-    if (/water shuttle/i.test(line.name)) return "Water Shuttle";
-    if (/triangle/i.test(line.name)) return "Triangle";
-    return line.name.replace(/\s*-\s*San Francisco Ferry$/i, "").trim();
-  }
-  return line.name;
+  return lineLabel(line);
 }
 
 /** Full name as written on the diagram ("BART Blue", "VTA Blue", "Muni N", "ACE", "Ferry Vallejo"). */

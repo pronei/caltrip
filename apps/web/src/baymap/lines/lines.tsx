@@ -80,7 +80,12 @@ export type LinesViewProps = {
   diagramUrl: string;
   /** The systems switched on (../systems.ts): the drawing shows each one's lines and nothing of the others'. */
   systems: SystemsOn;
-  /** They are the usual four (../systems.ts › isUsual), which the page's own drawing shows. */
+  /**
+   * The lines of them switched off one by one (../systems.ts › Drawn, WP32): each loses its stroke, its name and the
+   * stops only it serves, at once, and its bundle closes up.
+   */
+  off?: ReadonlySet<string>;
+  /** They are the usual four with every line on (../systems.ts › isUsual), which the page's own drawing shows. */
   usual: boolean;
   reduced: boolean;
   /** A click on a link in the drawing (a Caltrain stop's, to its Area): the island moves the map in place, as the pane's links do. */
@@ -204,7 +209,7 @@ export function LinesView(p: LinesViewProps) {
   // drawing re-creates the marks of a system switched off and on).
   useLayoutEffect(() => {
     for (const a of regionEl.current?.querySelectorAll("a[data-station]") ?? []) a.setAttribute("tabindex", "-1");
-  }, [size, live, p.systems, p.usual]);
+  }, [size, live, p.systems, p.off, p.usual]);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
@@ -233,7 +238,7 @@ export function LinesView(p: LinesViewProps) {
     <>
       <div ref={regionEl} className={l.region} role="region" tabIndex={0} aria-label={REGION_NAME} data-lines-region="" onKeyDown={onKey} onClickCapture={p.onLink}>
         <div className={l.stage}>
-          {live ? <live.part.LiveDiagram model={live.model} systems={p.systems} size={size} />
+          {live ? <live.part.LiveDiagram model={live.model} systems={p.systems} off={p.off} size={size} />
             : p.children ?? (failed
               ? <p className={l.failed} role="status">The diagram couldn't load here. <a href="/map/lines/" data-load="">Open Lines</a></p>
               : <div className={l.waiting}><Skeleton variant="row" count={3} /></div>)}
