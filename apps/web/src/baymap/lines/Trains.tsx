@@ -1,0 +1,241 @@
+// The trains' layer over the Lines diagram (WP31, item 1; board 29 › Trains at Whole network, board 23 › Trains).
+// Every train of a drawn line sits on its line between the two stops it is between (./trainPlace.ts): Caltrain's as the
+// kit's TrainChip (sm) on the side its stations' names are not, with an arrow for its way; another system's as the
+// kit's TrainMark in its line's own colour, in the state that says how its place is known; at Whole network a 7px dot
+// (Caltrain's in Signal red) on its trunk where there is one; a picked train as the map's Badge (../Badge.tsx) with
+// the Signal pulse. No tail and no ring but focus's.
+// The marks are a pointer's: 44px buttons out of the tab order in an aria-hidden layer, as the map's are. The strip in
+// the pane is the keyboard's and the screen reader's way to the same trains.
+// Between reports a mark moves along its run by the page's clock; a new report corrects it with a Glide along the line
+// (../moving.ts › corrected, 600 ms at most); under reduced motion it holds its place until the next report. The
+// marks are placed by hand (a transform each), not by rendering: four times a second, and every frame while one
+// Glides. Figures never fade.
+// Size: like ./Diagram.tsx this rides in the Lines view's lazy part. What it takes from outside the lazy part (the
+// kit's TrainChip and TrainMark, ../chips, ../moving, ../Badge) is already a chunk of its own or rides with the map's
+// lazy controller, so no page's first script grows for it.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import { TrainChip, TrainMark } from "@caltrip/ui";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { Badge } from "../Badge";
+import { netMarkState } from "../chips";
+import { CORRECT_MS, corrected } from "../moving";
+import { chipSpots } from "./chipSpots";
+import { pointAt, SCALE, soloSystem, type DiagramModel, type DiagramSize } from "./model";
+import { trainS } from "./trainPlace";
+import s from "./Trains.module.css";
+
+export type TrainsLayerProps = {
+  model: DiagramModel;
+  /** The lines drawn (../lineSwitch.ts › drawnLines): a train on any other line has no mark. */
+  drawn: ReadonlySet<string>;
+  size: DiagramSize;
+  /**
+   * The list the map's layers get (BayMap.tsx › vehiclesRef): the network view's vehicles with the timetable's Caltrain
+   * trains. null until the stream or the timetable has given any: draw nothing.
+   */
+  vehicles: NetworkVehicle[] | null;
+  /** Caltrain's chips: service and direction by train number, from the island's `positions`. */
+  caltrain: ReadonlyMap<string, { service: "express" | "limited" | "local"; direction: "nb" | "sb" }>;
+  /** Each line's colour for its dots: swatchColor(system, color). */
+  colorOf(line: string): string;
+  /** The page's clock in ms (BayMap.tsx › pageClock), never Date.now(). */
+  clock(): number;
+  reduced: boolean;
+  /** `?train=` as the island holds it: that mark is the Badge. */
+  picked: string | null;
+  /** A tap or click on a mark, with the id ../selection.ts reads. The island decides pick or let go. */
+  onPick(id: string): void;
+  /** A train whose row has focus in the strip: its mark is ringed. */
+  ringed?: string | null;
+};
+
+/** Marks are placed this often (ms) between reports; every frame while one Glides. */
+export const PLACE_MS = 250;
+/** The marks' states (ageing) are read again this often (ms). */
+const STATE_MS = 5000;
+/**
+ * A correction longer than this (user units, half a dozen cells: a stop or two) is a jump, as ../moving.ts › JUMP_M is
+ * on the map: the tab was hidden or the train misplaced, and nothing sweeps the diagram.
+ */
+export const JUMP_S = 48;
+
+/** Where a mark is drawn: the report it was last placed from, and a Glide under way from `from` since `since` (performance.now()). */
+type Drawn = { asOf: string; line: string; s: number; from?: number; since?: number };
+
+const SERVICE = /express|limited|local/i;
+
+/** A Caltrain train's chip: its service and way from the island's positions, or from the view's own words and direction. */
+function caltrainOf(v: NetworkVehicle, known: TrainsLayerProps["caltrain"]): { service: "express" | "limited" | "local"; direction: "nb" | "sb" } {
+  const k = known.get(v.id);
+  if (k) return k;
+  const word = v.label?.match(SERVICE)?.[0]?.toLowerCase() as "express" | "limited" | "local" | undefined;
+  // Caltrain's line starts at San Francisco: running toward its start is northbound.
+  return { service: word ?? "local", direction: v.reverse ? "nb" : "sb" };
+}
+
+/** The drawn place `s` of a correction `elapsed` ms in, along the line: at once over a jump or under reduced motion. */
+export function glideS(from: number, to: number, elapsed: number, reduced: boolean): number {
+  return Math.abs(to - from) > JUMP_S ? to : corrected(from, to, elapsed, reduced);
+}
+
+export function TrainsLayer(p: TrainsLayerProps) {
+  const layer = useRef<HTMLDivElement>(null);
+  const drawnRef = useRef(new Map<string, Drawn>());
+  const props = useRef(p);
+  props.current = p;
+  const [, setBeat] = useState(0);
+  // The pick let go a moment ago: its badge Departs back to its mark.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const was = useRef(p.picked);
+
+  const now = p.clock();
+  const vs = p.vehicles ?? [];
+  const byId = new Map(vs.map((v) => [v.id, v]));
+  const shown = vs
+    .map((v) => ({ v, at: trainS(p.model, v, p.reduced ? Date.parse(v.asOf) : now) }))
+    .filter((x): x is { v: NetworkVehicle; at: { line: string; s: number } } => x.at !== null && p.drawn.has(x.at.line))
+    // The later report on top.
+    .sort((a, b) => Date.parse(a.v.asOf) - Date.parse(b.v.asOf) || (a.v.id < b.v.id ? -1 : 1));
+  const solo = soloSystem(p.model, p.drawn);
+  const spots = chipSpots(
+    p.model,
+    p.drawn,
+    p.size,
+    shown.filter(({ v }) => v.system === "caltrain").map(({ v, at }) => ({ id: v.id, line: at.line, s: at.s, direction: caltrainOf(v, p.caltrain).direction, picked: v.id === p.picked })),
+  );
+
+  /** Puts each mark where it is now; all of them, or only those Gliding. True while any still Glides. */
+  const place = (perf: number, all: boolean): boolean => {
+    const el = layer.current;
+    if (!el) return false;
+    const { model, drawn, size, clock, reduced, vehicles } = props.current;
+    const t = clock(), k = SCALE[size], ids = new Map((vehicles ?? []).map((v) => [v.id, v]));
+    let gliding = false;
+    for (const mark of el.querySelectorAll<HTMLElement>("[data-train]")) {
+      const v = ids.get(mark.dataset.train ?? ""), d = v && drawnRef.current.get(v.id);
+      if (!v || !d || (!all && d.from === undefined)) continue;
+      const target = trainS(model, v, reduced ? Date.parse(v.asOf) : t);
+      if (!target) continue;
+      let at = target.s;
+      if (d.from !== undefined) {
+        const elapsed = perf - (d.since ?? perf);
+        at = glideS(d.from, target.s, elapsed, reduced);
+        if (reduced || elapsed >= CORRECT_MS || at === target.s) delete d.from;
+        else gliding = true;
+      }
+      d.s = at;
+      const pt = pointAt(model, target.line, at, { drawn, size });
+      if (!pt) continue;
+      mark.style.transform = `translate(${(pt.x * k).toFixed(2)}px, ${(pt.y * k).toFixed(2)}px)`;
+      // Caltrain's arrow points along the line, its way (drawn pointing down, +90°; northbound runs toward the start).
+      if (v.system === "caltrain") {
+        const back = caltrainOf(v, props.current.caltrain).direction === "nb";
+        mark.style.setProperty("--way", `${((pt.angle * 180) / Math.PI - 90 + (back ? 180 : 0)).toFixed(1)}deg`);
+      }
+    }
+    return gliding;
+  };
+
+  // Each new report starts a Glide from where its mark is drawn; a train seen for the first time is placed at once.
+  // Then every mark is put in its place before paint: after a new list, a size, a set of lines, a pick.
+  useLayoutEffect(() => {
+    const perf = performance.now(), seen = drawnRef.current;
+    for (const id of [...seen.keys()]) if (!byId.has(id)) seen.delete(id);
+    for (const { v, at } of shown) {
+      const d = seen.get(v.id);
+      if (!d || d.line !== at.line) seen.set(v.id, { asOf: v.asOf, line: at.line, s: at.s });
+      else if (d.asOf !== v.asOf) Object.assign(d, { asOf: v.asOf, from: d.s, since: perf });
+    }
+    place(perf, true);
+  });
+
+  // Between reports: the marks move on by the clock, and every frame while one Glides. Not under reduced motion.
+  const any = shown.length > 0;
+  useEffect(() => {
+    if (p.reduced || !any) return undefined;
+    let raf = 0, last = performance.now();
+    const tick = (t: number) => {
+      const all = t - last >= PLACE_MS;
+      if (all) last = t;
+      place(t, all);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.reduced, any]);
+
+  // A report gets old with no new one: its mark's state is read again now and then.
+  useEffect(() => {
+    if (!any) return undefined;
+    const id = setInterval(() => setBeat((n) => n + 1), STATE_MS);
+    return () => clearInterval(id);
+  }, [any]);
+
+  useLayoutEffect(() => {
+    if (was.current !== p.picked) setLeaving(was.current);
+    was.current = p.picked;
+  }, [p.picked]);
+
+  const pick = (e: MouseEvent<HTMLButtonElement>) => {
+    // The island decides; the region's own click (a pick let go on the empty diagram) is not this one.
+    e.stopPropagation();
+    const id = e.currentTarget.dataset.train;
+    if (id) props.current.onPick(id);
+  };
+
+  return (
+    <div ref={layer} className={s.layer} data-trains="" aria-hidden="true" data-size={p.size}>
+      {shown.map(({ v, at }) => {
+        const state = netMarkState(v, now);
+        const picked = v.id === p.picked, ringed = v.id === p.ringed;
+        const cal = v.system === "caltrain" ? caltrainOf(v, p.caltrain) : null;
+        const side = spots.get(v.id);
+        const badge = picked || v.id === leaving;
+        return (
+          <button
+            key={v.id}
+            type="button"
+            tabIndex={-1}
+            className={s.mark}
+            data-train={v.id}
+            data-line={v.line}
+            data-system={v.system}
+            data-state={state}
+            data-picked={picked ? "" : undefined}
+            data-ringed={ringed ? "" : undefined}
+            onClick={pick}
+            // A pointer's mark never takes focus from the region (it is out of the tab order and hidden from assistive technology).
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {cal ? (
+              <>
+                <span className={s.dot} data-dot="" />
+                <span className={s.chip} data-chip="" data-side={side} data-way={cal.direction}>
+                  <svg className={s.way} viewBox="0 0 10 12" aria-hidden="true" focusable="false">
+                    <path d="M5 1v9M1.5 7 5 10.5 8.5 7" />
+                  </svg>
+                  <TrainChip number={v.id} service={cal.service} size="sm" />
+                </span>
+              </>
+            ) : (
+              <TrainMark state={state} system={v.system} color={p.colorOf(v.line)} className={s.tm} />
+            )}
+            {ringed ? <span className={s.ring} data-ring="" /> : null}
+            {badge ? (
+              <span className={s.host}>
+                <Badge
+                  system={v.system}
+                  service={cal?.service}
+                  lineColor={solo === v.system && !cal ? p.colorOf(v.line) : undefined}
+                  reduced={p.reduced}
+                  open={picked}
+                />
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
