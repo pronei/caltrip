@@ -43,17 +43,15 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
   const count = l && `${l.of} ${id === "ferry" ? "routes" : "lines"}`;
   if (!o.on) return count ? `Off · ${count}` : "Off";
   if (!l) return liveNote(id, o);
-  const some = l.on < l.of;
-  // With some lines off, the trains counted are the drawn lines' (from the view's vehicles), not the system's row.
-  const status = some && o.status && l.trains !== undefined ? { ...o.status, vehicles: l.trains } : o.status;
-  return `${some ? `${l.on} of ` : ""}${count} · ${liveNote(id, { ...o, status }).replace(/^On · /, "")}`;
+  return `${l.some ?? ""}${count} · ${liveNote(id, o).replace(/^On · /, "")}`;
 }
 
 /**
- * A system's lines for its card: `of` it has, `on` of them drawn, and `trains`, the view's vehicles on the drawn ones
- * (said in place of the row's count while some are off).
+ * A system's lines for its card: `of` it has, and with some of them off, `some`, the words before the count ("3 of "),
+ * from the line switches' chunk (pane/LineChips.tsx › lineCards), which also gives the status counting the drawn lines'
+ * trains. No line can be off before that chunk has come, so this module never counts them.
  */
-export type LinesCount = { of: number; on: number; trains?: number };
+export type LinesCount = { of: number; some?: string };
 
 function liveNote(id: SystemId, o: { status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
   const s = o.status;

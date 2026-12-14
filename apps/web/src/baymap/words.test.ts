@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import { cardNote, setStatus, systemHow } from "./cardWords";
+import { lineCards } from "./pane/LineChips";
 import { defaults, type SystemsOn } from "./systems";
 import type { MapVehicle } from "../map/model";
 import { ageWords, HHMM, howKnownNet, otherTrainParts, pickSaid, sinceWords, systemNote, systemOfPick, vehicleWords } from "./words";
@@ -146,8 +147,8 @@ describe("a system's card in words", () => {
   });
   it("a card's note covers off, missing, quiet and no live data", () => {
     // Off, a system counts its lines (WP32); one given none says only that.
-    expect(cardNote("ferry", { on: false, missing: false, lines: { of: 12, on: 0 } })).toBe("Off · 12 routes");
-    expect(cardNote("rail", { on: false, missing: false, lines: { of: 2, on: 0 } })).toBe("Off · 2 lines");
+    expect(cardNote("ferry", { on: false, missing: false, lines: { of: 12 } })).toBe("Off · 12 routes");
+    expect(cardNote("rail", { on: false, missing: false, lines: { of: 2 } })).toBe("Off · 2 lines");
     expect(cardNote("ferry", { on: false, missing: false })).toBe("Off");
     expect(cardNote("bart", { on: false, missing: false, status: row({}) })).toBe("Off");
     expect(cardNote("bart", { on: true, missing: true })).toBe("Not in this week’s data");
@@ -203,23 +204,44 @@ describe("a system's card in words", () => {
     expect(cardNote("bart", { on: true, missing: false, status: row({}), replay: true })).toBe("38 trains · replayed recording, illustrative");
   });
   it("a card of a system with several lines counts them first, and with some off counts the drawn lines' trains (board 27)", () => {
-    const all = { of: 6, on: 6 };
+    const all = { of: 6 };
     expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: all })).toBe("6 lines · 38 trains · estimated from BART’s stop times");
-    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 3, trains: 31 } })).toBe("3 of 6 lines · 31 trains · estimated from BART’s stop times");
-    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 5, trains: 1 } })).toBe("5 of 6 lines · 1 train · estimated from BART’s stop times");
+    expect(cardNote("ferry", { on: true, missing: false, status: row({ system: "ferry", feed: "511", positions: "reported", vehicles: 7 }), lines: { of: 12 } })).toBe("12 routes · 7 boats · positions from 511");
+    expect(cardNote("vta", { on: true, missing: false, status: row({ system: "vta", feed: "511", positions: "reported", vehicles: 0 }), lines: { of: 4 } })).toBe("4 lines · no positions from 511 right now");
+    expect(cardNote("muni", { on: true, missing: false, lines: { of: 6 } })).toBe("6 lines · No live data right now");
+    // Some off: the line switches' chunk (pane/LineChips.tsx › lineCards) gives the words before the count and the row
+    // counting the drawn lines' trains, from the view's vehicles; cardNote says them as the others.
+    const BART6 = ["blue", "green", "orange", "red", "yellow", "grey"].map((n) => ({ id: `bart:${n}`, name: n, color: "#000" }));
+    const on = (n: number, line: string) => Array.from({ length: n }, () => ({ system: "bart" as const, line }));
+    const view = [...on(20, "bart:blue"), ...on(11, "bart:red"), ...on(1, "bart:green"), ...on(6, "bart:yellow")];
+    const note = (off: string[], vehicles: typeof view | null = view, status: NetworkSystemStatus | null = row({}), heard?: "waiting") => {
+      const c = lineCards(new Set(off), () => {}, vehicles)("bart", "BART", BART6, true, status ?? undefined);
+      return cardNote("bart", { on: true, missing: false, status: c.status, heard, lines: { of: 6, some: c.some } });
+    };
+    expect(note([])).toBe("6 lines · 38 trains · estimated from BART’s stop times");
+    expect(note(["bart:green", "bart:yellow", "bart:orange"])).toBe("3 of 6 lines · 31 trains · estimated from BART’s stop times");
+    expect(note(["bart:blue", "bart:red", "bart:yellow", "bart:grey", "bart:orange"])).toBe("1 of 6 lines · 1 train · estimated from BART’s stop times");
     // No trains on the lines drawn, on a fresh feed: it has none there, never that nothing runs.
-    expect(cardNote("bart", { on: true, missing: false, status: row({}), lines: { of: 6, on: 1, trains: 0 } })).toBe("1 of 6 lines · no trains in BART’s stop times right now");
-    expect(cardNote("ferry", { on: true, missing: false, status: row({ system: "ferry", feed: "511", positions: "reported", vehicles: 7 }), lines: { of: 12, on: 12 } })).toBe("12 routes · 7 boats · positions from 511");
-    expect(cardNote("vta", { on: true, missing: false, status: row({ system: "vta", feed: "511", positions: "reported", vehicles: 0 }), lines: { of: 4, on: 4 } })).toBe("4 lines · no positions from 511 right now");
-    expect(cardNote("muni", { on: true, missing: false, heard: "waiting", lines: { of: 6, on: 2 } })).toBe("2 of 6 lines · Getting live data…");
-    expect(cardNote("muni", { on: true, missing: false, lines: { of: 6, on: 6 } })).toBe("6 lines · No live data right now");
+    expect(note(["bart:blue", "bart:red", "bart:yellow", "bart:green", "bart:grey"])).toBe("1 of 6 lines · no trains in BART’s stop times right now");
+    // No view yet: the row's own count; no row yet: what the page has heard.
+    expect(note(["bart:green"], null)).toBe("5 of 6 lines · 38 trains · estimated from BART’s stop times");
+    expect(note(["bart:green"], view, null, "waiting")).toBe("5 of 6 lines · Getting live data…");
+  });
+  it("the line switches give chips only to a system with more than one line, and count nothing while every line is drawn", () => {
+    const two = [{ id: "rail:ace", name: "ACE", color: "#000" }, { id: "rail:cc", name: "Capitol Corridor", color: "#111" }];
+    const cards = lineCards(new Set(["rail:cc"]), () => {}, []);
+    expect(cards("rail", "Regional rail", two, true).chips).toBeTruthy();
+    expect(cards("rail", "Regional rail", two.slice(0, 1), true).chips).toBeUndefined();
+    // Off, or with every line drawn, no "M of": the count alone.
+    expect(cards("rail", "Regional rail", two, false).some).toBeUndefined();
+    expect(lineCards(new Set(), () => {}, [])("rail", "Regional rail", two, true, row({ system: "rail" }))).toMatchObject({ some: undefined, status: row({ system: "rail" }) });
   });
   it("off, a card counts its lines or routes in place of its operators; one line isn't counted", () => {
-    expect(cardNote("bart", { on: false, missing: false, status: row({}), lines: { of: 6, on: 0 } })).toBe("Off · 6 lines");
-    expect(cardNote("ferry", { on: false, missing: false, lines: { of: 12, on: 0 } })).toBe("Off · 12 routes");
-    expect(cardNote("rail", { on: false, missing: false, lines: { of: 2, on: 0 } })).toBe("Off · 2 lines");
-    expect(cardNote("caltrain", { on: false, missing: false, lines: { of: 1, on: 0 } })).toBe("Off");
-    expect(cardNote("bart", { on: true, missing: true, lines: { of: 6, on: 6 } })).toBe("Not in this week’s data");
+    expect(cardNote("bart", { on: false, missing: false, status: row({}), lines: { of: 6 } })).toBe("Off · 6 lines");
+    expect(cardNote("ferry", { on: false, missing: false, lines: { of: 12 } })).toBe("Off · 12 routes");
+    expect(cardNote("rail", { on: false, missing: false, lines: { of: 2 } })).toBe("Off · 2 lines");
+    expect(cardNote("caltrain", { on: false, missing: false, lines: { of: 1 } })).toBe("Off");
+    expect(cardNote("bart", { on: true, missing: true, lines: { of: 6 } })).toBe("Not in this week’s data");
   });
 });
 

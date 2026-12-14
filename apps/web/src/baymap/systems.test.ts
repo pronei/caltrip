@@ -84,8 +84,8 @@ describe("lines, one by one, in step with their systems", () => {
   // "usual" is "Show the usual systems", as islands/BayMap.tsx › onUsual puts it: the defaults with every line.
   type Step = Switched | "usual";
   const go = (d: Drawn, ...es: Step[]) => es.reduce<Drawn>((was, e) => (e === "usual" ? { systems: defaults(), off: new Set() } : switched(was, e, LINES)), d);
-  const line = (id: string, on: boolean): Switched => ({ kind: "line", id, on });
-  const sys = (id: SystemId, on: boolean): Switched => ({ kind: "system", id, on });
+  const line = (id: string, on: boolean): Switched => ({ id, on });
+  const sys = (id: SystemId, on: boolean): Switched => ({ id, on });
   const offOf = (d: Drawn) => [...d.off].sort();
   const bartDrawn = (d: Drawn) => [...drawnLines(d, LINES)].filter((id) => id.startsWith("bart:"));
 
@@ -162,7 +162,10 @@ describe("lines, one by one, in step with their systems", () => {
   });
 
   describe("storage", () => {
-    const lstore = (v: string) => ({ getItem: (k: string) => (k === LINES_KEY ? v : null) });
+    const lstore = (v: string) => {
+      const s = { v, getItem: (k: string) => (k === LINES_KEY ? s.v : null), setItem: (k: string, to: string) => void (k === LINES_KEY && (s.v = to)) };
+      return s;
+    };
     it("keeps the lines switched off under their key", () => {
       const saved: Record<string, string> = {};
       saveLines({ setItem: (k, v) => void (saved[k] = v) }, new Set(["bart:green", "vta:blue-line"]));
@@ -170,7 +173,7 @@ describe("lines, one by one, in step with their systems", () => {
       expect([...loadLines(lstore(saved[LINES_KEY]), LINES, defaults())].sort()).toEqual(["bart:green", "vta:blue-line"]);
     });
     it("blocked, missing or odd storage gives every line on; saving never throws", () => {
-      const throws = { getItem() { throw new Error("blocked"); } };
+      const throws = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
       for (const s of [undefined, throws, lstore("not json"), lstore("{}"), lstore("null"), lstore("7"), lstore('"bart:green"')]) expect(loadLines(s, LINES, defaults()).size).toBe(0);
       expect(() => saveLines({ setItem() { throw new Error("full"); } }, new Set(["bart:green"]))).not.toThrow();
       expect(() => saveLines(undefined, new Set())).not.toThrow();
@@ -184,6 +187,22 @@ describe("lines, one by one, in step with their systems", () => {
     it("a line the data gains later starts on", () => {
       const more = { ...LINES, bart: [...LINES.bart!, { id: "bart:purple" }] };
       expect([...loadLines(lstore('["bart:green"]'), more, defaults())]).toEqual(["bart:green"]);
+    });
+    it("a system switched before the rule came loses its saved lines, as its switch would have; the others keep theirs", () => {
+      // Saved: BART's Green and VTA's Blue off. Before the chunk, BART's plain switch turns it off: the systems saved by
+      // then differ from those loaded for BART alone.
+      const s = lstore('["bart:green","vta:blue-line"]');
+      const now = { ...defaults(), bart: false };
+      expect([...loadLines(s, LINES, defaults(), now)]).toEqual(["vta:blue-line"]);
+      expect(JSON.parse(s.v)).toEqual(["vta:blue-line"]);
+      // Switched on again by then: on with every line, Green's entry gone from the device too.
+      const back = lstore('["bart:green","vta:blue-line"]');
+      expect([...loadLines(back, LINES, { ...defaults(), bart: false }, defaults())]).toEqual(["vta:blue-line"]);
+      expect(JSON.parse(back.v)).toEqual(["vta:blue-line"]);
+      // Nothing switched: the device is left as it was.
+      const same = lstore('["bart:green","bart:purple"]');
+      expect([...loadLines(same, LINES, defaults(), defaults())]).toEqual(["bart:green"]);
+      expect(same.v).toBe('["bart:green","bart:purple"]');
     });
   });
 });

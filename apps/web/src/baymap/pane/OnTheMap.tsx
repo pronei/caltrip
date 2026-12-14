@@ -7,12 +7,12 @@
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_DEFAULT_ON, SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
 import type { Heard } from "../../lib/heard";
 import type { SystemLine } from "../server";
-import type { LineChipsProps } from "./LineChips";
+import type { LineCardOf } from "./LineChips";
 import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
@@ -24,17 +24,11 @@ import pane from "./pane.module.css";
 
 /**
  * The line switches, from the island through the Bay pane (WP32). `off`: the lines switched off one by one
- * (../lineSwitch.ts): each card's chips show them unpressed, and its note counts the lines drawn and their trains.
- * `onLine`: a chip pressed. `Chips`: the chips (./LineChips.tsx), once the island has loaded them after hydration with
- * the rule (../lineParts.ts). `vehicles`: the view's, each with its line, for a card with some lines off to count the
- * drawn lines' trains.
+ * (../lineSwitch.ts), for the way back. `card`: each card's chips and, with some lines off, the count of those drawn
+ * and their trains (./LineChips.tsx › lineCards), once the island has loaded them after hydration with the rule
+ * (../lineParts.ts). Until then no line is off, and a card pinned open lists its lines in its key.
  */
-export type LineSwitches = {
-  off: ReadonlySet<string>;
-  onLine(id: string, on: boolean): void;
-  Chips?: ComponentType<LineChipsProps>;
-  vehicles?: readonly { system: SystemId; line: string }[] | null;
-};
+export type LineSwitches = { off: ReadonlySet<string>; card?: LineCardOf };
 
 export type OnTheMapProps = {
   systems: SystemsOn;
@@ -72,7 +66,6 @@ export type OnTheMapProps = {
 };
 
 const trains = (n: number) => `${n} ${n === 1 ? "train" : "trains"}`;
-const NO_LINES: ReadonlySet<string> = new Set();
 
 /** Without script, in untilTimetable's words: what needs it and (`timetable`, for Caltrain's) where its times are. Only On the map says it, so it ships with the Bay. */
 function needsScript(what: string, timetable = false): ReactNode {
@@ -129,15 +122,12 @@ export function OnTheMap(props: OnTheMapProps) {
   const cards = useSystemCards<SystemId>();
   const row = (id: SystemId) => props.status?.find((x) => x.system === id);
   const ls = props.lineSwitch;
-  const off = ls?.off ?? NO_LINES;
   // The one system on, as ../systems.ts solo() says it; inline, since importing that module here splits it into a
   // chunk of its own in every map page's first script.
   const onIds = SYSTEMS.filter((id) => props.systems[id]);
   const soloId = onIds.length === 1 ? onIds[0] : null;
   // Not the usual four with every line (../systems.ts isUsual, inline for the same reason): the way back shows.
-  const usual = SYSTEMS.every((id) => props.systems[id] === SYSTEM_DEFAULT_ON[id]) && !off.size;
-  // The line chips arrive after hydration in a chunk of their own (LineSwitches' Chips), so the Bay's first script carries none
-  // and a card pinned open has them at once. A card pinned before they come lists its lines in its key meanwhile.
+  const usual = SYSTEMS.every((id) => props.systems[id] === SYSTEM_DEFAULT_ON[id]) && !ls?.off.size;
   // The Caltrain stations each system meets, in line order, San Francisco to Gilroy.
   const meets = (id: SystemId) => props.stations.filter((st) => props.interchanges[st.id]?.includes(id)).map((st) => st.name);
   const each = SYSTEMS.map((id) => {
@@ -145,20 +135,15 @@ export function OnTheMap(props: OnTheMapProps) {
     const on = props.systems[id] && !missing;
     const status = row(id);
     const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail, heard: props.heard });
-    // Its lines drawn (its system on, in this week's data, the line not switched off) of all it has, and with some off
-    // the view's trains on those. Caltrain's one line is never counted (cardNote counts two or more).
+    // All its lines, counted (Caltrain's one never is: cardNote counts two or more); once the switches' chunk has come,
+    // its chips and, with some lines off, how many are drawn and the trains on those (./LineChips.tsx › lineCards).
+    // A system not in this week's data is one with no lines (server.ts › pageNetwork), so it gets neither.
     const mine = props.lines[id] ?? [];
-    const drawn = (line: string) => on && !off.has(line);
-    const shown = mine.filter((l) => drawn(l.id)).length;
-    const trains = on && shown < mine.length ? ls?.vehicles?.filter((v) => v.system === id && drawn(v.line)).length : undefined;
-    const lines = { of: mine.length, on: shown, trains };
-    const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now, heard: props.heard, lines };
+    const c = ls?.card?.(id, SYSTEM_NAME[id], mine, on, status);
+    const o = { on, missing, status: c?.status ?? status, replay: props.replay, format: clockOf, now: props.now, heard: props.heard, lines: { of: mine.length, some: c?.some } };
     // Without script there is never a row: the plain key says live positions need it (Caltrain's, where its times are).
     const plainHow = status ? legend.how : needsScript("Live positions", id === "caltrain");
-    // Chips for a system with more than one line, once they have arrived (a card pinned open shows them).
-    const Chips = ls?.Chips;
-    const chips = Chips && mine.length > 1 && !missing ? <Chips system={id} name={SYSTEM_NAME[id]} lines={mine} drawn={drawn} onLine={ls.onLine} /> : undefined;
-    return { id, on, missing, legend, plainHow, chips, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
+    return { id, on, missing, legend, plainHow, chips: c?.chips, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });
   return (
     <section className={pane.sec} aria-labelledby={props.headingId}>

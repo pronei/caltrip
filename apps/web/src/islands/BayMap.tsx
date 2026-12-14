@@ -24,7 +24,7 @@ import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import type { Drawn, Switched } from "../baymap/lineSwitch";
+import type { Drawn } from "../baymap/lineSwitch";
 type LineParts = typeof import("../baymap/lineParts");
 import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
@@ -344,12 +344,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
     document.documentElement.setAttribute(ISLAND_ATTR, "");
     setHydrated(true);
-    setSystems(load(storage()));
-    // The lines, their rule and their chips come in a chunk of their own, for the systems as they are by then.
+    const loaded = load(storage());
+    setSystems(loaded);
+    // The lines, their rule and their chips come in a chunk of their own. The saved lines are for the systems as
+    // loaded here; every switch saves, so the systems saved by then say which were switched meanwhile, and those lose
+    // theirs, as the rule would have done (lineSwitch.ts › loadLines).
     import("../baymap/lineParts").then((m) => {
       lineRule.current = m;
       // Always a new set, so the island renders again with the chips.
-      const off = m.loadLines(storage(), p.systemLines, systemsRef.current);
+      const off = m.loadLines(storage(), p.systemLines, loaded, load(storage()));
       setLinesOff(off);
       controller.current?.setSystems(systemsRef.current, off);
     }, () => {});
@@ -623,8 +626,6 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const putDrawn = useCallback((d: Drawn) => {
     const next = d.systems;
     const was = pickedSystemRef.current, rule = lineRule.current;
-    // The rule keeps the systems as they were when a press changes none of them (a chip's, mostly).
-    const systemsChanged = next !== systemsRef.current;
     // Its line alone switched off (WP32) lets it go too, in the line's words. Only a chip does that, so the rule is here.
     const said = was && systemsRef.current[was] && !next[was] ? vehicleWords(was).off : rule?.letGo(was, pickedLineRef.current, linesOffRef.current, d, SYSTEM_NAME, p.systemLines);
     setSystems(next);
@@ -640,7 +641,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     }
     // At Bay, Bay follows the switches: a Glide to the new framing (it fits systems, not lines). Once the rider has
     // moved the map, it stays put, and a system switched on with nothing of it in view offers the way there on its card.
-    const v = systemsChanged && followBayRef.current && !snappedRef.current ? measure() : null;
+    // The rule keeps the systems as they were when a press changes none of them (a chip's, mostly): no new framing.
+    const v = next !== systemsRef.current && followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
     const away = c && !v ? newlyOffScreen(next, systemsRef.current, { empty: p.empty, extents: p.extents, onScreen: (id) => c.systemOnScreen(id) }) : [];
     setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
@@ -659,13 +661,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
    * Every switch, through the one rule. "Show the usual systems" is the defaults with every line. Before the rule has
    * come no line is off and no chip is there, so a system's switch is the plain change.
    */
-  const onSwitched = useCallback((e: Switched) => {
+  const onSwitch = useCallback((id: string, on: boolean) => {
     const was = { systems: systemsRef.current, off: linesOffRef.current }, rule = lineRule.current;
     // Without the rule only a system's switch can be pressed: a chip comes with it.
-    putDrawn(rule ? rule.switched(was, e, p.systemLines) : { systems: { ...was.systems, [e.id]: e.on }, off: was.off });
+    putDrawn(rule ? rule.switched(was, { id, on }, p.systemLines) : { systems: { ...was.systems, [id]: on }, off: was.off });
   }, [putDrawn, p.systemLines]);
-  const onSystem = useCallback((id: SystemId, on: boolean) => onSwitched({ kind: "system", id, on }), [onSwitched]);
-  const onLine = useCallback((id: string, on: boolean) => onSwitched({ kind: "line", id, on }), [onSwitched]);
   const onUsual = useCallback(() => putDrawn({ systems: defaults(), off: NO_LINES }), [putDrawn]);
 
   /**
@@ -1139,19 +1139,19 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
                 systemsOn={systems}
                 empty={p.empty}
-                onSystem={onSystem}
+                onSystem={onSwitch}
                 onUsual={onUsual}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
               bayMode ? <bayMode.BaySheet
                 systems={systems}
-                onSystem={onSystem}
+                onSystem={onSwitch}
                 onUsual={onUsual}
                 offScreen={mode === "map" ? offScreen : []}
                 onShow={onShow}
                 empty={p.empty}
                 lines={p.systemLines}
-                lineSwitch={{ off: linesOff, onLine, Chips: lineRule.current?.LineChips, vehicles: netView?.vehicles }}
+                lineSwitch={{ off: linesOff, card: lineRule.current?.lineCards(linesOff, onSwitch, netView?.vehicles) }}
                 trains={positions}
                 picked={picked}
                 onPick={onPick}
