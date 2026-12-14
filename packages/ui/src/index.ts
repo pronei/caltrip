@@ -55,6 +55,8 @@ export type { SegmentedControlProps, SegmentedTabsProps, SegmentedLinksProps } f
 export { Toggle } from "./components/Toggle/Toggle";
 export type { ToggleProps } from "./components/Toggle/Toggle";
 export { Checkbox } from "./components/Checkbox/Checkbox";
+export { Chip } from "./components/Chip/Chip";
+export type { ChipProps } from "./components/Chip/Chip";
 export type { CheckboxProps } from "./components/Checkbox/Checkbox";
 export { Search } from "./components/Search/Search";
 export type { SearchProps } from "./components/Search/Search";
