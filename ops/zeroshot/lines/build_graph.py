@@ -35,13 +35,15 @@ NEON = {"harness": "antigravity", "provider": "google"}
 # writer wrote files, ran a shell and committed without any. If a Neon node ever fails at a refused
 # tool call, LINES_NEON_ARGS='["<flag>"]' adds an argument for one build of the plan.
 NEON_ARGS = json.loads(os.environ.get("LINES_NEON_ARGS", "[]"))
+# agy 1.5.30 offers gemini-4-neon at low, medium, high and xhigh, and refuses max: the first run
+# (01a27295-f0aa-7ad0-8240-c9324a86a076) failed at its first Neon node for asking for it.
 MODELS = {
     "planner": {"model": "claude-fable-5-2", "effort": "high"},
     "claude_writer": {"model": "claude-opus-5-5", "effort": "high", "sessionScope": "node_instance"},
-    "neon_writer": {"lane": NEON, "model": "gemini-4-neon", "effort": "max", "sessionScope": "node_instance",
+    "neon_writer": {"lane": NEON, "model": "gemini-4-neon", "effort": "xhigh", "sessionScope": "node_instance",
                     "harnessConfig": {"args": NEON_ARGS}},
     "code": {"model": "claude-opus-5-5", "effort": "max"},
-    "acceptance": {"lane": NEON, "model": "gemini-4-neon", "effort": "max", "harnessConfig": {"args": NEON_ARGS}},
+    "acceptance": {"lane": NEON, "model": "gemini-4-neon", "effort": "xhigh", "harnessConfig": {"args": NEON_ARGS}},
 }
 TRIAL_MODELS = {
     "planner": {"model": "claude-haiku-5-5", "effort": "low"},

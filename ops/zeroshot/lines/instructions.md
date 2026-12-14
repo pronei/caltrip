@@ -41,12 +41,12 @@ Up to 10 review rounds a stage, and inside each round up to 5 tries at a green g
 | --- | --- | --- | --- | --- |
 | Planner | claude / anthropic | claude-fable-5-2 | high | fresh |
 | Claude writer, each stage | claude / anthropic | claude-opus-5-5 | high | one conversation per stage |
-| Neon writer, stages 1 and 4 | antigravity / google | gemini-4-neon | max | one conversation per stage |
+| Neon writer, stages 1 and 4 | antigravity / google | gemini-4-neon | xhigh | one conversation per stage |
 | Gate | script, local | | | |
 | Code review, each stage | claude / anthropic | claude-opus-5-5 | max | fresh each round |
-| Acceptance review, each stage | antigravity / google | gemini-4-neon | max | fresh each round |
+| Acceptance review, each stage | antigravity / google | gemini-4-neon | xhigh | fresh each round |
 
-All on this Mac's own logins (`claude`, `agy`); no connection is declared. `agy` gets no extra arguments: in a two-stage trial of this graph's shape in a scratch repository (run `01a27293-041e-75a1-8531-4fce8b4827c2`, small models) the Neon writer wrote, ran a shell and committed as it is.
+All on this Mac's own logins (`claude`, `agy`); no connection is declared. Neon runs at `xhigh`, the highest effort `agy` 1.5.30 offers for it; it refuses `max`. `agy` gets no extra arguments: in a two-stage trial of this graph's shape in a scratch repository (run `01a27293-041e-75a1-8531-4fce8b4827c2`, small models) the Neon writer wrote, ran a shell and committed as it is.
 
 ## Stage lines
 
