@@ -1,0 +1,66 @@
+/* The Lines view (WP30): the diagram in a region that scrolls both ways, under the map's header, column and pane.
+ * The region is one tab stop; the arrow keys scroll it natively. Its edges stop at the desktop pane; on a phone the
+ * drawing runs under the sheet, and the stage's padding lets every part of it be scrolled clear of the sheet, the
+ * header (72), the column (72) and the shortcuts (88), as the scroll padding brings a mark clear of them (board 29). */
+.region {
+  position: absolute; inset: 0; z-index: 2; overflow: auto; overscroll-behavior: contain;
+  scroll-padding: 72px 72px calc(88px + var(--sheet-h)) 16px;
+  background: var(--ct-canvas);
+}
+.region:focus { outline: none; }
+.region:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.stage { display: inline-block; vertical-align: top; padding: 72px 72px calc(88px + var(--sheet-h)) 16px; }
+.waiting { width: 320px; padding-top: var(--ct-space-4); }
+.failed { max-width: 320px; margin: var(--ct-space-4) 0 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
+
+@media (min-width: 900px) {
+  .region { right: var(--pane); scroll-padding: 92px 84px 88px 24px; }
+  .stage { padding: 92px 84px 88px 24px; }
+}
+
+/* Changing size (board 29, Motion): names that leave Depart first (Roll's length, as the island waits), names that
+ * appear Arrive once the Glide lands. `data-hold` names the size whose names show while the step runs. Counts are
+ * figures: they swap at once. */
+.region :is([data-name-of], [data-at]:not([data-count])) { transition: opacity var(--ct-dur-doors) var(--ct-ease-arrive); }
+.region[data-hold] :is([data-name-of], [data-at]:not([data-count])) { transition: opacity var(--ct-dur-roll) var(--ct-ease-depart); }
+.region[data-hold="network"] :is([data-name-of]:not([data-from="network"]), [data-at]:not([data-count]):not([data-at~="network"])),
+.region[data-hold="lines"] :is([data-name-of][data-from="stops"], [data-at]:not([data-count]):not([data-at~="lines"])),
+.region[data-hold="stops"] [data-at]:not([data-count]):not([data-at~="stops"]) { opacity: 0; }
+
+/* The Glide between sizes: the drawing starts at the old size's scale about the step's point and settles at its own. */
+.region[data-glide] [data-diagram] { transition: transform var(--ct-dur-stop) var(--ct-ease-glide); }
+
+/* Zoom in and out step the sizes, in the map's control column (BayMap.module.css › .column, .control, restated so this
+   mode imports nothing of the core's: lines.tsx says why). At an end a button is aria-disabled and its reason shows to
+   its left. */
+.column { position: absolute; z-index: 3; top: var(--column-top); right: 12px; display: flex; flex-direction: column; align-items: center; gap: var(--ct-space-2); }
+.control {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target); padding: 0; border: 0;
+  border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink); cursor: pointer;
+}
+.control:hover { background: var(--ct-surface-2); }
+.control:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.control svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 900px) {
+  .column { right: calc(var(--pane) + 16px); transition: right var(--pane-move) var(--pane-ease); }
+}
+/* A phone's sheet at full covers the column: hidden once it has risen over it, as the map's is. */
+@media (max-width: 899.98px) {
+  :global([data-sheet="full"]) .column { visibility: hidden; transition: visibility 0s linear var(--ct-dur-doors); }
+}
+.step { position: relative; display: inline-flex; }
+.control[aria-disabled="true"] { color: var(--ct-ink-3); cursor: default; }
+.control[aria-disabled="true"]:hover { background: var(--ct-surface); }
+.why {
+  top: 50%; right: calc(100% + 8px); translate: 0 -50%; padding: 4px 8px; border-radius: var(--ct-radius-badge);
+  background: var(--ct-ink); color: var(--ct-surface); font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; opacity: 0;
+}
+.control:is(:hover, :focus-visible) + .why {
+  width: auto; height: auto; overflow: visible; clip-path: none; opacity: 1; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .region :is([data-name-of], [data-at]), .region[data-hold] :is([data-name-of], [data-at]), .region[data-glide] [data-diagram],
+  .column, :global([data-sheet="full"]) .column, .control:is(:hover, :focus-visible) + .why { transition: none; }
+}

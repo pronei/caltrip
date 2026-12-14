@@ -2,7 +2,7 @@
 // computes lane offsets and rounded corner geometry for any drawn subset of lines, and locates points along lines.
 // Never imports layout.json or @caltrip/data/diagram values — only types.
 import type { Cell, Layout, NameSide } from "@caltrip/data/diagram";
-import { SYSTEM_DEFAULT_ON, type StationRank, type SystemId } from "@caltrip/data/network";
+import type { StationRank, SystemId } from "@caltrip/data/network";
 import type { PageNetwork } from "../server";
 
 /** User units per grid cell: the Lines size (8 px/cell) is 1:1 with the SVG viewBox (1360 × 1440). */
@@ -183,9 +183,16 @@ export function buildDiagram(layout: Layout, n: PageNetwork): DiagramModel {
   return { width, height, stations, lines, joins, ties, bundles, water, omitted };
 }
 
+/**
+ * @caltrip/data/network's SYSTEM_DEFAULT_ON, restated: this module rides in the Lines view's lazy chunk, and a value
+ * imported from the network module there would cut it out of the map's first-script chunks (lines/lines.tsx says why).
+ * model.test.ts holds the two equal.
+ */
+export const DEFAULT_ON: Record<SystemId, boolean> = { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false };
+
 /** The lines of every system switched on by default (Caltrain, BART, VTA, Muni). */
 export function defaultDrawn(m: DiagramModel): Set<string> {
-  return new Set(m.lines.filter((l) => SYSTEM_DEFAULT_ON[l.system]).map((l) => l.id));
+  return new Set(m.lines.filter((l) => DEFAULT_ON[l.system]).map((l) => l.id));
 }
 
 /** When every drawn line belongs to one system, returns that system; otherwise null. */

@@ -119,6 +119,8 @@ export function BaySheet(p: BaySheetProps) {
         <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
         {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
         <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+        {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
+        <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
       </section>
       <OnTheMap
         systems={p.systems}

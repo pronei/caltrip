@@ -9,6 +9,7 @@ import {
   buildLineRuns,
   buildOffsetSegments,
   CELL,
+  DEFAULT_ON,
   defaultDrawn,
   LANE_GAP,
   pointAt,
@@ -38,6 +39,10 @@ describe("diagramModel and buildDiagram", () => {
     expect(JSON.parse(JSON.stringify(m))).toEqual(m);
     // Pure rebuild matches the memoised server helper.
     expect(buildDiagram(layout, pageNetwork())).toEqual(m);
+  });
+
+  it("restates SYSTEM_DEFAULT_ON exactly (DEFAULT_ON keeps the network module out of the lazy chunk)", () => {
+    expect(DEFAULT_ON).toEqual(SYSTEM_DEFAULT_ON);
   });
 
   it("defaultDrawn contains exactly the lines of SYSTEM_DEFAULT_ON systems", () => {

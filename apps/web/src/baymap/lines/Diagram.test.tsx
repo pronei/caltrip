@@ -6,7 +6,8 @@ import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { shortcutPath } from "../camera";
-import { Diagram } from "./Diagram";
+import { swatchColor as mapSwatch } from "../network";
+import { areaPath, Diagram, swatchColor } from "./Diagram";
 import { buildMarks } from "./marks";
 import { defaultDrawn, SCALE, SIZES } from "./model";
 import { placeNames } from "./names";
@@ -225,6 +226,24 @@ describe("design rules: no text on a line colour, reduced motion, and layout iso
       expect(src, `${file} must not import layout.json`).not.toMatch(/from\s+["'][^"']*layout\.json["']/);
       const diagramImports = [...src.matchAll(/import\s+(?!type\b)[^;]*["']@caltrip\/data\/diagram["']/g)];
       expect(diagramImports, `${file} must not value-import @caltrip/data/diagram`).toEqual([]);
+    }
+  });
+});
+
+// The view's lazy chunk (./live.tsx) carries the drawing: a value it imported from the map's core would cut that module
+// out of the core's chunks and cost every map page's first script (./lines.tsx). So the drawing restates three helpers.
+describe("the drawing imports nothing of the map's core at run time", () => {
+  it("restates the Area's address and the line colour exactly", () => {
+    for (const id of ["san-francisco", "millbrae", "san-jose-diridon"]) expect(areaPath(id)).toBe(shortcutPath("area", id));
+    for (const l of diagramModel().lines) expect(swatchColor(l.system, l.color), l.id).toBe(mapSwatch(l.system, l.color));
+    expect(swatchColor("ferry", "")).toBe(mapSwatch("ferry", ""));
+  });
+
+  it("value-imports only its own folder and the framework, from every module the lazy part carries", () => {
+    for (const file of ["live.tsx", "Diagram.tsx", "model.ts", "names.ts", "labels.ts", "marks.ts", "lineName.ts"]) {
+      const src = readFileSync(resolve(HERE, file), "utf8");
+      const values = [...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
+      expect(values.filter((from) => !from.startsWith("./") && from !== "react"), file).toEqual([]);
     }
   });
 });

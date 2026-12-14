@@ -1,10 +1,10 @@
 // The Lines schematic diagram (WP30): one server-renderable SVG drawn from DiagramModel for any set of drawn lines,
 // scaled to its three sizes (network, lines, stops) in CSS.
+// It rides in the Lines view's lazy chunk (./live.tsx), so it imports nothing of the map's core at run time: the three
+// helpers it needs from there are restated below, each held equal to its original by Diagram.test.tsx (./lines.tsx
+// says why).
 import type { SystemId } from "@caltrip/data/network";
 import type { ReactNode } from "react";
-import { cx } from "../../map/format";
-import { shortcutPath } from "../camera";
-import { swatchColor } from "../network";
 import { placeLabels, type PlacedLabel } from "./labels";
 import { lineShort } from "./lineName";
 import { buildMarks, type Mark } from "./marks";
@@ -44,6 +44,13 @@ const SYSTEM_Z: Record<SystemId, number> = {
 };
 
 const HIT_CLASS: Record<DiagramSize, string | undefined> = { network: s.hitNetwork, lines: s.hitLines, stops: s.hitStops };
+
+/** ../../map/format › cx. */
+const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
+/** ../camera › shortcutPath("area", id): a Caltrain station's Area. */
+export const areaPath = (id: string) => `/map/${id}/`;
+/** ../network › swatchColor: the agency's own colour, or its system's token where it publishes none. */
+export const swatchColor = (system: SystemId, color: string) => color || `var(--ct-system-${system})`;
 
 function fmt(n: number): string {
   return String(Math.round(n * 100) / 100);
@@ -282,7 +289,7 @@ export function Diagram({ model, drawn, size = "lines", children, className }: D
               return (
                 <a
                   key={mk.key}
-                  href={shortcutPath("area", mk.caltrainId)}
+                  href={areaPath(mk.caltrainId)}
                   className={s.stopLink}
                   aria-label={model.stations[mk.primary]!.name}
                   data-station={mk.primaryId}
