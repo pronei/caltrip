@@ -78,6 +78,16 @@
 .foldMark { width: 12px; height: 28px; background: repeating-linear-gradient(to bottom, var(--ct-ink) 0 2px, transparent 2px 8px); }
 .fold { align-items: center; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; font-weight: 600; }
 
+/* A train's row, between its two stops (or after the one it stands at), set in from the stroke by its kind's tile. */
+.train { margin-left: var(--ct-space-4); width: calc(100% - var(--ct-space-4)); }
+.train .name { padding-top: 0; font-size: 15px; }
+.how { display: flex; align-items: center; gap: var(--ct-space-1); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.trainMark { display: inline-flex; flex: none; margin: -3px 0 -3px -6px; }
+.train[aria-pressed="true"] .name { text-decoration: underline; text-underline-offset: 3px; }
+/* Caltrain's row is the Bay pane's own (pane/TrainsNow.tsx); it is only set in, the same as another system's. */
+.caltrainRow { margin-left: var(--ct-space-4); }
+.caltrainRow > ul { margin: 0; padding: 0; list-style: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .headDot, .dot { transition: none; }
 }

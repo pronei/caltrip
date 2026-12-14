@@ -6,16 +6,45 @@
 // its Express badge and note; another system's stop is a button that picks the station, followed by Chips for the
 // other lines of its system that stop there ("Show this stop on the Green line"). Three or more quiet street stops
 // fold into one row, a plain disclosure. It rides in the Lines view's lazy part (./live.tsx): no first script holds it.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { Chip } from "@caltrip/ui";
+import { Chip, Skeleton } from "@caltrip/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from "react";
+import type { MapVehicle } from "../../map/model";
 import { lineLabel, lineSaid } from "../lineLabel";
 import type { SystemsOn } from "../systems";
 import { intoList, share, type LinesKit, type LinesLive, type Shared } from "./lines";
 import type { DiagramLine, DiagramModel } from "./model";
 import { colorOf } from "./StationCard";
-import { lineAfterPick, lineInWords, quiet, stripRows, type StripRow } from "./strip";
+import { lineAfterPick, lineInWords, quiet, rowWords, stripRows, type StripRow, type StripTrain } from "./strip";
 import c from "./Strip.module.css";
+
+/** A Caltrain train as the strip places it: `between` holds the two stops, the same one twice while it stands. */
+export function caltrainPlace(t: Pick<MapVehicle, "train" | "between" | "direction">): StripTrain {
+  const [a, b] = t.between;
+  return a === b ? { id: String(t.train), standing: a, reverse: t.direction === "nb" } : { id: String(t.train), prev: a, next: b, reverse: t.direction === "nb" };
+}
+
+/** Another system's train as the strip places it: where the view says it stands, or the stops it is between. */
+export function otherPlace(v: NetworkVehicle): StripTrain {
+  return { id: v.id, standing: v.standing, prev: v.prev?.station, next: v.next?.station, reverse: v.reverse };
+}
+
+/** Whether the page has heard enough to count a line's trains: the stream has answered (Caltrain's timetable needs none). */
+export function counted(heard: LinesLive["heard"], system: SystemId): boolean {
+  return heard === "answered" || heard === "stale" || heard === "old" || (system === "caltrain" && heard !== "waiting");
+}
+
+/**
+ * What the strip says with no train on the line, once the page has heard: a silent system has no live data, so none
+ * is placed; otherwise there are none on it now. Null while there are trains, or before the page has heard.
+ */
+export function emptySaid(system: SystemId, systemName: string, silent: boolean): string {
+  if (silent) return `No live data from ${systemName} right now, so no ${system === "ferry" ? "boats are" : "trains are"} placed. Its stops are below.`;
+  return system === "ferry" ? "No boats on this route right now" : "No trains on this line right now";
+}
+
+const countSaid = (system: SystemId, n: number) => (system === "ferry" ? (n === 1 ? "boat" : "boats") : n === 1 ? "train" : "trains");
 
 /** The systems in the chooser's order (the key's and the canvas's), Caltrain first. */
 const ORDER: SystemId[] = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
@@ -68,12 +97,91 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
   });
 
   const caltrain = new Map(live.stations.map((s) => [s.id, s]));
-  const rows = stripRows(stops, [], { canFold: (id) => Boolean(stations.get(id) && quiet(stations.get(id)!)), keep: new Set(live.stop ? [live.stop] : []) });
+
+  // The trains on the line: Caltrain's as the island reads them, another system's from the network view. None is
+  // invented: a line with no vehicles in the view has no train rows.
+  const isCaltrain = line.system === "caltrain";
+  const heard = counted(live.heard, line.system);
+  const ours = isCaltrain ? live.caltrain : [];
+  const theirs = isCaltrain ? [] : (live.vehicles ?? []).filter((v) => v.line === line.id);
+  const byId = new Map<string, MapVehicle | NetworkVehicle>([...ours.map((t) => [String(t.train), t] as const), ...theirs.map((v) => [v.id, v] as const)]);
+  const placed = heard ? [...ours.map(caltrainPlace), ...theirs.map(otherPlace)] : [];
+  const rows = stripRows(stops, placed, { canFold: (id) => Boolean(stations.get(id) && quiet(stations.get(id)!)), keep: new Set(live.stop ? [live.stop] : []) });
+  const trainRows = rows.filter((r) => r.kind === "train").length;
+  const status = live.status?.find((s) => s.system === line.system);
+  const silent = !isCaltrain && Boolean(status && !status.vehicles);
+  const systemName = live.words.systemName[line.system];
+
+  // A pick made on the diagram brings its row into the list's view; focus stays where it is.
+  useEffect(() => {
+    if (!live.pick || listEl.current?.contains(document.activeElement)) return;
+    const row = listEl.current?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(live.pick)}"]`);
+    if (row) intoList(row);
+  }, [live.pick, line.id]);
 
   /** Focus on a stop's row rings its mark on the diagram. */
   const ringStop = (id: string | null) => (e: FocusEvent) => {
     if (id === null && (e.relatedTarget as Element | null)?.closest?.("[data-stop-row]")) return;
     share({ ringStop: id });
+  };
+  /** ...and a train's row its train's (TrainList's buttons inside a row too: focus bubbles). */
+  const ringTrain = {
+    onFocus: (e: FocusEvent) => share({ ring: (e.target as Element).closest<HTMLElement>("[data-train-row]")?.dataset.trainRow ?? null }),
+    onBlur: (e: FocusEvent) => {
+      if ((e.relatedTarget as Element | null)?.closest?.("[data-train-row]")) return;
+      share({ ring: null });
+    },
+  };
+  const pickTrain = (id: string | null, from: HTMLElement | null) => {
+    share({ from });
+    live.onPick(id);
+  };
+
+  const trainRow = (r: Extract<StripRow, { kind: "train" }>) => {
+    const t = byId.get(r.id);
+    if (!t) return null;
+    if ("train" in t) {
+      // Caltrain's row is the Bay pane's (pane/TrainsNow.tsx), each saying its direction.
+      return (
+        <li key={`train:${r.id}`} className={cx(c.row, c.caltrainRow)} data-standing={r.standing ? "" : undefined} {...ringTrain}>
+          <kit.TrainList
+            corridor={live.corridor}
+            trains={[t]}
+            picked={live.pick === r.id ? { kind: "train", train: t } : { kind: "none" }}
+            onPick={(id) => pickTrain(id, listEl.current?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(r.id)}"]`) ?? null)}
+            now={live.now}
+            direction
+          />
+        </li>
+      );
+    }
+    const v = t;
+    const lineName = lineInWords(line.system, label);
+    const parts = live.words.otherTrainParts(v, live.words.stationName, live.words.lineOf, live.words.feedOf(v.system), live.now);
+    const w = rowWords(lineName, v, parts);
+    const on = live.pick === v.id;
+    return (
+      <li key={`train:${r.id}`} className={c.row} data-standing={r.standing ? "" : undefined}>
+        <button
+          type="button"
+          className={c.train}
+          aria-pressed={on}
+          data-train-row={v.id}
+          {...ringTrain}
+          onClick={(e) => pickTrain(on ? null : v.id, e.currentTarget)}
+        >
+          <span className={c.mark} aria-hidden="true"><kit.KindTile system={v.system} /></span>
+          <span className="ct-sr" data-said="">{w.said}</span>
+          <span aria-hidden="true">
+            <span className={c.name}>{w.to}</span>
+            <span className={c.how}>
+              <span className={c.trainMark}><kit.TrainMark state={live.words.netMarkState(v, live.now)} system={v.system as never} color={colorOf(line)} /></span>
+              {w.how}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
   };
 
   const stopRow = (id: string) => {
@@ -188,9 +296,14 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
       <h3 id="lines-strip-head" className={c.head} tabIndex={-1} data-after-pick="">
         <span className={c.headDot} style={{ background: colorOf(line) }} aria-hidden="true" />
         {lineInWords(line.system, label)}
+        {/* The count only once the page has heard: before that, no number and no "none". */}
+        {heard ? <span className={c.count}><span className="ct-sr">, </span><span className={c.mono}>{trainRows}</span> {countSaid(line.system, trainRows)}</span> : null}
       </h3>
+      {!heard ? <div className={c.state}><Skeleton variant="text" lines={1} /></div>
+        : !trainRows ? <p className={c.state} data-strip-empty="">{emptySaid(line.system, systemName, silent)}</p>
+        : null}
       <ol ref={listEl} className={cx(c.stops, line.system === "ferry" && c.dashed)} style={{ "--line": colorOf(line) } as CSSProperties} data-line-stops={line.id}>
-        {rows.map((r) => (r.kind === "stop" ? stopRow(r.station) : r.kind === "fold" ? foldRow(r) : null))}
+        {rows.map((r) => (r.kind === "stop" ? stopRow(r.station) : r.kind === "fold" ? foldRow(r) : trainRow(r)))}
       </ol>
     </section>
   );

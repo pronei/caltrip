@@ -3,15 +3,22 @@
 // Caltrain's stops the links to their Areas, another system's stops buttons that pick the station, its other lines as
 // chips that show the same stop on that line with focus kept on it, quiet street stops folded, and the line following
 // a pick. The rows' placing is ./strip.test.ts's.
+import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME } from "@caltrip/data/network";
 import { act } from "preact/test-utils";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createCorridor } from "../../map/corridor";
+import type { MapVehicle } from "../../map/model";
+import { mapStations } from "../../map/server";
+import { netMarkState } from "../chips";
+import { lineLabel } from "../lineLabel";
 import { defaults, type SystemsOn } from "../systems";
+import { otherTrainParts } from "../words";
 import { linesKit } from "../bay";
 import { share, useShared, type LinesLive } from "./lines";
-import { Strip } from "./LineStrip";
+import { caltrainPlace, counted, emptySaid, Strip } from "./LineStrip";
 import { diagramModel } from "./server";
 
 const model = diagramModel();
@@ -52,7 +59,7 @@ describe("the chooser", () => {
     const groups = [...select.querySelectorAll("optgroup")];
     expect(groups[0]!.label).toBe(SYSTEM_NAME.caltrain);
     expect(select.querySelectorAll("option")).toHaveLength(model.lines.length);
-    expect(q("h3")!.textContent).toBe("Caltrain");
+    expect(q("h3")!.textContent).toBe("Caltrain, 0 trains");
   });
   it("keeps a switched-off system's group, disabled and saying so", async () => {
     await show(live(), { ...defaults(), bart: false });
@@ -68,7 +75,7 @@ describe("the chooser", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:yellow");
-    expect(q("h3")!.textContent).toBe("Yellow line");
+    expect(q("h3")!.textContent).toBe("Yellow line, 0 trains");
     expect([...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-stop-row"))).toEqual(ids("bart:yellow").map((s) => s.id));
   });
 });
@@ -152,6 +159,103 @@ describe("folds", () => {
       const open = host.querySelectorAll("[data-fold][aria-expanded=false]").length;
       if (!open) expect(rows).toContain(st.id);
     }
+  });
+});
+
+describe("the trains", () => {
+  const NOW = Date.parse("2026-11-24T17:57:00-08:00");
+  const corridor = createCorridor(mapStations());
+  const names = new Map(model.stations.map((s) => [s.id, s.name]));
+  const words: LinesLive["words"] = {
+    otherTrainParts, netMarkState, systemName: SYSTEM_NAME, stationName: (id) => names.get(id),
+    lineOf: (id) => { const l = model.lines.find((x) => x.id === id); return l ? { name: lineLabel(l), color: l.color } : undefined; },
+    feedOf: (s) => (s === "bart" ? "bart" : "511"),
+  };
+  const green = ids("bart:green");
+  const between: NetworkVehicle = {
+    id: "bart:g1", system: "bart", line: "bart:green", alongM: 0, reverse: false, asOf: new Date(NOW - 20_000).toISOString(), source: "estimated",
+    prev: { station: green[2]!.id, at: new Date(NOW - 60_000).toISOString() }, next: { station: green[3]!.id, at: new Date(NOW + 60_000).toISOString() },
+    destination: green.at(-1)!.name, provenance: "live",
+  } as NetworkVehicle;
+  const standing: NetworkVehicle = { ...between, id: "bart:g2", source: "reported", standing: green[5]!.id, prev: undefined, next: undefined, destination: undefined } as NetworkVehicle;
+  const elsewhere: NetworkVehicle = { ...between, id: "bart:r1", line: "bart:red" } as NetworkVehicle;
+  const onBart = (over: Partial<LinesLive> = {}) => live({ words, now: NOW, vehicles: [between, standing, elsewhere], ...over });
+  const rowIds = () => [...host.querySelectorAll("[data-stop-row], [data-train-row]")].map((r) => r.getAttribute("data-stop-row") ?? `train:${r.getAttribute("data-train-row")}`);
+
+  it("sit between the two stops they are between, or after the one they stand at; no other line's", async () => {
+    share({ line: "bart:green" });
+    await show(onBart());
+    const order = rowIds();
+    expect(order.indexOf("train:bart:g1")).toBe(order.indexOf(green[2]!.id) + 1);
+    expect(order.indexOf(green[3]!.id)).toBe(order.indexOf("train:bart:g1") + 1);
+    expect(order.indexOf("train:bart:g2")).toBe(order.indexOf(green[5]!.id) + 1);
+    expect(order).not.toContain("train:bart:r1");
+    expect(q("h3")!.textContent).toBe("Green line, 2 trains");
+  });
+  it("a row is a button said in full, with its kind's tile and the mark for how its place is known", async () => {
+    share({ line: "bart:green" });
+    await show(onBart());
+    const row = q<HTMLButtonElement>('[data-train-row="bart:g1"]')!;
+    expect(row.tagName).toBe("BUTTON");
+    expect(row.getAttribute("aria-pressed")).toBe("false");
+    expect(row.querySelector("[data-said]")!.textContent).toBe(`Green line to ${green.at(-1)!.name}, between ${green[2]!.name} and ${green[3]!.name}, estimated from BART’s stop times, 20 seconds ago`);
+    expect(row.querySelector('[data-state="estimated"]')).not.toBeNull();
+    // What the view doesn't give is left out: no destination, so no "to".
+    const still = q('[data-train-row="bart:g2"] [data-said]')!.textContent!;
+    expect(still).toMatch(new RegExp(`^Green line, at ${green[5]!.name}, reported`));
+    expect(still).not.toContain(" to ");
+  });
+  it("choosing a row picks its train, and choosing it picked lets it go; focus rings its mark", async () => {
+    share({ line: "bart:green" });
+    const l = onBart();
+    await show(l);
+    const row = q<HTMLButtonElement>('[data-train-row="bart:g1"]')!;
+    await act(() => row.focus());
+    expect(useSharedNow().ring).toBe("bart:g1");
+    await act(() => row.click());
+    expect(l.onPick).toHaveBeenCalledWith("bart:g1");
+    expect(useSharedNow().from).toBe(row);
+    await show(onBart({ pick: "bart:g1", onPick: l.onPick }));
+    expect(q('[data-train-row="bart:g1"]')!.getAttribute("aria-pressed")).toBe("true");
+    await act(() => q<HTMLButtonElement>('[data-train-row="bart:g1"]')!.click());
+    expect(l.onPick).toHaveBeenLastCalledWith(null);
+    await act(() => q<HTMLButtonElement>('[data-train-row="bart:g1"]')!.blur());
+    expect(useSharedNow().ring).toBeNull();
+  });
+  it("Caltrain's rows are the Bay pane's, each saying its direction, between their stops", async () => {
+    const t = { train: 427, lat: 0, lon: 0, between: ["san-mateo", "burlingame"], fraction: 0.2, asOf: new Date(NOW - 40_000).toISOString(), provenance: "schedule", service: "limited", direction: "nb", boarding: false } as MapVehicle;
+    await show(live({ words, now: NOW, corridor, caltrain: [t] }));
+    const order = rowIds();
+    const at = order.indexOf("train:427");
+    expect(at).toBeGreaterThan(0);
+    // The line runs north to south: a northbound train between San Mateo and Burlingame is after Burlingame.
+    expect([order[at - 1], order[at + 1]].sort()).toEqual(["burlingame", "san-mateo"]);
+    expect(q('[data-train-row="427"]')!.textContent).toContain("Northbound");
+    expect(q("h3")!.textContent).toBe("Caltrain, 1 train");
+  });
+  it("before the stream answers: no count and no none, the kit's Skeleton", async () => {
+    share({ line: "bart:green" });
+    await show(onBart({ heard: "waiting" }));
+    expect(q("h3")!.textContent).toBe("Green line");
+    expect(q('[aria-busy="true"]')).not.toBeNull();
+    expect(host.querySelectorAll("[data-train-row]")).toHaveLength(0);
+  });
+  it("no trains on the line, or no live data from its system", async () => {
+    share({ line: "bart:green" });
+    await show(onBart({ vehicles: [] }));
+    expect(q("[data-strip-empty]")!.textContent).toBe("No trains on this line right now");
+    expect(q("h3")!.textContent).toBe("Green line, 0 trains");
+    const silent = { system: "bart", feed: "bart", positions: "none", asOf: null, stale: false, vehicles: 0 } as NonNullable<LinesLive["status"]>[number];
+    await show(onBart({ vehicles: [], status: [silent] }));
+    expect(q("[data-strip-empty]")!.textContent).toBe("No live data from BART right now, so no trains are placed. Its stops are below.");
+    // Its stops are still there.
+    expect(host.querySelectorAll("[data-stop-row]").length).toBe(green.length);
+  });
+  it("a ferry's words, what counts as heard, a Caltrain train standing", () => {
+    expect(emptySaid("ferry", "Ferries", false)).toBe("No boats on this route right now");
+    expect(counted("none", "caltrain")).toBe(true);
+    expect(counted("none", "bart")).toBe(false);
+    expect(caltrainPlace({ train: 101, between: ["millbrae", "millbrae"], direction: "sb" })).toEqual({ id: "101", standing: "millbrae", reverse: false });
   });
 });
 
