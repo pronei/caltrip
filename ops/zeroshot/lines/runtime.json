@@ -1,0 +1,171 @@
+{
+  "harness": "claude",
+  "provider": "anthropic",
+  "nodes": {
+    "planner": {
+      "kind": "agent",
+      "model": "claude-fable-5-2",
+      "effort": "high"
+    },
+    "writerA_s1": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "writerB_s1": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max",
+      "sessionScope": "node_instance"
+    },
+    "gate_s1": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s1": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s1": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max"
+    },
+    "writer_s2": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "gate_s2": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s2": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s2": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max"
+    },
+    "writer_s3": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "gate_s3": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s3": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s3": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max"
+    },
+    "writerA_s4": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "writerB_s4": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max",
+      "sessionScope": "node_instance"
+    },
+    "gate_s4": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s4": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s4": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max"
+    },
+    "writer_s5": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "gate_s5": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s5": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s5": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "max"
+    }
+  }
+}
