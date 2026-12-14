@@ -1,5 +1,5 @@
-// The Bay mode: the pane of /map/ with nothing snapped (its header, then the picked train, Caltrain's trains now with
-// the one key, On the map, the stations; the parts are in ./pane). /map/ ships it in its first script (BayMapBay);
+// The Bay mode: the pane of /map/ with nothing snapped (its header, then the picked train, On the map, Caltrain's
+// trains now with the one key and the link to Lines, the stations: board 27's order; the parts are in ./pane). /map/ ships it in its first script (BayMapBay);
 // the other map pages load it after hydration (./modes.ts). What only the Bay pane shows belongs here or in a part
 // only this file imports; what the Area's first paint needs too belongs in the core (islands/BayMap.tsx, ./pane).
 // Everything here renders on the server too: the lists and links are the map without script, and the trains list is
@@ -118,15 +118,7 @@ export function BaySheet(p: BaySheetProps) {
   return (
     <>
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
-      <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
-        {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
-        <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
-        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
-        {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
-        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
-        {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
-        <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
-      </section>
+      {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
       <OnTheMap
         systems={p.systems}
         onSystem={p.onSystem}
@@ -148,6 +140,15 @@ export function BaySheet(p: BaySheetProps) {
         now={p.now}
         heard={p.heard}
       />
+      <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
+        {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
+        <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
+        <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
+        {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
+        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+        {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
+        <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
+      </section>
       {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
     </>

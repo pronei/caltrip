@@ -52,13 +52,14 @@ const picked = (over: Partial<Parameters<typeof PickedCard>[0]> = {}) => renderT
 const text = (html: string) => doc(createElement("div", { dangerouslySetInnerHTML: { __html: html } })).body.textContent ?? "";
 
 describe("the Bay pane, to the design", () => {
-  it("the Bay pane runs: picked, trains now, on the map, stations", () => {
+  it("the Bay pane runs: picked, on the map, trains now with the link to Lines, stations (WP32, board 27)", () => {
     const html = bay({ picked: train(522) });
     const at = (s: string) => html.indexOf(s);
     expect(at("The train you picked")).toBeGreaterThan(-1);
-    expect(at("The train you picked")).toBeLessThan(at("Caltrain trains now"));
-    expect(at("Caltrain trains now")).toBeLessThan(at("On the map"));
-    expect(at("On the map")).toBeLessThan(at("Stations, San Francisco to Gilroy"));
+    expect(at("The train you picked")).toBeLessThan(at(">On the map<"));
+    expect(at(">On the map<")).toBeLessThan(at("Caltrain trains now"));
+    expect(at("Caltrain trains now")).toBeLessThan(at("Every line, stop by stop"));
+    expect(at("Every line, stop by stop")).toBeLessThan(at("Stations, San Francisco to Gilroy"));
   });
   it("trains are grouped Southbound then Northbound, each in line order", () => {
     const html = bay({ trains: [nb(151, "menlo-park"), sb(150, "hillsdale"), sb(522, "redwood-city")] });
