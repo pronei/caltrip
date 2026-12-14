@@ -81,7 +81,7 @@ export type LinesViewProps = {
   /** The systems switched on (../systems.ts): the drawing shows each one's lines and nothing of the others'. */
   systems: SystemsOn;
   /**
-   * The lines of them switched off one by one (../systems.ts › Drawn, WP32): each loses its stroke, its name and the
+   * The lines of them switched off one by one (../lineSwitch.ts › Drawn, WP32): each loses its stroke, its name and the
    * stops only it serves, at once, and its bundle closes up.
    */
   off?: ReadonlySet<string>;

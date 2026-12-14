@@ -43,3 +43,15 @@ export function lineSaid(line: LabelledLine): string {
       return `${line.system === "vta" ? "VTA" : "BART"} ${label}${COLOUR.test(label) ? " line" : ""}`;
   }
 }
+
+/**
+ * What the pane says when a train is let go because its line alone was switched off, as words.ts › vehicleWords' `off`
+ * says it for its system (`systemName`, SYSTEM_NAME's): "BART’s Green line is off, so its train is no longer followed.";
+ * "The Larkspur - San Francisco Ferry route is off, so the boat is no longer followed." The line's name is the network
+ * file's. Here, not in words.ts, since only a chip (lazy, like this module) switches a line off.
+ */
+export function lineOffSaid(system: SystemId, systemName: string, name: string): string {
+  if (system === "ferry") return `The ${name ? `${name} route` : "route"} is off, so the boat is no longer followed.`;
+  const line = name ? `${name}${/\bline$/i.test(name) ? "" : " line"}` : "line";
+  return `${systemName}’s ${line} is off, so its train is no longer followed.`;
+}

@@ -20,7 +20,7 @@ import type { PageNetwork, SystemLine } from "./server";
 import { solo, type SystemsOn } from "./systems";
 import { BAY_TITLE } from "./pane/labels";
 import { panePart } from "./pane/part";
-import { OnTheMap } from "./pane/OnTheMap";
+import { OnTheMap, type LineSwitches } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
 import { SystemStations } from "./pane/SystemStations";
@@ -63,11 +63,8 @@ export type BaySheetProps = {
   empty: SystemId[];
   /** Every system's lines by id, name and colour, for its key and its chips. */
   lines: Partial<Record<SystemId, SystemLine[]>>;
-  /** The lines switched off one by one (WP32), and a line chip pressed. */
-  off?: ReadonlySet<string>;
-  onLine?(id: string, on: boolean): void;
-  /** The view's vehicles, each with its line: a card with some lines off counts the drawn lines' trains. */
-  vehicles?: readonly { system: SystemId; line: string }[] | null;
+  /** The line switches (WP32), for On the map's cards. */
+  lineSwitch?: LineSwitches;
   trains: MapVehicle[];
   picked: Picked;
   onPick(id: string | null): void;
@@ -129,9 +126,7 @@ export function BaySheet(p: BaySheetProps) {
         status={p.status}
         replay={p.source === "replay"}
         lines={p.lines}
-        off={p.off}
-        onLine={p.onLine}
-        vehicles={p.vehicles}
+        lineSwitch={p.lineSwitch}
         interchanges={p.interchanges}
         stations={p.stations}
         caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}

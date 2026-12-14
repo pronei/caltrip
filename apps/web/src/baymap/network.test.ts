@@ -6,6 +6,7 @@ import { mapStations } from "../map/server";
 import type { TimetableFeed } from "../map/timetable";
 import { byKeyName, caltrainFrom, lineFeatures, pageOffsetMs, stopFeatures, swatchColor, timetableVehicles } from "./network";
 import { pageNetwork, pageNetworkFrom, previewLines, sharedTrack, sideOf, systemLines, type PageNetwork } from "./server";
+import { drawnLineFeatures, drawnStopFeatures } from "./soloStops";
 import { defaults, type SystemsOn } from "./systems";
 import type { LngLat, MapVehicle } from "../map/model";
 
@@ -59,14 +60,15 @@ describe("lineFeatures", () => {
   it("leaves out systems that are off", () => {
     expect(new Set(lineFeatures(N, { ...defaults(), bart: false }, null).features.map((f) => f.properties.system))).toEqual(new Set(["caltrain", "vta"]));
   });
-  it("leaves out a line switched off on its own, and keeps the others' places (WP32)", () => {
+  it("drawn: leaves out a line switched off on its own, and keeps the others' places (WP32, soloStops.ts)", () => {
     const N = pageNetwork();
-    const ids = (off?: ReadonlySet<string>) => lineFeatures(N, defaults(), null, off).features.map((f) => f.properties.id);
+    const NONE = new Set<string>();
+    const ids = (off: ReadonlySet<string> = NONE) => drawnLineFeatures(lineFeatures(N, defaults(), null), off).features.map((f) => f.properties.id);
     expect(ids()).toContain("bart:green");
     expect(ids(new Set(["bart:green"]))).toEqual(ids().filter((id) => id !== "bart:green"));
     // On alone, the lines left keep their own slots: nothing shifts sideways when a neighbour goes.
     const solo = { ...Object.fromEntries(SYSTEMS.map((id) => [id, false])), bart: true } as SystemsOn;
-    const offsets = (off?: ReadonlySet<string>) => new Map(lineFeatures(N, solo, "bart", off).features.map((f) => [f.properties.id, f.properties.offset]));
+    const offsets = (off: ReadonlySet<string> = NONE) => new Map(drawnLineFeatures(lineFeatures(N, solo, "bart"), off).features.map((f) => [f.properties.id, f.properties.offset]));
     const all = offsets(), some = offsets(new Set(["bart:green", "bart:red"]));
     expect([...some.keys()].sort()).toEqual(["bart:blue", "bart:grey", "bart:orange", "bart:yellow"]);
     for (const [id, o] of some) expect(o, id).toBe(all.get(id));
@@ -76,7 +78,7 @@ describe("lineFeatures", () => {
 describe("stopFeatures with lines off", () => {
   it("leaves out a station only a switched-off line serves, and keeps one another line still serves", () => {
     const N = pageNetwork();
-    const names = (off?: ReadonlySet<string>) => new Set(stopFeatures(N, defaults(), 16, undefined, off).features.filter((f) => f.properties.system === "bart").map((f) => f.properties.name));
+    const names = (off: ReadonlySet<string> = new Set()) => new Set(drawnStopFeatures(stopFeatures(N, defaults(), 16), N, off).features.filter((f) => f.properties.system === "bart").map((f) => f.properties.name));
     expect(names().has("Oak")).toBe(true);
     const noGrey = names(new Set(["bart:grey"]));
     expect(noGrey.has("Oak"), "Oak is on the Grey line alone").toBe(false);

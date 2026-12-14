@@ -17,7 +17,7 @@ import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
 import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopIconSvg, type Theme } from "./style";
-import { namePlace, soloDotFeatures, soloStops, withoutLines, type SoloStop } from "./soloStops";
+import { drawnLineFeatures, drawnStopFeatures, namePlace, soloDotFeatures, soloStops, withoutLines, type SoloStop } from "./soloStops";
 import { solo, type SystemsOn } from "./systems";
 import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
 import { CardIntent, placeCard, type Point, type Rect, type Side } from "./TrainCard.place";
@@ -276,7 +276,7 @@ class Controller implements BayMapController {
   private theme: Theme;
   private reduced: boolean;
   private systems: SystemsOn;
-  /** Lines switched off on their own (systems.ts › Drawn). */
+  /** Lines switched off on their own (lineSwitch.ts › Drawn). */
   private linesOff: ReadonlySet<string> = new Set();
   private band: Band;
   private snapped: string | null;
@@ -665,7 +665,7 @@ class Controller implements BayMapController {
   }
 
   private pushNetwork(): void {
-    this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, this.soloOf, this.linesOff));
+    this.source("lines")?.setData(drawnLineFeatures(lineFeatures(this.o.network, this.systems, this.soloOf), this.linesOff));
     this.pushStops();
   }
 
@@ -689,7 +689,7 @@ class Controller implements BayMapController {
     const zoom = this.map.getZoom(), only = this.soloDrawn();
     const none = { type: "FeatureCollection" as const, features: [] };
     if (!only || !this.measured) {
-      this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom, undefined, this.linesOff));
+      this.source("stops")?.setData(drawnStopFeatures(stopFeatures(this.o.network, this.systems, zoom), this.o.network, this.linesOff));
       this.source("solo-stops")?.setData(none);
       return;
     }
@@ -704,10 +704,10 @@ class Controller implements BayMapController {
     const lat = this.map.getCenter().lat, row = soloShows(this.o.network, only);
     const mpp = metersPerPixel(lat, zoom), near = zoom >= BAND.near;
     const byId = new Map(marks.map((m) => [m.id, m]));
-    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom, (id) => {
+    this.source("stops")?.setData(drawnStopFeatures(stopFeatures(this.o.network, this.systems, zoom, (id) => {
       const m = byId.get(id);
       return m && namePlace(m, near, mpp);
-    }, this.linesOff));
+    }), this.o.network, this.linesOff));
     this.source("solo-stops")?.setData(soloDotFeatures(marks, (rank) => showsAt("mark", only, rank, zoom, only, row), metersPerPixel(lat, Math.floor(zoom * 2) / 2)));
   }
 

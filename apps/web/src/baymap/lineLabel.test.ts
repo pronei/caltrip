@@ -1,7 +1,7 @@
 import raw from "@caltrip/data/generated/network.json";
 import type { Network } from "@caltrip/data/network";
 import { describe, expect, it } from "vitest";
-import { lineLabel, lineSaid } from "./lineLabel";
+import { lineLabel, lineOffSaid, lineSaid } from "./lineLabel";
 
 const NETWORK = raw as unknown as Network;
 const every = NETWORK.systems.flatMap((s) => s.lines.map((l) => ({ id: l.id, system: s.id, name: l.name })));
@@ -27,5 +27,11 @@ describe("lineLabel", () => {
     expect(["bart:green", "vta:blue-line", "vta:holly-trolley", "muni:n", "ferry:lssf", "rail:ace", "rail:cc", "caltrain"].map(said)).toEqual(
       ["BART Green line", "VTA Blue line", "VTA Holly Trolley", "Muni N", "Larkspur ferry", "ACE", "Capitol Corridor", "Caltrain"],
     );
+  });
+  it("says a train let go because its line alone was switched off, in the network file's name for the line", () => {
+    expect(lineOffSaid("bart", "BART", "Green")).toBe("BART’s Green line is off, so its train is no longer followed.");
+    expect(lineOffSaid("vta", "VTA light rail", "Blue Line")).toBe("VTA light rail’s Blue Line is off, so its train is no longer followed.");
+    expect(lineOffSaid("ferry", "Ferries", "Larkspur - San Francisco Ferry")).toBe("The Larkspur - San Francisco Ferry route is off, so the boat is no longer followed.");
+    expect(lineOffSaid("muni", "Muni Metro", "")).toBe("Muni Metro’s line is off, so its train is no longer followed.");
   });
 });

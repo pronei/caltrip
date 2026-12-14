@@ -126,7 +126,8 @@ describe("the Bay sheet", () => {
     const sw = (id: string) => card(id).querySelector("button[role=switch]") as HTMLButtonElement;
     expect(sw("caltrain").getAttribute("aria-checked")).toBe("true");
     expect(sw("ferry").getAttribute("aria-checked")).toBe("false");
-    expect(card("ferry").textContent).toContain("Off · San Francisco Bay Ferry, Golden Gate Ferry");
+    // Off, a system counts its lines (WP32) where the ferries named their operators; this fixture gives them none.
+    expect(card("ferry").querySelector("button[aria-expanded]")!.textContent).toBe("Ferries, Off");
     expect(sw("rail").hasAttribute("disabled")).toBe(true);
     expect(card("rail").getAttribute("data-missing")).toBe("true");
     expect(card("rail").textContent).toContain("Not in this week’s data");

@@ -10,7 +10,7 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { BayMapController } from "../baymap/controller";
@@ -24,10 +24,12 @@ import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, isUsual, load, loadLines, newlyOffScreen, save, saveLines, solo, switched, systemsLabel, type Drawn, type LineRef, type Switched, type SystemsOn } from "../baymap/systems";
+import type { Drawn, Switched } from "../baymap/lineSwitch";
+type LineParts = typeof import("../baymap/lineParts");
+import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { TIMETABLE, untilTimetable, type TimetableWait } from "../baymap/sheets";
-import { caltrainTitle, HHMM, howKnown, lineOffSaid, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
+import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
 import type { Span } from "../baymap/history";
 import s from "../baymap/BayMap.module.css";
 import { createCorridor } from "../map/corridor";
@@ -155,10 +157,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const [stationOf, setStationOf] = useState(p.stationId ?? home);
   const [snapped, setSnapped] = useState<string | null>(p.shortcut === "area" ? (p.stationId ?? null) : null);
   const [systems, setSystems] = useState<SystemsOn>(defaults);
-  /** The lines switched off one by one (WP32): with `systems`, what both pictures draw (../baymap/systems.ts › Drawn). */
+  /** The lines switched off one by one (WP32): with `systems`, what both pictures draw (../baymap/lineSwitch.ts › Drawn). */
   const [linesOff, setLinesOff] = useState<ReadonlySet<string>>(NO_LINES);
-  /** Every line a chip can switch, by system: what the one rule (switched) keeps the two kinds of switch in step over. */
-  const lineRefs = useMemo<LineRef[]>(() => Object.entries(p.systemLines).flatMap(([system, ls]) => (ls ?? []).map((l) => ({ id: l.id, system: system as SystemId }))), [p.systemLines]);
+  /**
+   * The line switches' chunk (../baymap/lineParts.ts), once it has come after hydration: the rule every switch goes
+   * through, the lines kept on the device, and the chips each pinned card holds. A ref: the lines it loads are state,
+   * so its coming renders the chips too.
+   */
+  const lineRule = useRef<LineParts | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
   const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
@@ -338,9 +344,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
     document.documentElement.setAttribute(ISLAND_ATTR, "");
     setHydrated(true);
-    const on = load(storage());
-    setSystems(on);
-    setLinesOff(loadLines(storage(), lineRefs, on));
+    setSystems(load(storage()));
+    // The lines, their rule and their chips come in a chunk of their own, for the systems as they are by then.
+    import("../baymap/lineParts").then((m) => {
+      lineRule.current = m;
+      // Always a new set, so the island renders again with the chips.
+      const off = m.loadLines(storage(), p.systemLines, systemsRef.current);
+      setLinesOff(off);
+      controller.current?.setSystems(systemsRef.current, off);
+    }, () => {});
     // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
     const choice = loadPane(storage());
     setPaneChoice(choice);
@@ -605,27 +617,26 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
 
   /**
    * A new set of systems and lines, from a system's switch, a line's chip or "Show the usual systems", always through
-   * the one rule (../baymap/systems.ts › switched): kept on the device, drawn, and at Bay framed. The picked train's
+   * the one rule (../baymap/lineSwitch.ts › switched): kept on the device, drawn, and at Bay framed. The picked train's
    * system or line switched off lets the train go, and the pane says so once.
    */
   const putDrawn = useCallback((d: Drawn) => {
     const next = d.systems;
-    const was = pickedSystemRef.current, wasLine = pickedLineRef.current;
-    const systemsChanged = SYSTEMS.some((id) => next[id] !== systemsRef.current[id]);
+    const was = pickedSystemRef.current, rule = lineRule.current;
+    // The rule keeps the systems as they were when a press changes none of them (a chip's, mostly).
+    const systemsChanged = next !== systemsRef.current;
+    // Its line alone switched off (WP32) lets it go too, in the line's words. Only a chip does that, so the rule is here.
+    const said = was && systemsRef.current[was] && !next[was] ? vehicleWords(was).off : rule?.letGo(was, pickedLineRef.current, linesOffRef.current, d, SYSTEM_NAME, p.systemLines);
     setSystems(next);
     setLinesOff(d.off);
     save(storage(), next);
-    saveLines(storage(), d.off);
+    rule?.saveLines(storage(), d.off);
     const c = controller.current;
     c?.setSystems(next, d.off);
-    if (was && systemsRef.current[was] && !next[was]) {
+    if (said) {
       // This sentence, not "Stopped following": the two updates land together, so the region changes once.
       onPickRef.current(null);
-      setPickSaid(vehicleWords(was).off);
-    } else if (was && wasLine && next[was] && !linesOffRef.current.has(wasLine) && d.off.has(wasLine)) {
-      // Its line alone switched off (WP32): the same, in the line's words.
-      onPickRef.current(null);
-      setPickSaid(lineOffSaid(was, p.systemLines[was]?.find((l) => l.id === wasLine)?.name ?? ""));
+      setPickSaid(said);
     }
     // At Bay, Bay follows the switches: a Glide to the new framing (it fits systems, not lines). Once the rider has
     // moved the map, it stays put, and a system switched on with nothing of it in view offers the way there on its card.
@@ -644,10 +655,18 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     followBayRef.current = false;
     controller.current?.showPlace(at, 14);
   }, []);
-  const onSwitched = useCallback((e: Switched) => putDrawn(switched({ systems: systemsRef.current, off: linesOffRef.current }, e, lineRefs)), [putDrawn, lineRefs]);
+  /**
+   * Every switch, through the one rule. "Show the usual systems" is the defaults with every line. Before the rule has
+   * come no line is off and no chip is there, so a system's switch is the plain change.
+   */
+  const onSwitched = useCallback((e: Switched) => {
+    const was = { systems: systemsRef.current, off: linesOffRef.current }, rule = lineRule.current;
+    // Without the rule only a system's switch can be pressed: a chip comes with it.
+    putDrawn(rule ? rule.switched(was, e, p.systemLines) : { systems: { ...was.systems, [e.id]: e.on }, off: was.off });
+  }, [putDrawn, p.systemLines]);
   const onSystem = useCallback((id: SystemId, on: boolean) => onSwitched({ kind: "system", id, on }), [onSwitched]);
   const onLine = useCallback((id: string, on: boolean) => onSwitched({ kind: "line", id, on }), [onSwitched]);
-  const onUsual = useCallback(() => onSwitched({ kind: "usual" }), [onSwitched]);
+  const onUsual = useCallback(() => putDrawn({ systems: defaults(), off: NO_LINES }), [putDrawn]);
 
   /**
    * The Systems button: the sheet to half, its system switches' heading at the top of the sheet's list, and focus
@@ -1132,9 +1151,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 onShow={onShow}
                 empty={p.empty}
                 lines={p.systemLines}
-                off={linesOff}
-                onLine={onLine}
-                vehicles={netView?.vehicles}
+                lineSwitch={{ off: linesOff, onLine, Chips: lineRule.current?.LineChips, vehicles: netView?.vehicles }}
                 trains={positions}
                 picked={picked}
                 onPick={onPick}

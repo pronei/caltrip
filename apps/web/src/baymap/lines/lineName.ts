@@ -1,7 +1,9 @@
 // How a line is worded on the Lines diagram: the system's word comes first ("BART Blue", "VTA Blue", "Muni N"),
 // with short forms for end chips and grouped bundle labels, from ../lineLabel.ts (WP32), as the line chips word them.
+// Through ../lineParts.ts, the chunk the island loads after hydration on every map page: so the words share that
+// chunk instead of being cut into one of their own, which each loader would have to name (and the core's is one).
 import type { SystemId } from "@caltrip/data/network";
-import { lineLabel } from "../lineLabel";
+import { lineLabel } from "../lineParts";
 
 export type NamedLine = { id: string; system: SystemId; name: string };
 

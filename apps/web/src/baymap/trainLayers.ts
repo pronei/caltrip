@@ -250,7 +250,7 @@ export function partedAt(parted: PartedLines, zoom: number, metersPerPx: number)
 }
 
 export interface TrainLayers {
-  /** `off`: lines switched off on their own (systems.ts › Drawn): their trains aren't drawn. */
+  /** `off`: lines switched off on their own (lineSwitch.ts › Drawn): their trains aren't drawn. */
   set(vehicles: NetworkVehicle[], on: SystemsOn, picked: string | null, off?: ReadonlySet<string>): void;
   /** One system on: its marks ride its lines, `k` of the way out from the centreline; null with several on. */
   setParted(p: PartedLines | null): void;

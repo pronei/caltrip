@@ -17,7 +17,6 @@ export const GETTING_LIVE = "Getting live data…";
 export const LIVE_UNHEARD = "Live data hasn’t reached the page yet";
 /** The same once the page has set aside a view far behind its clock (#234): there was live data, and it is old. */
 export const LIVE_OLD = `Live data is more than ${SET_ASIDE_MINUTES} minutes old`;
-const OFF: Partial<Record<SystemId, string>> = { ferry: "Off · San Francisco Bay Ferry, Golden Gate Ferry", rail: "Off · ACE, Capitol Corridor" };
 /**
  * A fresh feed with nothing on it says only that: zero positions isn't nothing running (one poll had 6 ferry trips
  * with positions against 14 with predictions). BART is placed from its own stop times; the others from 511's positions.
@@ -38,14 +37,16 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
   if (o.missing) return "Not in this week’s data";
   const l = o.lines && o.lines.of > 1 ? o.lines : undefined;
   // A system with more than one line always counts them first (WP32, board 27): "Off · 6 lines", "12 routes · 7 boats ·
-  // positions from 511", "3 of 6 lines · 31 trains · …". Its own "On ·" goes: the count says it is on.
-  if (!o.on) return l ? `Off · ${l.of} ${linesWord(id, l.of)}` : (OFF[id] ?? "Off");
+  // positions from 511", "3 of 6 lines · 31 trains · …". Its own "On ·" goes: the count says it is on. Off, the count
+  // takes the place the operators' names had ("Off · San Francisco Bay Ferry, Golden Gate Ferry" before WP32).
+  // Always two or more, so always "lines" (the ferries': "routes").
+  const count = l && `${l.of} ${id === "ferry" ? "routes" : "lines"}`;
+  if (!o.on) return count ? `Off · ${count}` : "Off";
   if (!l) return liveNote(id, o);
   const some = l.on < l.of;
   // With some lines off, the trains counted are the drawn lines' (from the view's vehicles), not the system's row.
   const status = some && o.status && l.trains !== undefined ? { ...o.status, vehicles: l.trains } : o.status;
-  const note = liveNote(id, { ...o, status }).replace(/^On · /, "");
-  return `${some ? `${l.on} of ${l.of}` : l.of} ${linesWord(id, l.of)} · ${note}`;
+  return `${some ? `${l.on} of ` : ""}${count} · ${liveNote(id, { ...o, status }).replace(/^On · /, "")}`;
 }
 
 /**
@@ -53,9 +54,6 @@ export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; statu
  * (said in place of the row's count while some are off).
  */
 export type LinesCount = { of: number; on: number; trains?: number };
-
-/** "lines", or "routes" for the ferries: what a system's card counts. */
-export const linesWord = (system: SystemId, n: number): string => (system === "ferry" ? (n === 1 ? "route" : "routes") : n === 1 ? "line" : "lines");
 
 function liveNote(id: SystemId, o: { status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
   const s = o.status;

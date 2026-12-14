@@ -7,11 +7,12 @@
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_DEFAULT_ON, SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
 import type { Heard } from "../../lib/heard";
 import type { SystemLine } from "../server";
+import type { LineChipsProps } from "./LineChips";
 import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
@@ -20,6 +21,20 @@ import { legendFor } from "./systemKeys";
 import { ShowUsual } from "./Usual";
 import p from "./OnTheMap.module.css";
 import pane from "./pane.module.css";
+
+/**
+ * The line switches, from the island through the Bay pane (WP32). `off`: the lines switched off one by one
+ * (../lineSwitch.ts): each card's chips show them unpressed, and its note counts the lines drawn and their trains.
+ * `onLine`: a chip pressed. `Chips`: the chips (./LineChips.tsx), once the island has loaded them after hydration with
+ * the rule (../lineParts.ts). `vehicles`: the view's, each with its line, for a card with some lines off to count the
+ * drawn lines' trains.
+ */
+export type LineSwitches = {
+  off: ReadonlySet<string>;
+  onLine(id: string, on: boolean): void;
+  Chips?: ComponentType<LineChipsProps>;
+  vehicles?: readonly { system: SystemId; line: string }[] | null;
+};
 
 export type OnTheMapProps = {
   systems: SystemsOn;
@@ -37,14 +52,8 @@ export type OnTheMapProps = {
   replay?: boolean;
   /** Every system's lines by id, name and colour, in key order. */
   lines: Partial<Record<SystemId, SystemLine[]>>;
-  /**
-   * The lines switched off one by one (../systems.ts, WP32): each card's chips show them unpressed, and its note counts
-   * the lines drawn and their trains. `onLine` is a chip pressed; without it the cards have no chips.
-   */
-  off?: ReadonlySet<string>;
-  onLine?(id: string, on: boolean): void;
-  /** The view's vehicles, each with its line: a card with some lines off counts the drawn lines' trains. */
-  vehicles?: readonly { system: SystemId; line: string }[] | null;
+  /** The line switches (WP32); without them every line is drawn and the cards have no chips. */
+  lineSwitch?: LineSwitches;
   interchanges: Record<string, SystemId[]>;
   stations: MapStation[];
   /**
@@ -119,22 +128,16 @@ function PlainKey({ id, legend, how }: { id: SystemId; legend: SystemLegend; how
 export function OnTheMap(props: OnTheMapProps) {
   const cards = useSystemCards<SystemId>();
   const row = (id: SystemId) => props.status?.find((x) => x.system === id);
-  const off = props.off ?? NO_LINES;
+  const ls = props.lineSwitch;
+  const off = ls?.off ?? NO_LINES;
   // The one system on, as ../systems.ts solo() says it; inline, since importing that module here splits it into a
   // chunk of its own in every map page's first script.
   const onIds = SYSTEMS.filter((id) => props.systems[id]);
   const soloId = onIds.length === 1 ? onIds[0] : null;
   // Not the usual four with every line (../systems.ts isUsual, inline for the same reason): the way back shows.
   const usual = SYSTEMS.every((id) => props.systems[id] === SYSTEM_DEFAULT_ON[id]) && !off.size;
-  // The line chips (./LineChips.tsx) arrive after hydration, a chunk of their own, so the Bay's first script carries
-  // none and a card pinned open has them at once. A card pinned before they come lists its lines in its key meanwhile.
-  const [chipsPart, setChipsPart] = useState<typeof import("./LineChips") | null>(null);
-  const wantChips = Boolean(props.onLine);
-  useEffect(() => {
-    if (wantChips && !chipsPart) import("./LineChips").then(setChipsPart, () => {});
-  }, [wantChips, chipsPart]);
-  /** A line of `system` is drawn: its system on (and in this week's data), the line not switched off. */
-  const drawnOf = (system: SystemId) => (line: string) => props.systems[system] && !props.empty.includes(system) && !off.has(line);
+  // The line chips arrive after hydration in a chunk of their own (LineSwitches' Chips), so the Bay's first script carries none
+  // and a card pinned open has them at once. A card pinned before they come lists its lines in its key meanwhile.
   // The Caltrain stations each system meets, in line order, San Francisco to Gilroy.
   const meets = (id: SystemId) => props.stations.filter((st) => props.interchanges[st.id]?.includes(id)).map((st) => st.name);
   const each = SYSTEMS.map((id) => {
@@ -142,20 +145,19 @@ export function OnTheMap(props: OnTheMapProps) {
     const on = props.systems[id] && !missing;
     const status = row(id);
     const legend = legendFor(id, { lines: props.lines[id], solo: soloId === id, status, replay: props.replay, interchangeNames: meets(id), on, positions: props.caltrain.detail, heard: props.heard });
-    // Its lines drawn of all it has, and (with some off) the view's trains on those.
+    // Its lines drawn (its system on, in this week's data, the line not switched off) of all it has, and with some off
+    // the view's trains on those. Caltrain's one line is never counted (cardNote counts two or more).
     const mine = props.lines[id] ?? [];
-    const drawn = drawnOf(id);
-    const shown = mine.filter((l) => drawn(l.id));
-    const some = shown.length < mine.length && on;
-    const ids = some ? new Set(shown.map((l) => l.id)) : null;
-    const trains = ids && props.vehicles ? props.vehicles.filter((v) => v.system === id && ids.has(v.line)).length : undefined;
-    const lines = id === "caltrain" ? undefined : { of: mine.length, on: on ? shown.length : 0, trains };
+    const drawn = (line: string) => on && !off.has(line);
+    const shown = mine.filter((l) => drawn(l.id)).length;
+    const trains = on && shown < mine.length ? ls?.vehicles?.filter((v) => v.system === id && drawn(v.line)).length : undefined;
+    const lines = { of: mine.length, on: shown, trains };
     const o = { on, missing, status, replay: props.replay, format: clockOf, now: props.now, heard: props.heard, lines };
     // Without script there is never a row: the plain key says live positions need it (Caltrain's, where its times are).
     const plainHow = status ? legend.how : needsScript("Live positions", id === "caltrain");
     // Chips for a system with more than one line, once they have arrived (a card pinned open shows them).
-    const LineChips = chipsPart?.LineChips;
-    const chips = LineChips && props.onLine && mine.length > 1 && !missing ? <LineChips system={id} lines={mine} drawn={drawn} onLine={props.onLine} /> : undefined;
+    const Chips = ls?.Chips;
+    const chips = Chips && mine.length > 1 && !missing ? <Chips system={id} name={SYSTEM_NAME[id]} lines={mine} drawn={drawn} onLine={ls.onLine} /> : undefined;
     return { id, on, missing, legend, plainHow, chips, note: id === "caltrain" ? caltrainNote(props.caltrain, o) : cardNote(id, o) };
   });
   return (

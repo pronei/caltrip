@@ -78,17 +78,6 @@ export function vehicleWords(system: SystemId): VehicleWords {
   return VEHICLE[system] ?? { name, title: `${name} train`, a: `a ${name} train`, this: "this train", that: "That train", off: `${name} is off, so its train is no longer followed.` };
 }
 
-/**
- * What the pane says when a train is let go because its line alone was switched off (WP32), as `off` says it for its
- * system: "BART’s Green line is off, so its train is no longer followed."; "The Larkspur - San Francisco Ferry route
- * is off, so the boat is no longer followed." The line's name is the network file's.
- */
-export function lineOffSaid(system: SystemId, name: string): string {
-  if (system === "ferry") return `The ${name ? `${name} route` : "route"} is off, so the boat is no longer followed.`;
-  const line = name ? `${name}${/\bline$/i.test(name) ? "" : " line"}` : "line";
-  return `${SYSTEM_NAME[system]}’s ${line} is off, so its train is no longer followed.`;
-}
-
 /** The system a pick's id names: a Caltrain number, or "<system>:<id>" for a known system; null otherwise. */
 export function systemOfPick(id: string): SystemId | null {
   if (/^\d+$/.test(id)) return "caltrain";

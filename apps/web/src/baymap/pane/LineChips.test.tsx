@@ -14,7 +14,7 @@ function doc(html: string): Document {
 
 describe("LineChips", () => {
   it("a group named for the system, one pressed chip a drawn line, named with its system and whether it is shown", () => {
-    const d = doc(renderToString(<LineChips system="bart" lines={BART} drawn={(id) => id !== "bart:green"} onLine={() => {}} />));
+    const d = doc(renderToString(<LineChips system="bart" name="BART" lines={BART} drawn={(id) => id !== "bart:green"} onLine={() => {}} />));
     const group = d.querySelector("[role=group]")!;
     expect(group.getAttribute("aria-label")).toBe("BART lines on the map");
     const chips = [...group.querySelectorAll("button")];
@@ -25,8 +25,8 @@ describe("LineChips", () => {
     expect(chips[0].getAttribute("style")).toContain("#0099cc");
   });
   it("labels the ferries' group by routes, and each chip by its route's short name", () => {
-    expect(chipsLabel("ferry")).toBe("Ferry routes on the map");
-    const d = doc(renderToString(<LineChips system="ferry" lines={[{ id: "ferry:lssf", name: "Larkspur - San Francisco Ferry", color: "#cc3333" }]} drawn={() => true} onLine={() => {}} />));
+    expect(chipsLabel("ferry", "Ferries")).toBe("Ferry routes on the map");
+    const d = doc(renderToString(<LineChips system="ferry" name="Ferries" lines={[{ id: "ferry:lssf", name: "Larkspur - San Francisco Ferry", color: "#cc3333" }]} drawn={() => true} onLine={() => {}} />));
     expect(d.querySelector("button")!.textContent).toBe("Larkspur");
     expect(d.querySelector("button")!.getAttribute("aria-label")).toBe("Larkspur ferry, shown");
   });
@@ -37,7 +37,7 @@ describe("LineChips", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    act(() => root.render(<LineChips system="bart" lines={BART} drawn={(id) => id === "bart:blue"} onLine={onLine} />));
+    act(() => root.render(<LineChips system="bart" name="BART" lines={BART} drawn={(id) => id === "bart:blue"} onLine={onLine} />));
     const [blue, green] = host.querySelectorAll("button");
     act(() => blue.click());
     act(() => green.click());

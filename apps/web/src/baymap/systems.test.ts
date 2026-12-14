@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SystemId } from "@caltrip/data/network";
-import { defaults, drawnLines, isUsual, LINES_KEY, load, loadLines, newlyOffScreen, save, saveLines, solo, STORAGE_KEY, switched, systemsLabel, type Drawn, type LineRef, type Switched, type SystemsOn } from "./systems";
+import { drawnLines, LINES_KEY, loadLines, saveLines, switched, type Drawn, type LinesBySystem, type Switched } from "./lineSwitch";
+import { defaults, isUsual, load, newlyOffScreen, save, solo, STORAGE_KEY, systemsLabel, type SystemsOn } from "./systems";
 
 const store = (v: string) => ({ getItem: (k: string) => (k === STORAGE_KEY ? v : null) });
 const allOff: SystemsOn = { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false };
@@ -70,15 +71,19 @@ describe("newlyOffScreen", () => {
 });
 
 describe("lines, one by one, in step with their systems", () => {
-  const LINES: LineRef[] = [
-    { id: "caltrain", system: "caltrain" },
-    ...["blue", "green", "grey", "orange", "red", "yellow"].map((c) => ({ id: `bart:${c}`, system: "bart" as const })),
-    ...["blue-line", "green-line"].map((c) => ({ id: `vta:${c}`, system: "vta" as const })),
-    ...["aisf", "lssf"].map((c) => ({ id: `ferry:${c}`, system: "ferry" as const })),
-  ];
-  const BART = LINES.filter((l) => l.system === "bart").map((l) => l.id);
+  const ids = (...xs: string[]) => xs.map((id) => ({ id }));
+  const LINES: LinesBySystem = {
+    caltrain: ids("caltrain"),
+    bart: ids(...["blue", "green", "grey", "orange", "red", "yellow"].map((c) => `bart:${c}`)),
+    vta: ids("vta:blue-line", "vta:green-line"),
+    ferry: ids("ferry:aisf", "ferry:lssf"),
+  };
+  const BART = LINES.bart!.map((l) => l.id);
+  const systemOf = (line: string) => (Object.keys(LINES) as SystemId[]).find((s) => LINES[s]!.some((l) => l.id === line))!;
   const all: Drawn = { systems: defaults(), off: new Set() };
-  const go = (d: Drawn, ...es: Switched[]) => es.reduce((was, e) => switched(was, e, LINES), d);
+  // "usual" is "Show the usual systems", as islands/BayMap.tsx › onUsual puts it: the defaults with every line.
+  type Step = Switched | "usual";
+  const go = (d: Drawn, ...es: Step[]) => es.reduce<Drawn>((was, e) => (e === "usual" ? { systems: defaults(), off: new Set() } : switched(was, e, LINES)), d);
   const line = (id: string, on: boolean): Switched => ({ kind: "line", id, on });
   const sys = (id: SystemId, on: boolean): Switched => ({ kind: "system", id, on });
   const offOf = (d: Drawn) => [...d.off].sort();
@@ -130,7 +135,7 @@ describe("lines, one by one, in step with their systems", () => {
     expect(offOf(go(all, line("vta:blue-line", false), sys("bart", false), sys("bart", true)))).toEqual(["vta:blue-line"]);
   });
   it("the usual systems: the usual four, every line on; isUsual is true only then", () => {
-    const d = go(all, line("bart:green", false), sys("ferry", true), sys("muni", false), { kind: "usual" });
+    const d = go(all, line("bart:green", false), sys("ferry", true), sys("muni", false), "usual");
     expect(d).toEqual({ systems: defaults(), off: new Set() });
     expect(isUsual(d.systems, d.off)).toBe(true);
     expect(isUsual(defaults(), new Set(["bart:green"]))).toBe(false);
@@ -138,13 +143,19 @@ describe("lines, one by one, in step with their systems", () => {
     expect(systemsLabel(go(all, line("bart:green", false)).systems)).toEqual({ text: "Systems", count: null, label: "Systems" });
   });
   it("a system is never on with nothing drawn, and nothing is kept off of a system that is off, whatever the order", () => {
-    const steps: Switched[] = [line("bart:green", false), sys("bart", true), line("bart:red", true), sys("bart", false), line("bart:blue", true), line("bart:blue", false), { kind: "usual" }, ...BART.map((id) => line(id, false))];
+    const steps: Step[] = [line("bart:green", false), sys("bart", true), line("bart:red", true), sys("bart", false), line("bart:blue", true), line("bart:blue", false), "usual", ...BART.map((id) => line(id, false))];
     let d = all;
     for (let i = 0; i < 60; i++) {
       d = go(d, steps[(i * 5) % steps.length]);
-      for (const id of ["bart", "vta", "ferry"] as const) if (d.systems[id]) expect(LINES.some((l) => l.system === id && !d.off.has(l.id))).toBe(true);
-      for (const id of d.off) expect(d.systems[LINES.find((l) => l.id === id)!.system]).toBe(true);
+      for (const id of ["bart", "vta", "ferry"] as const) if (d.systems[id]) expect(LINES[id]!.some((l) => !d.off.has(l.id))).toBe(true);
+      for (const id of d.off) expect(d.systems[systemOf(id)]).toBe(true);
     }
+  });
+  it("a press that changes no system keeps the systems it was given, so the island frames the Bay only when they change", () => {
+    const some = go(all, line("bart:green", false));
+    expect(some.systems).toBe(all.systems);
+    expect(go(some, line("bart:green", true)).systems).toBe(all.systems);
+    expect(go(all, sys("bart", false)).systems).not.toBe(all.systems);
   });
   it("an unknown line changes nothing", () => {
     expect(go(all, line("bart:purple", false))).toEqual(all);
@@ -171,7 +182,7 @@ describe("lines, one by one, in step with their systems", () => {
       expect(loadLines(lstore(JSON.stringify(BART)), LINES, defaults()).size).toBe(0);
     });
     it("a line the data gains later starts on", () => {
-      const more = [...LINES, { id: "bart:purple", system: "bart" as const }];
+      const more = { ...LINES, bart: [...LINES.bart!, { id: "bart:purple" }] };
       expect([...loadLines(lstore('["bart:green"]'), more, defaults())]).toEqual(["bart:green"]);
     });
   });
