@@ -6,7 +6,7 @@ You are one thread making the map's bottom sheet behave the way a thumb expects.
 
 **The design is drawn:** `docs/design/map-pane/`, board 96 (the sheet mid-drag with the three heights marked, the handle's four states, Systems opened and closed, both themes) and the spec on board 97 (The sheet, Motion). Boards 11 to 28 and 62 to 65 still say how the sheet looks at each height. One thing the board adds to the list below: the handle becomes a 44 × 5 grip in `ink-3` (`ink-2` under a pointer, `ink` and 56px wide while held), where it was 36 × 4 in `border`.
 
-**Depends on:** WP29 merged: it does #241 and #239's items in `Sheet.tsx` and `Sheet.module.css` (the move to full that animates, a peeking sheet and the keyboard), and this builds on them. WP25 (#232) puts a station's card in this sheet and raises it on a pick, and WP26 (#236) adds lists to it; whoever merges second rebases.
+**Depends on:** WP29 merged: it does #241 and #239's items in `Sheet.tsx` and `Sheet.module.css` (the move to full that animates, a peeking sheet and the keyboard), and this builds on them. WP25 (#232) puts a station's card in this sheet and raises it on a pick, and WP31 puts the Lines view's strip in it (WP26, #236, which was to add lists to it, was withdrawn on 2026-12-13); whoever merges second rebases.
 
 ## What to build
 

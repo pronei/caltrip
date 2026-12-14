@@ -192,10 +192,46 @@ The design pass is on the Map pane canvas as boards 83 to 99 (`docs/design/map-p
 | --- | --- | --- | --- |
 | 1 | [WP29 Kit groundwork](roadmap/wp29-kit-groundwork.md): the Chip, and the pane's loose ends | #241 #239 #243 | now |
 | 2 | [WP27 The phone's sheet](roadmap/wp27-phone-sheet.md) | #247 | WP29 |
-| 3 | [WP26 A system's lists by line](roadmap/wp26-system-lists.md) | #236 | WP27 |
+| ~~3~~ | ~~[WP26 A system's lists by line](roadmap/wp26-system-lists.md)~~ **withdrawn 2026-12-13**; #236 is closed by WP31 (the section below, which has the order now) | #236 | |
 | 4 | [WP25 A card for any station](roadmap/wp25-station-cards.md) | #232 | WP26 |
 | beside 2 to 4 | Alerts filter, with the Chip (board 84) | #235 | WP29 |
 | any time | First paint and layout shift: Now, Ride, Station, Plan | #136 #256 #250 #226 | now |
+
+## The map's lists become a view, Lines, 2026-12-13: three packages, and WP26 withdrawn
+
+The owner first asked for the map's pane to be reordered (2026-12-10), then for its lists to be redrawn "the way metro maps are usually made": every line a stroke with its stops, joined where a rider can change, trains on the lines, a train or a station picked from the one picture, across all six systems, with nothing drawn behind it and a switch for every line. The rulings, each set against what `main` does and with what follows, are in [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](superpowers/specs/2026-12-13-map-lines-view-notes.md). **A canvas is asked for first**: the brief for Claude Design is [`docs/design/lines-view-brief.md`](design/lines-view-brief.md), and none of the three starts before its answer is exported. A layout tool was tried on the network file the same day; what it gave, and the drafts the layout starts from, are in [`docs/design/lines-view/`](design/lines-view/spike/README.md).
+
+| id | package | notes | issue | starts after | est. size |
+| --- | --- | --- | --- | --- | --- |
+| WP30 | [Lines, the Bay's six systems as one diagram](roadmap/wp30-lines-diagram.md): the hand-kept layout and its check, the drawing at three sizes, the fourth view at `/map/lines/`, without script too | 1 to 4 | #268 | the canvas | ~2,000, a third of it the layout |
+| WP31 | [Lines, live](roadmap/wp31-lines-live.md): trains on the lines, a train or a station picked from the picture, one line stop by stop as a strip of real buttons | 5, 6 | #269 #236 | the canvas, WP30, WP29, WP27 | ~2,500 |
+| WP32 | [A switch for every line, in step with its system's](roadmap/wp32-line-switches.md): line chips in each system's card, one state for both pictures; On the map first in the pane | 1, 7 | #270 | the canvas, WP29 | ~1,200 |
+
+**WP26 is withdrawn.** Its lists inside a system's card (boards 87 to 89) are not built; its Chip, its `lineLabel`, its train rows and its stops with other-line chips (board 90) are used by WP31 and WP32. Its brief stays, marked. **WP25 (#232) changes by one line**: the Lines view's strip is a second way in to a station by keyboard, and the two meet at the `?stop=` pick.
+
+The order now, for the map:
+
+| Order | Package | Issues | Starts after |
+| --- | --- | --- | --- |
+| 1 | [WP29 Kit groundwork](roadmap/wp29-kit-groundwork.md) | #241 #239 #243 | now |
+| beside 1 or 2 | [WP30 Lines, the diagram](roadmap/wp30-lines-diagram.md) | #268 | the canvas |
+| 2 | [WP27 The phone's sheet](roadmap/wp27-phone-sheet.md) | #247 | WP29 |
+| beside 2 | [WP32 A switch for every line](roadmap/wp32-line-switches.md) | #270 | the canvas, WP29 |
+| 3 | [WP31 Lines, live](roadmap/wp31-lines-live.md) | #269 #236 | the canvas, WP30, WP29, WP27 |
+| 4, or beside 3 | [WP25 A card for any station](roadmap/wp25-station-cards.md) | #232 | WP27 |
+
+WP30 owns new files and a few lines of `islands/BayMap.tsx`, so it runs beside WP29 and WP27. WP32 and WP27 both touch `islands/BayMap.tsx`; WP31 and WP32 meet at which lines are drawn (WP32 owns the state, the Lines view reads it); WP31 and WP25 meet at the station's pick. Whoever merges second rebases. Sizes are estimates.
+
+Owner steps:
+
+- **The issues are open**: #268, #269 and #270, each its brief. #236, #232 and #247 each carry a comment of 2026-12-13 saying what changed; where an older issue's body and a brief disagree, the brief wins.
+- **Send [`docs/design/lines-view-brief.md`](design/lines-view-brief.md) to Claude Design** as a new canvas, "Map: Lines", with the files it lists, then export the canvas into `docs/design/lines-view/` as `docs/design/README.md` describes. None of the three starts without it. The brief puts the notes' open points to the designer: the name "Lines" and its place in the control; north not up; lines' own colours with every system on; the strip's line chooser as a plain select.
+- **After the export**, the three briefs and their issues are edited to name their boards.
+- It needs no new secret, no new 511 requests and no new dependency: the layout tool was run once, by hand, and is in no build.
+
+To hand one off: `Do issue #<n>. Read CLAUDE.md first, then the issue and the brief it names; together they are your whole brief.`
+
+Not cut, and why: the tabs and folded lists the owner first asked for in the pane (replaced by this view on 2026-12-13); Caltrain's own lists moving into its card (board 89; the Lines view's strip is where a line's trains and stops are read now).
 
 ## After the first release
 
