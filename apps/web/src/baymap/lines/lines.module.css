@@ -6,6 +6,8 @@
   position: absolute; inset: 0; z-index: 2; overflow: auto; overscroll-behavior: contain;
   scroll-padding: 72px 72px calc(88px + var(--sheet-h)) 16px;
   background: var(--ct-canvas);
+  /* A pinch is the diagram's (./gesture.ts steps its size), not the page's zoom; one finger still scrolls both ways. */
+  touch-action: pan-x pan-y;
 }
 .region:focus { outline: none; }
 .region:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }

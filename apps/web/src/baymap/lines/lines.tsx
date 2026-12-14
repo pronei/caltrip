@@ -43,6 +43,8 @@ const OPEN_AT = "san-francisco";
 const OPEN_TOP = 120;
 /** The picked card's name (../pane/labels.ts › PICKED_LABEL). */
 export const PICKED_CARD = "The train you picked";
+/** A picked station's card's name (./StationCard.tsx › STATION_LABEL, restated so this chunk doesn't hold the card). */
+export const STATION_CARD = "The station you picked";
 /** What keeps a mark clear of the controls when it is brought into view (board 29's scroll padding). */
 const CLEAR = { top: 72, right: 72, bottom: 88, left: 16 };
 
@@ -402,7 +404,10 @@ export function LinesView(p: LinesViewProps) {
       e.preventDefault();
       const id = st.getAttribute("data-station")!;
       share({ from: null });
-      pl.onStop(pl.stop === id ? null : id, live?.model.stations.find((x) => x.id === id)?.name);
+      const picking = pl.stop !== id;
+      pl.onStop(picking ? id : null, live?.model.stations.find((x) => x.id === id)?.name);
+      // As a train's: at peek, a station picked on the drawing raises the sheet to half at its card.
+      if (picking) raise(`[aria-label="${STATION_CARD}"]`);
       return;
     }
     const ln = t.closest("[data-line], [data-line-name], [data-end], [data-chosen]");

@@ -13,9 +13,9 @@ import { defaults, isUsual } from "../systems";
 import { PICKED_LABEL } from "../pane/labels";
 import { linesKit } from "../bay";
 import { Diagram } from "./Diagram";
-import { LinesView, PICKED_CARD, share, type LinesLive } from "./lines";
+import { LinesView, PICKED_CARD, share, STATION_CARD, type LinesLive } from "./lines";
 import { diagramModel } from "./server";
-import { endsSaid, StationCard, stationFacts } from "./StationCard";
+import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
 const model = diagramModel();
 const render = (node: ReactElement) => new DOMParser().parseFromString(renderToString(node), "text/html").body;
@@ -148,8 +148,25 @@ describe("the view's delegation", () => {
     host.remove();
   });
 
-  it("restates the picked card's name", () => {
+  it("restates the picked cards' names", () => {
     expect(PICKED_CARD).toBe(PICKED_LABEL);
+    expect(STATION_CARD).toBe(STATION_LABEL);
+  });
+  it("a station picked on the drawing at peek raises a phone's sheet to half; a wide pane is left as it is", async () => {
+    const l = live({ wide: false, sheet: "peek" });
+    await show(l);
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(l.onSheet).toHaveBeenCalledWith("half");
+    const w = live({ wide: true, sheet: "peek" });
+    await show(w);
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(w.onSheet).not.toHaveBeenCalled();
+  });
+  it("a line's stroke chosen at peek raises the sheet to half at the strip", async () => {
+    const l = live({ wide: false, sheet: "peek" });
+    await show(l);
+    await click('path[data-line="bart:yellow"]');
+    expect(l.onSheet).toHaveBeenCalledWith("half");
   });
   it("a station's mark picks it with its name, and a second press lets it go", async () => {
     const l = live();
