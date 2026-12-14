@@ -4,7 +4,7 @@ Date: 2026-12-13. Status: the owner's rulings from one design session, each set 
 
 Lines marked **(owner)** are the owner's words. Lines marked **(call)** are the author's and open to correction; a thread builds a call as written and says so in its handoff. Values marked *start* are starting points.
 
-No canvas was drawn. Two rough sketches were shown in the session and are not kept; the pictures that are kept are a layout tool's drafts, in [`docs/design/lines-view/`](../../design/lines-view/README.md).
+**A canvas is asked for before anything is built** (owner, 2026-12-13): the brief for Claude Design is [`docs/design/lines-view-brief.md`](../../design/lines-view-brief.md), and the three packages start after its answer is exported. Two rough sketches were shown in the session and are not kept; the pictures that are kept are a layout tool's drafts, in [`docs/design/lines-view/`](../../design/lines-view/spike/README.md).
 
 ## 1. From a reordered pane to a view of its own
 
@@ -46,7 +46,7 @@ Asked where it lives, in the pane or as a view of the map: **(owner, 2026-12-13)
 
 **(owner, 2026-12-13)** "What would be the best way to draw the layout? search for the latest in metro maps across the world that have dense transit systems..." Then, to trying a tool on the network file: "Yes, try it".
 
-**Tried.** [LOOM](https://github.com/ad-freiburg/loom) (University of Freiburg, GPL-3.0) takes a network and gives an eight-direction layout with parallel lines ordered so they rarely cross. It ran on the committed network file through a small converter. The result, the commands and four pictures are in [`docs/design/lines-view/`](../../design/lines-view/README.md).
+**Tried.** [LOOM](https://github.com/ad-freiburg/loom) (University of Freiburg, GPL-3.0) takes a network and gives an eight-direction layout with parallel lines ordered so they rarely cross. It ran on the committed network file through a small converter. The result, the commands and four pictures are in [`docs/design/lines-view/`](../../design/lines-view/spike/README.md).
 
 - It gives a usable first draft in seconds: shared track found and bundled, connecting stations as one mark, every stop of every system placed.
 - It does not give the picture of section 2. Alone it keeps geographic scale, so San Francisco is a knot; the readable drafts needed the Bay turned and the stations spread by a step that isn't LOOM's. Caltrain comes out bent, ferries tangled, Capitol Corridor with a loop, and it places no names.
@@ -122,7 +122,7 @@ The diagram's marks are for a pointer. A keyboard or a screen reader needs the t
 
 ## Open, for the owner
 
-1. **Whether a canvas is drawn first.** The fourth pass was drawn before it was built. This view is larger than anything in that pass, and section 2 is all the author's. A design brief for Claude Design could be written from these notes.
+1. ~~Whether a canvas is drawn first.~~ **Settled, 2026-12-13: it is.** The design brief asks for the diagram's parts, a skeleton of where everything goes, the strip, the view and the line switches, and puts points 2 to 5 below to the designer as well.
 2. **The name and its place**: "Lines", second of four ("Bay, Lines, Area, Station").
 3. **North not up**, and no compass on this view.
 4. **Lines' own colours with every system on**, where the geographic map uses one colour for each system.
