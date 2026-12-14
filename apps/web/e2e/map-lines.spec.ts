@@ -178,6 +178,31 @@ test.describe("size", () => {
     await expect.poll(() => diagram(page).evaluate((d) => getComputedStyle(d).transform), { timeout: 2_000 }).toBe("none");
     expect(await page.locator('[data-lines-region] [data-name-of][data-from="network"]').first().evaluate((n) => getComputedStyle(n).opacity)).toBe("1");
   });
+
+  test("with motion, the names Depart over a Roll before the size changes, and the Glide lasts a Stop before they Arrive", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page);
+    // The step's timers on the page's clock, held still: the build's CSS has the tokens in seconds (.18s, .32s).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    const r = page.locator("[data-lines-region]");
+    await zoom(page, "Zoom out").click();
+    await page.clock.runFor(100);
+    // In the Roll (180 ms): the names Whole network doesn't show are leaving, and the size hasn't changed.
+    await expect(diagram(page)).toHaveAttribute("data-size", "lines");
+    await expect(r).toHaveAttribute("data-hold", "network");
+    await expect(r).not.toHaveAttribute("data-glide");
+    await page.clock.runFor(100);
+    // The Glide (a Stop, 320 ms from 180), with the Lines size's names held.
+    await expect(diagram(page)).toHaveAttribute("data-size", "network");
+    await expect(r).toHaveAttribute("data-glide", "");
+    await expect(r).toHaveAttribute("data-hold", "lines");
+    await page.clock.runFor(200);
+    await expect(r).toHaveAttribute("data-glide", "");
+    await page.clock.runFor(200);
+    // Landed: the hold and the Glide go together, and the names of the new size Arrive.
+    await expect(r).not.toHaveAttribute("data-glide");
+    await expect(r).not.toHaveAttribute("data-hold");
+  });
 });
 
 test.describe("the keyboard", () => {
@@ -292,6 +317,35 @@ test.describe("Caltrain stops", () => {
     await link.click();
     await expect(page).toHaveURL(/\/map\/millbrae\/$/);
     await ctx.close();
+  });
+});
+
+// The phone's sheet: its glance is a button, so what stands in for the Bay's glance until the Bay mode arrives has no link.
+test.describe("the phone's glance", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const glance = (page: Page) => page.locator("[data-sheet-glance]");
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`without script, in ${theme}, says what needs script and holds no link`, async ({ browser }) => {
+      const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 }, colorScheme: theme });
+      const page = await ctx.newPage();
+      await page.goto("/map/lines/");
+      await expect(glance(page)).toBeVisible();
+      await expect(glance(page)).toContainText("Trains on the Bay now");
+      await expect(glance(page)).toContainText("Train positions need script");
+      await expect(glance(page).locator("a, button, input, select")).toHaveCount(0);
+      await ctx.close();
+    });
+  }
+
+  test("with the timetable and the Bay's pane failed, says the timetable couldn't load, holds no link and passes axe", async ({ page }) => {
+    // The Bay's mode and the Area's (either brings pane/Glance in its place).
+    await page.route(/\/_astro\/(bay|area)\.[\w-]+\.js$/, (r) => r.abort());
+    await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
+    await open(page);
+    await expect(glance(page)).toContainText("The timetable couldn’t load here");
+    await expect(glance(page).locator("a, button, input, select")).toHaveCount(0);
+    await axe(page, "the glance after a failed timetable");
   });
 });
 

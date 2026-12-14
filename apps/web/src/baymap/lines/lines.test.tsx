@@ -10,7 +10,9 @@ import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaults, isUsual, type SystemsOn } from "../systems";
-import { END_SAID, LinesView, REGION_NAME, SCALE, SIZES, sizeSaid, type LinesViewProps } from "./lines";
+import { BAY_TITLE } from "../pane/labels";
+import { TIMETABLE_FAILED } from "../sheets";
+import { cssMs, END_SAID, GLANCE_FAILED, GLANCE_TITLE, LinesGlance, LinesView, REGION_NAME, SCALE, SIZES, sizeSaid, type LinesViewProps } from "./lines";
 import * as model from "./model";
 
 const loadDiagram = vi.fn();
@@ -73,6 +75,36 @@ describe("the sizes", () => {
   });
   it("are said as board 29 words them", () => {
     expect(SIZES.map(sizeSaid)).toEqual(["Whole network, size 1 of 3.", "Lines, size 2 of 3.", "Every stop, size 3 of 3."]);
+  });
+  it("time their steps by the tokens in either unit: the build's CSS has them in seconds", () => {
+    expect(cssMs(".18s", 0)).toBe(180);
+    expect(cssMs("0.32s", 0)).toBe(320);
+    expect(cssMs(" 180ms", 0)).toBe(180);
+    expect(cssMs("320", 0)).toBe(320);
+    expect(cssMs("", 180)).toBe(180);
+    expect(cssMs("none", 320)).toBe(320);
+  });
+});
+
+describe("the stand-in glance", () => {
+  const html = (clock: number | null, failed: boolean) => renderToString(createElement(LinesGlance, { clock, failed }));
+  it("says the Bay pane's own words", () => {
+    expect(GLANCE_TITLE).toBe(BAY_TITLE);
+    expect(GLANCE_FAILED).toBe(TIMETABLE_FAILED);
+  });
+  it("holds no link in any state, since the sheet's glance is a button", () => {
+    for (const [clock, failed] of [[null, false], [null, true], [1, false], [1, true]] as const) {
+      const body = new DOMParser().parseFromString(html(clock, failed), "text/html").body;
+      expect(body.querySelector("a, button, input, select, [tabindex]"), `${clock} ${failed}`).toBeNull();
+      expect(body.textContent).toContain(BAY_TITLE);
+    }
+  });
+  it("says it is loading with script, what needs script without it, that it failed, and nothing once the timetable is here", () => {
+    const body = (clock: number | null, failed: boolean) => new DOMParser().parseFromString(html(clock, failed), "text/html").body;
+    expect(body(null, false).querySelector(".ct-js-only")?.textContent).toBe("Loading the timetable…");
+    expect(body(null, false).querySelector(".ct-nojs-only")?.textContent).toBe("Train positions need script");
+    expect(body(null, true).textContent).toBe(`${BAY_TITLE} ${TIMETABLE_FAILED}`);
+    expect(body(1, false).textContent).toBe(`${BAY_TITLE}  `);
   });
 });
 

@@ -11,6 +11,10 @@
 .region:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 .stage { display: inline-block; vertical-align: top; padding: 72px 72px calc(88px + var(--sheet-h)) 16px; }
 .waiting { width: 320px; padding-top: var(--ct-space-4); }
+/* The stand-in glance (lines.tsx › LinesGlance) until the Bay mode brings pane/Glance: its two lines' boxes (pane.module.css .g1, .g2). */
+.glance > * { display: block; }
+.glance > :first-child { min-height: 24px; font-size: 16px; line-height: 24px; font-weight: 800; }
+.glance > :last-child { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .failed { max-width: 320px; margin: var(--ct-space-4) 0 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
 
 @media (min-width: 900px) {

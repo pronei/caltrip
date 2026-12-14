@@ -14,13 +14,13 @@
 import type { ComponentType } from "react";
 import type { AreaSheetProps, areaHeader } from "./area";
 import type { BaySheetProps, bayHeader } from "./bay";
-import type { LinesViewProps } from "./lines/lines";
+import type { LinesGlance, LinesViewProps } from "./lines/lines";
 import type { PanePart } from "./pane/part";
 import type { StationViewProps } from "./station";
 
 /** `pane`: the glance and next stop both the Bay and the Area need (./pane/part.ts), from whichever mode has arrived. */
 export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader; pane: PanePart };
-export type LinesMode = { LinesView: ComponentType<LinesViewProps> };
+export type LinesMode = { LinesView: ComponentType<LinesViewProps>; LinesGlance: typeof LinesGlance };
 export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader; pane: PanePart };
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; lines?: LinesMode; area?: AreaMode; station?: StationMode };

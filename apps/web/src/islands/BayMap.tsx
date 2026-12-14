@@ -1071,10 +1071,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
       <p className="ct-sr" role="status" data-pick-said=""><span key={pickSaid.n}>{pickSaid.text}</span></p>
       {mode !== "station" ? (
         <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onFocus={onPaneFocus} onBlur={onPaneBlur} onKeyDown={(e) => e.key === "Escape" && cardByFocus.current && controller.current?.showCard(null)}>
-          {/* On Lines the pane's glance arrives with the Bay mode: till then its two lines stand in (the title and what the
-              header says; the box of pane/Glance's), so the phone's peek is a glance from the first paint and nothing in
-              it moves when the mode arrives. */}
-          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance() ?? (mode === "lines" && <span className={s.glanceWait}><span>{BAY_TITLE}</span> <span>{header.meta}</span></span>)} side="auto" position="absolute" className={s.sheet}>
+          {/* On Lines the pane's glance arrives with the Bay mode: till then the Lines mode's stands in. */}
+          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance() ?? (mode === "lines" && linesMode && <linesMode.LinesGlance clock={clock} failed={timetableFailed} />)} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet
                 station={snappedStation}

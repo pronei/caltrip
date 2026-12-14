@@ -36,10 +36,41 @@ const OPEN_AT = "san-francisco";
 /** Where the opening station's mark sits below the region's top: clear of the header (72) with room for its name. */
 const OPEN_TOP = 120;
 
-/** A motion token's length in ms as the page's CSS has it (`--ct-dur-roll: 180ms`), or `fallback` where it has none. */
-function tokenMs(el: Element, name: string, fallback: number): number {
-  const v = parseFloat(getComputedStyle(el).getPropertyValue(name));
-  return Number.isFinite(v) ? v : fallback;
+/**
+ * A CSS time in ms: "180ms" and ".18s" (the build minifies the tokens to seconds) are both 180; a bare number is ms;
+ * `fallback` where there is none.
+ */
+export function cssMs(v: string, fallback: number): number {
+  const t = v.trim(), n = parseFloat(t);
+  return Number.isFinite(n) ? (/[^m]s$/.test(t) ? n * 1000 : n) : fallback;
+}
+/** A motion token's length in ms as the page's CSS has it (`--ct-dur-roll`), or `fallback` where it has none. */
+const tokenMs = (el: Element, name: string, fallback: number) => cssMs(getComputedStyle(el).getPropertyValue(name), fallback);
+
+/** The Bay pane's glance title and its failure line (pane/labels › BAY_TITLE, sheets › TIMETABLE_FAILED), restated: lines.test.tsx holds them equal. */
+export const GLANCE_TITLE = "Trains on the Bay now";
+export const GLANCE_FAILED = "The timetable couldn’t load here";
+
+/**
+ * The phone's glance on Lines until the Bay mode arrives (the island renders it in the sheet's glance): the Bay's title
+ * and what its header says before the timetable, in pane/Glance's box, so the peek is a glance from the first paint
+ * and nothing in it moves when the mode arrives. The glance is a button, so nothing in it is a link: where the head
+ * offers the timetable's link, this says only what is missing (as pane/Glance does).
+ */
+export function LinesGlance(p: { clock: number | null; failed: boolean }) {
+  return (
+    <span className={l.glance}>
+      <span>{GLANCE_TITLE}</span>{" "}
+      <span>
+        {p.clock !== null ? " " : p.failed ? GLANCE_FAILED : (
+          <>
+            <span className="ct-js-only">Loading the timetable…</span>
+            <span className="ct-nojs-only">Train positions need script</span>
+          </>
+        )}
+      </span>
+    </span>
+  );
 }
 
 export type LinesViewProps = {
@@ -219,4 +250,4 @@ export function LinesView(p: LinesViewProps) {
 }
 
 /** The Lines mode, as the island takes it (../modes.ts). */
-export const lines: LinesMode = { LinesView };
+export const lines: LinesMode = { LinesView, LinesGlance };
