@@ -28,6 +28,11 @@ export type DiagramProps = {
   drawn?: ReadonlySet<string>;
   /** Defaults to `"lines"`. */
   size?: DiagramSize;
+  /**
+   * Lines switched off a moment ago (WP32, ./live.tsx): their runs as they were drawn with `drawn` then, over the rest,
+   * leaving in one Depart (fade and thin). Everything else is drawn for the new set at once.
+   */
+  leaving?: { lines: ReadonlySet<string>; drawn: ReadonlySet<string> } | null;
   /** Drawn over the svg in the same box (stage 4's trains layer). */
   children?: ReactNode;
   className?: string;
@@ -152,7 +157,7 @@ function MarkShape({ mk }: { mk: Mark }) {
   );
 }
 
-export function Diagram({ model, drawn, size = "lines", children, className }: DiagramProps) {
+export function Diagram({ model, drawn, size = "lines", leaving, children, className }: DiagramProps) {
   const activeDrawn = drawn ?? defaultDrawn(model);
   const solo = soloSystem(model, activeDrawn);
   const lineById = new Map(model.lines.map((l) => [l.id, l]));
@@ -164,6 +169,12 @@ export function Diagram({ model, drawn, size = "lines", children, className }: D
   for (const l of drawnLines) for (const st of l.stops) servedByDrawn.add(st.station);
 
   const lineRuns = drawnLines.map((line) => ({ line, runs: buildLineRuns(model, line, activeDrawn) }));
+  const departing = leaving
+    ? model.lines
+        .filter((l) => leaving.lines.has(l.id) && !activeDrawn.has(l.id))
+        .sort((a, b) => SYSTEM_Z[a.system] - SYSTEM_Z[b.system])
+        .map((line) => ({ line, runs: buildLineRuns(model, line, leaving.drawn) }))
+    : [];
 
   // Trunks: bundles with two or more drawn lines (drawn at Whole network unless one system is on alone).
   const trunks = model.bundles
@@ -270,6 +281,21 @@ export function Diagram({ model, drawn, size = "lines", children, className }: D
             />
           ))}
         </g>
+
+        {/* 3b. Lines switched off a moment ago, leaving: casing, stroke and rail core as they were, in one Depart. */}
+        {departing.length ? (
+          <g aria-hidden="true" data-departing="">
+            {departing.map(({ line, runs }) =>
+              runs.map((run, rIdx) => (
+                <g key={`d:${line.id}:${rIdx}`} data-leaving={line.id} data-in-trunk={run.inTrunk ? "" : undefined}>
+                  {line.system === "caltrain" || line.system === "ferry" ? null : <path className={cx(s.casing, s.leaving)} data-system={line.system} d={run.d} />}
+                  <path className={cx(s.line, line.system === "ferry" && s.ferry, s.leaving)} data-system={line.system} d={run.d} style={{ stroke: lineStrokeColor(line) }} />
+                  {line.system === "rail" ? <path className={cx(s.railCore, s.leaving)} d={run.d} /> : null}
+                </g>
+              )),
+            )}
+          </g>
+        ) : null}
 
         {/* 4. Ties (short hollow links between connecting stations >= 250 m apart) */}
         <g aria-hidden="true">

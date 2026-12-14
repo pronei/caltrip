@@ -2,9 +2,10 @@
 // The Lines view's lazy part: the systems switched on decide what is drawn, through the one renderer.
 import { SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { DUR } from "@caltrip/ui";
+import { describe, expect, it, vi } from "vitest";
 import { defaults, type SystemsOn } from "../systems";
-import { drawnFor, LiveDiagram } from "./live";
+import { DOORS_MS, drawnFor, LiveDiagram } from "./live";
 import { defaultDrawn } from "./model";
 import { diagramModel } from "./server";
 
@@ -59,5 +60,37 @@ describe("LiveDiagram", () => {
     const millbrae = render(defaults()).querySelector('[data-station="millbrae"]')!;
     expect(millbrae.getAttribute("data-join")?.split(" ")).toContain("millbrae");
     expect(millbrae.getAttribute("data-join")!.split(" ")).toHaveLength(2);
+  });
+  it("a line switched off keeps its runs for one Depart (Doors' length), then is dropped; under reduced motion it goes at once", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("preact/test-utils");
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const show = (off: string[], reduced = false) => act(() => root.render(<LiveDiagram model={model} systems={defaults()} off={new Set(off)} size="lines" reduced={reduced} />));
+    show([]);
+    expect(host.querySelector("[data-leaving]")).toBeNull();
+    show(["bart:grey"]);
+    // The new drawing at once (its own stroke gone), and Grey's runs over it, leaving.
+    expect(host.querySelector('path[data-line="bart:grey"]')).toBeNull();
+    const leaving = host.querySelectorAll('[data-leaving="bart:grey"] path');
+    expect(leaving.length).toBeGreaterThan(0);
+    expect([...host.querySelectorAll("[data-leaving]")].every((g) => g.getAttribute("data-leaving") === "bart:grey")).toBe(true);
+    // Doors' length, as the kit's motion values have it (live.tsx restates it).
+    expect(DOORS_MS).toBe(DUR.doors);
+    act(() => void vi.advanceTimersByTime(DOORS_MS - 1));
+    expect(host.querySelector("[data-leaving]")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(host.querySelector("[data-leaving]")).toBeNull();
+    // Back on: nothing leaves. Off again under reduced motion: gone at once.
+    show([]);
+    expect(host.querySelector("[data-leaving]")).toBeNull();
+    show(["bart:grey"], true);
+    expect(host.querySelector("[data-leaving]")).toBeNull();
+    expect(host.querySelector('path[data-line="bart:grey"]')).toBeNull();
+    act(() => root.unmount());
+    host.remove();
+    vi.useRealTimers();
   });
 });

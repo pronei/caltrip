@@ -238,7 +238,7 @@ export function LinesView(p: LinesViewProps) {
     <>
       <div ref={regionEl} className={l.region} role="region" tabIndex={0} aria-label={REGION_NAME} data-lines-region="" onKeyDown={onKey} onClickCapture={p.onLink}>
         <div className={l.stage}>
-          {live ? <live.part.LiveDiagram model={live.model} systems={p.systems} off={p.off} size={size} />
+          {live ? <live.part.LiveDiagram model={live.model} systems={p.systems} off={p.off} size={size} reduced={p.reduced} />
             : p.children ?? (failed
               ? <p className={l.failed} role="status">The diagram couldn't load here. <a href="/map/lines/" data-load="">Open Lines</a></p>
               : <div className={l.waiting}><Skeleton variant="row" count={3} /></div>)}

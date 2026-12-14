@@ -391,8 +391,22 @@
   stroke-linejoin: round;
 }
 
+/* A line switched off (WP32): its runs leave in one Depart, slow off the mark, fading and thinning to nothing from the
+   width their system's rule gives them, over Doors' 220 ms (motion.json); ./live.tsx then drops them. */
+@keyframes lineDepart {
+  to { opacity: 0; stroke-width: 0; }
+}
+.leaving {
+  animation: lineDepart var(--ct-dur-doors) var(--ct-ease-depart) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .name {
     transition: none;
+  }
+  /* The twin: gone at once (./live.tsx doesn't keep them under reduced motion either). */
+  .leaving {
+    animation: none;
+    opacity: 0;
   }
 }
