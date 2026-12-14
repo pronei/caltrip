@@ -237,6 +237,27 @@ test.describe("systems", () => {
     await expect(zoom(page, "Zoom in")).toBeFocused();
   });
 
+  test("a system switched on while on Lines is drawn, and the pane says nothing about the hidden map: no Off screen, no Show it", async ({ page }) => {
+    await open(page);
+    // Through an Area with the map up (the camera moves off the Bay framing), then back to Lines.
+    await page.locator('[data-lines-region] a[data-station="palo-alto"]').click();
+    await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
+    await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
+    await views(page).getByRole("link", { name: "Lines", exact: true }).click();
+    await expect(page).toHaveURL(/\/map\/lines\/$/);
+    await page.getByRole("switch", { name: /^Ferries/ }).click();
+    await expect(page.locator('[data-lines-region] path[data-line][data-system="ferry"]').first()).toBeAttached();
+    await expect(page.locator("#map-pane")).not.toContainText("Off screen");
+    await expect(page.locator("#map-pane").getByRole("button", { name: /^Show it/ })).toHaveCount(0);
+  });
+
+  test("with the Bay's pane missing, the head stops saying the timetable is loading once it is in", async ({ page }) => {
+    await page.route(/\/_astro\/bay\.[\w-]+\.js$/, (r) => r.abort());
+    await open(page);
+    await expect(page.locator("#map-pane")).toContainText("The Bay's trains and stations couldn't load here");
+    await expect(page.locator("#map-pane")).not.toContainText("Loading the timetable");
+  });
+
   test("a rider's switches from an earlier visit are drawn after hydration", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("caltrip.mapSystems", JSON.stringify({ caltrain: true, bart: true, vta: false, muni: false, ferry: true, rail: true })));
     await open(page);

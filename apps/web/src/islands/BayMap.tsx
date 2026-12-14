@@ -836,12 +836,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
   const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
   const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
-  // A mode not here yet has its title alone; its own header follows it. The Bay's keeps its line meanwhile (what the
-  // Bay's header says before the timetable), so on Lines, whose pane is the Bay's and arrives after hydration, the
-  // sheet's head doesn't grow when it does.
+  // A mode not here yet has its title alone; its own header follows it. The Bay's keeps its line's box meanwhile (what
+  // the Bay's header says before the timetable, and nothing once the timetable is here, so it never says it is loading
+  // for ever), so on Lines, whose pane is the Bay's and arrives after hydration, the sheet's head doesn't grow when it does.
   const header = snappedStation
     ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
-    : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: untilTimetable("Train positions", timetableFailed) });
+    : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: clock === null ? untilTimetable("Train positions", timetableFailed) : " " });
   // Until the timetable is here (or once it has failed), a list with no trains says that, not that none are running.
   const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
   // What the page has heard on the network stream (on the server too: waiting): until it has answered, no card says a
@@ -1107,7 +1107,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 systems={systems}
                 onSystem={onSystem}
                 onUsual={onUsual}
-                offScreen={offScreen}
+                offScreen={mode === "map" ? offScreen : []}
                 onShow={onShow}
                 empty={p.empty}
                 lines={p.systemLines}

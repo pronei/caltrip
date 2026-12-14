@@ -156,6 +156,8 @@ test("a Bay that can't load says so, with the page that has it", async ({ page }
   await expect(page).toHaveURL(/\/map\/$/);
   await expect(page.locator(sheet)).toContainText("The Bay's trains and stations couldn't load here");
   await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+  // The timetable loaded: the head doesn't say it is loading for ever.
+  await expect(page.locator(sheet)).not.toContainText("Loading the timetable");
   const link = page.locator(sheet).getByRole("link", { name: "Open the Bay map" });
   await expect(link).toHaveAttribute("href", "/map/");
   await expect(link).toHaveAttribute("data-load", "");
