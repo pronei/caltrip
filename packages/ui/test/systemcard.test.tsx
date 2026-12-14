@@ -2,7 +2,7 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SystemCard, TrainMark, useSystemCards, type SystemKey, type SystemLegend } from "../src";
+import { Chip, SystemCard, TrainMark, useSystemCards, type SystemKey, type SystemLegend } from "../src";
 
 (globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -340,6 +340,37 @@ describe("SystemCard markup", () => {
     expect(el.textContent).toContain("Off screen");
     act(() => button.click());
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("its line chips show only pinned open, after the switch, in place of the key's list of lines", () => {
+    const chips = (
+      <div role="group" aria-label="BART lines on the map">
+        <Chip label="Yellow" color="#ffff33" pressed onPress={() => {}} />
+        <Chip label="Orange" color="#ff9933" pressed={false} onPress={() => {}} />
+      </div>
+    );
+    const rest = render(one({ chips }));
+    expect(rest.querySelector("[data-chips]")).toBeNull();
+    const peek = render(one({ chips, state: "peek" }));
+    expect(peek.querySelector("[data-chips]")).toBeNull();
+    expect(peek.querySelector("[role=region]")!.textContent).toContain("Yellow");
+
+    const el = render(one({ chips, state: "pinned" }));
+    const group = el.querySelector<HTMLElement>("[data-chips] [role=group]")!;
+    expect(group.getAttribute("aria-label")).toBe("BART lines on the map");
+    expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    // Tab order: the head, the switch, then the chips; the key below lists no lines but keeps their note.
+    const order = [...el.querySelectorAll<HTMLElement>("button, [role=switch], input")].map((b) => b.closest("[data-chips]") ? "chip" : b.getAttribute("aria-expanded") !== null ? "head" : "switch");
+    expect(order).toEqual(["head", "switch", "chip", "chip"]);
+    const key = el.querySelector<HTMLElement>("[role=region]")!;
+    expect(key.querySelector("ul")?.textContent ?? "").not.toContain("Yellow");
+    expect(key.textContent).toContain(LEGEND.linesNote);
+  });
+
+  it("without chips, pinned open still lists the lines in the key", () => {
+    const el = render(one({ state: "pinned" }));
+    expect(el.querySelector("[data-chips]")).toBeNull();
+    expect(el.querySelector("[role=region]")!.textContent).toContain("Yellow");
   });
 
   it("renders on the server: at rest without a key, pinned with it", () => {

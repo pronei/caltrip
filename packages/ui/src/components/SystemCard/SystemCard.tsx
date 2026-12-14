@@ -41,6 +41,12 @@ export type SystemCardProps = {
   legend: SystemLegend;
   /** A word and a button under the note, e.g. "Off screen" and "Show it". */
   action?: { note: string; label: string; onAction(): void };
+  /**
+   * The system's lines as the kit's Chips, one a line, in a group the page names. While the card is pinned open they
+   * sit in the card under its head and switch, after the switch in the tab order, and the key leaves out its own list
+   * of the same lines (it keeps `linesNote`). A peek keeps the list: nothing in a peek can be pressed.
+   */
+  chips?: ReactNode;
   className?: string;
 };
 
@@ -81,7 +87,7 @@ function Heading({ children }: { children: ReactNode }) {
  * system's kind on a tile in its colour, its name, a note on its trains, a chevron); the switch beside it is its own
  * control. Controlled: `state` comes from useSystemCards, which turns pointing and clicking into peek and pin.
  */
-export function SystemCard({ system, name, note, on, onSwitch, missing = false, state, onHead, onToggle, legend, action, className }: SystemCardProps) {
+export function SystemCard({ system, name, note, on, onSwitch, missing = false, state, onHead, onToggle, legend, action, chips, className }: SystemCardProps) {
   const uid = useId();
   const keyId = `${uid}key`;
   // The cards below a pinned key Carry to make room: each card glides from where it was.
@@ -145,6 +151,8 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
   }, [state]);
 
   const over = present && place === "over";
+  // The chips stand for the key's list of lines only while they show: pinned open.
+  const chipsShown = Boolean(chips) && state === "pinned";
   return (
     <div
       ref={root}
@@ -177,6 +185,7 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
             <button type="button" className={s.actionButton} onClick={action.onAction}>{action.label}</button>
           </p>
         ) : null}
+        {chipsShown ? <div className={s.chips} data-chips="">{chips}</div> : null}
       </div>
       {present ? (
         <div
@@ -196,7 +205,7 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
               <div className={s.row}>{legend.services}</div>
             </div>
           ) : null}
-          {legend.lines?.length ? (
+          {legend.lines?.length && !chipsShown ? (
             <div className={s.sec}>
               <Heading>{legend.linesHead ?? "Lines"}</Heading>
               <ul className={s.lines}>
@@ -209,6 +218,8 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
               </ul>
               {legend.linesNote ? <p className={s.small}>{legend.linesNote}</p> : null}
             </div>
+          ) : chipsShown && legend.linesNote ? (
+            <p className={s.small}>{legend.linesNote}</p>
           ) : null}
           <div className={s.sec}>
             <Heading>{legend.marksHead}</Heading>
