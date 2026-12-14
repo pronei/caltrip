@@ -6,7 +6,7 @@
 // how a keyboard or screen reader picks a train.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { MarkKey, Provenance, TrainMark, type MarkKeyItem } from "@caltrip/ui";
+import { ConnectionMark, MarkKey, Provenance, ServiceBadge, TrainMark, type MarkKeyItem } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -24,7 +24,8 @@ import { OnTheMap, type LineSwitches } from "./pane/OnTheMap";
 import { PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
 import { SystemStations } from "./pane/SystemStations";
-import { TrainsNow } from "./pane/TrainsNow";
+import { TrainList, TrainsNow } from "./pane/TrainsNow";
+import { changeFor } from "./labels";
 import s from "./BayMap.module.css";
 import pane from "./pane/pane.module.css";
 
@@ -100,6 +101,11 @@ export type BaySheetProps = {
   network?: PageNetwork | null;
   /** A station chosen in that list: bring it to the middle of the map. */
   onStop?(at: LngLat): void;
+  /**
+   * On Lines (WP31): a picked station's card in place of the picked train's (one pick at a time), and the strip, one
+   * line stop by stop, in place of Caltrain trains now and the stations. The Bay pane is otherwise as it is.
+   */
+  linesPane?: { card?: ReactNode; strip?: ReactNode };
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -114,7 +120,7 @@ export function BaySheet(p: BaySheetProps) {
   const only = solo(p.systems);
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
+      {p.linesPane?.card ?? <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />}
       {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
       <OnTheMap
         systems={p.systems}
@@ -135,6 +141,12 @@ export function BaySheet(p: BaySheetProps) {
         now={p.now}
         heard={p.heard}
       />
+      {p.linesPane?.strip ? (
+        <>
+          {p.linesPane.strip}
+          <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+        </>
+      ) : <>
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
         <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
@@ -146,9 +158,17 @@ export function BaySheet(p: BaySheetProps) {
       </section>
       {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
+      </>}
     </>
   );
 }
 
+/**
+ * What the Lines pane's strip and station card draw with (WP31): Caltrain's rows as "Caltrain trains now" has them,
+ * the stations list's mark and badge, its words for a change, and the picked card's kind tile and mark. All already in
+ * this mode's chunk, so handing them over adds nothing to it, and the Lines view's lazy part imports none of them.
+ */
+export const linesKit = { TrainList, ConnectionMark, ServiceBadge, changeFor, KindTile: panePart.KindTile, TrainMark };
+
 /** The Bay mode, as the island takes it (./modes.ts). */
-export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };
+export const bay: BayMode = { BaySheet, bayHeader, pane: panePart, kit: linesKit };

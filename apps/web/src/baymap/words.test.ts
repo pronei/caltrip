@@ -277,6 +277,15 @@ describe("what the pane says about the pick", () => {
     expect(pickSaid("pick", { kind: "other", vehicle: V })).toBe("Following a BART train");
     expect(pickSaid("pick", { kind: "other", vehicle: { ...V, system: "vta" } })).toBe("Following a VTA light rail train");
   });
+  it("on Lines, where the view gives the line, picking says board 29's sentence; without it, today's", () => {
+    const lineOf = (id: string) => ({ "bart:green": { name: "Green" }, "muni:n": { name: "N" }, "ferry:oa": { name: "Oakland Alameda Water Shuttle" } })[id];
+    expect(pickSaid("pick", { kind: "other", vehicle: { ...V, line: "bart:green", destination: "Daly City" } }, lineOf)).toBe("Following the Green line train to Daly City");
+    expect(pickSaid("pick", { kind: "other", vehicle: { ...V, system: "muni", line: "muni:n", destination: undefined } }, lineOf)).toBe("Following the N train");
+    expect(pickSaid("pick", { kind: "other", vehicle: { ...V, system: "ferry", line: "ferry:oa", destination: "Alameda" } }, lineOf)).toBe("Following the Oakland Alameda Water Shuttle boat to Alameda");
+    expect(pickSaid("pick", { kind: "other", vehicle: { ...V, line: "bart:unknown" } }, lineOf)).toBe("Following a BART train");
+    // Letting go keeps today's words.
+    expect(pickSaid("stop", { kind: "other", vehicle: { ...V, line: "bart:green" } }, lineOf)).toBe("Stopped following this train");
+  });
   it("stopping names the number, or this train for another system's", () => {
     expect(pickSaid("stop", { kind: "train", train: T })).toBe("Stopped following the 150");
     expect(pickSaid("stop", { kind: "other", vehicle: V })).toBe("Stopped following this train");

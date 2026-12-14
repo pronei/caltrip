@@ -1,13 +1,16 @@
 // The Lines view's lazy part (./lines.tsx imports it with import() after hydration, when it is needed): the model from
 // /map/diagram.json and the drawing (./Diagram.tsx) for the systems switched on. Everything the drawing needs (the
-// model's geometry, the names, the labels) comes with this chunk, so no page's first script carries it. WP31 mounts
-// its trains here, over the drawing; WP32 hands it the lines switched on one by one.
+// model's geometry, the names, the labels) comes with this chunk, so no page's first script carries it. WP31's trains
+// are mounted here over the drawing (./Trains.tsx), with the picks, and the Lines pane's parts come from here too (the
+// station card, the strip, the size gesture); WP32 hands it the lines switched on one by one.
 // Like ./lines.tsx, nothing here (nor in the drawing) imports the core's modules at run time: each would be cut out of
 // the core's chunks and cost every map page's first script.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MapVehicle } from "../../map/model";
 import type { SystemsOn } from "../systems";
-import { Diagram } from "./Diagram";
+import { Diagram, swatchColor } from "./Diagram";
 import type { DiagramModel, DiagramSize } from "./model";
+import { TrainsLayer, type TrainsLayerProps } from "./Trains";
 
 let asked: Promise<DiagramModel> | null = null;
 
@@ -31,7 +34,33 @@ export function drawnFor(m: DiagramModel, on: SystemsOn, off: ReadonlySet<string
 }
 const NONE: ReadonlySet<string> = new Set();
 
-export type LiveDiagramProps = { model: DiagramModel; systems: SystemsOn; off?: ReadonlySet<string>; size: DiagramSize; reduced?: boolean };
+/** The trains' layer's own props that the view hands in (WP31): the rest (the model, what is drawn, the size, each line's colour) are the drawing's. */
+export type LiveTrains = Pick<TrainsLayerProps, "vehicles" | "clock" | "picked" | "onPick" | "ringed"> & {
+  /** Caltrain's trains as the island reads them: each chip's service and way. */
+  caltrain: readonly Pick<MapVehicle, "train" | "service" | "direction">[];
+};
+
+export type LiveDiagramProps = {
+  model: DiagramModel;
+  systems: SystemsOn;
+  off?: ReadonlySet<string>;
+  size: DiagramSize;
+  reduced?: boolean;
+  /** The line chosen in the strip, the station picked, and the station whose row has focus (./Diagram.tsx). */
+  chosen?: string | null;
+  pickedStop?: string | null;
+  ringedStop?: string | null;
+  /** Every train on the lines drawn (./Trains.tsx), once the island hands them in. */
+  trains?: LiveTrains;
+};
+
+export { attachSizeGesture } from "./gesture";
+export { StationCard } from "./StationCard";
+
+/** Caltrain's chips by number: ../../map/model.ts › chipService, restated (importing it would cut it out of its chunk). */
+export function caltrainChips(trains: LiveTrains["caltrain"]): TrainsLayerProps["caltrain"] {
+  return new Map(trains.map((t) => [String(t.train), { service: t.service === "express" || t.service === "limited" ? t.service : "local", direction: t.direction }]));
+}
 type Leaving = { lines: ReadonlySet<string>; drawn: ReadonlySet<string>; going: boolean };
 
 /**
@@ -46,8 +75,10 @@ export const DOORS_MS = 220;
  * (Doors' 220 ms, motion.json); under reduced motion it goes at once. Its bundle redraws closed at once: board 29's
  * Carry of the lines beside it is listed in the handoff as a difference.
  */
-export function LiveDiagram({ model, systems, off, size, reduced = false }: LiveDiagramProps) {
+export function LiveDiagram({ model, systems, off, size, reduced = false, chosen, pickedStop, ringedStop, trains }: LiveDiagramProps) {
   const drawn = useMemo(() => drawnFor(model, systems, off), [model, systems, off]);
+  const colors = useMemo(() => new Map(model.lines.map((l) => [l.id, swatchColor(l.system, l.color)])), [model]);
+  const chips = useMemo(() => caltrainChips(trains?.caltrain ?? []), [trains?.caltrain]);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const before = useRef(drawn);
   // Before paint, so the line never blinks out between the new drawing and its Depart. Its runs are painted whole
@@ -74,5 +105,23 @@ export function LiveDiagram({ model, systems, off, size, reduced = false }: Live
       clearTimeout(t);
     };
   }, [drawn, reduced]);
-  return <Diagram model={model} drawn={drawn} size={size} leaving={leaving} />;
+  return (
+    <Diagram model={model} drawn={drawn} size={size} leaving={leaving} chosen={chosen} pickedStop={pickedStop} ringedStop={ringedStop}>
+      {trains ? (
+        <TrainsLayer
+          model={model}
+          drawn={drawn}
+          size={size}
+          vehicles={trains.vehicles}
+          caltrain={chips}
+          colorOf={(id) => colors.get(id) ?? "var(--ct-ink)"}
+          clock={trains.clock}
+          reduced={reduced}
+          picked={trains.picked}
+          onPick={trains.onPick}
+          ringed={trains.ringed}
+        />
+      ) : null}
+    </Diagram>
+  );
 }

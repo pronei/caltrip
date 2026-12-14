@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+// The pick on the Lines diagram (WP31, item 2): what the drawing shows of a pick (the station turned over with its
+// name at every size, the chosen line's heavier casing, the ring of a focused row), the station's card (board 2), and
+// the view's delegation: a station's mark picks it, a stroke or a line's name chooses the line, the empty drawing and
+// Escape let a pick go. One pick at a time is the address's (../selection.test.ts).
+import { SYSTEM_NAME } from "@caltrip/data/network";
+import { act } from "preact/test-utils";
+import { createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaults, isUsual } from "../systems";
+import { PICKED_LABEL } from "../pane/labels";
+import { linesKit } from "../bay";
+import { Diagram } from "./Diagram";
+import { LinesView, PICKED_CARD, share, type LinesLive } from "./lines";
+import { diagramModel } from "./server";
+import { endsSaid, StationCard, stationFacts } from "./StationCard";
+
+const model = diagramModel();
+const render = (node: ReactElement) => new DOMParser().parseFromString(renderToString(node), "text/html").body;
+
+/** The live part, standing in: a station's mark, a stroke, a line's name, a train's mark; and what the view handed it. */
+let handed: Record<string, unknown> = {};
+vi.mock("./live", () => ({
+  loadDiagram: () => Promise.resolve({ stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [] }),
+  attachSizeGesture: () => () => {},
+  LiveDiagram: (p: Record<string, unknown> & { trains?: { onPick(id: string): void } }) => {
+    handed = p;
+    return createElement(
+      "div",
+      { "data-diagram": "", "data-size": "lines" },
+      createElement("svg", null,
+        createElement("g", { "data-station": "bart:millbrae-bart" }, createElement("path", { d: "M0 0" })),
+        createElement("a", { href: "/map/millbrae/", "data-station": "millbrae" }, createElement("path", { d: "M0 0" })),
+        createElement("path", { "data-line": "bart:yellow", d: "M0 0" }),
+        createElement("g", { "data-line-name": "bart:red" }, createElement("text", null, "Red")),
+        createElement("rect", { "data-empty": "" }),
+      ),
+      createElement("button", { "data-train": "bart:1", onClick: (e: Event) => (e.stopPropagation(), p.trains?.onPick("bart:1")) }),
+    );
+  },
+}));
+
+describe("the drawing, with a pick", () => {
+  it("turns the picked station's mark over and names it at every size, and draws the chosen line's casing", () => {
+    const body = render(<Diagram model={model} size="network" chosen="bart:green" pickedStop="millbrae" ringedStop="bart:12th-st-oakland-city-center-bart" />);
+    const mark = body.querySelector('[data-station="millbrae"]')!;
+    expect(mark.hasAttribute("data-picked")).toBe(true);
+    expect(body.querySelectorAll("[data-station][data-picked]")).toHaveLength(1);
+    // Its name carries the mark too, so the CSS shows it at Whole network where it isn't named otherwise.
+    const name = body.querySelector('[data-name-of][data-picked]')!;
+    expect(name.getAttribute("data-name-of")).toBe(mark.getAttribute("data-station"));
+    const chosen = body.querySelectorAll("[data-chosen]");
+    expect(chosen.length).toBeGreaterThan(0);
+    for (const c of chosen) expect(c.getAttribute("data-chosen")).toBe("bart:green");
+    expect(body.querySelector("[data-ring]")?.getAttribute("data-ring")).toBe("bart:12th-st-oakland-city-center-bart");
+  });
+  it("picks a join by any of its members", () => {
+    const join = model.joins.find((j) => j.length > 1 && model.stations[j[0]!]!.system === "caltrain")!;
+    const other = model.stations[join[1]!]!.id;
+    const body = render(<Diagram model={model} pickedStop={other} />);
+    expect(body.querySelector(`[data-station="${model.stations[join[0]!]!.id}"]`)!.hasAttribute("data-picked")).toBe(true);
+  });
+  it("draws none of it without a pick", () => {
+    const body = render(<Diagram model={model} />);
+    expect(body.querySelector("[data-picked], [data-chosen], [data-ring]")).toBeNull();
+  });
+});
+
+describe("a picked station's card", () => {
+  const live = (stop: string | null, over: Partial<LinesLive> = {}) => ({
+    stop,
+    onStop: vi.fn(),
+    words: { systemName: SYSTEM_NAME },
+    ...over,
+  }) as unknown as LinesLive;
+  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={linesKit} shared={{ line: null, ring: null, ringStop: null, from: null }} />);
+
+  it("is board 2: Millbrae's name, the systems that stop there, its lines as chips, the change in words, its two links", () => {
+    const body = card("millbrae");
+    const section = body.querySelector("section")!;
+    expect(section.getAttribute("aria-label")).toBe("The station you picked");
+    expect(section.querySelector("h3")!.textContent).toBe("Millbrae");
+    expect(body.textContent).toContain("Caltrain and BART stop here.");
+    const chips = [...body.querySelectorAll('[role="group"] button')];
+    expect(chips.map((b) => b.textContent)).toEqual(expect.arrayContaining(["Caltrain", "Red", "Yellow"]));
+    expect(chips.map((b) => b.getAttribute("aria-label"))).toContain("Show Millbrae on the BART Red line");
+    expect(chips.map((b) => b.getAttribute("aria-label"))).toContain("Show Millbrae on Caltrain");
+    // Action chips: they choose a line, they aren't toggles.
+    for (const b of chips) expect(b.hasAttribute("aria-pressed")).toBe(false);
+    expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/map/millbrae/", "/map/millbrae/platforms/"]);
+    expect(body.textContent).toContain("Let it go");
+    // No departure time: nothing in it is a clock's.
+    expect(body.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+  it("another system's station has no Caltrain links, and says what it changes for", () => {
+    const alone = model.stations.filter((s) => s.system === "bart" && stationFacts(model, s.id)!.systems.length === 1);
+    expect(alone.length).toBeGreaterThan(0);
+    for (const st of alone) {
+      const body = card(st.id), f = stationFacts(model, st.id)!;
+      expect(body.querySelectorAll("a")).toHaveLength(0);
+      expect(body.textContent).toContain("BART stops here.");
+      if (f.change.length) expect(body.textContent).toContain("Change for ");
+      else expect(body.textContent).not.toContain("Change for");
+    }
+  });
+  it("says which of its lines end there", () => {
+    const f = stationFacts(model, "millbrae")!;
+    expect(f.lines.map((l) => l.system)).toContain("caltrain");
+    const red = f.lines.filter((l) => l.system === "bart");
+    expect(endsSaid(red, red)).toBe(red.length === 2 ? "Both lines end here." : endsSaid(red, red));
+    expect(endsSaid(f.lines, [])).toBe("");
+    expect(endsSaid(f.lines, f.lines.slice(1, 2))).toMatch(/^The \w+ line ends here\.$/);
+  });
+  it("a station the diagram doesn't have can still be let go", () => {
+    const body = card("bart:nowhere");
+    expect(body.textContent).toContain("isn’t on the diagram");
+    expect(body.querySelector("button")!.textContent).toBe("Let it go");
+  });
+});
+
+describe("the view's delegation", () => {
+  let host: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+  const settle = () => act(async () => {
+    for (let i = 0; i < 5; i++) await new Promise((ok) => setTimeout(ok, 0));
+  });
+  const live = (over: Partial<LinesLive> = {}): LinesLive => ({
+    pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), onNames: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
+    heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
+    corridor: {} as LinesLive["corridor"], words: {} as LinesLive["words"], ...over,
+  });
+  const show = async (l: LinesLive) => {
+    const systems = defaults();
+    await act(() => root.render(createElement(LinesView, { diagramUrl: "/map/diagram.json", systems, usual: isUsual(systems), reduced: true, live: l })));
+    await settle();
+  };
+  const click = (sel: string) => act(() => void host.querySelector(sel)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    share({ line: null, ring: null, ringStop: null, from: null });
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("restates the picked card's name", () => {
+    expect(PICKED_CARD).toBe(PICKED_LABEL);
+  });
+  it("a station's mark picks it with its name, and a second press lets it go", async () => {
+    const l = live();
+    await show(l);
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(l.onStop).toHaveBeenCalledWith("bart:millbrae-bart", "Millbrae BART");
+    await show(live({ stop: "bart:millbrae-bart", onStop: l.onStop }));
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(l.onStop).toHaveBeenLastCalledWith(null, "Millbrae BART");
+    expect(handed.pickedStop).toBe("bart:millbrae-bart");
+  });
+  it("a Caltrain stop's link picks the station instead of leaving for its Area", async () => {
+    const l = live();
+    await show(l);
+    const e = new MouseEvent("click", { bubbles: true, cancelable: true });
+    await act(() => void host.querySelector('a[data-station="millbrae"] path')!.dispatchEvent(e));
+    expect(e.defaultPrevented).toBe(true);
+    expect(l.onStop).toHaveBeenCalledWith("millbrae", undefined);
+  });
+  it("a stroke or a line's name chooses the line, and the drawing is told", async () => {
+    await show(live());
+    expect(handed.chosen).toBe("caltrain");
+    await click('path[data-line="bart:yellow"]');
+    expect(handed.chosen).toBe("bart:yellow");
+    await click('[data-line-name="bart:red"] text');
+    expect(handed.chosen).toBe("bart:red");
+  });
+  it("a train's mark goes through its layer: picked, then let go; the empty drawing lets a pick go", async () => {
+    const l = live();
+    await show(l);
+    await click("[data-train]");
+    expect(l.onPick).toHaveBeenCalledWith("bart:1");
+    await show({ ...l, pick: "bart:1" });
+    await click("[data-train]");
+    expect(l.onPick).toHaveBeenLastCalledWith(null);
+    (l.onPick as ReturnType<typeof vi.fn>).mockClear();
+    await click("[data-empty]");
+    expect(l.onPick).toHaveBeenCalledWith(null);
+  });
+  it("Escape lets a pick go", async () => {
+    const l = live({ stop: "bart:millbrae-bart" });
+    await show(l);
+    await act(() => void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(l.onStop).toHaveBeenCalledWith(null);
+  });
+  it("a train picked on the drawing at peek raises a phone's sheet to half", async () => {
+    const l = live({ wide: false, sheet: "peek" });
+    await show(l);
+    await click("[data-train]");
+    expect(l.onSheet).toHaveBeenCalledWith("half");
+  });
+  it("hands the island the model's station names once", async () => {
+    const l = live();
+    await show(l);
+    expect(l.onNames).toHaveBeenCalledTimes(1);
+    expect((l.onNames as ReturnType<typeof vi.fn>).mock.calls[0]![0].get("bart:millbrae-bart")).toBe("Millbrae BART");
+  });
+});

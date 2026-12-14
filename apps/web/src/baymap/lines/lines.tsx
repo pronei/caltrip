@@ -1,18 +1,24 @@
-// The Lines mode (WP30): the diagram's region, its three sizes and the two zoom buttons that step them. /map/lines/
-// ships it in its first script (islands/BayMapLines.tsx); the other map pages load it after hydration (../modes.ts).
+// The Lines mode (WP30, WP31): the diagram's region, its three sizes and the two zoom buttons that step them, and the
+// Lines pane's two parts (a picked station's card and the strip). /map/lines/ ships it in its first script
+// (islands/BayMapLines.tsx); the other map pages load it after hydration (../modes.ts).
 // The drawing is not in this module's tree: on /map/lines/ it is the page's HTML (BayMapPage.astro renders ./Diagram
 // on the server and the island hands it here as `children`), so the layout and the drawing code are in no first
-// script. ./live.tsx, the lazy part, fetches the model (/map/diagram.json) and draws it again once what is drawn
-// differs from the page's (the systems switched on are not the usual four), or where the page has no drawing of its
-// own (Lines reached from Bay, Area or Station).
+// script. ./live.tsx, the lazy part, fetches the model (/map/diagram.json) once script runs and draws it again with
+// every train on it (WP31), the picks, and the lines switched on; it also holds the strip and the station card, so
+// none of them is in any page's first script either.
 // Size: this module imports nothing at run time from the core's modules (the island, ../systems, ../BayMap.module.css,
 // ../../map/format, the kit's motion values), and ./live.tsx's drawing imports none either. A module the core shares
 // with a mode is cut out of the core's chunks into one of its own, and each such cut cost every map page's first script
-// some 150 B of gzip: the island hands in what it knows (`usual`), the step's timing is read from the tokens' CSS, and
-// the zoom column restates the map's few rules (./lines.module.css).
+// some 150 B of gzip: the island hands in what it knows (`usual`, `live`, the Bay mode's `kit`), the step's timing is
+// read from the tokens' CSS, and the zoom column restates the map's few rules (./lines.module.css).
+import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
+import type { SystemId } from "@caltrip/data/network";
 import { Skeleton } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { LinesMode } from "../modes";
+import type { Heard } from "../../lib/heard";
+import type { Corridor } from "../../map/corridor";
+import type { MapStation, MapVehicle } from "../../map/model";
+import type { BayMode, LinesMode } from "../modes";
 import type { SystemsOn } from "../systems";
 import type { DiagramModel } from "./model";
 import l from "./lines.module.css";
@@ -25,8 +31,8 @@ export type Size = (typeof SIZES)[number];
 export const SCALE: Record<Size, number> = { network: 0.5, lines: 1, stops: 2 };
 const SIZE_NAME: Record<Size, string> = { network: "Whole network", lines: "Lines", stops: "Every stop" };
 
-/** The region's name, until WP31 lists every train and station after it. */
-export const REGION_NAME = "Diagram of Bay Area rail lines and ferries. It scrolls. Every line is also listed after it, stop by stop.";
+/** The region's name (board 29, What a screen reader hears): the strip after it is every mark's keyboard form. */
+export const REGION_NAME = "Diagram of Bay Area rail lines and ferries. It scrolls. Every train and station is also in the list after it, one line at a time.";
 /** Why a step at either end does nothing (board 29, What a screen reader hears). */
 export const END_SAID = { 1: "This is every stop. There is no larger size.", [-1]: "This is the whole network. There is no smaller size." } as const;
 /** The polite line after a step: "Lines, size 2 of 3." */
@@ -35,6 +41,10 @@ export const sizeSaid = (size: Size) => `${SIZE_NAME[size]}, size ${SIZES.indexO
 const OPEN_AT = "san-francisco";
 /** Where the opening station's mark sits below the region's top: clear of the header (72) with room for its name. */
 const OPEN_TOP = 120;
+/** The picked card's name (../pane/labels.ts › PICKED_LABEL). */
+export const PICKED_CARD = "The train you picked";
+/** What keeps a mark clear of the controls when it is brought into view (board 29's scroll padding). */
+const CLEAR = { top: 72, right: 72, bottom: 88, left: 16 };
 
 /**
  * A CSS time in ms: "180ms" and ".18s" (the build minifies the tokens to seconds) are both 180; a bare number is ms;
@@ -73,6 +83,125 @@ export function LinesGlance(p: { clock: number | null; failed: boolean }) {
   );
 }
 
+// ── What the view and the pane share (WP31) ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * What the island hands the Lines view and its pane once script runs: the picks, the trains, the phone's sheet and the
+ * words, each from the core's own modules, so nothing here or in ./live.tsx imports them (see Size, above).
+ */
+export type LinesLive = {
+  /** `?train=`, as the island holds it. */
+  pick: string | null;
+  /** `?stop=`: the picked station's id in the network file. */
+  stop: string | null;
+  /** The island's own pick (the card, the polite line, the address). */
+  onPick(id: string | null): void;
+  /** A station picked (its name said once) or let go. */
+  onStop(id: string | null, name?: string): void;
+  /** Every station's name from the model, once it is here: the island names another system's stops with them. */
+  onNames(names: ReadonlyMap<string, string>): void;
+  /** What the map's layers get: the network view's vehicles with the timetable's Caltrain trains; null until any. */
+  vehicles: NetworkVehicle[] | null;
+  /** Caltrain's trains as the island reads them (service, direction and place by number). */
+  caltrain: MapVehicle[];
+  /** The page's clock, in ms. */
+  clock(): number;
+  now: number;
+  /** What the page has heard on the network stream: no count and no "none" until it has answered. */
+  heard: Heard;
+  status?: NetworkSystemStatus[];
+  sheet: "peek" | "half" | "full";
+  onSheet(h: "peek" | "half" | "full"): void;
+  wide: boolean;
+  reduced: boolean;
+  /** The 30 stations (express, days) and what each changes for, for Caltrain's stops in the strip. */
+  stations: MapStation[];
+  interchanges: Record<string, SystemId[]>;
+  corridor: Corridor;
+  words: {
+    otherTrainParts: typeof import("../words").otherTrainParts;
+    netMarkState: typeof import("../chips").netMarkState;
+    systemName: Record<SystemId, string>;
+    stationName(id: string): string | undefined;
+    lineOf(id: string): { name: string; color: string } | undefined;
+    feedOf(id: SystemId): string;
+  };
+};
+
+/** The Bay mode's parts the strip and the station card draw with (../bay.tsx › linesKit). */
+export type LinesKit = BayMode["kit"];
+
+/** The line chosen in the strip, the marks ringed while a row has focus, and the row that made the last pick. */
+export type Shared = { line: string | null; ring: string | null; ringStop: string | null; from: HTMLElement | null };
+let shared: Shared = { line: null, ring: null, ringStop: null, from: null };
+const listeners = new Set<() => void>();
+/** The view and the pane are siblings in the island: what one changes, the other draws. Never stored. */
+export function share(next: Partial<Shared>): void {
+  shared = { ...shared, ...next };
+  for (const f of listeners) f();
+}
+export function useShared(): Shared {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    listeners.add(f);
+    return () => void listeners.delete(f);
+  }, []);
+  return shared;
+}
+
+/** The part of the region a mark can be seen in: inside the controls' padding, clear of the desktop pane or the phone's sheet. */
+export function visiblePart(region: HTMLElement): { left: number; top: number; right: number; bottom: number } {
+  const r = region.getBoundingClientRect();
+  const v = { left: r.left + CLEAR.left, top: r.top + CLEAR.top, right: r.right - CLEAR.right, bottom: r.bottom - CLEAR.bottom };
+  const sheet = document.querySelector("#map-pane > *")?.getBoundingClientRect();
+  if (sheet && sheet.width && sheet.height && sheet.left < r.right && sheet.right > r.left && sheet.top < r.bottom) {
+    if (sheet.top > r.top + 8) v.bottom = Math.min(v.bottom, sheet.top - 16);
+    else if (sheet.left <= r.left + 8) v.left = Math.max(v.left, sheet.right + 16);
+    else v.right = Math.min(v.right, sheet.left - 16);
+  }
+  return v;
+}
+
+/** Scrolls the region so `el` sits in its visible part, if it doesn't already: a Glide, or at once under reduced motion. */
+export function intoView(region: HTMLElement, el: Element, instant: boolean): void {
+  const v = visiblePart(region), m = el.getBoundingClientRect();
+  if (m.left >= v.left && m.right <= v.right && m.top >= v.top && m.bottom <= v.bottom) return;
+  const left = region.scrollLeft + (m.left + m.width / 2) - (v.left + v.right) / 2;
+  const top = region.scrollTop + (m.top + m.height / 2) - (v.top + v.bottom) / 2;
+  if (instant || typeof region.scrollTo !== "function") {
+    region.scrollLeft = left;
+    region.scrollTop = top;
+  } else region.scrollTo({ left, top, behavior: "smooth" });
+}
+
+/** A pick's mark on the drawing: its train, or its station's (a join's mark answers to any of its members). */
+export function markOf(region: Element, id: string, kind: "train" | "station"): Element | null {
+  const q = CSS.escape(id);
+  if (kind === "train") return region.querySelector(`[data-train="${q}"]`);
+  return region.querySelector(`[data-station="${q}"]`) ?? region.querySelector(`[data-join~="${q}"]`);
+}
+
+/** The sheet's list `el` is in: its nearest scrolling ancestor inside the pane. */
+function listOf(el: HTMLElement): HTMLElement | null {
+  for (let at = el.parentElement; at && at.id !== "map-pane"; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  return null;
+}
+
+/** Scrolls the list `el` is in (the sheet's) so it sits 8px below its top, as the island does for the picked card. */
+export function toListTop(el: HTMLElement): void {
+  const at = listOf(el);
+  if (at) at.scrollTop += el.getBoundingClientRect().top - at.getBoundingClientRect().top - 8;
+}
+
+/** ...only if it isn't already wholly in the part of its list that shows. Focus never moves. */
+export function intoList(el: HTMLElement): void {
+  const at = listOf(el);
+  if (!at) return;
+  const r = el.getBoundingClientRect(), box = at.getBoundingClientRect();
+  if (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight)) toListTop(el);
+}
+
 export type LinesViewProps = {
   /** The page's own drawing, at the Lines size: /map/lines/'s server render. Absent on the other map pages. */
   children?: ReactNode;
@@ -88,8 +217,10 @@ export type LinesViewProps = {
   /** They are the usual four with every line on (../systems.ts › isUsual), which the page's own drawing shows. */
   usual: boolean;
   reduced: boolean;
-  /** A click on a link in the drawing (a Caltrain stop's, to its Area): the island moves the map in place, as the pane's links do. */
+  /** A click on a link in the drawing that isn't a station's (the failed note's): the island's own handling. */
   onLink?(e: MouseEvent): void;
+  /** WP31: the picks, the trains and the phone's sheet, from the island once it has hydrated. */
+  live?: LinesLive;
 };
 
 /** The step under way: the point it is about, in the drawing's user units and on screen, and the size it leaves. */
@@ -111,9 +242,12 @@ export function LinesView(p: LinesViewProps) {
   const openedRef = useRef(false);
   const reducedRef = useRef(p.reduced);
   reducedRef.current = p.reduced;
+  const s = useShared();
+  const pl = p.live;
 
-  // The live drawing, once the page's own can't be the one shown: no drawing in the page, or other systems on.
-  const want = !p.children || !p.usual;
+  // The live drawing: once the island hands in the trains and picks (WP31), or where the page's own can't be the one
+  // shown (no drawing in the page, or other systems on).
+  const want = Boolean(pl) || !p.children || !p.usual;
   useEffect(() => {
     if (!want || live || failed) return;
     let gone = false;
@@ -127,6 +261,15 @@ export function LinesView(p: LinesViewProps) {
       gone = true;
     };
   }, [want, live, failed, p.diagramUrl]);
+
+  // The model's names reach the island once: another system's train is said by its stops' names before (or without)
+  // the network file.
+  const onNames = pl?.onNames;
+  useEffect(() => {
+    if (live && onNames) onNames(new Map(live.model.stations.map((x) => [x.id, x.name])));
+    // Once per model: the island's callback is a state setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, Boolean(onNames)]);
 
   const root = () => regionEl.current?.querySelector<HTMLElement>("[data-diagram]") ?? null;
 
@@ -221,6 +364,97 @@ export function LinesView(p: LinesViewProps) {
     step(dir);
   };
 
+  /** On a phone with the sheet at peek, a pick or a line chosen on the drawing raises it to half, at `what`. */
+  const raise = useCallback((what: string) => {
+    if (!pl || pl.wide || pl.sheet !== "peek") return;
+    pl.onSheet("half");
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`#map-pane ${what}`);
+      if (el) toListTop(el);
+    });
+  }, [pl]);
+
+  /** A train's mark pressed (./Trains.tsx hands the id): picked, or let go if it was. */
+  const onTrain = useCallback((id: string) => {
+    if (!pl) return;
+    share({ from: null });
+    const picking = pl.pick !== id;
+    pl.onPick(picking ? id : null);
+    // The picked card's name (../pane/labels.ts › PICKED_LABEL, restated: lines.test.tsx holds them equal).
+    if (picking) raise(`[aria-label="${PICKED_CARD}"]`);
+  }, [pl, raise]);
+
+  /**
+   * Everything else on the drawing, by delegation: a station's mark picks it (a Caltrain stop's link too: its card has
+   * the links to its Area and platforms); a stroke, a line's name or its end chip chooses the line in the strip; the
+   * empty drawing lets a pick go. The trains' marks are their layer's own.
+   */
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const t = e.target as Element;
+    if (!pl) return p.onLink?.(e);
+    if (t.closest("[data-train]")) return;
+    const st = t.closest("[data-station]");
+    if (st) {
+      e.preventDefault();
+      const id = st.getAttribute("data-station")!;
+      share({ from: null });
+      pl.onStop(pl.stop === id ? null : id, live?.model.stations.find((x) => x.id === id)?.name);
+      return;
+    }
+    const ln = t.closest("[data-line], [data-line-name], [data-end], [data-chosen]");
+    if (ln) {
+      share({ line: ln.getAttribute("data-line") ?? ln.getAttribute("data-line-name") ?? ln.getAttribute("data-end") ?? ln.getAttribute("data-chosen") });
+      raise("[data-strip]");
+      return;
+    }
+    if (t.closest("a")) return p.onLink?.(e);
+    if (pl.pick) pl.onPick(null);
+    if (pl.stop) pl.onStop(null);
+  };
+
+  // Escape lets a pick go, wherever focus is, and returns focus to the row that made it.
+  useEffect(() => {
+    if (!pl || (!pl.pick && !pl.stop)) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const from = shared.from;
+      if (pl.pick) pl.onPick(null);
+      if (pl.stop) pl.onStop(null);
+      if (from?.isConnected) from.focus();
+    };
+    addEventListener("keydown", onEsc);
+    return () => removeEventListener("keydown", onEsc);
+  }, [pl]);
+
+  // A pick, or the row with focus, is brought into the visible part of the region if it is outside it: at once for
+  // the pick the page opened with (board 29: it opens at Lines with the pick in view), else a Glide.
+  const shownRef = useRef<string | null>(null);
+  const openPickRef = useRef<string | null | undefined>(undefined);
+  if (pl && openPickRef.current === undefined) openPickRef.current = pl.pick ?? pl.stop;
+  useEffect(() => {
+    const region = regionEl.current;
+    if (!region || !live || !pl) return;
+    const want = s.ring ? `t:${s.ring}` : s.ringStop ? `s:${s.ringStop}` : pl.pick ? `t:${pl.pick}` : pl.stop ? `s:${pl.stop}` : null;
+    if (!want || want === shownRef.current) return;
+    const mark = markOf(region, want.slice(2), want[0] === "t" ? "train" : "station");
+    if (!mark) return;
+    shownRef.current = want;
+    const opening = openPickRef.current !== null && want.slice(2) === openPickRef.current;
+    openPickRef.current = null;
+    intoView(region, mark, opening || pl.reduced);
+  });
+  useEffect(() => {
+    if (!s.ring && !s.ringStop && !pl?.pick && !pl?.stop) shownRef.current = null;
+  });
+
+  // Size by gesture (./gesture.ts, with the lazy part): a pinch, or ctrl and the wheel, steps the size about the point
+  // under the fingers or the pointer. The buttons stay, so nothing depends on it.
+  useEffect(() => {
+    const region = regionEl.current;
+    if (!region || !live?.part.attachSizeGesture) return;
+    return live.part.attachSizeGesture(region, { step: (dir, at) => step(dir, at) });
+  }, [live, step]);
+
   const zoom = (dir: 1 | -1, name: string, d: string) => {
     const end = !SIZES[SIZES.indexOf(size) + dir], why = `lines-end-${dir > 0 ? "in" : "out"}`;
     return (
@@ -236,10 +470,21 @@ export function LinesView(p: LinesViewProps) {
 
   return (
     <>
-      <div ref={regionEl} className={l.region} role="region" tabIndex={0} aria-label={REGION_NAME} data-lines-region="" onKeyDown={onKey} onClickCapture={p.onLink}>
+      <div ref={regionEl} className={l.region} role="region" tabIndex={0} aria-label={REGION_NAME} data-lines-region="" onKeyDown={onKey} onClick={onClick}>
         <div className={l.stage}>
-          {live ? <live.part.LiveDiagram model={live.model} systems={p.systems} off={p.off} size={size} reduced={p.reduced} />
-            : p.children ?? (failed
+          {live ? (
+            <live.part.LiveDiagram
+              model={live.model}
+              systems={p.systems}
+              off={p.off}
+              size={size}
+              reduced={p.reduced}
+              chosen={pl ? (s.line ?? "caltrain") : undefined}
+              pickedStop={pl?.stop}
+              ringedStop={s.ringStop}
+              trains={pl ? { vehicles: pl.vehicles, caltrain: pl.caltrain, clock: pl.clock, picked: pl.pick, onPick: onTrain, ringed: s.ring } : undefined}
+            />
+          ) : p.children ?? (failed
               ? <p className={l.failed} role="status">The diagram couldn't load here. <a href="/map/lines/" data-load="">Open Lines</a></p>
               : <div className={l.waiting}><Skeleton variant="row" count={3} /></div>)}
         </div>
@@ -254,5 +499,42 @@ export function LinesView(p: LinesViewProps) {
   );
 }
 
+export type LinesPaneProps = {
+  /** "card": a picked station's card, at the pane's top (board 2); "strip": one line stop by stop (board 26). */
+  part: "card" | "strip";
+  diagramUrl: string;
+  systems: SystemsOn;
+  off?: ReadonlySet<string>;
+  live: LinesLive;
+  kit: LinesKit;
+};
+
+/**
+ * The Lines pane's parts, in the Bay's pane (../bay.tsx takes them as `lines`): drawn by ./live.tsx once it and the
+ * model are here; until then the strip is the kit's Skeleton and the card nothing.
+ */
+export function LinesPane(p: LinesPaneProps) {
+  const [live, setLive] = useState<{ part: Live; model: DiagramModel } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const s = useShared();
+  useEffect(() => {
+    let gone = false;
+    import("./live")
+      .then((part) => part.loadDiagram(p.diagramUrl).then((model) => !gone && setLive({ part, model })))
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+    };
+  }, [p.diagramUrl]);
+  if (!live) {
+    if (p.part === "card") return null;
+    return failed
+      ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
+      : <Skeleton variant="row" count={3} />;
+  }
+  const { StationCard } = live.part;
+  return p.part === "card" ? <StationCard {...p} model={live.model} shared={s} /> : null;
+}
+
 /** The Lines mode, as the island takes it (../modes.ts). */
-export const lines: LinesMode = { LinesView, LinesGlance };
+export const lines: LinesMode = { LinesView, LinesGlance, LinesPane };

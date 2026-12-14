@@ -14,13 +14,19 @@
 import type { ComponentType } from "react";
 import type { AreaSheetProps, areaHeader } from "./area";
 import type { BaySheetProps, bayHeader } from "./bay";
-import type { LinesGlance, LinesViewProps } from "./lines/lines";
+import type { linesKit } from "./bay";
+import type { LinesGlance, LinesPaneProps, LinesViewProps } from "./lines/lines";
 import type { PanePart } from "./pane/part";
 import type { StationViewProps } from "./station";
 
-/** `pane`: the glance and next stop both the Bay and the Area need (./pane/part.ts), from whichever mode has arrived. */
-export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader; pane: PanePart };
-export type LinesMode = { LinesView: ComponentType<LinesViewProps>; LinesGlance: typeof LinesGlance };
+/**
+ * `pane`: the glance and next stop both the Bay and the Area need (./pane/part.ts), from whichever mode has arrived.
+ * `kit`: the parts of the Bay's pane the Lines pane's strip and station card draw with (WP31), handed over so the Lines
+ * view's lazy part imports none of their modules.
+ */
+export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader; pane: PanePart; kit: typeof linesKit };
+/** On Lines the pane is the Bay's, with `LinesPane`'s station card at its top and its strip in place of its lists (WP31). */
+export type LinesMode = { LinesView: ComponentType<LinesViewProps>; LinesGlance: typeof LinesGlance; LinesPane: ComponentType<LinesPaneProps> };
 export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader; pane: PanePart };
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; lines?: LinesMode; area?: AreaMode; station?: StationMode };

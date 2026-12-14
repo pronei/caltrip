@@ -18,13 +18,14 @@ import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, s
 import { chipMode, markState, netMarkState } from "../baymap/chips";
 import { caltrainFrom, pageOffsetMs, swatchColor, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
-import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
+import { readPick, readStop, resolvePick, withPick, withStop, type Picked } from "../baymap/selection";
 import type { PageNetwork, SystemLine } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import type { Drawn } from "../baymap/lineSwitch";
+import type { LinesLive } from "../baymap/lines/lines";
 type LineParts = typeof import("../baymap/lineParts");
 import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
@@ -166,6 +167,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
    */
   const lineRule = useRef<LineParts | null>(null);
   const [pick, setPick] = useState<string | null>(null);
+  /** A station picked on Lines (`?stop=`, WP31): one pick at a time, so it and `pick` never both hold one. */
+  const [stop, setStop] = useState<string | null>(null);
+  /** Every station's name from the Lines diagram's model, for another system's train before the network file is here. */
+  const [diagramNames, setDiagramNames] = useState<ReadonlyMap<string, string> | null>(null);
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
   const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
   const [timetable, setTimetable] = useState<Timetable | null>(null);
@@ -216,6 +221,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const [network, setNetwork] = useState<PageNetwork | null>(null);
   const stationNames = useMemo(() => new Map((network?.stations ?? []).map((st) => [st.id, st.name])), [network]);
   const lines = useMemo(() => new Map((network?.lines ?? []).map((l) => [l.id, l])), [network]);
+  // The page's own lines (id, name, colour) until the network file is here: Lines never fetches it.
+  const pageLines = useMemo(() => new Map(Object.values(p.systemLines).flat().map((l) => [l.id, l])), [p.systemLines]);
 
   // Without the scenario: every system's trains from the live service's network view. A service older than it
   // (`not-found`) gives Caltrain's from the vehicles stream, over the timetable's estimates, as before.
@@ -250,6 +257,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const pickedSystemRef = useRef<SystemId | null>(null);
   /** ...and its line, as the view gives it: a chip that switches that line off lets the train go too. */
   const pickedLineRef = useRef<string | null>(null);
+  /** On Lines, each line by its id, so a pick is said with its line; elsewhere undefined. */
+  const linesWordsRef = useRef<((id: string) => { name: string } | undefined) | undefined>(undefined);
 
   const shellEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -336,6 +345,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const address = useCallback((path: string) => {
     const u = new URL(path, location.href);
     u.search = location.search;
+    // A station's pick is Lines' own.
+    if (!path.startsWith(shortcutPath("lines"))) u.searchParams.delete("stop");
     history.replaceState(history.state, "", `${u.pathname}${u.search}${u.hash}`);
   }, []);
 
@@ -361,6 +372,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     setPaneChoice(choice);
     showPane(choice);
     setPick(readPick(location.search));
+    if (p.shortcut === "lines") setStop(readStop(location.search));
     // The retired Line view's address opens Bay; the address stops saying Line.
     if (location.hash === "#line") address(location.pathname);
     const mq = matchMedia(`(min-width: ${WIDE}px)`);
@@ -653,7 +665,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     if (c && v && points?.length) c.go(fit(points, v, c.camera().bearing));
   }, [measure, p.extents]);
   /** A station chosen in a system's list: to the middle of the map, close enough to see it. The map is the rider's from here. */
-  const onStop = useCallback((at: LngLat) => {
+  const onStopAt = useCallback((at: LngLat) => {
     followBayRef.current = false;
     controller.current?.showPlace(at, 14);
   }, []);
@@ -699,12 +711,21 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     viaGlanceRef.current = false;
     // Said once, for this pick or this letting go: the train as the page has it now.
     const which = id ?? pickRef.current;
-    if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
+    if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles), linesWordsRef.current));
     setPick(id);
+    // A train picked lets a station go (Lines, WP31): one pick at a time.
+    if (id) setStop(null);
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, [setPickSaid]);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  /** A station picked on Lines, or let go (`name` is said once when it is picked). A station picked lets a train go. */
+  const onStop = useCallback((id: string | null, name?: string) => {
+    if (id) setPick(null);
+    setStop(id);
+    if (id && name) setPickSaid(`Picked ${name}. Its card is at the top of the panel.`);
+    history.replaceState(history.state, "", withStop(new URL(location.href), id));
+  }, [setPickSaid]);
 
   /**
    * The pane put away or brought back (desktop only): the choice kept on this device and on the document element,
@@ -758,6 +779,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const goTo = useCallback((to: Shortcut, id?: string) => {
     const c = controller.current;
     if (to !== "bay") followBayRef.current = false;
+    if (to !== "lines") setStop(null);
     if (to === "lines") {
       // The Bay's pane: nothing snapped.
       setMode("lines");
@@ -896,9 +918,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   // A view set aside (#234) draws nothing, but the header still says how old the last report is, as stale.
   const setAside = netGone ? liveOld : netOld;
   const age = ageSeconds(setAside ? (netGone ? live : net) : shown, liveNow);
-  const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
+  const stationName = (id: string) => stationNames.get(id) ?? diagramNames?.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
-  const lineOf = (id: string) => lines.get(id);
+  const lineOf = (id: string): SystemLine | undefined => lines.get(id) ?? pageLines.get(id);
+  // On Lines, where a line is chosen by name, a pick is said with its line (WP31, board 29).
+  linesWordsRef.current = mode === "lines" ? lineOf : undefined;
   const note = SCENARIO
     ? { source: positions.some((v) => v.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
     : undefined;
@@ -908,6 +932,29 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
   })() : null;
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
+  // Lines' picks, trains and words (WP31), once hydrated: the server's page draws neither.
+  const linesLive: LinesLive | undefined = mode === "lines" && hydrated ? {
+    pick,
+    stop,
+    onPick,
+    onStop,
+    onNames: setDiagramNames,
+    // With no network view (the vehicles stream, or no live service), Caltrain's trains as the timetable and 511 place them.
+    vehicles: vehiclesRef.current ?? (positionsHeard === "waiting" ? null : timetableVehicles(positions, corridor, now)),
+    caltrain: positions,
+    clock: pageClock,
+    now,
+    heard: netGone || SCENARIO ? positionsHeard : netHeard,
+    status: netView?.systems,
+    sheet,
+    onSheet: setSheet,
+    wide,
+    reduced,
+    stations,
+    interchanges,
+    corridor,
+    words: { otherTrainParts, netMarkState, systemName: SYSTEM_NAME, stationName, lineOf, feedOf },
+  } : undefined;
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
   // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.
@@ -1033,7 +1080,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
 
       {/* Lines: the diagram's region and its zoom column, in place of the map (baymap/lines/lines.tsx). */}
       {mode === "lines" ? (
-        linesMode ? <linesMode.LinesView diagramUrl={p.diagramUrl} systems={systems} off={linesOff} usual={isUsual(systems, linesOff)} reduced={reduced} onLink={onMapLink}>{p.children}</linesMode.LinesView>
+        linesMode ? <linesMode.LinesView diagramUrl={p.diagramUrl} systems={systems} off={linesOff} usual={isUsual(systems, linesOff)} reduced={reduced} onLink={onMapLink} live={linesLive}>{p.children}</linesMode.LinesView>
           : <div className={s.linesWait}><ModeMissing failed={modesTried} what="The Lines diagram" href={shortcutPath("lines")} page="Open Lines" /></div>
       ) : null}
 
@@ -1173,7 +1220,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
                 heard={netHeard}
                 positionsHeard={positionsHeard}
                 network={network}
-                onStop={onStop}
+                onStop={onStopAt}
+                linesPane={linesMode && linesLive ? { card: stop ? <linesMode.LinesPane part="card" diagramUrl={p.diagramUrl} systems={systems} off={linesOff} live={linesLive} kit={bayMode.kit} /> : undefined } : undefined}
               /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" nojs={mode === "lines"} />
             )}
             {/* On Lines, while the Bay's pane is on its way, the footer waits (where script runs) so it doesn't move down

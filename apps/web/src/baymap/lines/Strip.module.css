@@ -1,0 +1,30 @@
+/* The Lines pane's own parts (WP31): a picked station's card (board 2) and the strip (board 26). Measurements from the
+ * canvas (docs/design/lines-view/source/StationCard.dc.html, Strip.dc.html, lines.css), on tokens. The pane's own
+ * stylesheet (../pane/pane.module.css) is the Bay mode's: this module restates the little it shares, so the lazy part
+ * never loads it a second time. */
+
+/* ── A picked station's card ──────────────────────────────────────────────────────────────────────────────────────── */
+.card {
+  margin: var(--ct-space-2) 0 var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4);
+  border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline);
+}
+.card:focus { outline: none; }
+.card:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.cardHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+.cardMark { display: inline-flex; flex: none; }
+.cardTitle { margin: 0; }
+.cardSub { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
+.cardLabel { margin: var(--ct-space-3) 0 var(--ct-space-2); color: var(--ct-ink-3); }
+.cardNote { margin: var(--ct-space-3) 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.cardActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.action, .ghost {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  border-radius: var(--ct-radius-pill); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700;
+  color: var(--ct-ink); text-decoration: none; cursor: pointer;
+}
+.action { border: 1px solid var(--ct-border); background: var(--ct-surface); }
+.action:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
+.ghost { margin-left: calc(var(--ct-space-4) * -1); border: 0; background: transparent; color: var(--ct-ink-2); }
+.ghost:hover { color: var(--ct-ink); text-decoration: underline; }
+.action:focus-visible, .ghost:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }

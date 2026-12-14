@@ -14,6 +14,7 @@ import {
   roundedPathD,
   SIZES,
   soloSystem,
+  stationXY,
   type DiagramLine,
   type DiagramModel,
   type DiagramSize,
@@ -34,7 +35,13 @@ export type DiagramProps = {
    * is drawn for the new set at once.
    */
   leaving?: { lines: ReadonlySet<string>; drawn: ReadonlySet<string>; going?: boolean } | null;
-  /** Drawn over the svg in the same box (stage 4's trains layer). */
+  /** The line chosen in the strip (WP31): its casing is 1px heavier on each side, with a Roll. */
+  chosen?: string | null;
+  /** The station picked (`?stop=`, WP31): its mark is turned over (ink ground) and its name shows at every size. */
+  pickedStop?: string | null;
+  /** The station whose row in the strip has focus: its mark is ringed in the link colour. */
+  ringedStop?: string | null;
+  /** Drawn over the svg in the same box: the trains' layer (./Trains.tsx). */
   children?: ReactNode;
   className?: string;
 };
@@ -158,7 +165,7 @@ function MarkShape({ mk }: { mk: Mark }) {
   );
 }
 
-export function Diagram({ model, drawn, size = "lines", leaving, children, className }: DiagramProps) {
+export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedStop, ringedStop, children, className }: DiagramProps) {
   const activeDrawn = drawn ?? defaultDrawn(model);
   const solo = soloSystem(model, activeDrawn);
   const lineById = new Map(model.lines.map((l) => [l.id, l]));
@@ -203,6 +210,10 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
   const placedNames = placeNames(model, activeDrawn);
   const marks = buildMarks(model, activeDrawn, placedNames);
   const placement = placeLabels(model, activeDrawn, placedNames, marks);
+  // Every drawn member of a mark answers to the name it writes: a picked station shows that name at every size.
+  const named = new Map<string, string>();
+  for (const mk of marks) for (const i of mk.members) named.set(model.stations[i]!.id, mk.primaryId);
+  const ringedXY = ringedStop && named.has(ringedStop) ? stationXY(model, named.get(ringedStop)!) : null;
 
   return (
     <div className={cx(s.root, className)} data-diagram="" data-size={size} data-solo={solo ?? undefined}>
@@ -219,6 +230,17 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
           {model.water.map((ring, idx) => (
             <path key={idx} className={s.water} d={roundedPathD(ring, 16, true)} />
           ))}
+        </g>
+
+        {/* 1b. The chosen line's heavier casing, under everything of the lines (WP31). */}
+        <g aria-hidden="true">
+          {lineRuns.map(({ line, runs }) =>
+            line.id !== chosen
+              ? null
+              : runs.map((run, rIdx) => (
+                  <path key={`h:${rIdx}`} className={cx(s.chosen, "ct-fade")}data-chosen={line.id} data-system={line.system} data-in-trunk={run.inTrunk ? "" : undefined} d={run.d} />
+                )),
+          )}
         </g>
 
         {/* 2. Ink casings under coloured strokes */}
@@ -312,6 +334,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
             every size that stops halfway to the next Caltrain stop; then the rest, painted over those targets. */}
         <g>
           {marks.map((mk) => {
+            const picked = pickedStop && mk.members.some((i) => model.stations[i]!.id === pickedStop) ? "" : undefined;
             if (mk.caltrainId && mk.hit) {
               return (
                 <a
@@ -323,6 +346,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
                   data-system={mk.system}
                   data-join={mk.joinIds}
                   data-tick={mk.isTick ? "" : undefined}
+                  data-picked={picked}
                 >
                   {SIZES.map((sz) => {
                     const r = mk.hit![sz];
@@ -350,11 +374,14 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
                 data-system={mk.system}
                 data-join={mk.joinIds}
                 data-tick={mk.isTick ? "" : undefined}
+                data-picked={picked}
               >
                 <MarkShape mk={mk} />
               </g>
             );
           })}
+          {/* The ring of a station whose row in the strip has focus (board 26, Focus ring). */}
+          {ringedXY ? <circle className={s.ring} data-ring={ringedStop ?? ""} cx={fmt(ringedXY.x)} cy={fmt(ringedXY.y)} r={11} /> : null}
         </g>
 
         {/* 6. Line names, trunk names and bundle names, each where it is clear at the sizes it shows */}
@@ -388,6 +415,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, children, class
                 className={cx(s.name, n.big && s.nameBig)}
                 data-name-of={n.id}
                 data-from={n.from}
+                data-picked={pickedStop && named.get(pickedStop) === n.id ? "" : undefined}
                 data-side={n.side}
                 x={fmt(n.x)}
                 y={fmt(n.y)}

@@ -404,8 +404,71 @@
   stroke-width: 0;
 }
 
+/* WP31: what a pick does to the drawing (board 29, Motion: a pick, choosing a line).
+   Strokes, names and line chips are pressed with a pointer: the strip is their keyboard form. */
+.line,
+.root [data-line-name],
+.root [data-end],
+.root g[data-station] {
+  cursor: pointer;
+}
+
+/* The chosen line: an ink casing 1px wider on each side than its system's, under its stroke, arriving with a Roll. */
+.chosen {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+  stroke-width: 8;
+}
+.chosen[data-system="caltrain"] { stroke-width: 8; }
+.chosen[data-system="bart"],
+.chosen[data-system="rail"] { stroke-width: 8; }
+.chosen[data-system="vta"],
+.chosen[data-system="muni"] { stroke-width: 7; }
+.chosen[data-system="ferry"] { stroke-width: 4; }
+.root[data-size="network"] .chosen { stroke-width: 10; }
+.root[data-size="network"] .chosen[data-system="vta"],
+.root[data-size="network"] .chosen[data-system="muni"] { stroke-width: 8; }
+.root[data-size="network"] .chosen[data-system="ferry"] { stroke-width: 5; }
+.root[data-size="network"]:not([data-solo]) .chosen[data-in-trunk] { display: none; }
+.root[data-size="stops"] .chosen { stroke-width: 5; }
+.root[data-size="stops"] .chosen[data-system="caltrain"] { stroke-width: 5; }
+.root[data-size="stops"] .chosen[data-system="vta"],
+.root[data-size="stops"] .chosen[data-system="muni"] { stroke-width: 4.5; }
+.root[data-size="stops"] .chosen[data-system="ferry"] { stroke-width: 2.25; }
+
+/* A picked station: its mark turned over, ink ground in its ink ring, with a Roll; its name at every size. */
+.stopIn {
+  transition: stroke var(--ct-dur-roll) var(--ct-ease-roll);
+}
+[data-station][data-picked] .stopIn {
+  stroke: var(--ct-ink);
+}
+[data-station][data-picked] .tick {
+  stroke-width: 3;
+}
+.root[data-size] [data-name-of][data-picked] {
+  display: inline;
+  fill: var(--ct-ink);
+  font-weight: 700;
+}
+
+/* A station whose row in the strip has focus: a still 3px ring in the link colour, at every size. */
+.ring {
+  fill: none;
+  stroke: var(--ct-link);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .name {
+    transition: none;
+  }
+  /* The twin: the turned-over mark changes at once (the casing's Roll is the kit's .ct-fade, whose twin is the kit's). */
+  .stopIn {
     transition: none;
   }
   /* The twin: no transition (./live.tsx doesn't keep the runs under reduced motion either, so they go at once). */
