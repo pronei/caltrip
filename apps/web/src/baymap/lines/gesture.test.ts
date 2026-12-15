@@ -4,7 +4,7 @@
 // point under the pointer or between the fingers; a wheel without ctrl and one finger are the page's; the region
 // keeps a pinch from zooming the page, and the undo leaves it as it was.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachSizeGesture, PINCH_RATIO, QUIET_MS } from "./gesture";
+import { attachDrag, attachSizeGesture, DRAG_SLOP, PINCH_RATIO, QUIET_MS } from "./gesture";
 
 let region: HTMLDivElement, step: ReturnType<typeof vi.fn<(dir: 1 | -1, at: { x: number; y: number }) => void>>, undo: () => void;
 beforeEach(() => {
@@ -151,5 +151,72 @@ describe("size by gesture", () => {
     expect(e.defaultPrevented).toBe(false);
     expect(step).not.toHaveBeenCalled();
     undo = attachSizeGesture(region, { step });
+  });
+});
+
+// Dragging pans the region (the owner's review, 2026-12-15): a mouse or pen moved past DRAG_SLOP scrolls the region
+// with it and its click is swallowed; a shorter move is a click; a finger is left to the browser's own scrolling.
+describe("dragging the region", () => {
+  let drag: () => void, inner: HTMLButtonElement, clicked: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    vi.useRealTimers();
+    inner = document.createElement("button");
+    region.append(inner);
+    clicked = vi.fn();
+    region.addEventListener("click", clicked);
+    drag = attachDrag(region);
+    region.scrollLeft = 300;
+    region.scrollTop = 200;
+  });
+  afterEach(() => drag());
+
+  const press = (type: string, x: number, y: number, pointerType = "mouse") => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 7, pointerType, button: 0, clientX: x, clientY: y });
+    inner.dispatchEvent(e);
+  };
+  const click = () => inner.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+
+  it("says it can be dragged, and the undo takes that away", () => {
+    expect(region.hasAttribute("data-drag")).toBe(true);
+    drag();
+    expect(region.hasAttribute("data-drag")).toBe(false);
+    drag = attachDrag(region);
+  });
+
+  it("a press moved past the slop scrolls the region with the pointer, marks it dragging, and its click picks nothing", () => {
+    press("pointerdown", 100, 100);
+    press("pointermove", 100 + DRAG_SLOP + 20, 70);
+    expect(region.hasAttribute("data-dragging")).toBe(true);
+    expect(region.scrollLeft).toBe(300 - (DRAG_SLOP + 20));
+    expect(region.scrollTop).toBe(230);
+    press("pointerup", 100 + DRAG_SLOP + 20, 70);
+    expect(region.hasAttribute("data-dragging")).toBe(false);
+    click();
+    expect(clicked).not.toHaveBeenCalled();
+    // The next press and click are the rider's own.
+    press("pointerdown", 10, 10);
+    press("pointerup", 10, 10);
+    click();
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press that moves less than the slop is still a click and scrolls nothing", () => {
+    press("pointerdown", 100, 100);
+    press("pointermove", 102, 103);
+    press("pointerup", 102, 103);
+    click();
+    expect(region.scrollLeft).toBe(300);
+    expect(region.hasAttribute("data-dragging")).toBe(false);
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("a finger is the browser's to scroll, and a link held and moved is never dragged off as a link", () => {
+    press("pointerdown", 100, 100, "touch");
+    press("pointermove", 160, 160, "touch");
+    expect(region.scrollLeft).toBe(300);
+    const d = new Event("dragstart", { bubbles: true, cancelable: true });
+    inner.dispatchEvent(d);
+    expect(d.defaultPrevented).toBe(true);
   });
 });

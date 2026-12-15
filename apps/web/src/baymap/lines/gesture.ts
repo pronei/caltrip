@@ -26,6 +26,77 @@ function spread(a: At, b: At): { d: number; at: At } {
   return { d: Math.hypot(a.x - b.x, a.y - b.y), at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
 }
 
+/** A press that moves less than this far (px) before it lifts is still a click, not a drag. */
+export const DRAG_SLOP = 5;
+const SWALLOW_MS = 400;
+
+/**
+ * Dragging the region pans it (the owner's review, 2026-12-15): a mouse or a pen held down on the drawing and moved
+ * past DRAG_SLOP scrolls the region with it, `data-dragging` set while it moves (the grabbing cursor) and the click
+ * the press ends in swallowed, so a drag never picks what it began on. A shorter move is a click as before. A finger
+ * already scrolls the region natively and is left alone. Nothing here animates, so reduced motion changes nothing.
+ * `data-drag` says the region can be dragged (the grab cursor, only once script has attached this). Returns its undo.
+ */
+export function attachDrag(region: HTMLElement): () => void {
+  let press: { id: number; x: number; y: number; left: number; top: number; moving: boolean } | null = null;
+  // Until when a click is the drag's: the one its release makes comes at once, and a later one is the rider's own.
+  let swallowUntil = 0;
+
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType === "touch" || e.button !== 0 || press) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, left: region.scrollLeft, top: region.scrollTop, moving: false };
+    swallowUntil = 0;
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!press || e.pointerId !== press.id) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (!press.moving) {
+      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+      press.moving = true;
+      region.setAttribute("data-dragging", "");
+      try {
+        region.setPointerCapture(e.pointerId);
+      } catch {
+        // A pointer already gone: the move still pans.
+      }
+    }
+    region.scrollLeft = press.left - dx;
+    region.scrollTop = press.top - dy;
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!press || e.pointerId !== press.id) return;
+    swallowUntil = press.moving ? performance.now() + SWALLOW_MS : 0;
+    press = null;
+    region.removeAttribute("data-dragging");
+    if (region.hasPointerCapture?.(e.pointerId)) region.releasePointerCapture(e.pointerId);
+  };
+  // The click a drag ends in is the drag's: it reaches neither the drawing nor the region's own handler.
+  const onClick = (e: MouseEvent) => {
+    if (performance.now() > swallowUntil) return;
+    swallowUntil = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  // A Caltrain stop is a link: held and moved, a browser would start dragging the link itself instead.
+  const onDragStart = (e: DragEvent) => e.preventDefault();
+
+  const on: [string, EventListener, AddEventListenerOptions][] = [
+    ["pointerdown", onDown as EventListener, { passive: true }],
+    ["pointermove", onMove as EventListener, { passive: true }],
+    ["pointerup", onUp as EventListener, { passive: true }],
+    ["pointercancel", onUp as EventListener, { passive: true }],
+    ["click", onClick as EventListener, { capture: true }],
+    ["dragstart", onDragStart as EventListener, {}],
+  ];
+  for (const [type, fn, opts] of on) region.addEventListener(type, fn, opts);
+  region.setAttribute("data-drag", "");
+  return () => {
+    for (const [type, fn, opts] of on) region.removeEventListener(type, fn, opts);
+    region.removeAttribute("data-drag");
+    region.removeAttribute("data-dragging");
+  };
+}
+
 /** A pinch, or ctrl and the wheel, on the region: one step per gesture, with the point under the fingers or pointer in client px. Returns its undo. */
 export function attachSizeGesture(region: HTMLElement, o: { step(dir: 1 | -1, at: { x: number; y: number }): void }): () => void {
   let stepped = false;

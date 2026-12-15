@@ -410,6 +410,53 @@ test.describe("the keyboard alone", () => {
   });
 });
 
+// The owner's review, 2026-12-15: the diagram can be dragged, with no scrollbars drawn; a click and the keys are as before.
+test.describe("dragging the diagram", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a drag pans the region with a grab cursor and selects nothing; a click on a train still picks it; the keys still scroll; no scrollbar at 1440", async ({ page }) => {
+    await open(page);
+    const region = page.locator("[data-lines-region]");
+    const at = () => region.evaluate((el) => ({ x: el.scrollLeft, y: el.scrollTop }));
+    // No scrollbar is drawn, either way, and the region still scrolls both ways.
+    expect(await region.evaluate((el) => ({ w: el.offsetWidth - el.clientWidth, h: el.offsetHeight - el.clientHeight }))).toEqual({ w: 0, h: 0 });
+    expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(region).toHaveAttribute("data-drag", "");
+    expect(await region.evaluate((el) => getComputedStyle(el).cursor)).toBe("grab");
+
+    // A drag that begins on a train's mark pans and picks nothing.
+    const { v } = await greenTrain(page);
+    await mark(page, v.id).scrollIntoViewIfNeeded();
+    const from = await at();
+    const start = await centre(mark(page, v.id));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 120, start.y - 90, { steps: 8 });
+    await expect(region).toHaveAttribute("data-dragging", "");
+    expect(await region.evaluate((el) => getComputedStyle(el).cursor)).toBe("grabbing");
+    await page.mouse.up();
+    await expect(region).not.toHaveAttribute("data-dragging");
+    const to = await at();
+    expect(Math.abs(to.x - from.x - 120), `scrolled across ${to.x - from.x}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(to.y - from.y - 90), `scrolled down ${to.y - from.y}`).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe("");
+    expect(new URL(page.url()).searchParams.get("train")).toBeNull();
+    await expect(card(page)).toHaveCount(0);
+
+    // A click, under the slop, on the same train still picks it.
+    await mark(page, v.id).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(v.id);
+    await expect(card(page)).toBeVisible();
+
+    // The region is still one tab stop that the arrow keys scroll.
+    await region.focus();
+    const before = await at();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => { const now = await at(); return now.y > before.y && now.x > before.x; }).toBe(true);
+  });
+});
+
 test.describe("size by gesture", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

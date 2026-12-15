@@ -52,7 +52,7 @@ export type LiveDiagramProps = {
   trains?: LiveTrains;
 };
 
-export { attachSizeGesture } from "./gesture";
+export { attachDrag, attachSizeGesture } from "./gesture";
 export { StationCard } from "./StationCard";
 export { Strip } from "./LineStrip";
 

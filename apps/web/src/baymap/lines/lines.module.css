@@ -9,6 +9,13 @@
   /* A pinch is the diagram's (./gesture.ts steps its size), not the page's zoom; one finger still scrolls both ways. */
   touch-action: pan-x pan-y;
 }
+/* No scrollbars drawn (the owner's review, 2026-12-15): the region still scrolls under a finger, a wheel, the arrow
+   keys and a drag (./gesture.ts › attachDrag, which sets `data-drag` once script runs and `data-dragging` while one
+   moves). A drag never selects text: the drawing's names can't be selected (the strip's, in the pane, still can). */
+.region { scrollbar-width: none; }
+.region::-webkit-scrollbar { display: none; }
+.region[data-drag] { cursor: grab; -webkit-user-select: none; user-select: none; }
+.region[data-dragging], .region[data-dragging] * { cursor: grabbing; }
 .region:focus { outline: none; }
 .region:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 .stage { display: inline-block; vertical-align: top; padding: 72px 72px calc(88px + var(--sheet-h)) 16px; }

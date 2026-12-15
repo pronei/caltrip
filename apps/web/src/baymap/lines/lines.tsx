@@ -621,6 +621,12 @@ export function LinesView(p: LinesViewProps) {
     if (!region || !live?.part.attachSizeGesture) return;
     return live.part.attachSizeGesture(region, { step: (dir, at) => step(dir, at) });
   }, [live, step]);
+  // Dragging pans the region (./gesture.ts › attachDrag, with the lazy part; the owner's review, 2026-12-15).
+  useEffect(() => {
+    const region = regionEl.current;
+    if (!region || !live?.part.attachDrag) return;
+    return live.part.attachDrag(region);
+  }, [live]);
 
   const zoom = (dir: 1 | -1, name: string, d: string) => {
     const end = !SIZES[SIZES.indexOf(size) + dir], why = `lines-end-${dir > 0 ? "in" : "out"}`;

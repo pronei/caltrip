@@ -27,6 +27,7 @@ let handed: Record<string, unknown> = {};
 vi.mock("./live", () => ({
   loadDiagram: () => Promise.resolve({ stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [{ id: "bart:yellow", name: "Yellow", color: "#ffff33" }] }),
   attachSizeGesture: () => () => {},
+  attachDrag: () => () => {},
   LiveDiagram: (p: Record<string, unknown> & { trains?: { onPick(id: string): void } }) => {
     handed = p;
     return createElement(
