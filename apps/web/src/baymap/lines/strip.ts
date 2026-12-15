@@ -139,8 +139,14 @@ export function lineInWords(system: SystemId, label: string): string {
  * The line the strip shows after a pick: a train's own line; for a station, the line shown if it stops there, else the
  * first of the station's lines (of a join, its members'); otherwise the line shown, or Caltrain.
  */
-export function lineAfterPick(m: Pick<DiagramModel, "stations" | "lines" | "joins">, shown: string | null, pick: { line?: string; station?: string }): string {
-  const known = (id?: string | null) => Boolean(id && m.lines.some((l) => l.id === id));
+export function lineAfterPick(
+  m: Pick<DiagramModel, "stations" | "lines" | "joins">,
+  shown: string | null,
+  pick: { line?: string; station?: string },
+  drawn?: ReadonlySet<string>,
+): string {
+  // Only a line the drawing shows: a pick never brings the strip to a line switched off (WP32).
+  const known = (id?: string | null) => Boolean(id && m.lines.some((l) => l.id === id) && (!drawn || drawn.has(id)));
   if (known(pick.line)) return pick.line!;
   if (pick.station) {
     const i = m.stations.findIndex((s) => s.id === pick.station);
@@ -154,4 +160,31 @@ export function lineAfterPick(m: Pick<DiagramModel, "stations" | "lines" | "join
     }
   }
   return known(shown) ? shown! : "caltrain";
+}
+
+const NONE: ReadonlySet<string> = new Set();
+/** The systems in the chooser's order (the key's and the canvas's), Caltrain first. */
+export const SYSTEM_ORDER: SystemId[] = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+
+/**
+ * Every line of a system that is on, but those switched off one by one: what the drawing shows (../lineSwitch.ts ›
+ * drawnLines restated over the model's lines, which carry their system: importing it would cut it out of its chunk).
+ */
+export function drawnFor(m: Pick<DiagramModel, "lines">, on: Partial<Record<SystemId, boolean>>, off: ReadonlySet<string> = NONE): Set<string> {
+  return new Set(m.lines.filter((l) => on[l.system] && !off.has(l.id)).map((l) => l.id));
+}
+
+/**
+ * The line the strip shows and the drawing casts: the one chosen while the drawing shows it; else Caltrain if it is
+ * drawn, else the first line drawn in the chooser's order; with nothing drawn, Caltrain. The choice itself is kept, so
+ * the line comes back when it is switched on again.
+ */
+export function shownLineId(m: Pick<DiagramModel, "lines">, chosen: string | null | undefined, drawn: ReadonlySet<string>): string {
+  if (chosen && drawn.has(chosen) && m.lines.some((l) => l.id === chosen)) return chosen;
+  if (drawn.has("caltrain")) return "caltrain";
+  for (const sys of SYSTEM_ORDER) {
+    const first = m.lines.find((l) => l.system === sys && drawn.has(l.id));
+    if (first) return first.id;
+  }
+  return "caltrain";
 }

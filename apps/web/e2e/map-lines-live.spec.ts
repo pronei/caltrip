@@ -276,6 +276,31 @@ for (const vp of VIEWPORTS) {
 test.describe("the strip", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  test("a system switched off takes its line out of the strip, with its trains, and switched on brings it back", async ({ page }) => {
+    await open(page);
+    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    await expect(strip(page).locator('[data-train-row^="bart:"]').first()).toBeAttached();
+    const bart = page.getByRole("switch", { name: "BART on the map" });
+    await bart.click();
+    await expect(bart).not.toBeChecked();
+    // Nothing of BART's is drawn, so nothing of it is offered as a pick: the strip shows Caltrain.
+    await expect(page.locator('[data-lines-region] [data-train^="bart:"]')).toHaveCount(0);
+    await expect(strip(page)).toHaveAttribute("data-strip", "caltrain");
+    await expect(page.getByLabel("Line", { exact: true })).toHaveValue("caltrain");
+    await expect(strip(page).locator('[data-train-row^="bart:"]')).toHaveCount(0);
+    await bart.click();
+    await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
+  });
+
+  test("a standing train's row says so on screen", async ({ page }) => {
+    await open(page);
+    const v = NETWORK.vehicles.find((x) => x.line === "bart:green" && x.standing)!;
+    expect(v, "a Green train standing in the fixture").toBeTruthy();
+    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    // The words drawn (the sentence a screen reader hears says "at …" instead).
+    await expect(row(page, v.id).getByText(/ · standing here$/)).toBeVisible();
+  });
+
   test("a stroke on the drawing chooses its line", async ({ page }) => {
     await open(page);
     await page.locator('[data-lines-region] path[data-line="bart:orange"]').first().dispatchEvent("click");

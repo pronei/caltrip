@@ -10,6 +10,7 @@ import type { MapVehicle } from "../../map/model";
 import type { SystemsOn } from "../systems";
 import { Diagram, swatchColor } from "./Diagram";
 import type { DiagramModel, DiagramSize } from "./model";
+import { drawnFor, shownLineId } from "./strip";
 import { TrainsLayer, type TrainsLayerProps } from "./Trains";
 
 let asked: Promise<DiagramModel> | null = null;
@@ -25,14 +26,8 @@ export function loadDiagram(url: string): Promise<DiagramModel> {
   return asked;
 }
 
-/**
- * Every line of a system that is on, but those switched off one by one: what the drawing shows. ../lineSwitch.ts ›
- * drawnLines restated over the model's lines, which carry their system (importing it would cut it out of its chunk).
- */
-export function drawnFor(m: DiagramModel, on: SystemsOn, off: ReadonlySet<string> = NONE): Set<string> {
-  return new Set(m.lines.filter((l) => on[l.system] && !off.has(l.id)).map((l) => l.id));
-}
-const NONE: ReadonlySet<string> = new Set();
+/** What the drawing shows; ./strip.ts holds it, as the strip shows only lines that are drawn. */
+export { drawnFor };
 
 /** The trains' layer's own props that the view hands in (WP31): the rest (the model, what is drawn, the size, each line's colour) are the drawing's. */
 export type LiveTrains = Pick<TrainsLayerProps, "vehicles" | "clock" | "picked" | "onPick" | "ringed"> & {
@@ -89,6 +84,8 @@ export const DOORS_MS = 220;
  */
 export function LiveDiagram({ model, systems, off, size, reduced = false, chosen, pickedStop, ringedStop, trains }: LiveDiagramProps) {
   const drawn = useMemo(() => drawnFor(model, systems, off), [model, systems, off]);
+  // The line the strip shows, which is the one chosen only while it is drawn (./strip.ts › shownLineId).
+  const cast = chosen === undefined ? undefined : shownLineId(model, chosen, drawn);
   const colors = useMemo(() => new Map(model.lines.map((l) => [l.id, swatchColor(l.system, l.color)])), [model]);
   const chips = useMemo(() => caltrainChips(trains?.caltrain ?? []), [trains?.caltrain]);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -118,7 +115,7 @@ export function LiveDiagram({ model, systems, off, size, reduced = false, chosen
     };
   }, [drawn, reduced]);
   return (
-    <Diagram model={model} drawn={drawn} size={size} leaving={leaving} chosen={chosen} pickedStop={pickedStop} ringedStop={ringedStop}>
+    <Diagram model={model} drawn={drawn} size={size} leaving={leaving} chosen={cast}pickedStop={pickedStop} ringedStop={ringedStop}>
       {trains ? (
         <TrainsLayer
           model={model}

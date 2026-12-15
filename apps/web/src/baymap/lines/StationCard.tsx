@@ -9,7 +9,8 @@ import { lineLabel, lineSaid } from "../lineLabel";
 import type { LinesKit, LinesLive, Shared } from "./lines";
 import { intoList, share } from "./lines";
 import type { DiagramLine, DiagramModel } from "./model";
-import { lineInWords } from "./strip";
+import type { SystemsOn } from "../systems";
+import { drawnFor, lineInWords } from "./strip";
 import c from "./Strip.module.css";
 
 /** The card's name: the picked card's place in the pane, for a station. */
@@ -46,15 +47,31 @@ export function endsSaid(lines: DiagramLine[], ends: DiagramLine[]): string {
   return `The ${listed(names)} line${ends.length === 1 ? " ends" : "s end"} here.`;
 }
 
-export type StationCardProps = { model: DiagramModel; live: LinesLive; kit: LinesKit; shared: Shared };
+export type StationCardProps = {
+  model: DiagramModel;
+  live: LinesLive;
+  kit: LinesKit;
+  shared: Shared;
+  /** The systems on and the lines switched off one by one: a line the drawing doesn't show has its chip disabled. */
+  systems?: SystemsOn;
+  off?: ReadonlySet<string>;
+};
 
-export function StationCard({ model, live, kit }: StationCardProps) {
+/** The strip's row for a station: the member of its join (one mark) that `line` stops at, or the station itself. */
+export const rowOf = (members: readonly { id: string; lines: string[] }[], fallback: string, line?: string) =>
+  document.querySelector<HTMLElement>(
+    (line ? members.filter((x) => x.lines.includes(line)) : members).map((x) => `#map-pane [data-strip] [data-stop-row="${CSS.escape(x.id)}"]`).join(", ") ||
+      `#map-pane [data-strip] [data-stop-row="${CSS.escape(fallback)}"]`,
+  );
+
+export function StationCard({ model, live, kit, systems: on, off }: StationCardProps) {
   if (!live.stop) return null;
   const f = stationFacts(model, live.stop);
-  /** Let it go: focus to the stop's row in the strip, or to the strip's heading. */
+  const drawn = on ? drawnFor(model, on, off) : null;
+  /** Let it go: focus to the stop's row in the strip (any member's of its join), or to the strip's heading. */
   const letGo = () => {
     const pane = document.getElementById("map-pane");
-    const row = pane?.querySelector<HTMLElement>(`[data-stop-row="${CSS.escape(live.stop ?? "")}"]`) ?? pane?.querySelector<HTMLElement>("[data-after-pick]");
+    const row = rowOf(f?.members ?? [], live.stop ?? "") ?? pane?.querySelector<HTMLElement>("[data-after-pick]");
     live.onStop(null);
     row?.focus({ preventScroll: true });
   };
@@ -78,21 +95,28 @@ export function StationCard({ model, live, kit }: StationCardProps) {
       <p className={c.cardSub}>{listed(names)} stop{names.length === 1 ? "s" : ""} here.</p>
       <h4 className={`${c.cardLabel} ct-text-label`} id="lines-card-lines">Lines</h4>
       <div className={c.chips} role="group" aria-labelledby="lines-card-lines">
-        {lines.map((l) => (
-          <Chip
-            key={l.id}
-            label={lineLabel(l)}
-            name={`Show ${station.name} on ${l.system === "caltrain" ? "Caltrain" : `the ${lineSaid(l)}`}`}
-            color={colorOf(l)}
-            onPress={() => {
-              share({ line: l.id });
-              requestAnimationFrame(() => {
-                const row = document.querySelector<HTMLElement>(`#map-pane [data-strip] [data-stop-row="${CSS.escape(station.id)}"]`);
-                if (row) intoList(row);
-              });
-            }}
-          />
-        ))}
+        {lines.map((l) => {
+          // A line the drawing doesn't show is still one of the station's, but the strip can't show it: disabled.
+          const lineOff = Boolean(drawn && !drawn.has(l.id));
+          const name = `Show ${station.name} on ${l.system === "caltrain" ? "Caltrain" : `the ${lineSaid(l)}`}`;
+          return (
+            <Chip
+              key={l.id}
+              label={lineLabel(l)}
+              name={lineOff ? `${name} (switched off)` : name}
+              color={colorOf(l)}
+              disabled={lineOff}
+              onPress={() => {
+                share({ line: l.id });
+                // On that line the row is its join's member there (BART's Millbrae on the Red line, not Caltrain's).
+                requestAnimationFrame(() => {
+                  const row = rowOf(f.members, station.id, l.id);
+                  if (row) intoList(row);
+                });
+              }}
+            />
+          );
+        })}
       </div>
       {note ? <p className={c.cardNote}>{note}</p> : null}
       <div className={c.cardActions}>

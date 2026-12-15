@@ -2,8 +2,9 @@
 // against the line's order; folds of quiet street stops that never fold round a train; a row's words; the line that
 // follows a pick.
 import { describe, expect, it } from "vitest";
+import { defaults } from "../systems";
 import { diagramModel } from "./server";
-import { lineAfterPick, lineInWords, placeTrain, quiet, rowWords, stripRows, type StripRow } from "./strip";
+import { drawnFor, lineAfterPick, lineInWords, placeTrain, quiet, rowWords, shownLineId, stripRows, type StripRow } from "./strip";
 
 const STOPS = ["a", "b", "c", "d", "e", "f", "g"];
 const kinds = (rows: StripRow[]) => rows.map((r) => (r.kind === "stop" ? r.station : r.kind === "train" ? `[${r.id}${r.standing ? "@" : ""}${r.down ? "↓" : "↑"}]` : `(${r.stations.join("")})`));
@@ -118,5 +119,24 @@ describe("the chosen line follows a pick", () => {
     expect(lineAfterPick(m, "muni:n", {})).toBe("muni:n");
     expect(lineAfterPick(m, null, {})).toBe("caltrain");
     expect(lineAfterPick(m, "nope", { station: "nowhere" })).toBe("caltrain");
+  });
+  it("only a line the drawing shows", () => {
+    const drawn = drawnFor(m, defaults(), new Set(["bart:green"]));
+    expect(lineAfterPick(m, "caltrain", { line: "bart:green" }, drawn)).toBe("caltrain");
+    const bart = m.stations.find((s) => s.id.startsWith("bart:") && s.lines[0] === "bart:green" && s.lines.length > 1)!;
+    expect(lineAfterPick(m, "caltrain", { station: bart.id }, drawn)).toBe(bart.lines.find((l) => l !== "bart:green"));
+  });
+});
+
+describe("the line the strip shows", () => {
+  const m = diagramModel();
+  it("the one chosen while it is drawn; else Caltrain, else the first drawn line in the chooser's order", () => {
+    expect(shownLineId(m, "bart:green", drawnFor(m, defaults()))).toBe("bart:green");
+    expect(shownLineId(m, null, drawnFor(m, defaults()))).toBe("caltrain");
+    expect(shownLineId(m, "bart:green", drawnFor(m, { ...defaults(), bart: false }))).toBe("caltrain");
+    expect(shownLineId(m, "bart:green", drawnFor(m, defaults(), new Set(["bart:green"])))).toBe("caltrain");
+    const noCaltrain = drawnFor(m, { ...defaults(), caltrain: false });
+    expect(shownLineId(m, "caltrain", noCaltrain)).toBe(m.lines.find((l) => l.system === "bart")!.id);
+    expect(shownLineId(m, "bart:green", new Set())).toBe("caltrain");
   });
 });

@@ -8,6 +8,7 @@ import { SYSTEM_NAME } from "@caltrip/data/network";
 import { act } from "preact/test-utils";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCorridor } from "../../map/corridor";
 import type { MapVehicle } from "../../map/model";
@@ -19,8 +20,9 @@ import { defaults, type SystemsOn } from "../systems";
 import { NO_LIVE_DATA, otherTrainParts } from "../words";
 import * as bayModule from "../bay";
 import { kitOf, share, useShared, type LinesLive } from "./lines";
-import { caltrainPlace, LIVE_OLD as STRIP_OLD, LIVE_UNHEARD as STRIP_UNHEARD, noTrains, silentRow, Strip, stripState } from "./LineStrip";
+import { caltrainPlace, LIVE_OLD as STRIP_OLD, LIVE_UNHEARD as STRIP_UNHEARD, noTrains, OFF_SAID, silentRow, STANDING_SAID, Strip, stripState } from "./LineStrip";
 import { diagramModel } from "./server";
+import { rowOf, StationCard, stationFacts } from "./StationCard";
 
 const model = diagramModel();
 const ids = (line: string) => model.lines.find((l) => l.id === line)!.stops.map((s) => model.stations[s.station]!);
@@ -32,11 +34,11 @@ const live = (over: Partial<LinesLive> = {}): LinesLive => ({
   heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
   corridor: {} as LinesLive["corridor"], words: { systemName: SYSTEM_NAME } as LinesLive["words"], ...over,
 });
-function Host(p: { live: LinesLive; systems: SystemsOn }) {
+function Host(p: { live: LinesLive; systems: SystemsOn; off?: ReadonlySet<string> }) {
   const s = useShared();
-  return createElement(Strip, { model, live: p.live, kit: kitOf(bayModule), shared: s, systems: p.systems });
+  return createElement(Strip, { model, live: p.live, kit: kitOf(bayModule), shared: s, systems: p.systems, off: p.off });
 }
-const show = (l: LinesLive, systems: SystemsOn = defaults()) => act(() => root.render(createElement(Host, { live: l, systems })));
+const show = (l: LinesLive, systems: SystemsOn = defaults(), off?: ReadonlySet<string>) => act(() => root.render(createElement(Host, { live: l, systems, off })));
 const q = <E extends Element = HTMLElement>(sel: string) => host.querySelector<E>(sel);
 
 beforeEach(() => {
@@ -226,6 +228,53 @@ describe("the trains", () => {
     await act(() => q<HTMLButtonElement>('[data-train-row="bart:g1"]')!.blur());
     expect(useSharedNow().ring).toBeNull();
   });
+  it("a standing train's row says on screen that it is standing at the stop above it (board 26)", async () => {
+    share({ line: "bart:green" });
+    await show(onBart());
+    const seen = (id: string) => q(`[data-train-row="${id}"] > [aria-hidden]:last-child`)!.textContent!;
+    expect(seen("bart:g2")).toContain(`Green line · ${STANDING_SAID}`);
+    expect(seen("bart:g1")).toMatch(new RegExp(`^To ${green.at(-1)!.name}Estimated`));
+    expect(seen("bart:g1")).not.toContain(STANDING_SAID);
+  });
+  it("a line the drawing doesn't show leaves the strip, with its trains, and comes back when it is drawn again", async () => {
+    share({ line: "bart:green" });
+    await show(onBart());
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:green");
+    // BART switched off: Caltrain is shown, and no BART train is offered as a pick.
+    await show(onBart(), { ...defaults(), bart: false });
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("caltrain");
+    expect(q<HTMLSelectElement>("select")!.value).toBe("caltrain");
+    expect(host.querySelectorAll('[data-train-row^="bart:"]')).toHaveLength(0);
+    // Green alone switched off (WP32): the same, and its option is disabled and says so.
+    await show(onBart(), defaults(), new Set(["bart:green"]));
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("caltrain");
+    expect(host.querySelectorAll('[data-train-row^="bart:"]')).toHaveLength(0);
+    const opt = q<HTMLOptionElement>('option[value="bart:green"]')!;
+    expect(opt.disabled).toBe(true);
+    expect(opt.textContent).toBe("BART Green line (switched off)");
+    expect(q<HTMLOptionElement>('option[value="bart:red"]')!.disabled).toBe(false);
+    // The choice is kept: drawn again, Green is back.
+    await show(onBart());
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:green");
+  });
+  it("a stop's chips are only for lines the drawing shows", async () => {
+    const both = ids("bart:yellow").find((s) => s.lines.includes("bart:red"))!;
+    share({ line: "bart:yellow" });
+    await show(onBart(), defaults(), new Set(["bart:red"]));
+    const names = [...host.querySelectorAll(`li:has(> [data-stop-row="${both.id}"]) [role="group"] button`)].map((b) => b.getAttribute("aria-label"));
+    expect(names).not.toContain("Show this stop on the Red line");
+  });
+  it("with Caltrain off, the first line drawn in the chooser's order; with every line off, no train at all", async () => {
+    await show(onBart(), { ...defaults(), caltrain: false });
+    const first = model.lines.find((l) => l.system === "bart")!;
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe(first.id);
+    const t = { train: 427, lat: 0, lon: 0, between: ["san-mateo", "burlingame"], fraction: 0.2, asOf: new Date(NOW).toISOString(), provenance: "schedule", service: "limited", direction: "nb", boarding: false } as MapVehicle;
+    const none = Object.fromEntries(Object.keys(defaults()).map((k) => [k, false])) as SystemsOn;
+    await show(onBart({ caltrain: [t], corridor }), none);
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("caltrain");
+    expect(host.querySelectorAll("[data-train-row]")).toHaveLength(0);
+    expect(q("[data-strip-empty]")!.textContent).toBe(OFF_SAID);
+  });
   it("Caltrain's rows are the Bay pane's, each saying its direction, between their stops", async () => {
     const t = { train: 427, lat: 0, lon: 0, between: ["san-mateo", "burlingame"], fraction: 0.2, asOf: new Date(NOW - 40_000).toISOString(), provenance: "schedule", service: "limited", direction: "nb", boarding: false } as MapVehicle;
     await show(live({ words, now: NOW, corridor, caltrain: [t] }));
@@ -318,5 +367,37 @@ describe("the line follows a pick", () => {
   it("a train shows its own line", async () => {
     await show(live({ pick: "bart:1", vehicles: [{ id: "bart:1", line: "bart:red" } as NonNullable<LinesLive["vehicles"]>[number]] }));
     expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:red");
+  });
+  it("never a line the drawing doesn't show", async () => {
+    await show(live({ pick: "bart:1", vehicles: [{ id: "bart:1", line: "bart:red" } as NonNullable<LinesLive["vehicles"]>[number]] }), { ...defaults(), bart: false });
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("caltrain");
+  });
+});
+
+describe("a joined station picked (one mark for Caltrain's and BART's Millbrae)", () => {
+  const f = stationFacts(model, "millbrae")!;
+  const bart = f.members.find((x) => x.system === "bart")!;
+  it("is the picked row on another member's line, and its card's Red chip finds that row", async () => {
+    expect(bart.lines).toContain("bart:red");
+    host.id = "map-pane";
+    share({ line: "bart:red" });
+    await show(live({ stop: "millbrae" }));
+    expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:red");
+    const row = q(`[data-stop-row="${bart.id}"]`)!;
+    expect(row.getAttribute("aria-pressed")).toBe("true");
+    // What the card's "Show Millbrae on the BART Red line" brings into view: BART's row, not a Caltrain id it lacks.
+    expect(rowOf(f.members, "millbrae", "bart:red")).toBe(row);
+    expect(rowOf(f.members, "millbrae")).toBe(row);
+  });
+  it("its card disables the chip of a line the drawing doesn't show", () => {
+    const card = new DOMParser().parseFromString(
+      renderToString(createElement(StationCard, { model, live: live({ stop: "millbrae" }), kit: kitOf(bayModule), shared: useSharedNow(), systems: defaults(), off: new Set(["bart:red"]) })),
+      "text/html",
+    ).body;
+    const red = [...card.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === "Red")!;
+    expect(red.disabled).toBe(true);
+    expect(red.getAttribute("aria-label")).toBe("Show Millbrae on the BART Red line (switched off)");
+    const yellow = [...card.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === "Yellow")!;
+    expect(yellow.disabled).toBe(false);
   });
 });

@@ -9,14 +9,14 @@
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
 import { Chip, ConnectionMark, ServiceBadge, Skeleton } from "@caltrip/ui";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 import type { MapVehicle } from "../../map/model";
 import { lineLabel, lineSaid } from "../lineLabel";
 import type { SystemsOn } from "../systems";
 import { intoList, share, type LinesKit, type LinesLive, type Shared } from "./lines";
 import type { DiagramLine, DiagramModel } from "./model";
-import { colorOf } from "./StationCard";
-import { lineAfterPick, lineInWords, quiet, rowWords, stripRows, type StripRow, type StripTrain } from "./strip";
+import { colorOf, stationFacts } from "./StationCard";
+import { drawnFor, lineAfterPick, lineInWords, quiet, rowWords, shownLineId, stripRows, type StripRow, type StripTrain } from "./strip";
 import c from "./Strip.module.css";
 
 /** A Caltrain train as the strip places it: `between` holds the two stops, the same one twice while it stands. */
@@ -61,6 +61,12 @@ export function stripState(heard: LinesLive["heard"], system: SystemId, systemNa
   return { kind: "live" };
 }
 
+/** A standing train's row, after where it is going (board 26). */
+export const STANDING_SAID = "standing here";
+
+/** What the strip says with every line switched off: it lists Caltrain's stops and places no train. */
+export const OFF_SAID = "Every line is switched off, so no trains are placed. Caltrain’s stops are below.";
+
 /** What the strip says of a line in a live view with no train on it now. */
 export const noTrains = (system: SystemId): string => (system === "ferry" ? "No boats on this route right now" : "No trains on this line right now");
 
@@ -80,13 +86,19 @@ export type StripProps = {
   off?: ReadonlySet<string>;
 };
 
-/** The line the strip shows: the one chosen, if the model has it, else Caltrain. */
-export function shownLine(m: DiagramModel, chosen: string | null): DiagramLine {
-  return m.lines.find((l) => l.id === chosen) ?? m.lines.find((l) => l.id === "caltrain") ?? m.lines[0]!;
+/**
+ * The line the strip shows: the one chosen while the drawing shows it, else Caltrain if it is drawn, else the first
+ * line drawn in the chooser's order (./strip.ts › shownLineId). A line switched off is never listed with its trains.
+ */
+export function shownLine(m: DiagramModel, chosen: string | null, drawn: ReadonlySet<string>): DiagramLine {
+  const id = shownLineId(m, chosen, drawn);
+  return m.lines.find((l) => l.id === id) ?? m.lines[0]!;
 }
 
-export function Strip({ model, live, kit, shared, systems }: StripProps) {
-  const line = shownLine(model, shared.line);
+export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
+  const drawn = useMemo(() => drawnFor(model, systems, off), [model, systems, off]);
+  const line = shownLine(model, shared.line, drawn);
+  const isDrawn = drawn.has(line.id);
   const label = lineLabel(line);
   const stations = new Map(model.stations.map((s) => [s.id, s]));
   const stops = line.stops.map((s) => model.stations[s.station]!.id);
@@ -94,12 +106,14 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
   /** A stop chosen on another line by its chip: shown and focused once the strip has that line. */
   const focusAfter = useRef<string | null>(null);
   const listEl = useRef<HTMLOListElement>(null);
+  // The picked station and the other members of its join (one mark): any of their rows is the picked one.
+  const pickedStops = new Set(live.stop ? (stationFacts(model, live.stop)?.members.map((x) => x.id) ?? [live.stop]) : []);
 
-  // The line follows a pick: a train's own line; a station's, if the line shown doesn't stop there.
+  // The line follows a pick: a train's own line; a station's, if the line shown doesn't stop there. Only a drawn line.
   const pickLine = live.pick ? live.vehicles?.find((v) => v.id === live.pick)?.line : undefined;
   useEffect(() => {
     if (!live.pick && !live.stop) return;
-    const next = lineAfterPick(model, shared.line, { line: pickLine, station: live.stop ?? undefined });
+    const next = lineAfterPick(model, line.id, { line: pickLine, station: live.stop ?? undefined }, drawn);
     if (next !== line.id) share({ line: next });
     // On a new pick only: the rider may choose another line while it holds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,12 +136,15 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
   // invented: a line with no vehicles in the view has no train rows.
   const isCaltrain = line.system === "caltrain";
   const systemName = live.words.systemName[line.system];
-  const state = stripState(live.heard, line.system, systemName, live.status?.find((s) => s.system === line.system));
+  // With every line switched off the strip still lists Caltrain's stops, and places no train: none is drawn.
+  const state: StripState = isDrawn
+    ? stripState(live.heard, line.system, systemName, live.status?.find((s) => s.system === line.system))
+    : { kind: "none", said: OFF_SAID };
   const ours = isCaltrain ? live.caltrain : [];
   const theirs = isCaltrain ? [] : (live.vehicles ?? []).filter((v) => v.line === line.id);
   const byId = new Map<string, MapVehicle | NetworkVehicle>([...ours.map((t) => [String(t.train), t] as const), ...theirs.map((v) => [v.id, v] as const)]);
   const placed = state.kind === "live" ? [...ours.map(caltrainPlace), ...theirs.map(otherPlace)] : [];
-  const rows = stripRows(stops, placed, { canFold: (id) => Boolean(stations.get(id) && quiet(stations.get(id)!)), keep: new Set(live.stop ? [live.stop] : []) });
+  const rows = stripRows(stops, placed, { canFold: (id) => Boolean(stations.get(id) && quiet(stations.get(id)!)), keep: pickedStops });
   const trainRows = rows.filter((r) => r.kind === "train").length;
 
   // A pick made on the diagram brings its row into the list's view; focus stays where it is. Not one made at peek: the
@@ -194,7 +211,8 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
           <span className={c.mark} aria-hidden="true"><kit.KindTile system={v.system} /></span>
           <span className="ct-sr" data-said="">{w.said}</span>
           <span aria-hidden="true">
-            <span className={c.name}>{w.to}</span>
+            {/* Where it is, on screen too (board 26: "To Daly City · standing here"); the sentence above says "at …". */}
+            <span className={c.name}>{w.to}{w.standing ? ` · ${STANDING_SAID}` : ""}</span>
             <span className={c.how}>
               <span className={c.trainMark}><kit.TrainMark state={live.words.netMarkState(v, live.now)} system={v.system as never} color={colorOf(line)} /></span>
               {w.how}
@@ -228,8 +246,9 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
         </li>
       );
     }
-    const others = st.lines.filter((l) => l !== line.id).map((l) => model.lines.find((x) => x.id === l)).filter((l): l is DiagramLine => Boolean(l && l.system === st.system));
-    const picked = live.stop === id;
+    // Its system's other lines there, as the drawing shows them: a line switched off has no chip.
+    const others = st.lines.filter((l) => l !== line.id && drawn.has(l)).map((l) => model.lines.find((x) => x.id === l)).filter((l): l is DiagramLine => Boolean(l && l.system === st.system));
+    const picked = pickedStops.has(id);
     const note = st.change.length ? `${kit.changeFor(st.change)}.` : "";
     return (
       <li key={id} className={c.row}>
@@ -308,7 +327,11 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
           const name = live.words.systemName[sys];
           return (
             <optgroup key={sys} label={systems[sys] ? name : `${name} (switched off)`} disabled={!systems[sys]}>
-              {these.map((l) => <option key={l.id} value={l.id}>{lineSaid(l)}</option>)}
+              {/* A line switched off on its own (WP32) is there, disabled and saying so, as its system's group is. */}
+              {these.map((l) => {
+                const lineOff = systems[sys] && !drawn.has(l.id);
+                return <option key={l.id} value={l.id} disabled={lineOff}>{lineOff ? `${lineSaid(l)} (switched off)` : lineSaid(l)}</option>;
+              })}
             </optgroup>
           );
         })}

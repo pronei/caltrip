@@ -692,7 +692,7 @@ export function LinesPane(p: LinesPaneProps) {
   if (p.part === "card") {
     // One pick holds at a time: a station's card while one is picked, else the train's (none without a pick).
     if (!got) return null;
-    if (live.stop) return got.model ? <got.part.StationCard model={got.model} live={live} kit={got.kit} shared={s} /> : null;
+    if (live.stop) return got.model ? <got.part.StationCard model={got.model} live={live} kit={got.kit} shared={s} systems={p.live.systems} off={p.live.lineSwitch?.off} /> : null;
     const { words: w } = live;
     return (
       <got.kit.PickedCard
