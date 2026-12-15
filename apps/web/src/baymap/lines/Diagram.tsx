@@ -56,7 +56,6 @@ const SYSTEM_Z: Record<SystemId, number> = {
   caltrain: 5,
 };
 
-const HIT_CLASS: Record<DiagramSize, string | undefined> = { network: s.hitNetwork, lines: s.hitLines, stops: s.hitStops };
 
 /** ../../map/format › cx. */
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
@@ -129,6 +128,19 @@ function LineLabel({ label, lineById }: { label: PlacedLabel; lineById: Map<stri
         </g>
       </g>
     </g>
+  );
+}
+
+/** A mark's 44px target, one rect for each size, shown only at its own (marks.ts › Mark.hit). */
+function Hits({ mk }: { mk: Mark }) {
+  return (
+    <>
+      {SIZES.map((sz) => {
+        const r = mk.hit[sz];
+        // No class: the styles select data-hit, so 700 rects carry no class names in the page (Diagram.module.css).
+        return <rect key={sz} data-hit={sz} x={fmt(r.x)} y={fmt(r.y)} width={fmt(r.width)} height={fmt(r.height)} />;
+      })}
+    </>
   );
 }
 
@@ -331,11 +343,12 @@ export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedS
         </g>
 
         {/* 5. Station marks: Caltrain's first, in the line's order, each a link to its Area with a 44px target at
-            every size that stops halfway to the next Caltrain stop; then the rest, painted over those targets. */}
+            every size that stops halfway to the next Caltrain stop; then the rest, each with its own 44px target that
+            stops halfway to any other mark, painted over those. */}
         <g>
           {marks.map((mk) => {
             const picked = pickedStop && mk.members.some((i) => model.stations[i]!.id === pickedStop) ? "" : undefined;
-            if (mk.caltrainId && mk.hit) {
+            if (mk.caltrainId) {
               return (
                 <a
                   key={mk.key}
@@ -348,20 +361,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedS
                   data-tick={mk.isTick ? "" : undefined}
                   data-picked={picked}
                 >
-                  {SIZES.map((sz) => {
-                    const r = mk.hit![sz];
-                    return (
-                      <rect
-                        key={sz}
-                        data-hit={sz}
-                        className={cx(s.hit, HIT_CLASS[sz])}
-                        x={fmt(r.x)}
-                        y={fmt(r.y)}
-                        width={fmt(r.width)}
-                        height={fmt(r.height)}
-                      />
-                    );
-                  })}
+                  <Hits mk={mk} />
                   <MarkShape mk={mk} />
                 </a>
               );
@@ -376,6 +376,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedS
                 data-tick={mk.isTick ? "" : undefined}
                 data-picked={picked}
               >
+                <Hits mk={mk} />
                 <MarkShape mk={mk} />
               </g>
             );

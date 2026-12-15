@@ -224,8 +224,9 @@
   display: inline;
 }
 
-/* Caltrain station links: a target 44 px across the line at every size, stopping halfway to the next Caltrain stop
- * along it, one rect per size; the focused target is outlined 3 px in the link colour. */
+/* Station targets, one rect per size: a Caltrain link's 44 px across the line, stopping halfway to the next Caltrain
+ * stop along it, the focused one outlined 3 px in the link colour; every other mark's 44 px round it, stopping
+ * halfway to any other mark. Transparent, so a press anywhere in one picks its station. */
 .stopLink {
   cursor: pointer;
 }
@@ -234,25 +235,25 @@
   outline: none;
 }
 
-.hit {
+.root [data-hit] {
   display: none;
   fill: transparent;
   stroke: none;
   stroke-width: 3;
 }
 
-.root[data-size="network"] .hitNetwork,
-.root[data-size="lines"] .hitLines,
-.root[data-size="stops"] .hitStops {
+.root[data-size="network"] [data-hit="network"],
+.root[data-size="lines"] [data-hit="lines"],
+.root[data-size="stops"] [data-hit="stops"] {
   display: inline;
 }
 
-.stopLink:focus-visible .hit {
+.stopLink:focus-visible [data-hit] {
   stroke: var(--ct-link);
 }
 
-.root[data-size="network"] .hit { stroke-width: 6; }
-.root[data-size="stops"] .hit { stroke-width: 1.5; }
+.root[data-size="network"] [data-hit] { stroke-width: 6; }
+.root[data-size="stops"] [data-hit] { stroke-width: 1.5; }
 
 /* Station names: level, sans face, halo in canvas so names stay legible across water and grids. */
 .name {

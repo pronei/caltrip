@@ -1,5 +1,5 @@
 // The stop marks of the Lines diagram for a drawn set: one per drawn join or standalone station, with its bar at
-// Lines and Every stop, its bar on the trunk at Whole network, its tick, and the 44px targets of Caltrain's links.
+// Lines and Every stop, its bar on the trunk at Whole network, its tick, and its 44px target at each size.
 import type { SystemId } from "@caltrip/data/network";
 import {
   buildOffsetSegments,
@@ -45,8 +45,37 @@ export interface Mark {
   inBundle: boolean;
   /** A tick's short stroke beside its line, for ticks. */
   tick?: [[number, number], [number, number]];
-  /** A Caltrain link's target at each size, in user units: 44px across its line, clipped along it halfway to the next stop. */
-  hit?: Record<DiagramSize, HitRect>;
+  /**
+   * Its target at each size, in user units (`--ct-target`, board 23). A Caltrain link's: 44px across its line, clipped
+   * along it halfway to the next Caltrain stop. Every other mark's: 44px each way round its bar, clipped halfway to
+   * any other mark's middle that would fall in it, so no target holds another station's mark.
+   */
+  hit: Record<DiagramSize, HitRect>;
+}
+
+/** The mark as it is drawn at `size`: on its trunk at Whole network, where it has one. */
+const shapeAt = (mk: Pick<Mark, "lane" | "trunk" | "inBundle">, size: DiagramSize): MarkGeometry => (size === "network" && mk.inBundle ? mk.trunk : mk.lane);
+
+/**
+ * A target `half` user units each way round a mark's bar `g`, its side cut halfway to each other middle in `others`
+ * that would fall inside, on the axis that middle is furthest along; never inside the bar itself.
+ */
+export function hitAround(g: MarkGeometry, half: number, others: Iterable<readonly [number, number]>): HitRect {
+  const bx0 = Math.min(g.a[0], g.b[0]), bx1 = Math.max(g.a[0], g.b[0]);
+  const by0 = Math.min(g.a[1], g.b[1]), by1 = Math.max(g.a[1], g.b[1]);
+  let x0 = Math.min(g.cx - half, bx0), x1 = Math.max(g.cx + half, bx1);
+  let y0 = Math.min(g.cy - half, by0), y1 = Math.max(g.cy + half, by1);
+  for (const [ox, oy] of others) {
+    if (ox < x0 || ox > x1 || oy < y0 || oy > y1) continue;
+    const dx = ox - g.cx, dy = oy - g.cy;
+    if (!dx && !dy) continue;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx > 0) x1 = Math.max(bx1, (g.cx + ox) / 2);
+      else x0 = Math.min(bx0, (g.cx + ox) / 2);
+    } else if (dy > 0) y1 = Math.max(by1, (g.cy + oy) / 2);
+    else y0 = Math.min(by0, (g.cy + oy) / 2);
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
 const SIDE_VEC: Record<string, [number, number]> = {
@@ -119,6 +148,7 @@ export function buildMarks(m: DiagramModel, drawn: ReadonlySet<string>, names: r
       Math.abs(lane.b[1] - trunk.b[1]) < 0.01;
     const caltrainMember = members.map((idx) => m.stations[idx]!).find((x) => x.system === "caltrain");
     marks.push({
+      hit: {} as Record<DiagramSize, HitRect>,
       key: primary.id,
       primary: members[0]!,
       primaryId: primary.id,
@@ -162,5 +192,17 @@ export function buildMarks(m: DiagramModel, drawn: ReadonlySet<string>, names: r
     });
   }
   const linkSet = new Set(links);
+  // Every other mark's target, at each size from where it is drawn at that size.
+  for (const size of SIZES) {
+    const half = TARGET_PX / 2 / SCALE[size];
+    const middles = marks.map((mk) => {
+      const g = shapeAt(mk, size);
+      return [g.cx, g.cy] as const;
+    });
+    marks.forEach((mk, k) => {
+      if (linkSet.has(mk)) return;
+      mk.hit[size] = hitAround(shapeAt(mk, size), half, middles.filter((_, j) => j !== k));
+    });
+  }
   return [...links, ...marks.filter((mk) => !linkSet.has(mk))];
 }

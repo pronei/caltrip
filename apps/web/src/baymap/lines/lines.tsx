@@ -254,7 +254,9 @@ export function caltrainVehicles(trains: readonly MapVehicle[], corridor: Pick<C
 export function withStation(p: IslandLive, s: Shared, m?: DiagramModel | null): LinesLive {
   const out: LinesLive = {
     pick: p.pick,
-    stop: s.stop,
+    // One pick at a time, from the render a train is picked in: the store lets the station go only after paint
+    // (LinesView's effect), and a press on that station before then would let it go rather than pick it.
+    stop: p.pick ? null : s.stop,
     onPick: (id) => p.onPick(id, id ? linesPickSaid(out, id) : undefined),
     onStop: (id, name) => pickStop(p, id, name),
     vehicles: p.vehicles ?? (p.positionsHeard === "waiting" ? null : caltrainVehicles(p.trains, p.corridor, p.now)),
@@ -529,15 +531,17 @@ export function LinesView(p: LinesViewProps) {
   }, [pl, raise]);
 
   /**
-   * Everything else on the drawing, by delegation: a station's mark picks it (a Caltrain stop's link too: its card has
-   * the links to its Area and platforms); a stroke, a line's name or its end chip chooses the line in the strip; the
+   * Everything else on the drawing, by delegation: a station's mark, its 44px target or its name picks it (a Caltrain
+   * stop's link too: its card has the links to its Area and platforms); a stroke, a line's name or its end chip chooses the line in the strip; the
    * empty drawing lets a pick go. The trains' marks are their layer's own.
    */
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     const t = e.target as Element;
     if (!pl) return p.onLink?.(e);
     if (t.closest("[data-train]")) return;
-    const st = t.closest("[data-station]");
+    // A station's name is part of its target (board 23): it picks the station its mark is.
+    const name = t.closest("[data-name-of]")?.getAttribute("data-name-of");
+    const st = t.closest("[data-station]") ?? (name ? markOf(e.currentTarget, name, "station") : null);
     if (st) {
       e.preventDefault();
       const id = st.getAttribute("data-station")!;
@@ -688,7 +692,7 @@ export function LinesPane(p: LinesPaneProps) {
   if (p.part === "card") {
     // One pick holds at a time: a station's card while one is picked, else the train's (none without a pick).
     if (!got) return null;
-    if (s.stop) return got.model ? <got.part.StationCard model={got.model} live={live} kit={got.kit} shared={s} /> : null;
+    if (live.stop) return got.model ? <got.part.StationCard model={got.model} live={live} kit={got.kit} shared={s} /> : null;
     const { words: w } = live;
     return (
       <got.kit.PickedCard

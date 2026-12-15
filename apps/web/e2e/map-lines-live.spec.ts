@@ -157,6 +157,28 @@ for (const vp of VIEWPORTS) {
       await expect(stationCard(page)).toHaveCount(0);
     });
 
+    test("a station's name and its 44px target pick it too, and with a train picked a press on a name picks the station", async ({ page }) => {
+      await open(page);
+      const st = OPEN_STOP;
+      await pressStation(page, st, "name");
+      await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(st)}`));
+      await expect(stationCard(page)).toBeAttached();
+      // A second press, 12px off the mark, lets it go: the target is the station's, not the empty drawing's.
+      await pressStation(page, st, "off");
+      await expect(page).not.toHaveURL(/[?&]stop=/);
+      await pressStation(page, st, "off");
+      await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(st)}`));
+      // Following a train, a press on a station's name picks the station and lets the train go.
+      const { v } = await greenTrain(page);
+      await mark(page, v.id).scrollIntoViewIfNeeded();
+      await mark(page, v.id).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]train=${encodeURIComponent(v.id)}`));
+      await pressStation(page, st, "name");
+      await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(st)}`));
+      await expect(page).not.toHaveURL(/[?&]train=/);
+      await expect(stationCard(page)).toBeAttached();
+    });
+
     test("a page opened with ?train= shows that train in the visible part of the region", async ({ page }) => {
       // A train far from San Francisco, where Lines would open without one.
       const far = NETWORK.vehicles.find((x) => x.line === "bart:yellow" && x.destination === "Pittsburg / Bay Point" && x.prev?.station === "bart:walnut-creek-bart")!;

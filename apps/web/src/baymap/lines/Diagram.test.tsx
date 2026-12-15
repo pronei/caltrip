@@ -121,6 +121,46 @@ describe("Diagram markup contract", () => {
     }
   });
 
+  it.each([
+    ["the usual four", def],
+    ["all six", all],
+  ] as const)("with %s on, every other station's mark holds a target at every size: 44px each way unless another mark is nearer, and holding no other mark", (_label, drawn) => {
+    const body = render(<Diagram model={model} drawn={drawn} />);
+    const marks = buildMarks(model, drawn, placeNames(model, drawn));
+    const shape = (mk: (typeof marks)[number], size: (typeof SIZES)[number]) => (size === "network" && mk.inBundle ? mk.trunk : mk.lane);
+    const others = marks.filter((mk) => !mk.caltrainId);
+    expect(others.length).toBeGreaterThan(100);
+    let full = 0;
+    for (const mk of others) {
+      const g = body.querySelector(`g[data-station="${mk.primaryId}"]`)!;
+      for (const size of SIZES) {
+        const rect = g.querySelector(`rect[data-hit="${size}"]`)!;
+        expect(rect, `${mk.key} ${size}`).not.toBeNull();
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(rect.getAttribute(k))) as [number, number, number, number];
+        const holds = (p: readonly [number, number]) => p[0] >= x - 0.06 && p[0] <= x + w + 0.06 && p[1] >= y - 0.06 && p[1] <= y + h + 0.06;
+        const here = shape(mk, size);
+        expect(holds(here.a) && holds(here.b), `${mk.key} ${size} holds its own mark`).toBe(true);
+        const half = 22 / SCALE[size];
+        let near = false;
+        for (const o of marks) {
+          if (o === mk) continue;
+          const c = shape(o, size);
+          // Its middle is outside the target (fmt rounds to 0.1, so a middle on the cut is let by).
+          const inside = c.cx > x + 0.06 && c.cx < x + w - 0.06 && c.cy > y + 0.06 && c.cy < y + h - 0.06;
+          expect(inside, `${mk.key} ${size} holds ${o.key}`).toBe(false);
+          if (Math.abs(c.cx - here.cx) <= half + Math.abs(here.a[0] - here.b[0]) && Math.abs(c.cy - here.cy) <= half + Math.abs(here.a[1] - here.b[1])) near = true;
+        }
+        if (!near) {
+          expect(w * SCALE[size], `${mk.key} ${size} width`).toBeGreaterThanOrEqual(44 - 0.2 * SCALE[size]);
+          expect(h * SCALE[size], `${mk.key} ${size} height`).toBeGreaterThanOrEqual(44 - 0.2 * SCALE[size]);
+          full++;
+        }
+      }
+    }
+    // Most marks are clear of their neighbours by a target's width at some size.
+    expect(full).toBeGreaterThan(others.length);
+  });
+
   it("names every drawn line at least once, by a line name or an end chip, in default 4-system, all 6-system, solo, and single-line subsets", () => {
     const subsets: [string, ReadonlySet<string>][] = [
       ["default 4 systems", def],

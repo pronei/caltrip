@@ -33,11 +33,12 @@ vi.mock("./live", () => ({
       "div",
       { "data-diagram": "", "data-size": "lines" },
       createElement("svg", null,
-        createElement("g", { "data-station": "bart:millbrae-bart" }, createElement("path", { d: "M0 0" })),
+        createElement("g", { "data-station": "bart:millbrae-bart" }, createElement("rect", { "data-hit": "lines" }), createElement("path", { d: "M0 0" })),
         createElement("a", { href: "/map/millbrae/", "data-station": "millbrae" }, createElement("path", { d: "M0 0" })),
         createElement("path", { "data-line": "bart:yellow", d: "M0 0" }),
         createElement("g", { "data-line-name": "bart:red" }, createElement("text", null, "Red")),
         createElement("rect", { "data-empty": "" }),
+        createElement("g", { "aria-hidden": "true" }, createElement("text", { "data-name-of": "bart:millbrae-bart" }, "Millbrae")),
       ),
       createElement("button", { "data-train": "bart:1", onClick: (e: Event) => (e.stopPropagation(), p.trains?.onPick("bart:1")) }),
     );
@@ -199,6 +200,18 @@ describe("the view's delegation", () => {
     expect(stopInAddress()).toBeNull();
     expect(handed.pickedStop ?? null).toBeNull();
   });
+  it("a press on a station's target or on its name picks it, and with a train picked, picks the station", async () => {
+    const l = live({ pick: "bart:1" });
+    await show(l);
+    await click('[data-name-of="bart:millbrae-bart"]');
+    expect(stopInAddress()).toBe("bart:millbrae-bart");
+    expect(l.onPick).toHaveBeenCalledWith(null);
+    await show({ ...l, pick: null });
+    await click('g[data-station="bart:millbrae-bart"] rect[data-hit]');
+    expect(stopInAddress()).toBeNull();
+    await click('[data-name-of="bart:millbrae-bart"]');
+    expect(stopInAddress()).toBe("bart:millbrae-bart");
+  });
   it("a station picked lets a train go, and a train picked lets the station go: one pick at a time", async () => {
     const l = live({ pick: "bart:1" });
     await show(l);
@@ -340,5 +353,11 @@ describe("the island's hand-off", () => {
     expect(waiting.heard).toBe("waiting");
     const view = [{ id: "bart:1" }] as unknown as IslandLive["vehicles"];
     expect(withStation({ ...l, vehicles: view }, shared).vehicles).toBe(view);
+  });
+  it("holds no station from the render a train is picked in, before the store has let it go", () => {
+    const l = islandLive(bay(), "bart:1", "/map/diagram.json", null, () => 0, "half", vi.fn(), true, words);
+    expect(shared.stop).toBe("bart:millbrae-bart");
+    expect(withStation(l, shared).stop).toBeNull();
+    expect(withStation({ ...l, pick: null }, shared).stop).toBe("bart:millbrae-bart");
   });
 });
