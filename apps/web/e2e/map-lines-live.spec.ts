@@ -56,6 +56,14 @@ async function greenTrain(page: Page) {
 
 const mark = (page: Page, id: string) => page.locator(`[data-lines-region] button[data-train="${id}"]`);
 const stationMark = (page: Page, id: string) => page.locator(`[data-lines-region] [data-station="${id}"], [data-lines-region] [data-join~="${id}"]`).first();
+
+/** The picked card's top is in the part of the sheet's list that shows (the list is the card's nearest scroller). */
+const cardTopShows = (l: Locator) => l.evaluate((el) => {
+  let at = el.parentElement;
+  while (at && !/(auto|scroll)/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
+  const r = el.getBoundingClientRect(), box = (at ?? document.documentElement).getBoundingClientRect();
+  return r.top >= Math.max(box.top, 0) - 1 && r.top < Math.min(box.bottom, innerHeight) - 24;
+});
 const strip = (page: Page) => page.locator("#map-pane [data-strip]");
 const row = (page: Page, id: string) => page.locator(`#map-pane [data-train-row="${id}"]`);
 const card = (page: Page) => page.locator('#map-pane section[aria-label="The train you picked"]');
@@ -115,7 +123,13 @@ for (const vp of VIEWPORTS) {
         return [stopOf(li.previousElementSibling, "previousElementSibling"), stopOf(li.nextElementSibling, "nextElementSibling")];
       });
       expect(around.sort()).toEqual([v.prev!.station, v.next!.station].sort());
-      if (vp.width < 900) await expect(page.locator('[data-sheet="half"]')).toBeAttached();
+      if (vp.width < 900) {
+        // Picked at peek: the sheet is raised to half at the train's card, and the strip's following the pick to its
+        // line and row doesn't scroll the card away.
+        await expect(page.locator('[data-sheet="half"]')).toBeAttached();
+        await expect.poll(() => cardTopShows(card(page)), { timeout: 3_000 }).toBe(true);
+        await expect(card(page)).toBeInViewport();
+      }
       await m.click();
       await expect(page).not.toHaveURL(/[?&]train=/);
       await expect(m).not.toHaveAttribute("data-picked", "");

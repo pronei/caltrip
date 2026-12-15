@@ -183,10 +183,19 @@ export const kitOf = (m: BayModule): LinesKit => ({ ...m.bay.pane, TrainList: m.
 
 /**
  * The line chosen in the strip, the marks ringed while a row has focus, the row that made the last pick, the station
- * picked (`?stop=`) and the polite line that said so.
+ * picked (`?stop=`) and the polite line that said so; `atCard`, the train picked on the drawing at peek, whose card
+ * the sheet was raised to: the strip leaves the list at that card rather than bring the train's row into view.
  */
-export type Shared = { line: string | null; ring: string | null; ringStop: string | null; from: HTMLElement | null; stop: string | null; said: { text: string; n: number } };
-let shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: null, said: { text: "", n: 0 } };
+export type Shared = {
+  line: string | null;
+  ring: string | null;
+  ringStop: string | null;
+  from: HTMLElement | null;
+  stop: string | null;
+  said: { text: string; n: number };
+  atCard: string | null;
+};
+let shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: null, said: { text: "", n: 0 }, atCard: null };
 const listeners = new Set<() => void>();
 /** The view and the pane are siblings in the island: what one changes, the other draws. Never stored. */
 export function share(next: Partial<Shared>): void {
@@ -495,24 +504,26 @@ export function LinesView(p: LinesViewProps) {
     step(dir);
   };
 
-  /** On a phone with the sheet at peek, a pick or a line chosen on the drawing raises it to half, at `what`. */
+  /** On a phone with the sheet at peek, a pick or a line chosen on the drawing raises it to half, at `what`: true if it did. */
   const raise = useCallback((what: string) => {
-    if (!pl || pl.wide || pl.sheet !== "peek") return;
+    if (!pl || pl.wide || pl.sheet !== "peek") return false;
     pl.onSheet("half");
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`#map-pane ${what}`);
       if (el) toListTop(el);
     });
+    return true;
   }, [pl]);
 
   /** A train's mark pressed (./Trains.tsx hands the id): picked, or let go if it was. */
   const onTrain = useCallback((id: string) => {
     if (!pl) return;
-    share({ from: null });
+    share({ from: null, atCard: null });
     const picking = pl.pick !== id;
     pl.onPick(picking ? id : null);
-    // The picked card's name (../pane/labels.ts › PICKED_LABEL, restated: lines.test.tsx holds them equal).
-    if (picking) raise(`[aria-label="${PICKED_CARD}"]`);
+    // The picked card's name (../pane/labels.ts › PICKED_LABEL, restated: lines.test.tsx holds them equal). Raised to
+    // it, the list stays at the card: the strip doesn't then scroll to the train's row (./LineStrip.tsx).
+    if (picking && raise(`[aria-label="${PICKED_CARD}"]`)) share({ atCard: id });
   }, [pl, raise]);
 
   /**

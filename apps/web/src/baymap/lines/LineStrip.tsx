@@ -112,12 +112,13 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
   const silent = !isCaltrain && Boolean(status && !status.vehicles);
   const systemName = live.words.systemName[line.system];
 
-  // A pick made on the diagram brings its row into the list's view; focus stays where it is.
+  // A pick made on the diagram brings its row into the list's view; focus stays where it is. Not one made at peek: the
+  // sheet was raised to its card (./lines.tsx › onTrain), and the list stays there.
   useEffect(() => {
-    if (!live.pick || listEl.current?.contains(document.activeElement)) return;
+    if (!live.pick || shared.atCard === live.pick || listEl.current?.contains(document.activeElement)) return;
     const row = listEl.current?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(live.pick)}"]`);
     if (row) intoList(row);
-  }, [live.pick, line.id]);
+  }, [live.pick, line.id, shared.atCard]);
 
   /** Focus on a stop's row rings its mark on the diagram. */
   const ringStop = (id: string | null) => (e: FocusEvent) => {

@@ -15,7 +15,7 @@ import * as bayModule from "../bay";
 import { timetableVehicles } from "../network";
 import type { MapVehicle } from "../../map/model";
 import { Diagram } from "./Diagram";
-import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
+import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, useShared, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -77,7 +77,7 @@ describe("a picked station's card", () => {
     words: { systemName: SYSTEM_NAME },
     ...over,
   }) as unknown as LinesLive;
-  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={kitOf(bayModule)} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 } }} />);
+  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={kitOf(bayModule)} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 }, atCard: null }} />);
 
   it("is board 2: Millbrae's name, the systems that stop there, its lines as chips, the change in words, its two links", () => {
     const body = card("millbrae");
@@ -162,7 +162,7 @@ describe("the view's delegation", () => {
     document.body.append(host);
     root = createRoot(host);
     history.replaceState(null, "", "/map/lines/");
-    share({ line: null, ring: null, ringStop: null, from: null, stop: null });
+    share({ line: null, ring: null, ringStop: null, from: null, stop: null, atCard: null });
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -277,6 +277,23 @@ describe("the view's delegation", () => {
     await click("[data-train]");
     expect(l.onPick).toHaveBeenCalledWith("bart:1", "Following the Yellow line train to Antioch");
   });
+  it("a train picked at peek holds the list at its card; picked with the pane wide, or let go, it doesn't", async () => {
+    let seen: Shared | null = null;
+    const Probe = () => ((seen = useShared()), null);
+    const both = (l: IslandLive) => createElement("div", null, createElement(LinesView, { diagramUrl: "/map/diagram.json", systems: defaults(), usual: true, reduced: true, live: l }), createElement(Probe));
+    const peek = live({ wide: false, sheet: "peek" });
+    await act(() => root.render(both(peek)));
+    await settle();
+    await click("[data-train]");
+    expect(seen!.atCard).toBe("bart:1");
+    await act(() => root.render(both({ ...peek, pick: "bart:1", sheet: "half" })));
+    await click("[data-train]");
+    expect(seen!.atCard).toBeNull();
+    await act(() => root.render(both(live({ wide: true }))));
+    await settle();
+    await click("[data-train]");
+    expect(seen!.atCard).toBeNull();
+  });
 });
 
 describe("the island's hand-off", () => {
@@ -290,7 +307,7 @@ describe("the island's hand-off", () => {
     positionsHeard: "answered", ...over,
   });
   const words = { systemName: SYSTEM_NAME } as IslandLive["words"];
-  const shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: "bart:millbrae-bart", said: { text: "", n: 0 } };
+  const shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: "bart:millbrae-bart", said: { text: "", n: 0 }, atCard: null };
 
   it("is the Bay sheet's props with what the island passes after them, in order", () => {
     const clock = () => 1, onSheet = vi.fn();
