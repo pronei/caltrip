@@ -70,6 +70,58 @@ describe("Caltrain's chips", () => {
     }
   });
 
+  // The fixture's minute (e2e/fixtures/network.json, and the timetable's 612): 623 and 621 northbound with no previous
+  // stop, at San José Diridon and at Tamien (17 m and 34 m short of them); 612 southbound just short of Diridon. Each
+  // row says "approaching". A chip ahead of its place would read as a train already past the station.
+  const all = new Set(model.lines.map((l) => l.id));
+  const at = (id: string) => cal.stops.find((x) => model.stations[x.station]!.id === id)!.s;
+  const fixture = () => [
+    ask("623", at("san-jose-diridon"), { direction: "nb" }),
+    ask("621", at("tamien"), { direction: "nb" }),
+    ask("612", at("san-jose-diridon") - 1, { direction: "sb" }),
+  ];
+
+  for (const [which, lines] of [["the usual systems", drawn], ["every system", all]] as const) {
+    for (const size of ["lines", "stops"] as const) {
+      it(`623 at San José Diridon and 621 at Tamien keep level with their train, or behind it, with ${which} at ${size}`, () => {
+        for (const a of fixture()) {
+          const spot = chipSpots(model, lines, size, [a]).get(a.id)!;
+          const p = pointAt(model, "caltrain", a.s, { drawn: lines, size })!;
+          const box = chipBox(p, spot, a.id, size);
+          const cy = (box.y0 + box.y1) / 2;
+          // The spine runs down the drawing: northbound is up, so behind a northbound train is below its place.
+          if (a.direction === "nb") expect(cy, `${a.id} at ${size}: ${spot}`).toBeGreaterThanOrEqual(p.y - 1e-6);
+          else expect(cy, `${a.id} at ${size}: ${spot}`).toBeLessThanOrEqual(p.y + 1e-6);
+        }
+      });
+    }
+  }
+
+  it("623 and 621 sit level with their station where a side covers no word, though it crosses VTA's stroke", () => {
+    for (const lines of [drawn, all]) {
+      for (const a of fixture().slice(0, 2)) expect(["e", "w"], a.id).toContain(chipSpots(model, lines, "lines", [a]).get(a.id));
+    }
+  });
+
+  it("never take the corner ahead of their train, anywhere on the line, either way, at either size", () => {
+    const ahead: string[] = [];
+    for (const lines of [drawn, all]) {
+      for (const size of ["lines", "stops"] as const) {
+        for (let i = 0; i < cal.stops.length; i++) {
+          const s0 = cal.stops[i]!.s, s1 = cal.stops[i + 1]?.s ?? s0;
+          for (const s of [s0, s0 + 0.25 * (s1 - s0), s0 + 0.75 * (s1 - s0)]) {
+            for (const direction of ["nb", "sb"] as const) {
+              const spot = chipSpots(model, lines, size, [ask("101", s, { direction })]).get("101")!;
+              // Southbound runs down the drawing, so a corner below is ahead of it; northbound, a corner above.
+              if (spot[0] === (direction === "sb" ? "s" : "n")) ahead.push(`${size} ${direction} at ${model.stations[cal.stops[i]!.station]!.id}+${s - s0}: ${spot}`);
+            }
+          }
+        }
+      }
+    }
+    expect(ahead).toEqual([]);
+  });
+
   it("the picked train's chip is placed first, and further off its line for the badge", () => {
     const s = cal.stops[5]!.s;
     const p = pointAt(model, "caltrain", s, { drawn, size: "lines" })!;

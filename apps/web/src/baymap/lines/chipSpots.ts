@@ -1,9 +1,12 @@
 // Where each Caltrain train's chip sits beside its line on the Lines diagram (board 23: the kit's TrainChip, on the
 // side the names are not, with an arrow for its way). Station names are the diagram's and are placed without knowing
-// where the trains are, so the chips step aside for them, as the map's do (../chips.ts › chooseSides): each tries the
-// side away from its nearest Caltrain station's name first, then the other side, then the corners just above and
-// below each, and takes the first that covers no name, line name, end chip, stop count or chip already placed and
-// crosses no other line's stroke; or else the one that covers and crosses least. Pure.
+// where the trains are, so the chips step aside for them, as the map's do (../chips.ts › chooseSides). A chip sits
+// level with its train's place, on the side away from its nearest Caltrain station's name first, then the other side,
+// so long as it covers no word (a name, line name, end chip, stop count, or a chip already placed); it may cross
+// another line's stroke, as board 23's chip crosses the T's, and of two free sides it takes the one that crosses
+// fewer. Only when both sides would cover a word does it go round to a corner, and only to the corner behind its
+// train, toward where it has come from: a corner ahead would draw it past the stop it stands at or is coming to.
+// With no spot free, the one that covers and crosses least, behind or level. Pure.
 import { countQuad, endQuad, labelQuad, placeLabels, quadsOverlap } from "./labels";
 import { buildMarks } from "./marks";
 import { buildOffsetSegments, pointAt, SCALE, type DiagramModel, type DiagramSize } from "./model";
@@ -91,6 +94,21 @@ export function chipBox(p: { x: number; y: number }, spot: ChipSide, number: str
 
 export type ChipAsk = { id: string; line: string; s: number; direction: "nb" | "sb"; picked?: boolean };
 
+/**
+ * The corners a chip may take: those behind its train, toward where it has come from (`n` above its place, `s` below
+ * it). Its way along the drawing is the line's at its place (toward the line's end southbound, its start northbound);
+ * where that runs more across the drawing than up or down it (|dy| under a half), a corner above or below is beside
+ * the train rather than ahead of it, and either may be taken. Caltrain's spine runs straight down the drawing.
+ */
+export function behind(angle: number, direction: "nb" | "sb"): ("n" | "s")[] {
+  const dy = Math.sin(angle) * (direction === "sb" ? 1 : -1);
+  return Math.abs(dy) < 0.5 ? ["n", "s"] : [dy > 0 ? "n" : "s"];
+}
+
+/** A spot's cost: the words it covers (and chips, and the drawing's edge), and the strokes it crosses. */
+type Cost = { words: number; strokes: number };
+const total = (c: Cost) => c.words + c.strokes;
+
 /** Each Caltrain chip's spot, by train: the picked train's first, then in the order given (the later report last). None at Whole network. */
 export function chipSpots(m: DiagramModel, drawn: ReadonlySet<string>, size: DiagramSize, asks: readonly ChipAsk[]): Map<string, ChipSide> {
   const out = new Map<string, ChipSide>();
@@ -109,22 +127,29 @@ export function chipSpots(m: DiagramModel, drawn: ReadonlySet<string>, size: Dia
     // The name of the station it is at or nearest (written once for a join) is the last word it may cover.
     const st = near ? m.stations[near.station] : undefined;
     const own = new Set(st ? (st.join !== undefined ? m.joins[st.join]!.map((i) => m.stations[i]!.id) : [st.id]) : []);
-    let best: { spot: ChipSide; cost: number; box: Box } | null = null;
-    for (const spot of [first, second, `n${first}`, `s${first}`, `n${second}`, `s${second}`] as ChipSide[]) {
+    const costOf = (spot: ChipSide): { spot: ChipSide; cost: Cost; box: Box } => {
       // 2 px round the chip: the names' boxes are estimated from their length, and a word should not touch it.
       const box = chipBox(p, spot, a.id, size, a.picked);
       const wide: Box = { x0: box.x0 - pad, x1: box.x1 + pad, y0: box.y0 - pad, y1: box.y1 + pad }, q = quadOf(wide);
       // A word hidden costs more than a stroke crossed (the canvas lets a chip cross the T's stroke), and a number hidden more again.
-      let cost = 0;
-      for (const o of obs.quads) if (quadsOverlap(q, o.q)) cost += o.name !== undefined && own.has(o.name) ? 2 * WORD : WORD;
-      for (const [s0, s1] of obs.segs) if (segmentIn(s0, s1, wide)) cost += 1;
-      for (const b of placed) if (hits(wide, b)) cost += ON_CHIP;
-      if (box.x0 < 0 || box.y0 < 0 || box.x1 > m.width || box.y1 > m.height) cost += WORD;
-      if (!best || cost < best.cost) best = { spot, cost, box };
-      if (cost === 0) break;
+      const cost: Cost = { words: 0, strokes: 0 };
+      for (const o of obs.quads) if (quadsOverlap(q, o.q)) cost.words += o.name !== undefined && own.has(o.name) ? 2 * WORD : WORD;
+      for (const [s0, s1] of obs.segs) if (segmentIn(s0, s1, wide)) cost.strokes += 1;
+      for (const b of placed) if (hits(wide, b)) cost.words += ON_CHIP;
+      if (box.x0 < 0 || box.y0 < 0 || box.x1 > m.width || box.y1 > m.height) cost.words += WORD;
+      return { spot, cost, box };
+    };
+    /** Of these, the first that covers no word and crosses fewest strokes. */
+    const free = (spots: ReturnType<typeof costOf>[]) =>
+      spots.filter((x) => x.cost.words === 0).reduce<ReturnType<typeof costOf> | null>((b, x) => (!b || x.cost.strokes < b.cost.strokes ? x : b), null);
+    const level = ([first, second] as ChipSide[]).map(costOf);
+    let best = free(level);
+    if (!best) {
+      const corners = behind(p.angle, a.direction).flatMap((c) => [`${c}${first}`, `${c}${second}`] as ChipSide[]).map(costOf);
+      best = free(corners) ?? [...level, ...corners].reduce((b, x) => (total(x.cost) < total(b.cost) ? x : b));
     }
-    out.set(a.id, best!.spot);
-    placed.push(best!.box);
+    out.set(a.id, best.spot);
+    placed.push(best.box);
   }
   return out;
 }

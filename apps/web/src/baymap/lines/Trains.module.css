@@ -35,8 +35,8 @@
 .chip { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .chip[data-side="e"] { transform: translate(var(--off), -50%); }
 .chip[data-side="w"] { flex-direction: row-reverse; transform: translate(calc(-100% - var(--off)), -50%); }
-/* A corner, where both sides are taken by names or another line's stroke (./chipSpots.ts): 22 px up or down, 2 px clear of a
-   chip level with the place. */
+/* A corner, only where both sides would cover a word, and only the one behind the train (./chipSpots.ts): 22 px up or
+   down, toward where it has come from, 2 px clear of a chip level with the place. */
 .chip[data-side="ne"] { transform: translate(var(--off), calc(-50% - 22px)); }
 .chip[data-side="se"] { transform: translate(var(--off), calc(-50% + 22px)); }
 .chip[data-side="nw"] { flex-direction: row-reverse; transform: translate(calc(-100% - var(--off)), calc(-50% - 22px)); }
