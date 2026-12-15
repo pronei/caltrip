@@ -42,13 +42,23 @@ export function attachDrag(region: HTMLElement): () => void {
   // Until when a click is the drag's: the one its release makes comes at once, and a later one is the rider's own.
   let swallowUntil = 0;
 
+  /** The press is over without a drag's click to swallow: released somewhere the region never heard, or lost. */
+  const drop = () => {
+    if (press && region.hasPointerCapture?.(press.id)) region.releasePointerCapture(press.id);
+    press = null;
+    region.removeAttribute("data-dragging");
+  };
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType === "touch" || e.button !== 0 || press) return;
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    // A press still held here is stale (its release went elsewhere): this one replaces it.
+    if (press) drop();
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, left: region.scrollLeft, top: region.scrollTop, moving: false };
     swallowUntil = 0;
   };
   const onMove = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
+    // No button held: the release happened off the region, so this is a hover, not a drag.
+    if ((e.buttons & 1) === 0) return drop();
     const dx = e.clientX - press.x, dy = e.clientY - press.y;
     if (!press.moving) {
       if (Math.hypot(dx, dy) < DRAG_SLOP) return;
@@ -65,10 +75,14 @@ export function attachDrag(region: HTMLElement): () => void {
   };
   const onUp = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
-    swallowUntil = press.moving ? performance.now() + SWALLOW_MS : 0;
-    press = null;
-    region.removeAttribute("data-dragging");
-    if (region.hasPointerCapture?.(e.pointerId)) region.releasePointerCapture(e.pointerId);
+    // A release off the region, before the drag took capture, began nothing to swallow.
+    const mine = press.moving && (region.hasPointerCapture?.(e.pointerId) || region.contains(e.target as Node | null));
+    swallowUntil = mine ? performance.now() + SWALLOW_MS : 0;
+    drop();
+  };
+  // Capture lost (the browser's or another element's) ends the press like a release would, with nothing to swallow.
+  const onLost = (e: PointerEvent) => {
+    if (press && e.pointerId === press.id && press.moving) drop();
   };
   // The click a drag ends in is the drag's: it reaches neither the drawing nor the region's own handler.
   const onClick = (e: MouseEvent) => {
@@ -83,15 +97,22 @@ export function attachDrag(region: HTMLElement): () => void {
   const on: [string, EventListener, AddEventListenerOptions][] = [
     ["pointerdown", onDown as EventListener, { passive: true }],
     ["pointermove", onMove as EventListener, { passive: true }],
-    ["pointerup", onUp as EventListener, { passive: true }],
-    ["pointercancel", onUp as EventListener, { passive: true }],
+    ["lostpointercapture", onLost as EventListener, { passive: true }],
     ["click", onClick as EventListener, { capture: true }],
     ["dragstart", onDragStart as EventListener, {}],
   ];
+  // The release is heard wherever it happens, the region or not, so a press can't outlive its button.
+  const onWindow: [string, EventListener, AddEventListenerOptions][] = [
+    ["pointerup", onUp as EventListener, { passive: true, capture: true }],
+    ["pointercancel", onUp as EventListener, { passive: true, capture: true }],
+  ];
+  const win = region.ownerDocument.defaultView ?? window;
   for (const [type, fn, opts] of on) region.addEventListener(type, fn, opts);
+  for (const [type, fn, opts] of onWindow) win.addEventListener(type, fn, opts);
   region.setAttribute("data-drag", "");
   return () => {
     for (const [type, fn, opts] of on) region.removeEventListener(type, fn, opts);
+    for (const [type, fn, opts] of onWindow) win.removeEventListener(type, fn, opts);
     region.removeAttribute("data-drag");
     region.removeAttribute("data-dragging");
   };

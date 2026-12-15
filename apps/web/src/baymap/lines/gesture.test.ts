@@ -170,10 +170,11 @@ describe("dragging the region", () => {
   });
   afterEach(() => drag());
 
-  const press = (type: string, x: number, y: number, pointerType = "mouse") => {
+  // The main button is held from the press until its release, as a browser says in `buttons`.
+  const press = (type: string, x: number, y: number, pointerType = "mouse", at: EventTarget = inner, buttons = type === "pointerup" ? 0 : 1) => {
     const e = new Event(type, { bubbles: true, cancelable: true });
-    Object.assign(e, { pointerId: 7, pointerType, button: 0, clientX: x, clientY: y });
-    inner.dispatchEvent(e);
+    Object.assign(e, { pointerId: 7, pointerType, button: 0, buttons, clientX: x, clientY: y });
+    at.dispatchEvent(e);
   };
   const click = () => inner.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 
@@ -209,6 +210,37 @@ describe("dragging the region", () => {
     expect(region.scrollLeft).toBe(300);
     expect(region.hasAttribute("data-dragging")).toBe(false);
     expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press released off the region ends there: a hover after it pans nothing, and the next press and click are the rider's", () => {
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    press("pointerdown", 100, 100);
+    press("pointermove", 103, 100);
+    // Released on a control outside the region, before the slop: only the window hears it.
+    press("pointerup", 103, 100, "mouse", outside);
+    press("pointermove", 100 + DRAG_SLOP + 40, 60, "mouse", inner, 0);
+    expect(region.scrollLeft).toBe(300);
+    expect(region.hasAttribute("data-dragging")).toBe(false);
+    press("pointerdown", 10, 10);
+    press("pointerup", 10, 10);
+    click();
+    expect(clicked).toHaveBeenCalledTimes(1);
+    outside.remove();
+  });
+
+  it("a release nothing here heard (no button held on the next move) ends the press, and a new press replaces a stale one", () => {
+    press("pointerdown", 100, 100);
+    press("pointermove", 100 + DRAG_SLOP + 40, 60, "mouse", inner, 0);
+    expect(region.scrollLeft).toBe(300);
+    expect(region.hasAttribute("data-dragging")).toBe(false);
+    // A stale press (its release never came) gives way to the next one, which drags from where it began.
+    press("pointerdown", 100, 100);
+    press("pointerdown", 200, 200);
+    press("pointermove", 200 + DRAG_SLOP + 10, 200);
+    expect(region.scrollLeft).toBe(300 - (DRAG_SLOP + 10));
+    press("pointerup", 200 + DRAG_SLOP + 10, 200);
+    expect(region.hasAttribute("data-dragging")).toBe(false);
   });
 
   it("a finger is the browser's to scroll, and a link held and moved is never dragged off as a link", () => {
