@@ -1,6 +1,6 @@
 # Handoff — `lines-owner-review` (the owner's review of the Lines run, 2026-12-15)
 
-Written by stage 1 of the review's run, on the Lines run's branch; it goes into the same pull request ([`lines-run.md`](lines-run.md) is its draft description). The owner's seven points, built in order, each in its own commits with its tests. The pictures for each point (`docs/handoff/lines-owner-review/`) are stage 2's, not this file's. Where a point overrides the "Map: Lines" canvas (`docs/design/lines-view/`) or a brief, it says so under Deviations.
+Written by stages 1 and 2 of the review's run, on the Lines run's branch; it goes into the same pull request ([`lines-run.md`](lines-run.md) is its draft description). Stage 1 built the owner's seven points in order, each in its own commits with its tests; stage 2 polished the Lines view and its pane visually, with before and after pictures for each change under `docs/handoff/lines-owner-review/`. Where a point overrides the "Map: Lines" canvas (`docs/design/lines-view/`) or a brief, it says so under Deviations.
 
 ## Shipped
 
@@ -26,6 +26,29 @@ Written by stage 1 of the review's run, on the Lines run's branch; it goes into 
    - Tests: `lines/pick.test.tsx` › "the pane's tabs"; `e2e/map-lines-live.spec.ts` › "the pane's two tabs" (at 390 and 1440 in both themes with axe on each tab; the keyboard reaching every control in the shown panel and none in the hidden one; a train picked from the diagram showing its row under Line; a line chosen on the diagram showing Line; not kept past a reload or a visit to Bay; focus after a pick let go with On the map shown; the phone's Systems button); the switches' tests on Lines open the On the map tab first (`e2e/map-lines.spec.ts`, `e2e/map-lines-live.spec.ts`).
 
 **Docs:** `docs/map.md` (the shortcuts, Systems › The Key, each system's card, Lines › the pane's two tabs, Scrolling, Names, Tests), `docs/kit.md` (SystemCard, MarkKey), `docs/data.md` (`wrap`), `docs/handoff/lines-diagram.md`, `line-switches.md`, `lines-live.md` and `lines-run.md`.
+
+## Stage 2: visual polish
+
+Four visual-only commits on top of stage 1 (no behaviour, copy, data, address, accessible name, or test changed). Every change was checked in headless Chromium at 1440×900 and 390×844 in both themes, at all three diagram sizes, with a train picked, a station picked, and each pane tab shown, beside the boards in `docs/design/lines-view/`.
+
+1. **Pane tabs and strip spacing** (`c158920`; `lines/lines.module.css`, `lines/Strip.module.css`): `.strip` still carried `margin-top: var(--ct-space-6)` (24 px) from before stage 1 put it inside a tab; inside `[data-tab-panel]` (`display: flow-root`), it did not collapse with `.tabs`'s 16 px bottom margin, leaving a 40 px gap above "Line" and a 16 px vertical jump when switching to "On the map". Tightened `.tabs` (`--ct-space-2` / `--ct-space-3`), `.strip` (`--ct-space-2`, level with `On the map`), `.paneWait` (`--ct-space-2`), and `.card` (`--ct-space-1` / `--ct-space-4`), reclaiming vertical room in the 390 px half-sheet so the chooser and first Caltrain train row fit cleanly.
+   - Before / after (390 px half-sheet, light): [`01-before-tabs-390.png`](lines-owner-review/01-before-tabs-390.png) → [`01-after-tabs-390.png`](lines-owner-review/01-after-tabs-390.png)
+2. **Strip rows, Caltrain stop marks, train marks, and `<select>` chevron** (`1e61c86`; `lines/Strip.module.css`, `lines/LineStrip.tsx`):
+   - Added horizontal padding to `.train` (`--ct-space-2`) and indented train rows 20 px clear of the spine so a selected row's 2 px ink border no longer hugs its KindTile or text; added balanced left/right padding to `.stop` and `.fold` while keeping stop dots centred on the spine.
+   - Clipped `.trainMark` to an 18×18 box shifted 15 px left (`TrainMark`'s 36×24 SVG puts its dot at x = 24 to leave room for a moving tail) so the dot aligns flush under the destination line instead of sitting ~12 px in.
+   - Slimmed `.stops::before` from 6 px + 2 px shadow (8 px) to 4 px + 2 px shadow (6 px, matching board 26) and passed `size={24}` to Caltrain's `ConnectionMark` (matching `Stations.tsx`, since `ConnectionMark` already draws Express larger and plain smaller) so non-express stops (San Bruno, Broadway, Menlo Park, etc.) read as clear white rings rather than specks swallowed by the black spine.
+   - Styled the Line `<select>` with `appearance: none`, `padding-right: 44px`, and an `aria-hidden` 20 px chevron inset 14 px from the right edge (matching board 26 / `lines.css`).
+   - Before / after (1440 px BART picked row + diagram, light): [`02-before-strip-1440.png`](lines-owner-review/02-before-strip-1440.png) → [`02-after-strip-1440.png`](lines-owner-review/02-after-strip-1440.png)
+   - Before / after (1440 px Caltrain strip, stop rings, and select chevron, light): [`02b-before-caltrain-1440.png`](lines-owner-review/02b-before-caltrain-1440.png) → [`02b-after-caltrain-1440.png`](lines-owner-review/02b-after-caltrain-1440.png)
+3. **Key card hierarchy, system dividers, train-mark alignment, and close-mark hover** (`736f0d2`; `pane/OnTheMap.module.css`, `pane/pane.module.css`):
+   - Styled `.key` on `--ct-surface-2` with `--ct-hairline` framing (matching PickedCard and StationCard), set its "Key" heading in the uppercase label kicker style (`--ct-ink-3`) so it sits cleanly above the 15 px system names, added `--ct-border` dividers between systems, and aligned `.plainList li` to `flex-start` so marks stay beside line 1 when labels wrap.
+   - Aligned every `TrainMark` in the Key (`.plainMark`, 20×20 box shifted −14 px), in picked cards and Caltrain rows (`.mark`, 18×18 box shifted −15 px, top-aligned with line 1), and in the freshness key (`.key`, 20×20 box shifted −14 px) flush to the left column with zero unclipped halo loss.
+   - Added a `--ct-surface` hover ground with a Roll transition (and reduced-motion twin) on `.close` so the corner cross reads clearly when hovered over `--ct-surface-2` cards.
+   - Before / after (1440 px Key card, dark): [`03-before-key-dark.png`](lines-owner-review/03-before-key-dark.png) → [`03-after-key-dark.png`](lines-owner-review/03-after-key-dark.png)
+4. **Diagram label clearance and Water Shuttle vertical spacing** (`b3d9c25`; `lines/labels.ts`, `packages/data/diagram/layout.json`):
+   - Gave line, bundle, and trunk labels a preferred 14 px screen-space buffer from station names (`NAME_GAP_PX`, falling back to `PAD_PX = 1.5` where tighter spots need it) so BART's transbay bundle/trunk label no longer sits ~3 px off "Embarcadero / BART" reading as "BART BART".
+   - Nudged `ferry:7215` (Oakland Jack London Square Water Shuttle) from `[113, 80]` to `[113, 79]` so it sits centred between Harbor Bay above and Alameda Bohol Circle Immigrant Park below at Whole network (~4.4 px above, ~5.7 px below, instead of ~8 px above and ~1.7 px below).
+   - Before / after (1440 px Whole network, all 6 systems, light): [`04-before-network-all6.png`](lines-owner-review/04-before-network-all6.png) → [`04-after-network-all6.png`](lines-owner-review/04-after-network-all6.png)
 
 ## The ferry terminals' names, before and after
 
@@ -97,11 +120,12 @@ Each overrides the canvas or a brief because an owner's point says so, unless ma
   - [x] A train picked from the diagram shows its row in "Line".
   - [x] axe (WCAG 2.2 A/AA) is clean with each tab.
   - [ ] **Not checked here:** the phone's sheet on a real phone.
-- **All:** this stage's checks are in [`lines-run.md`](lines-run.md) › How it was verified, quoted. [ ] **Not checked here:** the pull request's Pages preview; the owner's look at each point (stage 2's pictures).
+- **All:** this run's checks are in [`lines-run.md`](lines-run.md) › How it was verified, quoted. [x] Stage 2 before/after pictures are in `docs/handoff/lines-owner-review/`. [ ] **Not checked here:** the pull request's Pages preview; the owner's look at each change on a real device.
 
 ## Known bugs and rough edges
 
-- **Whole network, two tight stacks** (pre-existing; Whole network is kept as it was): "San Francisco Ferry" and "Embarcadero / BART" stack about 3.5 px apart with different right edges, and "Oakland Jack London Square Water Shuttle" and "Alameda Bohol Circle Immigrant Park" stack tightly. Neither touches (the names test holds it). For the owner to judge in stage 2's pictures.
+- **Whole network, one remaining tight stack** (pre-existing; Whole network is kept as it was): "San Francisco Ferry" and "Embarcadero / BART" still stack about 3.5 px apart with different right edges (moving either collides with the Embarcadero tie or Tiburon's 3-line name above). Neither touches (the names test holds it). Stage 2 balanced the other Whole-network stack ("Oakland Jack London Square Water Shuttle" and "Alameda Bohol Circle Immigrant Park", `b3d9c25`).
+- **Opening scroll at 1440 px** (unchanged behaviour): `OPEN_TOP = 120` frames Caltrain's San Francisco stop near the top of the region, which places Market St (Civic Center, Powell, Embarcadero) partly above the fold at initial load; left untouched because stage 2 changes no scroll behaviour.
 - **Before the line switches' chunk comes** (just after hydration), no system card has a disclosure: the chips decide it, and they load with the chunk. The heads become buttons, with their chevrons, when it lands. The chevron's column is kept empty until then (`697105c`), so the words wrap the same and nothing moves.
 - **On Lines the Bay pane's title still reads "Trains on the Bay now"**, as WP31 left it.
 

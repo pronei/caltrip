@@ -40,17 +40,23 @@ Three work packages and the one kit part they need, built in order on one branch
 
 `e28b19c` tidies the review's comments (the ferry rule's docblock, MARKS's docblock, two spacing slips).
 
+**The owner's review: stage 2 visual polish** ([`lines-owner-review.md`](lines-owner-review.md) › Stage 2, with before/after pictures in `docs/handoff/lines-owner-review/`)
+- `c158920` tighten the Lines pane's tab-to-strip gap so both tabs start level and 390 px half-sheet shows the chooser.
+- `1e61c86` pad strip rows, align train marks, inset the line chooser's chevron, and keep Caltrain stop rings clear of the spine.
+- `736f0d2` align train marks in the Key, picked card and freshness key, separate systems in Key, and add hover ground to close marks.
+- `b3d9c25` keep diagram line labels 14 px clear of station names when room allows (fixing "Embarcadero BART / BART …") and balance the Water Shuttle terminals' vertical gap at Whole network.
+
 The kit's SystemCard changed three times here (`df6373a`, `5b44588`, `697105c`), each with its README, `preview.html`, tests and `docs/kit.md`.
 
 The branch also carries the run's own `ops/zeroshot/` commits (`97732ea`, `4b9d0f6`, `0d3d02b`, `5aeab30`) and a merge of the stage-4 worker's branch (`07abced`). They change nothing the site ships; drop them from the pull request if the owner prefers.
 
 ## How it was verified
 
-Run on the owner's Mac at the end of the owner's review's stage 1 (after its code and acceptance reviews' fixes, `e28b19c`), Node 24.23 against the pinned 26 (pnpm warns "Unsupported engine" on every command; CI runs 26):
+Run on the owner's Mac at the end of stage 2 (`b3d9c25`), Node 24.23 against the pinned 26 (pnpm warns "Unsupported engine" on every command; CI runs 26):
 
-- [x] `pnpm build` (exit 0, "281 page(s) built") and `pnpm check` (exit 0: `@caltrip/data` "Tests  141 passed (141)", `@caltrip/ui` "Tests  303 passed (303)", `apps/web` "Test Files  66 passed (66)" · "Tests  1138 passed (1138)", `astro check` "0 errors", "3 hints", "map assets ok: … diagram layout 285 stations (12 omitted), 15 joins, 4 ties, 31 lines", "script-size: 281 pages at or under 70 KB gzip (largest /map/ 68.6)"); `pnpm ds:build` ("built 46 components").
-- [x] The `e2e` job's build (`PUBLIC_E2E=1`, `PUBLIC_LIVE_URL=http://live.test`) and `pnpm --filter @caltrip/web e2e` on port 4401: "1 failed", "48 skipped", "439 passed (8.3m)". The failure was `map-train-card.spec.ts:291` (a tap on the Bay map at 390 picking train 614: "Expected: \"614\" Received: null"), which nothing in the review touches; run again alone, `map-train-card.spec.ts --repeat-each 3` gave "51 passed (2.5m)". The 48 skipped are `map-parity.spec.ts` (46, run only with `PARITY=1`) and two viewport skips `main` has too. Screenshots and axe (WCAG 2.2 A/AA) at 390×844 and 1440×900 in both themes are in the Lines specs, each of the Lines pane's tabs included.
-- [x] `pnpm qa:browser --no-js` (its routes include `/map/lines/`) on the plain build: "72 runs in 19 s: all clean."
+- [x] `pnpm build` (exit 0, "281 page(s) built") and `pnpm check` (exit 0: `@caltrip/data` "Tests  141 passed (141)", `@caltrip/ui` "Tests  303 passed (303)", `apps/web` "Test Files  66 passed (66)" · "Tests  1138 passed (1138)", `astro check` "0 errors", "3 hints", "map assets ok: … diagram layout 285 stations (12 omitted), 15 joins, 4 ties, 31 lines", "motion-css: ok (1 stylesheet(s) with all 7 keyframes; 281 page(s) load one)", "script-size: 281 pages at or under 70 KB gzip (largest /map/ 68.6)"); `pnpm ds:build` ("built 46 components").
+- [x] Stage 2 Lines and pane browser specs on the `e2e` job's build (`PUBLIC_E2E=1`, `PUBLIC_LIVE_URL=http://live.test`) on port 4401 (`e2e/map-lines.spec.ts`, `e2e/map-lines-live.spec.ts`, `e2e/map-lines-trains.spec.ts`, `e2e/map-pane.spec.ts`, `e2e/map-modes.spec.ts`): "189 passed (3.4m)", zero failures and zero flakes. Stage 1 also ran the full `pnpm --filter @caltrip/web e2e` suite ("439 passed", plus `map-train-card.spec.ts --repeat-each 3` "51 passed").
+- [x] `pnpm qa:browser --routes /map/lines/,/map/ --no-js` on the plain build: "16 runs in 9 s: all clean." (Stage 1 ran all routes: "72 runs in 19 s: all clean.")
 - The code review's and acceptance review's runs saw `map-trains.spec.ts:369` fail once each under load (two suites at once on one machine) and pass on a repeat; it is unchanged from `main` but for a selector.
 - `pnpm live:test` not run: nothing in `services/live` changed.
 - [ ] **Not checked here:** the pull request's Pages preview, and anything on a real phone, with a real mouse or pen, or with a screen reader running (below).
@@ -77,7 +83,7 @@ Before the review (the run's stage 5), `/map/` in the `e2e` build was 71,660 B, 
 ## Left over
 
 - **On a phone, on the Pages preview** (the boxes the handoffs list as not checked here): the diagram scrolls both ways under a finger and the page behind it doesn't (WP30); Muni's N chosen, one of its trains picked from the strip and one from the diagram, with the phone and browser named (WP31); the ferries' twelve chips in the sheet at half and full (WP32).
-- **The owner's review** (`lines-owner-review.md` › Done when, the boxes not checked here): the drag with a real mouse and pen, the cards and the Lines tabs on a real phone, the Key with a screen reader running, and stage 2's pictures of each point for the owner's look.
+- **The owner's review** (`lines-owner-review.md` › Done when, the boxes not checked here): the drag with a real mouse and pen, the cards and the Lines tabs on a real phone, the Key with a screen reader running, and the owner's look at the stage 2 before/after pictures in `docs/handoff/lines-owner-review/`.
 - **On the preview at all:** the Pages preview URL comes in a comment a few minutes after the push; open `/map/lines/` there and tick the box above.
 - **The owner's questions** board 29 leaves open, built as drawn: the feed's names as listed ("Sfo", "Oak", "19TH St Oakland"); twelve Muni stops on no line's list left undrawn; the uneven top of Caltrain's spine.
 - **Not built, by the run's task:** WP29 beyond the Chip (#241, #239, #243), WP27's sheet (#247), WP25's station card (#232). The Lines pane's station card (board 2) stands in for WP25's until it comes; the two meet at `?stop=`.
