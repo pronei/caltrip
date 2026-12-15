@@ -5,7 +5,7 @@
 
 /* ── A picked station's card ──────────────────────────────────────────────────────────────────────────────────────── */
 .card {
-  margin: var(--ct-space-2) 0 var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4);
+  margin: var(--ct-space-1) 0 var(--ct-space-4); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4);
   border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline);
 }
 .card:focus { outline: none; }
@@ -33,7 +33,7 @@
 .action:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 
 /* ── The strip (board 26; lines.css › .ln-strip) ──────────────────────────────────────────────────────────────────── */
-.strip { display: flex; flex-direction: column; gap: var(--ct-space-3); margin-top: var(--ct-space-6); }
+.strip { display: flex; flex-direction: column; gap: var(--ct-space-3); margin-top: var(--ct-space-2); }
 .label { margin: 0 0 calc(var(--ct-space-2) * -1 + 6px); color: var(--ct-ink-2); }
 /* A real select, at the kit's field measure: 48px, its own picker on a phone. */
 .select {
