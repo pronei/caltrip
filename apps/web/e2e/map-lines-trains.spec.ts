@@ -1,10 +1,12 @@
 // The trains' layer on Lines and size by gesture (WP31, items 1 and 4), on the e2e build's fixture network
 // (fixtures/network.json): a BART train's mark is on its own line's stroke at each of the three sizes, between the two
-// stops it is between along that stroke; on a phone a pinch steps the size about the point between the fingers and
-// the page itself doesn't zoom. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job). The picks,
-// the strip and ctrl with the wheel are map-lines-live.spec.ts's.
+// stops it is between along that stroke; a press on a station's mark under a train's 44 px target picks the station,
+// and the train's own mark the train; with no live service every Caltrain train the strip lists from the timetable
+// has its chip; on a phone a pinch steps the size about the point between the fingers and the page itself doesn't
+// zoom. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job). The picks, the strip and ctrl with
+// the wheel are map-lines-live.spec.ts's.
 import { expect, test, type Page } from "@playwright/test";
-import { LIVE } from "./live";
+import { EVENING, LIVE, routeLive } from "./live";
 import { AS_OF, NETWORK } from "./fixtures/marks";
 
 test.use({ serviceWorkers: "block" });
@@ -103,6 +105,82 @@ test.describe("trains on the lines", () => {
         expect(s.mark.l, `before the second at ${sz}`).toBeLessThanOrEqual(Math.max(s.a.l, s.b.l) + 1);
       }
     }
+  });
+
+  test("a press on a station's mark under a train's target picks the station; the train's own mark picks the train", async ({ page }) => {
+    await open(page);
+    // Other systems' marks are drawn once the kit's TrainMark has come with the Bay mode: until then a target has
+    // nothing drawn in it, and what is the train's own can't be told.
+    await expect(page.locator('[data-lines-region] [data-trains] button[data-system="bart"] [data-state]').first()).toBeAttached();
+    // A station's painted mark that lies under a train's 44 px target but outside what is drawn of the train, brought
+    // into the region's visible part: where the page's own hit test finds the train's button on top, the mark below.
+    const spot = await page.evaluate(() => {
+      const OWN = "[data-dot], [data-chip], [data-part], [data-host]";
+      const region = document.querySelector<HTMLElement>("[data-lines-region]")!;
+      const centre = (el: SVGGraphicsElement) => {
+        const b = el.getBBox();
+        return new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(el.getScreenCTM()!);
+      };
+      /** The station's mark brought to the region's middle: the train whose target is on top there, if one is and not its own mark. */
+      const look = (g: Element, shape: SVGGraphicsElement) => {
+        const r = region.getBoundingClientRect(), p = centre(shape);
+        region.scrollBy({ left: p.x - (r.left + r.width / 2), top: p.y - (r.top + r.height / 2), behavior: "instant" });
+        const q = centre(shape), at = document.elementsFromPoint(q.x, q.y), train = at[0]?.closest<HTMLElement>("[data-train]");
+        if (!train || at[0]!.closest(OWN) || !at.includes(shape)) return null;
+        // ?stop= is <system>:<id>: another system's station id already is that; a Caltrain station's is caltrain:<id>.
+        const id = g.getAttribute("data-station")!, stop = g.getAttribute("data-system") === "caltrain" ? `caltrain:${id}` : id;
+        // The train's own mark at its place is on top there, for the press on it after (no other train's target over it).
+        const b = train.getBoundingClientRect(), dot = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        const ownOnTop = Boolean(dot?.closest(OWN) && dot.closest("[data-train]") === train);
+        return { id, stop, train: train.dataset.train!, x: q.x, y: q.y, score: (ownOnTop ? 4 : 0) + (g.getAttribute("data-system") !== "caltrain" ? 2 : 0) + (train.dataset.system !== "caltrain" ? 1 : 0) };
+      };
+      const seen: { g: Element; shape: SVGGraphicsElement; score: number }[] = [];
+      for (const g of region.querySelectorAll("[data-diagram] svg [data-station]")) {
+        const shape = [...g.querySelectorAll<SVGGraphicsElement>("path, circle, rect, ellipse")].find((el) => !el.closest("[data-hit]"));
+        const found = shape && look(g, shape);
+        if (found) seen.push({ g, shape: shape!, score: found.score });
+      }
+      // Best: another system's stop (the zero-length stroke of board 23) under another system's train, whose dot is at its place.
+      const best = seen.sort((a, b) => b.score - a.score)[0];
+      return best ? { found: look(best.g, best.shape), all: seen.length } : null;
+    }).then((r) => r?.found ?? null);
+    expect(spot, "a station's mark under a train's target in the fixture").toBeTruthy();
+    const search = () => new URL(page.url()).searchParams;
+    await page.mouse.click(spot!.x, spot!.y);
+    await expect.poll(() => search().get("stop"), "the station is picked").toBe(spot!.stop);
+    expect(search().get("train"), "and not the train").toBeNull();
+    await expect(page.locator(`[data-lines-region] [data-station="${spot!.id}"]`).first()).toHaveAttribute("data-picked", "");
+
+    // The same train's own mark, at its place, picks the train (and lets the station go).
+    expect(spot!.score, "a station under another system's train whose own mark is on top at its place").toBeGreaterThanOrEqual(7);
+    const own = await page.evaluate((id) => {
+      const b = document.querySelector(`[data-lines-region] button[data-train="${CSS.escape(id)}"]`)!.getBoundingClientRect();
+      const x = b.x + b.width / 2, y = b.y + b.height / 2, top = document.elementFromPoint(x, y);
+      return { x, y, ok: Boolean(top?.closest("[data-part]") && top.closest("[data-train]")?.getAttribute("data-train") === id) };
+    }, spot!.train);
+    expect(own.ok, "its own mark is on top at its place").toBe(true);
+    await page.mouse.click(own.x, own.y);
+    await expect.poll(() => search().get("train"), "the train's own mark picks the train").toBe(spot!.train);
+    await expect.poll(() => search().get("stop"), "one pick at a time: the station is let go").toBeNull();
+  });
+
+  test("with no live service, every Caltrain train the strip lists from the timetable has its chip on the drawing", async ({ page }) => {
+    // Every topic 503: the island falls back to the timetable, whose trains between stops the view gives no stop.
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/lines/");
+    await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+    const select = page.locator("#lines-line");
+    await expect(select).toBeAttached({ timeout: 20_000 });
+    if ((await select.inputValue()) !== "caltrain") await select.selectOption("caltrain");
+    const rows = page.locator('#map-pane [data-strip="caltrain"] [data-train-row]');
+    await expect(rows.first()).toBeAttached({ timeout: 20_000 });
+    const listed = (await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-train-row")!))).sort();
+    // A weekday evening's trains: some at a station, most between two.
+    expect(listed.length).toBeGreaterThan(4);
+    const marks = page.locator('[data-lines-region] [data-trains] button[data-train][data-system="caltrain"]');
+    await expect.poll(async () => (await marks.evaluateAll((els) => els.map((e) => e.getAttribute("data-train")!))).sort()).toEqual(listed);
+    for (const id of listed) await expect(page.locator(`[data-lines-region] [data-trains] button[data-train="${id}"] [data-chip]`)).toContainText(id);
   });
 });
 

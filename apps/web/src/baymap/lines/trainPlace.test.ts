@@ -101,6 +101,38 @@ describe("trainS: a train's place along its line", () => {
     expect(trainS(model, bare as NetworkVehicle, T0)).toBeNull();
   });
 
+  describe("a Caltrain train only the timetable places (../network.ts › timetableVehicles: its metres and its way, no stop)", () => {
+    /** As timetableVehicles makes it, with no live service. */
+    const timetable = (o: Partial<NetworkVehicle> = {}): NetworkVehicle =>
+      ({ id: "152", system: "caltrain", line: "caltrain", alongM: 5000, reverse: false, asOf: iso(T0), source: "timetable", provenance: "schedule", ...o }) as NetworkVehicle;
+
+    it("sits where the island puts it on the map: between its two stations, as far from the first as its fraction", () => {
+      const a = stop("caltrain", 4), b = stop("caltrain", 5);
+      expect(trainS(model, timetable(), T0, { between: [a.id, b.id], fraction: 0.25 })).toEqual({ line: "caltrain", s: a.s + (b.s - a.s) * 0.25 });
+    });
+
+    it("northbound, from the later station back toward the earlier", () => {
+      const a = stop("caltrain", 4), b = stop("caltrain", 5);
+      const at = trainS(model, timetable({ reverse: true }), T0, { between: [b.id, a.id], fraction: 0.25 })!;
+      expect(at.s).toBeCloseTo(b.s + (a.s - b.s) * 0.25, 6);
+      expect(at.s).toBeGreaterThan(a.s);
+    });
+
+    it("at its station when the island has it there, and at the first station with no fraction", () => {
+      const a = stop("caltrain", 4), b = stop("caltrain", 5);
+      expect(trainS(model, timetable(), T0, { between: [a.id, a.id], fraction: 0 })!.s).toBe(a.s);
+      expect(trainS(model, timetable(), T0, { between: [a.id, b.id] })!.s).toBe(a.s);
+    });
+
+    it("the view's own stops win over the island's place, and nothing is placed at a station the diagram lacks", () => {
+      const a = stop("caltrain", 4), b = stop("caltrain", 5), c = stop("caltrain", 9);
+      const live = timetable({ source: "reported", standing: c.id });
+      expect(trainS(model, live, T0, { between: [a.id, b.id], fraction: 0.5 })!.s).toBe(c.s);
+      expect(trainS(model, timetable(), T0, { between: [a.id, "not-a-station"], fraction: 0.5 })).toBeNull();
+      expect(trainS(model, timetable(), T0)).toBeNull();
+    });
+  });
+
   it("standing at a stop the diagram leaves out, it is still placed between the stops it gives", () => {
     const a = stop("bart:yellow", 3), b = stop("bart:yellow", 4);
     const at = trainS(model, between({ standing: "bart:not-a-station" }), T0)!;

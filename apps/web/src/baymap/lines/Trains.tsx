@@ -5,7 +5,10 @@
 // (Caltrain's in Signal red) on its trunk where there is one; a picked train as the map's Badge (../Badge.tsx) with
 // the Signal pulse. No tail and no ring but focus's.
 // The marks are a pointer's: 44px buttons out of the tab order in an aria-hidden layer, as the map's are. The strip in
-// the pane is the keyboard's and the screen reader's way to the same trains.
+// the pane is the keyboard's and the screen reader's way to the same trains. A target is wider than what is drawn of
+// its train, so a press in it that lands on a station's painted mark, outside the train's own, is the station's
+// (`stationUnder`). A Caltrain train only the timetable places sits where the island has it on the map (its chip's
+// `between` and `fraction`).
 // Between reports a mark moves along its run by the page's clock; a new report corrects it with a Glide along the line
 // (../moving.ts › corrected, 600 ms at most); under reduced motion it holds its place until the next report. The
 // marks are placed by hand (a transform each), not by rendering: four times a second, and every frame while one
@@ -26,7 +29,7 @@ import { netMarkState } from "../chips";
 import { CORRECT_MS, corrected } from "../moving";
 import { chipSpots } from "./chipSpots";
 import { pointAt, SCALE, soloSystem, type DiagramModel, type DiagramSize } from "./model";
-import { trainS } from "./trainPlace";
+import { trainS, type IslandPlace } from "./trainPlace";
 import s from "./Trains.module.css";
 import type { PanePart } from "../pane/part";
 
@@ -47,6 +50,9 @@ export function loadTrainMark(): Promise<Mark> {
   return markLoad;
 }
 
+/** A Caltrain train's chip, and where the island puts it on the map when it has it (./trainPlace.ts › IslandPlace). */
+export type CaltrainChip = { service: "express" | "limited" | "local"; direction: "nb" | "sb" } & Partial<IslandPlace>;
+
 export type TrainsLayerProps = {
   model: DiagramModel;
   /** The lines drawn (../lineSwitch.ts › drawnLines): a train on any other line has no mark. */
@@ -57,8 +63,12 @@ export type TrainsLayerProps = {
    * trains. null until the stream or the timetable has given any: draw nothing.
    */
   vehicles: NetworkVehicle[] | null;
-  /** Caltrain's chips: service and direction by train number, from the island's `positions`. */
-  caltrain: ReadonlyMap<string, { service: "express" | "limited" | "local"; direction: "nb" | "sb" }>;
+  /**
+   * Caltrain's chips: service and direction by train number, from the island's `positions`; with the island's own place
+   * for it (its MapVehicle's `between` and `fraction`), a train the view names no stop for (the timetable's) is drawn
+   * there (./trainPlace.ts › trainS).
+   */
+  caltrain: ReadonlyMap<string, CaltrainChip>;
   /** Each line's colour for its dots: swatchColor(system, color). */
   colorOf(line: string): string;
   /** The page's clock in ms (BayMap.tsx › pageClock), never Date.now(). */
@@ -96,9 +106,32 @@ function caltrainOf(v: NetworkVehicle, known: TrainsLayerProps["caltrain"]): { s
   return { service: word ?? "local", direction: v.reverse ? "nb" : "sb" };
 }
 
+/** Where the island puts a Caltrain train on the map, when its chip says (a train only the timetable places has nothing else). */
+function islandOf(v: NetworkVehicle, known: TrainsLayerProps["caltrain"]): IslandPlace | null {
+  const k = v.system === "caltrain" ? known.get(v.id) : undefined;
+  return k?.between ? { between: k.between, fraction: k.fraction } : null;
+}
+
 /** The drawn place `s` of a correction `elapsed` ms in, along the line: at once over a jump or under reduced motion. */
 export function glideS(from: number, to: number, elapsed: number, reduced: boolean): number {
   return Math.abs(to - from) > JUMP_S ? to : corrected(from, to, elapsed, reduced);
+}
+
+/** What of a mark is the train's own, drawn: Caltrain's dot and chip, another system's TrainMark (its parts), the Badge. */
+const OWN = "[data-dot], [data-chip], [data-part], [data-host]";
+
+/**
+ * A press on a train's 44px target that lands on a station's painted mark, outside the train's own drawn mark, is the
+ * station's (WP31 item 2, a tap on a station's mark picks it; the train's target is wider than what is drawn of it):
+ * the station's shape under the point. Null when the press is the train's: on its own mark, or over nothing of a
+ * station's but its empty target (a Caltrain stop's link), a line, a name or the water.
+ */
+export function stationUnder(mark: Element, x: number, y: number): Element | null {
+  const at = typeof document.elementsFromPoint === "function" ? document.elementsFromPoint(x, y) : [];
+  const own = at[0]?.closest(OWN);
+  if (!at.length || (own && mark.contains(own))) return null;
+  const below = at.find((el) => !el.closest("[data-trains]"));
+  return below?.closest("[data-station]") && !below.closest("[data-hit]") ? below : null;
 }
 
 export function TrainsLayer(p: TrainsLayerProps) {
@@ -118,7 +151,7 @@ export function TrainsLayer(p: TrainsLayerProps) {
   const vs = p.vehicles ?? [];
   const byId = new Map(vs.map((v) => [v.id, v]));
   const shown = vs
-    .map((v) => ({ v, at: trainS(p.model, v, p.reduced ? Date.parse(v.asOf) : now) }))
+    .map((v) => ({ v, at: trainS(p.model, v, p.reduced ? Date.parse(v.asOf) : now, islandOf(v, p.caltrain)) }))
     .filter((x): x is { v: NetworkVehicle; at: { line: string; s: number } } => x.at !== null && p.drawn.has(x.at.line))
     .filter(({ v }) => Mark !== false || v.system === "caltrain")
     // The later report on top.
@@ -153,7 +186,7 @@ export function TrainsLayer(p: TrainsLayerProps) {
     for (const mark of el.querySelectorAll<HTMLElement>("[data-train]")) {
       const v = ids.get(mark.dataset.train ?? ""), d = v && drawnRef.current.get(v.id);
       if (!v || !d || (!all && d.from === undefined)) continue;
-      const target = trainS(model, v, reduced ? Date.parse(v.asOf) : t);
+      const target = trainS(model, v, reduced ? Date.parse(v.asOf) : t, islandOf(v, props.current.caltrain));
       if (!target) continue;
       let at = target.s;
       if (d.from !== undefined) {
@@ -219,7 +252,15 @@ export function TrainsLayer(p: TrainsLayerProps) {
   const pick = (e: MouseEvent<HTMLButtonElement>) => {
     // The island decides; the region's own click (a pick let go on the empty diagram) is not this one.
     e.stopPropagation();
-    const id = e.currentTarget.dataset.train;
+    const mark = e.currentTarget;
+    // A pointer's press (a click from a key has no place) on a station's painted mark, outside the train's own: the
+    // station's, handed to the drawing as if no train were there, where the region's delegation picks it (./lines.tsx).
+    const station = e.detail > 0 ? stationUnder(mark, e.clientX, e.clientY) : null;
+    if (station) {
+      station.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, detail: e.detail }));
+      return;
+    }
+    const id = mark.dataset.train;
     if (id) props.current.onPick(id);
   };
 
@@ -262,7 +303,7 @@ export function TrainsLayer(p: TrainsLayerProps) {
             ) : null}
             {ringed ? <span className={s.ring} data-ring="" /> : null}
             {badge ? (
-              <span className={s.host}>
+              <span className={s.host} data-host="">
                 <Badge
                   system={v.system}
                   service={cal?.service}

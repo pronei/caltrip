@@ -2,8 +2,9 @@
 // The trains' layer (WP31, item 1): a mark for every train of a drawn line, in the state that says how its place is
 // known; Caltrain's chip on the side its names are not; the 7px dot at Whole network; the Badge on the picked train;
 // a pointer's buttons in an aria-hidden layer; nothing until the stream or the timetable has given trains; each mark
-// on its line's own point; a new report a Glide, and at once under reduced motion. jsdom has no layout: positions are
-// read from the transforms the layer sets. The kit's TrainMark comes from the Bay mode when wanted (../bay.tsx, mocked
+// on its line's own point, the timetable's Caltrain trains where the island has them; a new report a Glide, and at
+// once under reduced motion; a press on a station's painted mark under a train's target is the station's. jsdom has
+// no layout: positions are read from the transforms the layer sets. The kit's TrainMark comes from the Bay mode when wanted (../bay.tsx, mocked
 // here so its arrival can be held back), and the layer imports nothing that would cut a chunk out of a first script.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import { TrainMark } from "@caltrip/ui";
@@ -270,10 +271,85 @@ describe("the trains' layer", () => {
     expect(now.y).toBeCloseTo(there.y, 1);
   });
 
+  it("a Caltrain train only the timetable places (no stop from the view) is drawn where the island has it on the map", () => {
+    const a = stopOf("caltrain", 4), b = stopOf("caltrain", 5);
+    // As ../network.ts › timetableVehicles makes it with no live service: its metres and way, no stop.
+    const tt = { id: "152", system: "caltrain", line: "caltrain", alongM: 5000, reverse: false, asOf: iso(T0), source: "timetable", provenance: "schedule" } as NetworkVehicle;
+    show(base({ vehicles: [tt], caltrain: new Map([["152", { service: "local", direction: "sb", between: [a.id, b.id], fraction: 0.5 }]]) }));
+    expect(mark("152")!.getAttribute("data-state")).toBe("timetable");
+    expect(mark("152")!.querySelector("[data-chip]")!.textContent).toContain("152");
+    const p = pointAt(model, "caltrain", (a.s + b.s) / 2, { drawn, size: "lines" })!;
+    expect(at("152").x).toBeCloseTo(p.x, 1);
+    expect(at("152").y).toBeCloseTo(p.y, 1);
+    // Without the island's place there is nothing to put it by.
+    show(base({ vehicles: [tt], caltrain: new Map([["152", { service: "local", direction: "sb" }]]) }));
+    expect(mark("152")).toBeNull();
+  });
+
   it("the later report is drawn on top", () => {
     show(base({ vehicles: [bart("bart:new", { asOf: iso(T0 + 5000) }), bart("bart:old", { asOf: iso(T0) })] }));
     const order = [...host.querySelectorAll("[data-train]")].map((m) => m.getAttribute("data-train"));
     expect(order).toEqual(["bart:old", "bart:new"]);
+  });
+});
+
+// A train's target is 44px, wider than what is drawn of it: a press in it on a station's painted mark is the station's.
+// jsdom has no hit testing, so the page's answer to elementsFromPoint is set by each case.
+describe("a press on a station's mark under a train's target", () => {
+  let drawing: HTMLDivElement, pressed: Element[], hits: (top: Element) => Element[];
+  beforeAll(async () => {
+    bayArrives.open();
+    await loadTrainMark();
+  });
+  beforeEach(() => {
+    drawing = document.createElement("div");
+    drawing.innerHTML =
+      `<svg><g data-station="bart:x"><path data-paint=""></path></g>` +
+      `<a data-station="caltrain-y"><rect data-hit="lines"></rect><path data-paint=""></path></a><path data-line="bart:yellow"></path></svg>`;
+    document.body.append(drawing);
+    pressed = [];
+    drawing.addEventListener("click", (e) => pressed.push(e.target as Element));
+    const layer = () => host.querySelector("[data-trains]")!;
+    hits = (top) => [top, ...(top === mark("bart:1") ? [] : [mark("bart:1")!]), layer()];
+  });
+  afterEach(() => {
+    drawing.remove();
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+  });
+  const under = (list: () => Element[]) => Object.defineProperty(document, "elementsFromPoint", { value: () => list(), configurable: true });
+  const press = (el: Element, detail = 1) => act(() => void el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail, clientX: 30, clientY: 40 })));
+
+  it("on the station's painted mark, outside the train's own, it is handed to the station: the train isn't picked", () => {
+    const onPick = vi.fn();
+    show(base({ vehicles: [bart("bart:1")], onPick }));
+    const paint = drawing.querySelector('[data-station="bart:x"] path')!;
+    under(() => [...hits(mark("bart:1")!), paint, drawing.querySelector("svg")!]);
+    press(mark("bart:1")!);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(pressed).toEqual([paint]);
+  });
+
+  it("on the train's own mark, it is the train's, a station under it or not", () => {
+    const onPick = vi.fn();
+    show(base({ vehicles: [bart("bart:1")], onPick }));
+    const part = mark("bart:1")!.querySelector("[data-part]")!;
+    under(() => [...hits(part), drawing.querySelector('[data-station="bart:x"] path')!]);
+    press(part);
+    expect(onPick).toHaveBeenCalledWith("bart:1");
+    expect(pressed).toEqual([]);
+  });
+
+  it("over a Caltrain stop's empty target, a line or nothing, it is the train's; and a click from a key always is", () => {
+    const onPick = vi.fn();
+    show(base({ vehicles: [bart("bart:1")], onPick }));
+    for (const below of [drawing.querySelector("[data-hit]")!, drawing.querySelector("[data-line]")!, drawing.querySelector("svg")!]) {
+      under(() => [...hits(mark("bart:1")!), below]);
+      press(mark("bart:1")!);
+    }
+    under(() => [...hits(mark("bart:1")!), drawing.querySelector('[data-station="bart:x"] path')!]);
+    press(mark("bart:1")!, 0);
+    expect(onPick).toHaveBeenCalledTimes(4);
+    expect(pressed).toEqual([]);
   });
 });
 
