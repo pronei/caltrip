@@ -238,7 +238,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedS
             line.id !== chosen
               ? null
               : runs.map((run, rIdx) => (
-                  <path key={`h:${rIdx}`} className={cx(s.chosen, "ct-fade")}data-chosen={line.id} data-system={line.system} data-in-trunk={run.inTrunk ? "" : undefined} d={run.d} />
+                  <path key={`h:${rIdx}`} className={cx(s.chosen, "ct-fade")} data-chosen={line.id} data-system={line.system} data-in-trunk={run.inTrunk ? "" : undefined} d={run.d} />
                 )),
           )}
         </g>
