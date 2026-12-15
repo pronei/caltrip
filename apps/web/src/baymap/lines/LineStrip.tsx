@@ -8,7 +8,7 @@
 // fold into one row, a plain disclosure. It rides in the Lines view's lazy part (./live.tsx): no first script holds it.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { Chip, Skeleton } from "@caltrip/ui";
+import { Chip, ConnectionMark, ServiceBadge, Skeleton } from "@caltrip/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 import type { MapVehicle } from "../../map/model";
 import { lineLabel, lineSaid } from "../lineLabel";
@@ -157,7 +157,9 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
     }
     const v = t;
     const lineName = lineInWords(line.system, label);
-    const parts = live.words.otherTrainParts(v, live.words.stationName, live.words.lineOf, live.words.feedOf(v.system), live.now);
+    // Its feed as the island's own card has it: the status row's, else 511.
+    const feed = live.status?.find((x) => x.system === v.system)?.feed ?? "511";
+    const parts = live.words.otherTrainParts(v, live.words.stationName, live.words.lineOf, feed, live.now);
     const w = rowWords(lineName, v, parts);
     const on = live.pick === v.id;
     return (
@@ -195,11 +197,11 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
       return (
         <li key={id} className={c.row}>
           <a href={`/map/${id}/`} className={cx(c.stop, express ? c.express : c.small)} data-stop-row={id} onFocus={ringStop(id)} onBlur={ringStop(null)}>
-            <span className={c.mark} aria-hidden="true"><kit.ConnectionMark systems={changes} express={express} size={express ? 24 : 18} /></span>
+            <span className={c.mark} aria-hidden="true"><ConnectionMark systems={changes} express={express} size={express ? 24 : 18} /></span>
             <span>
               <span className={c.nameRow}>
                 <span className={c.name}>{ms?.name ?? st.name}</span>
-                {express ? <><span className="ct-sr">, </span><kit.ServiceBadge service="express" /></> : null}
+                {express ? <><span className="ct-sr">, </span><ServiceBadge service="express" /></> : null}
               </span>
               {note ? <span className={c.sub}><span className="ct-sr">, </span>{note}</span> : null}
             </span>

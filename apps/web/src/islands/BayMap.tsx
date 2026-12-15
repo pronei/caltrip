@@ -933,7 +933,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     stations,
     interchanges,
     corridor,
-    words: { otherTrainParts, netMarkState, systemName: SYSTEM_NAME, stationName, lineOf, feedOf },
+    words: { ...CARD_PARTS, systemName: SYSTEM_NAME, stationName, lineOf },
   } : undefined;  const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
   // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.

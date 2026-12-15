@@ -124,13 +124,13 @@ export type LinesLive = {
   stations: MapStation[];
   interchanges: Record<string, SystemId[]>;
   corridor: Corridor;
+  /** The island's words (its train card's parts among them) and the names it knows; a feed is `status`'s. */
   words: {
     otherTrainParts: typeof import("../words").otherTrainParts;
     netMarkState: typeof import("../chips").netMarkState;
     systemName: Record<SystemId, string>;
     stationName(id: string): string | undefined;
     lineOf(id: string): { name: string; color: string } | undefined;
-    feedOf(id: SystemId): string;
   };
 };
 

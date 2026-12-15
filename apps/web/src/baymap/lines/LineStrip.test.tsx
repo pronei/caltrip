@@ -169,8 +169,9 @@ describe("the trains", () => {
   const words: LinesLive["words"] = {
     otherTrainParts, netMarkState, systemName: SYSTEM_NAME, stationName: (id) => names.get(id),
     lineOf: (id) => { const l = model.lines.find((x) => x.id === id); return l ? { name: lineLabel(l), color: l.color } : undefined; },
-    feedOf: (s) => (s === "bart" ? "bart" : "511"),
   };
+  // BART's feed as its status row gives it: the strip says it as the island's card does.
+  const status = [{ system: "bart", feed: "bart", positions: "estimated", asOf: new Date(NOW).toISOString(), stale: false, vehicles: 3 }] as unknown as LinesLive["status"];
   const green = ids("bart:green");
   const between: NetworkVehicle = {
     id: "bart:g1", system: "bart", line: "bart:green", alongM: 0, reverse: false, asOf: new Date(NOW - 20_000).toISOString(), source: "estimated",
@@ -179,7 +180,7 @@ describe("the trains", () => {
   } as NetworkVehicle;
   const standing: NetworkVehicle = { ...between, id: "bart:g2", source: "reported", standing: green[5]!.id, prev: undefined, next: undefined, destination: undefined } as NetworkVehicle;
   const elsewhere: NetworkVehicle = { ...between, id: "bart:r1", line: "bart:red" } as NetworkVehicle;
-  const onBart = (over: Partial<LinesLive> = {}) => live({ words, now: NOW, vehicles: [between, standing, elsewhere], ...over });
+  const onBart = (over: Partial<LinesLive> = {}) => live({ words, status, now: NOW, vehicles: [between, standing, elsewhere], ...over });
   const rowIds = () => [...host.querySelectorAll("[data-stop-row], [data-train-row]")].map((r) => r.getAttribute("data-stop-row") ?? `train:${r.getAttribute("data-train-row")}`);
 
   it("sit between the two stops they are between, or after the one they stand at; no other line's", async () => {

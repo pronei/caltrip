@@ -4,7 +4,7 @@
 // time: WP25's card, which would give one, isn't built. Every word is the network file's. It rides in the Lines view's
 // lazy part (./live.tsx).
 import type { SystemId } from "@caltrip/data/network";
-import { Chip } from "@caltrip/ui";
+import { Chip, ConnectionMark } from "@caltrip/ui";
 import { lineLabel, lineSaid } from "../lineLabel";
 import type { LinesKit, LinesLive, Shared } from "./lines";
 import { intoList, share } from "./lines";
@@ -72,7 +72,7 @@ export function StationCard({ model, live, kit }: StationCardProps) {
   return (
     <section className={c.card} aria-label={STATION_LABEL} tabIndex={-1} data-station-card={station.id}>
       <div className={c.cardHead}>
-        <span className={c.cardMark} aria-hidden="true"><kit.ConnectionMark systems={change} size={24} /></span>
+        <span className={c.cardMark} aria-hidden="true"><ConnectionMark systems={change} size={24} /></span>
         <h3 className={`${c.cardTitle} ct-text-heading`}>{station.name}</h3>
       </div>
       <p className={c.cardSub}>{listed(names)} stop{names.length === 1 ? "s" : ""} here.</p>

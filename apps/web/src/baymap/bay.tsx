@@ -6,7 +6,7 @@
 // how a keyboard or screen reader picks a train.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { ConnectionMark, MarkKey, Provenance, ServiceBadge, TrainMark, type MarkKeyItem } from "@caltrip/ui";
+import { MarkKey, Provenance, TrainMark, type MarkKeyItem } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import type { Corridor } from "../map/corridor";
 import { cx } from "../map/format";
@@ -170,7 +170,7 @@ const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Train key
  * and the train key. All already in this mode's chunk, so handing them over adds next to nothing to it; the Lines pane
  * takes them by import() of this mode, never by a static import, which would split them into chunks of their own.
  */
-export const linesKit = { ...panePart, TrainList, ConnectionMark, ServiceBadge, changeFor, Key };
+export const linesKit = { ...panePart, TrainList, changeFor, Key };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
 export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };
