@@ -29,6 +29,8 @@ const LABEL_GAP = 14;
 export const CHIP_H = 15;
 /** Space kept clear around every label, in screen px. */
 const PAD_PX = 1.5;
+/** Extra breathing room a line, bundle or trunk label keeps from station names when room allows, in screen px. */
+const NAME_GAP_PX = 14;
 
 type Pt = [number, number];
 type Quad = Pt[];
@@ -718,26 +720,32 @@ export function placeLabels(
       const want = group.filter((s) => !done.has(s));
       if (want.length !== group.length || !want.length) continue;
       const runs = runsAt(want.includes("lines") ? "lines" : want[0]!);
-      for (const c of candidates(runs, width, shiftAbs, want, prefer)) {
+      const list = candidates(runs, width, shiftAbs, want, prefer);
+      const fits = (c: Candidate, nameGap: number) => {
         const lbl = { x: c.x, y: c.y, deg: c.deg, shift: c.shift, gap: c.gap, width };
-        if (want.every((size) => clearAt(labelQuad(lbl, size, pad(size)), size))) {
-          const at = SIZES.filter((s) => want.includes(s));
-          const placed: PlacedLabel = {
-            key: groups.length > 1 && want.length < sizes.length ? `${key}@${at.join("+")}` : key,
-            kind,
-            system,
-            lines: lines.map((l) => l.id),
-            parts,
-            ...lbl,
-            at,
-          };
-          labels.push(placed);
-          for (const size of at) {
-            index[size].add({ quad: labelQuad(placed, size), kind: "label", id: placed.key });
-            for (const l of lines) named[size].add(l.id);
-            done.add(size);
-          }
-          break;
+        return want.every((size) =>
+          clearAt(labelQuad(lbl, size, pad(size)), size) &&
+          (nameGap <= PAD_PX || clearAt(labelQuad(lbl, size, nameGap / SCALE[size]), size, (it) => it.kind !== "name")),
+        );
+      };
+      const picked = list.find((c) => fits(c, NAME_GAP_PX)) ?? list.find((c) => fits(c, PAD_PX));
+      if (picked) {
+        const lbl = { x: picked.x, y: picked.y, deg: picked.deg, shift: picked.shift, gap: picked.gap, width };
+        const at = SIZES.filter((s) => want.includes(s));
+        const placed: PlacedLabel = {
+          key: groups.length > 1 && want.length < sizes.length ? `${key}@${at.join("+")}` : key,
+          kind,
+          system,
+          lines: lines.map((l) => l.id),
+          parts,
+          ...lbl,
+          at,
+        };
+        labels.push(placed);
+        for (const size of at) {
+          index[size].add({ quad: labelQuad(placed, size), kind: "label", id: placed.key });
+          for (const l of lines) named[size].add(l.id);
+          done.add(size);
         }
       }
     }
