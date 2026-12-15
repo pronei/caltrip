@@ -696,6 +696,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
       const row = was ? pane?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(was)}"]`) : null;
       const to = viaGlanceRef.current && paneButton.current ? paneButton.current : (row ?? pane?.querySelector<HTMLElement>("[data-after-pick]"));
       if (to) {
+        // On Lines the row may sit in a tab's hidden panel: `ct-show` shows it first (baymap/lines/lines.tsx › Tabs).
+        to.dispatchEvent(new Event("ct-show", { bubbles: true }));
         to.focus({ preventScroll: true });
         if (to !== paneButton.current) revealRef.current = to;
       }

@@ -15,7 +15,7 @@ import * as bayModule from "../bay";
 import { timetableVehicles } from "../network";
 import type { MapVehicle } from "../../map/model";
 import { Diagram } from "./Diagram";
-import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, paneOf, PICKED_CARD, share, STATION_CARD, useShared, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
+import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, paneOf, PICKED_CARD, share, showAndFocus, STATION_CARD, useShared, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -473,6 +473,31 @@ describe("the pane's tabs", () => {
     await settle();
     expect(tab).toBe("map");
     expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("letting a pick go with On the map shown shows Line before focus returns to its row, so focus never drops to the page", async () => {
+    await show(live());
+    await act(() => tabs()[1].click());
+    expect(panel("line").hidden).toBe(true);
+    const row = document.createElement("button");
+    panel("line").append(row);
+    showAndFocus(row);
+    // Synchronously: a hidden panel can't take focus.
+    expect([panel("line").hidden, panel("map").hidden]).toEqual([false, true]);
+    expect(document.activeElement).toBe(row);
+    await settle();
+    expect(tab).toBe("line");
+    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
+    row.remove();
+  });
+
+  it("the tab isn't kept from one visit to the next: leaving Lines puts it back on Line", async () => {
+    await act(() => root.render(createElement("div", null, createElement(Peek), createElement(LinesView, { diagramUrl: "/map/diagram.json", systems: defaults(), usual: true, reduced: true, live: live() }))));
+    await settle();
+    await act(() => share({ tab: "map" }));
+    expect(tab).toBe("map");
+    await act(() => root.render(createElement("div", null, createElement(Peek))));
+    expect(tab).toBe("line");
   });
 
   it("a train picked, from anywhere, shows Line", async () => {

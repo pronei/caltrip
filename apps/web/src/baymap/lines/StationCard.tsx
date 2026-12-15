@@ -7,7 +7,7 @@ import type { SystemId } from "@caltrip/data/network";
 import { Chip, ConnectionMark } from "@caltrip/ui";
 import { lineLabel, lineSaid } from "../lineLabel";
 import type { LinesKit, LinesLive, Shared } from "./lines";
-import { intoList, share } from "./lines";
+import { intoList, share, showAndFocus } from "./lines";
 import type { DiagramLine, DiagramModel } from "./model";
 import type { SystemsOn } from "../systems";
 import { drawnFor, lineInWords } from "./strip";
@@ -68,12 +68,15 @@ export function StationCard({ model, live, kit, systems: on, off }: StationCardP
   if (!live.stop) return null;
   const f = stationFacts(model, live.stop);
   const drawn = on ? drawnFor(model, on, off) : null;
-  /** Its close mark: focus to the stop's row in the strip (any member's of its join), or to the strip's heading. */
+  /**
+   * Its close mark: focus to the stop's row in the strip (any member's of its join), or to the strip's heading, with
+   * the Line tab shown first if On the map was (`showAndFocus`).
+   */
   const letGo = () => {
     const pane = document.getElementById("map-pane");
     const row = rowOf(f?.members ?? [], live.stop ?? "") ?? pane?.querySelector<HTMLElement>("[data-after-pick]");
     live.onStop(null);
-    row?.focus({ preventScroll: true });
+    showAndFocus(row);
   };
   // The close mark in the card's top corner (the owner's review, 2026-12-15), in place of "Let it go": the Bay mode's.
   const close = (name: string) => <kit.CloseMark name={`Close ${name} card`} onClose={letGo} />;

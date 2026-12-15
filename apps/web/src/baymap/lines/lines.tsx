@@ -350,6 +350,16 @@ export function intoList(el: HTMLElement): void {
   if (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight)) toListTop(el);
 }
 
+/**
+ * Focus to where a pick let go returns it (a strip row, the strip's heading): its tab's panel shown first (`ct-show`,
+ * ./lines.tsx › Tabs), since a hidden panel can't take focus and it would drop to the page.
+ */
+export function showAndFocus(el: HTMLElement | null | undefined, how: FocusOptions = { preventScroll: true }): void {
+  if (!el?.isConnected) return;
+  el.dispatchEvent(new Event("ct-show", { bubbles: true }));
+  el.focus(how);
+}
+
 export type LinesViewProps = {
   /** The page's own drawing, at the Lines size: /map/lines/'s server render. Absent on the other map pages. */
   children?: ReactNode;
@@ -396,11 +406,12 @@ export function LinesView(p: LinesViewProps) {
   plRef.current = pl;
 
   // The station in the address is read once the view is here, and let go when it goes (another view, another
-  // shortcut): `?stop=` is Lines' own.
+  // shortcut): `?stop=` is Lines' own. The pane's tab isn't kept either: the next visit opens on Line.
   useEffect(() => {
     const id = readStop(location.search);
     if (id) share({ stop: id });
     return () => {
+      if (shared.tab !== "line") share({ tab: "line" });
       if (!shared.stop) return;
       share({ stop: null });
       history.replaceState(history.state, "", withStop(new URL(location.href), null));
@@ -593,7 +604,7 @@ export function LinesView(p: LinesViewProps) {
       const from = shared.from;
       if (pl.pick) pl.onPick(null);
       if (pl.stop) pl.onStop(null);
-      if (from?.isConnected) from.focus();
+      showAndFocus(from, {});
     };
     addEventListener("keydown", onEsc);
     return () => removeEventListener("keydown", onEsc);
@@ -701,30 +712,38 @@ const TABS: { id: LinesTab; label: string; controls: string }[] = [
  * The pane's two tabs under the pick's card (the owner's review, 2026-12-15): the kit's SegmentedControl as a tablist
  * (arrow keys, Home and End), and one panel shown. Both panels stay drawn, the other `hidden`, so a card opened under
  * On the map is still open when the rider comes back to it, and nothing in the hidden one is reached by the keyboard.
- * "Line" is shown first, and again when a train is picked (the island's pick, from wherever it came). The phone's
- * Systems button sends `ct-show` from On the map's heading: the panel shows at once, before focus moves to it.
+ * "Line" is shown first, and again when a train is picked (the island's pick, from wherever it came). `ct-show`, sent
+ * from inside a panel, shows that panel at once, before focus moves into it: the phone's Systems button sends it from
+ * On the map's heading, and letting a pick go sends it from the row focus returns to (`showAndFocus`), so focus never
+ * lands in the hidden panel and drops to the page.
  */
 function Tabs({ tab, pick, line, onTheMap }: { tab: LinesTab; pick: string | null; line: ReactNode; onTheMap?: ReactNode }) {
   const map = useRef<HTMLDivElement>(null);
+  const lineEl = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (pick) share({ tab: "line" });
   }, [pick]);
   useEffect(() => {
-    const el = map.current;
-    if (!el) return;
-    const show = () => {
-      el.hidden = false;
-      const other = document.getElementById(PANEL.line);
-      if (other) other.hidden = true;
-      share({ tab: "map" });
-    };
-    el.addEventListener("ct-show", show);
-    return () => el.removeEventListener("ct-show", show);
+    const panels = [
+      [map.current, lineEl.current, "map"],
+      [lineEl.current, map.current, "line"],
+    ] as const;
+    const undo = panels.map(([el, other, id]) => {
+      if (!el) return () => {};
+      const show = () => {
+        el.hidden = false;
+        if (other) other.hidden = true;
+        share({ tab: id });
+      };
+      el.addEventListener("ct-show", show);
+      return () => el.removeEventListener("ct-show", show);
+    });
+    return () => undo.forEach((u) => u());
   }, []);
   return (
     <>
       <SegmentedControl className={l.tabs} label="Lines panel" items={TABS} value={tab} onChange={(id) => share({ tab: id as LinesTab })} />
-      <div id={PANEL.line} role="tabpanel" aria-label="Line" hidden={tab !== "line"} data-tab-panel="line">{line}</div>
+      <div id={PANEL.line} ref={lineEl} role="tabpanel" aria-label="Line" hidden={tab !== "line"} data-tab-panel="line">{line}</div>
       <div id={PANEL.map} ref={map} role="tabpanel" aria-label="On the map" hidden={tab !== "map"} data-tab-panel="map">{onTheMap}</div>
     </>
   );

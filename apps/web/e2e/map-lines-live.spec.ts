@@ -582,6 +582,65 @@ test.describe("the pane's two tabs", () => {
     await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
   });
 
+  for (const size of VIEWPORTS) {
+    test(`at ${size.width}: a pick let go with On the map shown (its close mark or Escape) shows Line and sends focus to its row, never to the page`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await open(page);
+      const { v } = await greenTrain(page);
+      const focusIn = () => page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        return { inPane: Boolean(a?.closest("#map-pane")), shown: Boolean(a?.checkVisibility()), tag: a?.tagName };
+      });
+      // The phone's sheet up to half once, by a stroke, where the strip is; it stays up after each let-go.
+      await toStrip(page);
+      const pickFromRow = async () => {
+        await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
+        await row(page, v.id).click();
+        await expect(card(page)).toBeAttached();
+        await tab(page, "On the map").click();
+        await expect(panel(page, "line")).toBeHidden();
+      };
+      // The train's close mark, by the keyboard.
+      await pickFromRow();
+      await card(page).getByRole("button", { name: "Stop following this train" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(card(page)).toHaveCount(0);
+      await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+      await expect(row(page, v.id)).toBeFocused();
+      expect(await focusIn()).toEqual({ inPane: true, shown: true, tag: "BUTTON" });
+      // Escape, with focus on the On the map tab.
+      await pickFromRow();
+      await tab(page, "On the map").focus();
+      await page.keyboard.press("Escape");
+      await expect(card(page)).toHaveCount(0);
+      await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+      await expect(row(page, v.id)).toBeFocused();
+      // A station picked on the drawing while On the map is shown (the tab stays there), let go by its close mark.
+      await tab(page, "On the map").click();
+      await pressStation(page, OPEN_STOP);
+      await expect(stationCard(page)).toBeAttached();
+      await expect(tab(page, "On the map")).toHaveAttribute("aria-selected", "true");
+      await stationCard(page).getByRole("button", { name: /^Close .*’s card$/ }).focus();
+      await page.keyboard.press("Enter");
+      await expect(stationCard(page)).toHaveCount(0);
+      await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(`#map-pane [data-strip] [data-stop-row="${OPEN_STOP}"]`)).toBeFocused();
+      expect((await focusIn()).shown).toBe(true);
+    });
+  }
+
+  test("leaving Lines by a shortcut and coming back opens on Line", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await tab(page, "On the map").click();
+    const views = page.getByRole("navigation", { name: "Map views" });
+    await views.getByRole("link", { name: "Bay", exact: true }).click();
+    await expect(page).toHaveURL(/\/map\/$/);
+    await views.getByRole("link", { name: "Lines", exact: true }).click();
+    await expect(page).toHaveURL(/\/map\/lines\/$/);
+    await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+  });
+
   test("on a phone, the Systems button shows On the map and puts focus on its heading", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);
