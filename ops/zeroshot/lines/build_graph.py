@@ -267,29 +267,30 @@ def build(planner_text, stage_list, rounds, gate_tries):
         "writeBindings": [{"value": {"node": "planner", "channel": "out", "path": ["plan"]}, "target": ["plan"]}],
         "attempts": 1,
     }
+    # With no planner text the plan comes in with the task: a run that picks up after an earlier one.
     children = [planner,
                 {"kind": "choice", "name": "planner_result", "state": state(), "promotedStatePaths": [],
                  "branches": [{"when": failed("planner"), "node": fail("planner_failed")}],
-                 "otherwise": carry_on("planned")}]
+                 "otherwise": carry_on("planned")}] if planner_text else []
     for s in stage_list:
         children += stage(s)
     children.append({"kind": "succeed", "name": "done", "output": {"kind": "null"}, "bindings": []})
     return {
         "profile": "openengine.graph.full/v1",
-        "initialInput": record(task=STR),
+        "initialInput": record(task=STR) if planner_text else record(task=STR, plan=STR),
         "policy": {"policy": "policy.native-v2@1", "default": "deny"},
         "root": {"kind": "seq", "name": "run", "state": state(), "children": children, "promotedStatePaths": []},
     }
 
 
-def runtime(stage_list, models, gate):
+def runtime(stage_list, models, gate, planner=True):
     def agent(kind):
         binding = {"kind": "agent", **copy.deepcopy(models[kind])}
         if not binding.get("harnessConfig", {"args": [1]})["args"]:
             del binding["harnessConfig"]
         return binding
 
-    nodes = {"planner": agent("planner")}
+    nodes = {"planner": agent("planner")} if planner else {}
     for s in stage_list:
         n = s["n"]
         if s["neon"]:
@@ -314,6 +315,13 @@ if __name__ == "__main__":
         planner_text, stage_list = trial_stages()
         gate = {"kind": "script", "command": ["python3", "gate.py"], "connections": {}}
         write(pathlib.Path(sys.argv[2]), build(planner_text, stage_list, 3, 3), runtime(stage_list, TRIAL_MODELS, gate))
+    elif len(sys.argv) > 2 and sys.argv[1] == "--from":
+        # The stages from this one on, with no planner: `plan` is given beside `task` in the input.
+        first = int(sys.argv[2])
+        _, stage_list = stages()
+        stage_list = [s for s in stage_list if s["n"] >= first]
+        write(HERE / f"from-stage-{first}", build(None, stage_list, ROUNDS, GATE_TRIES),
+              runtime(stage_list, MODELS, GATE, planner=False))
     else:
         planner_text, stage_list = stages()
         write(HERE, build(planner_text, stage_list, ROUNDS, GATE_TRIES), runtime(stage_list, MODELS, GATE))
