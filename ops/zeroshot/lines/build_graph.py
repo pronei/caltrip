@@ -57,10 +57,10 @@ TRIAL_MODELS = {
 GATE = {"kind": "script", "command": ["python3", "ops/zeroshot/lines/gate.py"], "connections": {}}
 
 
-def blocks():
+def blocks(name="instructions.md"):
     """The fenced `text` blocks of instructions.md, by the heading they sit under."""
     found = {}
-    for part in (HERE / "instructions.md").read_text().split("\n## ")[1:]:
+    for part in (HERE / name).read_text().split("\n## ")[1:]:
         heading, body = part.split("\n", 1)
         found[heading.strip()] = re.findall(r"```text\n(.*?)\n```", body, re.S)
     return found
@@ -119,12 +119,12 @@ def fields(stage_list):
         f[f"phase_s{n}"] = PHASE
         for name in ("gateFeedback", "codeFeedback", "acceptanceFeedback", "reviewContext"):
             f[f"{name}_s{n}"] = STR
-        if s["neon"]:
+        if s["neon"] and s["claude"]:
             f[f"reviewContextB_s{n}"] = STR
     return f
 
 
-def build(planner_text, stage_list, rounds, gate_tries):
+def build(planner_text, stage_list, rounds, gate_tries, rounds_at=None):
     all_fields = fields(stage_list)
 
     def state():
@@ -177,7 +177,7 @@ def build(planner_text, stage_list, rounds, gate_tries):
         return node
 
     def stage(s):
-        n, two = s["n"], bool(s["neon"])
+        n, two = s["n"], bool(s["neon"]) and bool(s["claude"])
         phase, gate_fb, code_fb, acc_fb = f"phase_s{n}", f"gateFeedback_s{n}", f"codeFeedback_s{n}", f"acceptanceFeedback_s{n}"
         context, context_b = f"reviewContext_s{n}", f"reviewContextB_s{n}"
         kept = [[phase], [gate_fb], [code_fb], [acc_fb]]
@@ -192,7 +192,7 @@ def build(planner_text, stage_list, rounds, gate_tries):
             writer_failed = {"kind": "any", "guards": [failed(a), failed(b)]}
         else:
             a = f"writer_s{n}"
-            writers = writer(a, s["claude"], n, context)
+            writers = writer(a, s["claude"] or s["neon"], n, context)
             writer_failed = failed(a)
 
         seen = [("task", "task"), ("plan", "plan"), ("reviewContext", context)]
@@ -236,7 +236,7 @@ def build(planner_text, stage_list, rounds, gate_tries):
             ],
         }
         loop = {
-            "kind": "loop", "name": f"stage{n}_loop", "state": state(), "maxIterations": rounds, "promotedStatePaths": kept,
+            "kind": "loop", "name": f"stage{n}_loop", "state": state(), "maxIterations": (rounds_at or {}).get(n, rounds), "promotedStatePaths": kept,
             "until": {"kind": "all", "guards": [accepted(acceptance), accepted(code)]},
             "body": {"kind": "seq", "name": f"round_s{n}", "state": state(), "promotedStatePaths": kept,
                      "children": [
@@ -293,11 +293,11 @@ def runtime(stage_list, models, gate, planner=True):
     nodes = {"planner": agent("planner")} if planner else {}
     for s in stage_list:
         n = s["n"]
-        if s["neon"]:
+        if s["neon"] and s["claude"]:
             nodes[f"writerA_s{n}"] = agent("claude_writer")
             nodes[f"writerB_s{n}"] = agent("neon_writer")
         else:
-            nodes[f"writer_s{n}"] = agent("claude_writer")
+            nodes[f"writer_s{n}"] = agent("claude_writer" if s["claude"] else "neon_writer")
         nodes[f"gate_s{n}"] = copy.deepcopy(gate)
         nodes[f"code_s{n}"] = agent("code")
         nodes[f"acceptance_s{n}"] = agent("acceptance")
@@ -322,6 +322,22 @@ if __name__ == "__main__":
         stage_list = [s for s in stage_list if s["n"] >= first]
         write(HERE / f"from-stage-{first}", build(None, stage_list, ROUNDS, GATE_TRIES),
               runtime(stage_list, MODELS, GATE, planner=False))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--owner-review":
+        # Two stages after the Lines run: the owner's points on Opus, then visual polish on Neon by API key.
+        text, more = blocks(), blocks("owner-review.md")
+        writers, reviewers = more["Stage lines"][0].split("\n"), more["Stage lines"][1].split("\n")
+        code, acceptance = text["Code review (after its stage line)"][0], text["Acceptance review (after its stage line)"][0]
+        stage_list = [
+            {"n": 1, "claude": f"{writers[0]} {more['Claude writer (after its stage line)'][0]}", "neon": None,
+             "code": f"{reviewers[0]} {code}", "acceptance": f"{reviewers[0]} {acceptance}"},
+            {"n": 2, "claude": None, "neon": f"{writers[1]} {more['Polish writer (after its stage line)'][0]}",
+             "code": f"{reviewers[1]} {code}", "acceptance": f"{reviewers[1]} {acceptance}"},
+        ]
+        models = {**MODELS, "neon_writer": {"lane": NEON, "model": "gemini-4-neon", "effort": "xhigh",
+                                            "sessionScope": "node_instance",
+                                            "connections": {"google": ["GEMINI_API_KEY"]}}}
+        write(HERE / "owner-review", build(None, stage_list, ROUNDS, GATE_TRIES, rounds_at={2: 3}),
+              runtime(stage_list, models, GATE, planner=False))
     else:
         planner_text, stage_list = stages()
         write(HERE, build(planner_text, stage_list, ROUNDS, GATE_TRIES), runtime(stage_list, MODELS, GATE))

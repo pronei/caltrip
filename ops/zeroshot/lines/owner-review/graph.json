@@ -1,0 +1,4465 @@
+{
+ "profile": "openengine.graph.full/v1",
+ "initialInput": {
+  "kind": "record",
+  "fields": {
+   "task": {
+    "type": {
+     "kind": "string"
+    },
+    "required": true
+   },
+   "plan": {
+    "type": {
+     "kind": "string"
+    },
+    "required": true
+   }
+  }
+ },
+ "policy": {
+  "policy": "policy.native-v2@1",
+  "default": "deny"
+ },
+ "root": {
+  "kind": "seq",
+  "name": "run",
+  "state": {
+   "kind": "record",
+   "fields": {
+    "task": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "plan": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "continueItems": {
+     "type": {
+      "kind": "array",
+      "items": {
+       "kind": "null"
+      }
+     },
+     "required": true
+    },
+    "phase_s1": {
+     "type": {
+      "kind": "record",
+      "fields": {
+       "after": {
+        "type": {
+         "kind": "enum",
+         "values": [
+          "accepted",
+          "rejected"
+         ]
+        },
+        "required": false
+       }
+      }
+     },
+     "required": true
+    },
+    "gateFeedback_s1": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "codeFeedback_s1": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "acceptanceFeedback_s1": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "reviewContext_s1": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "phase_s2": {
+     "type": {
+      "kind": "record",
+      "fields": {
+       "after": {
+        "type": {
+         "kind": "enum",
+         "values": [
+          "accepted",
+          "rejected"
+         ]
+        },
+        "required": false
+       }
+      }
+     },
+     "required": true
+    },
+    "gateFeedback_s2": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "codeFeedback_s2": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "acceptanceFeedback_s2": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    },
+    "reviewContext_s2": {
+     "type": {
+      "kind": "string"
+     },
+     "required": true
+    }
+   }
+  },
+  "children": [
+   {
+    "kind": "loop",
+    "name": "stage1_loop",
+    "state": {
+     "kind": "record",
+     "fields": {
+      "task": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "plan": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "continueItems": {
+       "type": {
+        "kind": "array",
+        "items": {
+         "kind": "null"
+        }
+       },
+       "required": true
+      },
+      "phase_s1": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "phase_s2": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      }
+     }
+    },
+    "maxIterations": 10,
+    "promotedStatePaths": [
+     [
+      "phase_s1"
+     ],
+     [
+      "gateFeedback_s1"
+     ],
+     [
+      "codeFeedback_s1"
+     ],
+     [
+      "acceptanceFeedback_s1"
+     ]
+    ],
+    "until": {
+     "kind": "all",
+     "guards": [
+      {
+       "kind": "in",
+       "value": {
+        "name": "acceptance_s1",
+        "source": "signal",
+        "field": "verdict"
+       },
+       "labels": [
+        "accepted"
+       ]
+      },
+      {
+       "kind": "in",
+       "value": {
+        "name": "code_s1",
+        "source": "signal",
+        "field": "verdict"
+       },
+       "labels": [
+        "accepted"
+       ]
+      }
+     ]
+    },
+    "body": {
+     "kind": "seq",
+     "name": "round_s1",
+     "state": {
+      "kind": "record",
+      "fields": {
+       "task": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "plan": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "continueItems": {
+        "type": {
+         "kind": "array",
+         "items": {
+          "kind": "null"
+         }
+        },
+        "required": true
+       },
+       "phase_s1": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "phase_s2": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       }
+      }
+     },
+     "promotedStatePaths": [
+      [
+       "phase_s1"
+      ],
+      [
+       "gateFeedback_s1"
+      ],
+      [
+       "codeFeedback_s1"
+      ],
+      [
+       "acceptanceFeedback_s1"
+      ]
+     ],
+     "children": [
+      {
+       "kind": "loop",
+       "name": "gate1_loop",
+       "state": {
+        "kind": "record",
+        "fields": {
+         "task": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "plan": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "continueItems": {
+          "type": {
+           "kind": "array",
+           "items": {
+            "kind": "null"
+           }
+          },
+          "required": true
+         },
+         "phase_s1": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "phase_s2": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         }
+        }
+       },
+       "maxIterations": 5,
+       "promotedStatePaths": [
+        [
+         "phase_s1"
+        ],
+        [
+         "gateFeedback_s1"
+        ],
+        [
+         "reviewContext_s1"
+        ]
+       ],
+       "until": {
+        "kind": "any",
+        "guards": [
+         {
+          "kind": "in",
+          "value": {
+           "name": "gate_s1",
+           "source": "signal",
+           "field": "verdict"
+          },
+          "labels": [
+           "accepted"
+          ]
+         },
+         {
+          "kind": "in",
+          "value": {
+           "name": "gate_s1",
+           "source": "error",
+           "field": null
+          },
+          "labels": [
+           "crash",
+           "malformed",
+           "refusal",
+           "timeout"
+          ]
+         }
+        ]
+       },
+       "body": {
+        "kind": "seq",
+        "name": "build_s1",
+        "state": {
+         "kind": "record",
+         "fields": {
+          "task": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "plan": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "continueItems": {
+           "type": {
+            "kind": "array",
+            "items": {
+             "kind": "null"
+            }
+           },
+           "required": true
+          },
+          "phase_s1": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "phase_s2": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          }
+         }
+        },
+        "promotedStatePaths": [
+         [
+          "phase_s1"
+         ],
+         [
+          "gateFeedback_s1"
+         ],
+         [
+          "reviewContext_s1"
+         ]
+        ],
+        "children": [
+         {
+          "kind": "step",
+          "name": "writer_s1",
+          "worker": "caltrip.agent.writer-s1@1",
+          "instructions": "Stage 1 of 2: the owner's seven points, as the task lists them, each in its own commit or commits, with its tests, and with the docs and handoffs that describe what changed kept true. Implement this stage, and only that, fully in the shared workspace, on top of what is already committed. `task` holds the owner's points and the run's rules; `plan` holds what the earlier runs built and where it lives. Follow the repository's guidance (CLAUDE.md: the component rules, motion, data honesty) and the design in docs/design/lines-view/, except where a point of the owner's overrides it, and say in reviewContext each place it does. A kit change is its own commit with the component's README, preview.html and tests. Commit in the task's order, in the repository's commit style. Run this stage's checks with reasonable effort: `pnpm build && pnpm check`, the unit tests, and the browser specs this stage adds or changes; run the full browser suite once before you hand over. Do not repeat unchanged setup failures. Return fresh reviewContext on every visit with the commits made, completed checks in their output's own words, each point and whether its \"Done when\" is met, and remaining gaps. A box that needs a real phone, the pull request's preview or the owner is listed as not checked here, never as met. Do not leave unrelated unignored files in the repository checkout. Use current input on every visit. An empty phase means implementation; phase.after accepted or rejected means repair the required fixes in the latest gateFeedback, codeFeedback and acceptanceFeedback, and if there are none, change nothing and say so; advisory notes are optional. Other feedback is historical. Run relevant checks after repairs. Do not push branches, open or comment on pull requests or issues, or weaken forge restrictions.",
+          "input": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "output": {
+           "kind": "record",
+           "fields": {
+            "reviewContext": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "inputBindings": [
+           {
+            "target": [
+             "task"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "task"
+             ]
+            }
+           },
+           {
+            "target": [
+             "plan"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "plan"
+             ]
+            }
+           },
+           {
+            "target": [
+             "phase"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "phase_s1"
+             ]
+            }
+           },
+           {
+            "target": [
+             "gateFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "gateFeedback_s1"
+             ]
+            }
+           },
+           {
+            "target": [
+             "codeFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "codeFeedback_s1"
+             ]
+            }
+           },
+           {
+            "target": [
+             "acceptanceFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "acceptanceFeedback_s1"
+             ]
+            }
+           }
+          ],
+          "writeBindings": [
+           {
+            "value": {
+             "node": "writer_s1",
+             "channel": "out",
+             "path": [
+              "reviewContext"
+             ]
+            },
+            "target": [
+             "reviewContext_s1"
+            ]
+           }
+          ],
+          "attempts": 1
+         },
+         {
+          "kind": "choice",
+          "name": "writers_result_s1",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "promotedStatePaths": [
+           [
+            "phase_s1"
+           ],
+           [
+            "gateFeedback_s1"
+           ]
+          ],
+          "branches": [
+           {
+            "when": {
+             "kind": "in",
+             "value": {
+              "name": "writer_s1",
+              "source": "error",
+              "field": null
+             },
+             "labels": [
+              "crash",
+              "malformed",
+              "refusal",
+              "timeout"
+             ]
+            },
+            "node": {
+             "kind": "fail",
+             "name": "writer_failed_s1",
+             "reason": "writer_failed_s1"
+            }
+           }
+          ],
+          "otherwise": {
+           "kind": "verifier",
+           "name": "gate_s1",
+           "worker": "caltrip.verifier.gate-s1@1",
+           "input": {
+            "kind": "record",
+            "fields": {
+             "task": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           },
+           "output": {
+            "kind": "null"
+           },
+           "inputBindings": [
+            {
+             "target": [
+              "task"
+             ],
+             "value": {
+              "source": "state",
+              "path": [
+               "task"
+              ]
+             }
+            }
+           ],
+           "writeBindings": [
+            {
+             "value": {
+              "node": "gate_s1",
+              "channel": "signal",
+              "path": [
+               "verdict"
+              ]
+             },
+             "target": [
+              "phase_s1",
+              "after"
+             ]
+            },
+            {
+             "value": {
+              "node": "gate_s1",
+              "channel": "diagnostic",
+              "path": [
+               "message"
+              ]
+             },
+             "target": [
+              "gateFeedback_s1"
+             ]
+            }
+           ],
+           "attempts": 2,
+           "signals": {
+            "verdict": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "diagnostic": {
+            "kind": "record",
+            "fields": {
+             "message": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "kind": "choice",
+       "name": "gate_result_s1",
+       "state": {
+        "kind": "record",
+        "fields": {
+         "task": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "plan": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "continueItems": {
+          "type": {
+           "kind": "array",
+           "items": {
+            "kind": "null"
+           }
+          },
+          "required": true
+         },
+         "phase_s1": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "phase_s2": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         }
+        }
+       },
+       "promotedStatePaths": [
+        [
+         "phase_s1"
+        ],
+        [
+         "codeFeedback_s1"
+        ],
+        [
+         "acceptanceFeedback_s1"
+        ]
+       ],
+       "branches": [
+        {
+         "when": {
+          "kind": "in",
+          "value": {
+           "name": "gate_s1",
+           "source": "error",
+           "field": null
+          },
+          "labels": [
+           "crash",
+           "malformed",
+           "refusal",
+           "timeout"
+          ]
+         },
+         "node": {
+          "kind": "fail",
+          "name": "gate_failed_s1",
+          "reason": "gate_failed_s1"
+         }
+        },
+        {
+         "when": {
+          "kind": "in",
+          "value": {
+           "name": "gate1_loop",
+           "source": "group",
+           "field": "terminated"
+          },
+          "labels": [
+           "exhausted"
+          ]
+         },
+         "node": {
+          "kind": "fail",
+          "name": "stage1_gate_never_green",
+          "reason": "stage1_gate_never_green"
+         }
+        }
+       ],
+       "otherwise": {
+        "kind": "seq",
+        "name": "reviews_s1",
+        "state": {
+         "kind": "record",
+         "fields": {
+          "task": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "plan": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "continueItems": {
+           "type": {
+            "kind": "array",
+            "items": {
+             "kind": "null"
+            }
+           },
+           "required": true
+          },
+          "phase_s1": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "phase_s2": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          }
+         }
+        },
+        "promotedStatePaths": [
+         [
+          "phase_s1"
+         ],
+         [
+          "codeFeedback_s1"
+         ],
+         [
+          "acceptanceFeedback_s1"
+         ]
+        ],
+        "children": [
+         {
+          "kind": "par",
+          "name": "parallel_reviews_s1",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "join": {
+           "kind": "all"
+          },
+          "promotedStatePaths": [
+           [
+            "phase_s1"
+           ],
+           [
+            "codeFeedback_s1"
+           ],
+           [
+            "acceptanceFeedback_s1"
+           ]
+          ],
+          "branches": [
+           {
+            "kind": "verifier",
+            "name": "acceptance_s1",
+            "worker": "caltrip.verifier.acceptance-s1@1",
+            "input": {
+             "kind": "record",
+             "fields": {
+              "task": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "plan": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "reviewContext": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "gateFeedback": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "output": {
+             "kind": "null"
+            },
+            "inputBindings": [
+             {
+              "target": [
+               "task"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "task"
+               ]
+              }
+             },
+             {
+              "target": [
+               "plan"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "plan"
+               ]
+              }
+             },
+             {
+              "target": [
+               "reviewContext"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "reviewContext_s1"
+               ]
+              }
+             },
+             {
+              "target": [
+               "gateFeedback"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "gateFeedback_s1"
+               ]
+              }
+             }
+            ],
+            "writeBindings": [
+             {
+              "value": {
+               "node": "acceptance_s1",
+               "channel": "signal",
+               "path": [
+                "verdict"
+               ]
+              },
+              "target": [
+               "phase_s1",
+               "after"
+              ]
+             },
+             {
+              "value": {
+               "node": "acceptance_s1",
+               "channel": "diagnostic",
+               "path": [
+                "message"
+               ]
+              },
+              "target": [
+               "acceptanceFeedback_s1"
+              ]
+             }
+            ],
+            "attempts": 2,
+            "signals": {
+             "verdict": [
+              "accepted",
+              "rejected"
+             ]
+            },
+            "diagnostic": {
+             "kind": "record",
+             "fields": {
+              "message": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "instructions": "Stage 1 of 2: the owner's seven points. The brief is the task's list; each point's \"Done when\" is this stage's. Judge this stage against its brief, independently of the writers and of the code reviewer. Go through the brief's \"Done when\" list box by box and decide each from evidence you gather yourself, not from reviewContext, which is setup hints and not proof. Build it and run it: `pnpm build && pnpm check`, the tests the brief names, and for anything a rider sees, the page itself in a headless browser at 390\u00d7844 and 1440\u00d7900 in both themes. Look at the screenshots you take: say what is drawn, what overlaps, what cannot be read, and what a rule of the brief forbids. Walk the keyboard path the brief describes. Check each line the brief marks (call) was built as written, and that every time, count, place and connection shown comes from the data and says so. A box that needs a real phone, the pull request's preview or the owner cannot be decided here: list it as not checked, and do not reject for it. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. If mentioning validation, use only results stated directly by command output and do not infer counts. Reject only an unmet explicit requirement of the brief or a material defect caused or exposed by the change, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction, and name the part (A or B) each belongs to. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject changes that publish anything or weaken forge restrictions. Other nodes may be running in this workspace: inspect and verify, and change no file."
+           },
+           {
+            "kind": "verifier",
+            "name": "code_s1",
+            "worker": "caltrip.verifier.code-s1@1",
+            "input": {
+             "kind": "record",
+             "fields": {
+              "task": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "plan": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "reviewContext": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "gateFeedback": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "output": {
+             "kind": "null"
+            },
+            "inputBindings": [
+             {
+              "target": [
+               "task"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "task"
+               ]
+              }
+             },
+             {
+              "target": [
+               "plan"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "plan"
+               ]
+              }
+             },
+             {
+              "target": [
+               "reviewContext"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "reviewContext_s1"
+               ]
+              }
+             },
+             {
+              "target": [
+               "gateFeedback"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "gateFeedback_s1"
+               ]
+              }
+             }
+            ],
+            "writeBindings": [
+             {
+              "value": {
+               "node": "code_s1",
+               "channel": "diagnostic",
+               "path": [
+                "message"
+               ]
+              },
+              "target": [
+               "codeFeedback_s1"
+              ]
+             }
+            ],
+            "attempts": 2,
+            "signals": {
+             "verdict": [
+              "accepted",
+              "rejected"
+             ]
+            },
+            "diagnostic": {
+             "kind": "record",
+             "fields": {
+              "message": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "instructions": "Stage 1 of 2: the owner's seven points. The brief is the task's list; each point's \"Done when\" is this stage's. Review this stage's change: the commits made since the previous stage was accepted, and the callers they affect, riskiest first. Another reviewer judges the brief's \"Done when\" at the same time; your subject is the code. Trace contracts, state, errors, trust boundaries and resource use. Construct concrete failure scenarios, then try to disprove them through callers, guards and tests. Hold the change to CLAUDE.md: the component rules, motion, data honesty, the 70 KB first script on each page, no new dependency, generated files changed only through their sources, and nothing outside the paths the brief lists under \"You own\" without a reason given. Where two writers shared the stage, check that each stayed in its paths and that the interface between them is the plan's. Check that an earlier stage's accepted behaviour still holds where this one touched it. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. Keep the description focused on information useful to reviewers. If mentioning validation, use only results stated directly by command output and do not infer counts. Use reviewContext as setup hints, not proof. Run relevant available checks with reasonable effort; report results and gaps. Reject only a material defect caused or exposed by the change, or an unmet explicit requirement, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction, and name the part (A or B) each belongs to. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject changes that publish anything or weaken forge restrictions. Other nodes may be running in this workspace: inspect and verify, and change no file."
+           }
+          ]
+         },
+         {
+          "kind": "choice",
+          "name": "review_result_s1",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "promotedStatePaths": [],
+          "branches": [
+           {
+            "when": {
+             "kind": "any",
+             "guards": [
+              {
+               "kind": "in",
+               "value": {
+                "name": "acceptance_s1",
+                "source": "error",
+                "field": null
+               },
+               "labels": [
+                "crash",
+                "malformed",
+                "refusal",
+                "timeout"
+               ]
+              },
+              {
+               "kind": "in",
+               "value": {
+                "name": "code_s1",
+                "source": "error",
+                "field": null
+               },
+               "labels": [
+                "crash",
+                "malformed",
+                "refusal",
+                "timeout"
+               ]
+              }
+             ]
+            },
+            "node": {
+             "kind": "fail",
+             "name": "review_failed_s1",
+             "reason": "review_failed_s1"
+            }
+           }
+          ],
+          "otherwise": {
+           "kind": "map",
+           "name": "reviewed_s1",
+           "state": {
+            "kind": "record",
+            "fields": {
+             "task": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "plan": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "continueItems": {
+              "type": {
+               "kind": "array",
+               "items": {
+                "kind": "null"
+               }
+              },
+              "required": true
+             },
+             "phase_s1": {
+              "type": {
+               "kind": "record",
+               "fields": {
+                "after": {
+                 "type": {
+                  "kind": "enum",
+                  "values": [
+                   "accepted",
+                   "rejected"
+                  ]
+                 },
+                 "required": false
+                }
+               }
+              },
+              "required": true
+             },
+             "gateFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "codeFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "acceptanceFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "reviewContext_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "phase_s2": {
+              "type": {
+               "kind": "record",
+               "fields": {
+                "after": {
+                 "type": {
+                  "kind": "enum",
+                  "values": [
+                   "accepted",
+                   "rejected"
+                  ]
+                 },
+                 "required": false
+                }
+               }
+              },
+              "required": true
+             },
+             "gateFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "codeFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "acceptanceFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "reviewContext_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           },
+           "body": {
+            "kind": "fail",
+            "name": "reviewed_s1_invalid",
+            "reason": "reviewed_s1_invalid"
+           },
+           "over": {
+            "source": "state",
+            "path": [
+             "continueItems"
+            ]
+           },
+           "maxItems": 1,
+           "promotedStatePaths": []
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "kind": "choice",
+    "name": "stage1_result",
+    "state": {
+     "kind": "record",
+     "fields": {
+      "task": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "plan": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "continueItems": {
+       "type": {
+        "kind": "array",
+        "items": {
+         "kind": "null"
+        }
+       },
+       "required": true
+      },
+      "phase_s1": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "phase_s2": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      }
+     }
+    },
+    "promotedStatePaths": [],
+    "branches": [
+     {
+      "when": {
+       "kind": "in",
+       "value": {
+        "name": "stage1_loop",
+        "source": "group",
+        "field": "terminated"
+       },
+       "labels": [
+        "exhausted"
+       ]
+      },
+      "node": {
+       "kind": "fail",
+       "name": "stage1_attempts_exhausted",
+       "reason": "stage1_attempts_exhausted"
+      }
+     }
+    ],
+    "otherwise": {
+     "kind": "map",
+     "name": "stage1_accepted",
+     "state": {
+      "kind": "record",
+      "fields": {
+       "task": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "plan": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "continueItems": {
+        "type": {
+         "kind": "array",
+         "items": {
+          "kind": "null"
+         }
+        },
+        "required": true
+       },
+       "phase_s1": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "phase_s2": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       }
+      }
+     },
+     "body": {
+      "kind": "fail",
+      "name": "stage1_accepted_invalid",
+      "reason": "stage1_accepted_invalid"
+     },
+     "over": {
+      "source": "state",
+      "path": [
+       "continueItems"
+      ]
+     },
+     "maxItems": 1,
+     "promotedStatePaths": []
+    }
+   },
+   {
+    "kind": "loop",
+    "name": "stage2_loop",
+    "state": {
+     "kind": "record",
+     "fields": {
+      "task": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "plan": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "continueItems": {
+       "type": {
+        "kind": "array",
+        "items": {
+         "kind": "null"
+        }
+       },
+       "required": true
+      },
+      "phase_s1": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "phase_s2": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      }
+     }
+    },
+    "maxIterations": 3,
+    "promotedStatePaths": [
+     [
+      "phase_s2"
+     ],
+     [
+      "gateFeedback_s2"
+     ],
+     [
+      "codeFeedback_s2"
+     ],
+     [
+      "acceptanceFeedback_s2"
+     ]
+    ],
+    "until": {
+     "kind": "all",
+     "guards": [
+      {
+       "kind": "in",
+       "value": {
+        "name": "acceptance_s2",
+        "source": "signal",
+        "field": "verdict"
+       },
+       "labels": [
+        "accepted"
+       ]
+      },
+      {
+       "kind": "in",
+       "value": {
+        "name": "code_s2",
+        "source": "signal",
+        "field": "verdict"
+       },
+       "labels": [
+        "accepted"
+       ]
+      }
+     ]
+    },
+    "body": {
+     "kind": "seq",
+     "name": "round_s2",
+     "state": {
+      "kind": "record",
+      "fields": {
+       "task": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "plan": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "continueItems": {
+        "type": {
+         "kind": "array",
+         "items": {
+          "kind": "null"
+         }
+        },
+        "required": true
+       },
+       "phase_s1": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "phase_s2": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       }
+      }
+     },
+     "promotedStatePaths": [
+      [
+       "phase_s2"
+      ],
+      [
+       "gateFeedback_s2"
+      ],
+      [
+       "codeFeedback_s2"
+      ],
+      [
+       "acceptanceFeedback_s2"
+      ]
+     ],
+     "children": [
+      {
+       "kind": "loop",
+       "name": "gate2_loop",
+       "state": {
+        "kind": "record",
+        "fields": {
+         "task": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "plan": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "continueItems": {
+          "type": {
+           "kind": "array",
+           "items": {
+            "kind": "null"
+           }
+          },
+          "required": true
+         },
+         "phase_s1": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "phase_s2": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         }
+        }
+       },
+       "maxIterations": 5,
+       "promotedStatePaths": [
+        [
+         "phase_s2"
+        ],
+        [
+         "gateFeedback_s2"
+        ],
+        [
+         "reviewContext_s2"
+        ]
+       ],
+       "until": {
+        "kind": "any",
+        "guards": [
+         {
+          "kind": "in",
+          "value": {
+           "name": "gate_s2",
+           "source": "signal",
+           "field": "verdict"
+          },
+          "labels": [
+           "accepted"
+          ]
+         },
+         {
+          "kind": "in",
+          "value": {
+           "name": "gate_s2",
+           "source": "error",
+           "field": null
+          },
+          "labels": [
+           "crash",
+           "malformed",
+           "refusal",
+           "timeout"
+          ]
+         }
+        ]
+       },
+       "body": {
+        "kind": "seq",
+        "name": "build_s2",
+        "state": {
+         "kind": "record",
+         "fields": {
+          "task": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "plan": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "continueItems": {
+           "type": {
+            "kind": "array",
+            "items": {
+             "kind": "null"
+            }
+           },
+           "required": true
+          },
+          "phase_s1": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "phase_s2": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          }
+         }
+        },
+        "promotedStatePaths": [
+         [
+          "phase_s2"
+         ],
+         [
+          "gateFeedback_s2"
+         ],
+         [
+          "reviewContext_s2"
+         ]
+        ],
+        "children": [
+         {
+          "kind": "step",
+          "name": "writer_s2",
+          "worker": "caltrip.agent.writer-s2@1",
+          "instructions": "Stage 2 of 2: visual polish of the Lines view and its pane, as the task's last section describes. Stage 1 is accepted; change what a rider sees, not what the page does. Polish what a rider sees on the Lines view (/map/lines/) and its pane, and only that, in the shared workspace, on top of what is already committed. `task` says what to look for and what to leave alone. Work by looking: build the site as the task says, open the page in a headless browser at 1440\u00d7900 and 390\u00d7844 in both themes at each of the three sizes, with a train picked, a station picked and each pane tab shown, and look at the pictures beside the boards in docs/design/lines-view/. Fix what reads badly: names that touch a stroke or each other, uneven spacing and alignment, marks off their lines, weak contrast, controls that crowd the diagram, cramped or ragged rows in the pane. Prefer the stylesheet and the layout file to component code; change no behaviour, no copy, no data and no test's meaning. Use only the design tokens; nothing bounces or loops; every animation keeps its reduced-motion twin. You have a small budget: make the few changes that matter most, each a small commit that says what it fixes, and stop. Before you hand over run `pnpm build && pnpm check` and the browser specs for the Lines view. Return reviewContext with the commits made, what you looked at, what you changed and why, what still reads badly, and the checks' results in their output's own words. Pictures you take go into apps/web/qa-output/, never into a commit. Use current input on every visit. An empty phase means polish; phase.after accepted or rejected means repair the required fixes in the latest gateFeedback, codeFeedback and acceptanceFeedback, and if there are none, change nothing and say so. Do not push branches, open or comment on pull requests or issues, or weaken forge restrictions.",
+          "input": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "output": {
+           "kind": "record",
+           "fields": {
+            "reviewContext": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "inputBindings": [
+           {
+            "target": [
+             "task"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "task"
+             ]
+            }
+           },
+           {
+            "target": [
+             "plan"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "plan"
+             ]
+            }
+           },
+           {
+            "target": [
+             "phase"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "phase_s2"
+             ]
+            }
+           },
+           {
+            "target": [
+             "gateFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "gateFeedback_s2"
+             ]
+            }
+           },
+           {
+            "target": [
+             "codeFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "codeFeedback_s2"
+             ]
+            }
+           },
+           {
+            "target": [
+             "acceptanceFeedback"
+            ],
+            "value": {
+             "source": "state",
+             "path": [
+              "acceptanceFeedback_s2"
+             ]
+            }
+           }
+          ],
+          "writeBindings": [
+           {
+            "value": {
+             "node": "writer_s2",
+             "channel": "out",
+             "path": [
+              "reviewContext"
+             ]
+            },
+            "target": [
+             "reviewContext_s2"
+            ]
+           }
+          ],
+          "attempts": 1
+         },
+         {
+          "kind": "choice",
+          "name": "writers_result_s2",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "promotedStatePaths": [
+           [
+            "phase_s2"
+           ],
+           [
+            "gateFeedback_s2"
+           ]
+          ],
+          "branches": [
+           {
+            "when": {
+             "kind": "in",
+             "value": {
+              "name": "writer_s2",
+              "source": "error",
+              "field": null
+             },
+             "labels": [
+              "crash",
+              "malformed",
+              "refusal",
+              "timeout"
+             ]
+            },
+            "node": {
+             "kind": "fail",
+             "name": "writer_failed_s2",
+             "reason": "writer_failed_s2"
+            }
+           }
+          ],
+          "otherwise": {
+           "kind": "verifier",
+           "name": "gate_s2",
+           "worker": "caltrip.verifier.gate-s2@1",
+           "input": {
+            "kind": "record",
+            "fields": {
+             "task": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           },
+           "output": {
+            "kind": "null"
+           },
+           "inputBindings": [
+            {
+             "target": [
+              "task"
+             ],
+             "value": {
+              "source": "state",
+              "path": [
+               "task"
+              ]
+             }
+            }
+           ],
+           "writeBindings": [
+            {
+             "value": {
+              "node": "gate_s2",
+              "channel": "signal",
+              "path": [
+               "verdict"
+              ]
+             },
+             "target": [
+              "phase_s2",
+              "after"
+             ]
+            },
+            {
+             "value": {
+              "node": "gate_s2",
+              "channel": "diagnostic",
+              "path": [
+               "message"
+              ]
+             },
+             "target": [
+              "gateFeedback_s2"
+             ]
+            }
+           ],
+           "attempts": 2,
+           "signals": {
+            "verdict": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "diagnostic": {
+            "kind": "record",
+            "fields": {
+             "message": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "kind": "choice",
+       "name": "gate_result_s2",
+       "state": {
+        "kind": "record",
+        "fields": {
+         "task": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "plan": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "continueItems": {
+          "type": {
+           "kind": "array",
+           "items": {
+            "kind": "null"
+           }
+          },
+          "required": true
+         },
+         "phase_s1": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s1": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "phase_s2": {
+          "type": {
+           "kind": "record",
+           "fields": {
+            "after": {
+             "type": {
+              "kind": "enum",
+              "values": [
+               "accepted",
+               "rejected"
+              ]
+             },
+             "required": false
+            }
+           }
+          },
+          "required": true
+         },
+         "gateFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "codeFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "acceptanceFeedback_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         },
+         "reviewContext_s2": {
+          "type": {
+           "kind": "string"
+          },
+          "required": true
+         }
+        }
+       },
+       "promotedStatePaths": [
+        [
+         "phase_s2"
+        ],
+        [
+         "codeFeedback_s2"
+        ],
+        [
+         "acceptanceFeedback_s2"
+        ]
+       ],
+       "branches": [
+        {
+         "when": {
+          "kind": "in",
+          "value": {
+           "name": "gate_s2",
+           "source": "error",
+           "field": null
+          },
+          "labels": [
+           "crash",
+           "malformed",
+           "refusal",
+           "timeout"
+          ]
+         },
+         "node": {
+          "kind": "fail",
+          "name": "gate_failed_s2",
+          "reason": "gate_failed_s2"
+         }
+        },
+        {
+         "when": {
+          "kind": "in",
+          "value": {
+           "name": "gate2_loop",
+           "source": "group",
+           "field": "terminated"
+          },
+          "labels": [
+           "exhausted"
+          ]
+         },
+         "node": {
+          "kind": "fail",
+          "name": "stage2_gate_never_green",
+          "reason": "stage2_gate_never_green"
+         }
+        }
+       ],
+       "otherwise": {
+        "kind": "seq",
+        "name": "reviews_s2",
+        "state": {
+         "kind": "record",
+         "fields": {
+          "task": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "plan": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "continueItems": {
+           "type": {
+            "kind": "array",
+            "items": {
+             "kind": "null"
+            }
+           },
+           "required": true
+          },
+          "phase_s1": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s1": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "phase_s2": {
+           "type": {
+            "kind": "record",
+            "fields": {
+             "after": {
+              "type": {
+               "kind": "enum",
+               "values": [
+                "accepted",
+                "rejected"
+               ]
+              },
+              "required": false
+             }
+            }
+           },
+           "required": true
+          },
+          "gateFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "codeFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "acceptanceFeedback_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          },
+          "reviewContext_s2": {
+           "type": {
+            "kind": "string"
+           },
+           "required": true
+          }
+         }
+        },
+        "promotedStatePaths": [
+         [
+          "phase_s2"
+         ],
+         [
+          "codeFeedback_s2"
+         ],
+         [
+          "acceptanceFeedback_s2"
+         ]
+        ],
+        "children": [
+         {
+          "kind": "par",
+          "name": "parallel_reviews_s2",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "join": {
+           "kind": "all"
+          },
+          "promotedStatePaths": [
+           [
+            "phase_s2"
+           ],
+           [
+            "codeFeedback_s2"
+           ],
+           [
+            "acceptanceFeedback_s2"
+           ]
+          ],
+          "branches": [
+           {
+            "kind": "verifier",
+            "name": "acceptance_s2",
+            "worker": "caltrip.verifier.acceptance-s2@1",
+            "input": {
+             "kind": "record",
+             "fields": {
+              "task": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "plan": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "reviewContext": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "gateFeedback": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "output": {
+             "kind": "null"
+            },
+            "inputBindings": [
+             {
+              "target": [
+               "task"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "task"
+               ]
+              }
+             },
+             {
+              "target": [
+               "plan"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "plan"
+               ]
+              }
+             },
+             {
+              "target": [
+               "reviewContext"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "reviewContext_s2"
+               ]
+              }
+             },
+             {
+              "target": [
+               "gateFeedback"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "gateFeedback_s2"
+               ]
+              }
+             }
+            ],
+            "writeBindings": [
+             {
+              "value": {
+               "node": "acceptance_s2",
+               "channel": "signal",
+               "path": [
+                "verdict"
+               ]
+              },
+              "target": [
+               "phase_s2",
+               "after"
+              ]
+             },
+             {
+              "value": {
+               "node": "acceptance_s2",
+               "channel": "diagnostic",
+               "path": [
+                "message"
+               ]
+              },
+              "target": [
+               "acceptanceFeedback_s2"
+              ]
+             }
+            ],
+            "attempts": 2,
+            "signals": {
+             "verdict": [
+              "accepted",
+              "rejected"
+             ]
+            },
+            "diagnostic": {
+             "kind": "record",
+             "fields": {
+              "message": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "instructions": "Stage 2 of 2: visual polish of the Lines view and its pane. The brief is the task's last section. Reject a change that alters behaviour, breaks a rule of CLAUDE.md, or makes something harder to read than it was; accept polish that is small. Judge this stage against its brief, independently of the writers and of the code reviewer. Go through the brief's \"Done when\" list box by box and decide each from evidence you gather yourself, not from reviewContext, which is setup hints and not proof. Build it and run it: `pnpm build && pnpm check`, the tests the brief names, and for anything a rider sees, the page itself in a headless browser at 390\u00d7844 and 1440\u00d7900 in both themes. Look at the screenshots you take: say what is drawn, what overlaps, what cannot be read, and what a rule of the brief forbids. Walk the keyboard path the brief describes. Check each line the brief marks (call) was built as written, and that every time, count, place and connection shown comes from the data and says so. A box that needs a real phone, the pull request's preview or the owner cannot be decided here: list it as not checked, and do not reject for it. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. If mentioning validation, use only results stated directly by command output and do not infer counts. Reject only an unmet explicit requirement of the brief or a material defect caused or exposed by the change, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction, and name the part (A or B) each belongs to. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject changes that publish anything or weaken forge restrictions. Other nodes may be running in this workspace: inspect and verify, and change no file."
+           },
+           {
+            "kind": "verifier",
+            "name": "code_s2",
+            "worker": "caltrip.verifier.code-s2@1",
+            "input": {
+             "kind": "record",
+             "fields": {
+              "task": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "plan": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "reviewContext": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              },
+              "gateFeedback": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "output": {
+             "kind": "null"
+            },
+            "inputBindings": [
+             {
+              "target": [
+               "task"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "task"
+               ]
+              }
+             },
+             {
+              "target": [
+               "plan"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "plan"
+               ]
+              }
+             },
+             {
+              "target": [
+               "reviewContext"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "reviewContext_s2"
+               ]
+              }
+             },
+             {
+              "target": [
+               "gateFeedback"
+              ],
+              "value": {
+               "source": "state",
+               "path": [
+                "gateFeedback_s2"
+               ]
+              }
+             }
+            ],
+            "writeBindings": [
+             {
+              "value": {
+               "node": "code_s2",
+               "channel": "diagnostic",
+               "path": [
+                "message"
+               ]
+              },
+              "target": [
+               "codeFeedback_s2"
+              ]
+             }
+            ],
+            "attempts": 2,
+            "signals": {
+             "verdict": [
+              "accepted",
+              "rejected"
+             ]
+            },
+            "diagnostic": {
+             "kind": "record",
+             "fields": {
+              "message": {
+               "type": {
+                "kind": "string"
+               },
+               "required": true
+              }
+             }
+            },
+            "instructions": "Stage 2 of 2: visual polish of the Lines view and its pane. The brief is the task's last section. Reject a change that alters behaviour, breaks a rule of CLAUDE.md, or makes something harder to read than it was; accept polish that is small. Review this stage's change: the commits made since the previous stage was accepted, and the callers they affect, riskiest first. Another reviewer judges the brief's \"Done when\" at the same time; your subject is the code. Trace contracts, state, errors, trust boundaries and resource use. Construct concrete failure scenarios, then try to disprove them through callers, guards and tests. Hold the change to CLAUDE.md: the component rules, motion, data honesty, the 70 KB first script on each page, no new dependency, generated files changed only through their sources, and nothing outside the paths the brief lists under \"You own\" without a reason given. Where two writers shared the stage, check that each stayed in its paths and that the interface between them is the plan's. Check that an earlier stage's accepted behaviour still holds where this one touched it. Provide an accurate, informative prospective pull request title and description for the complete change under review regardless of the verdict. Follow the repository's pull request conventions, use a ready (non-draft) title of at most 255 Unicode characters, and format slash-leading endpoint or command examples as literal Markdown. Keep the description focused on information useful to reviewers. If mentioning validation, use only results stated directly by command output and do not infer counts. Use reviewContext as setup hints, not proof. Run relevant available checks with reasonable effort; report results and gaps. Reject only a material defect caused or exposed by the change, or an unmet explicit requirement, supported by source or execution evidence. Give required fixes with location, impact and a concrete correction, and name the part (A or B) each belongs to. Use 'Required fixes:' only when rejecting; label other notes 'Advisory:'. Unavailable checks, unrelated failures and optional improvements are advisory. Reject changes that publish anything or weaken forge restrictions. Other nodes may be running in this workspace: inspect and verify, and change no file."
+           }
+          ]
+         },
+         {
+          "kind": "choice",
+          "name": "review_result_s2",
+          "state": {
+           "kind": "record",
+           "fields": {
+            "task": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "plan": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "continueItems": {
+             "type": {
+              "kind": "array",
+              "items": {
+               "kind": "null"
+              }
+             },
+             "required": true
+            },
+            "phase_s1": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s1": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "phase_s2": {
+             "type": {
+              "kind": "record",
+              "fields": {
+               "after": {
+                "type": {
+                 "kind": "enum",
+                 "values": [
+                  "accepted",
+                  "rejected"
+                 ]
+                },
+                "required": false
+               }
+              }
+             },
+             "required": true
+            },
+            "gateFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "codeFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "acceptanceFeedback_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            },
+            "reviewContext_s2": {
+             "type": {
+              "kind": "string"
+             },
+             "required": true
+            }
+           }
+          },
+          "promotedStatePaths": [],
+          "branches": [
+           {
+            "when": {
+             "kind": "any",
+             "guards": [
+              {
+               "kind": "in",
+               "value": {
+                "name": "acceptance_s2",
+                "source": "error",
+                "field": null
+               },
+               "labels": [
+                "crash",
+                "malformed",
+                "refusal",
+                "timeout"
+               ]
+              },
+              {
+               "kind": "in",
+               "value": {
+                "name": "code_s2",
+                "source": "error",
+                "field": null
+               },
+               "labels": [
+                "crash",
+                "malformed",
+                "refusal",
+                "timeout"
+               ]
+              }
+             ]
+            },
+            "node": {
+             "kind": "fail",
+             "name": "review_failed_s2",
+             "reason": "review_failed_s2"
+            }
+           }
+          ],
+          "otherwise": {
+           "kind": "map",
+           "name": "reviewed_s2",
+           "state": {
+            "kind": "record",
+            "fields": {
+             "task": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "plan": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "continueItems": {
+              "type": {
+               "kind": "array",
+               "items": {
+                "kind": "null"
+               }
+              },
+              "required": true
+             },
+             "phase_s1": {
+              "type": {
+               "kind": "record",
+               "fields": {
+                "after": {
+                 "type": {
+                  "kind": "enum",
+                  "values": [
+                   "accepted",
+                   "rejected"
+                  ]
+                 },
+                 "required": false
+                }
+               }
+              },
+              "required": true
+             },
+             "gateFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "codeFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "acceptanceFeedback_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "reviewContext_s1": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "phase_s2": {
+              "type": {
+               "kind": "record",
+               "fields": {
+                "after": {
+                 "type": {
+                  "kind": "enum",
+                  "values": [
+                   "accepted",
+                   "rejected"
+                  ]
+                 },
+                 "required": false
+                }
+               }
+              },
+              "required": true
+             },
+             "gateFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "codeFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "acceptanceFeedback_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             },
+             "reviewContext_s2": {
+              "type": {
+               "kind": "string"
+              },
+              "required": true
+             }
+            }
+           },
+           "body": {
+            "kind": "fail",
+            "name": "reviewed_s2_invalid",
+            "reason": "reviewed_s2_invalid"
+           },
+           "over": {
+            "source": "state",
+            "path": [
+             "continueItems"
+            ]
+           },
+           "maxItems": 1,
+           "promotedStatePaths": []
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "kind": "choice",
+    "name": "stage2_result",
+    "state": {
+     "kind": "record",
+     "fields": {
+      "task": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "plan": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "continueItems": {
+       "type": {
+        "kind": "array",
+        "items": {
+         "kind": "null"
+        }
+       },
+       "required": true
+      },
+      "phase_s1": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s1": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "phase_s2": {
+       "type": {
+        "kind": "record",
+        "fields": {
+         "after": {
+          "type": {
+           "kind": "enum",
+           "values": [
+            "accepted",
+            "rejected"
+           ]
+          },
+          "required": false
+         }
+        }
+       },
+       "required": true
+      },
+      "gateFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "codeFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "acceptanceFeedback_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      },
+      "reviewContext_s2": {
+       "type": {
+        "kind": "string"
+       },
+       "required": true
+      }
+     }
+    },
+    "promotedStatePaths": [],
+    "branches": [
+     {
+      "when": {
+       "kind": "in",
+       "value": {
+        "name": "stage2_loop",
+        "source": "group",
+        "field": "terminated"
+       },
+       "labels": [
+        "exhausted"
+       ]
+      },
+      "node": {
+       "kind": "fail",
+       "name": "stage2_attempts_exhausted",
+       "reason": "stage2_attempts_exhausted"
+      }
+     }
+    ],
+    "otherwise": {
+     "kind": "map",
+     "name": "stage2_accepted",
+     "state": {
+      "kind": "record",
+      "fields": {
+       "task": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "plan": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "continueItems": {
+        "type": {
+         "kind": "array",
+         "items": {
+          "kind": "null"
+         }
+        },
+        "required": true
+       },
+       "phase_s1": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s1": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "phase_s2": {
+        "type": {
+         "kind": "record",
+         "fields": {
+          "after": {
+           "type": {
+            "kind": "enum",
+            "values": [
+             "accepted",
+             "rejected"
+            ]
+           },
+           "required": false
+          }
+         }
+        },
+        "required": true
+       },
+       "gateFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "codeFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "acceptanceFeedback_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       },
+       "reviewContext_s2": {
+        "type": {
+         "kind": "string"
+        },
+        "required": true
+       }
+      }
+     },
+     "body": {
+      "kind": "fail",
+      "name": "stage2_accepted_invalid",
+      "reason": "stage2_accepted_invalid"
+     },
+     "over": {
+      "source": "state",
+      "path": [
+       "continueItems"
+      ]
+     },
+     "maxItems": 1,
+     "promotedStatePaths": []
+    }
+   },
+   {
+    "kind": "succeed",
+    "name": "done",
+    "output": {
+     "kind": "null"
+    },
+    "bindings": []
+   }
+  ],
+  "promotedStatePaths": []
+ }
+}

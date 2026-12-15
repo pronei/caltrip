@@ -1,0 +1,63 @@
+{
+  "harness": "claude",
+  "provider": "anthropic",
+  "nodes": {
+    "writer_s1": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "sessionScope": "node_instance"
+    },
+    "gate_s1": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s1": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s1": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "xhigh"
+    },
+    "writer_s2": {
+      "kind": "agent",
+      "lane": {
+        "harness": "antigravity",
+        "provider": "google"
+      },
+      "model": "gemini-4-neon",
+      "effort": "xhigh",
+      "sessionScope": "node_instance",
+      "connections": {
+        "google": [
+          "GEMINI_API_KEY"
+        ]
+      }
+    },
+    "gate_s2": {
+      "kind": "script",
+      "command": [
+        "python3",
+        "ops/zeroshot/lines/gate.py"
+      ],
+      "connections": {}
+    },
+    "code_s2": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "acceptance_s2": {
+      "kind": "agent",
+      "model": "claude-opus-5-5",
+      "effort": "xhigh"
+    }
+  }
+}
