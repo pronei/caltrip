@@ -1,4 +1,5 @@
-/* Colour: Caltrain is ink; other systems take their system-* token. Every state is also its own shape. */
+/* Colour: Caltrain is ink; other systems take their system-* token; `color` sets --ct-tmk inline, a line's own colour
+   over its system's. Every part below reads --ct-tmk, and every state is also its own shape. */
 .root { --ct-tmk: var(--ct-ink); display: inline-flex; flex: none; vertical-align: middle; }
 .root svg { display: block; overflow: visible; }
 .bart { --ct-tmk: var(--ct-system-bart); }

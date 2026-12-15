@@ -204,6 +204,14 @@ describe("paths", () => {
     expect(shortcutPath("station", "millbrae")).toBe("/map/millbrae/platforms/");
     expect(shortcutPath("bay")).toBe("/map/");
     expect(parsePath(shortcutPath("bay"))).toEqual({ shortcut: "bay" });
+    expect(shortcutPath("lines")).toBe("/map/lines/");
+    expect(shortcutPath("lines", "millbrae")).toBe("/map/lines/");
+    expect(parsePath("/map/lines/")).toEqual({ shortcut: "lines" });
+    expect(parsePath("/map/lines")).toEqual({ shortcut: "lines" });
+  });
+  it("Lines has an address of its own: no station's id is `lines`, so /map/lines/ never names an Area", () => {
+    expect(STATIONS.length).toBeGreaterThan(0);
+    expect(STATIONS.map((s) => s.id)).not.toContain("lines");
   });
   it("the retired Line view's address, /map/#line, is Bay", () => {
     expect(parsePath(new URL("https://x/map/#line").pathname)).toEqual({ shortcut: "bay" });

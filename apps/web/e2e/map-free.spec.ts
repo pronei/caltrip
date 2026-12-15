@@ -135,7 +135,7 @@ test.describe("on a wide screen", () => {
     }, p);
     for (const p of [at("san-francisco"), at("san-jose-diridon"), OAKLAND, HAYWARD]) expect(await onMap(p)).toBe(true);
     for (const p of [at("gilroy"), ANTIOCH, RICHMOND]) expect(await onMap(p)).toBe(false);
-    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Area", "Station"]);
+    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Lines", "Area", "Station"]);
   });
 
   test("at Bay, switching a system re-frames; once the map is dragged, switches leave it alone", async ({ page }) => {
@@ -196,10 +196,10 @@ test.describe("on a wide screen", () => {
   test("with only BART on, its lines take their own colours, which its key names", async ({ page }) => {
     await open(page);
     for (const name of [/^Caltrain/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
-    // BART's card, pinned open: its key lists its lines by name.
+    // BART's card, pinned open: its line chips name its lines (WP32), in the key's order; the key keeps the note.
     await page.locator("[data-system-card='bart'] button[aria-expanded]").click();
     const key = page.getByRole("region", { name: "BART on the map" });
-    await expect(key.locator("li").filter({ hasText: /^(Blue|Green|Grey|Orange|Red|Yellow)$/ })).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
+    await expect(page.getByRole("group", { name: "BART lines on the map" }).getByRole("button")).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
     await expect(key).toContainText("Each in its own colour now: BART is the only system on.");
     await expect.poll(async () => (await lines(page)).every((p) => p.system === "bart" && p.solo === true && /^#[0-9a-f]{6}$/.test(String(p.color)))).toBe(true);
     // A second system on: one colour per system again.
@@ -382,7 +382,9 @@ test.describe("without script", () => {
     await page.goto("/map/");
     const views = page.getByRole("navigation", { name: "Map views" });
     await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");
-    await expect(views.getByRole("link")).toHaveCount(3);
+    // Four since WP30: Lines goes to its own page.
+    await expect(views.getByRole("link")).toHaveCount(4);
+    await expect(views.getByRole("link", { name: "Lines" })).toHaveAttribute("href", "/map/lines/");
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);

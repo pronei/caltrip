@@ -913,6 +913,9 @@ const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];
 test.describe("before its data comes, and without script", () => {
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
   const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] button[aria-expanded]`);
+  // A system with several lines counts them before anything else (WP32): this week's network file's.
+  const COUNTED: Record<string, string> = { bart: "6 lines", vta: "4 lines", muni: "6 lines" };
+  const said = (id: string, words: string) => new RegExp(`, ${COUNTED[id]} · ${words}$`);
 
   test("the built Bay and Area pages assert no absence they can't know", async ({ request }) => {
     for (const path of ["/map/", "/map/millbrae/"]) {
@@ -963,21 +966,21 @@ test.describe("before its data comes, and without script", () => {
   test("with the stream connecting the cards say live data is on its way; answered without BART's row, BART has none", async ({ page }) => {
     const view = { ...NETWORK, systems: NETWORK.systems.filter((x) => x.system !== "bart"), vehicles: NETWORK.vehicles.filter((v) => v.system !== "bart") };
     const answer = await connecting(page, { network: view });
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     answer();
     // VTA's row came: the view arrived. BART's didn't: it has none.
     await expect.poll(async () => { await page.clock.runFor(50); return head(page, "vta").textContent(); }).toMatch(/positions from 511$/);
-    await expect(head(page, "bart")).toHaveText(/, No live data right now$/);
+    await expect(head(page, "bart")).toHaveText(said("bart", "No live data right now"));
   });
 
   test("a stream that hasn't answered by the client's 3 s stops saying live data is on its way", async ({ page }) => {
     await connecting(page, { network: NETWORK });
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     // Just short of the client's fallback timer: still connecting.
     await page.clock.runFor(2_000);
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     await page.clock.runFor(1_500);
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(said(id, "Getting live data…"));
   });
 
   // #240: a stream that hasn't answered in 3 s counts as answered by the client (browser.ts › the fallback timer); the
@@ -988,7 +991,7 @@ test.describe("before its data comes, and without script", () => {
     // The network stream never answers.
     await page.route(/\/sse\/network(\?|$)/, () => {});
     await page.goto("/map/");
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Live data hasn’t reached the page yet$/, { timeout: 15_000 });
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Live data hasn’t reached the page yet"), { timeout: 15_000 });
     await expect(page.locator("[data-trains]")).toContainText("Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet.");
     await expect(page.locator("#map-pane")).not.toContainText("No live data right now");
     await expect(page.locator("#map-pane")).not.toContainText("511 has none right now");
@@ -1131,15 +1134,29 @@ test.describe("the cards, with motion", () => {
   });
 
   test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
-    await open(page, "/map/", { network: NETWORK });
-    // BART's card at the foot of what the pane shows.
+    // On the map is near the pane's top now (board 27), under a pick's card: a train picked gives BART's card room
+    // above it for its key, and the window is made just short enough for the card to reach the pane's foot.
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await expect(page.locator('[aria-label="The train you picked"]')).toBeVisible();
     const bart = cardAt(page, 1);
+    const at = await bart.evaluate((card) => {
+      let p = card.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+      const c = card.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { foot: c.bottom - b.top + p.scrollTop, top: b.top, under: innerHeight - b.bottom };
+    });
+    // The pane's view 40px shorter than the content down to BART's foot: scrolled there, the card is at its foot.
+    await page.setViewportSize({ width: 1440, height: Math.round(at.top + at.foot - 40 + at.under) });
+    await settled(page);
+    // BART's card at the foot of what the pane shows.
     await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
     await scrollStill(page);
     await heads(page).nth(1).hover();
     await expect(bart).toHaveAttribute("data-state", "peek");
     await expect(bart).toHaveAttribute("data-up", "true");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    // The card's own motion done (its key's Arrive). Not the document's: the picked train's badge pulses on the Signal
+    // loop for as long as it is picked (e2e/map-badge.spec.ts), so the document always has one animation running.
+    await expect.poll(() => bart.evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
     const inside = await bart.locator('[role="region"]').evaluate((key) => {
       let p = key.parentElement!;
       while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
@@ -1346,11 +1363,14 @@ test.describe("the cards and the sheet, on a phone", () => {
     await page.getByRole("button", { name: "Show more of the sheet" }).click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
-    // Caltrain's card is below the half sheet's fold: Tab walks down to it from the handle.
-    const below = await heads(page).first().evaluate((h) => h.getBoundingClientRect().top > innerHeight);
-    expect(below, "Caltrain's card starts below the fold").toBe(true);
-    for (let i = 0; i < 30 && !(await heads(page).first().evaluate((h) => h === document.activeElement)); i++) await page.keyboard.press("Tab");
-    await expect(heads(page).first()).toBeFocused();
+    // On the map comes first in the Bay pane now (board 27); the Lines link, under it and Caltrain's trains, is below
+    // the half sheet's fold: Tab walks down to it from the handle, past the cards and the trains.
+    const lines = page.locator("[data-lines-link]");
+    await expect(lines).toHaveAccessibleName("Every line, stop by stop");
+    const below = await lines.evaluate((a) => a.getBoundingClientRect().top > innerHeight);
+    expect(below, "the Lines link starts below the fold").toBe(true);
+    for (let i = 0; i < 80 && !(await lines.evaluate((a) => a === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(lines).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
 

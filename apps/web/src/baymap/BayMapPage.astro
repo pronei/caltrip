@@ -1,20 +1,25 @@
 ---
-// The page around the new map, shared by /map, /map/[station] and /map/[station]/platforms. Everything the island
-// shows first comes from @caltrip/data here, at build time; the island fetches /map/timetable.json and
-// /map/network.json after. Each page mounts the island's entry for its own mode, so its first script holds only that
-// mode; the other two load after hydration (./modes.ts).
+// The page around the new map, shared by /map, /map/lines, /map/[station] and /map/[station]/platforms. Everything the
+// island shows first comes from @caltrip/data here, at build time; the island fetches /map/timetable.json and
+// /map/network.json after (and /map/diagram.json, when Lines must be drawn again). Each page mounts the island's entry
+// for its own mode, so its first script holds only that mode; the other three load after hydration (./modes.ts). On
+// /map/lines/ the diagram is drawn here, on the server, as the island's children: the page's HTML, in no script.
 import Base from "../layouts/Base.astro";
 import { mapTitle, type BayMapProps } from "../islands/BayMap";
 import BayMapArea from "../islands/BayMapArea";
 import BayMapBay from "../islands/BayMapBay";
+import BayMapLines from "../islands/BayMapLines";
 import BayMapStation from "../islands/BayMapStation";
 import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
 import { emptySystems, interchanges, previewLines, ringExtents, systemLines, systemOperators } from "./server";
+import { Diagram } from "./lines/Diagram";
+import { diagramModel } from "./lines/server";
 import { ISLAND_ATTR, ISLAND_WAIT_MS, PANE_ATTR, PANE_KEY } from "./paneState";
 import { SCENARIO } from "../lib/mode";
+import type { Shortcut } from "./camera";
 
 interface Props {
-  shortcut: "bay" | "area" | "station";
+  shortcut: Shortcut;
   stationId?: string;
 }
 const { shortcut, stationId } = Astro.props;
@@ -27,6 +32,8 @@ const name = stationId ? stations.find((s) => s.id === stationId)?.name : undefi
 const description =
   shortcut === "bay"
     ? "Every Caltrain train on a live map of the Bay, with BART, VTA light rail and Muni Metro. Unofficial."
+    : shortcut === "lines"
+      ? "The Bay's rail lines and ferries as one diagram: every line and its stops, and where to change. Unofficial."
     : shortcut === "area"
       ? `Trains and connections around ${name} station on a live map. Unofficial.`
       : `Platforms and departures at ${name} station. Unofficial.`;
@@ -42,12 +49,13 @@ const props: BayMapProps = {
   extents: ringExtents(),
   empty: emptySystems(),
   systemLines: systemLines(),
-  first: firstPaint(stationId ?? (shortcut === "bay" ? undefined : HOME_STATION)),
+  first: firstPaint(stationId ?? (shortcut === "bay" || shortcut === "lines" ? undefined : HOME_STATION)),
   notices: mapNotices(),
   connections: fixtureConnections,
   home: HOME_STATION,
   timetableUrl: "/map/timetable.json",
   networkUrl: "/map/network.json",
+  diagramUrl: "/map/diagram.json",
   liveAgeSeconds: SCENARIO ? LIVE_AGE_SECONDS : undefined,
 };
 ---
@@ -60,6 +68,7 @@ const props: BayMapProps = {
       Every map page carries it, since the platforms view can go back to the map in place; its own sheet ignores it. */}
   <script is:inline slot="head" define:vars={{ k: PANE_KEY, a: PANE_ATTR, i: ISLAND_ATTR, w: ISLAND_WAIT_MS }}>try{var d=document.documentElement,t,f=function(){clearTimeout(t);document.visibilityState=="visible"&&(t=setTimeout(function(){d.hasAttribute(i)||d.removeAttribute(a)},w))};if(localStorage.getItem(k)=="away"){d.setAttribute(a,"away");f();document.addEventListener("visibilitychange",f)}}catch(e){}</script>
   {shortcut === "bay" ? <BayMapBay client:visible {...props} />
+    : shortcut === "lines" ? <BayMapLines client:visible {...props}><Diagram model={diagramModel()} /></BayMapLines>
     : shortcut === "area" ? <BayMapArea client:visible {...props} />
     : <BayMapStation client:visible {...props} />}
 </Base>

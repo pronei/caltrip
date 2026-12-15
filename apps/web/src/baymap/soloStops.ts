@@ -4,7 +4,7 @@
 // zoom, turn and the parting Glide; dots on neighbouring lines touch and read as one bar across them. Only the
 // controller imports this (the lazy chunk).
 import { pointAt, type Measured } from "./along";
-import type { Feature, FeatureCollection, LineString } from "./network";
+import type { Feature, FeatureCollection, LineString, Point } from "./network";
 import type { PageNetwork, PageStation } from "./server";
 import { offsetPoint } from "./trainLayers";
 import { NEAR_SIDE_PX, SOLO_GAP_PX } from "./style";
@@ -51,6 +51,33 @@ export function soloStops(n: PageNetwork, system: SystemId, measured: Map<string
     out.push({ id: s.id, system, rank: s.rank ?? 2, dots });
   }
   return out;
+}
+
+// Lines switched off one by one (lineSwitch.ts › Drawn, WP32), for the map's sources. Only the controller loads this
+// module, so these filters stay out of every map page's first script (network.ts, which builds the features, is in it).
+
+/** The lines drawn: a line switched off on its own isn't, nor its name; the others keep their places (their slots). */
+export function drawnLineFeatures<P extends { id: string }>(fc: FeatureCollection<LineString, P>, off: ReadonlySet<string>): FeatureCollection<LineString, P> {
+  return off.size ? { ...fc, features: fc.features.filter((f) => !off.has(f.properties.id)) } : fc;
+}
+
+/** The stations drawn: one only lines switched off serve isn't, nor its name; one on no line at all still is. */
+export function drawnStopFeatures<P extends { id: string }>(fc: FeatureCollection<Point, P>, n: PageNetwork, off: ReadonlySet<string>): FeatureCollection<Point, P> {
+  if (!off.size) return fc;
+  const gone = new Set(n.stations.filter((s) => s.on?.length && s.on.every(([i]) => off.has(n.lines[i]?.id ?? ""))).map((s) => s.id));
+  return { ...fc, features: fc.features.filter((f) => !gone.has(f.properties.id)) };
+}
+
+/**
+ * The marks as drawn with some lines switched off: each station keeps only its dots on lines still drawn, and a
+ * station left with none has no mark (drawnStopFeatures leaves its name out too).
+ */
+export function withoutLines(stops: SoloStop[], off: ReadonlySet<string>): SoloStop[] {
+  if (!off.size) return stops;
+  return stops.flatMap((s) => {
+    const dots = s.dots.filter((d) => !off.has(d.line));
+    return dots.length === s.dots.length ? [s] : dots.length ? [{ ...s, dots }] : [];
+  });
 }
 
 /** `at` moved `metres` on along `bearing`. */

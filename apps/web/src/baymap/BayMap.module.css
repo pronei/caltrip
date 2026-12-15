@@ -82,7 +82,9 @@
 /* MapLibre's stylesheet arrives later and makes its container `position: relative`; the shell's rule outranks it. */
 .shell .map { position: absolute; inset: 0; opacity: 0; transition: opacity var(--ct-dur-doors) var(--ct-ease-doors); }
 .ready .map { opacity: 1; }
-.stationMode .map, .failed .map { visibility: hidden; }
+.stationMode .map, .linesMode .map, .failed .map { visibility: hidden; }
+/* Lines reached before its mode has loaded: the kit's Skeleton where the diagram will be, under the header. */
+.linesWait { position: absolute; z-index: 2; top: 88px; left: 16px; width: min(320px, calc(100% - 100px)); }
 /* The canvas takes focus: MapLibre's keys move, zoom and turn it. */
 .map :global(canvas):focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
@@ -240,10 +242,11 @@
 .floating { position: absolute; z-index: 3; bottom: var(--dock-bottom); transition: bottom var(--ct-dur-doors) var(--ct-ease-doors); }
 /* The ScaleBar loads after hydration, so its own stylesheet arrives after this one; the extra class keeps it floating. */
 .shell .scale { position: absolute; }
-/* The canvas's 264 × 44, three of 88 (SpecPane2's Measurements), on a phone too. Centred between the docks: from the
-   middle of the shell, by half their difference (which only the pane changes). */
+/* The canvas's 320 × 44, four of 80 (Map: Lines, board 29's rulings; three of 88 before Lines), on a phone too, where
+   it keeps 35px either side at 390. Centred between the docks: from the middle of the shell, by half their difference
+   (which only the pane changes). */
 .shortcuts {
-  left: 50%; width: min(264px, calc(100% - var(--dock-left) - var(--dock-right)));
+  left: 50%; width: min(320px, calc(100% - var(--dock-left) - var(--dock-right)));
   translate: calc((var(--dock-left) - var(--dock-right)) / 2 - 50%) 0; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), 0 0 0 1px var(--ct-hairline);
 }
 /* Why Area and Station are dimmed: the links' description, so always in the accessibility tree (.ct-sr hides it). It

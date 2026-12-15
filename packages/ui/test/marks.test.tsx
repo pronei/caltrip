@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -71,6 +73,24 @@ describe("TrainMark", () => {
   });
   it("is decorative: the key beside it says what it means", () => {
     expect(render(createElement(TrainMark, { state: "picked", system: "bart" })).container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+  it("a line's own colour reaches every state's parts, over the system's", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/components/TrainMark/TrainMark.module.css"), "utf8");
+    const reads = (cls: string) => new RegExp(`\\.${cls}\\s*\\{[^}]*var\\(--ct-tmk\\)`).test(css);
+    const partClass: Record<string, string[]> = { dot: ["dot"], halo: ["halo", "haloSoft"], soft: ["soft"], hollow: ["hollow"], ring: ["ring"], tail: ["tail"] };
+    for (const st of ["reported", "ageing", "estimated", "timetable", "picked"] as const) {
+      const root = render(createElement(TrainMark, { state: st, system: "bart", color: "#339933", moving: true })).container.querySelector<HTMLElement>("[data-state]")!;
+      // Set inline on the root, so it wins over the system class's token.
+      expect(root.style.getPropertyValue("--ct-tmk")).toBe("#339933");
+      const parts = [...root.querySelectorAll("[data-part]")].map((p) => p.getAttribute("data-part")!);
+      expect(parts.length).toBeGreaterThan(1);
+      // Every part the state draws is painted from --ct-tmk.
+      for (const p of parts) expect(partClass[p].some(reads), `${st}: ${p}`).toBe(true);
+    }
+  });
+  it("without a colour nothing changes", () => {
+    const root = render(createElement(TrainMark, { state: "reported", system: "bart" })).container.querySelector<HTMLElement>("[data-state]")!;
+    expect(root.getAttribute("style")).toBeNull();
   });
 });
 

@@ -1,9 +1,9 @@
-<!-- @dsCard group="Map" height=6600 -->
+<!-- @dsCard group="Map" height=7700 -->
 <div id="root" style="padding:24px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:24px;background:var(--ct-canvas)"></div></div>
 <script>
   const { createElement: h, Fragment, useEffect, useRef, useState } = window.React;
-  const { SystemCard, useSystemCards, TrainChip, TrainMark, ConnectionMark, Provenance } = window.Caltrain;
+  const { SystemCard, useSystemCards, TrainChip, TrainMark, ConnectionMark, Provenance, Chip } = window.Caltrain;
   // Names, lines and their colours: the weekly network file (511 regional GTFS). Train counts, the chips' numbers and
   // the next departures are [ILLUSTRATIVE]. How often each system is asked is the live service's.
   const D = {
@@ -59,6 +59,14 @@
     const note = mode === "missing" ? "Not in this week’s data" : !on ? d.off || "Off" : mode === "nolive" ? "No live data right now" : mode === "quiet" ? d.quiet : d.on;
     return h(SystemCard, { key: sys, system: sys, name: d.name, note, on, missing: mode === "missing", onSwitch: noop, state, onHead: noop, onToggle: noop, legend: legend(sys, mode === "solo", mode === "nolive"), action });
   }
+  /** A card pinned open with its line chips: `off` names the lines not drawn (board 27). Short labels, as riders say them. */
+  const short = (name) => name.replace(/ · .*$/, "").replace(/ Line$/, "").replace(/^Oakland Alameda /, "");
+  function lineCard(sys, note, on, off) {
+    const d = D[sys];
+    const chips = h("div", { role: "group", "aria-label": `${d.name} lines on the map` },
+      ...d.lines.map(([name, color]) => h(Chip, { key: name, label: short(name), name: `${d.name} ${short(name)}, ${on && !off.includes(name) ? "shown" : "hidden"}`, color, pressed: on && !off.includes(name), onPress: noop })));
+    return h(SystemCard, { key: sys, system: sys, name: d.name, note, on, onSwitch: noop, state: "pinned", onHead: noop, onToggle: noop, legend: legend(sys, false), chips });
+  }
   const list = { display: "flex", flexDirection: "column", gap: 4, position: "relative" };
   const panel = (style, ...kids) => h("div", { style: { width: 400, boxSizing: "border-box", padding: 16, borderRadius: 18, background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline)", ...style } }, h("div", { style: list }, ...kids));
   const six = (states = {}, modes = {}, style) => panel(style, ...ORDER.map((sys) => card(sys, { state: states[sys], mode: modes[sys] })));
@@ -106,6 +114,13 @@
         "Off: the tile hollow, the switch off, the word Off. No live data: the switch stays on. Missing: greyed, the switch can’t be used; the key still opens."),
       cell("On with no positions, and off screen", panel(null, card("ferry", { mode: "quiet" }), card("rail", { mode: "quiet" }), card("vta", { action: { note: "Off screen", label: "Show it", onAction: noop } })),
         "With no positions from 511, ferries and regional rail say when they next run by the timetable. A system switched on with nothing in view offers to show it.")),
+    row(
+      cell("Line chips: BART open, all six on", panel(null, lineCard("bart", "6 lines · 38 trains · estimated from BART’s stop times", true, [])),
+        "Pinned open, a system with more than one line shows its lines as Chips under the switch, in place of the key’s list. Pressed: an ink border, the dot filled, a check."),
+      cell("Line chips: three off", panel(null, lineCard("bart", "3 of 6 lines · 31 trains · estimated from BART’s stop times", true, ["Yellow", "Red", "Grey · Oakland Airport"])),
+        "Unpressed: a dashed border and a hollow dot. The note counts the lines drawn and their trains."),
+      cell("Line chips: BART off, and the ferries’ twelve", panel(null, lineCard("bart", "Off · 6 lines", false, D.bart.lines.map(([n]) => n)), lineCard("ferry", "12 routes · 7 boats · positions from 511", true, [])),
+        "Off, every chip is unpressed and none is disabled: pressing one switches BART on with that line alone. The ferries’ chips wrap, 8px apart.")),
     row(
       cell("No live data, open", panel(null, card("muni", { mode: "nolive", state: "pinned" }))),
       cell("The only system on: BART alone, open", six({ bart: "pinned" }, { caltrain: "off", bart: "solo", vta: "off", muni: "off" }), "Alone, BART’s lines are drawn side by side in their own colours, and its key says so.")),

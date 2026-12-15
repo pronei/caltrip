@@ -1,0 +1,479 @@
+/* The Lines diagram at its three sizes (board 23 and board 29): one SVG scaled by data-size,
+ * with strokes, marks, trunks and typography controlled in CSS so nothing is drawn three times. */
+
+.root {
+  position: relative;
+  display: block;
+  width: 1360px;
+  height: 1440px;
+  background: var(--ct-canvas);
+  color: var(--ct-ink);
+  font-family: var(--ct-font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.root[data-size="network"] {
+  width: 680px;
+  height: 720px;
+}
+
+.root[data-size="lines"] {
+  width: 1360px;
+  height: 1440px;
+}
+
+.root[data-size="stops"] {
+  width: 2720px;
+  height: 2880px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: var(--ct-font-sans);
+}
+
+/* Water: one quiet Bay shape from tokens. */
+.water {
+  fill: var(--ct-water);
+}
+
+/* Casing and strokes (board 23 table: colour + casing per side, converted to 1360×1440 user units). */
+.casing {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.line,
+.trunk {
+  fill: none;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.railCore {
+  fill: none;
+  stroke: var(--ct-canvas);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.ferry {
+  stroke-dasharray: 4.8 3.6;
+}
+
+/* Lines size (SCALE = 1: 1 user unit = 1 px on screen) */
+.line[data-system="caltrain"] { stroke-width: 6; }
+.line[data-system="bart"],
+.line[data-system="rail"] { stroke-width: 4; }
+.casing[data-system="bart"],
+.casing[data-system="rail"] { stroke-width: 6; }
+.line[data-system="vta"],
+.line[data-system="muni"] { stroke-width: 3; }
+.casing[data-system="vta"],
+.casing[data-system="muni"] { stroke-width: 5; }
+.line[data-system="ferry"] { stroke-width: 2; }
+.railCore { stroke-width: 1.4; }
+
+/* Whole network size (SCALE = 0.5: 1 user unit = 0.5 px → userUnits = targetPx * 2) */
+.root[data-size="network"] .line[data-system="caltrain"] { stroke-width: 8; }
+.root[data-size="network"] .line[data-system="bart"],
+.root[data-size="network"] .line[data-system="rail"] { stroke-width: 5; }
+.root[data-size="network"] .casing[data-system="bart"],
+.root[data-size="network"] .casing[data-system="rail"] { stroke-width: 8; }
+.root[data-size="network"] .line[data-system="vta"],
+.root[data-size="network"] .line[data-system="muni"] { stroke-width: 4; }
+.root[data-size="network"] .casing[data-system="vta"],
+.root[data-size="network"] .casing[data-system="muni"] { stroke-width: 6; }
+.root[data-size="network"] .line[data-system="ferry"] { stroke-width: 3; stroke-dasharray: 8 6; }
+.root[data-size="network"] .railCore { stroke-width: 1.6; }
+
+/* Every stop size (SCALE = 2: 1 user unit = 2 px → userUnits = targetPx / 2) */
+.root[data-size="stops"] .line[data-system="caltrain"] { stroke-width: 4; }
+.root[data-size="stops"] .line[data-system="bart"],
+.root[data-size="stops"] .line[data-system="rail"] { stroke-width: 3; }
+.root[data-size="stops"] .casing[data-system="bart"],
+.root[data-size="stops"] .casing[data-system="rail"] { stroke-width: 4; }
+.root[data-size="stops"] .line[data-system="vta"],
+.root[data-size="stops"] .line[data-system="muni"] { stroke-width: 2.5; }
+.root[data-size="stops"] .casing[data-system="vta"],
+.root[data-size="stops"] .casing[data-system="muni"] { stroke-width: 3.5; }
+.root[data-size="stops"] .line[data-system="ferry"] { stroke-width: 1.25; stroke-dasharray: 3.2 2.4; }
+.root[data-size="stops"] .railCore { stroke-width: 1.1; }
+
+/* Trunks: drawn at Whole network only, unless one system is on alone (data-solo). */
+.trunk,
+.trunkCasing,
+.trunkMark {
+  display: none;
+}
+
+.trunk { stroke-width: 8; }
+.trunk[data-trunk="muni"],
+.trunk[data-trunk="vta"] { stroke-width: 6; }
+.trunk[data-trunk="ferry"] { stroke-width: 3; stroke-dasharray: 8 6; }
+.trunkCasing { stroke-width: 11; }
+.trunkCasing[data-system="muni"],
+.trunkCasing[data-system="vta"] { stroke-width: 9; }
+
+.root[data-size="network"]:not([data-solo]) .trunk,
+.root[data-size="network"]:not([data-solo]) .trunkCasing,
+.root[data-size="network"]:not([data-solo]) .trunkMark {
+  display: inline;
+}
+
+.root[data-size="network"]:not([data-solo]) [data-in-trunk],
+.root[data-size="network"]:not([data-solo]) .bundleMark {
+  display: none;
+}
+
+/* Line names, end chips and counts show at the sizes their place was found clear for (data-at). */
+.root[data-size="network"] [data-at]:not([data-at~="network"]),
+.root[data-size="lines"] [data-at]:not([data-at~="lines"]),
+.root[data-size="stops"] [data-at]:not([data-at~="stops"]) {
+  display: none;
+}
+
+/* Ties: short hollow link between two connecting stations >= 250 m apart. */
+.tieOut {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tieIn {
+  fill: none;
+  stroke: var(--ct-surface);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.root[data-size="network"] .tieOut { stroke-width: 7; }
+.root[data-size="network"] .tieIn { stroke-width: 3; }
+.root[data-size="stops"] .tieOut { stroke-width: 3.5; }
+.root[data-size="stops"] .tieIn { stroke-width: 1.5; }
+
+/* Stop marks: white dot or bar in an ink ring. */
+.stopOut {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-linecap: round;
+  stroke-width: 9;
+}
+
+.stopIn {
+  fill: none;
+  stroke: var(--ct-surface);
+  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+.stopBigOut { stroke-width: 11; }
+.stopBigIn { stroke-width: 7.5; }
+.stopCaltrainOut { stroke-width: 12.5; }
+.stopCaltrainIn { stroke-width: 8.5; }
+
+.root[data-size="network"] .stopOut { stroke-width: 12; }
+.root[data-size="network"] .stopIn { stroke-width: 7.5; }
+.root[data-size="network"] .stopBigOut { stroke-width: 14; }
+.root[data-size="network"] .stopBigIn { stroke-width: 9; }
+.root[data-size="network"] .stopCaltrainOut { stroke-width: 15; }
+.root[data-size="network"] .stopCaltrainIn { stroke-width: 9.5; }
+
+.root[data-size="stops"] .stopOut { stroke-width: 5.5; }
+.root[data-size="stops"] .stopIn { stroke-width: 3.5; }
+.root[data-size="stops"] .stopBigOut { stroke-width: 6.5; }
+.root[data-size="stops"] .stopBigIn { stroke-width: 4.5; }
+.root[data-size="stops"] .stopCaltrainOut { stroke-width: 7.5; }
+.root[data-size="stops"] .stopCaltrainIn { stroke-width: 5; }
+
+/* Ticks: street stops and rank 2 stops at Lines size (hidden at network except Caltrain links; full dots at stops). */
+.tick {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-width: 2;
+  stroke-linecap: butt;
+}
+
+.tickDotOut,
+.tickDotIn {
+  display: none;
+}
+
+.root[data-size="network"] [data-tick]:not([data-system="caltrain"]) {
+  display: none;
+}
+
+.root[data-size="network"] [data-tick][data-system="caltrain"] .tick {
+  stroke-width: 2.5;
+}
+
+.root[data-size="stops"] [data-tick] .tick {
+  display: none;
+}
+
+.root[data-size="stops"] [data-tick] .tickDotOut,
+.root[data-size="stops"] [data-tick] .tickDotIn {
+  display: inline;
+}
+
+/* Station targets, one rect per size: a Caltrain link's 44 px across the line, stopping halfway to the next Caltrain
+ * stop along it, the focused one outlined 3 px in the link colour; every other mark's 44 px round it, stopping
+ * halfway to any other mark. Transparent, so a press anywhere in one picks its station. */
+.stopLink {
+  cursor: pointer;
+}
+
+.stopLink:focus-visible {
+  outline: none;
+}
+
+.root [data-hit] {
+  display: none;
+  fill: transparent;
+  stroke: none;
+  stroke-width: 3;
+}
+
+.root[data-size="network"] [data-hit="network"],
+.root[data-size="lines"] [data-hit="lines"],
+.root[data-size="stops"] [data-hit="stops"] {
+  display: inline;
+}
+
+.stopLink:focus-visible [data-hit] {
+  stroke: var(--ct-link);
+}
+
+.root[data-size="network"] [data-hit] { stroke-width: 6; }
+.root[data-size="stops"] [data-hit] { stroke-width: 1.5; }
+
+/* Station names: level, sans face, halo in canvas so names stay legible across water and grids. */
+.name {
+  fill: var(--ct-ink-2);
+  font-family: var(--ct-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--ct-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  transition: opacity var(--ct-dur-roll) var(--ct-ease-roll);
+}
+
+.nameBig {
+  fill: var(--ct-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.root[data-size="network"] .name {
+  font-size: 22px;
+  stroke-width: 5px;
+}
+
+.root[data-size="network"] .nameBig {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.root[data-size="stops"] .name {
+  font-size: 6.5px;
+  stroke-width: 1.5px;
+}
+
+.root[data-size="stops"] .nameBig {
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.name[data-side="N"],
+.name[data-side="NE"],
+.name[data-side="NW"] {
+  dominant-baseline: alphabetic;
+}
+
+.name[data-side="S"],
+.name[data-side="SE"],
+.name[data-side="SW"] {
+  dominant-baseline: hanging;
+}
+
+.name[data-side="E"],
+.name[data-side="W"] {
+  dominant-baseline: central;
+}
+
+/* Name visibility by data-from */
+.root[data-size="network"] [data-name-of][data-from="lines"],
+.root[data-size="network"] [data-name-of][data-from="stops"],
+.root[data-size="lines"] [data-name-of][data-from="stops"] {
+  display: none;
+}
+
+/* Scaled inline labels (line names, end chips, tick counts): authored in 1:1 Lines-size px, scaled around origin. */
+.scaled {
+  transform: scale(1);
+}
+
+.root[data-size="network"] .scaled {
+  transform: scale(1.82);
+}
+
+.root[data-size="stops"] .scaled {
+  transform: scale(0.5);
+}
+
+.lineWord {
+  fill: var(--ct-ink-2);
+  font-family: var(--ct-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--ct-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  letter-spacing: 0.01em;
+}
+
+.lineSys {
+  fill: var(--ct-ink);
+  font-weight: 800;
+}
+
+.swatch {
+  stroke: var(--ct-ink);
+  stroke-width: 1;
+}
+
+/* End chips: pill with dot and short name, never text on a line's colour; shown at Lines and Every stop. */
+.endChip {
+  display: inline;
+}
+
+.endBox {
+  fill: var(--ct-surface);
+  stroke: var(--ct-border);
+  stroke-width: 1;
+}
+
+.endDot {
+  stroke: var(--ct-ink);
+  stroke-width: 1;
+}
+
+.endText {
+  fill: var(--ct-ink);
+  font-family: var(--ct-font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  dominant-baseline: central;
+}
+
+/* Tick run counts ("22 stops"): shown at Lines size only, in the mono face. */
+.count {
+  fill: var(--ct-ink-2);
+  font-family: var(--ct-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--ct-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* A line switched off (WP32): its runs leave in one Depart, slow off the mark, fading and thinning to nothing from the
+   width their system's rule gives them, over Doors' 220 ms (motion.json). ./live.tsx paints them whole, then marks
+   their group going a frame later, and drops them once the Depart is done. A transition, not keyframes: those live
+   only in the kit's motion.css and the app's app.css. */
+.leaving {
+  transition: opacity var(--ct-dur-doors) var(--ct-ease-depart), stroke-width var(--ct-dur-doors) var(--ct-ease-depart);
+}
+/* Above every size's width rule (.root[data-size] .line[data-system]). */
+.root [data-departing][data-going] path.leaving {
+  opacity: 0;
+  stroke-width: 0;
+}
+
+/* WP31: what a pick does to the drawing (board 29, Motion: a pick, choosing a line).
+   Strokes, names and line chips are pressed with a pointer: the strip is their keyboard form. */
+.line,
+.root [data-line-name],
+.root [data-end],
+.root g[data-station] {
+  cursor: pointer;
+}
+
+/* The chosen line: an ink casing 1px wider on each side than its system's, under its stroke, arriving with a Roll. */
+.chosen {
+  fill: none;
+  stroke: var(--ct-ink);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+  stroke-width: 8;
+}
+.chosen[data-system="caltrain"] { stroke-width: 8; }
+.chosen[data-system="bart"],
+.chosen[data-system="rail"] { stroke-width: 8; }
+.chosen[data-system="vta"],
+.chosen[data-system="muni"] { stroke-width: 7; }
+.chosen[data-system="ferry"] { stroke-width: 4; }
+.root[data-size="network"] .chosen { stroke-width: 10; }
+.root[data-size="network"] .chosen[data-system="vta"],
+.root[data-size="network"] .chosen[data-system="muni"] { stroke-width: 8; }
+.root[data-size="network"] .chosen[data-system="ferry"] { stroke-width: 5; }
+.root[data-size="network"]:not([data-solo]) .chosen[data-in-trunk] { display: none; }
+.root[data-size="stops"] .chosen { stroke-width: 5; }
+.root[data-size="stops"] .chosen[data-system="caltrain"] { stroke-width: 5; }
+.root[data-size="stops"] .chosen[data-system="vta"],
+.root[data-size="stops"] .chosen[data-system="muni"] { stroke-width: 4.5; }
+.root[data-size="stops"] .chosen[data-system="ferry"] { stroke-width: 2.25; }
+
+/* A picked station: its mark turned over, ink ground in its ink ring, with a Roll; its name at every size. */
+.stopIn {
+  transition: stroke var(--ct-dur-roll) var(--ct-ease-roll);
+}
+[data-station][data-picked] .stopIn {
+  stroke: var(--ct-ink);
+}
+[data-station][data-picked] .tick {
+  stroke-width: 3;
+}
+.root[data-size] [data-name-of][data-picked] {
+  display: inline;
+  fill: var(--ct-ink);
+  font-weight: 700;
+}
+
+/* A station whose row in the strip has focus: a still 3px ring in the link colour, at every size. */
+.ring {
+  fill: none;
+  stroke: var(--ct-link);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name {
+    transition: none;
+  }
+  /* The twin: the turned-over mark changes at once (the casing's Roll is the kit's .ct-fade, whose twin is the kit's). */
+  .stopIn {
+    transition: none;
+  }
+  /* The twin: no transition (./live.tsx doesn't keep the runs under reduced motion either, so they go at once). */
+  .leaving {
+    transition: none;
+  }
+}

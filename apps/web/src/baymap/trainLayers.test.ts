@@ -46,6 +46,14 @@ describe("one frame of trains", () => {
     const f = frame([v("bart:1"), v("vta:2", { system: "vta", line: "vta:blue" })], LINES, { ...ON, bart: false }, null, T, newFrameState(), false);
     expect(f.drawn.map((d) => d.id)).toEqual(["vta:2"]);
   });
+  it("leaves out the trains of a line switched off on its own, and keeps its system's others (WP32)", () => {
+    const lines = new Map([...LINES, ["bart:green", measure(SHAPE)]]);
+    const vehicles = [v("bart:1"), v("bart:2", { line: "bart:green" }), v("vta:3", { system: "vta", line: "vta:blue" })];
+    const f = frame(vehicles, lines, ON, null, T, newFrameState(), false, 0, undefined, new Set(["bart:red"]));
+    expect(f.drawn.map((d) => d.id)).toEqual(["bart:2", "vta:3"]);
+    // Nothing off: all three, as before.
+    expect(frame(vehicles, lines, ON, null, T, newFrameState(), false).drawn.map((d) => d.id)).toEqual(["bart:1", "bart:2", "vta:3"]);
+  });
   it("a new report starts one ring and it is gone after 1.4 s", () => {
     const st = newFrameState();
     frame([v("bart:1")], LINES, ON, null, T + 1000, st, false);

@@ -1,0 +1,93 @@
+/* The Lines pane's own parts (WP31): a picked station's card (board 2) and the strip (board 26). Measurements from the
+ * canvas (docs/design/lines-view/source/StationCard.dc.html, Strip.dc.html, lines.css), on tokens. The pane's own
+ * stylesheet (../pane/pane.module.css) is the Bay mode's: this module restates the little it shares, so the lazy part
+ * never loads it a second time. */
+
+/* ── A picked station's card ──────────────────────────────────────────────────────────────────────────────────────── */
+.card {
+  margin: var(--ct-space-2) 0 var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4);
+  border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline);
+}
+.card:focus { outline: none; }
+.card:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.cardHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+.cardMark { display: inline-flex; flex: none; }
+.cardTitle { margin: 0; }
+.cardSub { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
+.cardLabel { margin: var(--ct-space-3) 0 var(--ct-space-2); color: var(--ct-ink-3); }
+.cardNote { margin: var(--ct-space-3) 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.cardActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
+.action, .ghost {
+  display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
+  border-radius: var(--ct-radius-pill); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700;
+  color: var(--ct-ink); text-decoration: none; cursor: pointer;
+}
+.action { border: 1px solid var(--ct-border); background: var(--ct-surface); }
+.action:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
+.ghost { margin-left: calc(var(--ct-space-4) * -1); border: 0; background: transparent; color: var(--ct-ink-2); }
+.ghost:hover { color: var(--ct-ink); text-decoration: underline; }
+.action:focus-visible, .ghost:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+/* ── The strip (board 26; lines.css › .ln-strip) ──────────────────────────────────────────────────────────────────── */
+.strip { display: flex; flex-direction: column; gap: var(--ct-space-3); margin-top: var(--ct-space-6); }
+.label { margin: 0 0 calc(var(--ct-space-2) * -1 + 6px); color: var(--ct-ink-2); }
+/* A real select, at the kit's field measure: 48px, its own picker on a phone. */
+.select {
+  width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control);
+  background: var(--ct-surface); color: var(--ct-ink); font: 700 16px/22px var(--ct-font-sans);
+}
+.select:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.head { display: flex; align-items: center; gap: var(--ct-space-2); margin: 0; font: 800 15px/20px var(--ct-font-sans); color: var(--ct-ink); }
+.head:focus { outline: none; }
+.head:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+/* The heading's dot Rolls to the new line's colour when the line changes (board 29, Choosing a line). */
+.headDot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ct-ink); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.count { font-weight: 400; color: var(--ct-ink-2); }
+.mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+.state { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+.foot { margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+
+/* The stops down a stroke of the line's colour, cased in ink so a pale one still reads; a ferry's is dashed. */
+.stops { position: relative; margin: 0; padding: 0; list-style: none; }
+.stops::before {
+  content: ""; position: absolute; left: 11px; top: 22px; bottom: 22px; width: 6px; border-radius: 3px;
+  background: var(--line, var(--ct-ink)); box-shadow: 0 0 0 1px var(--ct-ink);
+}
+.dashed::before { left: 13px; width: 2px; box-shadow: none; background: repeating-linear-gradient(to bottom, var(--line) 0 6px, transparent 6px 10px); }
+.row { position: relative; }
+.stop, .fold, .train {
+  position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--ct-space-3); align-items: start;
+  width: 100%; min-height: var(--ct-target); padding: 4px 0; border: 0; border-radius: var(--ct-radius-control); background: transparent;
+  color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; text-decoration: none; cursor: pointer;
+}
+.stop:hover, .fold:hover, .train:hover { background: var(--ct-surface-2); }
+.stop:focus-visible, .fold:focus-visible, .train:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+.stop[aria-pressed="true"], .train[aria-pressed="true"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 2px var(--ct-ink); }
+.mark { display: flex; align-items: center; justify-content: center; width: 28px; min-height: 36px; }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ct-surface); box-shadow: 0 0 0 2px var(--ct-ink); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.small .dot { width: 10px; height: 10px; box-shadow: 0 0 0 1.5px var(--ct-ink); }
+.stop[aria-pressed="true"] .dot { background: var(--ct-ink); }
+.nameRow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
+.name { display: block; padding-top: 7px; font-size: 16px; line-height: 22px; font-weight: 700; }
+.nameRow .name { padding-top: 0; }
+.stop > :last-child { align-self: center; }
+.small .name { font-size: 15px; font-weight: 500; }
+.sub { display: block; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.also { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin: 2px 0 var(--ct-space-2) 40px; }
+.foldMark { width: 12px; height: 28px; background: repeating-linear-gradient(to bottom, var(--ct-ink) 0 2px, transparent 2px 8px); }
+.fold { align-items: center; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; font-weight: 600; }
+
+/* A train's row, between its two stops (or after the one it stands at), set in from the stroke by its kind's tile. */
+.train { margin-left: var(--ct-space-4); width: calc(100% - var(--ct-space-4)); }
+.train .name { padding-top: 0; font-size: 15px; }
+.how { display: flex; align-items: center; gap: var(--ct-space-1); font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.trainMark { display: inline-flex; flex: none; margin: -3px 0 -3px -6px; }
+.train[aria-pressed="true"] .name { text-decoration: underline; text-underline-offset: 3px; }
+/* Caltrain's row is the Bay pane's own (pane/TrainsNow.tsx); it is only set in, the same as another system's. */
+.caltrainRow { margin-left: var(--ct-space-4); }
+.caltrainRow > ul { margin: 0; padding: 0; list-style: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .headDot, .dot { transition: none; }
+}

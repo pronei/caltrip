@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { SystemKey } from "../ConnectionMark/ConnectionMark";
 import { cx } from "../../lib/format";
 import s from "./TrainMark.module.css";
@@ -11,6 +12,8 @@ export type TrainMarkProps = {
   system?: SystemKey;
   /** Draws the tail: the stretch of line the train has just covered, which also says which way it runs. */
   moving?: boolean;
+  /** A line's own colour, over the system's token, in every state ("#339933" for BART's Green line). Left out, the system's colour. */
+  color?: string;
   className?: string;
 };
 
@@ -19,9 +22,13 @@ export type TrainMarkProps = {
  * a still halo, a smaller dot with no hard edge, a hollow ring, the dot with a ring round it. The map draws the moving
  * versions; this one never animates.
  */
-export function TrainMark({ state, system = "caltrain", moving = false, className }: TrainMarkProps) {
+export function TrainMark({ state, system = "caltrain", moving = false, color, className }: TrainMarkProps) {
   return (
-    <span className={cx(s.root, s[system], className)} data-state={state}>
+    <span
+      className={cx(s.root, s[system], className)}
+      data-state={state}
+      style={color !== undefined ? ({ "--ct-tmk": color } as CSSProperties) : undefined}
+    >
       <svg viewBox="0 0 36 24" width="36" height="24" aria-hidden="true" focusable="false">
         {moving ? <path data-part="tail" d="M4 12H18" className={s.tail} /> : null}
         {state === "ageing" ? <circle data-part="halo" cx="24" cy="12" r="9" className={s.halo} /> : null}
