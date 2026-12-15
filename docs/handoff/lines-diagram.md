@@ -19,7 +19,7 @@ Written at the end of the Lines run (2026-12-14), which built WP30, WP32 and WP3
 - §3: one hand-kept layout file, LOOM used once and in nothing, a check that keeps the file honest.
 - §4: three sizes of one drawing, trunks at the whole network, one system on drawn apart.
 - §5: one layout for every screen; moving it is the page's own scrolling.
-- The shortcuts' order, Bay, Lines, Area, Station.
+- The shortcuts' order, Bay, Lines, Area, Station, as built here. Since the owner's review of 2026-12-15 it is Lines, Bay, Area, Station (Bay beside Area, which zooming in on Bay leads to; [`lines-owner-review.md`](lines-owner-review.md), point 1).
 - The layout's path, `@caltrip/data/diagram`.
 - LineDiagram is built in `apps/web/src/baymap/lines/`, not the kit.
 - A Caltrain stop stays a link to its Area: in the tab order without script, `tabindex="-1"` once script runs.

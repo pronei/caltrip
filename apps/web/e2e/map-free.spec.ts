@@ -135,7 +135,7 @@ test.describe("on a wide screen", () => {
     }, p);
     for (const p of [at("san-francisco"), at("san-jose-diridon"), OAKLAND, HAYWARD]) expect(await onMap(p)).toBe(true);
     for (const p of [at("gilroy"), ANTIOCH, RICHMOND]) expect(await onMap(p)).toBe(false);
-    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Lines", "Area", "Station"]);
+    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Lines", "Bay", "Area", "Station"]);
   });
 
   test("at Bay, switching a system re-frames; once the map is dragged, switches leave it alone", async ({ page }) => {

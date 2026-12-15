@@ -105,6 +105,12 @@ test.describe("the shortcuts are 320 × 44 (four of 80, with Lines since WP30), 
       expect(track.height).toBeCloseTo(44, 0);
       expect(box.centre).toBeCloseTo(vp.centre, 0);
       expect(links).toHaveLength(4);
+      // Lines first, then Bay beside Area, which zooming in on Bay leads to (the owner's review, 2026-12-15); `/map/`
+      // is still the Bay, marked as the one shown.
+      const named = page.getByRole("navigation", { name: "Map views" }).getByRole("link");
+      await expect(named).toHaveText(["Lines", "Bay", "Area", "Station"]);
+      await expect(link(page, "Bay")).toHaveAttribute("aria-current", "page");
+      await expect(link(page, "Bay")).toHaveAttribute("href", "/map/");
       // Each link is a quarter of the track inside the kit's 3px padding ((320 − 6) / 4 = 78.5), and its target is 44 tall.
       for (const l of links) {
         expect(l.width).toBeGreaterThanOrEqual(78.5);

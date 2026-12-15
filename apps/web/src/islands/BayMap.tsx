@@ -871,7 +871,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     : camera && viewport ? shortcutAt(camera, stations, viewport, snapped, bayFraming(p.extents, systems, viewport))
     : p.shortcut === "area" ? "area" : null;
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
-  const order: Shortcut[] = ["bay", "lines", "area", "station"];
+  // Lines first, then Bay beside Area (the owner's review, 2026-12-15): zooming in on Bay leads to Area, so the two sit
+  // side by side. Only the order changes: `/map/` is still the Bay, and every address is the same.
+  const order: Shortcut[] = ["lines", "bay", "area", "station"];
   // Area and Station go to the station nearest the middle: with none on screen they say so and do nothing. Bay always goes.
   const dimmed = mapReady && mode === "map" && noStation;
   // The first paint frames what Bay frames: the same points, so the map lands where the preview's lines already were.

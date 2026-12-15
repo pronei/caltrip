@@ -78,7 +78,8 @@ test.describe("the four shortcuts", () => {
       await page.setViewportSize(vp);
       await open(page);
       const link = (name: string) => views(page).getByRole("link", { name, exact: true });
-      await expect(views(page).getByRole("link")).toHaveText(["Bay", "Lines", "Area", "Station"]);
+      // Lines first, Bay beside Area (the owner's review, 2026-12-15).
+      await expect(views(page).getByRole("link")).toHaveText(["Lines", "Bay", "Area", "Station"]);
       await expect(link("Lines")).toHaveAttribute("aria-current", "page");
       await expect(link("Lines")).toHaveAttribute("href", "/map/lines/");
       await expect(page).toHaveTitle("Lines · Live map · Caltrip");
