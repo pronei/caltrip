@@ -36,8 +36,11 @@ const NONE: ReadonlySet<string> = new Set();
 
 /** The trains' layer's own props that the view hands in (WP31): the rest (the model, what is drawn, the size, each line's colour) are the drawing's. */
 export type LiveTrains = Pick<TrainsLayerProps, "vehicles" | "clock" | "picked" | "onPick" | "ringed"> & {
-  /** Caltrain's trains as the island reads them: each chip's service and way. */
-  caltrain: readonly Pick<MapVehicle, "train" | "service" | "direction">[];
+  /**
+   * Caltrain's trains as the island reads them: each chip's service and way, and the two stations it is between (and
+   * how far), which place a train the timetable alone places (its vehicle names no stop: ./Trains.tsx › islandOf).
+   */
+  caltrain: readonly (Pick<MapVehicle, "train" | "service" | "direction"> & Partial<Pick<MapVehicle, "between" | "fraction">>)[];
 };
 
 export type LiveDiagramProps = {
@@ -58,9 +61,17 @@ export { attachSizeGesture } from "./gesture";
 export { StationCard } from "./StationCard";
 export { Strip } from "./LineStrip";
 
-/** Caltrain's chips by number: ../../map/model.ts › chipService, restated (importing it would cut it out of its chunk). */
+/**
+ * Caltrain's chips by number, with where the island has each train (`between`, `fraction`): ../../map/model.ts ›
+ * chipService, restated (importing it would cut it out of its chunk).
+ */
 export function caltrainChips(trains: LiveTrains["caltrain"]): TrainsLayerProps["caltrain"] {
-  return new Map(trains.map((t) => [String(t.train), { service: t.service === "express" || t.service === "limited" ? t.service : "local", direction: t.direction }]));
+  return new Map(
+    trains.map((t) => [
+      String(t.train),
+      { service: t.service === "express" || t.service === "limited" ? t.service : "local", direction: t.direction, ...(t.between ? { between: t.between, fraction: t.fraction } : {}) },
+    ]),
+  );
 }
 type Leaving = { lines: ReadonlySet<string>; drawn: ReadonlySet<string>; going: boolean };
 

@@ -33,9 +33,10 @@ async function serve(page: Page) {
   });
 }
 
-async function open(page: Page, path = "/map/lines/") {
+async function open(page: Page, path = "/map/lines/", live: "network" | "failing" = "network") {
   await page.clock.install({ time: AS_OF });
-  await serve(page);
+  if (live === "network") await serve(page);
+  else await page.route(`${LIVE}/**`, (route) => route.fulfill({ status: 503, body: "test: the live service is down" }));
   await page.goto(path);
   await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
   // The strip is here once the Bay's pane and the diagram are.
@@ -186,6 +187,19 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+test.describe("with the live service down", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("every Caltrain train in the strip, placed by the timetable alone, has its mark on the drawing", async ({ page }) => {
+    await open(page, "/map/lines/", "failing");
+    await expect(strip(page)).toHaveAttribute("data-strip", "caltrain");
+    const rows = strip(page).locator("[data-train-row]");
+    await expect(rows.first()).toBeAttached();
+    const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-train-row")!));
+    for (const id of ids) await expect(mark(page, id), `train ${id}'s mark`).toBeAttached();
+  });
+});
 
 test.describe("the strip", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
