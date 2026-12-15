@@ -12,13 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCorridor } from "../../map/corridor";
 import type { MapVehicle } from "../../map/model";
 import { mapStations } from "../../map/server";
+import { cardNote, LIVE_OLD, LIVE_UNHEARD } from "../cardWords";
 import { netMarkState } from "../chips";
 import { lineLabel } from "../lineLabel";
 import { defaults, type SystemsOn } from "../systems";
-import { otherTrainParts } from "../words";
+import { NO_LIVE_DATA, otherTrainParts } from "../words";
 import * as bayModule from "../bay";
 import { kitOf, share, useShared, type LinesLive } from "./lines";
-import { caltrainPlace, counted, emptySaid, Strip } from "./LineStrip";
+import { caltrainPlace, LIVE_OLD as STRIP_OLD, LIVE_UNHEARD as STRIP_UNHEARD, noTrains, silentRow, Strip, stripState } from "./LineStrip";
 import { diagramModel } from "./server";
 
 const model = diagramModel();
@@ -59,7 +60,7 @@ describe("the chooser", () => {
     const groups = [...select.querySelectorAll("optgroup")];
     expect(groups[0]!.label).toBe(SYSTEM_NAME.caltrain);
     expect(select.querySelectorAll("option")).toHaveLength(model.lines.length);
-    expect(q("h3")!.textContent).toBe("Caltrain, 0 trains");
+    expect(q("h3")!.textContent).toBe("Caltrain");
   });
   it("keeps a switched-off system's group, disabled and saying so", async () => {
     await show(live(), { ...defaults(), bart: false });
@@ -75,7 +76,7 @@ describe("the chooser", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(q("[data-strip]")!.getAttribute("data-strip")).toBe("bart:yellow");
-    expect(q("h3")!.textContent).toBe("Yellow line, 0 trains");
+    expect(q("h3")!.textContent).toBe("Yellow line");
     expect([...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-stop-row"))).toEqual(ids("bart:yellow").map((s) => s.id));
   });
 });
@@ -191,7 +192,9 @@ describe("the trains", () => {
     expect(order.indexOf(green[3]!.id)).toBe(order.indexOf("train:bart:g1") + 1);
     expect(order.indexOf("train:bart:g2")).toBe(order.indexOf(green[5]!.id) + 1);
     expect(order).not.toContain("train:bart:r1");
-    expect(q("h3")!.textContent).toBe("Green line, 2 trains");
+    expect(q("h3")!.textContent).toBe("Green line, · 2 trains");
+    // The board's "·" is drawn; a screen reader hears a comma.
+    expect(q("h3 > span:last-child > [aria-hidden]")!.textContent).toBe("· ");
   });
   it("a row is a button said in full, with its kind's tile and the mark for how its place is known", async () => {
     share({ line: "bart:green" });
@@ -232,7 +235,7 @@ describe("the trains", () => {
     // The line runs north to south: a northbound train between San Mateo and Burlingame is after Burlingame.
     expect([order[at - 1], order[at + 1]].sort()).toEqual(["burlingame", "san-mateo"]);
     expect(q('[data-train-row="427"]')!.textContent).toContain("Northbound");
-    expect(q("h3")!.textContent).toBe("Caltrain, 1 train");
+    expect(q("h3")!.textContent).toBe("Caltrain, · 1 train");
   });
   it("before the stream answers: no count and no none, the kit's Skeleton", async () => {
     share({ line: "bart:green" });
@@ -241,22 +244,68 @@ describe("the trains", () => {
     expect(q('[aria-busy="true"]')).not.toBeNull();
     expect(host.querySelectorAll("[data-train-row]")).toHaveLength(0);
   });
-  it("no trains on the line, or no live data from its system", async () => {
+  it("no trains on a line in a live view: says so, with no count", async () => {
     share({ line: "bart:green" });
     await show(onBart({ vehicles: [] }));
     expect(q("[data-strip-empty]")!.textContent).toBe("No trains on this line right now");
-    expect(q("h3")!.textContent).toBe("Green line, 0 trains");
-    const silent = { system: "bart", feed: "bart", positions: "none", asOf: null, stale: false, vehicles: 0 } as NonNullable<LinesLive["status"]>[number];
-    await show(onBart({ vehicles: [], status: [silent] }));
+    expect(q("h3")!.textContent).toBe("Green line");
+  });
+  type Row = NonNullable<LinesLive["status"]>[number];
+  it("a silent system: no count, no rows, the no-live-data sentence, its stops still there", async () => {
+    const silent = { system: "bart", feed: "bart", positions: "none", asOf: null, stale: false, vehicles: 0 } as Row;
+    share({ line: "bart:green" });
+    // Even with a vehicle in hand, a silent row places none.
+    await show(onBart({ status: [silent] }));
+    expect(q("h3")!.textContent).toBe("Green line");
     expect(q("[data-strip-empty]")!.textContent).toBe("No live data from BART right now, so no trains are placed. Its stops are below.");
-    // Its stops are still there.
+    expect(host.querySelectorAll("[data-train-row]")).toHaveLength(0);
     expect(host.querySelectorAll("[data-stop-row]").length).toBe(green.length);
   });
-  it("a ferry's words, what counts as heard, a Caltrain train standing", () => {
-    expect(emptySaid("ferry", "Ferries", false)).toBe("No boats on this route right now");
-    expect(counted("none", "caltrain")).toBe(true);
-    expect(counted("none", "bart")).toBe(false);
+  it("a view set aside as too old: no count and no none, the card's words", async () => {
+    share({ line: "bart:green" });
+    await show(onBart({ heard: "old", status: undefined, vehicles: [] }));
+    expect(q("h3")!.textContent).toBe("Green line");
+    expect(q("[data-strip-empty]")!.textContent).toBe("Live data is more than 10 minutes old, so no trains are placed. Its stops are below.");
+    expect(host.textContent).not.toContain("No trains on this line");
+  });
+  it("a stream that hasn't answered: no count and no none, the card's words", async () => {
+    share({ line: "bart:green" });
+    await show(onBart({ heard: "unheard", status: undefined, vehicles: null }));
+    expect(q("h3")!.textContent).toBe("Green line");
+    expect(q("[data-strip-empty]")!.textContent).toBe("Live data hasn’t reached the page yet, so no trains are placed. Its stops are below.");
+  });
+  it("a ferry's words, a Caltrain train standing", () => {
+    expect(noTrains("ferry")).toBe("No boats on this route right now");
+    expect(stripState("answered", "ferry", "Ferries")).toEqual({ kind: "none", said: "No live data from Ferries right now, so no boats are placed. Its stops are below." });
     expect(caltrainPlace({ train: 101, between: ["millbrae", "millbrae"], direction: "sb" })).toEqual({ id: "101", standing: "millbrae", reverse: false });
+  });
+  it("Caltrain counts from the timetable once the page isn't waiting, with or without a live service", () => {
+    for (const h of ["none", "unheard", "answered", "stale", "old"] as const) expect(stripState(h, "caltrain", "Caltrain").kind, h).toBe("live");
+    expect(stripState("waiting", "caltrain", "Caltrain").kind).toBe("wait");
+  });
+  it("says no live data exactly where the system's card does, and the card's words for a stream not heard or set aside", () => {
+    expect(STRIP_UNHEARD).toBe(LIVE_UNHEARD);
+    expect(STRIP_OLD).toBe(LIVE_OLD);
+    const at = new Date(NOW).toISOString();
+    const rows: Row[] = [
+      { system: "bart", feed: "bart", positions: "estimated", asOf: at, stale: false, vehicles: 3 },
+      { system: "bart", feed: "bart", positions: "estimated", asOf: at, stale: false, vehicles: 0 },
+      { system: "bart", feed: "bart", positions: "estimated", asOf: at, stale: true, vehicles: 0 },
+      { system: "bart", feed: "bart", positions: "estimated", asOf: at, stale: true, vehicles: 2 },
+      { system: "muni", feed: "511", positions: "reported", asOf: null, stale: false, vehicles: 0 },
+      { system: "ferry", feed: "511", positions: "none", asOf: at, stale: false, vehicles: 0 },
+    ] as Row[];
+    for (const s of rows) {
+      const card = cardNote(s.system, { on: true, missing: false, status: s, heard: "answered" });
+      expect(silentRow(s), JSON.stringify(s)).toBe(card === NO_LIVE_DATA);
+      expect(stripState("answered", s.system, "X", s).kind, JSON.stringify(s)).toBe(card === NO_LIVE_DATA ? "none" : "live");
+    }
+    for (const heard of ["unheard", "old", "answered", "stale", "none"] as const) {
+      const card = cardNote("bart", { on: true, missing: false, heard });
+      const st = stripState(heard, "bart", "BART");
+      expect(st.kind, heard).toBe("none");
+      expect(st.kind === "none" && st.said.startsWith(card === NO_LIVE_DATA ? "No live data from BART right now, " : `${card}, `), heard).toBe(true);
+    }
   });
 });
 

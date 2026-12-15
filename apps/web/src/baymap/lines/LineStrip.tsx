@@ -6,7 +6,7 @@
 // its Express badge and note; another system's stop is a button that picks the station, followed by Chips for the
 // other lines of its system that stop there ("Show this stop on the Green line"). Three or more quiet street stops
 // fold into one row, a plain disclosure. It rides in the Lines view's lazy part (./live.tsx): no first script holds it.
-import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
 import { Chip, ConnectionMark, ServiceBadge, Skeleton } from "@caltrip/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from "react";
@@ -30,19 +30,39 @@ export function otherPlace(v: NetworkVehicle): StripTrain {
   return { id: v.id, standing: v.standing, prev: v.prev?.station, next: v.next?.station, reverse: v.reverse };
 }
 
-/** Whether the page has heard enough to count a line's trains: the stream has answered (Caltrain's timetable needs none). */
-export function counted(heard: LinesLive["heard"], system: SystemId): boolean {
-  return heard === "answered" || heard === "stale" || heard === "old" || (system === "caltrain" && heard !== "waiting");
-}
+// The card's words for a system with no view yet, restated from ../cardWords.ts (the Lines chunk imports no module of
+// the Bay mode's, which would split it out of /map/'s first script; LineStrip.test.tsx holds the copies equal).
+export const LIVE_UNHEARD = "Live data hasn’t reached the page yet";
+export const LIVE_OLD = "Live data is more than 10 minutes old";
 
 /**
- * What the strip says with no train on the line, once the page has heard: a silent system has no live data, so none
- * is placed; otherwise there are none on it now. Null while there are trains, or before the page has heard.
+ * A status row with no live data, by the card's rule (../cardWords.ts › cardNote giving "No live data right now"): no
+ * vehicles, and the row stale, with no time, or with no positions. A fresh feed with no vehicles is a quiet one: it
+ * has live data, and none of its trains are out.
  */
-export function emptySaid(system: SystemId, systemName: string, silent: boolean): string {
-  if (silent) return `No live data from ${systemName} right now, so no ${system === "ferry" ? "boats are" : "trains are"} placed. Its stops are below.`;
-  return system === "ferry" ? "No boats on this route right now" : "No trains on this line right now";
+export const silentRow = (s: NetworkSystemStatus): boolean => !s.vehicles && (s.stale || s.asOf === null || s.positions === "none");
+
+/**
+ * What the strip can say of a line's trains (board 26's states): `wait` until the stream has answered (the kit's
+ * Skeleton, no count and no word that there are none); `live` once its system is in a live view (Caltrain's from the
+ * timetable once the page isn't waiting), when its trains are placed and counted; `none` when there is no live data to
+ * place them by, in the card's words in the board's no-live-data form, with no count.
+ */
+export type StripState = { kind: "wait" } | { kind: "live" } | { kind: "none"; said: string };
+
+export function stripState(heard: LinesLive["heard"], system: SystemId, systemName: string, status?: NetworkSystemStatus): StripState {
+  if (heard === "waiting") return { kind: "wait" };
+  if (system === "caltrain") return { kind: "live" };
+  const placed = `so no ${system === "ferry" ? "boats are" : "trains are"} placed. Its stops are below.`;
+  // As the card: no row yet is the stream not having answered, or its view set aside; no row once it has, no live data.
+  if (!status && heard === "unheard") return { kind: "none", said: `${LIVE_UNHEARD}, ${placed}` };
+  if (!status && heard === "old") return { kind: "none", said: `${LIVE_OLD}, ${placed}` };
+  if (!status || silentRow(status)) return { kind: "none", said: `No live data from ${systemName} right now, ${placed}` };
+  return { kind: "live" };
 }
+
+/** What the strip says of a line in a live view with no train on it now. */
+export const noTrains = (system: SystemId): string => (system === "ferry" ? "No boats on this route right now" : "No trains on this line right now");
 
 const countSaid = (system: SystemId, n: number) => (system === "ferry" ? (n === 1 ? "boat" : "boats") : n === 1 ? "train" : "trains");
 
@@ -101,16 +121,14 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
   // The trains on the line: Caltrain's as the island reads them, another system's from the network view. None is
   // invented: a line with no vehicles in the view has no train rows.
   const isCaltrain = line.system === "caltrain";
-  const heard = counted(live.heard, line.system);
+  const systemName = live.words.systemName[line.system];
+  const state = stripState(live.heard, line.system, systemName, live.status?.find((s) => s.system === line.system));
   const ours = isCaltrain ? live.caltrain : [];
   const theirs = isCaltrain ? [] : (live.vehicles ?? []).filter((v) => v.line === line.id);
   const byId = new Map<string, MapVehicle | NetworkVehicle>([...ours.map((t) => [String(t.train), t] as const), ...theirs.map((v) => [v.id, v] as const)]);
-  const placed = heard ? [...ours.map(caltrainPlace), ...theirs.map(otherPlace)] : [];
+  const placed = state.kind === "live" ? [...ours.map(caltrainPlace), ...theirs.map(otherPlace)] : [];
   const rows = stripRows(stops, placed, { canFold: (id) => Boolean(stations.get(id) && quiet(stations.get(id)!)), keep: new Set(live.stop ? [live.stop] : []) });
   const trainRows = rows.filter((r) => r.kind === "train").length;
-  const status = live.status?.find((s) => s.system === line.system);
-  const silent = !isCaltrain && Boolean(status && !status.vehicles);
-  const systemName = live.words.systemName[line.system];
 
   // A pick made on the diagram brings its row into the list's view; focus stays where it is. Not one made at peek: the
   // sheet was raised to its card (./lines.tsx › onTrain), and the list stays there.
@@ -299,11 +317,13 @@ export function Strip({ model, live, kit, shared, systems }: StripProps) {
       <h3 id="lines-strip-head" className={c.head} tabIndex={-1} data-after-pick="">
         <span className={c.headDot} style={{ background: colorOf(line) }} aria-hidden="true" />
         {lineInWords(line.system, label)}
-        {/* The count only once the page has heard: before that, no number and no "none". */}
-        {heard ? <span className={c.count}><span className="ct-sr">, </span><span className={c.mono}>{trainRows}</span> {countSaid(line.system, trainRows)}</span> : null}
+        {/* The count only for trains a live view places (board 26: "Green line · 10 trains"): never while waiting, with
+            no live data, or with none on the line. */}
+        {state.kind === "live" && trainRows ? <span className={c.count}><span className="ct-sr">, </span><span aria-hidden="true">· </span><span className={c.mono}>{trainRows}</span> {countSaid(line.system, trainRows)}</span> : null}
       </h3>
-      {!heard ? <div className={c.state}><Skeleton variant="text" lines={1} /></div>
-        : !trainRows ? <p className={c.state} data-strip-empty="">{emptySaid(line.system, systemName, silent)}</p>
+      {state.kind === "wait" ? <div className={c.state}><Skeleton variant="text" lines={1} /></div>
+        : state.kind === "none" ? <p className={c.state} data-strip-empty="" data-strip-silent="">{state.said}</p>
+        : !trainRows ? <p className={c.state} data-strip-empty="">{noTrains(line.system)}</p>
         : null}
       <ol ref={listEl} className={cx(c.stops, line.system === "ferry" && c.dashed)} style={{ "--line": colorOf(line) } as CSSProperties} data-line-stops={line.id}>
         {rows.map((r) => (r.kind === "stop" ? stopRow(r.station) : r.kind === "fold" ? foldRow(r) : trainRow(r)))}
