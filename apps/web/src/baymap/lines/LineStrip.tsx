@@ -284,7 +284,7 @@ export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
                 color={colorOf(o)}
                 onPress={() => {
                   focusAfter.current = id;
-                  share({ line: o.id });
+                  share({ line: o.id, tab: "line" });
                 }}
               />
             ))}

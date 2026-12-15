@@ -13,7 +13,7 @@
 // read from the tokens' CSS, and the zoom column restates the map's few rules (./lines.module.css).
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import type { SystemId } from "@caltrip/data/network";
-import { Skeleton } from "@caltrip/ui";
+import { SegmentedControl, Skeleton } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { Heard } from "../../lib/heard";
 import type { Corridor } from "../../map/corridor";
@@ -184,7 +184,9 @@ export const kitOf = (m: BayModule): LinesKit => ({ ...m.bay.pane, TrainList: m.
 /**
  * The line chosen in the strip, the marks ringed while a row has focus, the row that made the last pick, the station
  * picked (`?stop=`) and the polite line that said so; `atCard`, the train picked on the drawing at peek, whose card
- * the sheet was raised to: the strip leaves the list at that card rather than bring the train's row into view.
+ * the sheet was raised to: the strip leaves the list at that card rather than bring the train's row into view; `tab`,
+ * the pane's tab shown (the owner's review, 2026-12-15): "line" at first, and again whenever a line is chosen or a
+ * train picked.
  */
 export type Shared = {
   line: string | null;
@@ -194,8 +196,11 @@ export type Shared = {
   stop: string | null;
   said: { text: string; n: number };
   atCard: string | null;
+  tab: LinesTab;
 };
-let shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: null, said: { text: "", n: 0 }, atCard: null };
+/** The Lines pane's two tabs, under the pick's card: the strip ("Line") and the system switches ("On the map"). */
+export type LinesTab = "line" | "map";
+let shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: null, said: { text: "", n: 0 }, atCard: null, tab: "line" };
 const listeners = new Set<() => void>();
 /** The view and the pane are siblings in the island: what one changes, the other draws. Never stored. */
 export function share(next: Partial<Shared>): void {
@@ -534,8 +539,9 @@ export function LinesView(p: LinesViewProps) {
   /** A train's mark pressed (./Trains.tsx hands the id): picked, or let go if it was. */
   const onTrain = useCallback((id: string) => {
     if (!pl) return;
-    share({ from: null, atCard: null });
     const picking = pl.pick !== id;
+    // A train picked shows the Line tab, where its row is.
+    share({ from: null, atCard: null, ...(picking ? { tab: "line" as const } : {}) });
     pl.onPick(picking ? id : null);
     // The picked card's name (../pane/labels.ts › PICKED_LABEL, restated: lines.test.tsx holds them equal). Raised to
     // it, the list stays at the card: the strip doesn't then scroll to the train's row (./LineStrip.tsx).
@@ -568,7 +574,7 @@ export function LinesView(p: LinesViewProps) {
     }
     const ln = t.closest("[data-line], [data-line-name], [data-end], [data-chosen]");
     if (ln) {
-      share({ line: ln.getAttribute("data-line") ?? ln.getAttribute("data-line-name") ?? ln.getAttribute("data-end") ?? ln.getAttribute("data-chosen") });
+      share({ line: ln.getAttribute("data-line") ?? ln.getAttribute("data-line-name") ?? ln.getAttribute("data-end") ?? ln.getAttribute("data-chosen"), tab: "line" });
       raise("[data-strip]");
       return;
     }
@@ -681,7 +687,48 @@ export type LinesPaneProps = {
    */
   part: "card" | "strip";
   live: IslandLive;
+  /** The Bay pane's On the map (its cards, the Key, Roads), for the "On the map" tab. */
+  onTheMap?: ReactNode;
 };
+
+const PANEL = { line: "lines-panel-line", map: "lines-panel-map" } as const;
+const TABS: { id: LinesTab; label: string; controls: string }[] = [
+  { id: "line", label: "Line", controls: PANEL.line },
+  { id: "map", label: "On the map", controls: PANEL.map },
+];
+
+/**
+ * The pane's two tabs under the pick's card (the owner's review, 2026-12-15): the kit's SegmentedControl as a tablist
+ * (arrow keys, Home and End), and one panel shown. Both panels stay drawn, the other `hidden`, so a card opened under
+ * On the map is still open when the rider comes back to it, and nothing in the hidden one is reached by the keyboard.
+ * "Line" is shown first, and again when a train is picked (the island's pick, from wherever it came). The phone's
+ * Systems button sends `ct-show` from On the map's heading: the panel shows at once, before focus moves to it.
+ */
+function Tabs({ tab, pick, line, onTheMap }: { tab: LinesTab; pick: string | null; line: ReactNode; onTheMap?: ReactNode }) {
+  const map = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pick) share({ tab: "line" });
+  }, [pick]);
+  useEffect(() => {
+    const el = map.current;
+    if (!el) return;
+    const show = () => {
+      el.hidden = false;
+      const other = document.getElementById(PANEL.line);
+      if (other) other.hidden = true;
+      share({ tab: "map" });
+    };
+    el.addEventListener("ct-show", show);
+    return () => el.removeEventListener("ct-show", show);
+  }, []);
+  return (
+    <>
+      <SegmentedControl className={l.tabs} label="Lines panel" items={TABS} value={tab} onChange={(id) => share({ tab: id as LinesTab })} />
+      <div id={PANEL.line} role="tabpanel" aria-label="Line" hidden={tab !== "line"} data-tab-panel="line">{line}</div>
+      <div id={PANEL.map} ref={map} role="tabpanel" aria-label="On the map" hidden={tab !== "map"} data-tab-panel="map">{onTheMap}</div>
+    </>
+  );
+}
 
 /**
  * The Lines pane's parts, in the Bay's pane (../bay.tsx takes them as `linesPane`): drawn by ./live.tsx, with the Bay
@@ -729,18 +776,18 @@ export function LinesPane(p: LinesPaneProps) {
       />
     );
   }
-  if (!got?.model) {
-    return failed
+  const line = !got?.model
+    ? failed
       ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
-      : <div className={l.paneWait} data-strip-wait=""><Skeleton variant="row" count={3} /></div>;
-  }
-  // The strip has the Bay's train key under it, as Caltrain trains now has.
-  return (
-    <>
-      <got.part.Strip model={got.model} live={live} kit={got.kit} shared={s} systems={p.live.systems} off={p.live.lineSwitch?.off} />
-      <got.kit.Key />
-    </>
-  );
+      : <div className={l.paneWait} data-strip-wait=""><Skeleton variant="row" count={3} /></div>
+    : (
+      // The strip has the Bay's train key under it, as Caltrain trains now has.
+      <>
+        <got.part.Strip model={got.model} live={live} kit={got.kit} shared={s} systems={p.live.systems} off={p.live.lineSwitch?.off} />
+        <got.kit.Key />
+      </>
+    );
+  return <Tabs tab={s.tab} pick={p.live.pick} line={line} onTheMap={p.onTheMap} />;
 }
 
 /** What of the hand-off is the Bay sheet's own props (the island's `onPick`, with `said`, among them). */
@@ -766,7 +813,7 @@ export function islandLive(
 }
 
 /** The Lines pane's parts as the Bay's sheet asks for them (../bay.tsx › linesPane). */
-export const paneOf = (live: IslandLive) => (part: LinesPaneProps["part"]) => <LinesPane part={part} live={live} />;
+export const paneOf = (live: IslandLive) => (part: LinesPaneProps["part"], onTheMap?: ReactNode) => <LinesPane part={part} live={live} onTheMap={onTheMap} />;
 
 /** The Lines mode, as the island takes it (../modes.ts). */
 export const lines: LinesMode = { LinesView, LinesGlance, LinesPane, live: islandLive, pane: paneOf };

@@ -232,7 +232,7 @@ for (const vp of VIEWPORTS) {
       const { v } = await greenTrain(page);
       // A train picked from its row: the close mark lets it go and focus goes back to the row.
       await toStrip(page);
-      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
       await row(page, v.id).click();
       await expect(card(page)).toBeAttached();
       await card(page).getByRole("button", { name: "Stop following this train" }).click();
@@ -271,7 +271,7 @@ async function toStrip(page: Page) {
   if (page.viewportSize()!.width >= 900) return;
   await page.locator('[data-lines-region] path[data-line="caltrain"]').first().dispatchEvent("click");
   await expect(page.locator('[data-sheet="half"]')).toBeAttached();
-  await expect(page.getByLabel("Line", { exact: true })).toBeInViewport();
+  await expect(page.getByRole("combobox", { name: "Line", exact: true })).toBeInViewport();
 }
 
 for (const vp of VIEWPORTS) {
@@ -281,7 +281,7 @@ for (const vp of VIEWPORTS) {
     test("choosing BART Green shows Green's stops and trains and no other line's", async ({ page }) => {
       await open(page);
       await toStrip(page);
-      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
       await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
       const { m } = await greenTrain(page);
       const stopRows = await strip(page).locator("[data-stop-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stop-row")));
@@ -299,7 +299,7 @@ for (const vp of VIEWPORTS) {
     test("a station picked on the drawing with the list scrolled down the strip brings its card into view (board 6)", async ({ page }) => {
       await open(page);
       await toStrip(page);
-      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
       // The pane's list scrolled to its end, far below the card's place at its top.
       await strip(page).evaluate((el) => {
         let at = el.parentElement;
@@ -316,7 +316,7 @@ for (const vp of VIEWPORTS) {
     test("a stop's Yellow chip switches to Yellow with that stop in view and focused", async ({ page }) => {
       await open(page);
       await toStrip(page);
-      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
       const m = await model(page);
       const both = stopsOf(m, "bart:green").find((id) => m.stations.find((s) => s.id === id)!.lines.includes("bart:yellow"))!;
       const chip = strip(page).locator(`li:has([data-stop-row="${both}"])`).getByRole("button", { name: "Show this stop on the Yellow line" });
@@ -334,17 +334,22 @@ test.describe("the strip", () => {
 
   test("a system switched off takes its line out of the strip, with its trains, and switched on brings it back", async ({ page }) => {
     await open(page);
-    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
     await expect(strip(page).locator('[data-train-row^="bart:"]').first()).toBeAttached();
+    // The switches are under the pane's On the map tab (the owner's review, 2026-12-15); the strip, under Line.
     const bart = page.getByRole("switch", { name: "BART on the map" });
+    await page.locator("#map-pane").getByRole("tab", { name: "On the map" }).click();
     await bart.click();
     await expect(bart).not.toBeChecked();
+    await page.locator("#map-pane").getByRole("tab", { name: "Line" }).click();
     // Nothing of BART's is drawn, so nothing of it is offered as a pick: the strip shows Caltrain.
     await expect(page.locator('[data-lines-region] [data-train^="bart:"]')).toHaveCount(0);
     await expect(strip(page)).toHaveAttribute("data-strip", "caltrain");
-    await expect(page.getByLabel("Line", { exact: true })).toHaveValue("caltrain");
+    await expect(page.getByRole("combobox", { name: "Line", exact: true })).toHaveValue("caltrain");
     await expect(strip(page).locator('[data-train-row^="bart:"]')).toHaveCount(0);
+    await page.locator("#map-pane").getByRole("tab", { name: "On the map" }).click();
     await bart.click();
+    await page.locator("#map-pane").getByRole("tab", { name: "Line" }).click();
     await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
   });
 
@@ -352,7 +357,7 @@ test.describe("the strip", () => {
     await open(page);
     const v = NETWORK.vehicles.find((x) => x.line === "bart:green" && x.standing)!;
     expect(v, "a Green train standing in the fixture").toBeTruthy();
-    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
     // The words drawn (the sentence a screen reader hears says "at …" instead).
     await expect(row(page, v.id).getByText(/ · standing here$/)).toBeVisible();
   });
@@ -370,7 +375,7 @@ test.describe("the keyboard alone", () => {
   test("from the select to a BART train picked and back: every step visible, the mark ringed", async ({ page }) => {
     await open(page);
     const { v } = await greenTrain(page);
-    const select = page.getByLabel("Line", { exact: true });
+    const select = page.getByRole("combobox", { name: "Line", exact: true });
     await select.focus();
     await select.selectOption("bart:green");
     await expect(select).toBeFocused();
@@ -404,7 +409,7 @@ test.describe("the keyboard alone", () => {
   test("a row is said in full", async ({ page }) => {
     await open(page);
     const { v, m } = await greenTrain(page);
-    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
     const name = (id: string) => m.stations.find((s) => s.id === id)!.name;
     await expect(row(page, v.id).locator("[data-said]")).toHaveText(new RegExp(`^Green line to ${v.destination}, between ${name(v.prev!.station)} and ${name(v.next!.station)}, estimated from BART’s stop times`));
   });
@@ -471,5 +476,120 @@ test.describe("size by gesture", () => {
     await page.keyboard.up("Control");
     await expect(page.locator("[data-lines-region] [data-diagram]")).toHaveAttribute("data-size", "stops");
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  });
+});
+
+// The owner's review, 2026-12-15: two tabs in the Lines pane, under the pick's card. "Line" holds the line chooser and
+// the strip, "On the map" the system cards with their switches and chips, the Key and Roads. Real tabs: a tablist,
+// the arrow keys, one panel shown; "Line" first, and again whenever a line is chosen on the diagram or a train picked.
+test.describe("the pane's two tabs", () => {
+  const pane = (page: Page) => page.locator("#map-pane");
+  const tab = (page: Page, name: string) => pane(page).getByRole("tab", { name, exact: true });
+  const panel = (page: Page, id: "line" | "map") => pane(page).locator(`[data-tab-panel="${id}"]`);
+  /** Every control in a panel the keyboard should reach: visible, enabled, not taken out of the tab order. */
+  const reachable = (page: Page, id: "line" | "map") => panel(page, id).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+      .filter((e) => e.tabIndex >= 0 && !(e as HTMLButtonElement).disabled && e.checkVisibility({ visibilityProperty: true }) && !e.closest("[inert]"))
+      .length);
+
+  for (const size of VIEWPORTS) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`at ${size.width}, ${scheme}: Line first, On the map a press away, one panel shown, axe clean with each`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        await open(page);
+        const list = pane(page).getByRole("tablist", { name: "Lines panel" });
+        await expect(list.getByRole("tab")).toHaveText(["Line", "On the map"]);
+        await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+        if (size.width < 900) {
+          // The phone's sheet: up to half by its glance, where the tabs are.
+          await page.locator("[data-sheet-glance]").click();
+          await expect(page.locator('[class*="_shell_"]').first()).toHaveAttribute("data-sheet", /half|full/);
+        }
+        await list.scrollIntoViewIfNeeded();
+        await expect(list).toBeVisible();
+        // Line: the chooser and the strip; nothing of On the map is shown.
+        await expect(pane(page).getByRole("combobox", { name: "Line", exact: true })).toBeVisible();
+        await expect(panel(page, "map")).toBeHidden();
+        await expect(page.getByRole("switch", { name: "BART on the map" })).toBeHidden();
+        await axe(page, `${size.width} ${scheme}, Line`);
+        // On the map: the cards, the Key and Roads; the strip is hidden.
+        await tab(page, "On the map").click();
+        await expect(tab(page, "On the map")).toHaveAttribute("aria-selected", "true");
+        await expect(panel(page, "line")).toBeHidden();
+        await expect(page.getByRole("switch", { name: "BART on the map" })).toBeVisible();
+        await expect(pane(page).getByRole("group", { name: "Key", exact: true })).toBeVisible();
+        await expect(pane(page).getByRole("group", { name: "Roads" })).toBeAttached();
+        await axe(page, `${size.width} ${scheme}, On the map`);
+      });
+    }
+  }
+
+  test("the keyboard: arrows move between the tabs, and Tab reaches every control in the shown panel and none in the hidden one", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await tab(page, "Line").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tab(page, "On the map")).toBeFocused();
+    await expect(tab(page, "On the map")).toHaveAttribute("aria-selected", "true");
+    // One tab stop for the tablist: Line is out of the tab order while On the map is chosen.
+    await expect(tab(page, "Line")).toHaveAttribute("tabindex", "-1");
+    for (const [id, other] of [["map", "line"], ["line", "map"]] as const) {
+      if (id === "line") {
+        await tab(page, "On the map").focus();
+        await page.keyboard.press("ArrowLeft");
+        await expect(tab(page, "Line")).toBeFocused();
+      }
+      const want = await reachable(page, id);
+      expect(want, `controls in ${id}`).toBeGreaterThan(3);
+      const reached = new Set<string>();
+      for (let i = 0; i < 400; i++) {
+        await page.keyboard.press("Tab");
+        const at = await page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          if (!a?.closest("#map-pane")) return null;
+          a.dataset.reachedBy ??= String(Math.random());
+          return { panel: a.closest<HTMLElement>("[data-tab-panel]")?.dataset.tabPanel ?? "outside", key: a.dataset.reachedBy };
+        });
+        if (!at) break;
+        expect(at.panel, `Tab ${i + 1} with ${id} shown`).not.toBe(other);
+        if (at.panel === id) reached.add(at.key);
+      }
+      expect(reached.size, `every control in ${id}`).toBe(want);
+    }
+  });
+
+  test("a train picked on the diagram shows Line, with its row; a line chosen on the diagram shows Line too", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const { v } = await greenTrain(page);
+    await tab(page, "On the map").click();
+    await mark(page, v.id).scrollIntoViewIfNeeded();
+    await mark(page, v.id).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("train")).toBe(v.id);
+    await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+    await expect(row(page, v.id)).toBeVisible();
+    // Let it go, back to On the map, and choose a line by its stroke.
+    await card(page).getByRole("button", { name: /^Stop following/ }).click();
+    await tab(page, "On the map").click();
+    await page.locator('[data-lines-region] path[data-line="bart:red"]').first().dispatchEvent("click");
+    await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+    await expect(pane(page).getByRole("combobox", { name: "Line", exact: true })).toHaveValue("bart:red");
+    // The choice isn't stored: a new visit opens on Line.
+    await tab(page, "On the map").click();
+    await page.reload();
+    await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+    await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("on a phone, the Systems button shows On the map and puts focus on its heading", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await expect(tab(page, "Line")).toHaveAttribute("aria-selected", "true");
+    await page.locator("button[data-systems-button]").click();
+    await expect(tab(page, "On the map")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#bay-systems")).toBeFocused();
+    await expect(panel(page, "line")).toBeHidden();
+    await expect(page.getByRole("switch", { name: "Caltrain on the map" })).toBeVisible();
   });
 });

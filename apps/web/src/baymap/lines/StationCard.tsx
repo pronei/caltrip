@@ -110,7 +110,7 @@ export function StationCard({ model, live, kit, systems: on, off }: StationCardP
               color={colorOf(l)}
               disabled={lineOff}
               onPress={() => {
-                share({ line: l.id });
+                share({ line: l.id, tab: "line" });
                 // On that line the row is its join's member there (BART's Millbrae on the Red line, not Caltrain's).
                 requestAnimationFrame(() => {
                   const row = rowOf(f.members, station.id, l.id);

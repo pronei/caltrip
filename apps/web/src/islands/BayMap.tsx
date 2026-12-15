@@ -677,6 +677,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const toSystems = useCallback(() => {
     const h = document.getElementById(snappedRef.current ? SYSTEMS_HEADING.area : SYSTEMS_HEADING.bay);
     if (h) {
+      // On Lines, On the map is a tab: its panel shows first (baymap/lines/lines.tsx › Tabs).
+      h.dispatchEvent(new Event("ct-show", { bubbles: true }));
       toTopOfList(h, shellEl.current);
       h.focus({ preventScroll: true });
     }

@@ -104,10 +104,11 @@ export type BaySheetProps = {
   /**
    * On Lines (WP31), the Lines pane's parts, drawn with what this mode names for it (the pane imports it: ./lines/lines.tsx › kitOf): the pick's card
    * at the top, in place of this one (a picked station's, or the picked train's, named from the diagram's model
-   * too: one pick at a time), and the strip, one line stop by stop, with the train key under it, in place of
-   * Caltrain trains now and the stations. The Bay pane is otherwise as it is.
+   * too: one pick at a time), and under it two tabs (the owner's review, 2026-12-15): "Line", the strip, one line
+   * stop by stop, with the train key under it, in place of Caltrain trains now and the stations; and "On the map",
+   * this pane's own On the map (`onTheMap`, handed over to be drawn there). The Bay pane is otherwise as it is.
    */
-  linesPane?: (part: "card" | "strip") => ReactNode;
+  linesPane?: (part: "card" | "strip", onTheMap?: ReactNode) => ReactNode;
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -120,30 +121,34 @@ export function BaySheet(p: BaySheetProps) {
   const wait = p.trains.length ? undefined : p.timetable;
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   const only = solo(p.systems);
+  const onTheMap = (
+    <OnTheMap
+      systems={p.systems}
+      onSystem={p.onSystem}
+      onUsual={p.onUsual}
+      offScreen={p.offScreen}
+      onShow={p.onShow}
+      empty={p.empty}
+      status={p.status}
+      replay={p.source === "replay"}
+      lines={p.lines}
+      lineSwitch={p.lineSwitch}
+      interchanges={p.interchanges}
+      stations={p.stations}
+      caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
+      traffic={p.traffic}
+      headingId={SYSTEMS_HEADING.bay}
+      now={p.now}
+      heard={p.heard}
+    />
+  );
   return (
     <>
       {p.linesPane?.("card") ?? <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />}
-      {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
-      <OnTheMap
-        systems={p.systems}
-        onSystem={p.onSystem}
-        onUsual={p.onUsual}
-        offScreen={p.offScreen}
-        onShow={p.onShow}
-        empty={p.empty}
-        status={p.status}
-        replay={p.source === "replay"}
-        lines={p.lines}
-        lineSwitch={p.lineSwitch}
-        interchanges={p.interchanges}
-        stations={p.stations}
-        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
-        traffic={p.traffic}
-        headingId={SYSTEMS_HEADING.bay}
-        now={p.now}
-        heard={p.heard}
-      />
-      {p.linesPane?.("strip") ?? <>
+      {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. On
+          Lines, the pane's two tabs hold On the map and the strip (the owner's review, 2026-12-15). */}
+      {p.linesPane?.("strip", onTheMap) ?? <>
+      {onTheMap}
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
         <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>

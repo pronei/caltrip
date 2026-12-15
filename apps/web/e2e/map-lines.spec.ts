@@ -246,7 +246,8 @@ test.describe("systems", () => {
     const millbrae = page.locator('[data-lines-region] [data-station="millbrae"]');
     await expect(millbrae).toHaveAttribute("data-join", /\S+ \S+/);
     expect(await page.locator('[data-lines-region] path[data-line][data-system="bart"]').count()).toBeGreaterThan(0);
-    // The Bay's pane arrives after hydration; its switch.
+    // The Bay's pane arrives after hydration; its switch, under the pane's On the map tab.
+    await page.locator("#map-pane").getByRole("tab", { name: "On the map" }).click();
     await page.getByRole("switch", { name: /^BART/ }).click();
     await expect(page.locator('[data-lines-region] path[data-line][data-system="bart"]')).toHaveCount(0);
     await expect(millbrae).toHaveAttribute("data-system", "caltrain");
@@ -259,6 +260,7 @@ test.describe("systems", () => {
     await open(page);
     const inTabOrder = page.locator('[data-lines-region] a[data-station]:not([tabindex="-1"])');
     await expect(inTabOrder).toHaveCount(0);
+    await page.locator("#map-pane").getByRole("tab", { name: "On the map" }).click();
     await page.getByRole("switch", { name: /^Caltrain/ }).click();
     await page.getByRole("switch", { name: /^Caltrain/ }).click();
     await expect(page.locator('[data-lines-region] a[data-station="san-francisco"]')).toBeAttached();
@@ -280,6 +282,7 @@ test.describe("systems", () => {
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
     await views(page).getByRole("link", { name: "Lines", exact: true }).click();
     await expect(page).toHaveURL(/\/map\/lines\/$/);
+    await page.locator("#map-pane").getByRole("tab", { name: "On the map" }).click();
     await page.getByRole("switch", { name: /^Ferries/ }).click();
     await expect(page.locator('[data-lines-region] path[data-line][data-system="ferry"]').first()).toBeAttached();
     await expect(page.locator("#map-pane")).not.toContainText("Off screen");

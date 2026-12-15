@@ -15,7 +15,7 @@ import * as bayModule from "../bay";
 import { timetableVehicles } from "../network";
 import type { MapVehicle } from "../../map/model";
 import { Diagram } from "./Diagram";
-import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, useShared, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
+import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, paneOf, PICKED_CARD, share, STATION_CARD, useShared, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -28,6 +28,7 @@ vi.mock("./live", () => ({
   loadDiagram: () => Promise.resolve({ stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [{ id: "bart:yellow", name: "Yellow", color: "#ffff33" }] }),
   attachSizeGesture: () => () => {},
   attachDrag: () => () => {},
+  Strip: () => createElement("section", { "data-strip": "" }, createElement("select", { "aria-label": "Line" })),
   LiveDiagram: (p: Record<string, unknown> & { trains?: { onPick(id: string): void } }) => {
     handed = p;
     return createElement(
@@ -79,7 +80,7 @@ describe("a picked station's card", () => {
     words: { systemName: SYSTEM_NAME },
     ...over,
   }) as unknown as LinesLive;
-  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={kitOf(bayModule)} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 }, atCard: null }} />);
+  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={kitOf(bayModule)} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 }, atCard: null, tab: "line" }} />);
 
   it("is board 2: Millbrae's name, the systems that stop there, its lines as chips, the change in words, its two links", () => {
     const body = card("millbrae");
@@ -169,7 +170,7 @@ describe("the view's delegation", () => {
     document.body.append(host);
     root = createRoot(host);
     history.replaceState(null, "", "/map/lines/");
-    share({ line: null, ring: null, ringStop: null, from: null, stop: null, atCard: null });
+    share({ line: null, ring: null, ringStop: null, from: null, stop: null, atCard: null, tab: "line" });
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -363,7 +364,7 @@ describe("the island's hand-off", () => {
     positionsHeard: "answered", ...over,
   });
   const words = { systemName: SYSTEM_NAME } as IslandLive["words"];
-  const shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: "bart:millbrae-bart", said: { text: "", n: 0 }, atCard: null };
+  const shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: "bart:millbrae-bart", said: { text: "", n: 0 }, atCard: null, tab: "line" };
 
   it("is the Bay sheet's props with what the island passes after them, in order", () => {
     const clock = () => 1, onSheet = vi.fn();
@@ -395,5 +396,104 @@ describe("the island's hand-off", () => {
     expect(shared.stop).toBe("bart:millbrae-bart");
     expect(withStation(l, shared).stop).toBeNull();
     expect(withStation({ ...l, pick: null }, shared).stop).toBe("bart:millbrae-bart");
+  });
+});
+
+// The owner's review, 2026-12-15: two tabs in the Lines pane, under the pick's card. "Line" (the strip) is shown
+// first; "On the map" holds the Bay pane's On the map. A line chosen on the drawing, or a train picked, shows "Line".
+describe("the pane's tabs", () => {
+  let host: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+  let tab: Shared["tab"] | undefined;
+  function Peek() {
+    tab = useShared().tab;
+    return null;
+  }
+  const settle = () => act(async () => {
+    for (let i = 0; i < 5; i++) await new Promise((ok) => setTimeout(ok, 0));
+  });
+  const live = (over: Partial<IslandLive> = {}): IslandLive => ({
+    systems: defaults(), trains: [], picked: { kind: "none" }, pick: null, onPick: vi.fn(), diagramUrl: "/map/diagram.json",
+    vehicles: [], clock: () => 0, now: 0, positionsHeard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true,
+    stations: [], interchanges: {}, corridor: {} as LinesLive["corridor"], words: {} as IslandLive["words"], ...over,
+  });
+  const onTheMap = createElement("section", { "data-on-the-map": "" }, createElement("h3", { id: "bay-systems", tabIndex: -1 }, "On the map"), createElement("button", { type: "button" }, "A switch"));
+  const show = async (l: IslandLive) => {
+    await act(() => root.render(createElement("div", null, createElement(Peek), paneOf(l)("strip", onTheMap))));
+    await settle();
+  };
+  const tabs = () => [...host.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  const panel = (id: "line" | "map") => host.querySelector<HTMLElement>(`[data-tab-panel="${id}"]`)!;
+  const key = (k: string) => act(() => void host.querySelector("[role=tablist]")!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    share({ line: null, ring: null, ringStop: null, from: null, stop: null, atCard: null, tab: "line" });
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("is a tablist of Line then On the map, Line shown first, each panel named and controlled by its tab", async () => {
+    await show(live());
+    expect(host.querySelector("[role=tablist]")!.getAttribute("aria-label")).toBe("Lines panel");
+    expect(tabs().map((t) => [t.textContent, t.getAttribute("aria-selected"), t.tabIndex])).toEqual([["Line", "true", 0], ["On the map", "false", -1]]);
+    for (const [i, id] of (["line", "map"] as const).entries()) {
+      expect(tabs()[i].getAttribute("aria-controls")).toBe(panel(id).id);
+      expect(panel(id).getAttribute("role")).toBe("tabpanel");
+    }
+    expect([panel("line").getAttribute("aria-label"), panel("map").getAttribute("aria-label")]).toEqual(["Line", "On the map"]);
+    expect([panel("line").hidden, panel("map").hidden]).toEqual([false, true]);
+    // The hidden panel is still drawn, so its cards keep their state; nothing in it is reached while it is hidden.
+    expect(panel("map").querySelector("[data-on-the-map]")).not.toBeNull();
+  });
+
+  it("a press or the arrow keys show the other panel, and only one is shown; the choice isn't stored", async () => {
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    await show(live());
+    await act(() => tabs()[1].click());
+    expect([panel("line").hidden, panel("map").hidden]).toEqual([true, false]);
+    expect(tab).toBe("map");
+    await key("ArrowLeft");
+    expect([panel("line").hidden, panel("map").hidden]).toEqual([false, true]);
+    expect(document.activeElement).toBe(tabs()[0]);
+    await key("End");
+    expect(tab).toBe("map");
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
+  });
+
+  it("the Systems button's ct-show, sent from On the map's heading, shows its panel at once, before focus moves", async () => {
+    await show(live());
+    host.querySelector<HTMLElement>("#bay-systems")!.dispatchEvent(new Event("ct-show", { bubbles: true }));
+    // Synchronously: the island focuses the heading on its next line.
+    expect([panel("line").hidden, panel("map").hidden]).toEqual([true, false]);
+    await settle();
+    expect(tab).toBe("map");
+    expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("a train picked, from anywhere, shows Line", async () => {
+    await show(live());
+    await act(() => tabs()[1].click());
+    expect(tab).toBe("map");
+    await show(live({ pick: "bart:1" }));
+    expect(tab).toBe("line");
+    expect(panel("line").hidden).toBe(false);
+  });
+
+  it("a line chosen on the drawing, or a train picked there, shows Line", async () => {
+    const l = live();
+    await act(() => root.render(createElement("div", null, createElement(Peek), createElement(LinesView, { diagramUrl: "/map/diagram.json", systems: defaults(), usual: true, reduced: true, live: l }))));
+    await settle();
+    const click = (sel: string) => act(() => void host.querySelector(sel)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    await act(() => share({ tab: "map" }));
+    await click('path[data-line="bart:yellow"]');
+    expect(tab).toBe("line");
+    await act(() => share({ tab: "map" }));
+    await click("[data-train]");
+    expect(tab).toBe("line");
   });
 });

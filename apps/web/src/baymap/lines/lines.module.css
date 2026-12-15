@@ -29,6 +29,12 @@
    a sibling in the sheet's body) waits with it, as it waits for the Bay mode, so it never moves down when the strip
    arrives. A strip that couldn't load says so, and the foot comes. */
 .paneWait ~ footer { display: none; }
+/* The pane's two tabs, under the pick's card (the owner's review, 2026-12-15): the kit's SegmentedControl, full width. */
+.tabs { margin: var(--ct-space-3) 0 var(--ct-space-4); }
+/* A panel holds its first child's margin, so the strip replacing its skeleton never moves the panel (a layout shift). */
+[data-tab-panel] { display: flow-root; }
+[data-tab-panel][hidden] { display: none; }
+[data-tab-panel]:has(> .paneWait) ~ footer { display: none; }
 
 @media (min-width: 900px) {
   .region { right: var(--pane); scroll-padding: 92px 84px 88px 24px; }
