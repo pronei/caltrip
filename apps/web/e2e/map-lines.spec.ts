@@ -48,6 +48,8 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       test("draws without tiles or an attribution line, opens at San Francisco, and passes axe at each size", async ({ page }) => {
         const asked = await open(page);
         await expect(region(page)).toBeVisible();
+        // The live drawing (with its trains' layer) has replaced the page's own before anything is measured on it.
+        await expect(page.locator("[data-lines-region] [data-trains]")).toBeAttached({ timeout: 20_000 });
         await expect(diagram(page)).toHaveAttribute("data-size", "lines");
         await expect(page.locator("[data-lines-region] path[data-line]").first()).toBeVisible();
         await expect(page.getByText("© OpenStreetMap contributors")).toHaveCount(0);
