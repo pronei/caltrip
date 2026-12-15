@@ -13,7 +13,7 @@ import { defaults, isUsual } from "../systems";
 import { PICKED_LABEL } from "../pane/labels";
 import { linesKit } from "../bay";
 import { Diagram } from "./Diagram";
-import { LinesView, PICKED_CARD, share, STATION_CARD, type LinesLive } from "./lines";
+import { LinesView, PICKED_CARD, share, STATION_CARD, type IslandLive, type LinesLive } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -75,7 +75,7 @@ describe("a picked station's card", () => {
     words: { systemName: SYSTEM_NAME },
     ...over,
   }) as unknown as LinesLive;
-  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={linesKit} shared={{ line: null, ring: null, ringStop: null, from: null }} />);
+  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={linesKit} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 } }} />);
 
   it("is board 2: Millbrae's name, the systems that stop there, its lines as chips, the change in words, its two links", () => {
     const body = card("millbrae");
@@ -126,12 +126,14 @@ describe("the view's delegation", () => {
   const settle = () => act(async () => {
     for (let i = 0; i < 5; i++) await new Promise((ok) => setTimeout(ok, 0));
   });
-  const live = (over: Partial<LinesLive> = {}): LinesLive => ({
-    pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), onNames: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
+  const live = (over: Partial<IslandLive> = {}): IslandLive => ({
+    pick: null, onPick: vi.fn(), onNames: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
     heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
     corridor: {} as LinesLive["corridor"], words: {} as LinesLive["words"], ...over,
   });
-  const show = async (l: LinesLive) => {
+  /** The station picked, as the address says it (the Lines mode holds it, not the island). */
+  const stopInAddress = () => new URLSearchParams(location.search).get("stop");
+  const show = async (l: IslandLive) => {
     const systems = defaults();
     await act(() => root.render(createElement(LinesView, { diagramUrl: "/map/diagram.json", systems, usual: isUsual(systems), reduced: true, live: l })));
     await settle();
@@ -141,7 +143,8 @@ describe("the view's delegation", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    share({ line: null, ring: null, ringStop: null, from: null });
+    history.replaceState(null, "", "/map/lines/");
+    share({ line: null, ring: null, ringStop: null, from: null, stop: null });
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -168,23 +171,43 @@ describe("the view's delegation", () => {
     await click('path[data-line="bart:yellow"]');
     expect(l.onSheet).toHaveBeenCalledWith("half");
   });
-  it("a station's mark picks it with its name, and a second press lets it go", async () => {
-    const l = live();
+  it("a station's mark picks it, the address and the polite line say it, and a second press lets it go", async () => {
+    await show(live());
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(stopInAddress()).toBe("bart:millbrae-bart");
+    expect(handed.pickedStop).toBe("bart:millbrae-bart");
+    expect(host.querySelector("[data-stop-said]")!.textContent).toBe("Picked Millbrae BART. Its card is at the top of the panel.");
+    await click('g[data-station="bart:millbrae-bart"] path');
+    expect(stopInAddress()).toBeNull();
+    expect(handed.pickedStop ?? null).toBeNull();
+  });
+  it("a station picked lets a train go, and a train picked lets the station go: one pick at a time", async () => {
+    const l = live({ pick: "bart:1" });
     await show(l);
     await click('g[data-station="bart:millbrae-bart"] path');
-    expect(l.onStop).toHaveBeenCalledWith("bart:millbrae-bart", "Millbrae BART");
-    await show(live({ stop: "bart:millbrae-bart", onStop: l.onStop }));
-    await click('g[data-station="bart:millbrae-bart"] path');
-    expect(l.onStop).toHaveBeenLastCalledWith(null, "Millbrae BART");
+    expect(l.onPick).toHaveBeenCalledWith(null);
+    expect(stopInAddress()).toBe("bart:millbrae-bart");
+    await show({ ...l, pick: null });
+    await show({ ...l, pick: "bart:2" });
+    expect(stopInAddress()).toBeNull();
+    expect(handed.pickedStop ?? null).toBeNull();
+  });
+  it("a station in the address at load is picked, and let go when the view goes", async () => {
+    history.replaceState(null, "", "/map/lines/?stop=bart:millbrae-bart");
+    await show(live());
     expect(handed.pickedStop).toBe("bart:millbrae-bart");
+    act(() => root.unmount());
+    root = createRoot(host);
+    expect(stopInAddress()).toBeNull();
   });
   it("a Caltrain stop's link picks the station instead of leaving for its Area", async () => {
-    const l = live();
-    await show(l);
+    await show(live());
     const e = new MouseEvent("click", { bubbles: true, cancelable: true });
     await act(() => void host.querySelector('a[data-station="millbrae"] path')!.dispatchEvent(e));
     expect(e.defaultPrevented).toBe(true);
-    expect(l.onStop).toHaveBeenCalledWith("millbrae", undefined);
+    // The address names a Caltrain stop with its system, as every `?stop=` does (./stop.ts).
+    expect(stopInAddress()).toBe("caltrain:millbrae");
+    expect(handed.pickedStop).toBe("millbrae");
   });
   it("a stroke or a line's name chooses the line, and the drawing is told", async () => {
     await show(live());
@@ -207,10 +230,12 @@ describe("the view's delegation", () => {
     expect(l.onPick).toHaveBeenCalledWith(null);
   });
   it("Escape lets a pick go", async () => {
-    const l = live({ stop: "bart:millbrae-bart" });
-    await show(l);
+    history.replaceState(null, "", "/map/lines/?stop=bart:millbrae-bart");
+    await show(live());
+    expect(handed.pickedStop).toBe("bart:millbrae-bart");
     await act(() => void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
-    expect(l.onStop).toHaveBeenCalledWith(null);
+    expect(stopInAddress()).toBeNull();
+    expect(handed.pickedStop ?? null).toBeNull();
   });
   it("a train picked on the drawing at peek raises a phone's sheet to half", async () => {
     const l = live({ wide: false, sheet: "peek" });

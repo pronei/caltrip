@@ -102,10 +102,11 @@ export type BaySheetProps = {
   /** A station chosen in that list: bring it to the middle of the map. */
   onStop?(at: LngLat): void;
   /**
-   * On Lines (WP31): a picked station's card in place of the picked train's (one pick at a time), and the strip, one
-   * line stop by stop, in place of Caltrain trains now and the stations. The Bay pane is otherwise as it is.
+   * On Lines (WP31), the Lines pane's parts, drawn with this mode's `linesKit`: a picked station's card at the top
+   * (a train's card is none while it holds: one pick at a time), and the strip, one line stop by stop, in place of
+   * Caltrain trains now and the stations. The Bay pane is otherwise as it is.
    */
-  linesPane?: { card?: ReactNode; strip?: ReactNode };
+  linesPane?: (part: "card" | "strip", kit: typeof linesKit) => ReactNode;
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -120,7 +121,8 @@ export function BaySheet(p: BaySheetProps) {
   const only = solo(p.systems);
   return (
     <>
-      {p.linesPane?.card ?? <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />}
+      {p.linesPane?.("card", linesKit)}
+      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
       <OnTheMap
         systems={p.systems}
@@ -141,9 +143,9 @@ export function BaySheet(p: BaySheetProps) {
         now={p.now}
         heard={p.heard}
       />
-      {p.linesPane?.strip ? (
+      {p.linesPane ? (
         <>
-          {p.linesPane.strip}
+          {p.linesPane("strip", linesKit)}
           <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
         </>
       ) : <>
@@ -171,4 +173,4 @@ export function BaySheet(p: BaySheetProps) {
 export const linesKit = { TrainList, ConnectionMark, ServiceBadge, changeFor, KindTile: panePart.KindTile, TrainMark };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
-export const bay: BayMode = { BaySheet, bayHeader, pane: panePart, kit: linesKit };
+export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };

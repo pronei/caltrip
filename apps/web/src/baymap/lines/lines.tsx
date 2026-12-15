@@ -18,9 +18,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import type { Heard } from "../../lib/heard";
 import type { Corridor } from "../../map/corridor";
 import type { MapStation, MapVehicle } from "../../map/model";
-import type { BayMode, LinesMode } from "../modes";
+import type { LinesMode } from "../modes";
 import type { SystemsOn } from "../systems";
 import type { DiagramModel } from "./model";
+import { readStop, withStop } from "./stop";
 import l from "./lines.module.css";
 
 type Live = typeof import("./live");
@@ -130,12 +131,21 @@ export type LinesLive = {
   };
 };
 
-/** The Bay mode's parts the strip and the station card draw with (../bay.tsx › linesKit). */
-export type LinesKit = BayMode["kit"];
+/**
+ * What the island hands in: all of it but the station pick, which is this mode's own (`?stop=`, ./stop.ts), so none
+ * of it is in the core's first script. The view and the pane complete it (`withStation`).
+ */
+export type IslandLive = Omit<LinesLive, "stop" | "onStop">;
 
-/** The line chosen in the strip, the marks ringed while a row has focus, and the row that made the last pick. */
-export type Shared = { line: string | null; ring: string | null; ringStop: string | null; from: HTMLElement | null };
-let shared: Shared = { line: null, ring: null, ringStop: null, from: null };
+/** The Bay mode's parts the strip and the station card draw with (../bay.tsx › linesKit, which the Bay's sheet hands to the pane). */
+export type LinesKit = typeof import("../bay").linesKit;
+
+/**
+ * The line chosen in the strip, the marks ringed while a row has focus, the row that made the last pick, the station
+ * picked (`?stop=`) and the polite line that said so.
+ */
+export type Shared = { line: string | null; ring: string | null; ringStop: string | null; from: HTMLElement | null; stop: string | null; said: { text: string; n: number } };
+let shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: null, said: { text: "", n: 0 } };
 const listeners = new Set<() => void>();
 /** The view and the pane are siblings in the island: what one changes, the other draws. Never stored. */
 export function share(next: Partial<Shared>): void {
@@ -154,6 +164,21 @@ export function useShared(): Shared {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return shared;
+}
+
+/**
+ * A station picked on Lines, or let go: one pick at a time, so a train held is let go first (the island's own way,
+ * its polite line and `?train=`); then the address says the station, and the view's polite line says it once.
+ */
+export function pickStop(pl: IslandLive, id: string | null, name?: string): void {
+  if (id && pl.pick) pl.onPick(null);
+  share({ stop: id, ...(id && name ? { said: { text: `Picked ${name}. Its card is at the top of the panel.`, n: shared.said.n + 1 } } : {}) });
+  history.replaceState(history.state, "", withStop(new URL(location.href), id));
+}
+
+/** The island's part with the station pick this mode holds. */
+export function withStation(p: IslandLive, s: Shared): LinesLive {
+  return { ...p, stop: s.stop, onStop: (id, name) => pickStop(p, id, name) };
 }
 
 /** The part of the region a mark can be seen in: inside the controls' padding, clear of the desktop pane or the phone's sheet. */
@@ -225,8 +250,8 @@ export type LinesViewProps = {
   reduced: boolean;
   /** A click on a link in the drawing that isn't a station's (the failed note's): the island's own handling. */
   onLink?(e: MouseEvent): void;
-  /** WP31: the picks, the trains and the phone's sheet, from the island once it has hydrated. */
-  live?: LinesLive;
+  /** WP31: the train's pick, the trains and the phone's sheet, from the island once it has hydrated. */
+  live?: IslandLive;
 };
 
 /** The step under way: the point it is about, in the drawing's user units and on screen, and the size it leaves. */
@@ -249,7 +274,27 @@ export function LinesView(p: LinesViewProps) {
   const reducedRef = useRef(p.reduced);
   reducedRef.current = p.reduced;
   const s = useShared();
-  const pl = p.live;
+  const pl = p.live && withStation(p.live, s);
+
+  // The station in the address is read once the view is here, and let go when it goes (another view, another
+  // shortcut): `?stop=` is Lines' own.
+  useEffect(() => {
+    const id = readStop(location.search);
+    if (id) share({ stop: id });
+    return () => {
+      if (!shared.stop) return;
+      share({ stop: null });
+      history.replaceState(history.state, "", withStop(new URL(location.href), null));
+    };
+  }, []);
+  // A train picked lets the station go (a pick's ../selection.ts › withPick drops it from the address; one held from
+  // the address at load is dropped here).
+  const trainPick = pl?.pick;
+  useEffect(() => {
+    if (!trainPick || !shared.stop) return;
+    share({ stop: null });
+    history.replaceState(history.state, "", withStop(new URL(location.href), null));
+  }, [trainPick]);
 
   // The live drawing: once the island hands in the trains and picks (WP31), or where the page's own can't be the one
   // shown (no drawing in the page, or other systems on).
@@ -439,7 +484,7 @@ export function LinesView(p: LinesViewProps) {
   // the pick the page opened with (board 29: it opens at Lines with the pick in view), else a Glide.
   const shownRef = useRef<string | null>(null);
   const openPickRef = useRef<string | null | undefined>(undefined);
-  if (pl && openPickRef.current === undefined) openPickRef.current = pl.pick ?? pl.stop;
+  if (pl && openPickRef.current === undefined) openPickRef.current = pl.pick ?? pl.stop ?? readStop(location.search);
   useEffect(() => {
     const region = regionEl.current;
     if (!region || !live || !pl) return;
@@ -504,6 +549,8 @@ export function LinesView(p: LinesViewProps) {
         {zoom(-1, "Zoom out", "M5 12h14")}
       </nav>
       <p className="ct-sr" role="status" data-size-said=""><span key={said.n}>{said.text}</span></p>
+      {/* A station's pick, said once (a train's is the island's own polite line). */}
+      <p className="ct-sr" role="status" data-stop-said=""><span key={s.said.n}>{s.said.text}</span></p>
     </>
   );
 }
@@ -514,7 +561,7 @@ export type LinesPaneProps = {
   diagramUrl: string;
   systems: SystemsOn;
   off?: ReadonlySet<string>;
-  live: LinesLive;
+  live: IslandLive;
   kit: LinesKit;
 };
 
@@ -535,14 +582,16 @@ export function LinesPane(p: LinesPaneProps) {
       gone = true;
     };
   }, [p.diagramUrl]);
+  // The card only while a station is picked: the picked train's card is the Bay's own, and one pick holds at a time.
+  if (p.part === "card" && (!live || !s.stop)) return null;
   if (!live) {
-    if (p.part === "card") return null;
     return failed
       ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
       : <Skeleton variant="row" count={3} />;
   }
   const { StationCard, Strip } = live.part;
-  return p.part === "card" ? <StationCard {...p} model={live.model} shared={s} /> : <Strip {...p} model={live.model} shared={s} />;
+  const full = { ...p, live: withStation(p.live, s), model: live.model, shared: s };
+  return p.part === "card" ? <StationCard {...full} /> : <Strip {...full} />;
 }
 
 /** The Lines mode, as the island takes it (../modes.ts). */

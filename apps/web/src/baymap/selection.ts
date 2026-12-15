@@ -18,32 +18,11 @@ export function readPick(search: string): string | null {
 /** The same address with ?train set, or removed: path, query and hash, for history.replaceState. A train picked lets a station go. */
 export function withPick(url: URL, id: string | null): string {
   const u = new URL(url.href);
-  if (id) u.searchParams.set("train", id);
-  else u.searchParams.delete("train");
-  if (id) u.searchParams.delete("stop");
-  return `${u.pathname}${u.search}${u.hash}`;
-}
-
-/** A station's id in the network file: a Caltrain station's is its own ("palo-alto"), another system's "<system>:<id>". */
-const STOP = /^[a-z]{3,8}:[\w.:\-]{1,80}$/;
-
-/**
- * The station picked on Lines (WP31, WP25's grammar): `?stop=<system>:<id>`, so `caltrain:palo-alto` or `bart:901109`.
- * Gives the network file's id ("palo-alto", "bart:901109"); anything else is null.
- */
-export function readStop(search: string): string | null {
-  const v = new URLSearchParams(search).get("stop");
-  if (!v || !STOP.test(v)) return null;
-  return v.startsWith("caltrain:") ? v.slice(9) : v;
-}
-
-/** The same address with ?stop set (a Caltrain station's id prefixed "caltrain:"), or removed. A station picked lets a train go. */
-export function withStop(url: URL, id: string | null): string {
-  const u = new URL(url.href);
   if (id) {
-    u.searchParams.set("stop", id.includes(":") ? id : `caltrain:${id}`);
-    u.searchParams.delete("train");
-  } else u.searchParams.delete("stop");
+    u.searchParams.set("train", id);
+    // One pick at a time: a train picked lets Lines' station go (./lines/stop.ts holds `?stop=`).
+    u.searchParams.delete("stop");
+  } else u.searchParams.delete("train");
   return `${u.pathname}${u.search}${u.hash}`;
 }
 
