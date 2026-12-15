@@ -87,10 +87,16 @@ export function KindTile({ system }: { system: SystemId }) {
   return <span className={p.tile} style={style} aria-hidden="true"><Icon name={KIND_ICON[system]} size={17} /></span>;
 }
 
-/** "Stop following", with the train it means for a screen reader. */
-const stop = (whom: string, onClose: () => void) => (
-  <Button variant="ghost" onClick={onClose}>Stop following<span className="ct-sr"> {whom}</span></Button>
-);
+/**
+ * A pick's close mark (the owner's review, 2026-12-15): a cross in a 44px target in the card's top corner, named for a
+ * screen reader ("Stop following train 133", "Close Millbrae's card"). The Lines station card takes it from the kit.
+ */
+export function CloseMark({ name, onClose }: { name: string; onClose(): void }) {
+  return <button type="button" className={p.close} aria-label={name} onClick={onClose} data-close=""><Icon name="close" size={20} /></button>;
+}
+
+/** "Stop following", with the train it means: the close mark's name. */
+const stop = (whom: string, onClose: () => void) => <CloseMark name={`Stop following ${whom}`} onClose={onClose} />;
 
 export function PickedCard({ picked, corridor, now, onClose, next, reduced, stationName, feedOf, lineOf, timeliness }: PickedCardProps & {
   /** WP24 puts the timeliness block here, between the provenance line and the actions. */
@@ -111,6 +117,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
           {line?.name ? <span className={p.swatch} style={{ background: swatchColor(v.system, line.color) }} aria-hidden="true" data-line-swatch="" /> : null}
           <h3 className={cx(p.pickedTitle, "ct-text-heading")}>{reduced && said.title === words.title ? `Following ${words.a}` : `${following}${said.title}`}</h3>
         </div>
+        {stop(words.this, onClose)}
         {said.where ? <p className={p.pickedWhere}>{capital(said.where)}</p> : null}
         <p className={p.pickedHow}>
           <span className={p.mark} aria-hidden="true"><TrainMark state={netMarkState(v, now)} system={v.system} /></span>
@@ -123,21 +130,18 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
             {said.next.at ? <span className={p.nextTime}>{said.next.estimate ? <span className={p.about}>about</span> : null}<TimeDisplay time={said.next.at} /></span> : null}
           </div>
         ) : null}
-        <div className={p.actions}>{stop(words.this, onClose)}</div>
       </section>
     );
   }
   const id = picked.kind === "train" ? String(picked.train.train) : picked.id;
   // Another system's pick in the words of the system its id names (a boat's for a ferry); a train's if it names none.
   const words = id.includes(":") ? vehicleWords(systemOfPick(id) ?? "caltrain") : null;
-  const whom = words ? words.this : `the ${id}`;
+  const whom = words ? words.this : `train ${id}`;
   if (picked.kind === "missing") {
     return (
       <section className={p.picked} aria-label={PICKED_LABEL} tabIndex={-1}>
         <p className={p.pickedGone}>{words ? `${words.that} isn’t on the map right now.` : `Train ${id} isn’t on the line right now.`}</p>
-        <div className={p.actions}>
-          <Button variant="ghost" onClick={onClose}>Stop following {whom}</Button>
-        </div>
+        {stop(whom, onClose)}
       </section>
     );
   }
@@ -152,6 +156,7 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
           {following}{t.direction === "nb" ? "Northbound" : "Southbound"} {SERVICE_NAME[t.service]}
         </h3>
       </div>
+      {stop(whom, onClose)}
       <p className={p.pickedWhere}>{capital(whereIs(corridor, t))}</p>
       <p className={p.pickedHow}>
         <span className={p.mark} aria-hidden="true"><TrainMark state={markState(t, now)} /></span>
@@ -173,7 +178,6 @@ export function PickedCard({ picked, corridor, now, onClose, next, reduced, stat
       {timeliness}
       <div className={p.actions}>
         <Button variant="secondary" href={`/ride/${t.train}`} icon={<Icon name="arrow-right" size={20} />} iconPosition="end">Ride the {t.train}</Button>
-        {stop(whom, onClose)}
       </div>
     </section>
   );

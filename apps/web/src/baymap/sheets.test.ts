@@ -49,6 +49,8 @@ const nb = (n: number, id: string): MapVehicle => ({ ...base, train: n, directio
 const NEXT: NextStop = { station: "Palo Alto", at: "17:59", delayMinutes: 0, source: "live", detail: "Expected time from the train's own report.", asOf: new Date(NOW - 40_000).toISOString() };
 const glance = (over: Partial<Parameters<typeof Glance>[0]> = {}) => renderToString(createElement(Glance, { picked: { kind: "none" }, corridor, now: NOW, trains: TRAINS.length, clock: NOW, ...over }));
 const picked = (over: Partial<Parameters<typeof PickedCard>[0]> = {}) => renderToString(createElement(PickedCard, { picked: train(522), corridor, now: NOW, onClose: () => {}, next: NEXT, ...over }));
+/** The names of a pick's close marks (the owner's review, 2026-12-15: a cross, named for a screen reader). */
+const closes = (d: ParentNode) => [...d.querySelectorAll("button[data-close]")].map((b) => b.getAttribute("aria-label"));
 const text = (html: string) => doc(createElement("div", { dangerouslySetInnerHTML: { __html: html } })).body.textContent ?? "";
 
 describe("the Bay pane, to the design", () => {
@@ -78,7 +80,9 @@ describe("the Bay pane, to the design", () => {
   it("the picked card leaves a place for the timeliness block", () => {
     const html = picked({ timeliness: "BLOCK" });
     expect(html.indexOf("Next stop")).toBeLessThan(html.indexOf("BLOCK"));
-    expect(html.indexOf("BLOCK")).toBeLessThan(html.indexOf("Stop following"));
+    expect(html.indexOf("BLOCK")).toBeLessThan(html.indexOf("Ride the"));
+    // The close mark sits in the card's top corner, after its head (the owner's review, 2026-12-15).
+    expect(html.indexOf("Stop following")).toBeLessThan(html.indexOf("Next stop"));
   });
 });
 
@@ -103,12 +107,12 @@ describe("the Bay sheet", () => {
     const d = bayDoc({ picked: { kind: "train", train: TRAINS[0] } });
     expect(d.querySelector("[data-trains] button[aria-pressed=true]")?.textContent).toContain("Express 522");
     expect(d.querySelector("a[href='/ride/522']")?.textContent).toBe("Ride the 522");
-    expect([...d.querySelectorAll("button")].some((b) => b.textContent === "Stop following the 522")).toBe(true);
+    expect(closes(d)).toEqual(["Stop following train 522"]);
   });
   it("a pick that isn't running says so, with the same way out", () => {
     const d = bayDoc({ picked: { kind: "missing", id: "9999" } });
     expect(d.body.textContent).toContain("Train 9999 isn’t on the line right now");
-    expect([...d.querySelectorAll("button")].some((b) => b.textContent === "Stop following the 9999")).toBe(true);
+    expect(closes(d)).toEqual(["Stop following train 9999"]);
   });
   it("a system switched on out of view says so on its card, with a button that shows it; not while it is off", () => {
     const d = bayDoc({ systems: { ...defaults(), ferry: true }, offScreen: ["ferry", "rail"], onShow: () => {} });
@@ -400,7 +404,9 @@ describe("the picked train's card", () => {
     const d = card(belmont(0));
     expect(d.querySelector(".ct-signal")).toBeNull();
     expect(d.querySelector("a[href='/ride/150']")?.textContent).toBe("Ride the 150");
-    expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following the 150"]);
+    // One button: the close mark, a cross with its name for a screen reader and no words shown.
+    expect([...d.querySelectorAll("button")].map((b) => [b.getAttribute("aria-label"), b.textContent])).toEqual([["Stop following train 150", ""]]);
+    expect(d.querySelector("button[data-close] svg")).not.toBeNull();
   });
   const lineOf = (id: string) => ({ "bart:green": { name: "Green", color: "#339933" }, "rail:cc": { name: "Capitol Corridor", color: "" } } as Record<string, { name: string; color: string }>)[id];
   const stationName = (id: string) => ({ "bart:union-city": "Union City", "bart:south-hayward": "South Hayward" } as Record<string, string>)[id];
@@ -422,12 +428,13 @@ describe("the picked train's card", () => {
     expect(card.textContent).toContain("Next stopSouth Hayward");
     expect(card.textContent).toMatch(/about\s*5:59 PM/);
     expect(card.querySelectorAll("a")).toHaveLength(0);
-    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
-    // Its parts in the card's order.
+    expect(closes(card)).toEqual(["Stop following this train"]);
+    // Its parts in the card's order, the close mark after the head.
     const html = card.innerHTML;
+    expect(html.indexOf("Green line to Daly City")).toBeLessThan(html.indexOf("Stop following"));
+    expect(html.indexOf("Stop following")).toBeLessThan(html.indexOf("Between Union City"));
     expect(html.indexOf("Between Union City")).toBeLessThan(html.indexOf("Estimated from"));
     expect(html.indexOf("Estimated from")).toBeLessThan(html.indexOf("Next stop"));
-    expect(html.indexOf("Next stop")).toBeLessThan(html.indexOf("Stop following"));
   });
   it("another system's card leaves out what the view doesn't give; a line with no colour takes its system's", () => {
     const d = other({ ...GREEN, prev: undefined, next: undefined, destination: undefined });
@@ -457,16 +464,16 @@ describe("the picked train's card", () => {
     const card = (reduced: boolean) => doc(createElement(PickedCard, { picked: { kind: "other", vehicle: boat }, corridor, now: NOW, onClose: () => {}, reduced }));
     expect(card(false).querySelector("h3")?.textContent).toBe("Ferry");
     expect(card(true).querySelector("h3")?.textContent).toBe("Following a ferry");
-    expect([...card(false).querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(closes(card(false))).toEqual(["Stop following this boat"]);
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");
   });
   it("a picked ferry that has left the view is a boat in the card and its glance; another system's, a train", () => {
     const gone = (id: string) => doc(createElement(PickedCard, { picked: { kind: "missing", id }, corridor, now: NOW, onClose: () => {} }));
     expect(gone("ferry:SB:1").body.textContent).toContain("That boat isn’t on the map right now.");
-    expect([...gone("ferry:SB:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(closes(gone("ferry:SB:1"))).toEqual(["Stop following this boat"]);
     expect(gone("bart:1").body.textContent).toContain("That train isn’t on the map right now.");
-    expect([...gone("bart:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+    expect(closes(gone("bart:1"))).toEqual(["Stop following this train"]);
     expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).toContain("That boat isn’t on the map right now");
     expect(text(glance({ picked: { kind: "missing", id: "bart:1" } }))).toContain("That train isn’t on the map right now");
     expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).not.toContain("train");
@@ -507,9 +514,9 @@ describe("the glance", () => {
   });
   it("a gone train: what happened and what to do", () => {
     const t = text(glance({ picked: { kind: "missing", id: "9999" } }));
-    expect(t).toContain("Open the sheet to stop following it");
+    expect(t).toContain("Close its card in the sheet to stop following it");
     // Floating beside the desktop's column, the glance opens the panel.
-    expect(text(glance({ picked: { kind: "missing", id: "9999" }, surface: "panel" }))).toContain("Open the panel to stop following it");
+    expect(text(glance({ picked: { kind: "missing", id: "9999" }, surface: "panel" }))).toContain("Close its card in the panel to stop following it");
   });
   it("snapped: the station, then its next Caltrain", () => {
     const t = text(glance({ station: corridor.station("millbrae"), departure }));

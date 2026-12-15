@@ -136,7 +136,7 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("[data-floating-glance]")).toContainText("614");
     await page.locator("[data-floating-glance]").click();
     await expect(page.locator('[aria-label="The train you picked"]')).toBeFocused();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.getByRole("button", { name: "Hide panel" })).toBeFocused();
     await expect(page.locator("[data-floating-glance]")).toHaveCount(0);
   });
@@ -167,10 +167,10 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("button", { name: "Show panel" })).toBeFocused();
   });
 
-  test("a train that isn't on the line: the floating glance says to open the panel", async ({ page }) => {
+  test("a train that isn't on the line: the floating glance says to close its card in the panel", async ({ page }) => {
     await open(page, "/map/?train=9999");
     await page.getByRole("button", { name: "Hide panel" }).click();
-    await expect(page.locator("[data-floating-glance]")).toContainText("Open the panel to stop following it");
+    await expect(page.locator("[data-floating-glance]")).toContainText("Close its card in the panel to stop following it");
   });
 
   test("put away, the Station view keeps its sheet, and the way back to Bay frames the wide map", async ({ page }) => {
@@ -678,7 +678,7 @@ test.describe("the pane says what was picked", () => {
     const following = (await said(page))[0];
     expect(following).toMatch(new RegExp(`^Following (south|north)bound [A-Z][A-Za-z ]+ ${n}$`));
     await page.clock.runFor(30_000);
-    await page.getByRole("button", { name: `Stop following the ${n}` }).click();
+    await page.getByRole("button", { name: `Stop following train ${n}` }).click();
     await page.clock.runFor(30_000);
     await expect.poll(() => said(page)).toEqual([following, `Stopped following the ${n}`]);
   });
@@ -763,7 +763,7 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
 
   test("a Caltrain train's Stop following sends focus to its row in Caltrain trains now", async ({ page }) => {
     await open(page, "/map/?train=614", { network: NETWORK });
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(card(page)).toHaveCount(0);
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeInViewport({ ratio: 1 });
@@ -789,18 +789,18 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
     // Put away and brought back by its own button: Stop following goes to the row, as with the pane never away.
     await hide.click();
     await page.getByRole("button", { name: /^Show panel/ }).click();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
     // Through the floating glance: its button.
     await page.locator("[data-trains] button[data-train-row='614']").click();
     await hide.click();
     await page.locator("[data-floating-glance]").click();
     await expect(card(page)).toBeFocused();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(hide).toBeFocused();
     // That was this pick's: a new pick from the list, let go, goes to its row again.
     await page.locator("[data-trains] button[data-train-row='614']").click();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
   });
 
@@ -1456,7 +1456,7 @@ test.describe("the cards and the sheet, on a phone", () => {
     test("by tap, a Caltrain train's row takes focus and the sheet stays at half", async ({ browser }) => {
       const { ctx, page } = await touch(browser);
       await toHalf(page, "/map/?train=614");
-      await page.getByRole("button", { name: "Stop following the 614" }).tap();
+      await page.getByRole("button", { name: "Stop following train 614" }).tap();
       await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
       await expect(row(page)).toBeFocused();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
@@ -1476,7 +1476,7 @@ test.describe("the cards and the sheet, on a phone", () => {
 
     test("by keyboard, the row takes focus and the sheet opens fully, where the row is in view", async ({ page }) => {
       await toHalf(page, "/map/?train=614");
-      await page.getByRole("button", { name: "Stop following the 614" }).focus();
+      await page.getByRole("button", { name: "Stop following train 614" }).focus();
       await page.keyboard.press("Enter");
       await expect(row(page)).toBeFocused();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");

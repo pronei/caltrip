@@ -34,7 +34,7 @@
 
 /* ── The picked train ──────────────────────────────────────────────────────────────────────────────────────────── */
 /* Its bottom margin keeps the Area's first section (or notice) clear of it; beside the Bay's next section it collapses. */
-.picked { margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.picked { position: relative; margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 /* The floating glance sends focus here: a ring when a keyboard pressed it, none for a click. */
 .picked:focus { outline: none; }
 .picked:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
@@ -55,6 +55,17 @@
 .early { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
 .prov { margin-top: var(--ct-space-2); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+/* A pick's close mark (the owner's review, 2026-12-15, in place of "Stop following" and "Let it go"): a cross in a
+   44px target in the card's top corner, its name for a screen reader. The head keeps clear of it. The Lines station
+   card (../lines/StationCard.tsx) takes it too, through the Bay mode's kit. */
+.pickedHead, .pickedGone { padding-right: 36px; }
+.close {
+  position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--ct-target); height: var(--ct-target); padding: 0; border: 0; border-radius: var(--ct-radius-pill);
+  background: transparent; color: var(--ct-ink-2); cursor: pointer;
+}
+.close:hover { color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-border); }
+.close:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
 /* ── Stations: the line drawn down the list ────────────────────────────────────────────────────────────────────── */
 .stationsNote { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }

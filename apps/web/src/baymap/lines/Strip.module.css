@@ -11,6 +11,11 @@
 .card:focus { outline: none; }
 .card:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .cardHead { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 28px; }
+/* The close mark sits in the card's top corner (the Bay mode's, ../pane/pane.module.css › .close): the head and the
+   lone line of a station not on the diagram keep clear of it. */
+.card { position: relative; }
+.cardHead, .cardGone { padding-right: 36px; }
+.cardGone { margin-top: 0; }
 .cardMark { display: inline-flex; flex: none; }
 .cardTitle { margin: 0; }
 .cardSub { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; color: var(--ct-ink); }
@@ -18,16 +23,14 @@
 .cardNote { margin: var(--ct-space-3) 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .cardActions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
-.action, .ghost {
+.action {
   display: inline-flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4);
   border-radius: var(--ct-radius-pill); font: inherit; font-family: var(--ct-font-sans); font-size: 15px; line-height: 20px; font-weight: 700;
   color: var(--ct-ink); text-decoration: none; cursor: pointer;
 }
 .action { border: 1px solid var(--ct-border); background: var(--ct-surface); }
 .action:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
-.ghost { margin-left: calc(var(--ct-space-4) * -1); border: 0; background: transparent; color: var(--ct-ink-2); }
-.ghost:hover { color: var(--ct-ink); text-decoration: underline; }
-.action:focus-visible, .ghost:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.action:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 
 /* ── The strip (board 26; lines.css › .ln-strip) ──────────────────────────────────────────────────────────────────── */
 .strip { display: flex; flex-direction: column; gap: var(--ct-space-3); margin-top: var(--ct-space-6); }

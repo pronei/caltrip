@@ -214,7 +214,9 @@ test.describe("on a wide screen", () => {
     await first.click();
     await expect(first).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("link", { name: `Ride the ${number}` })).toHaveAttribute("href", `/ride/${number}`);
-    await expect(page.getByRole("button", { name: `Stop following the ${number}` })).toBeVisible();
+    // Its card's close mark: a cross, named for a screen reader (the owner's review, 2026-12-15).
+    await expect(page.getByRole("button", { name: `Stop following train ${number}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Stop following train ${number}` })).toHaveText("");
     await expect(page).toHaveURL(new RegExp(`\\?train=${number}$`));
     // On the map it is the picked train: its badge over it.
     await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-picked", "");
@@ -227,7 +229,7 @@ test.describe("on a wide screen", () => {
     await page.goto(`/map/?train=${number}`);
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
     await expect(page.locator("[data-trains] button[aria-pressed=true] [data-said]")).toContainText(` ${number},`);
-    await page.getByRole("button", { name: `Stop following the ${number}` }).click();
+    await page.getByRole("button", { name: `Stop following train ${number}` }).click();
     await expect(page).toHaveURL(/\/map\/$/);
     await expect(page.locator("[data-trains] button[aria-pressed=true]")).toHaveCount(0);
   });
@@ -237,7 +239,7 @@ test.describe("on a wide screen", () => {
     await expect(page.getByText("Train 9999 isn’t on the line right now.")).toBeVisible();
     await expect(page.locator("button[data-train][data-picked]")).toHaveCount(0);
     await expect(page.locator("[data-badge]")).toHaveCount(0);
-    await page.getByRole("button", { name: "Stop following the 9999" }).click();
+    await page.getByRole("button", { name: "Stop following train 9999" }).click();
     await expect(page).toHaveURL(/\/map\/$/);
   });
 

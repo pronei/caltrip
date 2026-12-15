@@ -92,6 +92,21 @@ async function inVisiblePart(page: Page, l: Locator) {
   else expect(c.x).toBeLessThan(vp.width);
 }
 
+/** A card's close mark: a cross with its name and no words, a 44px target in the card's top right corner. */
+async function closeMarkShows(c: Locator, name: string) {
+  await expect(c.getByText(/^(Stop following|Let it go)/)).toHaveCount(0);
+  const x = c.getByRole("button", { name, exact: true });
+  await expect(x).toBeVisible();
+  await expect(x).toHaveText("");
+  await expect(x.locator("svg")).toBeVisible();
+  const [b, cb] = [(await x.boundingBox())!, (await c.boundingBox())!];
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(cb.x + cb.width - (b.x + b.width)).toBeLessThan(12);
+  expect(b.y - cb.y).toBeLessThan(12);
+}
+const stationName = async (page: Page, id: string) => (await model(page)).stations.find((s) => s.id === id)!.name;
+
 for (const vp of VIEWPORTS) {
   test.describe(`at ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: vp });
@@ -202,12 +217,36 @@ for (const vp of VIEWPORTS) {
         await mark(page, v.id).scrollIntoViewIfNeeded();
         await mark(page, v.id).click();
         await expect(card(page)).toBeAttached();
+        // Each card's way out is its close mark (the owner's review, 2026-12-15), in this theme too.
+        await closeMarkShows(card(page), "Stop following this train");
         await axe(page, `${theme}, a train picked`);
         await pressStation(page, OPEN_STOP);
         await expect(stationCard(page)).toBeAttached();
+        await closeMarkShows(stationCard(page), `Close ${await stationName(page, OPEN_STOP)}’s card`);
         await axe(page, `${theme}, a station picked`);
       });
     }
+
+    test("each card's close mark lets its pick go and sends focus where the words did", async ({ page }) => {
+      await open(page);
+      const { v } = await greenTrain(page);
+      // A train picked from its row: the close mark lets it go and focus goes back to the row.
+      await toStrip(page);
+      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await row(page, v.id).click();
+      await expect(card(page)).toBeAttached();
+      await card(page).getByRole("button", { name: "Stop following this train" }).click();
+      await expect(card(page)).toHaveCount(0);
+      await expect(page).not.toHaveURL(/[?&]train=/);
+      await expect(row(page, v.id)).toBeFocused();
+      // A station picked on the drawing: its close mark lets it go and focus goes to its row in the strip.
+      await pressStation(page, OPEN_STOP);
+      await expect(stationCard(page)).toBeAttached();
+      await stationCard(page).getByRole("button", { name: /^Close .*’s card$/ }).click();
+      await expect(stationCard(page)).toHaveCount(0);
+      await expect(page).not.toHaveURL(/[?&]stop=/);
+      await expect(page.locator(`#map-pane [data-strip] [data-stop-row="${OPEN_STOP}"]`)).toBeFocused();
+    });
   });
 }
 

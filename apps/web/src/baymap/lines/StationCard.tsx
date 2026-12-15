@@ -68,18 +68,20 @@ export function StationCard({ model, live, kit, systems: on, off }: StationCardP
   if (!live.stop) return null;
   const f = stationFacts(model, live.stop);
   const drawn = on ? drawnFor(model, on, off) : null;
-  /** Let it go: focus to the stop's row in the strip (any member's of its join), or to the strip's heading. */
+  /** Its close mark: focus to the stop's row in the strip (any member's of its join), or to the strip's heading. */
   const letGo = () => {
     const pane = document.getElementById("map-pane");
     const row = rowOf(f?.members ?? [], live.stop ?? "") ?? pane?.querySelector<HTMLElement>("[data-after-pick]");
     live.onStop(null);
     row?.focus({ preventScroll: true });
   };
+  // The close mark in the card's top corner (the owner's review, 2026-12-15), in place of "Let it go": the Bay mode's.
+  const close = (name: string) => <kit.CloseMark name={`Close ${name} card`} onClose={letGo} />;
   if (!f) {
     return (
       <section className={c.card} aria-label={STATION_LABEL} tabIndex={-1}>
-        <p className={c.cardSub}>That station isn’t on the diagram this week.</p>
-        <div className={c.cardActions}><button type="button" className={c.ghost} onClick={letGo}>Let it go</button></div>
+        <p className={`${c.cardSub} ${c.cardGone}`}>That station isn’t on the diagram this week.</p>
+        {close("this station’s")}
       </section>
     );
   }
@@ -92,6 +94,7 @@ export function StationCard({ model, live, kit, systems: on, off }: StationCardP
         <span className={c.cardMark} aria-hidden="true"><ConnectionMark systems={change} size={24} /></span>
         <h3 className={`${c.cardTitle} ct-text-heading`}>{station.name}</h3>
       </div>
+      {close(`${station.name}’s`)}
       <p className={c.cardSub}>{listed(names)} stop{names.length === 1 ? "s" : ""} here.</p>
       <h4 className={`${c.cardLabel} ct-text-label`} id="lines-card-lines">Lines</h4>
       <div className={c.chips} role="group" aria-labelledby="lines-card-lines">
@@ -119,17 +122,12 @@ export function StationCard({ model, live, kit, systems: on, off }: StationCardP
         })}
       </div>
       {note ? <p className={c.cardNote}>{note}</p> : null}
-      <div className={c.cardActions}>
-        {caltrain ? (
-          <>
-            <a className={c.action} href={`/map/${caltrain}/`}>{station.name}’s area</a>
-            <a className={c.action} href={`/map/${caltrain}/platforms/`}>Platforms<span className="ct-sr"> at {station.name}</span></a>
-          </>
-        ) : null}
-      </div>
-      <div className={c.cardActions}>
-        <button type="button" className={c.ghost} onClick={letGo}>Let it go<span className="ct-sr"> of {station.name}</span></button>
-      </div>
+      {caltrain ? (
+        <div className={c.cardActions}>
+          <a className={c.action} href={`/map/${caltrain}/`}>{station.name}’s area</a>
+          <a className={c.action} href={`/map/${caltrain}/platforms/`}>Platforms<span className="ct-sr"> at {station.name}</span></a>
+        </div>
+      ) : null}
     </section>
   );
 }

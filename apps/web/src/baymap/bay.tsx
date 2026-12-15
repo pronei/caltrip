@@ -21,7 +21,7 @@ import { solo, type SystemsOn } from "./systems";
 import { BAY_TITLE } from "./pane/labels";
 import { panePart } from "./pane/part";
 import { OnTheMap, type LineSwitches } from "./pane/OnTheMap";
-import { PickedCard, type NextStop } from "./pane/Picked";
+import { CloseMark, PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
 import { SystemStations } from "./pane/SystemStations";
 import { TrainList, TrainsNow } from "./pane/TrainsNow";
@@ -166,11 +166,11 @@ export const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Tr
 /**
  * What the Lines pane's strip and cards draw with (WP31), with the pane parts (`bay.pane`: the picked card's kind
  * tile and mark) and the key: Caltrain's rows as "Caltrain trains now" has them, the stations list's words for a
- * change, and the picked train's card. All already in this mode's chunk, so naming them adds next to nothing to it;
+ * change, the picked train's card and its close mark. All already in this mode's chunk, so naming them adds next to nothing to it;
  * the Lines pane takes them by import() of this mode (../lines/lines.tsx › LinesKit), never by a static import,
  * which would split them into chunks of their own.
  */
-export { changeFor, PickedCard, TrainList };
+export { changeFor, CloseMark, PickedCard, TrainList };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
 export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };

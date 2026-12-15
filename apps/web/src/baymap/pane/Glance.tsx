@@ -90,7 +90,8 @@ export function Glance({ picked, corridor, now, trains, caltrainOn = true, clock
       <>
         {named}
         <span className={p.g1}>{other ? `${other.that} isn’t on the map right now` : `Train ${picked.id} isn’t on the line right now`}</span>{" "}
-        <span className={p.g2}>{`Open the ${surface} to stop following it`}</span>
+        {/* Its card's close mark lets it go (the owner's review, 2026-12-15): this says where that is. */}
+        <span className={p.g2}>{`Close its card in the ${surface} to stop following it`}</span>
       </>
     );
   }

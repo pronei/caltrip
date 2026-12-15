@@ -177,9 +177,9 @@ export function linesPickSaid(p: Pick<LinesLive, "vehicles" | "words">, id: stri
 
 type BayModule = typeof import("../bay");
 /** The Bay mode's parts the strip and the cards draw with: its pane parts and what ../bay.tsx names for Lines. */
-export type LinesKit = BayModule["bay"]["pane"] & Pick<BayModule, "TrainList" | "changeFor" | "PickedCard" | "Key">;
+export type LinesKit = BayModule["bay"]["pane"] & Pick<BayModule, "TrainList" | "changeFor" | "PickedCard" | "CloseMark" | "Key">;
 /** The kit from the Bay mode's module, which the pane takes by import() (the mode is here already: it draws the pane). */
-export const kitOf = (m: BayModule): LinesKit => ({ ...m.bay.pane, TrainList: m.TrainList, changeFor: m.changeFor, PickedCard: m.PickedCard, Key: m.Key });
+export const kitOf = (m: BayModule): LinesKit => ({ ...m.bay.pane, TrainList: m.TrainList, changeFor: m.changeFor, PickedCard: m.PickedCard, CloseMark: m.CloseMark, Key: m.Key });
 
 /**
  * The line chosen in the strip, the marks ringed while a row has focus, the row that made the last pick, the station

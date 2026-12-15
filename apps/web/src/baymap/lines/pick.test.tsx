@@ -93,7 +93,12 @@ describe("a picked station's card", () => {
     // Action chips: they choose a line, they aren't toggles.
     for (const b of chips) expect(b.hasAttribute("aria-pressed")).toBe(false);
     expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/map/millbrae/", "/map/millbrae/platforms/"]);
-    expect(body.textContent).toContain("Let it go");
+    // Its close mark in the top corner (the owner's review, 2026-12-15): a cross named for a screen reader, no words.
+    expect(body.textContent).not.toContain("Let it go");
+    const close = body.querySelector("button[data-close]")!;
+    expect(close.getAttribute("aria-label")).toBe("Close Millbrae’s card");
+    expect(close.textContent).toBe("");
+    expect(close.querySelector("svg")).not.toBeNull();
     // No departure time: nothing in it is a clock's.
     expect(body.textContent).not.toMatch(/\d{1,2}:\d{2}/);
   });
@@ -119,7 +124,7 @@ describe("a picked station's card", () => {
   it("a station the diagram doesn't have can still be let go", () => {
     const body = card("bart:nowhere");
     expect(body.textContent).toContain("isn’t on the diagram");
-    expect(body.querySelector("button")!.textContent).toBe("Let it go");
+    expect(body.querySelector("button")!.getAttribute("aria-label")).toBe("Close this station’s card");
   });
 });
 
