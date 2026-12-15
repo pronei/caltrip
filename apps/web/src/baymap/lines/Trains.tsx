@@ -10,11 +10,16 @@
 // (../moving.ts › corrected, 600 ms at most); under reduced motion it holds its place until the next report. The
 // marks are placed by hand (a transform each), not by rendering: four times a second, and every frame while one
 // Glides. Figures never fade.
-// Size: like ./Diagram.tsx this rides in the Lines view's lazy part. What it takes from outside the lazy part (the
-// kit's TrainChip and TrainMark, ../chips, ../moving, ../Badge) is already a chunk of its own or rides with the map's
-// lazy controller, so no page's first script grows for it.
+// Size: like ./Diagram.tsx this rides in the Lines view's lazy part, and a value it imports from a module some page's
+// first script carries cuts that module out into a chunk of its own, which that page then pays for (docs/map.md ›
+// Performance budget). So it imports only what every map page's core already holds (the kit's TrainChip, ../chips)
+// or what only lazy chunks hold (../moving with the controller, ../Badge with the chrome). The kit's TrainMark, which
+// the Bay's and the Area's first script share (../pane/part.ts), it takes from the Bay mode when it is wanted
+// (`loadTrainMark`): the Lines mode loads the Bay mode for its pane anyway, and a second import() of a mode the island
+// already loads lazily moves no module between chunks (an import() of ../pane/part itself made it an entry of its own
+// and cost /map/ 149 B). Trains.test.tsx holds the list.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
-import { TrainChip, TrainMark } from "@caltrip/ui";
+import { TrainChip } from "@caltrip/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Badge } from "../Badge";
 import { netMarkState } from "../chips";
@@ -23,6 +28,24 @@ import { chipSpots } from "./chipSpots";
 import { pointAt, SCALE, soloSystem, type DiagramModel, type DiagramSize } from "./model";
 import { trainS } from "./trainPlace";
 import s from "./Trains.module.css";
+import type { PanePart } from "../pane/part";
+
+/** The kit's TrainMark. */
+type Mark = PanePart["TrainMark"];
+let markKit: Mark | null = null;
+let markLoad: Promise<Mark> | null = null;
+
+/** The kit's TrainMark from the Bay mode's pane parts (../bay.tsx › bay.pane), once; never imported here (see Size, above). */
+export function loadTrainMark(): Promise<Mark> {
+  markLoad ??= import("../bay").then(
+    (m) => (markKit = m.bay.pane.TrainMark),
+    (e: unknown) => {
+      markLoad = null;
+      throw e;
+    },
+  );
+  return markLoad;
+}
 
 export type TrainsLayerProps = {
   model: DiagramModel;
@@ -87,6 +110,9 @@ export function TrainsLayer(p: TrainsLayerProps) {
   // The pick let go a moment ago: its badge Departs back to its mark.
   const [leaving, setLeaving] = useState<string | null>(null);
   const was = useRef(p.picked);
+  // Another system's mark is the kit's TrainMark: until it is here its button is (a pick needs none of it); if it can't
+  // load, those trains are left out rather than drawn as targets with nothing to see.
+  const [Mark, setMark] = useState<Mark | null | false>(() => markKit);
 
   const now = p.clock();
   const vs = p.vehicles ?? [];
@@ -94,8 +120,21 @@ export function TrainsLayer(p: TrainsLayerProps) {
   const shown = vs
     .map((v) => ({ v, at: trainS(p.model, v, p.reduced ? Date.parse(v.asOf) : now) }))
     .filter((x): x is { v: NetworkVehicle; at: { line: string; s: number } } => x.at !== null && p.drawn.has(x.at.line))
+    .filter(({ v }) => Mark !== false || v.system === "caltrain")
     // The later report on top.
     .sort((a, b) => Date.parse(a.v.asOf) - Date.parse(b.v.asOf) || (a.v.id < b.v.id ? -1 : 1));
+  const others = shown.some(({ v }) => v.system !== "caltrain");
+  useEffect(() => {
+    if (Mark !== null || !others) return undefined;
+    let gone = false;
+    loadTrainMark().then(
+      (m) => !gone && setMark(() => m),
+      () => !gone && setMark(false),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [Mark, others]);
   const solo = soloSystem(p.model, p.drawn);
   const spots = chipSpots(
     p.model,
@@ -218,9 +257,9 @@ export function TrainsLayer(p: TrainsLayerProps) {
                   <TrainChip number={v.id} service={cal.service} size="sm" />
                 </span>
               </>
-            ) : (
-              <TrainMark state={state} system={v.system} color={p.colorOf(v.line)} className={s.tm} />
-            )}
+            ) : Mark ? (
+              <Mark state={state} system={v.system} color={p.colorOf(v.line)} className={s.tm} />
+            ) : null}
             {ringed ? <span className={s.ring} data-ring="" /> : null}
             {badge ? (
               <span className={s.host}>

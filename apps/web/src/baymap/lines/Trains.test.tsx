@@ -3,19 +3,36 @@
 // known; Caltrain's chip on the side its names are not; the 7px dot at Whole network; the Badge on the picked train;
 // a pointer's buttons in an aria-hidden layer; nothing until the stream or the timetable has given trains; each mark
 // on its line's own point; a new report a Glide, and at once under reduced motion. jsdom has no layout: positions are
-// read from the transforms the layer sets.
+// read from the transforms the layer sets. The kit's TrainMark comes from the Bay mode when wanted (../bay.tsx, mocked
+// here so its arrival can be held back), and the layer imports nothing that would cut a chunk out of a first script.
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
+import { TrainMark } from "@caltrip/ui";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act } from "preact/test-utils";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { chipSpots } from "./chipSpots";
 import { defaultDrawn, pointAt, SCALE, SIZES, type DiagramModel, type DiagramSize } from "./model";
 import { diagramModel } from "./server";
-import { glideS, JUMP_S, TrainsLayer, type TrainsLayerProps } from "./Trains";
+import { glideS, JUMP_S, loadTrainMark, TrainsLayer, type TrainsLayerProps } from "./Trains";
 import { trainS } from "./trainPlace";
+
+/** The Bay mode, held back until a test lets it arrive. */
+const bayArrives = vi.hoisted(() => {
+  let open!: () => void;
+  const ready = new Promise<void>((r) => (open = r));
+  return { ready, open };
+});
+vi.mock("../bay", async () => {
+  await bayArrives.ready;
+  const kit = await import("@caltrip/ui");
+  return { bay: { pane: { TrainMark: kit.TrainMark } } };
+});
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 const model: DiagramModel = diagramModel();
 const drawn = defaultDrawn(model);
@@ -67,7 +84,31 @@ const at = (id: string) => {
   return { x: Number(m[1]), y: Number(m[2]) };
 };
 
+// First, while the Bay mode (and with it the kit's TrainMark) has not arrived.
+describe("before the kit's TrainMark is here", () => {
+  it("another system's train is already its mark's button, picked by a tap, and its TrainMark is drawn once it comes", async () => {
+    const onPick = vi.fn();
+    show(base({ vehicles: [bart("bart:1"), caltrain("152", 3)], onPick }));
+    const b = mark("bart:1")!;
+    expect(b.tagName).toBe("BUTTON");
+    expect(b.querySelector("[data-state]"), "no TrainMark yet").toBeNull();
+    expect(b.style.transform).toMatch(/^translate\(/);
+    act(() => b.click());
+    expect(onPick).toHaveBeenCalledWith("bart:1");
+    // Caltrain's chip is the core's TrainChip and never waits.
+    expect(mark("152")!.querySelector("[data-chip]")).not.toBeNull();
+    bayArrives.open();
+    await act(async () => void (await loadTrainMark()));
+    expect(mark("bart:1")!.querySelector("[data-state]")?.getAttribute("data-state")).toBe("estimated");
+  });
+});
+
 describe("the trains' layer", () => {
+  beforeAll(async () => {
+    bayArrives.open();
+    await loadTrainMark();
+  });
+
   it("draws nothing until the stream or the timetable has given trains", () => {
     show(base({ vehicles: null }));
     const layer = host.querySelector("[data-trains]")!;
@@ -149,7 +190,7 @@ describe("the trains' layer", () => {
     show(base({ size: "network", vehicles: [bart("bart:1"), caltrain("152", 3)] }));
     expect(host.querySelector("[data-trains]")!.getAttribute("data-size")).toBe("network");
     expect(mark("152")!.querySelector("[data-dot]")).not.toBeNull();
-    const css = readFileSync(resolve(process.cwd(), "src/baymap/lines/Trains.module.css"), "utf8");
+    const css = readFileSync(resolve(HERE, "Trains.module.css"), "utf8");
     expect(css).toMatch(/\.dot \{[^}]*width: 7px; height: 7px;[^}]*background: var\(--ct-signal\)/);
     expect(css).toMatch(/\.layer\[data-size="network"\] \.chip \{ display: none; \}/);
     expect(css).toMatch(/\.layer\[data-size="network"\] \{ --tm-k: 0\.636;/); // 11 px × 0.636 = 7 px
@@ -247,5 +288,39 @@ describe("glideS", () => {
   it("is there at once over a jump, and under reduced motion", () => {
     expect(glideS(0, JUMP_S + 1, 0, false)).toBe(JUMP_S + 1);
     expect(glideS(10, 20, 0, true)).toBe(20);
+  });
+});
+
+// The layer rides in the Lines view's lazy part: a value it imported from a module some page's first script carries
+// would cut that module out into a chunk of its own, which the page pays for (the kit's TrainMark from here cost /map/
+// 216 B and put it over its 70 KB). So it imports only what the core already holds or only lazy chunks hold.
+describe("the layer imports nothing that cuts a first script's chunk", () => {
+  const values = (file: string) =>
+    [...readFileSync(resolve(HERE, file), "utf8").matchAll(/^import\s+(?!type\b)([^;]*?)from\s+["']([^"']+)["']/gm)].map((m) => ({ names: m[1]!, from: m[2]! }));
+
+  it("value-imports only its own folder, the framework, the core's TrainChip and chips, and the lazy chunks' moving and Badge", () => {
+    // ../chips and the kit's TrainChip are in every map page's core; ../moving rides with the controller and ../Badge
+    // with the chrome, both lazy.
+    const allowed: Record<string, string[]> = {
+      "Trains.tsx": ["react", "@caltrip/ui", "../Badge", "../chips", "../moving"],
+      "trainPlace.ts": ["../moving"],
+      "chipSpots.ts": [],
+      "gesture.ts": [],
+    };
+    for (const [file, ok] of Object.entries(allowed)) {
+      const outside = values(file).map((v) => v.from).filter((from) => !from.startsWith("./") && !from.endsWith(".module.css"));
+      expect(outside.filter((from) => !ok.includes(from)), file).toEqual([]);
+    }
+    const kit = values("Trains.tsx").filter((v) => v.from === "@caltrip/ui").map((v) => v.names.replace(/[{}\s]/g, ""));
+    expect(kit, "of the kit, only TrainChip").toEqual(["TrainChip"]);
+  });
+
+  it("takes TrainMark from the Bay mode, an entry the island already loads lazily, which hands the kit's own", async () => {
+    const src = readFileSync(resolve(HERE, "Trains.tsx"), "utf8");
+    expect(src).toContain("import(\"../bay\")");
+    // An import() of the pane's shared module itself made it an entry of its own and cost /map/ 149 B.
+    expect(src).not.toContain("import(\"../pane/part\")");
+    const real = await vi.importActual<typeof import("../bay")>("../bay");
+    expect(real.bay.pane.TrainMark).toBe(TrainMark);
   });
 });
