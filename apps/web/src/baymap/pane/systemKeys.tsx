@@ -11,10 +11,6 @@ import { cardNote, GETTING_LIVE, LIVE_OLD, LIVE_UNHEARD, systemHow } from "../ca
 import { NO_LIVE_DATA } from "../words";
 import p from "./OnTheMap.module.css";
 
-/**
- * The marks each system's trains can ever have, as the map draws what the service sends (chips.ts › netMarkState):
- * BART publishes stop times, so its trains are only ever estimated; only Caltrain's are ever placed by the timetable.
- */
 /** One system's key: what the Key lists for it, section by section. */
 export type SystemLegend = {
   /** Caltrain's Express, Limited and Local chips. */
@@ -35,6 +31,10 @@ export type SystemLegend = {
   how: string;
 };
 
+/**
+ * The marks each system's trains can ever have, as the map draws what the service sends (chips.ts › netMarkState):
+ * BART publishes stop times, so its trains are only ever estimated; only Caltrain's are ever placed by the timetable.
+ */
 const MARKS: Record<SystemId, [TrainMarkState, string][]> = {
   caltrain: [["reported", "Reported"], ["ageing", "Getting old"], ["estimated", "Estimated"], ["timetable", "From the timetable"]],
   bart: [["estimated", "Estimated: BART publishes stop times, not positions"]],

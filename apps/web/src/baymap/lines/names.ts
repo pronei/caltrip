@@ -42,9 +42,10 @@ const terminalMemo = new WeakMap<object, Map<string, string>>();
 /**
  * Each ferry terminal's name as the diagram and the strip show it: its name without "Ferry Terminal", "Terminal" or
  * "Dock" at its end, the first of the three (in that order) whose rest is no other station's name on the diagram, of
- * any system, and no other terminal's shortened name, so it still names that place alone ("Oakland Ferry Terminal" is
- * "Oakland"; "San Francisco Ferry Terminal" is "San Francisco Ferry", Caltrain's station being "San Francisco"). A
- * name that ends in none of them, or whose every rest is taken, is kept whole. The full name stays the accessible
+ * any system, so it still names that place alone ("Oakland Ferry Terminal" is "Oakland"; "San Francisco Ferry
+ * Terminal" is "San Francisco Ferry", Caltrain's station being "San Francisco"). A name that ends in none of them, or
+ * whose every rest is taken, is kept whole, and so are two terminals whose rests would be the same words (none of
+ * today's fifteen are; the next ending isn't tried for them). The full name stays the accessible
  * name: the drawing's words are hidden from assistive technology, and the strip's row says it in full.
  */
 export function terminalNames(m: Pick<DiagramModel, "stations">): Map<string, string> {
@@ -425,7 +426,7 @@ export function findNameOverlaps(
   size: DiagramSize,
 ): { a: string; b: string; boxA: Rect; boxB: Rect }[] {
   const visible = placeNames(m, drawn).filter((n) => nameShows(n, size));
-  const boxes =visible.map((n) => ({ name: n, box: nameBox(n, size) }));
+  const boxes = visible.map((n) => ({ name: n, box: nameBox(n, size) }));
   const hits: { a: string; b: string; boxA: Rect; boxB: Rect }[] = [];
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
@@ -526,7 +527,7 @@ export function findNamesOutOfBounds(
   size: DiagramSize,
 ): { station: string; box: Rect }[] {
   const visible = placeNames(m, drawn).filter((n) => nameShows(n, size));
-  const out:{ station: string; box: Rect }[] = [];
+  const out: { station: string; box: Rect }[] = [];
   for (const n of visible) {
     const box = nameBox(n, size);
     if (box.x0 < 0 || box.y0 < 0 || box.x1 > m.width || box.y1 > m.height) {
