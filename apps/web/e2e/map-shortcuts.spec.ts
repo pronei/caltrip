@@ -136,12 +136,12 @@ for (const theme of ["light", "dark"] as const) {
       // Only the links' description until one of them has focus.
       await expect(hint(page)).toHaveCount(1);
       expect(await shown(page)).toBe(false);
-      await link(page, "Bay").focus();
+      await link(page, "Lines").focus();
       expect(await shown(page)).toBe(false);
-      // Lines (WP30) comes next: a live one, which needs no station, so the reason stays hidden.
+      // Bay comes next, beside Area (the owner's review, 2026-12-15): a live one, so the reason stays hidden.
       await page.keyboard.press("Tab");
-      await expect(link(page, "Lines")).toBeFocused();
-      await expect(link(page, "Lines")).not.toHaveAttribute("aria-disabled");
+      await expect(link(page, "Bay")).toBeFocused();
+      await expect(link(page, "Bay")).not.toHaveAttribute("aria-disabled");
       expect(await shown(page)).toBe(false);
       await page.keyboard.press("Tab");
       await expect(link(page, "Area")).toBeFocused();
@@ -155,7 +155,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
       // Back to a live shortcut: hidden again.
       await page.keyboard.press("Shift+Tab");
-      await expect(link(page, "Lines")).toBeFocused();
+      await expect(link(page, "Bay")).toBeFocused();
       await expect.poll(() => shown(page)).toBe(false);
     });
   });
