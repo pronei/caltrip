@@ -164,9 +164,10 @@ for (const vp of VIEWPORTS) {
     test("each system's card says where its places come from", async ({ page }) => {
       await open(page, "/map/");
       await marks(page);
-      await expect(card(page, "bart")).toContainText(/42 trains · estimated from BART[’']s stop times/);
+      await expect(card(page, "bart")).toContainText(/6 lines · 42 trains · estimated from BART[’']s stop times/);
       await expect(card(page, "muni")).toContainText("positions from 511");
-      await expect(card(page, "ferry")).toContainText("Off · San Francisco Bay Ferry, Golden Gate Ferry");
+      // Off, a card counts its routes (WP32, board 27), in place of its operators' names.
+      await expect(card(page, "ferry")).toContainText("Off · 12 routes");
     });
 
     test("with only BART on, every dot lies on its own line, in its line's colour", async ({ page }) => {
@@ -513,8 +514,9 @@ test.describe("a network view days from the page's clock", () => {
     // What the page shows instead is said: the header's age, and why the positions are the timetable's.
     expect(withOld.header).toMatch(/Stale · \d+ min/);
     expect(withOld.positions).toContain("511's last report is more than 10 minutes old, so it isn't used.");
-    for (const id of ["bart", "vta", "muni"]) {
-      await expect(page.locator(`[data-system-card='${id}'] button[aria-expanded]`), id).toHaveText(/, Live data is more than 10 minutes old$/);
+    // Each counts its lines first (WP32): this week's network file's.
+    for (const [id, lines] of [["bart", "6 lines"], ["vta", "4 lines"], ["muni", "6 lines"]]) {
+      await expect(page.locator(`[data-system-card='${id}'] [data-head]`), id).toHaveText(new RegExp(`, ${lines} · Live data is more than 10 minutes old$`));
     }
     // The same view, current (moved to the page's clock), is drawn as before.
     const now = await seen(await ctx.newPage(), { network: EVENING_NETWORK });

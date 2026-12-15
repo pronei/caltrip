@@ -127,4 +127,4 @@ For each, confirm the notes' proposal or give yours, in a sentence.
 
 ## After the answer
 
-The canvas is exported into `docs/design/lines-view/` (`docs/design/README.md` › Exporting a canvas). The briefs for WP30, WP31 and WP32 are edited to name their boards and wherever the design changed a proposal, the issues with them, and the build starts from there.
+Answered and exported, 2026-12-13: the canvas is "Map: Lines", in [`docs/design/lines-view/`](lines-view/README.md) (`docs/design/README.md` › Exporting a canvas). The briefs for WP30, WP31 and WP32 are edited to name their boards and wherever the design changed a proposal, the issues with them, and the build starts from there.

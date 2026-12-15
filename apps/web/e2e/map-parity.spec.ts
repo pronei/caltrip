@@ -99,24 +99,30 @@ const hills: Step = async (page) => {
   await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Area", exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "");
 };
-/** Board 51: the pane scrolled to On the map, Caltrain's card pinned, the pointer resting on BART's head. */
+/**
+ * Board 51: the pane scrolled to On the map, a card open, the pointer resting on the next head. The board drew
+ * Caltrain's key open and BART's peeking. Since the owner's review of 2026-12-15 pointing opens nothing, an opened card
+ * holds only its lines' chips and Caltrain (one line) has none to open, its marks being in the Key under the cards: so
+ * BART's card is open and VTA's, pointed at, stays closed.
+ */
 const systems: Step = async (page) => {
   await page.locator("#bay-systems").evaluate((h) => h.scrollIntoView({ block: "start" }));
   const head = (id: string) => page.locator(`[data-system-card="${id}"] button[aria-expanded]`);
-  await head("caltrain").click();
-  await expect(page.locator('[data-system-card="caltrain"]')).toHaveAttribute("data-state", "pinned");
+  await head("bart").click();
+  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "open");
   await page.mouse.move(700, 450);
   await settled(page);
-  await head("bart").hover();
-  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "peek");
+  await head("vta").hover();
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-system-card="vta"]')).toHaveAttribute("data-state", "rest");
 };
-/** Board 62: the Systems button, then BART's card opened (a tap pins it). */
+/** Board 62: the Systems button, then BART's card opened (a tap opens it). */
 const phoneSystems: Step = async (page) => {
   await page.locator("button[data-systems-button]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
   await settled(page);
   await page.locator('[data-system-card="bart"] button[aria-expanded]').click();
-  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "pinned");
+  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "open");
   await park(page);
 };
 /** Boards 53 to 58: the pointer resting on a train's mark (the card it would open is #205's). */

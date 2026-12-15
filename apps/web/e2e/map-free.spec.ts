@@ -135,7 +135,7 @@ test.describe("on a wide screen", () => {
     }, p);
     for (const p of [at("san-francisco"), at("san-jose-diridon"), OAKLAND, HAYWARD]) expect(await onMap(p)).toBe(true);
     for (const p of [at("gilroy"), ANTIOCH, RICHMOND]) expect(await onMap(p)).toBe(false);
-    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Bay", "Area", "Station"]);
+    await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link")).toHaveText(["Lines", "Bay", "Area", "Station"]);
   });
 
   test("at Bay, switching a system re-frames; once the map is dragged, switches leave it alone", async ({ page }) => {
@@ -196,10 +196,11 @@ test.describe("on a wide screen", () => {
   test("with only BART on, its lines take their own colours, which its key names", async ({ page }) => {
     await open(page);
     for (const name of [/^Caltrain/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
-    // BART's card, pinned open: its key lists its lines by name.
+    // BART's card, opened: its line chips name its lines (WP32), in the network file's order; the Key under the cards
+    // (the owner's review, 2026-12-15) says they are in their own colours.
     await page.locator("[data-system-card='bart'] button[aria-expanded]").click();
-    const key = page.getByRole("region", { name: "BART on the map" });
-    await expect(key.locator("li").filter({ hasText: /^(Blue|Green|Grey|Orange|Red|Yellow)$/ })).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
+    const key = page.getByRole("group", { name: "Key", exact: true });
+    await expect(page.getByRole("group", { name: "BART lines on the map" }).getByRole("button")).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
     await expect(key).toContainText("Each in its own colour now: BART is the only system on.");
     await expect.poll(async () => (await lines(page)).every((p) => p.system === "bart" && p.solo === true && /^#[0-9a-f]{6}$/.test(String(p.color)))).toBe(true);
     // A second system on: one colour per system again.
@@ -214,7 +215,9 @@ test.describe("on a wide screen", () => {
     await first.click();
     await expect(first).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("link", { name: `Ride the ${number}` })).toHaveAttribute("href", `/ride/${number}`);
-    await expect(page.getByRole("button", { name: `Stop following the ${number}` })).toBeVisible();
+    // Its card's close mark: a cross, named for a screen reader (the owner's review, 2026-12-15).
+    await expect(page.getByRole("button", { name: `Stop following train ${number}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Stop following train ${number}` })).toHaveText("");
     await expect(page).toHaveURL(new RegExp(`\\?train=${number}$`));
     // On the map it is the picked train: its badge over it.
     await expect(page.locator(`button[data-train="${number}"]`)).toHaveAttribute("data-picked", "");
@@ -227,7 +230,7 @@ test.describe("on a wide screen", () => {
     await page.goto(`/map/?train=${number}`);
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
     await expect(page.locator("[data-trains] button[aria-pressed=true] [data-said]")).toContainText(` ${number},`);
-    await page.getByRole("button", { name: `Stop following the ${number}` }).click();
+    await page.getByRole("button", { name: `Stop following train ${number}` }).click();
     await expect(page).toHaveURL(/\/map\/$/);
     await expect(page.locator("[data-trains] button[aria-pressed=true]")).toHaveCount(0);
   });
@@ -237,7 +240,7 @@ test.describe("on a wide screen", () => {
     await expect(page.getByText("Train 9999 isn’t on the line right now.")).toBeVisible();
     await expect(page.locator("button[data-train][data-picked]")).toHaveCount(0);
     await expect(page.locator("[data-badge]")).toHaveCount(0);
-    await page.getByRole("button", { name: "Stop following the 9999" }).click();
+    await page.getByRole("button", { name: "Stop following train 9999" }).click();
     await expect(page).toHaveURL(/\/map\/$/);
   });
 
@@ -382,20 +385,26 @@ test.describe("without script", () => {
     await page.goto("/map/");
     const views = page.getByRole("navigation", { name: "Map views" });
     await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");
-    await expect(views.getByRole("link")).toHaveCount(3);
+    // Four since WP30: Lines goes to its own page.
+    await expect(views.getByRole("link")).toHaveCount(4);
+    await expect(views.getByRole("link", { name: "Lines" })).toHaveAttribute("href", "/map/lines/");
     await expect(views.getByRole("link", { name: "Area" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/$/);
     await expect(views.getByRole("link", { name: "Station" })).toHaveAttribute("href", /^\/map\/[a-z-]+\/platforms\/$/);
     await expect(page.locator("[data-stations] a")).toHaveCount(30);
     await expect(page.getByRole("region", { name: "Train key, every system" })).toBeVisible();
-    // The station key moved into Caltrain's card; the stations list says so.
-    await expect(page.locator("[data-stations]")).toContainText("What each station mark means is in Caltrain’s card");
-    // On the map: no switches without script, and each system's key, Caltrain's station marks first, as plain lists.
+    // The station key is in the Key under On the map (the owner's review, 2026-12-15); the stations list says so.
+    await expect(page.locator("[data-stations]")).toContainText("What each station mark means is in the Key, under On the map.");
+    // On the map: no switches without script, and the Key: the usual four systems' marks, Caltrain's first, as plain lists.
     await expect(page.getByRole("heading", { name: "On the map", level: 3 })).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(0);
     await expect(page.locator("[data-system-card]").filter({ visible: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Caltrain", level: 5 })).toBeVisible();
     await expect(page.getByRole("list", { name: "Caltrain stations" })).toContainText("Change here, to several");
     await expect(page.getByRole("list", { name: "BART stations" })).toContainText("Change for Caltrain at Millbrae");
+    const key = page.getByRole("group", { name: "Key", exact: true });
+    await expect(key.getByRole("heading", { level: 5 })).toHaveText(["Caltrain", "BART", "VTA light rail", "Muni Metro"]);
+    // Without chips, the Key lists each system's lines too.
+    await expect(key.getByRole("list", { name: "BART lines" })).toBeVisible();
     await expect(page.locator('svg[role="img"]').filter({ visible: true })).toHaveCount(1);
     await page.goto("/map/palo-alto/");
     await expect(page.locator('section[class*="_sheet_"] h2').first()).toHaveText("Palo Alto");

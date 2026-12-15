@@ -1,0 +1,368 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-14T02:31:00Z"
+ },
+ "title": "Map: Lines",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Strip.dc.html": {
+   "x": 0,
+   "y": 13400,
+   "w": 368,
+   "h": 1400,
+   "title": "Strip · one line, stop by stop (new)",
+   "is_interactive": true
+  },
+  "StationCard.dc.html": {
+   "x": 448,
+   "y": 13400,
+   "w": 368,
+   "h": 300,
+   "title": "Station card · Millbrae, picked from the diagram"
+  },
+  "LinesPane.dc.html": {
+   "x": 896,
+   "y": 13400,
+   "w": 400,
+   "h": 900,
+   "title": "Lines pane · the picked card, On the map, the strip",
+   "is_interactive": true
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · a BART train picked · Daylight"
+  },
+  "DeskLinesDark.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · a BART train picked · Railroad Earth"
+  },
+  "DeskStation.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · Millbrae picked · Daylight"
+  },
+  "DeskStationDark.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · Millbrae picked · Railroad Earth"
+  },
+  "DeskSix.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · all six systems on · Daylight"
+  },
+  "DeskSixDark.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Lines size · all six systems on · Railroad Earth"
+  },
+  "DeskNetwork.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Whole network size · trunks"
+  },
+  "DeskBart.dc.html": {
+   "x": 4560,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Whole network size · BART alone, its lines drawn apart"
+  },
+  "DeskStops.dc.html": {
+   "x": 6080,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop 1440 · Every stop size · scrolled to San Francisco"
+  },
+  "PhonePeek.dc.html": {
+   "x": 0,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · opened at San Francisco · peek · Daylight"
+  },
+  "PhonePeekDark.dc.html": {
+   "x": 470,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · opened at San Francisco · peek · Railroad Earth"
+  },
+  "PhoneHalf.dc.html": {
+   "x": 940,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · half, the strip · Daylight"
+  },
+  "PhoneHalfDark.dc.html": {
+   "x": 1410,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · half, the strip · Railroad Earth"
+  },
+  "PhoneFull.dc.html": {
+   "x": 1880,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · full, Muni's N · Daylight"
+  },
+  "PhoneFullDark.dc.html": {
+   "x": 2350,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · full, Muni's N · Railroad Earth"
+  },
+  "PhoneTrain.dc.html": {
+   "x": 2820,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · a BART train picked · half · Daylight"
+  },
+  "PhoneTrainDark.dc.html": {
+   "x": 3290,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Lines size · a BART train picked · half · Railroad Earth"
+  },
+  "PhoneNetwork.dc.html": {
+   "x": 3760,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Whole network size · how much a phone shows"
+  },
+  "PhoneStops.dc.html": {
+   "x": 4230,
+   "y": 2260,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Every stop size · how much a phone shows"
+  },
+  "Parts.dc.html": {
+   "x": 0,
+   "y": 3400,
+   "w": 1840,
+   "h": 4160,
+   "title": "The diagram’s parts · Daylight"
+  },
+  "PartsDark.dc.html": {
+   "x": 1920,
+   "y": 3400,
+   "w": 1840,
+   "h": 4160,
+   "title": "The diagram’s parts · Railroad Earth"
+  },
+  "Skeleton.dc.html": {
+   "x": 3840,
+   "y": 3400,
+   "w": 1960,
+   "h": 1520,
+   "title": "The skeleton · six systems, 8 px cells"
+  },
+  "StripBoard.dc.html": {
+   "x": 0,
+   "y": 7900,
+   "w": 2700,
+   "h": 5160,
+   "title": "The strip · four lines and its states"
+  },
+  "Switches.dc.html": {
+   "x": 2780,
+   "y": 7900,
+   "w": 2100,
+   "h": 760,
+   "title": "A switch for every line · and the Bay pane’s new order"
+  },
+  "SwitchesDark.dc.html": {
+   "x": 2780,
+   "y": 8780,
+   "w": 2100,
+   "h": 760,
+   "title": "A switch for every line · Railroad Earth"
+  },
+  "Spec.dc.html": {
+   "x": 2780,
+   "y": 9660,
+   "w": 2200,
+   "h": 2500,
+   "title": "Spec and decisions"
+  },
+  "Picked.dc.html": {
+   "x": 1400,
+   "y": 13400,
+   "w": 400,
+   "h": 460,
+   "title": "From the Map pane canvas, unchanged · Component · Picked"
+  },
+  "Layers.dc.html": {
+   "x": 1880,
+   "y": 13400,
+   "w": 368,
+   "h": 620,
+   "title": "From the Map pane canvas, unchanged · Component · Layers"
+  },
+  "SystemCard.dc.html": {
+   "x": 2328,
+   "y": 13400,
+   "w": 368,
+   "h": 300,
+   "title": "From the Map pane canvas, unchanged · Component · SystemCard"
+  },
+  "SystemLists.dc.html": {
+   "x": 2776,
+   "y": 13400,
+   "w": 368,
+   "h": 3020,
+   "title": "From the Map pane canvas, unchanged · Component · SystemLists"
+  },
+  "Glance.dc.html": {
+   "x": 3224,
+   "y": 13400,
+   "w": 390,
+   "h": 92,
+   "title": "From the Map pane canvas, unchanged · Component · Glance"
+  },
+  "Timeliness.dc.html": {
+   "x": 3694,
+   "y": 13400,
+   "w": 268,
+   "h": 150,
+   "title": "From the Map pane canvas, unchanged · Component · Timeliness"
+  },
+  "Chip.dc.html": {
+   "x": 4042,
+   "y": 13400,
+   "w": 120,
+   "h": 44,
+   "title": "From the Map pane canvas, unchanged · Component · Chip"
+  },
+  "Badge.dc.html": {
+   "x": 4242,
+   "y": 13400,
+   "w": 40,
+   "h": 40,
+   "title": "From the Map pane canvas, unchanged · Component · Badge"
+  },
+  "Kind.dc.html": {
+   "x": 4362,
+   "y": 13400,
+   "w": 40,
+   "h": 40,
+   "title": "From the Map pane canvas, unchanged · Component · Kind"
+  }
+ },
+ "order": [
+  "Strip.dc.html",
+  "StationCard.dc.html",
+  "LinesPane.dc.html",
+  "Main.dc.html",
+  "DeskLinesDark.dc.html",
+  "DeskStation.dc.html",
+  "DeskStationDark.dc.html",
+  "DeskSix.dc.html",
+  "DeskSixDark.dc.html",
+  "DeskNetwork.dc.html",
+  "DeskBart.dc.html",
+  "DeskStops.dc.html",
+  "PhonePeek.dc.html",
+  "PhonePeekDark.dc.html",
+  "PhoneHalf.dc.html",
+  "PhoneHalfDark.dc.html",
+  "PhoneFull.dc.html",
+  "PhoneFullDark.dc.html",
+  "PhoneTrain.dc.html",
+  "PhoneTrainDark.dc.html",
+  "PhoneNetwork.dc.html",
+  "PhoneStops.dc.html",
+  "Parts.dc.html",
+  "PartsDark.dc.html",
+  "Skeleton.dc.html",
+  "StripBoard.dc.html",
+  "Switches.dc.html",
+  "SwitchesDark.dc.html",
+  "Spec.dc.html",
+  "Picked.dc.html",
+  "Layers.dc.html",
+  "SystemCard.dc.html",
+  "SystemLists.dc.html",
+  "Glance.dc.html",
+  "Timeliness.dc.html",
+  "Chip.dc.html",
+  "Badge.dc.html",
+  "Kind.dc.html"
+ ],
+ "notes": {
+  "t-view": {
+   "x": 0,
+   "y": -300,
+   "text": "The view · desktop 1440 × 900",
+   "kind": "title1",
+   "maxW": 5900
+  },
+  "t-phone": {
+   "x": 0,
+   "y": 1960,
+   "text": "The view · phone 390 × 844",
+   "kind": "title1",
+   "maxW": 4600
+  },
+  "t-parts": {
+   "x": 0,
+   "y": 3100,
+   "text": "The diagram’s parts and its skeleton",
+   "kind": "title1",
+   "maxW": 5800
+  },
+  "t-strip": {
+   "x": 0,
+   "y": 7600,
+   "text": "The strip, line switches, spec and decisions",
+   "kind": "title1",
+   "maxW": 5000
+  },
+  "t-comp": {
+   "x": 0,
+   "y": 13100,
+   "text": "Components",
+   "kind": "title1",
+   "maxW": 5000
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Caltrip",
+   "namespace": "caltrain",
+   "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
+   "version": "1796759113-73da",
+   "copiedAt": "2026-12-14T02:30:29Z"
+  }
+ ]
+}

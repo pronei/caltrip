@@ -11,6 +11,7 @@
     "./live/browser": "./src/live/browser.ts",
     "./live/history": "./src/live/history.ts",
     "./network": "./src/network/index.ts",
+    "./diagram": "./diagram/index.ts",
     "./places/match": "./src/places/match.ts",
     "./fixtures": "./src/fixtures/scenario-2026-10-22.ts",
     "./generated/caltrain.json": "./generated/caltrain.json",

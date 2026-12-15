@@ -55,6 +55,8 @@ export type { SegmentedControlProps, SegmentedTabsProps, SegmentedLinksProps } f
 export { Toggle } from "./components/Toggle/Toggle";
 export type { ToggleProps } from "./components/Toggle/Toggle";
 export { Checkbox } from "./components/Checkbox/Checkbox";
+export { Chip } from "./components/Chip/Chip";
+export type { ChipProps } from "./components/Chip/Chip";
 export type { CheckboxProps } from "./components/Checkbox/Checkbox";
 export { Search } from "./components/Search/Search";
 export type { SearchProps } from "./components/Search/Search";
@@ -90,7 +92,7 @@ export type { MarkKeyProps, MarkKeyItem } from "./components/MarkKey/MarkKey";
 export { SystemRow } from "./components/SystemRow/SystemRow";
 export type { SystemRowProps } from "./components/SystemRow/SystemRow";
 export { SystemCard } from "./components/SystemCard/SystemCard";
-export type { SystemCardProps, SystemCardState, SystemLegend } from "./components/SystemCard/SystemCard";
+export type { SystemCardProps, SystemCardState } from "./components/SystemCard/SystemCard";
 export { useSystemCards } from "./components/SystemCard/useSystemCards";
 export { PlatformPlan } from "./components/PlatformPlan/PlatformPlan";
 export type { PlatformPlanProps, PlatformPlanPlatform, PlatformPlanTrain, PlatformPlanLandmark, PlatformPlanBanner, PlatformPlanState } from "./components/PlatformPlan/PlatformPlan";

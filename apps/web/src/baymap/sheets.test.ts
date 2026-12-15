@@ -40,7 +40,8 @@ const bay = (over: Partial<BayProps> = {}) => renderToString(bayEl(over));
 /** The Bay pane as a document, to query. */
 const bayDoc = (over: Partial<BayProps> = {}) => doc(bayEl(over));
 /** A system's plain key (the list readers without script get), by its name, and its last line. */
-const plainKey = (d: Document, name: string) => [...d.querySelectorAll(".ct-nojs-only h5")].find((h) => h.textContent === name)!.parentElement!;
+/** A system's part of the Key (the owner's review, 2026-12-15: one key, under the cards). */
+const plainKey = (d: Document, name: string) => [...d.querySelectorAll("[data-key] [data-key-system] h5")].find((h) => h.textContent === name)!.parentElement!;
 const lastPlain = (d: Document, name: string) => plainKey(d, name).lastElementChild!.textContent;
 const standing = (id: string) => ({ between: [id, id] as [string, string], fraction: 0 });
 const train = (n: number): Picked => ({ kind: "train", train: TRAINS.find((t) => t.train === n) ?? { ...base, train: n } });
@@ -49,16 +50,19 @@ const nb = (n: number, id: string): MapVehicle => ({ ...base, train: n, directio
 const NEXT: NextStop = { station: "Palo Alto", at: "17:59", delayMinutes: 0, source: "live", detail: "Expected time from the train's own report.", asOf: new Date(NOW - 40_000).toISOString() };
 const glance = (over: Partial<Parameters<typeof Glance>[0]> = {}) => renderToString(createElement(Glance, { picked: { kind: "none" }, corridor, now: NOW, trains: TRAINS.length, clock: NOW, ...over }));
 const picked = (over: Partial<Parameters<typeof PickedCard>[0]> = {}) => renderToString(createElement(PickedCard, { picked: train(522), corridor, now: NOW, onClose: () => {}, next: NEXT, ...over }));
+/** The names of a pick's close marks (the owner's review, 2026-12-15: a cross, named for a screen reader). */
+const closes = (d: ParentNode) => [...d.querySelectorAll("button[data-close]")].map((b) => b.getAttribute("aria-label"));
 const text = (html: string) => doc(createElement("div", { dangerouslySetInnerHTML: { __html: html } })).body.textContent ?? "";
 
 describe("the Bay pane, to the design", () => {
-  it("the Bay pane runs: picked, trains now, on the map, stations", () => {
+  it("the Bay pane runs: picked, on the map, trains now with the link to Lines, stations (WP32, board 27)", () => {
     const html = bay({ picked: train(522) });
     const at = (s: string) => html.indexOf(s);
     expect(at("The train you picked")).toBeGreaterThan(-1);
-    expect(at("The train you picked")).toBeLessThan(at("Caltrain trains now"));
-    expect(at("Caltrain trains now")).toBeLessThan(at("On the map"));
-    expect(at("On the map")).toBeLessThan(at("Stations, San Francisco to Gilroy"));
+    expect(at("The train you picked")).toBeLessThan(at(">On the map<"));
+    expect(at(">On the map<")).toBeLessThan(at("Caltrain trains now"));
+    expect(at("Caltrain trains now")).toBeLessThan(at("Every line, stop by stop"));
+    expect(at("Every line, stop by stop")).toBeLessThan(at("Stations, San Francisco to Gilroy"));
   });
   it("trains are grouped Southbound then Northbound, each in line order", () => {
     const html = bay({ trains: [nb(151, "menlo-park"), sb(150, "hillsdale"), sb(522, "redwood-city")] });
@@ -77,7 +81,9 @@ describe("the Bay pane, to the design", () => {
   it("the picked card leaves a place for the timeliness block", () => {
     const html = picked({ timeliness: "BLOCK" });
     expect(html.indexOf("Next stop")).toBeLessThan(html.indexOf("BLOCK"));
-    expect(html.indexOf("BLOCK")).toBeLessThan(html.indexOf("Stop following"));
+    expect(html.indexOf("BLOCK")).toBeLessThan(html.indexOf("Ride the"));
+    // The close mark sits in the card's top corner, after its head (the owner's review, 2026-12-15).
+    expect(html.indexOf("Stop following")).toBeLessThan(html.indexOf("Next stop"));
   });
 });
 
@@ -102,12 +108,12 @@ describe("the Bay sheet", () => {
     const d = bayDoc({ picked: { kind: "train", train: TRAINS[0] } });
     expect(d.querySelector("[data-trains] button[aria-pressed=true]")?.textContent).toContain("Express 522");
     expect(d.querySelector("a[href='/ride/522']")?.textContent).toBe("Ride the 522");
-    expect([...d.querySelectorAll("button")].some((b) => b.textContent === "Stop following the 522")).toBe(true);
+    expect(closes(d)).toEqual(["Stop following train 522"]);
   });
   it("a pick that isn't running says so, with the same way out", () => {
     const d = bayDoc({ picked: { kind: "missing", id: "9999" } });
     expect(d.body.textContent).toContain("Train 9999 isn’t on the line right now");
-    expect([...d.querySelectorAll("button")].some((b) => b.textContent === "Stop following the 9999")).toBe(true);
+    expect(closes(d)).toEqual(["Stop following train 9999"]);
   });
   it("a system switched on out of view says so on its card, with a button that shows it; not while it is off", () => {
     const d = bayDoc({ systems: { ...defaults(), ferry: true }, offScreen: ["ferry", "rail"], onShow: () => {} });
@@ -125,7 +131,8 @@ describe("the Bay sheet", () => {
     const sw = (id: string) => card(id).querySelector("button[role=switch]") as HTMLButtonElement;
     expect(sw("caltrain").getAttribute("aria-checked")).toBe("true");
     expect(sw("ferry").getAttribute("aria-checked")).toBe("false");
-    expect(card("ferry").textContent).toContain("Off · San Francisco Bay Ferry, Golden Gate Ferry");
+    // Off, a system counts its lines (WP32) where the ferries named their operators; this fixture gives them none.
+    expect(card("ferry").querySelector("[data-head]")!.textContent).toBe("Ferries, Off");
     expect(sw("rail").hasAttribute("disabled")).toBe(true);
     expect(card("rail").getAttribute("data-missing")).toBe("true");
     expect(card("rail").textContent).toContain("Not in this week’s data");
@@ -139,7 +146,7 @@ describe("the Bay sheet", () => {
       { system: "vta", feed: "511", positions: "reported", asOf: null, stale: true, vehicles: 0 },
     ] as NetworkSystemStatus[];
     const d = bayDoc({ status });
-    const head = (id: string) => d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent;
+    const head = (id: string) => d.querySelector(`[data-system-card='${id}'] [data-head]`)!.textContent;
     expect(head("bart")).toBe("BART, 38 trains · estimated from BART’s stop times");
     expect(head("vta")).toContain("No live data right now");
     expect(head("muni")).toContain("No live data right now");
@@ -171,11 +178,12 @@ describe("the Bay sheet", () => {
     const d = bayDoc({ systems: only("bart") });
     const line = d.querySelector("section[aria-labelledby='bay-systems'] [role='status']")!;
     expect(d.querySelector("[data-system-card='rail']")!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.closest(".ct-js-only")).toBeNull();
+    // It speaks of the switches, which need script: it sits in their group, shown wherever script runs, from the first render.
+    expect(line.closest(".ct-js-only")?.getAttribute("role")).toBe("group");
   });
   it("a quiet ferry card gives the next sailing on the line's clock, by the timetable, while it is still ahead", () => {
     const status = [{ system: "ferry", feed: "511", positions: "reported", asOf: new Date(NOW).toISOString(), stale: false, vehicles: 0, nextAt: "2026-11-25T14:25:00Z" }] as NetworkSystemStatus[];
-    const head = (now: number) => bayDoc({ systems: { ...defaults(), ferry: true }, status, now }).querySelector("[data-system-card='ferry'] button[aria-expanded]")!.textContent;
+    const head = (now: number) => bayDoc({ systems: { ...defaults(), ferry: true }, status, now }).querySelector("[data-system-card='ferry'] [data-head]")!.textContent;
     expect(head(NOW)).toBe("Ferries, On · no positions from 511 right now. Next sailing 6:25 AM, by the timetable");
     // The view held past its sailing (the stream down overnight): the page's clock says it has gone.
     expect(head(Date.parse("2026-11-25T14:30:00Z"))).toBe("Ferries, On · no positions from 511 right now");
@@ -185,25 +193,57 @@ describe("the Bay sheet", () => {
     for (const n of ["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]) expect(html).toContain(`${n} on the map`);
     expect(html.indexOf("Rail and ferries")).toBeLessThan(html.indexOf(">Roads<"));
   });
-  it("the cards are closed at first, the switches need script, and every key is there without it", () => {
+  it("the cards are closed at first, the switches need script, and the Key lists the usual systems' marks without it", () => {
     const d = bayDoc({ traffic: createElement("div", { "data-roads": "" }) });
     const sec = d.querySelector("section[aria-labelledby='bay-systems']")!;
     expect(sec.classList.contains("ct-js-only")).toBe(false);
     const heading = d.getElementById("bay-systems")!;
     expect([heading.tagName, heading.textContent, heading.getAttribute("tabindex")]).toEqual(["H3", "On the map", "-1"]);
-    expect([...sec.querySelectorAll("[data-system-card]")].map((c) => c.getAttribute("data-state"))).toEqual(["rest", "rest", "rest", "rest", "rest", "rest"]);
+    // Before the line switches' chunk no card has chips, so none has a disclosure yet (Caltrain, one line, never has).
+    expect(sec.querySelectorAll("[data-system-card] button[aria-expanded]")).toHaveLength(0);
+    expect(sec.querySelectorAll("[data-system-card] [data-chips]")).toHaveLength(0);
     expect(sec.querySelector("[data-system-card]")!.closest(".ct-js-only")).not.toBeNull();
     expect(sec.querySelector("[data-roads]")!.closest(".ct-js-only")).not.toBeNull();
-    const keys = sec.querySelector(".ct-nojs-only")!;
-    expect([...keys.querySelectorAll("h5")].map((h) => h.textContent)).toEqual(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]);
+    // The Key is one group, outside the cards' group, not hidden without script: the usual four, in the cards' order.
+    const keys = sec.querySelector("[data-key]")!;
+    expect(keys.closest(".ct-js-only")).toBeNull();
+    expect([keys.getAttribute("role"), d.getElementById(keys.getAttribute("aria-labelledby")!)!.textContent]).toEqual(["group", "Key"]);
+    expect(sec.querySelector("[data-system-card]")!.closest("[data-key]")).toBeNull();
+    const plain = [...keys.querySelectorAll("[data-key-system]")].filter((k) => !k.classList.contains("ct-js-only"));
+    expect(plain.map((k) => k.querySelector("h5")!.textContent)).toEqual(["Caltrain", "BART", "VTA light rail", "Muni Metro"]);
     expect(keys.textContent).toContain("Change here, to several");
     expect(keys.textContent).toContain("Change for Caltrain at Millbrae");
     expect(keys.textContent).toContain("Change for Caltrain at San Francisco, 22nd Street and Bayshore");
     // In line order, San Francisco to Gilroy, from the data.
     expect(keys.textContent).toContain("Change for Caltrain at Mountain View, San Jose Diridon and Tamien");
-    expect(keys.textContent).toContain("Change for Caltrain at Santa Clara and San Jose Diridon");
+    // Regional rail is off: with script it isn't keyed, and without it isn't one of the usual four.
+    expect(keys.textContent).not.toContain("Change for Caltrain at Santa Clara and San Jose Diridon");
     // No network view here: no key claims a figure of 511's or BART's.
     expect(keys.textContent).not.toContain("BART’s stop times");
+  });
+  // The owner's review, 2026-12-15: one Key for every system, outside the cards, following the switches.
+  it("the Key follows the switches: the systems on, in the cards' order; with none on, a sentence says so", () => {
+    const withScript = (systems: SystemsOn) => {
+      const keys = bayDoc({ systems }).querySelector("[data-key]")!;
+      return {
+        names: [...keys.querySelectorAll("[data-key-system]")].filter((k) => !k.classList.contains("ct-nojs-only")).map((k) => k.querySelector("h5")!.textContent),
+        none: keys.querySelector("[data-key-none]")?.textContent ?? null,
+      };
+    };
+    expect(withScript(defaults())).toEqual({ names: ["Caltrain", "BART", "VTA light rail", "Muni Metro"], none: null });
+    expect(withScript({ ...defaults(), ferry: true, rail: true }).names).toEqual(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]);
+    expect(withScript(only("bart")).names).toEqual(["BART"]);
+    expect(withScript(allOff)).toEqual({ names: [], none: "No system is on the map, so there are no marks to explain. Switch one on above to see its key here." });
+    // The sentence is the script's: without it the usual four are listed.
+    expect(bayDoc({ systems: allOff }).querySelector("[data-key-none]")!.classList.contains("ct-js-only")).toBe(true);
+  });
+  it("no card holds a key: an opened card would hold only its chips, and the marks are in the Key", () => {
+    const d = bayDoc({ systems: { ...defaults(), ferry: true, rail: true } });
+    expect(d.querySelectorAll("[data-system-card] :is(h5, h6, ul, [role=region])")).toHaveLength(0);
+    const bart = plainKey(d, "BART");
+    expect([...bart.querySelectorAll("h6")].map((h) => h.textContent)).toEqual(["Trains", "Stations"]);
+    expect(plainKey(d, "Caltrain").textContent).toContain("Express stop");
+    expect(plainKey(d, "Ferries").querySelector("h6")!.textContent).toBe("Boats");
   });
   it("the train key says how fresh each place is, in time, and nothing about services", () => {
     const key = [...bayDoc().querySelectorAll("section[aria-label='Train key, every system'] li")].map((l) => l.textContent);
@@ -237,7 +277,7 @@ describe("the Bay sheet", () => {
     expect(items[i].textContent).toContain("Event days only");
   });
   it("the stations list says where the station marks are explained", () => {
-    expect(bayDoc().querySelector("[data-stations]")?.textContent).toContain("What each station mark means is in Caltrain’s card, under On the map.");
+    expect(bayDoc().querySelector("[data-stations]")?.textContent).toContain("What each station mark means is in the Key, under On the map.");
   });
   it("with a row from the service, each key's last line is the service's figure", () => {
     // Without one, the card's key claims no 511 figure (systemKeys.test.tsx) and the plain key says what needs script.
@@ -264,12 +304,12 @@ describe("the Bay sheet", () => {
     expect(lastPlain(d, "Caltrain")).toBe("Live positions need script. The timetable has every train.");
     expect(plainKey(d, "Caltrain").querySelector("a[href='/timetable']")?.textContent).toBe("timetable");
     // The timetable is Caltrain's: another system's key doesn't point to it.
-    for (const name of ["BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]) expect(lastPlain(d, name), name).toBe("Live positions need script.");
+    for (const name of ["BART", "VTA light rail", "Muni Metro"]) expect(lastPlain(d, name), name).toBe("Live positions need script.");
     // Even with no live service at all.
     expect(lastPlain(bayDoc({ trains: [], timetable: "loading" }), "BART")).toBe("Live positions need script.");
   });
   it("each system's key lists its lines by name", () => {
-    const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ name: "Blue", color: "#0099cc" }, { name: "Red", color: "#ff0000" }] } });
+    const d = bayDoc({ systems: { ...allOff, bart: true }, lines: { bart: [{ id: "bart:blue", name: "Blue", color: "#0099cc" }, { id: "bart:red", name: "Red", color: "#ff0000" }] } });
     expect([...d.querySelectorAll("ul[aria-label='BART lines'] li")].map((l) => l.textContent)).toEqual(["Blue", "Red"]);
   });
   it("with no trains, says so", () => {
@@ -308,7 +348,7 @@ describe("before anything has loaded, and without script", () => {
     expect(bayDoc({ trains: TRAINS, timetable: "loading" }).querySelector("[data-trains]")?.textContent).toContain("2 of 3 positions are from 511");
   });
   it("Caltrain's card says the timetable is loading, not a count of no trains", () => {
-    const head = (over: Partial<BayProps>) => bayDoc(over).querySelector("[data-system-card='caltrain'] button[aria-expanded]")!.textContent;
+    const head = (over: Partial<BayProps>) => bayDoc(over).querySelector("[data-system-card='caltrain'] [data-head]")!.textContent;
     expect(head(first)).toBe("Caltrain, Loading the timetable…");
     // Trains the network view placed before the timetable came are counted as ever.
     expect(head({ ...first, trains: TRAINS })).toContain("3 trains");
@@ -317,22 +357,22 @@ describe("before anything has loaded, and without script", () => {
   });
   it("with the stream connecting, BART's, VTA's and Muni's cards say they are getting live data", () => {
     const d = bayDoc({ heard: "waiting" });
-    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent, id).toMatch(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] [data-head]`)!.textContent, id).toMatch(/, Getting live data…$/);
     // No key, with script or without, says a system has no live data while the stream is connecting.
     expect(d.body.textContent).not.toContain("No live data right now");
   });
   // #240: a stream that hasn't answered in 3 s, or failed once before its first view, isn't one that answered.
   it("with a stream that hasn't answered, the cards say live data hasn't reached the page, never that there is none", () => {
     const d = bayDoc({ heard: "unheard" });
-    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent, id).toMatch(/, Live data hasn’t reached the page yet$/);
+    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] [data-head]`)!.textContent, id).toMatch(/, Live data hasn’t reached the page yet$/);
     expect(d.body.textContent).not.toContain("No live data right now");
     // The same row-less cards once it has answered: the feed has none.
-    expect(bayDoc({ heard: "answered" }).querySelector("[data-system-card='bart'] button[aria-expanded]")!.textContent).toBe("BART, No live data right now");
+    expect(bayDoc({ heard: "answered" }).querySelector("[data-system-card='bart'] [data-head]")!.textContent).toBe("BART, No live data right now");
   });
   // #234: a view far behind the page's clock is set aside; the island hands the sheet no rows and timetable trains.
   it("with the view set aside for its age, the cards and the positions line say it is old, and no row says reported", () => {
     const d = bayDoc({ trains: TIMETABLE_TRAINS, heard: "old", positionsHeard: "old" });
-    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] button[aria-expanded]`)!.textContent, id).toMatch(/, Live data is more than 10 minutes old$/);
+    for (const id of ["bart", "vta", "muni"]) expect(d.querySelector(`[data-system-card='${id}'] [data-head]`)!.textContent, id).toMatch(/, Live data is more than 10 minutes old$/);
     expect(d.querySelector("[data-trains]")!.textContent).toContain("Train positions are estimated from the published timetable; 511's last report is more than 10 minutes old, so it isn't used.");
     expect([...d.querySelectorAll("[data-trains] button[data-train-row]")].some((b) => /\breported\b/.test(b.textContent ?? ""))).toBe(false);
     expect(d.body.textContent).not.toContain("No live data right now");
@@ -350,7 +390,7 @@ describe("before anything has loaded, and without script", () => {
   it("once the stream has answered without a row for BART, BART says it has no live data", () => {
     const status = [{ system: "caltrain", feed: "511", positions: "reported", asOf: new Date(NOW).toISOString(), stale: false, vehicles: 3, everySeconds: 60 }] as NetworkSystemStatus[];
     const d = bayDoc({ status, heard: "answered" });
-    expect(d.querySelector("[data-system-card='bart'] button[aria-expanded]")!.textContent).toBe("BART, No live data right now");
+    expect(d.querySelector("[data-system-card='bart'] [data-head]")!.textContent).toBe("BART, No live data right now");
     expect(plainKey(d, "BART").textContent).toContain("No live data right now: its lines and stations show, and no trains.");
   });
   it("the Area's near list with Caltrain off says Caltrain is off, as the Bay's does", () => {
@@ -370,7 +410,7 @@ describe("before anything has loaded, and without script", () => {
     expect(area.querySelector("[aria-labelledby=area-caltrain]")!.textContent).toContain("The timetable couldn’t load here. Every train is on the Timetable page.");
     expect(area.querySelector("[aria-labelledby=area-near]")!.textContent).toContain("The timetable couldn’t load here. Every train is on the Timetable page.");
     expect(area.body.textContent).not.toContain("Loading the timetable…");
-    expect(bayDoc(failed).querySelector("[data-system-card='caltrain'] button[aria-expanded]")!.textContent).toBe("Caltrain, The timetable couldn’t load here");
+    expect(bayDoc(failed).querySelector("[data-system-card='caltrain'] [data-head]")!.textContent).toBe("Caltrain, The timetable couldn’t load here");
   });
 });
 
@@ -398,7 +438,9 @@ describe("the picked train's card", () => {
     const d = card(belmont(0));
     expect(d.querySelector(".ct-signal")).toBeNull();
     expect(d.querySelector("a[href='/ride/150']")?.textContent).toBe("Ride the 150");
-    expect([...d.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following the 150"]);
+    // One button: the close mark, a cross with its name for a screen reader and no words shown.
+    expect([...d.querySelectorAll("button")].map((b) => [b.getAttribute("aria-label"), b.textContent])).toEqual([["Stop following train 150", ""]]);
+    expect(d.querySelector("button[data-close] svg")).not.toBeNull();
   });
   const lineOf = (id: string) => ({ "bart:green": { name: "Green", color: "#339933" }, "rail:cc": { name: "Capitol Corridor", color: "" } } as Record<string, { name: string; color: string }>)[id];
   const stationName = (id: string) => ({ "bart:union-city": "Union City", "bart:south-hayward": "South Hayward" } as Record<string, string>)[id];
@@ -420,12 +462,13 @@ describe("the picked train's card", () => {
     expect(card.textContent).toContain("Next stopSouth Hayward");
     expect(card.textContent).toMatch(/about\s*5:59 PM/);
     expect(card.querySelectorAll("a")).toHaveLength(0);
-    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
-    // Its parts in the card's order.
+    expect(closes(card)).toEqual(["Stop following this train"]);
+    // Its parts in the card's order, the close mark after the head.
     const html = card.innerHTML;
+    expect(html.indexOf("Green line to Daly City")).toBeLessThan(html.indexOf("Stop following"));
+    expect(html.indexOf("Stop following")).toBeLessThan(html.indexOf("Between Union City"));
     expect(html.indexOf("Between Union City")).toBeLessThan(html.indexOf("Estimated from"));
     expect(html.indexOf("Estimated from")).toBeLessThan(html.indexOf("Next stop"));
-    expect(html.indexOf("Next stop")).toBeLessThan(html.indexOf("Stop following"));
   });
   it("another system's card leaves out what the view doesn't give; a line with no colour takes its system's", () => {
     const d = other({ ...GREEN, prev: undefined, next: undefined, destination: undefined });
@@ -455,16 +498,16 @@ describe("the picked train's card", () => {
     const card = (reduced: boolean) => doc(createElement(PickedCard, { picked: { kind: "other", vehicle: boat }, corridor, now: NOW, onClose: () => {}, reduced }));
     expect(card(false).querySelector("h3")?.textContent).toBe("Ferry");
     expect(card(true).querySelector("h3")?.textContent).toBe("Following a ferry");
-    expect([...card(false).querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(closes(card(false))).toEqual(["Stop following this boat"]);
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).toContain("Ferry");
     expect(text(glance({ picked: { kind: "other", vehicle: boat } }))).not.toContain("Ferries train");
   });
   it("a picked ferry that has left the view is a boat in the card and its glance; another system's, a train", () => {
     const gone = (id: string) => doc(createElement(PickedCard, { picked: { kind: "missing", id }, corridor, now: NOW, onClose: () => {} }));
     expect(gone("ferry:SB:1").body.textContent).toContain("That boat isn’t on the map right now.");
-    expect([...gone("ferry:SB:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this boat"]);
+    expect(closes(gone("ferry:SB:1"))).toEqual(["Stop following this boat"]);
     expect(gone("bart:1").body.textContent).toContain("That train isn’t on the map right now.");
-    expect([...gone("bart:1").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Stop following this train"]);
+    expect(closes(gone("bart:1"))).toEqual(["Stop following this train"]);
     expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).toContain("That boat isn’t on the map right now");
     expect(text(glance({ picked: { kind: "missing", id: "bart:1" } }))).toContain("That train isn’t on the map right now");
     expect(text(glance({ picked: { kind: "missing", id: "ferry:SB:1" } }))).not.toContain("train");
@@ -505,9 +548,9 @@ describe("the glance", () => {
   });
   it("a gone train: what happened and what to do", () => {
     const t = text(glance({ picked: { kind: "missing", id: "9999" } }));
-    expect(t).toContain("Open the sheet to stop following it");
+    expect(t).toContain("Close its card in the sheet to stop following it");
     // Floating beside the desktop's column, the glance opens the panel.
-    expect(text(glance({ picked: { kind: "missing", id: "9999" }, surface: "panel" }))).toContain("Open the panel to stop following it");
+    expect(text(glance({ picked: { kind: "missing", id: "9999" }, surface: "panel" }))).toContain("Close its card in the panel to stop following it");
   });
   it("snapped: the station, then its next Caltrain", () => {
     const t = text(glance({ station: corridor.station("millbrae"), departure }));

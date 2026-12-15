@@ -126,3 +126,20 @@ activities, delivery "Pull request", the same two connections. The runtime neede
 Re-importing under the same name is refused ("This profile already exists"). To update the saved
 profile, paste the new `graph` into its Graph JSON dialog (`{ }` in the editor's toolbar), apply,
 and save; a runtime change goes through the Runtime panel.
+
+## The Lines run, 2026-12-13
+
+A second graph, for one long local run: WP30, WP31, WP32 and the kit's Chip in five stages on one
+branch. It is in [`lines/`](lines/): [`instructions.md`](lines/instructions.md) has the shape and
+every agent's instructions, `build_graph.py` writes `graph.json` and `runtime.json` from it, and
+`gate.py` is the script gate (`pnpm build && pnpm check`, then the build the browser tests need).
+The task is [`tasks/2026-12-lines.md`](tasks/2026-12-lines.md). It runs on this Mac's own `claude`
+and `agy` logins, because Platform has no Antigravity lane, and has no delivery node: the branch
+is pushed and its pull request opened by hand.
+
+```console
+$ python3 ops/zeroshot/lines/build_graph.py
+$ python3 -c 'import json; print(json.dumps({"task": open("ops/zeroshot/tasks/2026-12-lines.md").read()}))' > /tmp/lines-input.json
+$ zeroshot run --title "Lines" --graph ops/zeroshot/lines/graph.json \
+    --runtime-config ops/zeroshot/lines/runtime.json --input /tmp/lines-input.json --worktree
+```

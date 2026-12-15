@@ -71,7 +71,15 @@ What it leaves out: buses; VTA's `Event-*` services (they run on the regular lin
 
 The `network-refresh` workflow (`.github/workflows/network-refresh.yml`, Mondays 13:00 UTC and by hand) runs `network` and `connections` with the `TRANSIT_511_API_KEY` secret (one request: `connections` reads the feed `network` cached), rebuilds from the cache and fails unless the bytes match, runs `pnpm build && pnpm check`, and opens or updates one PR from `data/network-refresh` with lines and stations per system and connections added and removed per station (`network-summary.mjs`). A run that only moves the service dates opens none.
 
-`check-assets.mjs` holds, without network: every budget; Caltrain, BART, VTA and Muni each with at least one line; every line with at least 2 stops in order along it and no further than its length; every stop a station of its system; every BART station with one of BART's own platform ids; every coordinate inside the Bay box; interchanges keyed by Caltrain stations; the timetables from the same build.
+`check-assets.mjs` holds, without network: every budget; Caltrain, BART, VTA and Muni each with at least one line; every line with at least 2 stops in order along it and no further than its length; every stop a station of its system; every BART station with one of BART's own platform ids; every coordinate inside the Bay box; interchanges keyed by Caltrain stations; the timetables from the same build; and the Lines diagram layout (`packages/data/diagram/layout.json`, via `packages/data/diagram/check.mjs`).
+
+### When the weekly refresh fails on the diagram layout
+
+Nothing places a new station automatically. When a weekly `network-refresh` run adds, renames or removes a station or line, `check-assets.mjs` fails with each station or line id and the workflow opens its PR as a draft:
+
+1. Check out `data/network-refresh` and run `pnpm --filter @caltrip/map-tools check` to list every missing or removed id.
+2. Edit `packages/data/diagram/layout.json` by hand: place any new served station under `stations` (`{ "at": [col, row], "name": "…" }`) and insert its id into its line's `path` (and `bundles`, `joins` or `ties` if it connects to another system); move any unserved station to `omitted` with its reason; remove any retired station or line from `stations`, `omitted`, `joins`, `ties`, `lines` and `bundles`.
+3. Re-run `pnpm --filter @caltrip/map-tools check` and `pnpm --filter @caltrip/data check` (and the diagram unit tests in `apps/web`) until green, inspect the rendered diagram at all three sizes in both themes, then commit and mark the PR ready for review.
 
 Tests: `pnpm --filter @caltrip/map-tools test` builds a small invented regional feed in a temp folder (`test/fixture-zip.mjs`) and runs the builders on it, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
 

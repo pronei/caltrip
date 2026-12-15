@@ -4,9 +4,18 @@ Labels: `map`, `screen`, `a11y`. Branch: `thread/line-switches` from `main`. Age
 
 You are one thread letting a rider switch single lines on and off. Today there is one switch for each system; BART is all six of its lines or none. Each system's card gains its lines as chips, grouped under that system, and a line switched off is gone from both pictures, the geographic map and the Lines view, with its trains. The owner's rule is that the two kinds of switch never disagree. And On the map moves to the top of the pane, where the owner asked for it first. Read `CLAUDE.md` (Component rules, Motion), `docs/map.md` (Systems, Every system's trains, The sheet), `docs/kit.md` › SystemCard and › Chip, and the design: [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](../superpowers/specs/2026-12-13-map-lines-view-notes.md), sections 1 and 7. Lines marked (call) there are built as written and named in your handoff.
 
-**The parts are drawn; their place is being drawn.** The Chip is boards 83, 85 and 86 of `docs/design/map-pane/`, and a system's card with a row of line chips under its head is board 87 (there the chips chose one line to list; here each is a switch, and the lists of that board are not built). The Lines canvas is asked for the card with several chips pressed and the pane's new order ([`docs/design/lines-view-brief.md`](../design/lines-view-brief.md), ask 5): **don't start before it is exported** into `docs/design/lines-view/` and this brief names its boards. Say every difference in the handoff.
+**The design is drawn**: the canvas "Map: Lines", exported 2026-12-13 into [`docs/design/lines-view/`](../design/lines-view/README.md). Yours are boards 27 and 28 (a system's card with its line chips in four states, the ferries' twelve, and the Bay pane's new order, in both themes), boards 36 and 32 (the Chip and the SystemCard as the Map pane canvas has them) and board 29 (the spec). Build to them and say every difference in the handoff. The lists of the Map pane canvas's board 87 are not built.
 
-**Depends on:** the canvas, exported; WP29 (the kit's Chip, and its work on SystemCard) merged. **Runs beside** WP30 (#268) and WP31 (#269), the Lines view. You own the state and the geographic map's side of it; the Lines view reads the state. If WP30 has merged, make its drawing follow the state in this PR; if it hasn't, WP30 or WP31 does when it rebases, and you say so on its issue. WP27 (#247) touches `islands/BayMap.tsx` too.
+**Where the canvas and the text below differ, the canvas wins.** It changed these:
+
+- **A pressed chip is not turned over.** It has an ink border, its dot filled with the line's colour, and a check; an unpressed one has a dashed border and a hollow dot. The shape says it, not the colour.
+- **A chip is named** "BART Green line, shown" or "BART Green line, hidden", with `aria-pressed`.
+- **The card's note always counts lines**: "6 lines · 38 trains · estimated from BART's stop times" with all of them on, "3 of 6 lines · 31 trains · …" with some off, "Off · 6 lines" when the system is off; the ferries' says routes and boats.
+- **The ferries' twelve** wrap to as many rows as they need, 36 px tall and 8 px apart so each target is 44px, their names shortened by one rule (no "Ferry", no pair of terminals).
+- **The Bay pane's order** is the picked card, On the map, "Caltrain trains now" with the link to Lines under it, the stations.
+- **On the diagram** a line switched off Departs (220 ms) and its bundle closes up with Carry (320 ms); under reduced motion it is gone at once (board 29, Motion). On the geographic map it is drawn at once, as below.
+
+**Depends on:** WP29 (the kit's Chip, and its work on SystemCard) merged. **Runs beside** WP30 (#268) and WP31 (#269), the Lines view. You own the state and the geographic map's side of it; the Lines view reads the state. If WP30 has merged, make its drawing follow the state in this PR; if it hasn't, WP30 or WP31 does when it rebases, and you say so on its issue. WP27 (#247) touches `islands/BayMap.tsx` too.
 
 ## What to build
 
@@ -18,8 +27,8 @@ You are one thread letting a rider switch single lines on and off. Today there i
    - "Show the usual systems" puts the usual four on with every line (`systems.ts` › `isUsual` is true only then).
    A system is never on with no line drawn. The phone's Systems button counts systems, as now (`systemsLabel`).
 3. **The chips**, in each system's card under On the map (`pane/OnTheMap.tsx`, `pane/systemKeys.tsx`, the kit SystemCard): for a system with more than one line, its lines as kit Chips, pressed when drawn, in the key's order (`network.ts` › `byKeyName`), in place of the key's own "Lines" list, which named the same lines. They show whenever the card is open, whatever else is switched on.
-   - The dot is the line's own colour, or its system's token where the agency publishes none. A pressed chip is turned over (ink ground, surface words); no word sits on a line's colour.
-   - The label is the line's name as riders say it, from `baymap/lineLabel.ts` (WP31 adds it; if it isn't on `main`, add it here as WP31's brief words it and say so on its issue). Its accessible name is the line's full name ("Green line"); `aria-pressed` says whether it is drawn.
+   - The dot is the line's own colour, or its system's token where the agency publishes none. A pressed chip has an ink border, a filled dot and a check; an unpressed one a dashed border and a hollow dot (board 27); no word sits on a line's colour.
+   - The label is the line's name as riders say it, from `baymap/lineLabel.ts` (WP31 adds it; if it isn't on `main`, add it here as WP31's brief words it and say so on its issue). Its accessible name is the line's full name with its system and whether it is drawn ("BART Green line, shown"); `aria-pressed` says it too.
    - A system that is off shows its chips unpressed, and pressing one is the third rule above.
    - The ferries' twelve wrap. Caltrain, with one line, has none.
    - **Without script** the chips aren't there, and each system's key lists its lines in plain markup, as it does now.

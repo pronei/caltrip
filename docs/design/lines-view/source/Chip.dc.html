@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A chip: pressed or not</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<span class="mp-root" data-theme="{{theme}}" style="display: inline-flex;">
+<button type="button" class="mp4-chip" aria-pressed="{{pressed}}" aria-label="{{name}}" disabled="{{isDisabled}}" data-state="{{state}}" data-dot="{{dot}}" style="--c: {{color}};" onClick="{{press}}">
+<sc-if value="{{hasColor}}" hint-placeholder-val="{{true}}"><span class="mp4-dot" aria-hidden="true"></span></sc-if>
+<span>{{label}}</span>
+<sc-if value="{{hasCount}}" hint-placeholder-val="{{false}}"><span class="mp4-count">{{count}}</span></sc-if>
+</button>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"label":{"editor":"text","default":"Green"},"name":{"editor":"text","default":"Green line"},"color":{"editor":"color","default":"#339933"},"plain":{"editor":"boolean","default":false},"count":{"editor":"text","default":""},"pressed":{"editor":"boolean","default":false},"disabled":{"editor":"boolean","default":false},"state":{"editor":"enum","options":["rest","hover","focus"],"default":"rest"},"onPress":{"editor":null},"$preview":{"width":120,"height":44}}'>
+// One control for two jobs. With a colour it is a line's chip: the dot is the line's own colour (the agency's, or its
+// system's token where the agency publishes none), cased so pale and dark colours hold in both themes. Plain, it is a
+// filter (Alerts, by subject), with an optional count. Pressed is said by aria-pressed and shown by turning the chip
+// over, never by hue.
+class Component extends DCLogic {
+  state = { pressed: null };
+  renderVals() {
+    const plain = !!this.props.plain;
+    const own = !this.props.onPress;
+    const pressed = own && this.state.pressed !== null ? this.state.pressed : !!this.props.pressed;
+    const label = this.props.label || 'Green';
+    const count = this.props.count === undefined || this.props.count === null ? '' : String(this.props.count);
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      label, name: (this.props.name || label) + (count ? ', ' + count : ''),
+      color: plain ? 'transparent' : (this.props.color || 'var(--ct-ink)'),
+      hasColor: !plain, dot: plain ? 'false' : 'true',
+      hasCount: count !== '', count,
+      pressed: pressed ? 'true' : 'false',
+      isDisabled: !!this.props.disabled,
+      state: this.props.state || 'rest',
+      press: () => {
+        if (this.props.disabled) return;
+        if (this.props.onPress) return this.props.onPress();
+        this.setState({ pressed: !pressed });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

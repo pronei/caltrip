@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A system’s lists: its lines as chips, the chosen line’s trains and stations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root mp4-lists" data-theme="{{theme}}" style="width: 100%;">
+<ul class="mp4-chips" role="group" aria-label="{{groupLabel}}">
+<sc-for list="{{chips}}" as="l" hint-placeholder-count="6">
+<li><dc-import name="Chip" theme="{{theme}}" label="{{l.label}}" name="{{l.name}}" color="{{l.color}}" pressed="{{l.pressed}}" on-press="{{l.press}}" hint-size="72px,36px"></dc-import></li>
+</sc-for>
+</ul>
+<h4 class="mp4-line-h" id="{{headId}}"><span class="mp4-dot" style="--c: {{lineColor}};" aria-hidden="true"></span><span>{{lineName}}</span><span class="mp4-line-n">{{lineCount}}</span></h4>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<x-import component-from-global-scope="Caltrain.Skeleton" variant="row" count="{{n2}}"></x-import>
+</sc-if>
+<sc-if value="{{isNone}}" hint-placeholder-val="{{false}}"><p class="mp-empty">{{noneWords}}</p></sc-if>
+<sc-if value="{{isSilent}}" hint-placeholder-val="{{false}}"><p class="mp-empty">No live data right now, so no {{vehicles}} are listed. The stations are below.</p></sc-if>
+<sc-if value="{{isLive}}" hint-placeholder-val="{{true}}">
+<div class="mp4-groups">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div>
+<h5 class="mp-group-h">{{g.to}} <span>{{g.count}}</span></h5>
+<ul class="mp-trains">
+<sc-for list="{{g.trains}}" as="t" hint-placeholder-count="4">
+<li><button type="button" class="mp-train mp4-train" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">
+<span class="mp4-kind" aria-hidden="true"><dc-import name="Kind" system="{{system}}" size="20px" hint-size="20px,20px"></dc-import></span>
+<span><span class="ct-sr">{{t.said}}</span><span class="mp-where" aria-hidden="true">{{t.where}}</span><span class="mp-how" aria-hidden="true"><span class="mp-mark"><x-import component-from-global-scope="Caltrain.TrainMark" state="{{t.mark}}" system="{{system}}"></x-import></span><span>{{t.how}}</span></span></span>
+</button></li>
+</sc-for>
+</ul>
+</div>
+</sc-for>
+</div>
+<p class="mp4-src">{{source}}</p>
+</sc-if>
+<h5 class="ct-text-label mp4-stops-h">{{stopsHead}}</h5>
+<ol class="mp-stations mp4-stops">
+<sc-for list="{{stops}}" as="s" hint-placeholder-count="8">
+<li class="mp4-stop" data-kept="{{s.kept}}">
+<span class="mp-st-mark"><x-import component-from-global-scope="Caltrain.ConnectionMark" size="{{s.size}}" express="{{s.meets}}" systems="{{s.change}}"></x-import></span>
+<div class="mp4-stop-body">
+<button type="button" class="mp4-stop-name" data-meets="{{s.meets}}" onClick="{{s.show}}">{{s.name}}<sc-if value="{{s.hasChange}}" hint-placeholder-val="{{false}}"><span class="mp-st-sub"><span class="ct-sr">, </span>{{s.changeWords}}</span></sc-if></button>
+<sc-if value="{{s.hasOthers}}" hint-placeholder-val="{{false}}">
+<ul class="mp4-chips mp4-others" role="group" aria-label="{{s.othersLabel}}">
+<sc-for list="{{s.others}}" as="o" hint-placeholder-count="3">
+<li><dc-import name="Chip" theme="{{theme}}" label="{{o.label}}" name="{{o.name}}" color="{{o.color}}" on-press="{{o.go}}" hint-size="72px,36px"></dc-import></li>
+</sc-for>
+</ul>
+</sc-if>
+</div>
+</li>
+</sc-for>
+</ol>
+<sc-if value="{{cut}}" hint-placeholder-val="{{false}}"><p class="mp4-src">{{cutWords}}</p></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"system":{"editor":"enum","options":["bart","muni","ferry"],"default":"bart"},"line":{"editor":"text","default":""},"state":{"editor":"enum","options":["live","none","loading","silent"],"default":"live"},"picked":{"editor":"int","default":-1},"max":{"editor":"int","default":0},"at":{"editor":"text","default":""},"$preview":{"width":368,"height":3020}}'>
+// From the data (the weekly network file, 511 regional GTFS, 2026-12-08): every line, its name and colour, its stops
+// in the order it runs, the other lines at each stop, and the systems to change to (another system's station within
+// 450 m, the network builder's rule). Names lose a trailing "BART" or "Station". Illustrative: every train below,
+// its place and its report age; no line's train count is real.
+const NET = {"bart":{"lines":[["Yellow","Yellow","#ffff33",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27]],["Orange","Orange","#ff9933",[28,29,30,31,32,33,34,35,36,37,38,39,15,16,17,40,41,42,43,44,45]],["Green","Green","#339933",[5,6,7,8,9,10,11,12,13,14,39,38,37,36,35,34,33,32,31,30,29,28]],["Red","Red","#ff0000",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,40,41,42,43,44,45]],["Blue","Blue","#0099cc",[5,6,7,8,9,10,11,12,13,14,39,38,37,36,35,46,47,48]],["Grey","Grey","#b0bec7",[49,37]]],"stations":[["Millbrae",["caltrain"]],["Sfo",[]],["San Bruno",[]],["South San Francisco",[]],["Colma",[]],["Daly City",[]],["Balboa Park",["muni"]],["Glen Park",["muni"]],["24th Street / Mission",[]],["16th Street / Mission",[]],["Civic Center",["muni"]],["Powell",["muni"]],["Montgomery",["muni"]],["Embarcadero",["muni","ferry"]],["West Oakland",[]],["12th St Oakland City Center",[]],["19TH St Oakland",[]],["MacArthur",[]],["Rockridge",[]],["Orinda",[]],["Lafayette",[]],["Walnut Creek",[]],["Pleasant Hill",[]],["Concord",[]],["North Concord / Martinez",[]],["Pittsburg / Bay Point",[]],["Pittsburg Center",[]],["Antioch",[]],["Berryessa / North San Jose",[]],["Great Mall/Milpitas",["vta"]],["Warm Springs South Fremont",[]],["Fremont",[]],["Union City",[]],["South Hayward",[]],["Hayward",[]],["Bay Fair",[]],["San Leandro",[]],["Oakland Coliseum",["rail"]],["Fruitvale",[]],["Lake Merritt",[]],["Ashby",[]],["Downtown Berkeley",[]],["North Berkeley",[]],["El Cerrito Plaza",[]],["El Cerrito Del Norte",[]],["Richmond BART/Amtrak",["rail"]],["Castro Valley",[]],["West Dublin / Pleasanton",[]],["Dublin / Pleasanton",[]],["Oak",[]]]},"muni":{"lines":[["J","J","#a96614",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]],["K","K","#437c93",[23,0,1,2,3,4,5,24,25,26,27,28,29,30,31,32,33,34,35,36,22]],["L","L","#942d83",[23,0,1,2,3,4,5,24,25,26,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51]],["M","M","#008547",[23,0,1,2,3,4,5,24,25,26,27,28,52,53,54,55,56,57,58,59,60,61,62,63,64]],["N","N","#005b95",[65,66,67,23,0,1,2,3,4,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90]],["T","T","#bf2b45",[91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,65,108,109,110,111]]],"stations":[["Embarcadero",["bart","ferry"]],["Montgomery",["bart"]],["Powell",["bart"]],["Civic Center",["bart"]],["Van Ness",[]],["Church",[]],["Church St & 16th St",[]],["Church St & 18th St",[]],["Right Of Way/20th St",[]],["Right Of Way/Liberty St",[]],["Right Of Way/21st St",[]],["Church St & 22nd St",[]],["Church St & 24th St",[]],["Church St & 26th St",[]],["Church St & 28th St",[]],["Church St & Day St",[]],["30th St & Dolores St",[]],["San Jose Ave & Randall St",[]],["San Jose Ave/Glen Park",["bart"]],["San Jose Ave & Santa Rosa Ave",[]],["San Jose Ave & Santa Ynez Ave",[]],["San Jose Ave & Ocean Ave",["bart"]],["Balboa Park BART/Mezzanine Level",["bart"]],["The Embarcadero & Folsom St",[]],["Castro",[]],["Forest Hill",[]],["West Portal",[]],["West Portal Ave & 14th Ave",[]],["West Portal/Sloat/St Francis Circle",[]],["Junipero Serra Blvd & Ocean Ave",[]],["Ocean Ave & San Leandro Way",[]],["Ocean Ave & Aptos Ave",[]],["Ocean Ave & Fairfield Way",[]],["Ocean Ave & Dorado Ter",[]],["Ocean Ave & Miramar Ave",[]],["Ocean Ave & Lee St",[]],["Ocean Ave/Ccsf Pedestrian Bridge",["bart"]],["Ulloa St & 14th Ave",[]],["15th Ave & Taraval St",[]],["Taraval St & 19th Ave",[]],["Taraval St & 23rd Ave",[]],["Taraval St & 26th Ave",[]],["Taraval St & 30th Ave",[]],["Taraval St & 32nd Ave",[]],["Taraval St & Sunset Blvd",[]],["Taraval St & 40th Ave",[]],["Taraval St & 42nd Ave",[]],["Taraval St & 44th Ave",[]],["46th Ave & Taraval St",[]],["46th Ave & Ulloa St",[]],["46th Ave & Vicente St",[]],["47th Ave & Cutler Ave",[]],["Right Of Way/Ocean Ave",[]],["Right Of Way/Eucalyptus Dr",[]],["19th Ave & Winston/Stonestown",[]],["19th Ave & Holloway/Sf State",[]],["19th Ave & Randolph St",[]],["Randolph St & Arch St",[]],["Randolph St & Bright St",[]],["Broad St & Orizaba Ave",[]],["Broad St & Capitol Ave",[]],["Broad St & Plymouth Ave",[]],["San Jose Ave & Farallones St",[]],["San Jose Ave & Lakeview Ave",[]],["San Jose Ave & Niagra Ave",["bart"]],["King St & 4th St",["caltrain"]],["King St & 2nd St",[]],["The Embarcadero & Brannan St",[]],["Church St & Duboce Ave",[]],["Duboce St/Noe St/Duboce Park",[]],["Carl St & Cole St",[]],["Carl St & Stanyan St",[]],["Carl St & Hillway Ave",[]],["Irving St & 2nd Ave",[]],["Irving St & 6th Ave",[]],["9th Ave & Irving St",[]],["Judah St & 9th Ave",[]],["Judah St & 12th Ave",[]],["Judah St & Funston Ave",[]],["Judah St & 16th Ave",[]],["Judah St & 19th Ave",[]],["Judah St & 23rd Ave",[]],["Judah St & 25th Ave",[]],["Judah St & 28th Ave",[]],["Judah St & 31st Ave",[]],["Judah St & 34th Ave",[]],["Judah St & Sunset Blvd",[]],["Judah St & 40th Ave",[]],["Judah St & 43rd Ave",[]],["Judah St & 46th Ave",[]],["Judah/La Playa/Ocean Beach",[]],["Bayshore Blvd & Sunnydale Ave",["caltrain"]],["Bayshore Blvd & Blanken Ave",[]],["Third Street & Le Conte Ave",[]],["Third Street/Gilman/Paul",[]],["Third Street & Carroll Ave",[]],["Third Street & Williams Ave",[]],["Third Street/Revere/Shafter",[]],["Third Street/Oakdale/Palou",[]],["Third Street/Kirkwood/La Salle",[]],["Third Street/Hudson/Innes",[]],["Third Street & Evans Ave",[]],["Third Street & Marin St",[]],["Third Street & 23rd St",["caltrain"]],["Third Street & 20th St",[]],["Ucsf Medical Center (Mariposa)",[]],["Ucsf / Chase Center (16th St)",[]],["Third Street & Mission Rock St",[]],["4th & Brannan",["caltrain"]],["Yerba Buena/Moscone",[]],["Union Square/Market St",["bart"]],["Chinatown - Rose Pak",[]]]},"ferry":{"lines":[["Alameda Seaplane","Alameda Seaplane","#df7a1c",[0,1]],["Angel Island","Angel Island - San Francisco Ferry","#cc3333",[0,2]],["Harbor Bay","Harbor Bay","#c74a5d",[0,3]],["Larkspur","Larkspur - San Francisco Ferry","#cc3333",[0,4]],["Oakland & Alameda","Oakland & Alameda","#4fab47",[0,5]],["Richmond","Richmond","#004576",[0,6]],["Sausalito","Sausalito - San Francisco Ferry","#cc3333",[0,7]],["South San Francisco","South San Francisco","#851f83",[8,5,9]],["Tiburon","Tiburon - San Francisco Ferry","#cc3333",[0,10]],["Triangle","Triangle Ferry","#cc3333",[0,10,2,0]],["Vallejo","Vallejo","#008c99",[0,11,12]],["Water Shuttle","Oakland Alameda Water Shuttle","#ffd400",[13,14]]],"stations":[["San Francisco Ferry Terminal",["bart","muni"]],["Alameda Seaplane Lagoon Ferry Terminal",[]],["Angel Island-No Service to Tiburon",[]],["Harbor Bay Ferry Terminal",[]],["Larkspur",[]],["Oakland Ferry Terminal",[]],["Richmond Ferry Terminal",[]],["Sausalito",[]],["South San Francisco Ferry Terminal",[]],["Main Street Alameda Ferry Terminal",[]],["Tiburon-No Service to Angel Island",[]],["Vallejo Ferry Terminal",[]],["Mare Island Ferry Terminal",[]],["Alameda Bohol Circle Immigrant Park Dock",[]],["Oakland Jack London Square Water Shuttle Dock",[]]]}};
+const NAME = { bart: 'BART', muni: 'Muni Metro', ferry: 'Ferries' };
+const SYS = { caltrain: 'Caltrain', bart: 'BART', vta: 'VTA light rail', muni: 'Muni Metro', ferry: 'Ferries', rail: 'Regional rail' };
+const FIRST = { bart: 'Green', muni: 'N', ferry: 'Vallejo' };
+const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+class Component extends DCLogic {
+  state = { line: null, at: null, picked: null };
+  renderVals() {
+    const sys = NET[this.props.system] ? this.props.system : 'bart';
+    const net = NET[sys];
+    const want = this.state.line || this.props.line || FIRST[sys];
+    const li = Math.max(0, net.lines.findIndex((l) => l[0] === want));
+    const line = net.lines[li];
+    const [label, full, color, stopIdx] = line;
+    const tone = (c) => c || 'var(--ct-system-' + sys + ')';
+    const boat = sys === 'ferry';
+    const state = this.props.state || 'live';
+    const names = stopIdx.map((i) => net.stations[i][0]);
+    const last = names.length - 1;
+    // Illustrative trains: one every few stops each way, by the line's own stop names.
+    const step = Math.max(2, Math.round(names.length / 5));
+    const mk = (dir) => {
+      const rows = [];
+      if (last < 2) return [{ where: 'Between ' + names[dir > 0 ? 0 : last] + ' and ' + names[dir > 0 ? last : 0] }];
+      for (let k = dir > 0 ? 1 : last - 1; k > 0 && k < last; k += dir * step) {
+        const at = rows.length % 3 === 1;
+        rows.push({ where: at ? 'At ' + names[k] : 'Between ' + names[k] + ' and ' + names[k + dir] });
+      }
+      return rows;
+    };
+    const AGES = [12, 20, 31, 8, 44, 26];
+    const estimated = sys === 'bart';
+    const picked = this.state.picked !== null ? this.state.picked : Number(this.props.picked);
+    let nth = -1;
+    const dress = (rows, to) => rows.map((r) => {
+      nth += 1;
+      const id = nth;
+      const age = AGES[id % AGES.length];
+      const how = estimated ? 'Estimated, ' + age + ' seconds ago' : 'Reported ' + age + ' seconds ago';
+      const pressed = id === picked;
+      return { where: r.where, how, mark: pressed ? 'picked' : estimated ? 'estimated' : 'reported', pressed: pressed ? 'true' : 'false',
+        said: (boat ? full : label + ' line') + ' to ' + to + ', ' + r.where.charAt(0).toLowerCase() + r.where.slice(1) + ', ' + how.charAt(0).toLowerCase() + how.slice(1),
+        pick: () => this.setState({ picked: pressed ? -1 : id }) };
+    });
+    const groups = [[names[last], mk(1)], [names[0], mk(-1)]].map(([to, rows]) => {
+      const trains = dress(rows, to);
+      return { to: 'To ' + to, count: '· ' + trains.length, trains };
+    });
+    const total = groups.reduce((n, g) => n + g.trains.length, 0);
+    const one = (n) => n + ' ' + (boat ? (n === 1 ? 'boat' : 'boats') : (n === 1 ? 'train' : 'trains'));
+    const max = Number(this.props.max) || 0;
+    const kept = this.state.at !== null ? this.state.at : (this.props.at || '');
+    const shown = max ? stopIdx.slice(0, max) : stopIdx;
+    const stops = shown.map((i) => {
+      const [name, change] = net.stations[i];
+      const others = net.lines.filter((l, k) => k !== li && l[3].includes(i));
+      return {
+        name, kept: name === kept ? 'true' : 'false',
+        meets: others.length > 0, size: others.length || change.length ? 24 : 18, change,
+        hasChange: change.length > 0, changeWords: 'Change for ' + list(change.map((c) => SYS[c])),
+        hasOthers: others.length > 0, othersLabel: name + ' is also on',
+        others: others.map((l) => ({ label: l[0], name: 'Show ' + name + ' on the ' + (boat ? l[1] + ' route' : l[0] + ' line'), color: tone(l[2]), go: () => this.setState({ line: l[0], at: name, picked: -1 }) })),
+        show: () => this.setState({ at: name })
+      };
+    });
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      system: sys, n2: 2, vehicles: boat ? 'boats' : 'trains',
+      groupLabel: NAME[sys] + (boat ? ' routes' : ' lines'),
+      chips: net.lines.map((l) => ({ label: l[0], name: boat ? l[1] : l[0] + ' line', color: tone(l[2]), pressed: l[0] === label, press: () => this.setState({ line: l[0], at: '', picked: -1 }) })),
+      headId: 'lists-' + sys, lineColor: tone(color), lineName: boat ? label : label + ' line',
+      lineCount: state === 'live' ? '· ' + one(total) : state === 'none' ? '· ' + one(0) : '',
+      isLive: state === 'live', isNone: state === 'none', isLoading: state === 'loading', isSilent: state === 'silent',
+      noneWords: 'No ' + (boat ? 'boats on this route' : 'trains on this line') + ' right now.',
+      groups,
+      source: estimated ? 'Estimated from BART’s stop times. BART publishes stop times, not positions.' : 'Positions from 511, about every minute.',
+      stopsHead: (boat ? 'Terminals' : sys === 'muni' ? 'Stops' : 'Stations') + ', ' + names[0] + ' to ' + names[last],
+      stops, cut: !!max && stopIdx.length > max, cutWords: 'This board shows the first ' + max + ' of ' + stopIdx.length + '. The list is whole on the page.'
+    };
+  }
+}
+</script>
+</body>
+</html>

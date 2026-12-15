@@ -10,23 +10,25 @@
 import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
-import type { SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
 import { chipMode, markState, netMarkState } from "../baymap/chips";
 import { caltrainFrom, pageOffsetMs, swatchColor, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
 import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
-import type { PageNetwork } from "../baymap/server";
+import type { PageNetwork, SystemLine } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
 import { ISLAND_ATTR, loadPane, PANE_ATTR, paneAway, savePane, type PaneChoice } from "../baymap/paneState";
 import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
-import { defaults, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
+import type { Drawn } from "../baymap/lineSwitch";
+type LineParts = typeof import("../baymap/lineParts");
+import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
-import type { TimetableWait } from "../baymap/sheets";
+import { TIMETABLE, untilTimetable, type TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
 import type { Span } from "../baymap/history";
 import s from "../baymap/BayMap.module.css";
@@ -46,7 +48,7 @@ type Chrome = typeof import("../baymap/chrome");
 
 /** What a page gives its entry: serializable, as island props must be. The entry adds the page's mode (`modes`). */
 export type BayMapProps = {
-  shortcut: "bay" | "area" | "station";
+  shortcut: Shortcut;
   stationId?: string;
   /** The Bay tiles: PMTILES_URL when set, otherwise the committed dev fixture. */
   tiles: string;
@@ -63,8 +65,8 @@ export type BayMapProps = {
   extents: Extents;
   /** Systems with no lines in this week's data. */
   empty: SystemId[];
-  /** Each system's lines by name and colour, for its key. */
-  systemLines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  /** Each system's lines by id, name and colour, for its key and its line chips. */
+  systemLines: Partial<Record<SystemId, SystemLine[]>>;
   first: MapFirstPaint;
   notices: Record<string, string[]>;
   connections: Record<string, Connection[]>;
@@ -72,10 +74,13 @@ export type BayMapProps = {
   home: string;
   timetableUrl: string;
   networkUrl: string;
+  /** The Lines diagram's model, for its lazy part (baymap/lines/live.tsx). */
+  diagramUrl: string;
   liveAgeSeconds?: number;
 };
 
 export function mapTitle(shortcut: Shortcut, name?: string): string {
+  if (shortcut === "lines") return "Lines · Live map · Caltrip";
   if (shortcut === "bay" || !name) return "Live map · Caltrip";
   return shortcut === "area" ? `${name} · Live map · Caltrip` : `${name} platforms · Live map · Caltrip`;
 }
@@ -85,8 +90,10 @@ export function mapTitle(shortcut: Shortcut, name?: string): string {
  * modules. The kind tile, the kit's TrainMark and the next stop come from the modes' `pane` (../baymap/pane/part.ts): the core
  * imports none of them, or the pane's stylesheet would be cut differently for the page and for its script, and load twice.
  */
-const CARD_PARTS = { caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState };
+/** A train card's parts (the map's card, the Bay's pane); on Lines, the words the strip and its cards say (with the systems' names). */
+const CARD_PARTS = { caltrainTitle, HHMM, howKnown, otherTrainParts, whereIs, markState, netMarkState, systemName: SYSTEM_NAME };
 const MAP_FAILED = "The map couldn't load here. The lists below have everything it shows.";
+const NO_LINES: ReadonlySet<string> = new Set();
 const LOCATE_SAID: Record<LocateError, string> = {
   refused: "Location is turned off for this site. Allow it in your browser’s settings to see where you are.",
   unavailable: "Your device couldn’t tell where you are. Try again in a moment.",
@@ -98,7 +105,7 @@ const LOCATE_SAID: Record<LocateError, string> = {
 /**
  * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
  * three quarters of it, there). Handed over as a value, as the kit hands brake() times to its own CSS (--ct-ms). Its
- * button's name waits the kit's rest (--ct-dur-rest), as a system card's peek does.
+ * button's name waits the kit's rest (--ct-dur-rest).
  */
 const PANE_TIMES = { "--pane-ms": `${brake(400)}ms` } as CSSProperties;
 
@@ -138,17 +145,27 @@ function nearest(stations: MapStation[], at: LngLat): string {
   return best.id;
 }
 
-export default function BayMap(p: BayMapProps & { modes: Modes }) {
+/** `children`: the Lines drawing in the page's HTML, on /map/lines/ only (islands/BayMapLines.tsx). */
+export default function BayMap(p: BayMapProps & { modes: Modes; children?: ReactNode }) {
   const { stations, interchanges, first, home } = p;
   const corridor = useMemo(() => createCorridor(stations), [stations]);
   // The page's own mode from its entry, the same on the server and at hydration; the other two once loadModes has them.
   const [modes, setModes] = useState<Modes>(p.modes);
   /** loadModes has finished: a mode still missing now couldn't load. */
   const [modesTried, setModesTried] = useState(false);
-  const [mode, setMode] = useState<"map" | "station">(p.shortcut === "station" ? "station" : "map");
+  // Lines draws no map: MapLibre waits until a rider leaves it, as it does on Station.
+  const [mode, setMode] = useState<"map" | "lines" | "station">(p.shortcut === "station" || p.shortcut === "lines" ? p.shortcut : "map");
   const [stationOf, setStationOf] = useState(p.stationId ?? home);
   const [snapped, setSnapped] = useState<string | null>(p.shortcut === "area" ? (p.stationId ?? null) : null);
   const [systems, setSystems] = useState<SystemsOn>(defaults);
+  /** The lines switched off one by one (WP32): with `systems`, what both pictures draw (../baymap/lineSwitch.ts › Drawn). */
+  const [linesOff, setLinesOff] = useState<ReadonlySet<string>>(NO_LINES);
+  /**
+   * The line switches' chunk (../baymap/lineParts.ts), once it has come after hydration: the rule every switch goes
+   * through, the lines kept on the device, and the chips each open card holds. A ref: the lines it loads are state,
+   * so its coming renders the chips too.
+   */
+  const lineRule = useRef<LineParts | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [positions, setPositions] = useState<MapVehicle[]>(first.vehicles);
   const [clock, setClock] = useState<number | null>(() => (first.now ? Date.parse(first.now) : null));
@@ -232,6 +249,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const pickRef = useRef<string | null>(null);
   /** The picked train's system, as the last render resolved it: a switch that turns it off lets the train go. */
   const pickedSystemRef = useRef<SystemId | null>(null);
+  /** ...and its line, as the view gives it: a chip that switches that line off lets the train go too. */
+  const pickedLineRef = useRef<string | null>(null);
 
   const shellEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -295,6 +314,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   snappedRef.current = snapped;
   const systemsRef = useRef(systems);
   systemsRef.current = systems;
+  const linesOffRef = useRef(linesOff);
+  linesOffRef.current = linesOff;
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
   /**
@@ -324,7 +345,18 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     // Here: the head's fallback (BayMapPage.astro) leaves the pane's place to the island from now on.
     document.documentElement.setAttribute(ISLAND_ATTR, "");
     setHydrated(true);
-    setSystems(load(storage()));
+    const loaded = load(storage());
+    setSystems(loaded);
+    // The lines, their rule and their chips come in a chunk of their own. The saved lines are for the systems as
+    // loaded here; every switch saves, so the systems saved by then say which were switched meanwhile, and those lose
+    // theirs, as the rule would have done (lineSwitch.ts › loadLines).
+    import("../baymap/lineParts").then((m) => {
+      lineRule.current = m;
+      // Always a new set, so the island renders again with the chips.
+      const off = m.loadLines(storage(), p.systemLines, loaded, load(storage()));
+      setLinesOff(off);
+      controller.current?.setSystems(systemsRef.current, off);
+    }, () => {});
     // The head already applied it before first paint; the island adopts it (and applies it if the head couldn't).
     const choice = loadPane(storage());
     setPaneChoice(choice);
@@ -529,7 +561,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         else c.setTrains(positionsRef.current);
         c.setPicked(pickRef.current);
         c.setCorridors(snappedRef.current);
-        c.setSystems(systemsRef.current);
+        c.setSystems(systemsRef.current, linesOffRef.current);
         setMapReady(true);
       })
       .catch((err) => {
@@ -588,39 +620,54 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   }, [sheet, measure]);
 
   /**
-   * A new set of systems, from a switch or "Show the usual systems": kept on the device, drawn, and at Bay framed. The
-   * picked train's system switched off lets the train go, and the pane says so once.
+   * A new set of systems and lines, from a system's switch, a line's chip or "Show the usual systems", always through
+   * the one rule (../baymap/lineSwitch.ts › switched): kept on the device, drawn, and at Bay framed. The picked train's
+   * system or line switched off lets the train go, and the pane says so once.
    */
-  const putSystems = useCallback((next: SystemsOn) => {
-    const was = pickedSystemRef.current;
+  const putDrawn = useCallback((d: Drawn) => {
+    const next = d.systems;
+    const was = pickedSystemRef.current, rule = lineRule.current;
+    // Its line alone switched off (WP32) lets it go too, in the line's words. Only a chip does that, so the rule is here.
+    const said = was && systemsRef.current[was] && !next[was] ? vehicleWords(was).off : rule?.letGo(was, pickedLineRef.current, linesOffRef.current, d, SYSTEM_NAME, p.systemLines);
     setSystems(next);
+    setLinesOff(d.off);
     save(storage(), next);
+    rule?.saveLines(storage(), d.off);
     const c = controller.current;
-    c?.setSystems(next);
-    if (was && systemsRef.current[was] && !next[was]) {
+    c?.setSystems(next, d.off);
+    if (said) {
       // This sentence, not "Stopped following": the two updates land together, so the region changes once.
       onPickRef.current(null);
-      setPickSaid(vehicleWords(was).off);
+      setPickSaid(said);
     }
-    // At Bay, Bay follows the switches: a Glide to the new framing. Once the rider has moved the map, it stays put,
-    // and a system switched on with nothing of it in view offers the way there on its card.
-    const v = followBayRef.current && !snappedRef.current ? measure() : null;
+    // At Bay, Bay follows the switches: a Glide to the new framing (it fits systems, not lines). Once the rider has
+    // moved the map, it stays put, and a system switched on with nothing of it in view offers the way there on its card.
+    // The rule keeps the systems as they were when a press changes none of them (a chip's, mostly): no new framing.
+    const v = next !== systemsRef.current && followBayRef.current && !snappedRef.current ? measure() : null;
     if (c && v) c.go(bayFraming(p.extents, next, v));
     const away = c && !v ? newlyOffScreen(next, systemsRef.current, { empty: p.empty, extents: p.extents, onScreen: (id) => c.systemOnScreen(id) }) : [];
     setOffScreen((was) => (v ? [] : [...was.filter((id) => next[id]), ...away.filter((id) => !was.includes(id))]));
-  }, [measure, p.extents, p.empty, setPickSaid]);
+  }, [measure, p.extents, p.empty, p.systemLines, setPickSaid]);
   /** "Show it": that system's lines fitted in the visible map at the bearing it has, in one Glide. The camera stays the rider's. */
   const onShow = useCallback((id: SystemId) => {
     const c = controller.current, v = measure(), points = p.extents[id];
     if (c && v && points?.length) c.go(fit(points, v, c.camera().bearing));
   }, [measure, p.extents]);
   /** A station chosen in a system's list: to the middle of the map, close enough to see it. The map is the rider's from here. */
-  const onStop = useCallback((at: LngLat) => {
+  const onStopAt = useCallback((at: LngLat) => {
     followBayRef.current = false;
     controller.current?.showPlace(at, 14);
   }, []);
-  const onSystem = useCallback((id: SystemId, on: boolean) => putSystems({ ...systemsRef.current, [id]: on }), [putSystems]);
-  const onUsual = useCallback(() => putSystems(defaults()), [putSystems]);
+  /**
+   * Every switch, through the one rule. "Show the usual systems" is the defaults with every line. Before the rule has
+   * come no line is off and no chip is there, so a system's switch is the plain change.
+   */
+  const onSwitch = useCallback((id: string, on: boolean) => {
+    const was = { systems: systemsRef.current, off: linesOffRef.current }, rule = lineRule.current;
+    // Without the rule only a system's switch can be pressed: a chip comes with it.
+    putDrawn(rule ? rule.switched(was, { id, on }, p.systemLines) : { systems: { ...was.systems, [id]: on }, off: was.off });
+  }, [putDrawn, p.systemLines]);
+  const onUsual = useCallback(() => putDrawn({ systems: defaults(), off: NO_LINES }), [putDrawn]);
 
   /**
    * The Systems button: the sheet to half, its system switches' heading at the top of the sheet's list, and focus
@@ -630,13 +677,16 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const toSystems = useCallback(() => {
     const h = document.getElementById(snappedRef.current ? SYSTEMS_HEADING.area : SYSTEMS_HEADING.bay);
     if (h) {
+      // On Lines, On the map is a tab: its panel shows first (baymap/lines/lines.tsx › Tabs).
+      h.dispatchEvent(new Event("ct-show", { bubbles: true }));
       toTopOfList(h, shellEl.current);
       h.focus({ preventScroll: true });
     }
     setSheet("half");
   }, []);
 
-  const onPick = useCallback((id: string | null) => {
+  /** `said`: the polite line's sentence when the view has its own (Lines, with a line's name: board 29). */
+  const onPick = useCallback((id: string | null, said?: string) => {
     // "Stop following": its card goes, with focus in it. Focus goes to the pane's button if the floating glance opened
     // the pane at this pick; otherwise to the train's row in the pane's list, or else to the heading of the section
     // the card's place goes to (`data-after-pick`: Caltrain trains now on the Bay, Caltrain from here in an Area).
@@ -646,6 +696,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       const row = was ? pane?.querySelector<HTMLElement>(`[data-train-row="${CSS.escape(was)}"]`) : null;
       const to = viaGlanceRef.current && paneButton.current ? paneButton.current : (row ?? pane?.querySelector<HTMLElement>("[data-after-pick]"));
       if (to) {
+        // On Lines the row may sit in a tab's hidden panel: `ct-show` shows it first (baymap/lines/lines.tsx › Tabs).
+        to.dispatchEvent(new Event("ct-show", { bubbles: true }));
         to.focus({ preventScroll: true });
         if (to !== paneButton.current) revealRef.current = to;
       }
@@ -653,8 +705,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     viaGlanceRef.current = false;
     // Said once, for this pick or this letting go: the train as the page has it now.
     const which = id ?? pickRef.current;
-    if (which) setPickSaid(pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
+    if (which) setPickSaid(said ?? pickWords(id === null ? "stop" : "pick", resolvePick(which, positionsRef.current, netRef.current?.vehicles)));
     setPick(id);
+    // On Lines a train picked lets the station go: the Lines view drops `?stop=` (lines/lines.tsx).
     history.replaceState(history.state, "", withPick(new URL(location.href), id));
   }, [setPickSaid]);
   const onPickRef = useRef(onPick);
@@ -678,8 +731,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     else c.repad(v);
   }, [measure, p.extents]);
 
-  /** Put away: the rider's choice, from 900px, on the map (the Station view's sheet and a map that failed stay). */
-  const away = mode === "map" && !mapFailed && paneAway(paneChoice, width);
+  /** Put away: the rider's choice, from 900px, on the map and on Lines (the Station view's sheet and a map that failed stay). */
+  const paneGoes = mode === "lines" || (mode === "map" && !mapFailed);
+  const away = paneGoes && paneAway(paneChoice, width);
   const paneName = away ? "Show panel" : "Hide panel";
   // The Systems button's count; from 900px the pane's own button carries it while the pane is away (open, the cards say it).
   const sysLabel = systemsLabel(systems);
@@ -704,10 +758,22 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     card.focus({ preventScroll: true });
   }, [away]);
 
-  /** A shortcut: a framing, never a filter. Station is the schematic; the others move the camera in place. */
+  /**
+   * A shortcut: a framing, never a filter. Station is the schematic and Lines the diagram, each in place of the map
+   * (which stays where it was, hidden, or isn't fetched until a rider leaves them); the others move the camera in place.
+   */
   const goTo = useCallback((to: Shortcut, id?: string) => {
     const c = controller.current;
     if (to !== "bay") followBayRef.current = false;
+    if (to === "lines") {
+      // The Bay's pane: nothing snapped.
+      setMode("lines");
+      setSnapped(null);
+      c?.setCorridors(null);
+      address(shortcutPath("lines"));
+      document.title = mapTitle("lines");
+      return;
+    }
     if (to === "station") {
       const sid = id ?? snappedRef.current ?? home;
       setMode("station");
@@ -741,7 +807,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     const a = (e.target as Element).closest("a");
     // A dimmed shortcut goes nowhere: the kit's own click guard has it.
     if (!a || a.hasAttribute("data-load") || a.getAttribute("aria-disabled") === "true" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const url = new URL(a.href);
+    // The attribute, not `a.href`: a Caltrain stop's link on the Lines diagram is an SVG <a>, whose href isn't a string.
+    const url = new URL(a.getAttribute("href") ?? "", location.href);
     if (url.origin !== location.origin || !/^\/map(\/|$)/.test(url.pathname) || url.pathname.endsWith(".json")) return;
     const to = parsePath(url.pathname);
     if (to.station && !corridor.station(to.station)) return;
@@ -773,9 +840,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const badgeOf = picked.kind === "train" ? { id: String(picked.train.train), system: "caltrain" as SystemId, service: chipService(picked.train.service), line: "caltrain" }
     : picked.kind === "other" ? { id: picked.vehicle.id, system: picked.vehicle.system, service: undefined, line: picked.vehicle.line }
     : null;
-  const badgeOn = Boolean(badgeOf && systems[badgeOf.system]);
+  const badgeOn = Boolean(badgeOf && systems[badgeOf.system] && !linesOff.has(badgeOf.line));
   // A pick that isn't drawn (not here yet, or gone from the view) still belongs to the system its id names.
   pickedSystemRef.current = badgeOf?.system ?? (pick ? systemOfPick(pick) : null);
+  pickedLineRef.current = badgeOf?.line ?? null;
   const lastBadge = useRef(badgeOf);
   if (badgeOn) lastBadge.current = badgeOf;
   // While its system is the only one on, the badge's ring is its line's colour, as the map draws the line then (its
@@ -796,18 +864,20 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     controller.current?.redraw();
   }, [cardId]);
   const timeliness = chrome && pickedTrain !== null ? <chrome.Timeliness train={pickedTrain} file={runs} span={span} onSpan={setSpan} now={now} /> : undefined;
-  const { bay: bayMode, area: areaMode, station: stationMode } = modes;
+  const { bay: bayMode, lines: linesMode, area: areaMode, station: stationMode } = modes;
   // The glance and next stop both the Bay and the Area need: from whichever of the two has arrived (Station shows neither).
   const pane = (bayMode ?? areaMode)?.pane;
   const next = picked.kind === "train" && pane ? pane.nextStopOf(picked.train, timetable, trip?.view ?? null, corridor, SCENARIO) : null;
   const b: Band = bandNow ?? (camera ? band(camera.zoom) : p.shortcut === "area" ? "near" : "far");
   // Bay is selected while the camera follows it (including the Glide after a switch), otherwise wherever it sits.
-  const selected: Shortcut | null = mode === "station" ? "station"
+  const selected: Shortcut | null = mode !== "map" ? mode
     : !snapped && followBayRef.current ? "bay"
     : camera && viewport ? shortcutAt(camera, stations, viewport, snapped, bayFraming(p.extents, systems, viewport))
     : p.shortcut === "area" ? "area" : null;
   const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
-  const order: Shortcut[] = ["bay", "area", "station"];
+  // Lines first, then Bay beside Area (the owner's review, 2026-12-15): zooming in on Bay leads to Area, so the two sit
+  // side by side. Only the order changes: `/map/` is still the Bay, and every address is the same.
+  const order: Shortcut[] = ["lines", "bay", "area", "station"];
   // Area and Station go to the station nearest the middle: with none on screen they say so and do nothing. Bay always goes.
   const dimmed = mapReady && mode === "map" && noStation;
   // The first paint frames what Bay frames: the same points, so the map lands where the preview's lines already were.
@@ -817,10 +887,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const connecting = snappedStation ? (interchanges[snappedStation.id] ?? []) : [];
   const conn = useLive<ConnectionsView>(SCENARIO || !snappedStation || !connecting.length ? null : `connections:${snappedStation.id}`);
   const connView = conn?.view && !conn.cached && conn.view.station === snappedStation?.id ? conn.view : null;
-  // A mode not here yet has its title alone; its own header follows it.
+  // A mode not here yet has its title alone; its own header follows it. The Bay's keeps its line's box meanwhile (what
+  // the Bay's header says before the timetable, and nothing once the timetable is here, so it never says it is loading
+  // for ever), so on Lines, whose pane is the Bay's and arrives after hydration, the sheet's head doesn't grow when it does.
   const header = snappedStation
     ? (areaMode ? areaMode.areaHeader(snappedStation, interchanges[snappedStation.id] ?? []) : { title: snappedStation.name, meta: null })
-    : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: null });
+    : (bayMode ? bayMode.bayHeader(clock, timetableFailed) : { title: BAY_TITLE, meta: clock === null ? untilTimetable("Train positions", timetableFailed) : " " });
   // Until the timetable is here (or once it has failed), a list with no trains says that, not that none are running.
   const timetableWait: TimetableWait | undefined = timetable ? undefined : timetableFailed ? "failed" : "loading";
   // What the page has heard on the network stream (on the server too: waiting): until it has answered, no card says a
@@ -835,7 +907,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   const age = ageSeconds(setAside ? (netGone ? live : net) : shown, liveNow);
   const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
-  const lineOf = (id: string) => lines.get(id);
+  const lineOf = (id: string): SystemLine | undefined => lines.get(id);
   const note = SCENARIO
     ? { source: positions.some((v) => v.provenance === "illustrative") ? ("illustrative" as const) : ("schedule" as const), detail: "Train positions are estimated from the published timetable, replayed from 5:57 PM on Thursday, Oct 22. Delays and boarding come from the illustrative fixture." }
     : undefined;
@@ -845,6 +917,44 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
     return { meters, pixels: Math.round(meters / metersPerPixel(camera.center[1], camera.zoom)) };
   })() : null;
   const foot = "Caltrip is unofficial and not affiliated with Caltrain.";
+  // The Bay's sheet's props, and on Lines once hydrated (WP31) the same with Lines' picks, trains and words, which the
+  // Lines mode puts together (baymap/lines/lines.tsx › islandLive, passed in order so none of its keys is in this
+  // first script) and works out the rest from (› withStation). The server's page draws neither.
+  const bayProps = {
+    systems,
+    onSystem: onSwitch,
+    onUsual,
+    offScreen: mode === "map" ? offScreen : [],
+    onShow,
+    empty: p.empty,
+    lines: p.systemLines,
+    lineSwitch: { off: linesOff, card: lineRule.current?.lineCards(linesOff, onSwitch, netView?.vehicles) },
+    trains: positions,
+    picked,
+    onPick,
+    stations,
+    interchanges,
+    corridor,
+    now,
+    source: shown?.source,
+    note,
+    next,
+    timeliness,
+    status: netView?.systems,
+    everySeconds: netView?.everySeconds,
+    reduced,
+    stationName,
+    lineOf,
+    traffic: <TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />,
+    timetable: timetableWait,
+    heard: netHeard,
+    positionsHeard,
+    network,
+    onStop: onStopAt,
+  };
+  const linesLive = mode === "lines" && hydrated && linesMode
+    ? linesMode.live(bayProps, pick, p.diagramUrl, vehiclesRef.current, pageClock, sheet, setSheet, wide, CARD_PARTS)
+    : undefined;
   const board = snappedStation ? areaBoard(timetable, clock, snappedStation.id, first, p.stationId) : null;
   const platforms = corridor.station(stationOf) ?? stations[0];
   // The sheet's glance, and the same glance floating beside the desktop's column, where it opens the panel.
@@ -870,7 +980,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
   return (
     <div
       ref={shellEl}
-      className={cx(s.shell, mode === "station" && s.stationMode, mapReady && s.ready, mapFailed && s.failed)}
+      className={cx(s.shell, mode === "station" && s.stationMode, mode === "lines" && s.linesMode, mapReady && s.ready, mapFailed && mode !== "lines" && s.failed)}
       style={PANE_TIMES}
       data-sheet={sheet}
       data-band={b}
@@ -958,7 +1068,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
             : (placedLive || setAside) && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={setAside || Boolean(shown?.stale)} /> : null}
         </div>
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
-        {mode === "map" ? (
+        {mode !== "station" ? (
           <button type="button" className={cx(s.systemsButton, "ct-js-only")} data-systems-button="" aria-label={sysLabel.label} onClick={toSystems}>
             <Icon name="layers" size={20} />
             {/* With a count, a header too narrow for the whole of it shows the count alone (BayMap.module.css). */}
@@ -967,6 +1077,12 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         ) : null}
       </header>
       {mapFailed && mode === "map" ? <p className={cx(s.failNote, "ct-text-small")} role="status">{MAP_FAILED}</p> : null}
+
+      {/* Lines: the diagram's region and its zoom column, in place of the map (baymap/lines/lines.tsx). */}
+      {mode === "lines" ? (
+        linesMode ? <linesMode.LinesView diagramUrl={p.diagramUrl} systems={systems} off={linesOff} usual={isUsual(systems, linesOff)} reduced={reduced} onLink={onMapLink} live={linesLive}>{p.children}</linesMode.LinesView>
+          : <div className={s.linesWait}><ModeMissing failed={modesTried} what="The Lines diagram" href={shortcutPath("lines")} page="Open Lines" /></div>
+      ) : null}
 
       {/* The controls column: what gestures do, as buttons. */}
       {mapReady && mode === "map" ? (
@@ -1018,7 +1134,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
         </p>
       ) : null}
       <div className={cx(s.floating, s.shortcuts)} onClickCapture={onMapLink}>
-        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x === "bay" ? "Bay" : x === "area" ? "Area" : "Station", href: shortcutPath(x, sid), ...(dimmed && x !== "bay" && { disabled: true, describedBy: "map-no-station" }) }))} />
+        <SegmentedControl label="Map views" active={selected ? order.indexOf(selected) : -1} items={order.map((x) => ({ label: x[0].toUpperCase() + x.slice(1), href: shortcutPath(x, sid), ...(dimmed && (x === "area" || x === "station") && { disabled: true, describedBy: "map-no-station" }) }))} />
         {/* The dimmed links' description, shown above them while one is hovered, pressed or has keyboard focus (BayMap.module.css). */}
         {dimmed ? <span id="map-no-station" className={cx("ct-sr", s.noStation)}>No Caltrain station near the middle of the map.</span> : null}
       </div>
@@ -1033,7 +1149,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       {/* The pane's own button, drawn on top of the controls column but just before the pane in the tab order. Its
           name shows beside it after a rest (CSS), so the tip is only a picture of the name. There from hydration, so a
           pane put away can come back while the map loads; not where the pane can't go away (a map that failed). */}
-      {hydrated && mode === "map" && wide && !mapFailed ? (
+      {hydrated && paneGoes && wide ? (
         <button ref={paneButtonRef} type="button" className={cx(s.control, s.paneButton)} aria-expanded={!away} aria-controls="map-pane" aria-label={paneCount ? `${paneName}. ${sysLabel.label}` : paneName} onClick={() => putPane(away ? "open" : "away")}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M14.5 5v14" /><path className={s.chevron} d="M7.5 9.5 10 12l-2.5 2.5" /></svg>
           <span className={s.tip} aria-hidden="true" data-tip="">{paneName}{paneCount ? <> · {sysLabel.text} <span className={s.count}>· {paneCount}</span></> : null}</span>
@@ -1042,9 +1158,10 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
       {/* The pane's polite word about the pick, in the page from the first render so a change is announced. Outside the
           pane, which is inert while away, and a train can still be picked or let go on the map then. */}
       <p className="ct-sr" role="status" data-pick-said=""><span key={pickSaid.n}>{pickSaid.text}</span></p>
-      {mode === "map" ? (
+      {mode !== "station" ? (
         <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onFocus={onPaneFocus} onBlur={onPaneBlur} onKeyDown={(e) => e.key === "Escape" && cardByFocus.current && controller.current?.showCard(null)}>
-          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance()} side="auto" position="absolute" className={s.sheet}>
+          {/* On Lines the pane's glance arrives with the Bay mode: till then the Lines mode's stands in. */}
+          <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance() ?? (mode === "lines" && linesMode && <linesMode.LinesGlance clock={clock} failed={timetableFailed} />)} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (
               areaMode ? <areaMode.AreaSheet
                 station={snappedStation}
@@ -1069,43 +1186,16 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
                 live={connecting.length ? { view: connView, status: SCENARIO ? "fallback" : (conn?.status ?? "connecting"), now: liveNow ? pageClock() : now, expected: connecting } : undefined}
                 systemsOn={systems}
                 empty={p.empty}
-                onSystem={onSystem}
+                onSystem={onSwitch}
                 onUsual={onUsual}
               /> : <ModeMissing failed={modesTried} what={`${snappedStation.name}'s trains and connections`} href={shortcutPath("area", snappedStation.id)} page={`Open ${snappedStation.name} on the map`} />
             ) : (
-              bayMode ? <bayMode.BaySheet
-                systems={systems}
-                onSystem={onSystem}
-                onUsual={onUsual}
-                offScreen={offScreen}
-                onShow={onShow}
-                empty={p.empty}
-                lines={p.systemLines}
-                trains={positions}
-                picked={picked}
-                onPick={onPick}
-                stations={stations}
-                interchanges={interchanges}
-                corridor={corridor}
-                now={now}
-                source={shown?.source}
-                note={note}
-                next={next}
-                timeliness={timeliness}
-                status={netView?.systems}
-                everySeconds={netView?.everySeconds}
-                reduced={reduced}
-                stationName={stationName}
-                lineOf={lineOf}
-                traffic={<TrafficRow state={traffic.state} on={traffic.on} onChange={traffic.setOn} now={wallNow?.getTime() ?? 0} disabledNote={traffic.disabledNote} />}
-                timetable={timetableWait}
-                heard={netHeard}
-                positionsHeard={positionsHeard}
-                network={network}
-                onStop={onStop}
-              /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" />
+              bayMode ? <bayMode.BaySheet {...bayProps} linesPane={linesLive && linesMode?.pane(linesLive)} /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" nojs={mode === "lines"} />
             )}
-            <footer className={s.sheetFoot}>
+            {/* On Lines, while the Bay's pane is on its way, the footer waits (where script runs) so it doesn't move down
+                when the pane arrives above it; then while the Lines pane's strip is (baymap/lines/lines.module.css ›
+                .paneWait, a sibling before it). */}
+            <footer className={cx(s.sheetFoot, mode === "lines" && !bayMode && !modesTried && "ct-nojs-only")}>
               <p>Times and places: Caltrain’s published timetable and 511’s live feed, as each line says.</p>
               <p>{foot}</p>
             </footer>
@@ -1120,9 +1210,18 @@ export default function BayMap(p: BayMapProps & { modes: Modes }) {
  * A mode the rider reached before its code arrived: the kit's Skeleton in its place, then the mode. If it couldn't
  * load, it says so and links to its own page, which has it in the HTML (`data-load`: the link isn't moved in place).
  */
-function ModeMissing({ failed, what, href, page }: { failed: boolean; what: string; href: string; page: string }) {
-  if (!failed) return <Skeleton variant="row" count={3} />;
-  return <p className={s.empty} role="status">{what} couldn't load here. <a href={href} data-load="">{page}</a></p>;
+function ModeMissing({ failed, what, href, page, nojs }: { failed: boolean; what: string; href: string; page: string; nojs?: boolean }) {
+  if (failed) return <p className={s.empty} role="status">{what} couldn't load here. <a href={href} data-load="">{page}</a></p>;
+  // Lines' pane is the Bay's, which arrives with script: without it, where the same lists are. The links show with
+  // script too, until the Bay's pane is here: on a phone at peek the sheet's body scrolls, and before the kit Sheet's
+  // effect gives it a tab stop (after hydration) they are what a keyboard reaches it by (axe scrollable-region-focusable).
+  if (!nojs) return <Skeleton variant="row" count={3} />;
+  return (
+    <>
+      <div className="ct-js-only"><Skeleton variant="row" count={3} /></div>
+      <p className={s.empty}>The trains and stations are listed on <a href="/map/">the Bay map</a>. {TIMETABLE}</p>
+    </>
+  );
 }
 
 /** The Area's Caltrain board at the clock's minute once the timetable is here; the page's own until then. */

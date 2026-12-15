@@ -1,5 +1,6 @@
 // Each map page hydrates only its own mode (WP23, Task 7b): /map/ ships the Bay pane, /map/<station>/ the Area pane and
-// /map/<station>/platforms the Station view; the other two load after hydration (src/baymap/modes.ts). A rider who
+// /map/<station>/platforms the Station view, /map/lines/ the Lines diagram (WP30); the others load after hydration
+// (src/baymap/modes.ts). A rider who
 // reaches one before it has arrived sees the kit's Skeleton, then the content, and nothing moves while a page
 // hydrates. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
 import { readFileSync } from "node:fs";
@@ -11,8 +12,8 @@ test.use({ serviceWorkers: "block" });
 
 const shell = '[class*="_shell_"]';
 const sheet = 'section[class*="_sheet_"]';
-/** A mode's own chunk, named after its module (baymap/bay.tsx, area.tsx, station.tsx). */
-const MODE_CHUNK = /\/_astro\/(bay|area|station)\.[\w-]+\.js$/;
+/** A mode's own chunk, named after its module (baymap/bay.tsx, lines/lines.tsx, area.tsx, station.tsx). */
+const MODE_CHUNK = /\/_astro\/(bay|lines|area|station)\.[\w-]+\.js$/;
 const views = (page: Page) => page.getByRole("navigation", { name: "Map views" });
 
 /** The page, hydrated: the island has replaced its server render (Astro drops `ssr` when it has). */
@@ -155,6 +156,8 @@ test("a Bay that can't load says so, with the page that has it", async ({ page }
   await expect(page).toHaveURL(/\/map\/$/);
   await expect(page.locator(sheet)).toContainText("The Bay's trains and stations couldn't load here");
   await expect(page.locator(`${sheet} [aria-busy="true"]`)).toHaveCount(0);
+  // The timetable loaded: the head doesn't say it is loading for ever.
+  await expect(page.locator(sheet)).not.toContainText("Loading the timetable");
   const link = page.locator(sheet).getByRole("link", { name: "Open the Bay map" });
   await expect(link).toHaveAttribute("href", "/map/");
   await expect(link).toHaveAttribute("data-load", "");
@@ -179,7 +182,7 @@ async function observeShifts(page: Page) {
 
 for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`at ${size.width}, each page hydrates without a layout shift`, async ({ browser }) => {
-    for (const path of ["/map/", "/map/millbrae/", "/map/millbrae/platforms/"]) {
+    for (const path of ["/map/", "/map/lines/", "/map/millbrae/", "/map/millbrae/platforms/"]) {
       const ctx = await browser.newContext({ viewport: size, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await ctx.newPage();
       await observeShifts(page);
@@ -196,7 +199,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       await page.goto(path);
       await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
       // The modes this page didn't ship with have arrived (each is its own chunk, fetched after hydration).
-      await expect.poll(() => modes.size).toBe(3);
+      await expect.poll(() => modes.size).toBe(4);
       await page.waitForTimeout(500);
       const shifts = await page.evaluate(() => (window as unknown as { __shifts: { v: number; what: string[] }[] }).__shifts);
       expect(shifts.reduce((n, x) => n + x.v, 0), `${path} at ${size.width}: ${JSON.stringify(shifts)}`).toBe(0);
@@ -224,8 +227,8 @@ function firstScript(route: string): string[] {
   return [...seen];
 }
 
-// The size the split won (Task 7b): each page's first script holds its own mode's chunk and neither of the others'.
-for (const [route, own] of [["/map/", "bay"], ["/map/palo-alto/", "area"], ["/map/palo-alto/platforms/", "station"]] as const) {
+// The size the split won (Task 7b): each page's first script holds its own mode's chunk and none of the others'.
+for (const [route, own] of [["/map/", "bay"], ["/map/lines/", "lines"], ["/map/palo-alto/", "area"], ["/map/palo-alto/platforms/", "station"]] as const) {
   test(`${route}'s first script holds the ${own} mode and no other`, () => {
     const modes = new Set(firstScript(route).flatMap((u) => MODE_CHUNK.exec(u)?.[1] ?? []));
     expect([...modes]).toEqual([own]);
@@ -254,6 +257,25 @@ test("the Bay and Area pages' first scripts carry the trains list and the picked
   for (const route of ["/map/", "/map/palo-alto/"]) {
     const text = firstScriptText(route);
     for (const part of [TRAINS_LIST, PICKED_CARD]) expect(text, `${route} ${part}`).toContain(part);
+  }
+});
+
+// The line chips (pane/LineChips.tsx, with baymap/lineLabel.ts) load after hydration (WP32): a literal of theirs stands for them.
+const LINE_CHIPS = "Ferry routes on the map";
+
+test("the line chips and their labels are in no map page's first script", () => {
+  for (const route of ["/map/", "/map/lines/", "/map/palo-alto/", "/map/palo-alto/platforms/"]) expect(firstScriptText(route), route).not.toContain(LINE_CHIPS);
+});
+
+// The Lines strip and a picked station's card (WP31, lines/LineStrip.tsx and lines/StationCard.tsx) ride in the Lines
+// view's lazy part: a literal of each stands for it.
+const STRIP = "No trains on this line right now";
+const STATION_CARD = "That station isn’t on the diagram this week.";
+
+test("the Lines strip and the station card are in no map page's first script", () => {
+  for (const route of ["/map/", "/map/lines/", "/map/palo-alto/", "/map/palo-alto/platforms/"]) {
+    const text = firstScriptText(route);
+    for (const part of [STRIP, STATION_CARD]) expect(text, `${route} ${part}`).not.toContain(part);
   }
 });
 

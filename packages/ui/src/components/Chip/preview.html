@@ -1,0 +1,42 @@
+<!-- @dsCard group="Actions" height=560 -->
+<div id="root" style="padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h, useState } = window.React;
+  const { Chip } = window.Caltrain;
+  const row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", margin: "0 0 16px" };
+  const cap = { margin: "0 0 6px", font: "12px/16px var(--ct-font-sans)", color: "var(--ct-ink-3)" };
+  const BART = [["Blue", "#0099cc"], ["Green", "#339933"], ["Grey", "#b0bec7"], ["Orange", "#ff9933"], ["Red", "#ff0000"], ["Yellow", "#ffff33"]];
+  function Lines() {
+    const [off, setOff] = useState(new Set(["Blue", "Grey", "Red"]));
+    const flip = (n) => setOff((o) => { const next = new Set(o); next.has(n) ? next.delete(n) : next.add(n); return next; });
+    return h("div", { role: "group", "aria-label": "BART lines on the map", style: row },
+      BART.map(([n, c]) => h(Chip, { key: n, label: n, name: `BART ${n} line, ${off.has(n) ? "hidden" : "shown"}`, color: c, pressed: !off.has(n), onPress: () => flip(n) })));
+  }
+  function Filters() {
+    const [on, setOn] = useState("Delays");
+    return h("div", { role: "group", "aria-label": "Alerts by subject", style: row },
+      [["All", 7], ["Delays", 3], ["Elevators", 2], ["Track work", 2]].map(([n, c]) => h(Chip, { key: n, label: n, count: c, pressed: on === n, onPress: () => setOn(n) })));
+  }
+  const demo = () => h(React.Fragment, null,
+    h("p", { style: cap }, "Line switches (board 27): pressed has an ink border, a filled dot and a check; not pressed is dashed with a hollow dot. Press one."),
+    h(Lines),
+    h("p", { style: cap }, "Every state of one chip (board 36): rest, pressed, not pressed, disabled pressed, disabled. Hover and focus: point at or Tab to any chip."),
+    h("div", { style: row },
+      h(Chip, { label: "Green", name: "Green line", color: "#339933" }),
+      h(Chip, { label: "Green", name: "Green line", color: "#339933", pressed: true }),
+      h(Chip, { label: "Green", name: "Green line", color: "#339933", pressed: false }),
+      h(Chip, { label: "Green", name: "Green line", color: "#339933", pressed: true, disabled: true }),
+      h(Chip, { label: "Green", name: "Green line", color: "#339933", disabled: true })),
+    h("p", { style: cap }, "Action chips, no aria-pressed: they choose a line (the strip, the station card)."),
+    h("div", { style: row },
+      h(Chip, { label: "Red", name: "Show Millbrae on the BART Red line", color: "#ff0000" }),
+      h(Chip, { label: "Yellow", name: "Show Millbrae on the BART Yellow line", color: "#ffff33" }),
+      h(Chip, { label: "Larkspur", name: "Larkspur ferry", color: "var(--ct-system-ferry)" })),
+    h("p", { style: cap }, "Filters: no dot, an optional count in the mono face."),
+    h(Filters),
+    h("div", { style: row },
+      h(Chip, { label: "Delays", count: 3 }),
+      h(Chip, { label: "Elevators", count: 0, disabled: true })));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

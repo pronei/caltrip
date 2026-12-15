@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On the map: systems and roads</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%;">
+<section class="mp-sec" aria-labelledby="ly-h">
+<h3 id="ly-h" class="ct-text-label mp-label">On the map</h3>
+<div class="mp-group" role="group" aria-labelledby="ly-rail">
+<h4 id="ly-rail" class="mp-group-h">Rail and ferries <span>· point at one, or open it, for its key</span></h4>
+<div class="mp-cards">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<dc-import name="SystemCard" theme="{{theme}}" system="{{c.system}}" state="{{c.state}}" mode="{{c.mode}}" up="{{c.up}}" pointer="{{c.pointer}}" pointer-at="{{c.pointerAt}}" fading="{{c.fading}}" on-enter="{{enter}}" on-leave="{{leave}}" on-toggle="{{toggle}}" on-switch="{{flip}}" hint-size="100%,60px"></dc-import>
+</sc-for>
+</div>
+<sc-if value="{{isSolo}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty mp-after" role="status">Only {{soloName}} is on, so each of its lines is drawn in its own colour. Switch another system on and each system goes back to one colour.</p>
+</sc-if>
+<sc-if value="{{allOff}}" hint-placeholder-val="{{false}}">
+<p class="mp-empty mp-after" role="status">Every system is off. The map shows streets and water only.</p>
+</sc-if>
+<sc-if value="{{changed}}" hint-placeholder-val="{{false}}">
+<button type="button" class="mp-usual" onClick="{{usual}}">Show the usual systems</button>
+</sc-if>
+</div>
+<div class="mp-group" role="group" aria-labelledby="ly-roads">
+<h4 id="ly-roads" class="mp-group-h">Roads</h4>
+<div class="mp-roads">
+<span class="mp-heat" aria-hidden="true"></span>
+<x-import component-from-global-scope="Caltrain.Toggle" label="Slow roads, cars only" description="{{trafficNote}}" checked="{{trafficOn}}" on-change="{{toggleTraffic}}" disabled="{{trafficOff}}"></x-import>
+</div>
+<sc-if value="{{trafficOn}}" hint-placeholder-val="{{false}}">
+<ul class="mp-tkey" aria-label="Traffic key">
+<li><span class="mp-tline mp-t1" aria-hidden="true"></span>Slower than usual</li>
+<li><span class="mp-tline mp-t2" aria-hidden="true"></span>Much slower</li>
+<li><span class="mp-tline mp-t3" aria-hidden="true"></span>Crawling</li>
+<li><span class="mp-tline mp-t4" aria-hidden="true"></span>Closed</li>
+</ul>
+</sc-if>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"systems":{"editor":"enum","options":["default","all","one","rail","quiet","nolive","missing","off"],"default":"default"},"traffic":{"editor":"enum","options":["off","fresh","old","unavailable"],"default":"off"},"peek":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pinned":{"editor":"text","default":""},"hover":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"pointer":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"up":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"fading":{"editor":"enum","options":["","caltrain","bart","vta","muni","ferry","rail"],"default":""},"$preview":{"width":368,"height":620}}'>
+// The six systems as cards. Pointing at a card's head for 150 ms opens its key over the cards below (they never move);
+// leaving the head closes it. A click (or Enter, Space, a tap) pins it open in place: the cards below make room.
+// The switch is its own control and neither opens nor pins.
+const ORDER = ['caltrain', 'bart', 'vta', 'muni', 'ferry', 'rail'];
+const START = {
+  default: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  one: { caltrain: false, bart: true, vta: false, muni: false, ferry: false, rail: false },
+  nolive: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  missing: { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false },
+  all: { caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: true },
+  rail: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: true },
+  quiet: { caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: false },
+  off: { caltrain: false, bart: false, vta: false, muni: false, ferry: false, rail: false }
+};
+const TRAFFIC = { off: 'From TomTom', fresh: 'From TomTom, 2 min ago', old: 'From TomTom, 14 min ago · may be out of date', unavailable: 'Not available right now' };
+const NAMES = { caltrain: 'Caltrain', bart: 'BART', vta: 'VTA light rail', muni: 'Muni Metro', ferry: 'Ferries', rail: 'Regional rail' };
+const REST_MS = 150;
+
+class Component extends DCLogic {
+  state = { on: null, traffic: null, peek: null, hover: null, pinned: null, quiet: null };
+  componentWillUnmount() { clearTimeout(this.timer); }
+  renderVals() {
+    const mode = this.props.systems || 'default';
+    const on = this.state.on || START[mode] || START.default;
+    const pinned = this.state.pinned || String(this.props.pinned || '').split(',').filter(Boolean);
+    const peek = this.state.peek !== null ? this.state.peek : (this.props.peek || '');
+    const hover = this.state.hover !== null ? this.state.hover : (this.props.hover || this.props.pointer || '');
+    const t = this.props.traffic || 'off';
+    const trafficOn = this.state.traffic !== null ? this.state.traffic : (t === 'fresh' || t === 'old');
+    const count = Object.values(on).filter(Boolean).length;
+    const cards = ORDER.map((system) => {
+      const missing = mode === 'missing' && system === 'ferry';
+      let m = missing ? 'missing' : !on[system] ? 'off' : (mode === 'nolive' && system === 'muni') ? 'nolive' : (mode === 'quiet' && system === 'ferry' && !this.state.on) ? 'quiet' : count === 1 ? 'solo' : 'on';
+      const state = pinned.includes(system) ? 'pinned' : peek === system ? 'peek' : hover === system ? 'hover' : 'rest';
+      return { system, mode: m, state: this.props.fading === system ? 'peek' : state, fading: this.props.fading === system, up: this.props.up === system, pointer: this.props.pointer === system, pointerAt: system === 'caltrain' ? 170 : 150 };
+    });
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light',
+      cards, allOff: count === 0,
+      isSolo: count === 1, soloName: NAMES[ORDER.find((s) => on[s])] || '',
+      changed: ORDER.some((s) => !!on[s] !== START.default[s]),
+      usual: () => this.setState({ on: START.default }),
+      trafficOn, trafficOff: t === 'unavailable',
+      trafficNote: trafficOn && t === 'off' ? TRAFFIC.fresh : TRAFFIC[t],
+      toggleTraffic: (v) => this.setState({ traffic: !!v }),
+      enter: (sys) => {
+        clearTimeout(this.timer);
+        this.setState({ hover: sys, peek: peek === sys ? sys : '' });
+        if (pinned.includes(sys) || this.state.quiet === sys) return;
+        this.timer = setTimeout(() => { if (this.state.hover === sys) this.setState({ peek: sys }); }, REST_MS);
+      },
+      leave: (sys) => {
+        clearTimeout(this.timer);
+        this.setState({ hover: '', peek: '', quiet: null });
+      },
+      toggle: (sys) => {
+        clearTimeout(this.timer);
+        const next = pinned.includes(sys) ? pinned.filter((x) => x !== sys) : [...pinned, sys];
+        this.setState({ pinned: next, peek: '', quiet: sys });
+      },
+      flip: (sys, v) => this.setState({ on: { ...on, [sys]: !!v } })
+    };
+  }
+}
+</script>
+</body>
+</html>

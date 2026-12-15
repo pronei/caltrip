@@ -4,7 +4,7 @@ Date: 2026-12-13. Status: the owner's rulings from one design session, each set 
 
 Lines marked **(owner)** are the owner's words. Lines marked **(call)** are the author's and open to correction; a thread builds a call as written and says so in its handoff. Values marked *start* are starting points.
 
-**A canvas is asked for before anything is built** (owner, 2026-12-13): the brief for Claude Design is [`docs/design/lines-view-brief.md`](../../design/lines-view-brief.md), and the three packages start after its answer is exported. Two rough sketches were shown in the session and are not kept; the pictures that are kept are a layout tool's drafts, in [`docs/design/lines-view/`](../../design/lines-view/spike/README.md).
+**A canvas was asked for before anything is built** (owner, 2026-12-13), with [`docs/design/lines-view-brief.md`](../../design/lines-view-brief.md), and it is drawn: "Map: Lines", exported the same day into [`docs/design/lines-view/`](../../design/lines-view/README.md). Its board 29 says which calls below it kept and which it changed (a connecting station further than 250 m from its partner is a tie, not one mark; which names show at the Lines size; the strip is a new list); where it and these notes differ the canvas wins, and the three briefs list each change. Two rough sketches were shown in the session and are not kept; the pictures that are kept are a layout tool's drafts, in [`docs/design/lines-view/`](../../design/lines-view/spike/README.md).
 
 ## 1. From a reordered pane to a view of its own
 

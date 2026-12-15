@@ -12,7 +12,7 @@ export const GAP_PX = 16;
 export const CLEAR_PX = 12;
 /** A card on one side stays there until it would come this far into the room it keeps (never onto what it avoids). */
 export const STAY_PX = CLEAR_PX;
-/** Resting on a train this long shows its card: the kit's rest (150 ms), as a system card's peek waits. */
+/** Resting on a train this long shows its card: the kit's rest (150 ms). */
 export const REST_MS = DUR.rest;
 /** The card stays this long after the pointer leaves the train and the card. */
 export const LINGER_MS = 300;

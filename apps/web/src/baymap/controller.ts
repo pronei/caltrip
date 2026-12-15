@@ -17,7 +17,7 @@ import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
 import type { PageNetwork } from "./server";
 import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopIconSvg, type Theme } from "./style";
-import { namePlace, soloDotFeatures, soloStops, type SoloStop } from "./soloStops";
+import { drawnLineFeatures, drawnStopFeatures, namePlace, soloDotFeatures, soloStops, withoutLines, type SoloStop } from "./soloStops";
 import { solo, type SystemsOn } from "./systems";
 import { addTrainLayers, measureLines, type DrawnVehicle, type PartedLines, type TrainLayers } from "./trainLayers";
 import { CardIntent, placeCard, type Point, type Rect, type Side } from "./TrainCard.place";
@@ -97,7 +97,11 @@ export interface BayMapController {
   repad(v: Viewport): void;
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
-  setSystems(on: SystemsOn): void;
+  /**
+   * The systems on and (WP32) the lines of them switched off one by one: a line off loses its stroke, its name, its
+   * trains, its dots on a solo system's stations and any station only it serves, at once. Framing still fits systems.
+   */
+  setSystems(on: SystemsOn, off?: ReadonlySet<string>): void;
   /** Caltrain's trains: each glides to its new place; the island draws them (and marks the picked one). The fallback when the service has no network view. */
   setTrains(trains: MapVehicle[]): void;
   /** Every system's trains from the network view, moving between reports; Caltrain's chips ride their dots. */
@@ -272,6 +276,8 @@ class Controller implements BayMapController {
   private theme: Theme;
   private reduced: boolean;
   private systems: SystemsOn;
+  /** Lines switched off on their own (lineSwitch.ts › Drawn). */
+  private linesOff: ReadonlySet<string> = new Set();
   private band: Band;
   private snapped: string | null;
   /** The next move is the rider's (a zoom button, locate), though no input event started it. */
@@ -659,7 +665,7 @@ class Controller implements BayMapController {
   }
 
   private pushNetwork(): void {
-    this.source("lines")?.setData(lineFeatures(this.o.network, this.systems, this.soloOf));
+    this.source("lines")?.setData(drawnLineFeatures(lineFeatures(this.o.network, this.systems, this.soloOf), this.linesOff));
     this.pushStops();
   }
 
@@ -683,23 +689,25 @@ class Controller implements BayMapController {
     const zoom = this.map.getZoom(), only = this.soloDrawn();
     const none = { type: "FeatureCollection" as const, features: [] };
     if (!only || !this.measured) {
-      this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom));
+      this.source("stops")?.setData(drawnStopFeatures(stopFeatures(this.o.network, this.systems, zoom), this.o.network, this.linesOff));
       this.source("solo-stops")?.setData(none);
       return;
     }
-    let marks = this.soloMarks.get(only);
-    if (!marks) {
+    let all = this.soloMarks.get(only);
+    if (!all) {
       const places = this.partedLines(only);
-      marks = soloStops(this.o.network, only, this.measured, (line) => places.get(line));
-      this.soloMarks.set(only, marks);
+      all = soloStops(this.o.network, only, this.measured, (line) => places.get(line));
+      this.soloMarks.set(only, all);
     }
+    // A line switched off takes its dots with it; a station left with none has no mark.
+    const marks = withoutLines(all, this.linesOff);
     const lat = this.map.getCenter().lat, row = soloShows(this.o.network, only);
     const mpp = metersPerPixel(lat, zoom), near = zoom >= BAND.near;
     const byId = new Map(marks.map((m) => [m.id, m]));
-    this.source("stops")?.setData(stopFeatures(this.o.network, this.systems, zoom, (id) => {
+    this.source("stops")?.setData(drawnStopFeatures(stopFeatures(this.o.network, this.systems, zoom, (id) => {
       const m = byId.get(id);
       return m && namePlace(m, near, mpp);
-    }));
+    }), this.o.network, this.linesOff));
     this.source("solo-stops")?.setData(soloDotFeatures(marks, (rank) => showsAt("mark", only, rank, zoom, only, row), metersPerPixel(lat, Math.floor(zoom * 2) / 2)));
   }
 
@@ -753,8 +761,9 @@ class Controller implements BayMapController {
     this.partRaf = requestAnimationFrame(tick);
   }
 
-  setSystems(on: SystemsOn): void {
+  setSystems(on: SystemsOn, off: ReadonlySet<string> = this.linesOff): void {
     this.systems = on;
+    this.linesOff = off;
     this.stage = this.stageAt(this.map.getZoom());
     // One system on: its lines part and its trains ride out to them. Back to several: they close up first, then
     // the lines take their system's colour again. From one system straight to another: the new one's, parted.
@@ -780,7 +789,7 @@ class Controller implements BayMapController {
     this.pushNetwork();
     this.pushStations();
     this.source("caltrain")?.setData({ type: "FeatureCollection", features: on.caltrain ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.o.corridor.line.coords } }] : [] });
-    if (this.pendingVehicles) this.trainLayers?.set(this.pendingVehicles.vehicles, on, this.pendingVehicles.picked);
+    if (this.pendingVehicles) this.trainLayers?.set(this.pendingVehicles.vehicles, on, this.pendingVehicles.picked, off);
     this.kick();
   }
 
@@ -876,7 +885,7 @@ class Controller implements BayMapController {
     if (this.fromNetwork) {
       this.fromNetwork = false;
       this.pendingVehicles = null;
-      this.trainLayers?.set([], this.systems, null);
+      this.trainLayers?.set([], this.systems, null, this.linesOff);
     }
     this.animator.update(trains, performance.now());
     this.kick();
@@ -885,7 +894,7 @@ class Controller implements BayMapController {
   setVehicles(vehicles: NetworkVehicle[], picked: string | null): void {
     this.pendingVehicles = { vehicles, picked };
     this.fromNetwork = true;
-    this.trainLayers?.set(vehicles, this.systems, picked);
+    this.trainLayers?.set(vehicles, this.systems, picked, this.linesOff);
     this.setPicked(picked);
   }
 

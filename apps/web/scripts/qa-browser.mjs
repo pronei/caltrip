@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 
-const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/map/"];
+const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/map/", "/map/lines/"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".pbf": "application/x-protobuf", ".pmtiles": "application/octet-stream", ".txt": "text/plain", ".xml": "application/xml" };
 

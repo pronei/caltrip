@@ -1,5 +1,5 @@
-// The Bay mode: the pane of /map/ with nothing snapped (its header, then the picked train, Caltrain's trains now with
-// the one key, On the map, the stations; the parts are in ./pane). /map/ ships it in its first script (BayMapBay);
+// The Bay mode: the pane of /map/ with nothing snapped (its header, then the picked train, On the map, Caltrain's
+// trains now with the one key and the link to Lines, the stations: board 27's order; the parts are in ./pane). /map/ ships it in its first script (BayMapBay);
 // the other map pages load it after hydration (./modes.ts). What only the Bay pane shows belongs here or in a part
 // only this file imports; what the Area's first paint needs too belongs in the core (islands/BayMap.tsx, ./pane).
 // Everything here renders on the server too: the lists and links are the map without script, and the trains list is
@@ -16,15 +16,16 @@ import { positionsNote, type PositionSource } from "../lib/positions";
 import { SYSTEMS_HEADING, type BayMode } from "./modes";
 import type { Picked } from "./selection";
 import { untilTimetable, type TimetableWait } from "./sheets";
-import type { PageNetwork } from "./server";
+import type { PageNetwork, SystemLine } from "./server";
 import { solo, type SystemsOn } from "./systems";
 import { BAY_TITLE } from "./pane/labels";
 import { panePart } from "./pane/part";
-import { OnTheMap } from "./pane/OnTheMap";
-import { PickedCard, type NextStop } from "./pane/Picked";
+import { OnTheMap, type LineSwitches } from "./pane/OnTheMap";
+import { CloseMark, PickedCard, type NextStop } from "./pane/Picked";
 import { Stations } from "./pane/Stations";
 import { SystemStations } from "./pane/SystemStations";
-import { TrainsNow } from "./pane/TrainsNow";
+import { TrainList, TrainsNow } from "./pane/TrainsNow";
+import { changeFor } from "./labels";
 import s from "./BayMap.module.css";
 import pane from "./pane/pane.module.css";
 
@@ -61,8 +62,10 @@ export type BaySheetProps = {
   offScreen?: SystemId[];
   onShow?(id: SystemId): void;
   empty: SystemId[];
-  /** Every system's lines by name and colour, for its key. */
-  lines: Partial<Record<SystemId, { name: string; color: string }[]>>;
+  /** Every system's lines by id, name and colour, for its key and its chips. */
+  lines: Partial<Record<SystemId, SystemLine[]>>;
+  /** The line switches (WP32), for On the map's cards. */
+  lineSwitch?: LineSwitches;
   trains: MapVehicle[];
   picked: Picked;
   onPick(id: string | null): void;
@@ -98,6 +101,14 @@ export type BaySheetProps = {
   network?: PageNetwork | null;
   /** A station chosen in that list: bring it to the middle of the map. */
   onStop?(at: LngLat): void;
+  /**
+   * On Lines (WP31), the Lines pane's parts, drawn with what this mode names for it (the pane imports it: ./lines/lines.tsx › kitOf): the pick's card
+   * at the top, in place of this one (a picked station's, or the picked train's, named from the diagram's model
+   * too: one pick at a time), and under it two tabs (the owner's review, 2026-12-15): "Line", the strip, one line
+   * stop by stop, with the train key under it, in place of Caltrain trains now and the stations; and "On the map",
+   * this pane's own On the map (`onTheMap`, handed over to be drawn there). The Bay pane is otherwise as it is.
+   */
+  linesPane?: (part: "card" | "strip", onTheMap?: ReactNode) => ReactNode;
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -110,39 +121,61 @@ export function BaySheet(p: BaySheetProps) {
   const wait = p.trains.length ? undefined : p.timetable;
   const feedOf = (id: SystemId) => row(id)?.feed ?? "511";
   const only = solo(p.systems);
+  const onTheMap = (
+    <OnTheMap
+      systems={p.systems}
+      onSystem={p.onSystem}
+      onUsual={p.onUsual}
+      offScreen={p.offScreen}
+      onShow={p.onShow}
+      empty={p.empty}
+      status={p.status}
+      replay={p.source === "replay"}
+      lines={p.lines}
+      lineSwitch={p.lineSwitch}
+      interchanges={p.interchanges}
+      stations={p.stations}
+      caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
+      traffic={p.traffic}
+      headingId={SYSTEMS_HEADING.bay}
+      now={p.now}
+      heard={p.heard}
+    />
+  );
   return (
     <>
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
+      {p.linesPane?.("card") ?? <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />}
+      {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. On
+          Lines, the pane's two tabs hold On the map and the strip (the owner's review, 2026-12-15). */}
+      {p.linesPane?.("strip", onTheMap) ?? <>
+      {onTheMap}
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
         <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
         <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
         {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
-        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+        <Key />
+        {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
+        <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
       </section>
-      <OnTheMap
-        systems={p.systems}
-        onSystem={p.onSystem}
-        onUsual={p.onUsual}
-        offScreen={p.offScreen}
-        onShow={p.onShow}
-        empty={p.empty}
-        status={p.status}
-        replay={p.source === "replay"}
-        lines={p.lines}
-        interchanges={p.interchanges}
-        stations={p.stations}
-        caltrain={{ count: p.trains.length, fromTimetable: p.trains.filter((t) => t.provenance === "schedule").length, note: shortNote(note), detail: note.detail, wait }}
-        traffic={p.traffic}
-        headingId={SYSTEMS_HEADING.bay}
-        now={p.now}
-        heard={p.heard}
-      />
       {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
+      </>}
     </>
   );
 }
+
+/** The train key, every system: under Caltrain's trains on the Bay, under the strip on Lines. */
+export const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />;
+
+/**
+ * What the Lines pane's strip and cards draw with (WP31), with the pane parts (`bay.pane`: the picked card's kind
+ * tile and mark) and the key: Caltrain's rows as "Caltrain trains now" has them, the stations list's words for a
+ * change, the picked train's card and its close mark. All already in this mode's chunk, so naming them adds next to nothing to it;
+ * the Lines pane takes them by import() of this mode (../lines/lines.tsx › LinesKit), never by a static import,
+ * which would split them into chunks of their own.
+ */
+export { changeFor, CloseMark, PickedCard, TrainList };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
 export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };

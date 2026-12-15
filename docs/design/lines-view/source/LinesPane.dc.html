@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lines pane · the picked card, On the map, the strip</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="pane.css">
+<link rel="stylesheet" href="pass4.css">
+<link rel="stylesheet" href="lines.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mp-root" data-theme="{{theme}}" style="width: 100%; height: 100%;">
+<div class="{{paneClass}}" role="region" aria-labelledby="lp-title" id="map-pane">
+<sc-if value="{{isSheet}}" hint-placeholder-val="{{false}}"><button type="button" class="mp-handle" aria-expanded="true" aria-label="{{handleLabel}}"><span class="mp-bar"></span></button></sc-if>
+<header class="mp-head">
+<h2 id="lp-title" class="ct-text-title mp-title">Trains on the Bay now</h2>
+<p class="mp-sub">Tuesday, Dec 1 · <span class="mp-mono" style="color: var(--ct-ink);">5:57 PM</span></p>
+</header>
+<div class="mp-body">
+<div class="mp-stack" style="transform: translateY({{shift}});">
+<sc-if value="{{isTrain}}" hint-placeholder-val="{{false}}"><dc-import name="Picked" theme="{{theme}}" kind="other" hint-size="100%,220px"></dc-import></sc-if>
+<sc-if value="{{isStation}}" hint-placeholder-val="{{false}}"><dc-import name="StationCard" theme="{{theme}}" hint-size="100%,280px"></dc-import></sc-if>
+<dc-import name="Layers" theme="{{theme}}" systems="{{systems}}" traffic="off" hint-size="100%,440px"></dc-import>
+<section class="mp-sec" aria-labelledby="lp-strip" style="margin-top: 0;">
+<h3 id="lp-strip" class="ct-text-label mp-label">One line, stop by stop</h3>
+<dc-import name="Strip" theme="{{theme}}" line="{{line}}" picked="{{picked}}" stop="{{stop}}" hint-size="100%,1200px"></dc-import>
+</section>
+<footer class="mp-foot">
+<p>Every stop, line and connection: the weekly network file. Trains: 511’s live feed and each agency’s timetable, as each line says.</p>
+<p>Caltrip is unofficial and not affiliated with Caltrain.</p>
+</footer>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"layout":{"editor":"enum","options":["side","half","full"],"default":"side"},"pick":{"editor":"enum","options":["","train","station"],"default":""},"line":{"editor":"enum","options":["caltrain","green","n","ferry"],"default":"caltrain"},"systems":{"editor":"enum","options":["default","all","one"],"default":"default"},"scroll":{"editor":"int","default":0,"min":0,"max":3000},"$preview":{"width":400,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const sheet = p.layout === 'half' || p.layout === 'full';
+    return {
+      theme: p.theme === 'dark' ? 'dark' : 'light',
+      paneClass: 'mp-pane ' + (sheet ? 'mp-pane-sheet' : 'mp-pane-side'), isSheet: sheet,
+      handleLabel: p.layout === 'full' ? 'Lower the panel' : 'Raise the panel',
+      isTrain: p.pick === 'train', isStation: p.pick === 'station',
+      systems: p.systems || 'default', line: p.line || 'caltrain', picked: p.pick === 'train' ? 'green-6' : '', stop: p.pick === 'station' ? 'millbrae' : '',
+      shift: '-' + (p.scroll || 0) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

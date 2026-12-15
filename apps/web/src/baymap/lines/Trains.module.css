@@ -1,0 +1,60 @@
+/* The trains' layer (./Trains.tsx) over the Lines drawing, in the same box. Board 29's measurements: another system's
+   train is a dot and its edge, 7 + 1.5 px at Whole network, 10 + 2 at Lines, 13 + 2.5 at Every stop (the kit's
+   TrainMark, whose dot is 11 + 2, scaled to each); Caltrain's is a 7 px Signal-red dot at Whole network and the kit's
+   TrainChip (sm, 20 px) at the others, 7 px off its line on the side the names are not, with an arrow for its way; a
+   picked train is the 28 px Badge (its chip, if it has one, stands 7 px off the badge). Every mark is a 44 px target.
+   Nothing here moves: the marks are placed by hand, and the Badge's motion and its reduced twin are its own. */
+.layer { position: absolute; inset: 0; pointer-events: none; --tm-k: 0.909; --ring: 16px; --off: 7px; }
+.layer[data-size="network"] { --tm-k: 0.636; --ring: 13px; }
+.layer[data-size="stops"] { --tm-k: 1.182; --ring: 20px; }
+
+.mark {
+  position: absolute; left: 0; top: 0; width: var(--ct-target); height: var(--ct-target);
+  margin: calc(var(--ct-target) / -2) 0 0 calc(var(--ct-target) / -2);
+  padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ct-ink);
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mark[data-ringed] { z-index: 2; }
+.mark[data-picked] { z-index: 3; --off: 21px; --ring: 32px; }
+
+/* Another system's train: the kit's TrainMark, its dot's centre (24, 12 in its 36 × 24 box) on the train's place. */
+.tm { position: absolute; left: 50%; top: 50%; margin: -12px 0 0 -24px; transform-origin: 24px 12px; transform: scale(var(--tm-k)); }
+/* On the diagram a dot sits on a stroke of its own colour, where the estimated state's soft dot, which has no edge,
+   would vanish (all of BART's trains are estimated): it takes board 23's measure (lines.css › .dg-train-soft and
+   .dg-train-halo: a 9 px dot with a dashed ink edge in a 20 px halo at 0.3, at Lines), scaled with the others. */
+.tm[data-state="estimated"] { transform: scale(calc(var(--tm-k) * 1.4)); }
+.tm[data-state="estimated"] [data-part="soft"] { stroke: var(--ct-ink); stroke-width: 0.75; stroke-dasharray: 1.5 1.5; }
+.tm[data-state="estimated"] [data-part="halo"] { fill-opacity: 0.3; }
+
+/* Caltrain's: the dot at Whole network, the chip at the others. */
+.dot {
+  display: none; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%; background: var(--ct-signal); box-shadow: 0 0 0 1.5px var(--ct-surface);
+}
+.layer[data-size="network"] .dot { display: block; }
+.chip { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.chip[data-side="e"] { transform: translate(var(--off), -50%); }
+.chip[data-side="w"] { flex-direction: row-reverse; transform: translate(calc(-100% - var(--off)), -50%); }
+/* A corner, only where both sides would cover a word, and only the one behind the train (./chipSpots.ts): 22 px up or
+   down, toward where it has come from, 2 px clear of a chip level with the place. */
+.chip[data-side="ne"] { transform: translate(var(--off), calc(-50% - 22px)); }
+.chip[data-side="se"] { transform: translate(var(--off), calc(-50% + 22px)); }
+.chip[data-side="nw"] { flex-direction: row-reverse; transform: translate(calc(-100% - var(--off)), calc(-50% - 22px)); }
+.chip[data-side="sw"] { flex-direction: row-reverse; transform: translate(calc(-100% - var(--off)), calc(-50% + 22px)); }
+.layer[data-size="network"] .chip { display: none; }
+.way {
+  flex: none; width: 10px; height: 12px; rotate: var(--way, 0deg);
+  fill: none; stroke: var(--ct-ink); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* Focus on its row in the strip: a 3 px ring in the link colour, 2 px off the mark (board 23, A picked station, and focus). */
+.ring {
+  position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2); border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ct-link); pointer-events: none;
+}
+.layer:not([data-size="network"]) .mark[data-system="caltrain"]:not([data-picked]) .ring { display: none; }
+.layer:not([data-size="network"]) .mark[data-ringed] .chip > span { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+/* The Badge's host: a point on the train's place (Badge.module.css centres the badge on it). */
+.host { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }

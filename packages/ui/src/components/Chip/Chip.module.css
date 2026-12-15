@@ -1,0 +1,37 @@
+/* The chip: 36px tall, 44px to touch. A line's chip leads with its colour as a dot; a filter's has none.
+   Pressed and not are told by shape (board 27): an ink border, a filled dot and a check; or dashed, with a hollow dot. */
+.root {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: var(--ct-target); height: 36px; padding: 0 12px; box-sizing: border-box;
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink);
+  font: inherit; font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll),
+    border-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
+}
+/* 44px to touch: 4px more above and below; chips in rows 8px apart meet and never overlap. */
+.root::after { content: ""; position: absolute; inset: -5px -1px; }
+.withDot { padding-left: 10px; }
+.root:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
+.root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+.dot {
+  flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%;
+  background: var(--ct-chip-dot, var(--ct-ink)); box-shadow: 0 0 0 1.5px var(--ct-ink);
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.count { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; color: var(--ct-ink-3); }
+.check { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Pressed: an ink border, 1px and 1px more inside; the dot filled and cased in ink; a check. */
+.pressed, .pressed:hover { border-color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-ink); color: var(--ct-ink); }
+.pressed .count { color: var(--ct-ink-2); }
+/* Not pressed: dashed, quieter words, the dot hollow and ringed in ink-3. */
+.unpressed { border-style: dashed; color: var(--ct-ink-2); }
+.unpressed .dot { background: transparent; box-shadow: 0 0 0 1.5px var(--ct-ink-3); }
+
+.root:disabled, .root:disabled:hover { border-style: dashed; border-color: var(--ct-border); box-shadow: none; background: var(--ct-surface-2); color: var(--ct-ink-3); cursor: not-allowed; }
+.root:disabled .dot { opacity: 0.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .root, .dot { transition: none; }
+}

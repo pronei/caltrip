@@ -7,11 +7,15 @@
 .label { margin: 0 0 var(--ct-space-2); color: var(--ct-ink-3); }
 .empty { margin: 0; font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .after { margin-top: var(--ct-space-3); }
-/* The kit's mark at its own size, as the canvas sets it (pane.css › .mp-mark): its 36×24 drawing centred on an 18×16
-   box, so its dot (x 24 of 36) sits 15px in, by the words, and the row is no taller for it. */
-.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; }
-/* The freshness key reads down, one mark to a line. */
+/* TrainMark's 36×24 SVG puts its dot at x=24 (tail space on the left): clip to the 18px mark so the dot sits flush
+   with the first line of words, with no blank gap on the left. */
+.mark { display: inline-flex; align-items: center; justify-content: flex-start; flex: none; width: 18px; height: 18px; overflow: hidden; }
+.mark [data-state] { margin-left: -15px; }
+/* The freshness key reads down, one mark to a line, its marks flush with the label above. */
 .key ul { flex-direction: column; flex-wrap: nowrap; }
+.key li { align-items: flex-start; }
+.key li > :first-child { width: 20px; min-width: 20px; height: 20px; justify-content: flex-start; overflow: hidden; }
+.key [data-state] { margin-left: -14px; }
 
 /* ── Caltrain trains now: buttons, grouped by direction, in line order ─────────────────────────────────────────── */
 .group + .group { margin-top: var(--ct-space-4); }
@@ -30,11 +34,11 @@
 .trainChip { display: inline-flex; padding-top: 1px; }
 .where { display: block; font-size: 15px; line-height: 20px; }
 .train[aria-pressed="true"] .where { font-weight: 700; }
-.how { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.how { display: flex; align-items: flex-start; gap: 6px; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 
 /* ── The picked train ──────────────────────────────────────────────────────────────────────────────────────────── */
 /* Its bottom margin keeps the Area's first section (or notice) clear of it; beside the Bay's next section it collapses. */
-.picked { margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.picked { position: relative; margin-bottom: var(--ct-space-5); padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 /* The floating glance sends focus here: a ring when a keyboard pressed it, none for a click. */
 .picked:focus { outline: none; }
 .picked:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
@@ -47,7 +51,7 @@
 .about { font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
 .pickedWhere { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 21px; }
 .pickedGone { margin: 0; font-size: 15px; line-height: 21px; }
-.pickedHow { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.pickedHow { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .next { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--ct-space-3); margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-border); }
 .next > :first-child { grid-column: 1 / -1; color: var(--ct-ink-3); }
 .nextStop { font-size: 16px; line-height: 22px; font-weight: 800; }
@@ -55,6 +59,18 @@
 .early { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ct-ink-2); }
 .prov { margin-top: var(--ct-space-2); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+/* A pick's close mark (the owner's review, 2026-12-15, in place of "Stop following" and "Let it go"): a cross in a
+   44px target in the card's top corner, its name for a screen reader. The head keeps clear of it. The Lines station
+   card (../lines/StationCard.tsx) takes it too, through the Bay mode's kit. */
+.pickedHead, .pickedGone { padding-right: 36px; }
+.close {
+  position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--ct-target); height: var(--ct-target); padding: 0; border: 0; border-radius: var(--ct-radius-pill);
+  background: transparent; color: var(--ct-ink-2); cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.close:hover { color: var(--ct-ink); background: var(--ct-surface); box-shadow: inset 0 0 0 1px var(--ct-border); }
+.close:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
 /* ── Stations: the line drawn down the list ────────────────────────────────────────────────────────────────────── */
 .stationsNote { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
@@ -109,3 +125,7 @@ a.st:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 }
 .usual:hover { background: var(--ct-surface-2); }
 .usual:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .close { transition: none; }
+}

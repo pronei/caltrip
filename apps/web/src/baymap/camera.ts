@@ -43,7 +43,8 @@ export const AREA_METRES = 1500;
 export const AREA_MIN_ZOOM = 13;
 
 export type Band = "far" | "middle" | "near";
-export type Shortcut = "bay" | "area" | "station";
+/** Widest to nearest: Bay, Lines (the schematic of the same ground, /map/lines/), Area, Station. */
+export type Shortcut = "bay" | "lines" | "area" | "station";
 /** Each system's lines inside RING, as a hull's points (baymap/server.ts `ringExtents`, at build time). */
 export type Extents = Partial<Record<SystemId, LngLat[]>>;
 export type Camera = { center: LngLat; zoom: number; bearing: number };
@@ -137,12 +138,17 @@ export function snapTarget(c: Camera, stations: MapStation[]): string | null {
 }
 
 export function shortcutPath(s: Shortcut, station?: string): string {
+  if (s === "lines") return "/map/lines/";
   if (s === "bay" || !station) return "/map/";
   return s === "area" ? `/map/${station}/` : `/map/${station}/platforms/`;
 }
 
-/** The shortcut an address names. `/map/#line` (the retired Line view) is Bay, so old links still open the map. */
+/**
+ * The shortcut an address names. `/map/lines/` is Lines, read before a station's address (no station's id is `lines`).
+ * `/map/#line` (the retired Line view) is Bay, so old links still open the map.
+ */
 export function parsePath(pathname: string): { shortcut: Shortcut; station?: string } {
+  if (/^\/map\/lines\/?$/.test(pathname)) return { shortcut: "lines" };
   const m = /^\/map(?:\/([a-z0-9-]+)(\/platforms)?)?\/?$/.exec(pathname);
   if (m?.[1]) return { shortcut: m[2] ? "station" : "area", station: m[1] };
   return { shortcut: "bay" };

@@ -6,6 +6,7 @@ import { distance } from "./lib/geo.mjs";
 import { OPPOSITE_PLATFORM_METRES } from "./lib/network.mjs";
 import { gzipSync } from "node:zlib";
 import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
+import { checkLayout } from "../../packages/data/diagram/check.mjs";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
@@ -183,6 +184,17 @@ if (existsSync(networkFile)) {
   networkNote = `network ${counts} (lines/stations) ${kb(gz)} gzip (≤ 150 KB)${ttNote}`;
 }
 
+// Diagram layout (packages/data/diagram/layout.json): hand-kept schematic layout kept in step with network.json.
+const diagramFile = join(REPO, "packages/data/diagram/layout.json");
+let diagramNote = "";
+expect(existsSync(diagramFile), "packages/data/diagram/layout.json is missing");
+if (existsSync(diagramFile) && existsSync(networkFile)) {
+  const layout = json(diagramFile);
+  const net = json(networkFile);
+  for (const problem of checkLayout(layout, net)) problems.push(problem);
+  diagramNote = `diagram layout ${Object.keys(layout.stations ?? {}).length} stations (${Object.keys(layout.omitted ?? {}).length} omitted), ${layout.joins?.length ?? 0} joins, ${layout.ties?.length ?? 0} ties, ${Object.keys(layout.lines ?? {}).length} lines`;
+}
+
 // BART and VTA stations for place search (build-network.mjs › searchStops): ≤ 15 KB gzip, the feed's version in `about`, inside the corridor.
 const stopsFile = join(WEB, "public/places/stops.json");
 let stopsNote = "";
@@ -220,6 +232,7 @@ if (problems.length) {
 console.log(`map assets ok:
   dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
   ${networkNote}
+  ${diagramNote}
   connections for ${connections.weekday} (weekday) and ${connections.saturday} (Saturday)
   ${stopsNote}
   ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip (≤ 150 KB)`);

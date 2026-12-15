@@ -156,7 +156,7 @@ for (const vp of VIEWPORTS) {
 
           // The first train picked (its mark on the map; the Area's list may have no train nearby).
           await page.locator("button[data-train]").first().evaluate((b: HTMLButtonElement) => b.click());
-          await expect(page.getByText(/^Stop following the \d+$/)).toHaveCount(1);
+          await expect(page.getByRole("button", { name: /^Stop following train \d+$/ })).toHaveCount(1);
           await clear(page, "after picking a train", mapped);
 
           // The pane put away, the train still picked: its glance floats beside the column, the column at the edge.

@@ -17,7 +17,6 @@ export const GETTING_LIVE = "Getting live data…";
 export const LIVE_UNHEARD = "Live data hasn’t reached the page yet";
 /** The same once the page has set aside a view far behind its clock (#234): there was live data, and it is old. */
 export const LIVE_OLD = `Live data is more than ${SET_ASIDE_MINUTES} minutes old`;
-const OFF: Partial<Record<SystemId, string>> = { ferry: "Off · San Francisco Bay Ferry, Golden Gate Ferry", rail: "Off · ACE, Capitol Corridor" };
 /**
  * A fresh feed with nothing on it says only that: zero positions isn't nothing running (one poll had 6 ferry trips
  * with positions against 14 with predictions). BART is placed from its own stop times; the others from 511's positions.
@@ -34,9 +33,27 @@ const NEXT: Partial<Record<SystemId, string>> = { ferry: "Next sailing", rail: "
  * departure by the timetable when the service sends one (`status.nextAt`) and it is still ahead of the page's clock
  * (`now`), as `format` prints a clock time; otherwise it stops at "no positions from 511 right now".
  */
-export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
+export function cardNote(id: SystemId, o: { on: boolean; missing: boolean; status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard; lines?: LinesCount }): string {
   if (o.missing) return "Not in this week’s data";
-  if (!o.on) return OFF[id] ?? "Off";
+  const l = o.lines && o.lines.of > 1 ? o.lines : undefined;
+  // A system with more than one line always counts them first (WP32, board 27): "Off · 6 lines", "12 routes · 7 boats ·
+  // positions from 511", "3 of 6 lines · 31 trains · …". Its own "On ·" goes: the count says it is on. Off, the count
+  // takes the place the operators' names had ("Off · San Francisco Bay Ferry, Golden Gate Ferry" before WP32).
+  // Always two or more, so always "lines" (the ferries': "routes").
+  const count = l && `${l.of} ${id === "ferry" ? "routes" : "lines"}`;
+  if (!o.on) return count ? `Off · ${count}` : "Off";
+  if (!l) return liveNote(id, o);
+  return `${l.some ?? ""}${count} · ${liveNote(id, o).replace(/^On · /, "")}`;
+}
+
+/**
+ * A system's lines for its card: `of` it has, and with some of them off, `some`, the words before the count ("3 of "),
+ * from the line switches' chunk (pane/LineChips.tsx › lineCards), which also gives the status counting the drawn lines'
+ * trains. No line can be off before that chunk has come, so this module never counts them.
+ */
+export type LinesCount = { of: number; some?: string };
+
+function liveNote(id: SystemId, o: { status?: NetworkSystemStatus; replay?: boolean; format?: (iso: string) => string; now?: number; heard?: Heard }): string {
   const s = o.status;
   // No row yet is not no row: until the stream has answered, nothing is said about live data.
   if (!s && o.heard === "waiting") return GETTING_LIVE;

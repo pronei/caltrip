@@ -136,7 +136,7 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("[data-floating-glance]")).toContainText("614");
     await page.locator("[data-floating-glance]").click();
     await expect(page.locator('[aria-label="The train you picked"]')).toBeFocused();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.getByRole("button", { name: "Hide panel" })).toBeFocused();
     await expect(page.locator("[data-floating-glance]")).toHaveCount(0);
   });
@@ -167,10 +167,10 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("button", { name: "Show panel" })).toBeFocused();
   });
 
-  test("a train that isn't on the line: the floating glance says to open the panel", async ({ page }) => {
+  test("a train that isn't on the line: the floating glance says to close its card in the panel", async ({ page }) => {
     await open(page, "/map/?train=9999");
     await page.getByRole("button", { name: "Hide panel" }).click();
-    await expect(page.locator("[data-floating-glance]")).toContainText("Open the panel to stop following it");
+    await expect(page.locator("[data-floating-glance]")).toContainText("Close its card in the panel to stop following it");
   });
 
   test("put away, the Station view keeps its sheet, and the way back to Bay frames the wide map", async ({ page }) => {
@@ -678,7 +678,7 @@ test.describe("the pane says what was picked", () => {
     const following = (await said(page))[0];
     expect(following).toMatch(new RegExp(`^Following (south|north)bound [A-Z][A-Za-z ]+ ${n}$`));
     await page.clock.runFor(30_000);
-    await page.getByRole("button", { name: `Stop following the ${n}` }).click();
+    await page.getByRole("button", { name: `Stop following train ${n}` }).click();
     await page.clock.runFor(30_000);
     await expect.poll(() => said(page)).toEqual([following, `Stopped following the ${n}`]);
   });
@@ -763,7 +763,7 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
 
   test("a Caltrain train's Stop following sends focus to its row in Caltrain trains now", async ({ page }) => {
     await open(page, "/map/?train=614", { network: NETWORK });
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(card(page)).toHaveCount(0);
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeInViewport({ ratio: 1 });
@@ -789,18 +789,18 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
     // Put away and brought back by its own button: Stop following goes to the row, as with the pane never away.
     await hide.click();
     await page.getByRole("button", { name: /^Show panel/ }).click();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
     // Through the floating glance: its button.
     await page.locator("[data-trains] button[data-train-row='614']").click();
     await hide.click();
     await page.locator("[data-floating-glance]").click();
     await expect(card(page)).toBeFocused();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(hide).toBeFocused();
     // That was this pick's: a new pick from the list, let go, goes to its row again.
     await page.locator("[data-trains] button[data-train-row='614']").click();
-    await page.getByRole("button", { name: "Stop following the 614" }).click();
+    await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(page.locator("[data-trains] button[data-train-row='614']")).toBeFocused();
   });
 
@@ -912,7 +912,10 @@ test.describe("a quiet line with two timetable links, on a phone", () => {
 const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];
 test.describe("before its data comes, and without script", () => {
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
-  const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] button[aria-expanded]`);
+  const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] [data-head]`);
+  // A system with several lines counts them before anything else (WP32): this week's network file's.
+  const COUNTED: Record<string, string> = { bart: "6 lines", vta: "4 lines", muni: "6 lines" };
+  const said = (id: string, words: string) => new RegExp(`, ${COUNTED[id]} · ${words}$`);
 
   test("the built Bay and Area pages assert no absence they can't know", async ({ request }) => {
     for (const path of ["/map/", "/map/millbrae/"]) {
@@ -933,8 +936,9 @@ test.describe("before its data comes, and without script", () => {
     }
     await page.goto("/map/");
     await expect(page.locator("[data-trains]")).toContainText("Train positions need script. The timetable has every train.");
-    const lasts = await page.locator(".ct-nojs-only h5").evaluateAll((hs) => hs.map((h) => h.parentElement!.lastElementChild!.textContent));
-    expect(lasts).toEqual(["Live positions need script. The timetable has every train.", ...Array(5).fill("Live positions need script.")]);
+    // The Key without script: the usual four.
+    const lasts = await page.locator("[data-key] [data-key-system] h5").filter({ visible: true }).evaluateAll((hs) => hs.map((h) => h.parentElement!.lastElementChild!.textContent));
+    expect(lasts).toEqual(["Live positions need script. The timetable has every train.", ...Array(3).fill("Live positions need script.")]);
     await ctx.close();
   });
 
@@ -963,21 +967,21 @@ test.describe("before its data comes, and without script", () => {
   test("with the stream connecting the cards say live data is on its way; answered without BART's row, BART has none", async ({ page }) => {
     const view = { ...NETWORK, systems: NETWORK.systems.filter((x) => x.system !== "bart"), vehicles: NETWORK.vehicles.filter((v) => v.system !== "bart") };
     const answer = await connecting(page, { network: view });
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     answer();
     // VTA's row came: the view arrived. BART's didn't: it has none.
     await expect.poll(async () => { await page.clock.runFor(50); return head(page, "vta").textContent(); }).toMatch(/positions from 511$/);
-    await expect(head(page, "bart")).toHaveText(/, No live data right now$/);
+    await expect(head(page, "bart")).toHaveText(said("bart", "No live data right now"));
   });
 
   test("a stream that hasn't answered by the client's 3 s stops saying live data is on its way", async ({ page }) => {
     await connecting(page, { network: NETWORK });
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     // Just short of the client's fallback timer: still connecting.
     await page.clock.runFor(2_000);
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     await page.clock.runFor(1_500);
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(/, Getting live data…$/);
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).not.toHaveText(said(id, "Getting live data…"));
   });
 
   // #240: a stream that hasn't answered in 3 s counts as answered by the client (browser.ts › the fallback timer); the
@@ -988,7 +992,7 @@ test.describe("before its data comes, and without script", () => {
     // The network stream never answers.
     await page.route(/\/sse\/network(\?|$)/, () => {});
     await page.goto("/map/");
-    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(/, Live data hasn’t reached the page yet$/, { timeout: 15_000 });
+    for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Live data hasn’t reached the page yet"), { timeout: 15_000 });
     await expect(page.locator("[data-trains]")).toContainText("Train positions are estimated from the published timetable; live positions from 511 haven't reached the page yet.");
     await expect(page.locator("#map-pane")).not.toContainText("No live data right now");
     await expect(page.locator("#map-pane")).not.toContainText("511 has none right now");
@@ -1011,11 +1015,14 @@ test.describe("before its data comes, and without script", () => {
   });
 });
 
-// The system cards (WP23, boards 33, 51, 62, 66, 76): a mouse resting on a head for 150 ms peeks its key over the cards
-// below, leaving ends it, one at a time; a click, Enter, Space or tap pins it in the list and the cards below make
-// room; the switch beside the head does neither. A peek is aria-hidden and changes nothing a screen reader hears; a pin
-// flips aria-expanded once.
-const heads = (page: Page) => page.locator("[data-system-card] button[aria-expanded]");
+// The system cards (WP23, boards 33, 51, 62, 66, 76): a click, Enter, Space or tap opens a card in the list and the
+// cards below make room; the switch beside the head opens nothing. Since the owner's review of 2026-12-15 pointing at a
+// head opens nothing either (the hover peek is gone), and an opened card holds only its lines' chips: Caltrain, with
+// one line, has none, so its head is words and not a button. Opening flips aria-expanded once.
+/** Each card's head: a button, or Caltrain's words. */
+const heads = (page: Page) => page.locator("[data-system-card] [data-head]");
+/** The line switches' chunk has come after hydration: BART's head is a button that opens to its chips. */
+const chipsReady = (page: Page) => expect(page.locator("[data-system-card=bart] button[aria-expanded]")).toHaveCount(1);
 const cardAt = (page: Page, i: number) => page.locator("[data-system-card]").nth(i);
 /** Each head's top, to the pixel. */
 const ys = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -1038,6 +1045,7 @@ async function toCards(page: Page) {
     p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top;
   });
   await scrollStill(page);
+  await chipsReady(page);
 }
 /**
  * The pane's scroller has come to rest: the same scrollTop across two frames (a smooth scroll has landed, and the
@@ -1055,53 +1063,63 @@ async function scrollStill(page: Page) {
 test.describe("the cards, with motion", () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
-  test("sweeping down all six heads at speed opens none; resting opens one; nothing below it moves", async ({ page }) => {
-    await open(page, "/map/", { network: NETWORK });
-    await toCards(page);
-    await expect(heads(page)).toHaveCount(6);
-    const tops = await ys(page);
-    const m = await middles(page);
-    // One pass from above the first head to below the last: a few milliseconds a head, far under the 150 ms rest.
-    const peeks: string[] = [];
-    await page.exposeFunction("__peeked", (id: string) => peeks.push(id));
-    await page.evaluate(() => new MutationObserver((rs) => {
-      for (const r of rs) {
-        const el = r.target as HTMLElement;
-        if (el.dataset.state === "peek") (window as unknown as { __peeked(id: string): void }).__peeked(el.dataset.systemCard!);
+  // The owner's review, 2026-12-15: no card on hover. A pointer resting on a head shows nothing new, at any width.
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`at ${size.width}, a pointer resting on each head opens nothing and moves nothing; a press opens one`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await open(page, "/map/", { network: NETWORK });
+      if (size.width < 900) {
+        await page.locator("button[data-systems-button]").click();
+        await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
       }
-    }).observe(document.querySelector("[data-system-card]")!.parentElement!, { attributes: true, attributeFilter: ["data-state"], subtree: true }));
-    await page.mouse.move(m[0].x, m[0].y - 40);
-    await page.mouse.move(m[5].x, m[5].y + 40, { steps: 12 });
-    await page.mouse.move(700, 450);
-    await page.waitForTimeout(300);
-    expect(peeks, "no card peeked during the sweep").toEqual([]);
-    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(0);
-    // Resting on BART's head: its key peeks over the cards below, which stay where they were.
-    await page.mouse.move(m[1].x, m[1].y);
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
-    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(1);
-    await expect(cardAt(page, 1).locator('[role="region"]')).toHaveAttribute("aria-hidden", "true");
-    expect(await ys(page)).toEqual(tops);
-    // Leaving the head ends the peek at once.
-    await page.mouse.move(700, 450);
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
-  });
+      await toCards(page);
+      await expect(heads(page)).toHaveCount(6);
+      // The sheet's rise to half has landed before anything is measured.
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await scrollStill(page);
+      const opened: string[] = [];
+      await page.exposeFunction("__opened", (id: string) => opened.push(id));
+      await page.evaluate(() => new MutationObserver((rs) => {
+        for (const r of rs) {
+          const el = r.target as HTMLElement;
+          if (el.dataset.state !== "rest") (window as unknown as { __opened(id: string): void }).__opened(el.dataset.systemCard!);
+        }
+      }).observe(document.querySelector("[data-system-card]")!.parentElement!, { attributes: true, attributeFilter: ["data-state"], subtree: true }));
+      const tops = await ys(page);
+      const m = await middles(page);
+      for (const [i, at] of m.entries()) {
+        if (at.y < 0 || at.y > size.height) continue;
+        await page.mouse.move(at.x, at.y, { steps: 3 });
+        // Well past the 150 ms the old hover waited.
+        await page.waitForTimeout(400);
+        expect(await cardAt(page, i).locator("[data-chips]").count(), `card ${i + 1}'s chips, pointed at`).toBe(0);
+      }
+      expect(opened, "no card opened while pointed at").toEqual([]);
+      expect(await ys(page), "nothing moved").toEqual(tops);
+      if (size.width < 900) await expect(page.locator(shell), "the sheet stayed at half").toHaveAttribute("data-sheet", "half");
+      await expect(page.locator("[data-system-card] [data-chips]")).toHaveCount(0);
+      // A press opens it.
+      await heads(page).nth(1).click();
+      await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
+      await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
+    });
+  }
 
-  test("a click pins and the cards below make room; the switch does neither", async ({ page }) => {
+  test("a click opens and the cards below make room; the switch opens nothing", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await toCards(page);
     const tops = await ys(page);
     const scrolled = await paneScroll(page);
     await heads(page).nth(1).click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
     await page.mouse.move(700, 450);
-    // The Carry has landed: the cards above stay, every card below has moved down by the key's height.
+    // The Carry has landed: the cards above stay, every card below has moved down by the chips' height.
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    const pinned = await ys(page);
-    expect(pinned.slice(0, 2)).toEqual(tops.slice(0, 2));
-    for (let i = 2; i < 6; i++) expect(pinned[i], `card ${i + 1}`).toBeGreaterThan(tops[i] + 40);
-    // The switch beside a resting head: the system goes off; the card neither peeks nor pins, and nothing moves.
+    const opened = await ys(page);
+    expect(opened.slice(0, 2)).toEqual(tops.slice(0, 2));
+    for (let i = 2; i < 6; i++) expect(opened[i], `card ${i + 1}`).toBeGreaterThan(tops[i] + 40);
+    // The switch beside a resting head: the system goes off; the card doesn't open, and nothing moves.
     const vtaSwitch = cardAt(page, 2).getByRole("switch");
     await vtaSwitch.hover();
     await page.waitForTimeout(300);
@@ -1110,19 +1128,19 @@ test.describe("the cards, with motion", () => {
     await page.waitForTimeout(300);
     await expect(cardAt(page, 2)).toHaveAttribute("data-state", "rest");
     await expect(heads(page).nth(2)).toHaveAttribute("aria-expanded", "false");
-    expect(await ys(page)).toEqual(pinned);
-    // The pinned card's own switch leaves it pinned.
+    expect(await ys(page)).toEqual(opened);
+    // The open card's own switch leaves it open.
     await cardAt(page, 1).getByRole("switch").click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     // Both back on. BART's note went to one line and back, so the cards below Carry: let them land before the next
     // click. Clicking VTA's switch mid-glide makes Playwright retry it as "not stable", and its retries scrollIntoView
     // with block "end", "center" or "start", scrolling the pane (and the shell) under the test.
     await cardAt(page, 1).getByRole("switch").click();
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    expect(await ys(page), "the cards below BART are back where they were").toEqual(pinned);
+    expect(await ys(page), "the cards below BART are back where they were").toEqual(opened);
     await vtaSwitch.click();
     expect(await paneScroll(page), "nothing so far has scrolled the pane").toBe(scrolled);
-    // A second click on the head unpins it, and the cards close up again with the pane where it was.
+    // A second click on the head closes it, and the cards close up again with the pane where it was.
     await heads(page).nth(1).click();
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.mouse.move(700, 450);
@@ -1130,33 +1148,16 @@ test.describe("the cards, with motion", () => {
     expect(await paneScroll(page)).toBe(scrolled);
   });
 
-  test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
-    await open(page, "/map/", { network: NETWORK });
-    // BART's card at the foot of what the pane shows.
-    const bart = cardAt(page, 1);
-    await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
-    await scrollStill(page);
-    await heads(page).nth(1).hover();
-    await expect(bart).toHaveAttribute("data-state", "peek");
-    await expect(bart).toHaveAttribute("data-up", "true");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    const inside = await bart.locator('[role="region"]').evaluate((key) => {
-      let p = key.parentElement!;
-      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
-      const k = key.getBoundingClientRect(), b = p.getBoundingClientRect();
-      return { top: k.top - b.top, bottom: b.bottom - k.bottom };
-    });
-    expect(inside.top).toBeGreaterThanOrEqual(-0.5);
-    expect(inside.bottom).toBeGreaterThanOrEqual(-0.5);
-  });
 });
 
 test.describe("the cards, on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keyboard: Tab goes head, switch, next head; Enter pins; the pane button folds it away and focus never lands inside", async ({ page }) => {
+  test("keyboard: Tab goes switch, next head, switch; Enter opens; the pane button folds it away and focus never lands inside", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
-    await heads(page).first().focus();
+    await chipsReady(page);
+    // Caltrain's head is words, not a stop for Tab: its switch is the first control in the cards.
+    await page.locator("#bay-systems").focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("switch", { name: "Caltrain on the map" })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -1165,18 +1166,18 @@ test.describe("the cards, on a wide screen", () => {
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.keyboard.press("Enter");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
-    // The key is in the list now: Tab reaches the next head past it.
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
+    // Closed and open again from the keyboard.
     await page.keyboard.press("Space");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Space");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
-    // The switch, from the keyboard: Space switches BART off without unpinning.
+    // The switch, from the keyboard: Space switches BART off and the card stays open.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("switch", { name: "BART on the map" })).toBeFocused();
     await page.keyboard.press("Space");
     await expect(page.getByRole("switch", { name: "BART on the map" })).toHaveAttribute("aria-checked", "false");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     // Back to the pane's button, which sits just before the pane, by Shift+Tab alone.
     const hide = page.getByRole("button", { name: "Hide panel" });
     for (let i = 0; i < 40 && !(await hide.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
@@ -1193,11 +1194,11 @@ test.describe("the cards, on a wide screen", () => {
         return !a || a === document.body || (a.closest("[inert]") === null && a.checkVisibility({ visibilityProperty: true }));
       }), `Tab ${i + 1} lands on something seen`).toBe(true);
     }
-    // And back with the keyboard: the pane returns and the pin held.
+    // And back with the keyboard: the pane returns and the card is still open.
     await show.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Hide panel" })).toHaveAttribute("aria-expanded", "true");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
   });
 
   test("a card's state change is announced once", async ({ page }) => {
@@ -1224,13 +1225,14 @@ test.describe("the cards, on a wide screen", () => {
       }
     });
     const heard = () => page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
-    // A peek says nothing: its key is aria-hidden and the head's state doesn't change.
+    // Pointing says nothing: nothing opens, and the head's state doesn't change.
     await heads(page).nth(1).hover();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
+    await page.waitForTimeout(300);
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.mouse.move(700, 450);
-    // A pin: aria-expanded flips once, and no live region speaks over it.
+    // Opening: aria-expanded flips once, and no live region speaks over it.
     await heads(page).nth(1).click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await page.waitForTimeout(300);
     expect(await heard()).toEqual(["bart aria-expanded=true"]);
     // A switch: aria-checked flips once, and the status line says once that BART is alone.
@@ -1238,6 +1240,36 @@ test.describe("the cards, on a wide screen", () => {
     await expect(statusLine(page)).toHaveText(ALONE);
     await page.waitForTimeout(300);
     expect(await heard()).toEqual(["bart aria-expanded=true", "caltrain aria-checked=false", `said: ${ALONE}`]);
+  });
+
+  // The owner's review, 2026-12-15: one Key for every system, outside the cards, one group a screen reader hears named.
+  test("the Key under the cards follows the switches, in the cards' order; no card holds a key", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await chipsReady(page);
+    const key = page.getByRole("group", { name: "Key", exact: true });
+    await expect(key).toBeVisible();
+    const names = key.locator("[data-key-system]:visible h5");
+    await expect(names).toHaveText(["Caltrain", "BART", "VTA light rail", "Muni Metro"]);
+    // Under the cards, and none of it inside one.
+    const lastCard = await page.locator("[data-system-card='rail']").boundingBox();
+    expect((await key.boundingBox())!.y).toBeGreaterThan(lastCard!.y + lastCard!.height);
+    expect(await key.locator("[data-system-card]").count()).toBe(0);
+    // Switches on and off: the Key follows, in the cards' order.
+    await page.getByRole("switch", { name: "Ferries on the map" }).click();
+    await expect(names).toHaveText(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries"]);
+    await page.getByRole("switch", { name: "BART on the map" }).click();
+    await expect(names).toHaveText(["Caltrain", "VTA light rail", "Muni Metro", "Ferries"]);
+    await expect(key.locator("[data-key-system='ferry']")).toContainText("Boats");
+    // An opened card holds its chips and nothing of the key.
+    for (const id of ["bart", "vta", "muni"]) await page.locator(`[data-system-card='${id}'] button[aria-expanded]`).click();
+    await expect(page.locator("[data-system-card] [data-chips]")).toHaveCount(3);
+    expect(await page.locator("[data-system-card] :is(h5, h6, ul, [role='region'])").count()).toBe(0);
+    await expect(page.locator("[data-system-card='caltrain'] button")).toHaveCount(1);
+    await expect(page.locator("[data-system-card='caltrain'] button")).toHaveAttribute("role", "switch");
+    // Every system off: a sentence in place of the marks.
+    for (const name of ["Caltrain on the map", "VTA light rail on the map", "Muni Metro on the map", "Ferries on the map"]) await page.getByRole("switch", { name }).click();
+    await expect(names).toHaveCount(0);
+    await expect(key).toContainText("No system is on the map, so there are no marks to explain.");
   });
 
 });
@@ -1320,9 +1352,11 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(heading).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
     await expect(heading).toBeInViewport({ ratio: 1 });
-    // The first card's head under it is in view too, and a tap pins it, as a click does.
-    await heads(page).first().tap();
-    await expect(cardAt(page, 0)).toHaveAttribute("data-state", "pinned");
+    // The cards under it are in view too, and a tap on BART's head opens it, as a click does (Caltrain's, one line, has
+    // nothing to open).
+    await chipsReady(page);
+    await heads(page).nth(1).tap();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await ctx.close();
   });
 
@@ -1346,11 +1380,14 @@ test.describe("the cards and the sheet, on a phone", () => {
     await page.getByRole("button", { name: "Show more of the sheet" }).click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
-    // Caltrain's card is below the half sheet's fold: Tab walks down to it from the handle.
-    const below = await heads(page).first().evaluate((h) => h.getBoundingClientRect().top > innerHeight);
-    expect(below, "Caltrain's card starts below the fold").toBe(true);
-    for (let i = 0; i < 30 && !(await heads(page).first().evaluate((h) => h === document.activeElement)); i++) await page.keyboard.press("Tab");
-    await expect(heads(page).first()).toBeFocused();
+    // On the map comes first in the Bay pane now (board 27); the Lines link, under it and Caltrain's trains, is below
+    // the half sheet's fold: Tab walks down to it from the handle, past the cards and the trains.
+    const lines = page.locator("[data-lines-link]");
+    await expect(lines).toHaveAccessibleName("Every line, stop by stop");
+    const below = await lines.evaluate((a) => a.getBoundingClientRect().top > innerHeight);
+    expect(below, "the Lines link starts below the fold").toBe(true);
+    for (let i = 0; i < 80 && !(await lines.evaluate((a) => a === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(lines).toBeFocused();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full", { timeout: 1_000 });
   });
 
@@ -1436,7 +1473,7 @@ test.describe("the cards and the sheet, on a phone", () => {
     test("by tap, a Caltrain train's row takes focus and the sheet stays at half", async ({ browser }) => {
       const { ctx, page } = await touch(browser);
       await toHalf(page, "/map/?train=614");
-      await page.getByRole("button", { name: "Stop following the 614" }).tap();
+      await page.getByRole("button", { name: "Stop following train 614" }).tap();
       await expect(page.locator('[aria-label="The train you picked"]')).toHaveCount(0);
       await expect(row(page)).toBeFocused();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
@@ -1456,7 +1493,7 @@ test.describe("the cards and the sheet, on a phone", () => {
 
     test("by keyboard, the row takes focus and the sheet opens fully, where the row is in view", async ({ page }) => {
       await toHalf(page, "/map/?train=614");
-      await page.getByRole("button", { name: "Stop following the 614" }).focus();
+      await page.getByRole("button", { name: "Stop following train 614" }).focus();
       await page.keyboard.press("Enter");
       await expect(row(page)).toBeFocused();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
@@ -1562,7 +1599,7 @@ for (const vp of AXE_SIZES) for (const theme of ["light", "dark"] as const) for 
       if (state === "card open") {
         if (vp.name === "phone") await page.locator("button[data-systems-button]").click();
         await heads(page).nth(1).click();
-        await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+        await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
       } else if (state === "pane away") {
         await page.getByRole("button", { name: "Hide panel" }).click();
         await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");

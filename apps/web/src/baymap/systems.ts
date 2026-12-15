@@ -43,10 +43,16 @@ export function solo(on: SystemsOn): SystemId | null {
   return ids.length === 1 ? ids[0] : null;
 }
 
-/** The usual set: the defaults, Caltrain, BART, VTA and Muni on and the rest off. */
-export function isUsual(on: SystemsOn): boolean {
-  return SYSTEMS.every((id) => on[id] === SYSTEM_DEFAULT_ON[id]);
+/**
+ * The usual set: the defaults, Caltrain, BART, VTA and Muni on and the rest off, and (given `off`) every line of them
+ * on. The Systems button counts systems only, so it asks without `off`.
+ */
+export function isUsual(on: SystemsOn, off?: ReadonlySet<string>): boolean {
+  return SYSTEMS.every((id) => on[id] === SYSTEM_DEFAULT_ON[id]) && !off?.size;
 }
+
+// The lines switched off one by one, and the rule that keeps them in step with these switches, are in ./lineSwitch.ts,
+// loaded after hydration (WP32).
 
 /**
  * The systems a switch has just turned on that offer "Show it" on their card: on now and not before, with lines this
