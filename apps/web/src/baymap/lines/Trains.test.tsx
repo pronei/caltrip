@@ -18,7 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { chipSpots } from "./chipSpots";
 import { defaultDrawn, pointAt, SCALE, SIZES, type DiagramModel, type DiagramSize } from "./model";
 import { diagramModel } from "./server";
-import { glideS, JUMP_S, loadTrainMark, TrainsLayer, type TrainsLayerProps } from "./Trains";
+import { glideS, JUMP_S, loadTrainMark, PLACE_MS, TrainsLayer, type TrainsLayerProps } from "./Trains";
 import { trainS } from "./trainPlace";
 
 /** The Bay mode, held back until a test lets it arrive. */
@@ -269,6 +269,57 @@ describe("the trains' layer", () => {
     expect(now.y).not.toBeCloseTo(still.y, 1);
     expect(now.x).toBeCloseTo(there.x, 1);
     expect(now.y).toBeCloseTo(there.y, 1);
+  });
+
+  it("asks the page for a frame only to place its marks, four times a second, and every frame only while one Glides", () => {
+    // The page's frames and timers by hand, a frame every 16 ms: a phone left on Lines must be let idle between placements.
+    let perf = 1000, id = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => perf);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const queue = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => (queue.set(++id, cb), id));
+    vi.stubGlobal("cancelAnimationFrame", (n: number) => queue.delete(n));
+    /** Runs the page for `ms`: how many frames the layer asked for. */
+    const run = (ms: number) => {
+      let asked = 0;
+      for (let t = 0; t < ms; t += 16) {
+        perf += 16;
+        vi.advanceTimersByTime(16);
+        const due = [...queue.values()];
+        queue.clear();
+        asked += due.length;
+        for (const cb of due) cb(perf);
+      }
+      return asked;
+    };
+    try {
+      let now = T0;
+      const moved = bart("bart:1", { alongM: 1900, asOf: iso(T0 + 1000) });
+      show(base({ vehicles: [bart("bart:1")], clock: () => now }));
+      run(32);
+      // Nothing Glides: a frame each PLACE_MS.
+      expect(run(1000)).toBeLessThanOrEqual(Math.ceil(1000 / PLACE_MS) + 1);
+      // A new report: a frame each 16 ms while it Glides, 600 ms at most, and then it is where the report puts it.
+      show(base({ vehicles: [moved], clock: () => now }));
+      expect(run(640)).toBeGreaterThan(30);
+      const target = pointAt(model, "bart:yellow", trainS(model, moved, T0)!.s, { drawn, size: "lines" })!;
+      expect(at("bart:1").x).toBeCloseTo(target.x, 1);
+      expect(at("bart:1").y).toBeCloseTo(target.y, 1);
+      expect(run(1000)).toBeLessThanOrEqual(Math.ceil(1000 / PLACE_MS) + 1);
+      // At those frames the marks still move on by the clock.
+      const was = at("bart:1");
+      now = T0 + 30_000;
+      run(PLACE_MS + 32);
+      expect(Math.hypot(at("bart:1").x - was.x, at("bart:1").y - was.y)).toBeGreaterThan(1);
+      // Gone, it leaves nothing asking.
+      act(() => root.unmount());
+      root = createRoot(host);
+      expect(queue.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("a Caltrain train only the timetable places (no stop from the view) is drawn where the island has it on the map", () => {

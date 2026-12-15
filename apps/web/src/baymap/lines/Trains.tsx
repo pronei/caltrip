@@ -12,7 +12,7 @@
 // Between reports a mark moves along its run by the page's clock; a new report corrects it with a Glide along the line
 // (../moving.ts › corrected, 600 ms at most); under reduced motion it holds its place until the next report. The
 // marks are placed by hand (a transform each), not by rendering: four times a second, and every frame while one
-// Glides. Figures never fade.
+// Glides; between those the layer asks for no frame, and the page can idle. Figures never fade.
 // Size: like ./Diagram.tsx this rides in the Lines view's lazy part, and a value it imports from a module some page's
 // first script carries cuts that module out into a chunk of its own, which that page then pays for (docs/map.md ›
 // Performance budget). So it imports only what every map page's core already holds (the kit's TrainChip, ../chips)
@@ -137,6 +137,8 @@ export function stationUnder(mark: Element, x: number, y: number): Element | nul
 export function TrainsLayer(p: TrainsLayerProps) {
   const layer = useRef<HTMLDivElement>(null);
   const drawnRef = useRef(new Map<string, Drawn>());
+  // Asks for every frame while a Glide lasts; a no-op while the marks hold still (reduced motion, no trains).
+  const glide = useRef(() => {});
   const props = useRef(p);
   props.current = p;
   const [, setBeat] = useState(0);
@@ -218,22 +220,38 @@ export function TrainsLayer(p: TrainsLayerProps) {
       if (!d || d.line !== at.line) seen.set(v.id, { asOf: v.asOf, line: at.line, s: at.s });
       else if (d.asOf !== v.asOf) Object.assign(d, { asOf: v.asOf, from: d.s, since: perf });
     }
-    place(perf, true);
+    if (place(perf, true)) glide.current();
   });
 
-  // Between reports: the marks move on by the clock, and every frame while one Glides. Not under reduced motion.
+  // Between reports the marks move on by the clock: all of them each PLACE_MS, and every frame while one Glides. Between
+  // those the layer asks the page for no frame, so a phone left on Lines can idle. Not under reduced motion.
   const any = shown.length > 0;
   useEffect(() => {
     if (p.reduced || !any) return undefined;
-    let raf = 0, last = performance.now();
-    const tick = (t: number) => {
-      const all = t - last >= PLACE_MS;
+    let raf = 0, timer: ReturnType<typeof setTimeout> | undefined, last = performance.now();
+    const frame = (t: number, all: boolean) => {
+      raf = 0;
       if (all) last = t;
-      place(t, all);
-      raf = requestAnimationFrame(tick);
+      if (place(t, all)) raf = requestAnimationFrame((u) => frame(u, u - last >= PLACE_MS));
+      else
+        timer = setTimeout(() => {
+          timer = undefined;
+          raf = requestAnimationFrame((u) => frame(u, true));
+        }, Math.max(0, last + PLACE_MS - performance.now()));
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // A new report has begun a Glide (the layout effect, above): a frame each frame until it ends.
+    glide.current = () => {
+      if (raf) return;
+      clearTimeout(timer);
+      timer = undefined;
+      raf = requestAnimationFrame((u) => frame(u, u - last >= PLACE_MS));
+    };
+    raf = requestAnimationFrame((u) => frame(u, true));
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      glide.current = () => {};
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.reduced, any]);
 
