@@ -235,7 +235,7 @@ export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
       return (
         <li key={id} className={c.row}>
           <a href={`/map/${id}/`} className={cx(c.stop, express ? c.express : c.small)} data-stop-row={id} onFocus={ringStop(id)} onBlur={ringStop(null)}>
-            <span className={c.mark} aria-hidden="true"><ConnectionMark systems={changes} express={express} size={express ? 24 : 18} /></span>
+            <span className={c.mark} aria-hidden="true"><ConnectionMark systems={changes} express={express} size={24} /></span>
             <span>
               <span className={c.nameRow}>
                 <span className={c.name}>{ms?.name ?? st.name}</span>
@@ -323,22 +323,27 @@ export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
   return (
     <section className={c.strip} aria-labelledby="lines-strip-head" data-strip={line.id}>
       <label className={`${c.label} ct-text-label`} htmlFor="lines-line">Line</label>
-      <select id="lines-line" className={c.select} value={line.id} onChange={(e) => share({ line: e.currentTarget.value })}>
-        {ORDER.map((sys) => {
-          const these = model.lines.filter((l) => l.system === sys);
-          if (!these.length) return null;
-          const name = live.words.systemName[sys];
-          return (
-            <optgroup key={sys} label={systems[sys] ? name : `${name} (switched off)`} disabled={!systems[sys]}>
-              {/* A line switched off on its own (WP32) is there, disabled and saying so, as its system's group is. */}
-              {these.map((l) => {
-                const lineOff = systems[sys] && !drawn.has(l.id);
-                return <option key={l.id} value={l.id} disabled={lineOff}>{lineOff ? `${lineSaid(l)} (switched off)` : lineSaid(l)}</option>;
-              })}
-            </optgroup>
-          );
-        })}
-      </select>
+      <span className={c.selectWrap}>
+        <select id="lines-line" className={c.select} value={line.id} onChange={(e) => share({ line: e.currentTarget.value })}>
+          {ORDER.map((sys) => {
+            const these = model.lines.filter((l) => l.system === sys);
+            if (!these.length) return null;
+            const name = live.words.systemName[sys];
+            return (
+              <optgroup key={sys} label={systems[sys] ? name : `${name} (switched off)`} disabled={!systems[sys]}>
+                {/* A line switched off on its own (WP32) is there, disabled and saying so, as its system's group is. */}
+                {these.map((l) => {
+                  const lineOff = systems[sys] && !drawn.has(l.id);
+                  return <option key={l.id} value={l.id} disabled={lineOff}>{lineOff ? `${lineSaid(l)} (switched off)` : lineSaid(l)}</option>;
+                })}
+              </optgroup>
+            );
+          })}
+        </select>
+        <svg className={c.selectChevron} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <path d="M5 8l5 5 5-5" />
+        </svg>
+      </span>
       {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
       <h3 id="lines-strip-head" className={c.head} tabIndex={-1} data-after-pick="">
         <span className={c.headDot} style={{ background: colorOf(line) }} aria-hidden="true" />
