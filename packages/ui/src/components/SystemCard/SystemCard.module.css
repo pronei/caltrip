@@ -1,5 +1,5 @@
-/* A system card: a head (one button that opens the key) and its own switch, then the key. Peek: the key lifts over
-   the cards below and lets the pointer through. Pinned: the key sits in the list and the cards below Carry. */
+/* A system card: a head (one button that opens the key) and its own switch, then the key. Open (by a press, never by
+   pointing): the key sits in the list and the cards below Carry. */
 .root {
   --ct-sc: var(--ct-ink);
   position: relative; border-radius: var(--ct-radius-control); font-family: var(--ct-font-sans); color: var(--ct-ink);
@@ -11,19 +11,9 @@
 .muni { --ct-sc: var(--ct-system-muni); }
 .ferry { --ct-sc: var(--ct-system-ferry); }
 .rail { --ct-sc: var(--ct-system-rail); }
-.root[data-key="over"] { z-index: 4; }
-.root[data-state="pinned"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.root[data-state="open"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 
-/* The head and any action: lifted with the key while it peeks; the lift Rolls away on a pin or a leave. */
-.box {
-  border-radius: var(--ct-radius-control);
-  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
-}
-.root[data-state="peek"] .box {
-  background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
-  border-radius: var(--ct-radius-control) var(--ct-radius-control) 0 0;
-}
-.root[data-state="peek"][data-up] .box { border-radius: 0 0 var(--ct-radius-control) var(--ct-radius-control); }
+.box { border-radius: var(--ct-radius-control); }
 
 .head { display: flex; align-items: stretch; min-height: 60px; }
 .open {
@@ -32,8 +22,10 @@
   background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
 }
-/* Pointed at by a mouse, before the key opens: the hover colour (Roll). Touch never sets it. */
-.root[data-state="rest"][data-hover] .open { background: var(--ct-surface-2); }
+/* Pointed at by a mouse, closed: the hover colour (Roll), and nothing opens. A touch screen never keeps it. */
+@media (hover: hover) {
+  .root[data-state="rest"] .open:hover { background: var(--ct-surface-2); }
+}
 .open:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
 /* The tile: the system's kind, 20 on 32, radius 9. On, filled in its colour; off, hollow; missing, grey and hollow. */
@@ -48,7 +40,7 @@
 .note { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .root[data-missing] .name { color: var(--ct-ink-2); }
 .chev { display: flex; color: var(--ct-ink-3); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
-.root[data-state="peek"] .chev, .root[data-state="pinned"] .chev { transform: rotate(180deg); }
+.root[data-state="open"] .chev { transform: rotate(180deg); }
 
 /* The switch: its own 64 × 44 control, apart from the head by a 1px rule. */
 .rule { flex: none; width: 1px; margin: var(--ct-space-4) 0; background: var(--ct-border); }
@@ -66,7 +58,7 @@
 }
 .actionButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
-/* The line chips, pinned open: under the head and switch, indented to the head's words, wrapping to as many rows as
+/* The line chips, open: under the head and switch, indented to the head's words, wrapping to as many rows as
    they need. Each chip is 36px tall in a 44px target, so rows 8px apart never let two targets overlap. */
 .chips { padding: 2px var(--ct-space-3) var(--ct-space-2) 52px; }
 .chips, .chips > [role="group"] { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin: 0; }
@@ -76,19 +68,6 @@
 .key {
   --ct-from-y: calc(-1 * var(--ct-travel-2));
   display: grid; gap: var(--ct-space-3); padding: 2px var(--ct-space-3) var(--ct-space-4) 52px;
-  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
-}
-/* Peek: over the cards below, lifted, the pointer passing through. The clip hides the shadow along the seam. */
-.root[data-key="over"] .key {
-  position: absolute; left: 0; right: 0; top: 100%; pointer-events: none;
-  background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
-  border-radius: 0 0 var(--ct-radius-control) var(--ct-radius-control); clip-path: inset(0 -48px -48px -48px);
-}
-/* Upward, over the cards above: it travels out of the head the other way. */
-.root[data-key="over"][data-up] .key {
-  --ct-from-y: var(--ct-travel-2);
-  top: auto; bottom: 100%; padding: var(--ct-space-4) var(--ct-space-3) 2px 52px;
-  border-radius: var(--ct-radius-control) var(--ct-radius-control) 0 0; clip-path: inset(-48px -48px 0 -48px);
 }
 .sec { display: grid; gap: 6px; }
 .h { margin: 0; color: var(--ct-ink-3); }
@@ -117,5 +96,5 @@
 .how svg { width: 14px; height: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .root, .box, .open, .chev, .key { transition: none; }
+  .root, .open, .chev { transition: none; }
 }

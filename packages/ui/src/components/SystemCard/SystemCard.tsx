@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import type { SystemKey } from "../ConnectionMark/ConnectionMark";
 import { Icon, KIND_ICON } from "../Icon/Icon";
 import { Toggle } from "../Toggle/Toggle";
@@ -6,7 +6,8 @@ import { cx } from "../../lib/format";
 import { useCarry, usePresence } from "../../lib/motion";
 import s from "./SystemCard.module.css";
 
-export type SystemCardState = "rest" | "peek" | "pinned";
+/** Closed, or opened by a press on its head. Nothing opens a card by pointing at it (the owner's review, 2026-12-15). */
+export type SystemCardState = "rest" | "open";
 export type SystemLegend = {
   /** Caltrain's Express, Limited and Local chips. */
   services?: ReactNode;
@@ -34,36 +35,22 @@ export type SystemCardProps = {
   /** Not in this week's data: greyed, the switch disabled, the key still opens. */
   missing?: boolean;
   state: SystemCardState;
-  /** A mouse pointer entered (true) or left (false) the head. Never called for touch or pen. */
-  onHead(over: boolean): void;
-  /** A click, Enter, Space or tap on the head. */
+  /** A click, Enter, Space or tap on the head: the only way a card opens or closes. */
   onToggle(): void;
   legend: SystemLegend;
   /** A word and a button under the note, e.g. "Off screen" and "Show it". */
   action?: { note: string; label: string; onAction(): void };
   /**
-   * The system's lines as the kit's Chips, one a line, in a group the page names. While the card is pinned open they
-   * sit in the card under its head and switch, after the switch in the tab order, and the key leaves out its own list
-   * of the same lines (it keeps `linesNote`). A peek keeps the list: nothing in a peek can be pressed.
+   * The system's lines as the kit's Chips, one a line, in a group the page names. While the card is open they sit in
+   * the card under its head and switch, after the switch in the tab order, and the key leaves out its own list of the
+   * same lines (it keeps `linesNote`).
    */
   chips?: ReactNode;
   className?: string;
 };
 
-const useIsoLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
 /** A key label longer than this takes a row of its own. */
 const WIDE = 24;
-
-/** The top and foot of what can be seen of el: its nearest clipping ancestor's box, cut to the viewport. */
-function visibleBounds(el: HTMLElement): { top: number; bottom: number } {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (/(auto|scroll|hidden|clip|overlay)/.test(getComputedStyle(p).overflowY)) {
-      const r = p.getBoundingClientRect();
-      return { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, innerHeight) };
-    }
-  }
-  return { top: 0, bottom: innerHeight };
-}
 
 function Items({ items }: { items: { mark: ReactNode; label: string }[] }) {
   return (
@@ -85,74 +72,17 @@ function Heading({ children }: { children: ReactNode }) {
 /**
  * One transit system on the live map's pane, as a card that opens to its own key. The head is one button (the
  * system's kind on a tile in its colour, its name, a note on its trains, a chevron); the switch beside it is its own
- * control. Controlled: `state` comes from useSystemCards, which turns pointing and clicking into peek and pin.
+ * control. Controlled: `state` comes from useSystemCards, which opens and closes a card when its head is pressed.
  */
-export function SystemCard({ system, name, note, on, onSwitch, missing = false, state, onHead, onToggle, legend, action, chips, className }: SystemCardProps) {
+export function SystemCard({ system, name, note, on, onSwitch, missing = false, state, onToggle, legend, action, chips, className }: SystemCardProps) {
   const uid = useId();
   const keyId = `${uid}key`;
-  // The cards below a pinned key Carry to make room: each card glides from where it was.
+  // The cards below an opened key Carry to make room: each card glides from where it was.
   const root = useCarry<HTMLDivElement>(`system-card${uid}`);
-  const head = useRef<HTMLButtonElement>(null);
-  const key = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState(false);
-  const [up, setUp] = useState(false);
-  const { present, leaving, done } = usePresence(state !== "rest");
+  const { present, leaving, done } = usePresence(state === "open");
 
-  // Where the key sits: over the cards below (a peek) or in the list (pinned). A leaving key keeps the place it had.
-  const lastPlace = useRef<"over" | "list">("over");
-  const place = state === "peek" ? "over" : state === "pinned" ? "list" : lastPlace.current;
-  useIsoLayoutEffect(() => {
-    lastPlace.current = place;
-  });
-
-  const onHeadRef = useRef(onHead);
-  useIsoLayoutEffect(() => {
-    onHeadRef.current = onHead;
-  });
-  // Native listeners: React builds its pointerenter from pointerover, Preact listens for the real event. Only a mouse
-  // can point at a head; a touch or a pen goes straight to the click. A card removed from the list under the pointer
-  // never hears pointerleave, so it says the pointer has gone as it unmounts: the hook drops its rest, its peek and the
-  // Escape listener with it.
-  useEffect(() => {
-    const el = head.current;
-    if (!el) return undefined;
-    let over = false;
-    const enter = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      over = true;
-      setHover(true);
-      onHeadRef.current(true);
-    };
-    const leave = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      over = false;
-      setHover(false);
-      onHeadRef.current(false);
-    };
-    el.addEventListener("pointerenter", enter);
-    el.addEventListener("pointerleave", leave);
-    return () => {
-      el.removeEventListener("pointerenter", enter);
-      el.removeEventListener("pointerleave", leave);
-      if (over) onHeadRef.current(false);
-    };
-  }, []);
-
-  // A peek whose foot would pass the visible foot of its scroll parent opens upward, where there is more room. Measured
-  // when the state changes, not on a scroll or when a card above pins: an open key never flips under the pointer.
-  useIsoLayoutEffect(() => {
-    if (state !== "peek" || !root.current || !key.current) return;
-    const r = root.current.getBoundingClientRect();
-    const height = key.current.getBoundingClientRect().height;
-    const seen = visibleBounds(root.current);
-    const below = seen.bottom - r.bottom;
-    const next = height > below && r.top - seen.top > below;
-    if (next !== up) setUp(next);
-  }, [state]);
-
-  const over = present && place === "over";
-  // The chips stand for the key's list of lines only while they show: pinned open.
-  const chipsShown = Boolean(chips) && state === "pinned";
+  // The chips stand for the key's list of lines only while they show: open.
+  const chipsShown = Boolean(chips) && state === "open";
   return (
     <div
       ref={root}
@@ -161,13 +91,10 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
       data-state={state}
       data-on={on ? "true" : "false"}
       data-missing={missing ? "true" : undefined}
-      data-up={over && up ? "true" : undefined}
-      data-key={present ? place : undefined}
-      data-hover={hover ? "true" : undefined}
     >
       <div className={s.box}>
         <div className={s.head}>
-          <button ref={head} type="button" className={s.open} aria-expanded={state === "pinned"} aria-controls={keyId} onClick={onToggle}>
+          <button type="button" className={s.open} aria-expanded={state === "open"} aria-controls={keyId} onClick={onToggle}>
             <span className={s.tile} aria-hidden="true"><Icon name={KIND_ICON[system]} size={20} /></span>
             <span className={s.text}>
               <span className={s.name}>{name}</span>
@@ -189,11 +116,10 @@ export function SystemCard({ system, name, note, on, onSwitch, missing = false, 
       </div>
       {present ? (
         <div
-          ref={key}
           id={keyId}
           role="region"
           aria-label={`${name} on the map`}
-          aria-hidden={state === "pinned" ? undefined : true}
+          aria-hidden={leaving || undefined}
           className={cx(s.key, leaving ? "ct-depart" : "ct-arrive")}
           onAnimationEnd={(e) => {
             if (leaving && e.target === e.currentTarget) done();
