@@ -1206,12 +1206,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
  */
 function ModeMissing({ failed, what, href, page, nojs }: { failed: boolean; what: string; href: string; page: string; nojs?: boolean }) {
   if (failed) return <p className={s.empty} role="status">{what} couldn't load here. <a href={href} data-load="">{page}</a></p>;
-  // Lines' pane is the Bay's, which arrives with script: without it, where the same lists are.
+  // Lines' pane is the Bay's, which arrives with script: without it, where the same lists are. The links show with
+  // script too, until the Bay's pane is here: on a phone at peek the sheet's body scrolls, and before the kit Sheet's
+  // effect gives it a tab stop (after hydration) they are what a keyboard reaches it by (axe scrollable-region-focusable).
   if (!nojs) return <Skeleton variant="row" count={3} />;
   return (
     <>
       <div className="ct-js-only"><Skeleton variant="row" count={3} /></div>
-      <p className={cx(s.empty, "ct-nojs-only")}>The trains and stations are listed on <a href="/map/">the Bay map</a>. {TIMETABLE}</p>
+      <p className={s.empty}>The trains and stations are listed on <a href="/map/">the Bay map</a>. {TIMETABLE}</p>
     </>
   );
 }

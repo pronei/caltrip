@@ -284,7 +284,7 @@ export function TrainsLayer(p: TrainsLayerProps) {
 
   return (
     <div ref={layer} className={s.layer} data-trains="" aria-hidden="true" data-size={p.size}>
-      {shown.map(({ v, at }) => {
+      {shown.map(({ v }) => {
         const state = netMarkState(v, now);
         const picked = v.id === p.picked, ringed = v.id === p.ringed;
         const cal = v.system === "caltrain" ? caltrainOf(v, p.caltrain) : null;

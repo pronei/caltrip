@@ -354,6 +354,27 @@ test.describe("the phone's glance", () => {
     });
   }
 
+  test("before the island hydrates, the sheet's body is reached by keyboard: axe's scrollable-region-focusable passes", async ({ page }) => {
+    // The page as the server renders it, held there: the island's entry waits until axe has run. At peek the glance
+    // fills the sheet, so the body scrolls its stand-in; the kit Sheet gives it a tab stop only once hydrated.
+    let release!: () => void;
+    const held = new Promise<void>((ok) => (release = ok));
+    await page.route(/\/_astro\/BayMapLines\.[\w-]+\.js$/, async (route) => { await held; await route.continue(); });
+    await page.clock.install({ time: EVENING });
+    await routeLive(page);
+    await page.goto("/map/lines/");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("astro-island[ssr]")).not.toHaveCount(0);
+    const before = await new AxeBuilder({ page }).withRules(["scrollable-region-focusable"]).analyze();
+    expect(before.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), "before hydration").toEqual([]);
+    // What reaches it: the stand-in's link to where the same lists are.
+    await expect(page.locator("#map-pane [data-sheet-glance] ~ div").getByRole("link", { name: "the Bay map" })).toBeVisible();
+    await expect(page.locator("astro-island[ssr]")).not.toHaveCount(0);
+    release();
+    await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
+    await axe(page, "after hydration");
+  });
+
   test("with the timetable and the Bay's pane failed, says the timetable couldn't load, holds no link and passes axe", async ({ page }) => {
     // The Bay's mode and the Area's (either brings pane/Glance in its place).
     await page.route(/\/_astro\/(bay|area)\.[\w-]+\.js$/, (r) => r.abort());
