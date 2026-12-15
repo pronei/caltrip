@@ -21,7 +21,7 @@ Three work packages and the one kit part they need, built in order on one branch
 2. `73860c2`, `3b49599` the layout tuned by hand.
 3. `67c9a87`, `a86b38c` the model and the SVG drawing at three sizes (`apps/web/src/baymap/lines/`).
 4. `90cd742` the view: `/map/lines/`, the fourth shortcut (Bay, Lines, Area, Station; the control 320 × 44), scrolling, size by the zoom buttons and keys, the systems, the link from Bay.
-5. `2bd2f22` browser tests, its `qa:browser` route and `docs/map.md`; then review fixes `74f663b`, `17457fd`, `27d49a2`.
+5. `2bd2f22` browser tests, its `qa:browser` route and `docs/map.md`; then review fixes `74f663b`, `17457fd`, `27d49a2`, and stage 5's fix (the Lines sheet's stand-in keeps its link with script, so the server-rendered body is reached by keyboard; its browser test).
 
 **WP32 (#270): a switch for every line**
 1. `35a28f4` the state and the one rule. 2. `e200a1c` (kit) and `66edc02` the chips and the card's words. 3. `523c307` the map follows; a pick let go. 4. `606a8bf` the Lines view follows. 5. `854bec8` On the map first. 6. `9ec0b50` browser tests and docs; review fixes `20ba33f`, `4ba6bd8`, `a7f172b`, `245bae3`, `77e1026`, `e5940a9`, `ec2c902`.
@@ -35,9 +35,10 @@ The branch also carries the run's own `ops/zeroshot/` commits (`97732ea`, `4b9d0
 
 Run on the owner's Mac at the end of the run (stage 5), Node 24.23 against the pinned 26 (pnpm warns "Unsupported engine" on every command; CI runs 26):
 
-- [x] `pnpm build` (exit 0, "281 page(s) built") and `pnpm check` (exit 0: `@caltrip/data` 140 tests, `@caltrip/ui` 316 tests, `apps/web` "Test Files 66 passed (66) · Tests 1109 passed (1109)", `astro check` "0 errors, 0 warnings, 4 hints", "map assets ok: diagram layout 285 stations (12 omitted), 15 joins, 4 ties, 31 lines", "script-size: 281 pages at or under 70 KB gzip (largest /map/ 69.4)"); `pnpm ds:build` ("built 46 components").
-- [x] The `e2e` job's build (`PUBLIC_E2E=1`, `PUBLIC_LIVE_URL=http://live.test`) and `pnpm --filter @caltrip/web e2e`: "424 passed", "48 skipped" (46 of them `map-parity.spec.ts`, which runs only with `PARITY=1`, and two viewport skips `main` has too); none failed or was flaky. Screenshots and axe (WCAG 2.2 A/AA) at 390×844 and 1440×900 in both themes are in the Lines specs.
-- [ ] `pnpm qa:browser --no-js` (its routes include `/map/lines/`): **red, intermittently**. Three full runs on the `e2e` build: "72 runs in 17 s: 1 failed", "72 runs in 19 s: 2 failed" (with a harness change of the run's, since reverted), "72 runs in 19 s: 1 failed", each a 390×844 `/map/lines/` run with `scrollable-region-focusable×1` on the sheet's body; every other row "axe clean", Archivo loaded, and the no-script rows screenshots. Runs of fewer routes were "all clean" (`--routes /map/lines/`: "4 runs in 2 s: all clean"; the nine routes without `--no-js`: "36 runs in 16 s: all clean"; `--no-js --routes /map/,/map/lines/`: "16 runs in 9 s: all clean"). `main` has no `/map/lines/`. What was found and the ways out: `lines-diagram.md` › Known bugs. CI's `e2e` job runs this command, so it may go red there.
+- [x] `pnpm build` (exit 0, "281 page(s) built") and `pnpm check` (exit 0: `@caltrip/data` 140 tests, `@caltrip/ui` 316 tests, `apps/web` "Test Files 66 passed (66) · Tests 1109 passed (1109)", `astro check` "0 errors", "3 hints", "map assets ok: diagram layout 285 stations (12 omitted), 15 joins, 4 ties, 31 lines", "script-size: 281 pages at or under 70 KB gzip (largest /map/ 69.4)"); `pnpm ds:build` ("built 46 components").
+- [x] The `e2e` job's build (`PUBLIC_E2E=1`, `PUBLIC_LIVE_URL=http://live.test`) and `pnpm --filter @caltrip/web e2e`: "425 passed (5.9m)", "48 skipped" (46 of them `map-parity.spec.ts`, which runs only with `PARITY=1`, and two viewport skips `main` has too); none failed or was flaky. Screenshots and axe (WCAG 2.2 A/AA) at 390×844 and 1440×900 in both themes are in the Lines specs.
+- [x] `pnpm qa:browser --no-js` (its routes include `/map/lines/`) on the `e2e` build: three full runs in a row, two with CI's `--at 2026-12-17T17:57:00-08:00`, each "72 runs in 17 s: all clean". Before stage 5's fix, every full run had a 390×844 `/map/lines/` row with `scrollable-region-focusable` on the sheet's body, because the server-rendered stand-in had nothing focusable until the island hydrated (`lines-diagram.md` › Known bugs). `e2e/map-lines.spec.ts` now holds the island back and checks that state.
+- The `e2e` run also showed no failure of `map-trains.spec.ts:213`. The acceptance review saw that test fail ("Cannot fast-forward to the past") while other browsers were running; it is unchanged from `main`.
 - `pnpm live:test` not run: nothing in `services/live` changed.
 - [ ] **Not checked here:** the pull request's Pages preview, and anything on a real phone (below).
 
@@ -47,12 +48,14 @@ gzip, inline scripts included (`apps/web/scripts/script-size.mjs`), against `mai
 
 | page | without `PUBLIC_LIVE_URL` | `e2e` job's build (`PUBLIC_LIVE_URL=http://live.test`) |
 | --- | --- | --- |
-| `/map/` | 70,013 → 71,096 B (+1,083) | 70,684 → 71,659 B (+975) |
-| `/map/palo-alto/` | 67,970 → 68,800 B (+830) | 68,652 → 69,363 B (+711) |
+| `/map/` | 70,013 → 71,096 B (+1,083) | 70,684 → 71,660 B (+976) |
+| `/map/palo-alto/` | 67,970 → 68,800 B (+830) | 68,652 → 69,364 B (+712) |
 | `/map/palo-alto/platforms/` | 64,965 → 65,792 B (+827) | 65,681 → 66,357 B (+676) |
-| `/map/lines/` | new, 61,712 B | new, 62,272 B |
+| `/map/lines/` | new, 61,712 B | new, 62,277 B |
 
-Each package held its own limit (WP30 ≤ 500 B on `/map/`, an Area and a Station page; WP32 ≤ 500 B on `/map/`; WP31 ≤ 300 B on any map page but Lines); the per-package figures are in `docs/map.md` › Performance budget. `/map/` in the deploy's kind of build is **21 B under** the 71,680 B cap that `e2e/script-size.spec.ts` holds.
+The column without `PUBLIC_LIVE_URL` was measured before stage 5's fix. The fix moved the `e2e` figures by 0 to 5 B.
+
+Each package held its own limit (WP30 ≤ 500 B on `/map/`, an Area and a Station page; WP32 ≤ 500 B on `/map/`; WP31 ≤ 300 B on any map page but Lines); the per-package figures are in `docs/map.md` › Performance budget. `/map/` in the deploy's kind of build is **20 B under** the 71,680 B cap that `e2e/script-size.spec.ts` holds. The deploy's Sentry loader (`components/Sentry.astro`, added when `PUBLIC_SENTRY_DSN` is set) is in no measured build, so the owner should measure a deploy's `/map/`.
 
 ## What is illustrative
 

@@ -37,7 +37,7 @@ Written at the end of the Lines run (2026-12-14), which built WP30, WP32 and WP3
 
 ## Done when
 
-- [x] `pnpm build && pnpm check` green, `pnpm ds:build` green (the kit changed); `/map/`'s first script before and after: see below and `docs/map.md` › Performance budget. WP32 alone, gzip, inline scripts included: without `PUBLIC_LIVE_URL` `/map/` 70,488 → 70,971 B (+483, within its 500 B); in the `e2e` job's build 71,054 → 71,533 B (+479). The run's end against `main`: `/map/` 70,013 → 71,096 B, and 70,684 → 71,659 B in the `e2e` build (21 B under the cap).
+- [x] `pnpm build && pnpm check` green, `pnpm ds:build` green (the kit changed); `/map/`'s first script before and after: see below and `docs/map.md` › Performance budget. WP32 alone, gzip, inline scripts included: without `PUBLIC_LIVE_URL` `/map/` 70,488 → 70,971 B (+483, within its 500 B); in the `e2e` job's build 71,054 → 71,533 B (+479). The run's end against `main`: `/map/` 70,013 → 71,096 B, and 70,684 → 71,660 B in the `e2e` build (20 B under the cap).
 - [x] Unit tests pin the rule from every starting state (all on, some off, the last line off, a line on from a system off, the system's own switch from each, the usual systems), storage blocked, odd or naming a lost line, the card's words with some lines off, and `lineFeatures` and the train layers leaving a switched-off line out.
 - [x] Browser tests at 1440×900 and 390×844, both themes (`e2e/map-line-switches.spec.ts`): six chips pressed; Green off leaving five lines, no Green train and "5 of 6 lines"; the other five off switching BART off; Green on from there switching BART on with Green alone; BART's switch giving all six; a reload keeping the set; the pane's order.
 - [x] With the keyboard alone: from the Systems switches into BART's card, a line off and on, every step visible, each chip's name and state (the spec's keyboard test reads the accessible names and `aria-pressed`). Not checked with a screen reader running.
@@ -47,7 +47,7 @@ Written at the end of the Lines run (2026-12-14), which built WP30, WP32 and WP3
 
 ## Known bugs and rough edges
 
-- None found by this run's checks. `/map/` has 21 B of first-script budget left in the `e2e` build (see `docs/map.md` › Performance budget).
+- None found by this run's checks. `/map/` has 20 B of first-script budget left in the `e2e` build (see `docs/map.md` › Performance budget).
 
 ## Noticed outside scope
 

@@ -41,7 +41,7 @@ The run built WP31 after WP30 and WP32, without WP25 (#232) or WP27 (#247): the 
 
 ## Done when
 
-- [x] `pnpm build && pnpm check` green; first script, gzip, before and after for `/map/lines/` and `/map/`: WP31 in all, against WP32's end, in the `e2e` job's build `/map/` 71,533 → 71,656 B (+123), `/map/lines/` 58,788 → 62,180 B (+3,392); at the run's end `/map/` 71,659 B and `/map/lines/` 62,272 B in that build (`docs/map.md` › Performance budget, `lines-run.md`). No map page but Lines grew by more than 300 B.
+- [x] `pnpm build && pnpm check` green; first script, gzip, before and after for `/map/lines/` and `/map/`: WP31 in all, against WP32's end, in the `e2e` job's build `/map/` 71,533 → 71,656 B (+123), `/map/lines/` 58,788 → 62,180 B (+3,392); at the run's end `/map/` 71,660 B and `/map/lines/` 62,277 B in that build (`docs/map.md` › Performance budget, `lines-run.md`). No map page but Lines grew by more than 300 B.
 - [x] Unit tests pin a train's place between two stops, standing, with no previous stop and against the line's order (`lines/trainPlace.test.ts`, `lines/strip.test.ts`); every system's line labels unique (`baymap/lineLabel.test.ts`); a row's words for an estimated, a reported and a timetable place, and with the destination or a stop missing (`strip.test.ts`); a line with no trains; the chosen line following a pick.
 - [x] Browser tests at 1440×900 and 390×844 on the fixture network (`e2e/map-lines-live.spec.ts`, `e2e/map-lines-trains.spec.ts`): a BART train's mark between the two stops its row names; a tap picks it (badge, card, `aria-pressed`, `?train=`) and a second lets it go; BART Green chosen in the select; a stop's Yellow chip; a station's mark picking it with `?stop=` and a train's pick clearing it; a pinch stepping the size with the page not zooming (390); a page opened with `?train=` showing the train in the visible part.
 - [x] With the keyboard alone: from the select to a BART train picked and back, every step visible, the mark ringed (`map-lines-live.spec.ts` › the keyboard alone); a row's accessible name in full and the pick said once in the polite region. Not checked with a screen reader running.
@@ -52,8 +52,10 @@ The run built WP31 after WP30 and WP32, without WP25 (#232) or WP27 (#247): the 
 ## Known bugs and rough edges
 
 - At 390 × 844 with a train picked at half, the train's badge can sit just above the shortcut control, the sheet's top close under it (`train-390-*.png`); where it opens is judged against the peek, not the half the pick raises the sheet to.
-- The Lines sheet's body can be, for a moment after hydration, a scroller with nothing focusable, which `pnpm qa:browser` caught intermittently at 390 (`lines-diagram.md` › Known bugs).
-- `/map/`'s first script is 21 B under the cap in the `e2e` job's build.
+- At 390 × 844 with the sheet at full, a ringed train mark scrolled to the top of the drawing sits under the header's chips and is barely visible (the acceptance review's note).
+- `/map/`'s first script is 20 B under the cap in the `e2e` job's build. The deploy's Sentry loader (`components/Sentry.astro`, only when `PUBLIC_SENTRY_DSN` is set) is in no measured build, so the owner should measure a deploy's `/map/`.
+
+The Lines sheet's body before hydration, which this list first gave as a moment after hydration, was fixed in stage 5 (`lines-diagram.md` › Known bugs).
 
 ## Noticed outside scope
 
