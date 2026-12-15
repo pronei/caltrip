@@ -224,38 +224,57 @@ test.describe("with the live service down", () => {
   });
 });
 
+/**
+ * The strip where a rider can use it: on a phone, the sheet raised from peek to half at it by a line chosen on the
+ * drawing (Caltrain's, the line shown at first), as item 6 has it; from 900px it is in the pane already.
+ */
+async function toStrip(page: Page) {
+  if (page.viewportSize()!.width >= 900) return;
+  await page.locator('[data-lines-region] path[data-line="caltrain"]').first().dispatchEvent("click");
+  await expect(page.locator('[data-sheet="half"]')).toBeAttached();
+  await expect(page.getByLabel("Line", { exact: true })).toBeInViewport();
+}
+
+for (const vp of VIEWPORTS) {
+  test.describe(`the strip at ${vp.width}×${vp.height}`, () => {
+    test.use({ viewport: vp });
+
+    test("choosing BART Green shows Green's stops and trains and no other line's", async ({ page }) => {
+      await open(page);
+      await toStrip(page);
+      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
+      const { m } = await greenTrain(page);
+      const stopRows = await strip(page).locator("[data-stop-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stop-row")));
+      expect(stopRows).toEqual(stopsOf(m, "bart:green"));
+      const trainRows = await strip(page).locator("[data-train-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-train-row")));
+      expect(trainRows.length).toBeGreaterThan(0);
+      const green = new Set(NETWORK.vehicles.filter((x) => x.line === "bart:green").map((x) => x.id));
+      for (const id of trainRows) expect(green.has(id!), id!).toBe(true);
+      await expect(strip(page).locator("h3")).toContainText("Green line");
+      await expect(strip(page).locator("h3")).toContainText(`${trainRows.length} train`);
+      // The drawing casts the chosen line.
+      await expect(page.locator('[data-lines-region] [data-chosen="bart:green"]').first()).toBeAttached();
+    });
+
+    test("a stop's Yellow chip switches to Yellow with that stop in view and focused", async ({ page }) => {
+      await open(page);
+      await toStrip(page);
+      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      const m = await model(page);
+      const both = stopsOf(m, "bart:green").find((id) => m.stations.find((s) => s.id === id)!.lines.includes("bart:yellow"))!;
+      const chip = strip(page).locator(`li:has([data-stop-row="${both}"])`).getByRole("button", { name: "Show this stop on the Yellow line" });
+      await chip.click();
+      await expect(strip(page)).toHaveAttribute("data-strip", "bart:yellow");
+      const stop = strip(page).locator(`[data-stop-row="${both}"]`);
+      await expect(stop).toBeFocused();
+      await expect(stop).toBeInViewport();
+    });
+  });
+}
+
 test.describe("the strip", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
-
-  test("choosing BART Green shows Green's stops and trains and no other line's", async ({ page }) => {
-    await open(page);
-    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
-    await expect(strip(page)).toHaveAttribute("data-strip", "bart:green");
-    const { m } = await greenTrain(page);
-    const stopRows = await strip(page).locator("[data-stop-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stop-row")));
-    expect(stopRows).toEqual(stopsOf(m, "bart:green"));
-    const trainRows = await strip(page).locator("[data-train-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-train-row")));
-    expect(trainRows.length).toBeGreaterThan(0);
-    const green = new Set(NETWORK.vehicles.filter((x) => x.line === "bart:green").map((x) => x.id));
-    for (const id of trainRows) expect(green.has(id!), id!).toBe(true);
-    await expect(strip(page).locator("h3")).toContainText("Green line");
-    await expect(strip(page).locator("h3")).toContainText(`${trainRows.length} train`);
-    // The drawing casts the chosen line.
-    await expect(page.locator('[data-lines-region] [data-chosen="bart:green"]').first()).toBeAttached();
-  });
-
-  test("a stop's Yellow chip switches to Yellow with that stop in view and focused", async ({ page }) => {
-    await open(page);
-    await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
-    const m = await model(page);
-    const both = stopsOf(m, "bart:green").find((id) => m.stations.find((s) => s.id === id)!.lines.includes("bart:yellow"))!;
-    const chip = strip(page).locator(`li:has([data-stop-row="${both}"])`).getByRole("button", { name: "Show this stop on the Yellow line" });
-    await chip.click();
-    await expect(strip(page)).toHaveAttribute("data-strip", "bart:yellow");
-    const stop = strip(page).locator(`[data-stop-row="${both}"]`);
-    await expect(stop).toBeFocused();
-    await expect(stop).toBeInViewport();
-  });
 
   test("a stroke on the drawing chooses its line", async ({ page }) => {
     await open(page);
