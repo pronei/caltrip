@@ -516,7 +516,7 @@ test.describe("a network view days from the page's clock", () => {
     expect(withOld.positions).toContain("511's last report is more than 10 minutes old, so it isn't used.");
     // Each counts its lines first (WP32): this week's network file's.
     for (const [id, lines] of [["bart", "6 lines"], ["vta", "4 lines"], ["muni", "6 lines"]]) {
-      await expect(page.locator(`[data-system-card='${id}'] button[aria-expanded]`), id).toHaveText(new RegExp(`, ${lines} · Live data is more than 10 minutes old$`));
+      await expect(page.locator(`[data-system-card='${id}'] [data-head]`), id).toHaveText(new RegExp(`, ${lines} · Live data is more than 10 minutes old$`));
     }
     // The same view, current (moved to the page's clock), is drawn as before.
     const now = await seen(await ctx.newPage(), { network: EVENING_NETWORK });

@@ -149,8 +149,9 @@ test.describe("line switches by keyboard", () => {
       const r = a.getBoundingClientRect();
       return a.matches(":focus-visible") && a.checkVisibility({ visibilityProperty: true }) && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
     });
-    // Caltrain's head, its switch, then BART's head: Enter opens it.
-    await page.locator("[data-system-card='caltrain'] button[aria-expanded]").focus();
+    // On the map's heading, Caltrain's switch (its head is words: one line, no chips), then BART's head: Enter opens it.
+    await expect(head(page)).toHaveCount(1);
+    await page.locator("#bay-systems").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(head(page)).toBeFocused();

@@ -1,9 +1,11 @@
-// Each system's key, for its card under On the map (the kit's SystemCard) and for the plain list readers without
-// script get in its place: its lines by name and colour, the train marks it can ever show, its stop marks and where
-// it meets Caltrain, and how often the service asks it. Bay-mode code: only ./OnTheMap.tsx imports it.
+// Each system's part of the Key under On the map's cards (the owner's review, 2026-12-15: one key for every system,
+// outside the cards): its lines by name and colour (listed only without script, where there are no chips), the train
+// marks it can ever show, its stop marks and where it meets Caltrain, and how often the service asks it. Bay-mode
+// code: only ./OnTheMap.tsx imports it.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
-import { ConnectionMark, TrainChip, TrainMark, type SystemLegend, type TrainMarkState } from "@caltrip/ui";
+import { ConnectionMark, TrainChip, TrainMark, type TrainMarkState } from "@caltrip/ui";
+import type { ReactNode } from "react";
 import type { Heard } from "../../lib/heard";
 import { cardNote, GETTING_LIVE, LIVE_OLD, LIVE_UNHEARD, systemHow } from "../cardWords";
 import { NO_LIVE_DATA } from "../words";
@@ -13,6 +15,26 @@ import p from "./OnTheMap.module.css";
  * The marks each system's trains can ever have, as the map draws what the service sends (chips.ts › netMarkState):
  * BART publishes stop times, so its trains are only ever estimated; only Caltrain's are ever placed by the timetable.
  */
+/** One system's key: what the Key lists for it, section by section. */
+export type SystemLegend = {
+  /** Caltrain's Express, Limited and Local chips. */
+  services?: ReactNode;
+  lines?: { name: string; color: string }[];
+  /** "Lines", or "Routes" for ferries. */
+  linesHead?: string;
+  linesNote?: string;
+  /** "Trains", or "Boats" for ferries. */
+  marksHead: string;
+  marks: { mark: ReactNode; label: string }[];
+  /** "Stations", or "Stops" for Muni Metro. */
+  stopsHead?: string;
+  stops?: { mark: ReactNode; label: string }[];
+  /** Said beneath the marks when the system has no live data: its lines and stations still show, and no trains. */
+  noLive?: string;
+  /** The last line: how often the system is asked. */
+  how: string;
+};
+
 const MARKS: Record<SystemId, [TrainMarkState, string][]> = {
   caltrain: [["reported", "Reported"], ["ageing", "Getting old"], ["estimated", "Estimated"], ["timetable", "From the timetable"]],
   bart: [["estimated", "Estimated: BART publishes stop times, not positions"]],

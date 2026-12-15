@@ -1,5 +1,4 @@
-/* On the map (OnTheMap, systemKeys): the system cards, their keys' marks and the plain keys for readers without
-   script. Its own module, so its class names travel in the Bay mode's chunk, not the map's first script on every page.
+/* On the map (OnTheMap, systemKeys): the system cards, and the Key under them, one card for every system's marks. Its own module, so its class names travel in the Bay mode's chunk, not the map's first script on every page.
    Measurements from the Map pane canvas (docs/design/map-pane/source/pane.css), on tokens. */
 /* The heading takes focus from the phone's Systems button: a ring when a keyboard sent it there, none for a tap. */
 .target:focus { outline: none; }
@@ -12,7 +11,8 @@
 /* Keys' marks: Caltrain's services as a chip and a word; another system's stop as a ring in its colour. */
 .service { display: inline-flex; align-items: center; gap: 6px; }
 .ring { display: inline-block; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; background: var(--ct-surface); box-shadow: inset 0 0 0 2px var(--sys); }
-/* Without script: each system's key as plain lists. */
+/* The Key: one card under the system cards (the owner's review, 2026-12-15), each system's marks as plain lists. */
+.key { padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); border-radius: var(--ct-radius-control); box-shadow: inset 0 0 0 1px var(--ct-border); }
 .plainKey + .plainKey { margin-top: var(--ct-space-4); }
 .plainName { margin: var(--ct-space-2) 0 0; font-size: 15px; line-height: 20px; font-weight: 800; }
 .plainHead { margin: var(--ct-space-2) 0 var(--ct-space-1); color: var(--ct-ink-3); }

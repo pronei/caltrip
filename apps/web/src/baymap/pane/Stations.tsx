@@ -1,6 +1,6 @@
 // The stations, San Francisco to Gilroy: each a link to its Area, its mark on a line drawn down the list. Express stops
 // read three ways at once: the mark, the name in bold, and the kit's Express badge. What the marks mean is in
-// Caltrain's card under On the map, so there is no key here.
+// the Key under On the map's cards, so there is no key here.
 import type { SystemId } from "@caltrip/data/network";
 import { ConnectionMark, ServiceBadge } from "@caltrip/ui";
 import { cx } from "../../map/format";
@@ -28,7 +28,7 @@ export function Stations({ stations, interchanges }: { stations: MapStation[]; i
   return (
     <nav className={p.sec} aria-labelledby="bay-stations" data-stations="">
       <h3 id="bay-stations" className={cx(p.label, "ct-text-label")}>Stations, San Francisco to Gilroy</h3>
-      <p className={p.stationsNote}>What each station mark means is in Caltrain’s card, under On the map.</p>
+      <p className={p.stationsNote}>What each station mark means is in the Key, under On the map.</p>
       <ol className={p.stations}>
         {stations.map((st) => {
           const systems = interchanges[st.id] ?? [];

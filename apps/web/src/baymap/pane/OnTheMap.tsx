@@ -1,12 +1,14 @@
 // On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (press a head to
-// open its key, again to close it, the switch beside it to show or hide the system; one switched on out of view
-// offers "Show it"), then Roads, the traffic switch.
-// The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
-// from the same data, ending with what needs script rather than with anything about live data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
-// is there whenever the set isn't the usual four. Bay-mode code: only ../bay.tsx imports it.
+// open its lines' chips, again to close them, the switch beside it to show or hide the system; one switched on out of
+// view offers "Show it"); under the cards a status line says when one system or none is on, and "Show the usual
+// systems" is there whenever the set isn't the usual four. Then the Key, one group for every system switched on (the
+// owner's review of 2026-12-15 took each system's key out of its card), and Roads, the traffic switch.
+// The switches need script, so without it the cards and Roads are hidden and the Key lists the usual four systems'
+// marks, from the same data, each ending with what needs script rather than with anything about live data.
+// Bay-mode code: only ../bay.tsx imports it.
 import type { NetworkSystemStatus } from "@caltrip/data/live/browser";
 import { SYSTEM_DEFAULT_ON, SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { SystemCard, useSystemCards, type SystemLegend } from "@caltrip/ui";
+import { SystemCard, useSystemCards } from "@caltrip/ui";
 import type { ReactNode } from "react";
 import { cx, formatClock } from "../../map/format";
 import type { MapStation } from "../../map/model";
@@ -17,7 +19,7 @@ import { TIMETABLE, TIMETABLE_FAILED, type TimetableWait } from "../sheets";
 import type { SystemsOn } from "../systems";
 import { cardNote, setStatus } from "../cardWords";
 import { HHMM, systemNote } from "../words";
-import { legendFor } from "./systemKeys";
+import { legendFor, type SystemLegend } from "./systemKeys";
 import { ShowUsual } from "./Usual";
 import p from "./OnTheMap.module.css";
 import pane from "./pane.module.css";
@@ -26,7 +28,7 @@ import pane from "./pane.module.css";
  * The line switches, from the island through the Bay pane (WP32). `off`: the lines switched off one by one
  * (../lineSwitch.ts), for the way back. `card`: each card's chips and, with some lines off, the count of those drawn
  * and their trains (./LineChips.tsx › lineCards), once the island has loaded them after hydration with the rule
- * (../lineParts.ts). Until then no line is off, and an open card lists its lines in its key.
+ * (../lineParts.ts). Until then no line is off, and no card opens.
  */
 export type LineSwitches = { off: ReadonlySet<string>; card?: LineCardOf };
 
@@ -92,28 +94,34 @@ function caltrainNote(c: OnTheMapProps["caltrain"], o: { on: boolean; missing: b
 }
 
 /**
- * A system's key in plain markup, for readers without script: its name, then each part of its key as a list. Its last
- * line is `how` (the service's figure, once a row has come; otherwise what needs script).
+ * One system's part of the Key: its name, then each part of its key as a list. `shown` says where it shows: a system
+ * switched on shows with script, one of the usual four without it (there the switches don't work, and the usual four
+ * are what the map draws). Its lines are listed only without script, where the cards have no chips. Its last line is
+ * how often the service asks it: with script `legend.how`, without it `plainHow` (the service's figure, once a row
+ * has come; otherwise what needs script).
  */
-function PlainKey({ id, legend, how }: { id: SystemId; legend: SystemLegend; how: ReactNode }) {
+function SystemKey({ id, legend, plainHow, shown }: { id: SystemId; legend: SystemLegend; plainHow: ReactNode; shown: { js: boolean; nojs: boolean } }) {
   const name = SYSTEM_NAME[id];
-  const list = (head: string, items: { mark: ReactNode; label: string }[]) => (
-    <>
+  const list = (head: string, items: { mark: ReactNode; label: string }[], className?: string) => (
+    <div className={className}>
       <h6 className={cx(p.plainHead, "ct-text-label")}>{head}</h6>
       <ul className={p.plainList} aria-label={`${name} ${head.toLowerCase()}`}>
         {items.map((it) => <li key={it.label}><span className={p.plainMark} aria-hidden="true">{it.mark}</span>{it.label}</li>)}
       </ul>
-    </>
+    </div>
   );
+  const how = (what: ReactNode, where: string) => <p className={cx(p.plainNote, where)}>{what}</p>;
   return (
-    <div className={p.plainKey}>
+    <div className={cx(p.plainKey, shown.js ? (shown.nojs ? undefined : "ct-js-only") : "ct-nojs-only")} data-key-system={id}>
       <h5 className={p.plainName}>{name}</h5>
       {legend.services ? <><h6 className={cx(p.plainHead, "ct-text-label")}>Service</h6><p className={p.plainList}>{legend.services}</p></> : null}
-      {legend.lines?.length ? list(legend.linesHead ?? "Lines", legend.lines.map((l) => ({ mark: <span className={p.plainSwatch} style={{ background: l.color }} />, label: l.name }))) : null}
+      {legend.lines?.length ? list(legend.linesHead ?? "Lines", legend.lines.map((l) => ({ mark: <span className={p.plainSwatch} style={{ background: l.color }} />, label: l.name })), "ct-nojs-only") : null}
+      {legend.linesNote ? <p className={cx(p.plainNote, "ct-js-only")}>{legend.linesNote}</p> : null}
       {list(legend.marksHead, legend.marks)}
       {legend.noLive ? <p className={p.plainNote}>{legend.noLive}</p> : null}
       {legend.stops?.length ? list(legend.stopsHead ?? "Stations", legend.stops) : null}
-      <p className={p.plainNote}>{how}</p>
+      {shown.js ? how(legend.how, "ct-js-only") : null}
+      {shown.nojs ? how(plainHow, "ct-nojs-only") : null}
     </div>
   );
 }
@@ -148,11 +156,11 @@ export function OnTheMap(props: OnTheMapProps) {
   return (
     <section className={pane.sec} aria-labelledby={props.headingId}>
       <h3 id={props.headingId} className={cx(pane.label, p.target, "ct-text-label")} tabIndex={-1}>On the map</h3>
-      <div className={p.group} role="group" aria-labelledby={`${props.headingId}-rail`}>
-        <h4 id={`${props.headingId}-rail`} className={p.groupH}>Rail and ferries <span className="ct-js-only">· open one for its key</span></h4>
-        {/* The switches need script; without it, each key is listed below instead. */}
-        <div className={cx(p.cards, "ct-js-only")}>
-          {each.map(({ id, on, missing, legend, note, chips }) => (
+      {/* The switches need script; without it the Key below lists the usual systems' marks. */}
+      <div className={cx(p.group, "ct-js-only")} role="group" aria-labelledby={`${props.headingId}-rail`}>
+        <h4 id={`${props.headingId}-rail`} className={p.groupH}>Rail and ferries <span>· open one for its lines</span></h4>
+        <div className={p.cards}>
+          {each.map(({ id, on, missing, note, chips }) => (
             <SystemCard
               key={id}
               system={id}
@@ -163,18 +171,21 @@ export function OnTheMap(props: OnTheMapProps) {
               onSwitch={(v) => props.onSystem(id, v)}
               state={cards.stateOf(id)}
               onToggle={() => cards.toggle(id)}
-              legend={legend}
               chips={chips}
               action={on && props.offScreen?.includes(id) ? { note: "Off screen", label: "Show it", onAction: () => props.onShow?.(id) } : undefined}
             />
           ))}
         </div>
-        <div className="ct-nojs-only">
-          {each.map(({ id, legend, plainHow }) => <PlainKey key={id} id={id} legend={legend} how={plainHow} />)}
-        </div>
         {/* One polite region, there from the first render, so a change to it is announced: which system is alone, or none. */}
         <p className={p.status} role="status">{setStatus(props.systems)}</p>
         {usual ? null : <ShowUsual onClick={props.onUsual} />}
+      </div>
+      {/* The Key: one card for every system, under the cards, grouped by system in the cards' order. With script, the
+          systems switched on; without it, the usual four. */}
+      <div className={cx(p.group, p.key)} role="group" aria-labelledby={`${props.headingId}-key`} data-key="">
+        <h4 id={`${props.headingId}-key`} className={p.groupH}>Key</h4>
+        {each.map(({ id, on, legend, plainHow }) => (on || SYSTEM_DEFAULT_ON[id] ? <SystemKey key={id} id={id} legend={legend} plainHow={plainHow} shown={{ js: on, nojs: SYSTEM_DEFAULT_ON[id] }} /> : null))}
+        {each.some((e) => e.on) ? null : <p className={cx(p.plainNote, "ct-js-only")} data-key-none="">No system is on the map, so there are no marks to explain. Switch one on above to see its key here.</p>}
       </div>
       {/* Traffic is a switch too: without script there is nothing to show here. */}
       <div className={cx(p.group, "ct-js-only")} role="group" aria-labelledby={`${props.headingId}-roads`}>

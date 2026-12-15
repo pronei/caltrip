@@ -100,19 +100,21 @@ const hills: Step = async (page) => {
   await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "");
 };
 /**
- * Board 51: the pane scrolled to On the map, Caltrain's card open, the pointer resting on BART's head. The board drew
- * BART's key peeking; since the owner's review of 2026-12-15 pointing opens nothing, so BART's card stays closed.
+ * Board 51: the pane scrolled to On the map, a card open, the pointer resting on the next head. The board drew
+ * Caltrain's key open and BART's peeking. Since the owner's review of 2026-12-15 pointing opens nothing, an opened card
+ * holds only its lines' chips and Caltrain (one line) has none to open, its marks being in the Key under the cards: so
+ * BART's card is open and VTA's, pointed at, stays closed.
  */
 const systems: Step = async (page) => {
   await page.locator("#bay-systems").evaluate((h) => h.scrollIntoView({ block: "start" }));
   const head = (id: string) => page.locator(`[data-system-card="${id}"] button[aria-expanded]`);
-  await head("caltrain").click();
-  await expect(page.locator('[data-system-card="caltrain"]')).toHaveAttribute("data-state", "open");
+  await head("bart").click();
+  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "open");
   await page.mouse.move(700, 450);
   await settled(page);
-  await head("bart").hover();
+  await head("vta").hover();
   await page.waitForTimeout(300);
-  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "rest");
+  await expect(page.locator('[data-system-card="vta"]')).toHaveAttribute("data-state", "rest");
 };
 /** Board 62: the Systems button, then BART's card opened (a tap opens it). */
 const phoneSystems: Step = async (page) => {

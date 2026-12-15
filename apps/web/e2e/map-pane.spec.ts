@@ -912,7 +912,7 @@ test.describe("a quiet line with two timetable links, on a phone", () => {
 const UNKNOWN = ["No Caltrain trains", "0 trains", "No live data right now"];
 test.describe("before its data comes, and without script", () => {
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
-  const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] button[aria-expanded]`);
+  const head = (page: Page, id: string) => page.locator(`[data-system-card='${id}'] [data-head]`);
   // A system with several lines counts them before anything else (WP32): this week's network file's.
   const COUNTED: Record<string, string> = { bart: "6 lines", vta: "4 lines", muni: "6 lines" };
   const said = (id: string, words: string) => new RegExp(`, ${COUNTED[id]} · ${words}$`);
@@ -936,8 +936,9 @@ test.describe("before its data comes, and without script", () => {
     }
     await page.goto("/map/");
     await expect(page.locator("[data-trains]")).toContainText("Train positions need script. The timetable has every train.");
-    const lasts = await page.locator(".ct-nojs-only h5").evaluateAll((hs) => hs.map((h) => h.parentElement!.lastElementChild!.textContent));
-    expect(lasts).toEqual(["Live positions need script. The timetable has every train.", ...Array(5).fill("Live positions need script.")]);
+    // The Key without script: the usual four.
+    const lasts = await page.locator("[data-key] [data-key-system] h5").filter({ visible: true }).evaluateAll((hs) => hs.map((h) => h.parentElement!.lastElementChild!.textContent));
+    expect(lasts).toEqual(["Live positions need script. The timetable has every train.", ...Array(3).fill("Live positions need script.")]);
     await ctx.close();
   });
 
@@ -1016,8 +1017,12 @@ test.describe("before its data comes, and without script", () => {
 
 // The system cards (WP23, boards 33, 51, 62, 66, 76): a click, Enter, Space or tap opens a card in the list and the
 // cards below make room; the switch beside the head opens nothing. Since the owner's review of 2026-12-15 pointing at a
-// head opens nothing either (the hover peek is gone). Opening flips aria-expanded once.
-const heads = (page: Page) => page.locator("[data-system-card] button[aria-expanded]");
+// head opens nothing either (the hover peek is gone), and an opened card holds only its lines' chips: Caltrain, with
+// one line, has none, so its head is words and not a button. Opening flips aria-expanded once.
+/** Each card's head: a button, or Caltrain's words. */
+const heads = (page: Page) => page.locator("[data-system-card] [data-head]");
+/** The line switches' chunk has come after hydration: BART's head is a button that opens to its chips. */
+const chipsReady = (page: Page) => expect(page.locator("[data-system-card=bart] button[aria-expanded]")).toHaveCount(1);
 const cardAt = (page: Page, i: number) => page.locator("[data-system-card]").nth(i);
 /** Each head's top, to the pixel. */
 const ys = (page: Page) => heads(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -1040,6 +1045,7 @@ async function toCards(page: Page) {
     p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top;
   });
   await scrollStill(page);
+  await chipsReady(page);
 }
 /**
  * The pane's scroller has come to rest: the same scrollTop across two frames (a smooth scroll has landed, and the
@@ -1086,12 +1092,12 @@ test.describe("the cards, with motion", () => {
         await page.mouse.move(at.x, at.y, { steps: 3 });
         // Well past the 150 ms the old hover waited.
         await page.waitForTimeout(400);
-        expect(await cardAt(page, i).locator('[role="region"]').count(), `card ${i + 1}'s key, pointed at`).toBe(0);
+        expect(await cardAt(page, i).locator("[data-chips]").count(), `card ${i + 1}'s chips, pointed at`).toBe(0);
       }
       expect(opened, "no card opened while pointed at").toEqual([]);
       expect(await ys(page), "nothing moved").toEqual(tops);
       if (size.width < 900) await expect(page.locator(shell), "the sheet stayed at half").toHaveAttribute("data-sheet", "half");
-      await expect(page.locator('[data-system-card] [role="region"]')).toHaveCount(0);
+      await expect(page.locator("[data-system-card] [data-chips]")).toHaveCount(0);
       // A press opens it.
       await heads(page).nth(1).click();
       await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
@@ -1108,7 +1114,7 @@ test.describe("the cards, with motion", () => {
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
     await page.mouse.move(700, 450);
-    // The Carry has landed: the cards above stay, every card below has moved down by the key's height.
+    // The Carry has landed: the cards above stay, every card below has moved down by the chips' height.
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
     const opened = await ys(page);
     expect(opened.slice(0, 2)).toEqual(tops.slice(0, 2));
@@ -1147,9 +1153,11 @@ test.describe("the cards, with motion", () => {
 test.describe("the cards, on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keyboard: Tab goes head, switch, next head; Enter opens; the pane button folds it away and focus never lands inside", async ({ page }) => {
+  test("keyboard: Tab goes switch, next head, switch; Enter opens; the pane button folds it away and focus never lands inside", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
-    await heads(page).first().focus();
+    await chipsReady(page);
+    // Caltrain's head is words, not a stop for Tab: its switch is the first control in the cards.
+    await page.locator("#bay-systems").focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("switch", { name: "Caltrain on the map" })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -1159,7 +1167,7 @@ test.describe("the cards, on a wide screen", () => {
     await page.keyboard.press("Enter");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
-    // The key is in the list now: Tab reaches the next head past it.
+    // Closed and open again from the keyboard.
     await page.keyboard.press("Space");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Space");
@@ -1186,7 +1194,7 @@ test.describe("the cards, on a wide screen", () => {
         return !a || a === document.body || (a.closest("[inert]") === null && a.checkVisibility({ visibilityProperty: true }));
       }), `Tab ${i + 1} lands on something seen`).toBe(true);
     }
-    // And back with the keyboard: the pane returns and the pin held.
+    // And back with the keyboard: the pane returns and the card is still open.
     await show.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Hide panel" })).toHaveAttribute("aria-expanded", "true");
@@ -1232,6 +1240,36 @@ test.describe("the cards, on a wide screen", () => {
     await expect(statusLine(page)).toHaveText(ALONE);
     await page.waitForTimeout(300);
     expect(await heard()).toEqual(["bart aria-expanded=true", "caltrain aria-checked=false", `said: ${ALONE}`]);
+  });
+
+  // The owner's review, 2026-12-15: one Key for every system, outside the cards, one group a screen reader hears named.
+  test("the Key under the cards follows the switches, in the cards' order; no card holds a key", async ({ page }) => {
+    await open(page, "/map/", { network: NETWORK });
+    await chipsReady(page);
+    const key = page.getByRole("group", { name: "Key", exact: true });
+    await expect(key).toBeVisible();
+    const names = key.locator("[data-key-system]:visible h5");
+    await expect(names).toHaveText(["Caltrain", "BART", "VTA light rail", "Muni Metro"]);
+    // Under the cards, and none of it inside one.
+    const lastCard = await page.locator("[data-system-card='rail']").boundingBox();
+    expect((await key.boundingBox())!.y).toBeGreaterThan(lastCard!.y + lastCard!.height);
+    expect(await key.locator("[data-system-card]").count()).toBe(0);
+    // Switches on and off: the Key follows, in the cards' order.
+    await page.getByRole("switch", { name: "Ferries on the map" }).click();
+    await expect(names).toHaveText(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries"]);
+    await page.getByRole("switch", { name: "BART on the map" }).click();
+    await expect(names).toHaveText(["Caltrain", "VTA light rail", "Muni Metro", "Ferries"]);
+    await expect(key.locator("[data-key-system='ferry']")).toContainText("Boats");
+    // An opened card holds its chips and nothing of the key.
+    for (const id of ["bart", "vta", "muni"]) await page.locator(`[data-system-card='${id}'] button[aria-expanded]`).click();
+    await expect(page.locator("[data-system-card] [data-chips]")).toHaveCount(3);
+    expect(await page.locator("[data-system-card] :is(h5, h6, ul, [role='region'])").count()).toBe(0);
+    await expect(page.locator("[data-system-card='caltrain'] button")).toHaveCount(1);
+    await expect(page.locator("[data-system-card='caltrain'] button")).toHaveAttribute("role", "switch");
+    // Every system off: a sentence in place of the marks.
+    for (const name of ["Caltrain on the map", "VTA light rail on the map", "Muni Metro on the map", "Ferries on the map"]) await page.getByRole("switch", { name }).click();
+    await expect(names).toHaveCount(0);
+    await expect(key).toContainText("No system is on the map, so there are no marks to explain.");
   });
 
 });
@@ -1314,9 +1352,11 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(heading).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
     await expect(heading).toBeInViewport({ ratio: 1 });
-    // The first card's head under it is in view too, and a tap opens it, as a click does.
-    await heads(page).first().tap();
-    await expect(cardAt(page, 0)).toHaveAttribute("data-state", "open");
+    // The cards under it are in view too, and a tap on BART's head opens it, as a click does (Caltrain's, one line, has
+    // nothing to open).
+    await chipsReady(page);
+    await heads(page).nth(1).tap();
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await ctx.close();
   });
 
