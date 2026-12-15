@@ -373,6 +373,8 @@ export function LinesView(p: LinesViewProps) {
   reducedRef.current = p.reduced;
   const s = useShared();
   const pl = p.live && withStation(p.live, s, live?.model);
+  const plRef = useRef(pl);
+  plRef.current = pl;
 
   // The station in the address is read once the view is here, and let go when it goes (another view, another
   // shortcut): `?stop=` is Lines' own.
@@ -557,11 +559,13 @@ export function LinesView(p: LinesViewProps) {
     if (pl.stop) pl.onStop(null);
   };
 
-  // Escape lets a pick go, wherever focus is, and returns focus to the row that made it.
+  // Escape lets a pick go, wherever focus is, and returns focus to the row that made it. One listener for the view's
+  // life, reading the pick as last drawn: one added again after each render (an effect, after paint) missed a key
+  // pressed straight after a pick.
   useEffect(() => {
-    if (!pl || (!pl.pick && !pl.stop)) return;
     const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const pl = plRef.current;
+      if (e.key !== "Escape" || e.defaultPrevented || !pl || (!pl.pick && !pl.stop)) return;
       const from = shared.from;
       if (pl.pick) pl.onPick(null);
       if (pl.stop) pl.onStop(null);
@@ -569,7 +573,7 @@ export function LinesView(p: LinesViewProps) {
     };
     addEventListener("keydown", onEsc);
     return () => removeEventListener("keydown", onEsc);
-  }, [pl]);
+  }, []);
 
   // A pick, or the row with focus, is brought into the visible part of the region if it is outside it: at once for
   // the pick the page opened with (board 29: it opens at Lines with the pick in view), else a Glide.

@@ -294,6 +294,13 @@ describe("the view's delegation", () => {
     await click("[data-train]");
     expect(seen!.atCard).toBeNull();
   });
+  it("Escape lets a train go, the pick read as the view last drew it", async () => {
+    const l = live();
+    await show(l);
+    await act(() => root.render(createElement(LinesView, { diagramUrl: "/map/diagram.json", systems: defaults(), usual: true, reduced: true, live: { ...l, pick: "bart:1" } })));
+    await act(() => void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(l.onPick).toHaveBeenCalledWith(null, undefined);
+  });
 });
 
 describe("the island's hand-off", () => {
