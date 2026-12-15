@@ -1,4 +1,4 @@
-// A switch for every line (WP32, boards 27 and 28 of "Map: Lines"): each system's card, pinned open, holds its lines as
+// A switch for every line (WP32, boards 27 and 28 of "Map: Lines"): each system's card, opened, holds its lines as
 // Chips; a line switched off is gone from the map with its trains; the two kinds of switch never disagree (its last
 // line off switches the system off; a line on from off switches the system on with that line alone; the system's own
 // switch gives every line); the set is kept on the device; and On the map comes first in the Bay pane.
@@ -34,14 +34,14 @@ const drawnLines = (page: Page) => page.evaluate(() => (window as unknown as W).
 const trainsOn = (page: Page, line: string) => page.evaluate((l) => (window as unknown as W).__caltripTrains().filter((d) => d.line === l).length, line);
 const pressed = async (page: Page) => (await chips(page).evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-pressed"))));
 
-/** BART's card pinned open, its chips there (they arrive after hydration). On a phone, the sheet raised to its switches. */
+/** BART's card opened, its chips there (they arrive after hydration). On a phone, the sheet raised to its switches. */
 async function openBart(page: Page, phone: boolean) {
   if (phone) {
     await page.locator("button[data-systems-button]").click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
   }
   await head(page).click();
-  await expect(card(page)).toHaveAttribute("data-state", "pinned");
+  await expect(card(page)).toHaveAttribute("data-state", "open");
   await expect(chips(page)).toHaveCount(6);
 }
 
@@ -149,13 +149,13 @@ test.describe("line switches by keyboard", () => {
       const r = a.getBoundingClientRect();
       return a.matches(":focus-visible") && a.checkVisibility({ visibilityProperty: true }) && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
     });
-    // Caltrain's head, its switch, then BART's head: Enter pins it open.
+    // Caltrain's head, its switch, then BART's head: Enter opens it.
     await page.locator("[data-system-card='caltrain'] button[aria-expanded]").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(head(page)).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(card(page)).toHaveAttribute("data-state", "pinned");
+    await expect(card(page)).toHaveAttribute("data-state", "open");
     await expect(chips(page)).toHaveCount(6);
     // Head, switch, then the chips in order.
     await page.keyboard.press("Tab");

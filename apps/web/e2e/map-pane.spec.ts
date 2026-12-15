@@ -1014,10 +1014,9 @@ test.describe("before its data comes, and without script", () => {
   });
 });
 
-// The system cards (WP23, boards 33, 51, 62, 66, 76): a mouse resting on a head for 150 ms peeks its key over the cards
-// below, leaving ends it, one at a time; a click, Enter, Space or tap pins it in the list and the cards below make
-// room; the switch beside the head does neither. A peek is aria-hidden and changes nothing a screen reader hears; a pin
-// flips aria-expanded once.
+// The system cards (WP23, boards 33, 51, 62, 66, 76): a click, Enter, Space or tap opens a card in the list and the
+// cards below make room; the switch beside the head opens nothing. Since the owner's review of 2026-12-15 pointing at a
+// head opens nothing either (the hover peek is gone). Opening flips aria-expanded once.
 const heads = (page: Page) => page.locator("[data-system-card] button[aria-expanded]");
 const cardAt = (page: Page, i: number) => page.locator("[data-system-card]").nth(i);
 /** Each head's top, to the pixel. */
@@ -1058,53 +1057,63 @@ async function scrollStill(page: Page) {
 test.describe("the cards, with motion", () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
-  test("sweeping down all six heads at speed opens none; resting opens one; nothing below it moves", async ({ page }) => {
-    await open(page, "/map/", { network: NETWORK });
-    await toCards(page);
-    await expect(heads(page)).toHaveCount(6);
-    const tops = await ys(page);
-    const m = await middles(page);
-    // One pass from above the first head to below the last: a few milliseconds a head, far under the 150 ms rest.
-    const peeks: string[] = [];
-    await page.exposeFunction("__peeked", (id: string) => peeks.push(id));
-    await page.evaluate(() => new MutationObserver((rs) => {
-      for (const r of rs) {
-        const el = r.target as HTMLElement;
-        if (el.dataset.state === "peek") (window as unknown as { __peeked(id: string): void }).__peeked(el.dataset.systemCard!);
+  // The owner's review, 2026-12-15: no card on hover. A pointer resting on a head shows nothing new, at any width.
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`at ${size.width}, a pointer resting on each head opens nothing and moves nothing; a press opens one`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await open(page, "/map/", { network: NETWORK });
+      if (size.width < 900) {
+        await page.locator("button[data-systems-button]").click();
+        await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
       }
-    }).observe(document.querySelector("[data-system-card]")!.parentElement!, { attributes: true, attributeFilter: ["data-state"], subtree: true }));
-    await page.mouse.move(m[0].x, m[0].y - 40);
-    await page.mouse.move(m[5].x, m[5].y + 40, { steps: 12 });
-    await page.mouse.move(700, 450);
-    await page.waitForTimeout(300);
-    expect(peeks, "no card peeked during the sweep").toEqual([]);
-    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(0);
-    // Resting on BART's head: its key peeks over the cards below, which stay where they were.
-    await page.mouse.move(m[1].x, m[1].y);
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
-    await expect(page.locator('[data-system-card][data-state="peek"]')).toHaveCount(1);
-    await expect(cardAt(page, 1).locator('[role="region"]')).toHaveAttribute("aria-hidden", "true");
-    expect(await ys(page)).toEqual(tops);
-    // Leaving the head ends the peek at once.
-    await page.mouse.move(700, 450);
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
-  });
+      await toCards(page);
+      await expect(heads(page)).toHaveCount(6);
+      // The sheet's rise to half has landed before anything is measured.
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await scrollStill(page);
+      const opened: string[] = [];
+      await page.exposeFunction("__opened", (id: string) => opened.push(id));
+      await page.evaluate(() => new MutationObserver((rs) => {
+        for (const r of rs) {
+          const el = r.target as HTMLElement;
+          if (el.dataset.state !== "rest") (window as unknown as { __opened(id: string): void }).__opened(el.dataset.systemCard!);
+        }
+      }).observe(document.querySelector("[data-system-card]")!.parentElement!, { attributes: true, attributeFilter: ["data-state"], subtree: true }));
+      const tops = await ys(page);
+      const m = await middles(page);
+      for (const [i, at] of m.entries()) {
+        if (at.y < 0 || at.y > size.height) continue;
+        await page.mouse.move(at.x, at.y, { steps: 3 });
+        // Well past the 150 ms the old hover waited.
+        await page.waitForTimeout(400);
+        expect(await cardAt(page, i).locator('[role="region"]').count(), `card ${i + 1}'s key, pointed at`).toBe(0);
+      }
+      expect(opened, "no card opened while pointed at").toEqual([]);
+      expect(await ys(page), "nothing moved").toEqual(tops);
+      if (size.width < 900) await expect(page.locator(shell), "the sheet stayed at half").toHaveAttribute("data-sheet", "half");
+      await expect(page.locator('[data-system-card] [role="region"]')).toHaveCount(0);
+      // A press opens it.
+      await heads(page).nth(1).click();
+      await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
+      await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
+    });
+  }
 
-  test("a click pins and the cards below make room; the switch does neither", async ({ page }) => {
+  test("a click opens and the cards below make room; the switch opens nothing", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await toCards(page);
     const tops = await ys(page);
     const scrolled = await paneScroll(page);
     await heads(page).nth(1).click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
     await page.mouse.move(700, 450);
     // The Carry has landed: the cards above stay, every card below has moved down by the key's height.
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    const pinned = await ys(page);
-    expect(pinned.slice(0, 2)).toEqual(tops.slice(0, 2));
-    for (let i = 2; i < 6; i++) expect(pinned[i], `card ${i + 1}`).toBeGreaterThan(tops[i] + 40);
-    // The switch beside a resting head: the system goes off; the card neither peeks nor pins, and nothing moves.
+    const opened = await ys(page);
+    expect(opened.slice(0, 2)).toEqual(tops.slice(0, 2));
+    for (let i = 2; i < 6; i++) expect(opened[i], `card ${i + 1}`).toBeGreaterThan(tops[i] + 40);
+    // The switch beside a resting head: the system goes off; the card doesn't open, and nothing moves.
     const vtaSwitch = cardAt(page, 2).getByRole("switch");
     await vtaSwitch.hover();
     await page.waitForTimeout(300);
@@ -1113,19 +1122,19 @@ test.describe("the cards, with motion", () => {
     await page.waitForTimeout(300);
     await expect(cardAt(page, 2)).toHaveAttribute("data-state", "rest");
     await expect(heads(page).nth(2)).toHaveAttribute("aria-expanded", "false");
-    expect(await ys(page)).toEqual(pinned);
-    // The pinned card's own switch leaves it pinned.
+    expect(await ys(page)).toEqual(opened);
+    // The open card's own switch leaves it open.
     await cardAt(page, 1).getByRole("switch").click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     // Both back on. BART's note went to one line and back, so the cards below Carry: let them land before the next
     // click. Clicking VTA's switch mid-glide makes Playwright retry it as "not stable", and its retries scrollIntoView
     // with block "end", "center" or "start", scrolling the pane (and the shell) under the test.
     await cardAt(page, 1).getByRole("switch").click();
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    expect(await ys(page), "the cards below BART are back where they were").toEqual(pinned);
+    expect(await ys(page), "the cards below BART are back where they were").toEqual(opened);
     await vtaSwitch.click();
     expect(await paneScroll(page), "nothing so far has scrolled the pane").toBe(scrolled);
-    // A second click on the head unpins it, and the cards close up again with the pane where it was.
+    // A second click on the head closes it, and the cards close up again with the pane where it was.
     await heads(page).nth(1).click();
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.mouse.move(700, 450);
@@ -1133,45 +1142,12 @@ test.describe("the cards, with motion", () => {
     expect(await paneScroll(page)).toBe(scrolled);
   });
 
-  test("a peek at the foot of the pane opens upward and stays inside it", async ({ page }) => {
-    // On the map is near the pane's top now (board 27), under a pick's card: a train picked gives BART's card room
-    // above it for its key, and the window is made just short enough for the card to reach the pane's foot.
-    await open(page, "/map/?train=614", { network: NETWORK });
-    await expect(page.locator('[aria-label="The train you picked"]')).toBeVisible();
-    const bart = cardAt(page, 1);
-    const at = await bart.evaluate((card) => {
-      let p = card.parentElement!;
-      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
-      const c = card.getBoundingClientRect(), b = p.getBoundingClientRect();
-      return { foot: c.bottom - b.top + p.scrollTop, top: b.top, under: innerHeight - b.bottom };
-    });
-    // The pane's view 40px shorter than the content down to BART's foot: scrolled there, the card is at its foot.
-    await page.setViewportSize({ width: 1440, height: Math.round(at.top + at.foot - 40 + at.under) });
-    await settled(page);
-    // BART's card at the foot of what the pane shows.
-    await bart.evaluate((e) => e.scrollIntoView({ block: "end" }));
-    await scrollStill(page);
-    await heads(page).nth(1).hover();
-    await expect(bart).toHaveAttribute("data-state", "peek");
-    await expect(bart).toHaveAttribute("data-up", "true");
-    // The card's own motion done (its key's Arrive). Not the document's: the picked train's badge pulses on the Signal
-    // loop for as long as it is picked (e2e/map-badge.spec.ts), so the document always has one animation running.
-    await expect.poll(() => bart.evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
-    const inside = await bart.locator('[role="region"]').evaluate((key) => {
-      let p = key.parentElement!;
-      while (!/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
-      const k = key.getBoundingClientRect(), b = p.getBoundingClientRect();
-      return { top: k.top - b.top, bottom: b.bottom - k.bottom };
-    });
-    expect(inside.top).toBeGreaterThanOrEqual(-0.5);
-    expect(inside.bottom).toBeGreaterThanOrEqual(-0.5);
-  });
 });
 
 test.describe("the cards, on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keyboard: Tab goes head, switch, next head; Enter pins; the pane button folds it away and focus never lands inside", async ({ page }) => {
+  test("keyboard: Tab goes head, switch, next head; Enter opens; the pane button folds it away and focus never lands inside", async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await heads(page).first().focus();
     await page.keyboard.press("Tab");
@@ -1182,18 +1158,18 @@ test.describe("the cards, on a wide screen", () => {
     await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.keyboard.press("Enter");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     // The key is in the list now: Tab reaches the next head past it.
     await page.keyboard.press("Space");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Space");
     await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "true");
-    // The switch, from the keyboard: Space switches BART off without unpinning.
+    // The switch, from the keyboard: Space switches BART off and the card stays open.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("switch", { name: "BART on the map" })).toBeFocused();
     await page.keyboard.press("Space");
     await expect(page.getByRole("switch", { name: "BART on the map" })).toHaveAttribute("aria-checked", "false");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     // Back to the pane's button, which sits just before the pane, by Shift+Tab alone.
     const hide = page.getByRole("button", { name: "Hide panel" });
     for (let i = 0; i < 40 && !(await hide.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
@@ -1214,7 +1190,7 @@ test.describe("the cards, on a wide screen", () => {
     await show.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Hide panel" })).toHaveAttribute("aria-expanded", "true");
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
   });
 
   test("a card's state change is announced once", async ({ page }) => {
@@ -1241,13 +1217,14 @@ test.describe("the cards, on a wide screen", () => {
       }
     });
     const heard = () => page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
-    // A peek says nothing: its key is aria-hidden and the head's state doesn't change.
+    // Pointing says nothing: nothing opens, and the head's state doesn't change.
     await heads(page).nth(1).hover();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "peek");
+    await page.waitForTimeout(300);
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "rest");
     await page.mouse.move(700, 450);
-    // A pin: aria-expanded flips once, and no live region speaks over it.
+    // Opening: aria-expanded flips once, and no live region speaks over it.
     await heads(page).nth(1).click();
-    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
     await page.waitForTimeout(300);
     expect(await heard()).toEqual(["bart aria-expanded=true"]);
     // A switch: aria-checked flips once, and the status line says once that BART is alone.
@@ -1337,9 +1314,9 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(heading).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.querySelector('section[class*="_sheet_"]')!.getAnimations().length)).toBe(0);
     await expect(heading).toBeInViewport({ ratio: 1 });
-    // The first card's head under it is in view too, and a tap pins it, as a click does.
+    // The first card's head under it is in view too, and a tap opens it, as a click does.
     await heads(page).first().tap();
-    await expect(cardAt(page, 0)).toHaveAttribute("data-state", "pinned");
+    await expect(cardAt(page, 0)).toHaveAttribute("data-state", "open");
     await ctx.close();
   });
 
@@ -1582,7 +1559,7 @@ for (const vp of AXE_SIZES) for (const theme of ["light", "dark"] as const) for 
       if (state === "card open") {
         if (vp.name === "phone") await page.locator("button[data-systems-button]").click();
         await heads(page).nth(1).click();
-        await expect(cardAt(page, 1)).toHaveAttribute("data-state", "pinned");
+        await expect(cardAt(page, 1)).toHaveAttribute("data-state", "open");
       } else if (state === "pane away") {
         await page.getByRole("button", { name: "Hide panel" }).click();
         await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");

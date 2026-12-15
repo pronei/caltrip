@@ -7,7 +7,7 @@
 .group + .group { margin-top: var(--ct-space-4); }
 .groupH { margin: 0 0 var(--ct-space-1); font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink); }
 .groupH span { font-weight: 400; color: var(--ct-ink-2); }
-/* The kit's cards, 4px apart, in a list the peeking key is placed against. */
+/* The kit's cards, 4px apart, in a list the cards below an opened one Carry within. */
 .cards { position: relative; display: flex; flex-direction: column; gap: 4px; }
 /* Keys' marks: Caltrain's services as a chip and a word; another system's stop as a ring in its colour. */
 .service { display: inline-flex; align-items: center; gap: 6px; }

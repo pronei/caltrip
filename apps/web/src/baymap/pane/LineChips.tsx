@@ -1,4 +1,4 @@
-// A system's lines as the kit's Chips, for its card under On the map while the card is pinned open (WP32, board 27):
+// A system's lines as the kit's Chips, for its card under On the map while the card is open (WP32, board 27):
 // pressed when the line is drawn, in the key's order (server.ts › systemLines, by network.ts › byKeyName). The island
 // loads this with import() once it has hydrated (../lineParts.ts) and hands it to OnTheMap, so neither the chips nor
 // ../lineLabel are in any map page's first script (e2e/map-modes.spec.ts pins that). Without script there are none:

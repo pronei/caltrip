@@ -1,5 +1,5 @@
-// On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (point at a head
-// to peek its key, click to pin it, the switch beside it to show or hide the system; one switched on out of view
+// On the map: every layer in one place. Rail and ferries, the six systems as the kit's SystemCards (press a head to
+// open its key, again to close it, the switch beside it to show or hide the system; one switched on out of view
 // offers "Show it"), then Roads, the traffic switch.
 // The switches need script, so without it the cards and Roads are hidden and each system's key is listed instead,
 // from the same data, ending with what needs script rather than with anything about live data. Under the cards, a status line says when one system or none is on, and "Show the usual systems"
@@ -26,7 +26,7 @@ import pane from "./pane.module.css";
  * The line switches, from the island through the Bay pane (WP32). `off`: the lines switched off one by one
  * (../lineSwitch.ts), for the way back. `card`: each card's chips and, with some lines off, the count of those drawn
  * and their trains (./LineChips.tsx › lineCards), once the island has loaded them after hydration with the rule
- * (../lineParts.ts). Until then no line is off, and a card pinned open lists its lines in its key.
+ * (../lineParts.ts). Until then no line is off, and an open card lists its lines in its key.
  */
 export type LineSwitches = { off: ReadonlySet<string>; card?: LineCardOf };
 
@@ -149,7 +149,7 @@ export function OnTheMap(props: OnTheMapProps) {
     <section className={pane.sec} aria-labelledby={props.headingId}>
       <h3 id={props.headingId} className={cx(pane.label, p.target, "ct-text-label")} tabIndex={-1}>On the map</h3>
       <div className={p.group} role="group" aria-labelledby={`${props.headingId}-rail`}>
-        <h4 id={`${props.headingId}-rail`} className={p.groupH}>Rail and ferries <span className="ct-js-only">· point at one, or open it, for its key</span></h4>
+        <h4 id={`${props.headingId}-rail`} className={p.groupH}>Rail and ferries <span className="ct-js-only">· open one for its key</span></h4>
         {/* The switches need script; without it, each key is listed below instead. */}
         <div className={cx(p.cards, "ct-js-only")}>
           {each.map(({ id, on, missing, legend, note, chips }) => (
@@ -162,7 +162,6 @@ export function OnTheMap(props: OnTheMapProps) {
               missing={missing}
               onSwitch={(v) => props.onSystem(id, v)}
               state={cards.stateOf(id)}
-              onHead={(over) => cards.head(id, over)}
               onToggle={() => cards.toggle(id)}
               legend={legend}
               chips={chips}

@@ -105,7 +105,7 @@ const LOCATE_SAID: Record<LocateError, string> = {
 /**
  * The desktop pane's timing, for BayMap.module.css: it Arrives in the braking distance of its 400px (and Departs in
  * three quarters of it, there). Handed over as a value, as the kit hands brake() times to its own CSS (--ct-ms). Its
- * button's name waits the kit's rest (--ct-dur-rest), as a system card's peek does.
+ * button's name waits the kit's rest (--ct-dur-rest).
  */
 const PANE_TIMES = { "--pane-ms": `${brake(400)}ms` } as CSSProperties;
 
@@ -162,7 +162,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const [linesOff, setLinesOff] = useState<ReadonlySet<string>>(NO_LINES);
   /**
    * The line switches' chunk (../baymap/lineParts.ts), once it has come after hydration: the rule every switch goes
-   * through, the lines kept on the device, and the chips each pinned card holds. A ref: the lines it loads are state,
+   * through, the lines kept on the device, and the chips each open card holds. A ref: the lines it loads are state,
    * so its coming renders the chips too.
    */
   const lineRule = useRef<LineParts | null>(null);

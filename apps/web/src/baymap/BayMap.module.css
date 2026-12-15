@@ -218,7 +218,7 @@
 
 /* The pane's own button (wide screens): a rounded square on top of the column, 8px further from the round controls
    than they are from each other. Its chevron turns with Roll; its name shows 8px to its left after the kit's rest
-   (--ct-dur-rest, as a system card's peek waits). */
+   (--ct-dur-rest). */
 .paneButton { position: absolute; z-index: 3; top: 16px; display: none; border-radius: var(--ct-radius-control); }
 .chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 .paneButton[aria-expanded="false"] .chevron { transform: rotate(180deg); }

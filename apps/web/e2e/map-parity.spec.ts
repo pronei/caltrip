@@ -99,24 +99,28 @@ const hills: Step = async (page) => {
   await expect(page.getByRole("navigation", { name: "Map views" }).getByRole("link", { name: "Area", exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "");
 };
-/** Board 51: the pane scrolled to On the map, Caltrain's card pinned, the pointer resting on BART's head. */
+/**
+ * Board 51: the pane scrolled to On the map, Caltrain's card open, the pointer resting on BART's head. The board drew
+ * BART's key peeking; since the owner's review of 2026-12-15 pointing opens nothing, so BART's card stays closed.
+ */
 const systems: Step = async (page) => {
   await page.locator("#bay-systems").evaluate((h) => h.scrollIntoView({ block: "start" }));
   const head = (id: string) => page.locator(`[data-system-card="${id}"] button[aria-expanded]`);
   await head("caltrain").click();
-  await expect(page.locator('[data-system-card="caltrain"]')).toHaveAttribute("data-state", "pinned");
+  await expect(page.locator('[data-system-card="caltrain"]')).toHaveAttribute("data-state", "open");
   await page.mouse.move(700, 450);
   await settled(page);
   await head("bart").hover();
-  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "peek");
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "rest");
 };
-/** Board 62: the Systems button, then BART's card opened (a tap pins it). */
+/** Board 62: the Systems button, then BART's card opened (a tap opens it). */
 const phoneSystems: Step = async (page) => {
   await page.locator("button[data-systems-button]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
   await settled(page);
   await page.locator('[data-system-card="bart"] button[aria-expanded]').click();
-  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "pinned");
+  await expect(page.locator('[data-system-card="bart"]')).toHaveAttribute("data-state", "open");
   await park(page);
 };
 /** Boards 53 to 58: the pointer resting on a train's mark (the card it would open is #205's). */

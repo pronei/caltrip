@@ -196,7 +196,7 @@ test.describe("on a wide screen", () => {
   test("with only BART on, its lines take their own colours, which its key names", async ({ page }) => {
     await open(page);
     for (const name of [/^Caltrain/, /^VTA light rail/, /^Muni Metro/]) await page.getByRole("switch", { name }).click();
-    // BART's card, pinned open: its line chips name its lines (WP32), in the key's order; the key keeps the note.
+    // BART's card, opened: its line chips name its lines (WP32), in the key's order; the key keeps the note.
     await page.locator("[data-system-card='bart'] button[aria-expanded]").click();
     const key = page.getByRole("region", { name: "BART on the map" });
     await expect(page.getByRole("group", { name: "BART lines on the map" }).getByRole("button")).toHaveText(["Blue", "Green", "Grey", "Orange", "Red", "Yellow"]);
