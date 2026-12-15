@@ -157,12 +157,12 @@ describe("size by gesture", () => {
 // Dragging pans the region (the owner's review, 2026-12-15): a mouse or pen moved past DRAG_SLOP scrolls the region
 // with it and its click is swallowed; a shorter move is a click; a finger is left to the browser's own scrolling.
 describe("dragging the region", () => {
-  let drag: () => void, inner: HTMLButtonElement, clicked: ReturnType<typeof vi.fn>;
+  let drag: () => void, inner: HTMLButtonElement, clicked: ReturnType<typeof vi.fn<() => void>>;
   beforeEach(() => {
     vi.useRealTimers();
     inner = document.createElement("button");
     region.append(inner);
-    clicked = vi.fn();
+    clicked = vi.fn<() => void>();
     region.addEventListener("click", clicked);
     drag = attachDrag(region);
     region.scrollLeft = 300;
