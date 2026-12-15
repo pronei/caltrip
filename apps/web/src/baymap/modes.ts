@@ -14,14 +14,23 @@
 import type { ComponentType } from "react";
 import type { AreaSheetProps, areaHeader } from "./area";
 import type { BaySheetProps, bayHeader } from "./bay";
-import type { LinesGlance, LinesPaneProps, LinesViewProps } from "./lines/lines";
+import type { islandLive, LinesGlance, LinesPaneProps, LinesViewProps, paneOf } from "./lines/lines";
 import type { PanePart } from "./pane/part";
 import type { StationViewProps } from "./station";
 
 /** `pane`: the glance and next stop both the Bay and the Area need (./pane/part.ts), from whichever mode has arrived. */
 export type BayMode = { BaySheet: ComponentType<BaySheetProps>; bayHeader: typeof bayHeader; pane: PanePart };
-/** On Lines the pane is the Bay's, with `LinesPane`'s station card at its top and its strip in place of its lists (WP31). */
-export type LinesMode = { LinesView: ComponentType<LinesViewProps>; LinesGlance: typeof LinesGlance; LinesPane: ComponentType<LinesPaneProps> };
+/**
+ * On Lines the pane is the Bay's, with `LinesPane`'s pick card at its top and its strip in place of its lists (WP31):
+ * `live` builds the hand-off from what the island passes, and `pane` the parts the Bay's sheet asks for.
+ */
+export type LinesMode = {
+  LinesView: ComponentType<LinesViewProps>;
+  LinesGlance: typeof LinesGlance;
+  LinesPane: ComponentType<LinesPaneProps>;
+  live: typeof islandLive;
+  pane: typeof paneOf;
+};
 export type AreaMode = { AreaSheet: ComponentType<AreaSheetProps>; areaHeader: typeof areaHeader; pane: PanePart };
 export type StationMode = { StationView: ComponentType<StationViewProps> };
 export type Modes = { bay?: BayMode; lines?: LinesMode; area?: AreaMode; station?: StationMode };

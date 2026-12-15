@@ -16,8 +16,8 @@ import { netMarkState } from "../chips";
 import { lineLabel } from "../lineLabel";
 import { defaults, type SystemsOn } from "../systems";
 import { otherTrainParts } from "../words";
-import { linesKit } from "../bay";
-import { share, useShared, type LinesLive } from "./lines";
+import * as bayModule from "../bay";
+import { kitOf, share, useShared, type LinesLive } from "./lines";
 import { caltrainPlace, counted, emptySaid, Strip } from "./LineStrip";
 import { diagramModel } from "./server";
 
@@ -27,13 +27,13 @@ const ids = (line: string) => model.lines.find((l) => l.id === line)!.stops.map(
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const live = (over: Partial<LinesLive> = {}): LinesLive => ({
-  pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), onModel: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
+  pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
   heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
   corridor: {} as LinesLive["corridor"], words: { systemName: SYSTEM_NAME } as LinesLive["words"], ...over,
 });
 function Host(p: { live: LinesLive; systems: SystemsOn }) {
   const s = useShared();
-  return createElement(Strip, { model, live: p.live, kit: linesKit, shared: s, systems: p.systems });
+  return createElement(Strip, { model, live: p.live, kit: kitOf(bayModule), shared: s, systems: p.systems });
 }
 const show = (l: LinesLive, systems: SystemsOn = defaults()) => act(() => root.render(createElement(Host, { live: l, systems })));
 const q = <E extends Element = HTMLElement>(sel: string) => host.querySelector<E>(sel);

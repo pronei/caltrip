@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import type { Heard } from "../../lib/heard";
 import type { Corridor } from "../../map/corridor";
 import type { MapStation, MapVehicle } from "../../map/model";
+import type { BaySheetProps } from "../bay";
 import type { LinesMode } from "../modes";
 import type { SystemsOn } from "../systems";
 import type { DiagramModel } from "./model";
@@ -102,11 +103,9 @@ export type LinesLive = {
   /** A station picked (its name said once) or let go. */
   onStop(id: string | null, name?: string): void;
   /**
-   * The model, once it is here: the island names another system's stops and lines from it, as Lines never fetches the
-   * network file.
+   * What the map's layers get: the network view's vehicles with the timetable's Caltrain trains; with no network view,
+   * Caltrain's trains as the timetable and 511 place them (`caltrainVehicles`); null until the page has heard.
    */
-  onModel(model: DiagramModel): void;
-  /** What the map's layers get: the network view's vehicles with the timetable's Caltrain trains; null until any. */
   vehicles: NetworkVehicle[] | null;
   /** Caltrain's trains as the island reads them (service, direction and place by number). */
   caltrain: MapVehicle[];
@@ -124,7 +123,10 @@ export type LinesLive = {
   stations: MapStation[];
   interchanges: Record<string, SystemId[]>;
   corridor: Corridor;
-  /** The island's words (its train card's parts among them) and the names it knows; a feed is `status`'s. */
+  /**
+   * The island's words (its train card's parts among them) and the names of any system's stops and lines: the
+   * network file's, as the island knows them, or else the model's (Lines never fetches the network file).
+   */
   words: {
     otherTrainParts: typeof import("../words").otherTrainParts;
     netMarkState: typeof import("../chips").netMarkState;
@@ -135,19 +137,37 @@ export type LinesLive = {
 };
 
 /**
- * What the island hands in: all of it but the station pick, which is this mode's own (`?stop=`, ./stop.ts), so none
- * of it is in the core's first script. The view and the pane complete it (`withStation`).
+ * What the island hands in, once hydrated: the Bay sheet's own props (one object it builds for both, so the core's
+ * first script names nothing twice; see Size, above) and the few Lines adds. Not the station pick, which is this
+ * mode's own (`?stop=`, ./stop.ts), nor anything worked out from the rest: the view and the pane complete it
+ * (`withStation`).
  */
-export type IslandLive = Omit<LinesLive, "stop" | "onStop" | "onPick"> & {
+export type IslandLive = Pick<
+  BaySheetProps,
+  "systems" | "lineSwitch" | "trains" | "picked" | "stations" | "interchanges" | "corridor" | "now" | "next" | "timeliness" | "status" | "reduced" | "stationName" | "lineOf" | "positionsHeard"
+> & {
+  /** `?train=`, as the island holds it. */
+  pick: string | null;
   /** The island's own pick; `said`, when given, is the polite line's sentence in place of the island's own words. */
   onPick(id: string | null, said?: string): void;
+  /** /map/diagram.json, for the pane (the view takes it as its own prop, before hydration too). */
+  diagramUrl: string;
+  /** The map's layers' list (islands/BayMap.tsx › vehiclesRef): null with no network view. */
+  vehicles: NetworkVehicle[] | null;
+  /** The page's clock, in ms. */
+  clock(): number;
+  sheet: "peek" | "half" | "full";
+  onSheet(h: "peek" | "half" | "full"): void;
+  wide: boolean;
+  /** The island's words; the names are the sheet's `stationName` and `lineOf`. */
+  words: Pick<LinesLive["words"], "otherTrainParts" | "netMarkState" | "systemName">;
 };
 
 /**
  * Board 29's sentence for another system's train picked on Lines, where a line is chosen by name: "Following the
  * Green line train to Daly City". Undefined for Caltrain's, or without the line's name: the island's own words then.
  */
-export function linesPickSaid(p: Pick<IslandLive, "vehicles" | "words">, id: string): string | undefined {
+export function linesPickSaid(p: Pick<LinesLive, "vehicles" | "words">, id: string): string | undefined {
   const v = p.vehicles?.find((x) => x.id === id);
   const name = v && v.system !== "caltrain" ? p.words.lineOf(v.line)?.name : undefined;
   if (!v || !name) return undefined;
@@ -155,8 +175,11 @@ export function linesPickSaid(p: Pick<IslandLive, "vehicles" | "words">, id: str
   return `Following the ${line} ${v.system === "ferry" ? "boat" : "train"}${v.destination ? ` to ${v.destination}` : ""}`;
 }
 
-/** The Bay mode's parts the strip and the station card draw with (../bay.tsx › linesKit, which the Bay's sheet hands to the pane). */
-export type LinesKit = typeof import("../bay").linesKit;
+type BayModule = typeof import("../bay");
+/** The Bay mode's parts the strip and the cards draw with: its pane parts and what ../bay.tsx names for Lines. */
+export type LinesKit = BayModule["bay"]["pane"] & Pick<BayModule, "TrainList" | "changeFor" | "PickedCard" | "Key">;
+/** The kit from the Bay mode's module, which the pane takes by import() (the mode is here already: it draws the pane). */
+export const kitOf = (m: BayModule): LinesKit => ({ ...m.bay.pane, TrainList: m.TrainList, changeFor: m.changeFor, PickedCard: m.PickedCard, Key: m.Key });
 
 /**
  * The line chosen in the strip, the marks ringed while a row has focus, the row that made the last pick, the station
@@ -194,9 +217,57 @@ export function pickStop(pl: IslandLive, id: string | null, name?: string): void
   history.replaceState(history.state, "", withStop(new URL(location.href), id));
 }
 
-/** The island's part with the station pick this mode holds, and a train's pick said with its line (`linesPickSaid`). */
-export function withStation(p: IslandLive, s: Shared): LinesLive {
-  return { ...p, onPick: (id) => p.onPick(id, id ? linesPickSaid(p, id) : undefined), stop: s.stop, onStop: (id, name) => pickStop(p, id, name) };
+/**
+ * Caltrain's trains as the map's layers get them with no network view: ../network.ts › timetableVehicles, restated
+ * (importing it would cut it out of the core's chunk; lines.test.tsx holds the two equal). Where a train is between
+ * its stations is the island's (`caltrain`), which the trains' layer reads (./Trains.tsx › islandOf).
+ */
+export function caltrainVehicles(trains: readonly MapVehicle[], corridor: Pick<Corridor, "measureOf">, at: number): NetworkVehicle[] {
+  const asOf = new Date(at).toISOString();
+  return trains.map((t) => ({
+    id: String(t.train),
+    system: "caltrain",
+    line: "caltrain",
+    alongM: corridor.measureOf(t),
+    reverse: t.direction === "nb",
+    asOf,
+    source: "timetable",
+    ...(t.between[0] === t.between[1] ? { standing: t.between[0] } : {}),
+    provenance: "schedule",
+  }));
+}
+
+/**
+ * The island's part completed: the station pick this mode holds, a train's pick said with its line
+ * (`linesPickSaid`), the trains with Caltrain's from the timetable where there is no network view, and the names of
+ * another system's stops and lines from the model (`m`, once it is here) where the island has none.
+ */
+export function withStation(p: IslandLive, s: Shared, m?: DiagramModel | null): LinesLive {
+  const out: LinesLive = {
+    pick: p.pick,
+    stop: s.stop,
+    onPick: (id) => p.onPick(id, id ? linesPickSaid(out, id) : undefined),
+    onStop: (id, name) => pickStop(p, id, name),
+    vehicles: p.vehicles ?? (p.positionsHeard === "waiting" ? null : caltrainVehicles(p.trains, p.corridor, p.now)),
+    caltrain: p.trains,
+    clock: p.clock,
+    now: p.now,
+    heard: p.positionsHeard ?? "waiting",
+    status: p.status,
+    sheet: p.sheet,
+    onSheet: p.onSheet,
+    wide: p.wide,
+    reduced: Boolean(p.reduced),
+    stations: p.stations,
+    interchanges: p.interchanges,
+    corridor: p.corridor,
+    words: {
+      ...p.words,
+      stationName: (id) => p.stationName?.(id) ?? m?.stations.find((x) => x.id === id)?.name,
+      lineOf: (id) => p.lineOf?.(id) ?? m?.lines.find((x) => x.id === id),
+    },
+  };
+  return out;
 }
 
 /** The part of the region a mark can be seen in: inside the controls' padding, clear of the desktop pane or the phone's sheet. */
@@ -292,7 +363,7 @@ export function LinesView(p: LinesViewProps) {
   const reducedRef = useRef(p.reduced);
   reducedRef.current = p.reduced;
   const s = useShared();
-  const pl = p.live && withStation(p.live, s);
+  const pl = p.live && withStation(p.live, s, live?.model);
 
   // The station in the address is read once the view is here, and let go when it goes (another view, another
   // shortcut): `?stop=` is Lines' own.
@@ -330,15 +401,6 @@ export function LinesView(p: LinesViewProps) {
       gone = true;
     };
   }, [want, live, failed, p.diagramUrl]);
-
-  // The model reaches the island once: another system's train is said by its stops' and line's names before (or
-  // without) the network file.
-  const onModel = pl?.onModel;
-  useEffect(() => {
-    if (live && onModel) onModel(live.model);
-    // Once per model: the island's callback is a state setter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, Boolean(onModel)]);
 
   const root = () => regionEl.current?.querySelector<HTMLElement>("[data-diagram]") ?? null;
 
@@ -574,44 +636,97 @@ export function LinesView(p: LinesViewProps) {
 }
 
 export type LinesPaneProps = {
-  /** "card": a picked station's card, at the pane's top (board 2); "strip": one line stop by stop (board 26). */
+  /**
+   * "card": the pick's card, at the pane's top (board 2): a picked station's, or the picked train's (the Bay's own
+   * card, named from the model too); "strip": one line stop by stop (board 26).
+   */
   part: "card" | "strip";
-  diagramUrl: string;
-  systems: SystemsOn;
-  off?: ReadonlySet<string>;
   live: IslandLive;
 };
 
 /**
  * The Lines pane's parts, in the Bay's pane (../bay.tsx takes them as `linesPane`): drawn by ./live.tsx, with the Bay
- * mode's `linesKit`, once they and the model are here; until then the strip is the kit's Skeleton and the card nothing.
- * The Bay mode is here already (it draws this pane), so its import() is the island's own module, not a fetch.
+ * mode's kit (`kitOf`), once they and the model are here; until then the strip is the kit's Skeleton and the card the
+ * train's without the model's names. The Bay mode is here already (it draws this pane), so its import() is the
+ * island's own module, not a fetch.
  */
 export function LinesPane(p: LinesPaneProps) {
-  const [live, setLive] = useState<{ part: Live; model: DiagramModel; kit: LinesKit } | null>(null);
+  const [got, setGot] = useState<{ part: Live; kit: LinesKit; model?: DiagramModel } | null>(null);
   const [failed, setFailed] = useState(false);
   const s = useShared();
+  const url = p.live.diagramUrl;
   useEffect(() => {
     let gone = false;
     Promise.all([import("./live"), import("../bay")])
-      .then(([part, bay]) => part.loadDiagram(p.diagramUrl).then((model) => !gone && setLive({ part, model, kit: bay.linesKit })))
+      .then(([part, bay]) => {
+        const kit = kitOf(bay);
+        if (!gone) setGot({ part, kit });
+        return part.loadDiagram(url).then((model) => !gone && setGot({ part, kit, model }));
+      })
       .catch(() => !gone && setFailed(true));
     return () => {
       gone = true;
     };
-  }, [p.diagramUrl]);
-  // The card only while a station is picked: the picked train's card is the Bay's own, and one pick holds at a time.
-  if (p.part === "card" && (!live || !s.stop)) return null;
-  if (!live) {
+  }, [url]);
+  const live = withStation(p.live, s, got?.model);
+  if (p.part === "card") {
+    // One pick holds at a time: a station's card while one is picked, else the train's (none without a pick).
+    if (!got) return null;
+    if (s.stop) return got.model ? <got.part.StationCard model={got.model} live={live} kit={got.kit} shared={s} /> : null;
+    const { words: w } = live;
+    return (
+      <got.kit.PickedCard
+        picked={p.live.picked}
+        corridor={live.corridor}
+        now={live.now}
+        onClose={() => p.live.onPick(null)}
+        next={p.live.next}
+        timeliness={p.live.timeliness}
+        reduced={live.reduced}
+        stationName={w.stationName}
+        feedOf={(id) => live.status?.find((x) => x.system === id)?.feed ?? "511"}
+        lineOf={w.lineOf}
+      />
+    );
+  }
+  if (!got?.model) {
     return failed
       ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
       : <Skeleton variant="row" count={3} />;
   }
-  const { StationCard, Strip } = live.part;
-  const full = { ...p, live: withStation(p.live, s), model: live.model, kit: live.kit, shared: s };
   // The strip has the Bay's train key under it, as Caltrain trains now has.
-  return p.part === "card" ? <StationCard {...full} /> : <><Strip {...full} /><live.kit.Key /></>;
+  return (
+    <>
+      <got.part.Strip model={got.model} live={live} kit={got.kit} shared={s} systems={p.live.systems} off={p.live.lineSwitch?.off} />
+      <got.kit.Key />
+    </>
+  );
 }
 
+/** What of the hand-off is the Bay sheet's own props (the island's `onPick`, with `said`, among them). */
+export type IslandBay = Omit<IslandLive, "pick" | "diagramUrl" | "vehicles" | "clock" | "sheet" | "onSheet" | "wide" | "words">;
+
+/**
+ * The hand-off, built here from what the island passes in order, so the core's first script names none of its keys
+ * (see Size, above): the Bay sheet's props, then `?train=`, /map/diagram.json, the map's layers' list, the page's
+ * clock, the phone's sheet and its setter, whether the window is wide, and the island's words.
+ */
+export function islandLive(
+  bay: IslandBay,
+  pick: string | null,
+  diagramUrl: string,
+  vehicles: NetworkVehicle[] | null,
+  clock: () => number,
+  sheet: IslandLive["sheet"],
+  onSheet: IslandLive["onSheet"],
+  wide: boolean,
+  words: IslandLive["words"],
+): IslandLive {
+  return { ...bay, pick, diagramUrl, vehicles, clock, sheet, onSheet, wide, words };
+}
+
+/** The Lines pane's parts as the Bay's sheet asks for them (../bay.tsx › linesPane). */
+export const paneOf = (live: IslandLive) => (part: LinesPaneProps["part"]) => <LinesPane part={part} live={live} />;
+
 /** The Lines mode, as the island takes it (../modes.ts). */
-export const lines: LinesMode = { LinesView, LinesGlance, LinesPane };
+export const lines: LinesMode = { LinesView, LinesGlance, LinesPane, live: islandLive, pane: paneOf };

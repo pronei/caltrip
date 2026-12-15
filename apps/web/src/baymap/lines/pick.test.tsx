@@ -11,9 +11,11 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaults, isUsual } from "../systems";
 import { PICKED_LABEL } from "../pane/labels";
-import { linesKit } from "../bay";
+import * as bayModule from "../bay";
+import { timetableVehicles } from "../network";
+import type { MapVehicle } from "../../map/model";
 import { Diagram } from "./Diagram";
-import { linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, type IslandLive, type LinesLive } from "./lines";
+import { caltrainVehicles, islandLive, kitOf, linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, withStation, type IslandBay, type IslandLive, type LinesLive, type Shared } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -23,7 +25,7 @@ const render = (node: ReactElement) => new DOMParser().parseFromString(renderToS
 /** The live part, standing in: a station's mark, a stroke, a line's name, a train's mark; and what the view handed it. */
 let handed: Record<string, unknown> = {};
 vi.mock("./live", () => ({
-  loadDiagram: () => Promise.resolve({ stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [] }),
+  loadDiagram: () => Promise.resolve({ stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [{ id: "bart:yellow", name: "Yellow", color: "#ffff33" }] }),
   attachSizeGesture: () => () => {},
   LiveDiagram: (p: Record<string, unknown> & { trains?: { onPick(id: string): void } }) => {
     handed = p;
@@ -75,7 +77,7 @@ describe("a picked station's card", () => {
     words: { systemName: SYSTEM_NAME },
     ...over,
   }) as unknown as LinesLive;
-  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={linesKit} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 } }} />);
+  const card = (stop: string) => render(<StationCard model={model} live={live(stop)} kit={kitOf(bayModule)} shared={{ line: null, ring: null, ringStop: null, from: null, stop, said: { text: "", n: 0 } }} />);
 
   it("is board 2: Millbrae's name, the systems that stop there, its lines as chips, the change in words, its two links", () => {
     const body = card("millbrae");
@@ -123,7 +125,7 @@ describe("a picked station's card", () => {
 describe("a train picked on Lines, said with its line (board 29)", () => {
   const lineOf = (id: string) => ({ "bart:green": { name: "Green", color: "" }, "muni:n": { name: "N", color: "" }, "ferry:oa": { name: "Oakland Alameda Water Shuttle", color: "" }, "caltrain": { name: "Caltrain", color: "" } })[id];
   const V = { id: "bart:1", system: "bart", line: "bart:green", destination: "Daly City" };
-  const said = (v: Record<string, unknown>) => linesPickSaid({ vehicles: [{ ...V, ...v }] as unknown as IslandLive["vehicles"], words: { lineOf } as unknown as IslandLive["words"] }, String(v.id ?? V.id));
+  const said = (v: Record<string, unknown>) => linesPickSaid({ vehicles: [{ ...V, ...v }] as unknown as LinesLive["vehicles"], words: { lineOf } as unknown as LinesLive["words"] }, String(v.id ?? V.id));
   it("names the line, the kind of vehicle and where it is going", () => {
     expect(said({})).toBe("Following the Green line train to Daly City");
     expect(said({ id: "muni:1", system: "muni", line: "muni:n", destination: undefined })).toBe("Following the N train");
@@ -132,7 +134,7 @@ describe("a train picked on Lines, said with its line (board 29)", () => {
   it("leaves the island's own words for Caltrain's, a line it can't name, and a train it doesn't have", () => {
     expect(said({ id: "150", system: "caltrain", line: "caltrain" })).toBeUndefined();
     expect(said({ line: "bart:unknown" })).toBeUndefined();
-    expect(linesPickSaid({ vehicles: null, words: { lineOf } as unknown as IslandLive["words"] }, "bart:1")).toBeUndefined();
+    expect(linesPickSaid({ vehicles: null, words: { lineOf } as unknown as LinesLive["words"] }, "bart:1")).toBeUndefined();
   });
 });
 
@@ -143,9 +145,9 @@ describe("the view's delegation", () => {
     for (let i = 0; i < 5; i++) await new Promise((ok) => setTimeout(ok, 0));
   });
   const live = (over: Partial<IslandLive> = {}): IslandLive => ({
-    pick: null, onPick: vi.fn(), onModel: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
-    heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
-    corridor: {} as LinesLive["corridor"], words: {} as LinesLive["words"], ...over,
+    systems: defaults(), trains: [], picked: { kind: "none" }, pick: null, onPick: vi.fn(), diagramUrl: "/map/diagram.json",
+    vehicles: [], clock: () => 0, now: 0, positionsHeard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true,
+    stations: [], interchanges: {}, corridor: {} as LinesLive["corridor"], words: {} as IslandLive["words"], ...over,
   });
   /** The station picked, as the address says it (the Lines mode holds it, not the island). */
   const stopInAddress = () => new URLSearchParams(location.search).get("stop");
@@ -249,7 +251,7 @@ describe("the view's delegation", () => {
   it("a train of a line the view can name is picked with board 29's sentence", async () => {
     const l = live({
       vehicles: [{ id: "bart:1", system: "bart", line: "bart:yellow", destination: "Antioch" }] as unknown as IslandLive["vehicles"],
-      words: { lineOf: (id: string) => (id === "bart:yellow" ? { name: "Yellow", color: "" } : undefined) } as unknown as LinesLive["words"],
+      lineOf: (id: string) => (id === "bart:yellow" ? { name: "Yellow", color: "" } : undefined),
     });
     await show(l);
     await click("[data-train]");
@@ -269,11 +271,50 @@ describe("the view's delegation", () => {
     await click("[data-train]");
     expect(l.onSheet).toHaveBeenCalledWith("half");
   });
-  it("hands the island the model once, for its stations' and lines' names", async () => {
-    const l = live();
+  it("names a train's line from the model where the island can't (Lines never fetches the network file)", async () => {
+    const l = live({ vehicles: [{ id: "bart:1", system: "bart", line: "bart:yellow", destination: "Antioch" }] as unknown as IslandLive["vehicles"] });
     await show(l);
-    expect(l.onModel).toHaveBeenCalledTimes(1);
-    const m = (l.onModel as ReturnType<typeof vi.fn>).mock.calls[0]![0] as { stations: { id: string; name: string }[] };
-    expect(m.stations.find((x) => x.id === "bart:millbrae-bart")?.name).toBe("Millbrae BART");
+    await click("[data-train]");
+    expect(l.onPick).toHaveBeenCalledWith("bart:1", "Following the Yellow line train to Antioch");
+  });
+});
+
+describe("the island's hand-off", () => {
+  const corridor = { measureOf: (t: { fraction: number }) => 1000 + t.fraction * 100 } as unknown as IslandLive["corridor"];
+  const trains = [
+    { train: 150, between: ["palo-alto", "menlo-park"], fraction: 0.5, direction: "nb", service: "local", provenance: "schedule" },
+    { train: 151, between: ["millbrae", "millbrae"], fraction: 0, direction: "sb", service: "express", provenance: "511" },
+  ] as unknown as MapVehicle[];
+  const bay = (over: Partial<IslandBay> = {}): IslandBay => ({
+    systems: defaults(), trains, picked: { kind: "none" }, onPick: vi.fn(), stations: [], interchanges: {}, corridor, now: Date.UTC(2026, 11, 14, 1, 57),
+    positionsHeard: "answered", ...over,
+  });
+  const words = { systemName: SYSTEM_NAME } as IslandLive["words"];
+  const shared: Shared = { line: null, ring: null, ringStop: null, from: null, stop: "bart:millbrae-bart", said: { text: "", n: 0 } };
+
+  it("is the Bay sheet's props with what the island passes after them, in order", () => {
+    const clock = () => 1, onSheet = vi.fn();
+    const l = islandLive(bay(), "150", "/map/diagram.json", null, clock, "peek", onSheet, false, words);
+    expect(l).toMatchObject({ trains, pick: "150", diagramUrl: "/map/diagram.json", vehicles: null, clock, sheet: "peek", onSheet, wide: false, words });
+  });
+  it("gives Caltrain's trains as ../network.ts › timetableVehicles does, which it restates", () => {
+    const at = Date.UTC(2026, 11, 14, 1, 57);
+    expect(caltrainVehicles(trains, corridor, at)).toEqual(timetableVehicles(trains, corridor as never, at));
+  });
+  it("completes it: the station pick, Caltrain's trains with no network view (none until heard), the names from the model", () => {
+    const l = islandLive(bay({ stationName: () => undefined }), null, "/map/diagram.json", null, () => 0, "half", vi.fn(), true, words);
+    const done = withStation(l, shared, { stations: [{ id: "bart:millbrae-bart", name: "Millbrae BART" }], lines: [{ id: "bart:yellow", name: "Yellow", color: "#ffff33" }] } as never);
+    expect(done.stop).toBe("bart:millbrae-bart");
+    expect(done.heard).toBe("answered");
+    expect(done.caltrain).toBe(trains);
+    expect(done.vehicles?.map((v) => v.id)).toEqual(["150", "151"]);
+    expect(done.words.stationName("bart:millbrae-bart")).toBe("Millbrae BART");
+    expect(done.words.lineOf("bart:yellow")?.name).toBe("Yellow");
+    expect(done.words.systemName).toBe(SYSTEM_NAME);
+    const waiting = withStation({ ...l, positionsHeard: "waiting" }, shared);
+    expect(waiting.vehicles).toBeNull();
+    expect(waiting.heard).toBe("waiting");
+    const view = [{ id: "bart:1" }] as unknown as IslandLive["vehicles"];
+    expect(withStation({ ...l, vehicles: view }, shared).vehicles).toBe(view);
   });
 });

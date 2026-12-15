@@ -102,10 +102,10 @@ export type BaySheetProps = {
   /** A station chosen in that list: bring it to the middle of the map. */
   onStop?(at: LngLat): void;
   /**
-   * On Lines (WP31), the Lines pane's parts, drawn with this mode's `linesKit` (the pane imports it): a picked
-   * station's card at the top (a train's card is none while it holds: one pick at a time), and the strip, one line
-   * stop by stop, with the train key under it, in place of Caltrain trains now and the stations. The Bay pane is
-   * otherwise as it is.
+   * On Lines (WP31), the Lines pane's parts, drawn with what this mode names for it (the pane imports it: ./lines/lines.tsx › kitOf): the pick's card
+   * at the top, in place of this one (a picked station's, or the picked train's, named from the diagram's model
+   * too: one pick at a time), and the strip, one line stop by stop, with the train key under it, in place of
+   * Caltrain trains now and the stations. The Bay pane is otherwise as it is.
    */
   linesPane?: (part: "card" | "strip") => ReactNode;
 };
@@ -122,8 +122,7 @@ export function BaySheet(p: BaySheetProps) {
   const only = solo(p.systems);
   return (
     <>
-      {p.linesPane?.("card")}
-      <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
+      {p.linesPane?.("card") ?? <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />}
       {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
       <OnTheMap
         systems={p.systems}
@@ -162,15 +161,16 @@ export function BaySheet(p: BaySheetProps) {
 }
 
 /** The train key, every system: under Caltrain's trains on the Bay, under the strip on Lines. */
-const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />;
+export const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />;
 
 /**
- * What the Lines pane's strip and station card draw with (WP31): Caltrain's rows as "Caltrain trains now" has them,
- * the stations list's mark and badge, its words for a change, the picked card's kind tile and mark (the pane parts),
- * and the train key. All already in this mode's chunk, so handing them over adds next to nothing to it; the Lines pane
- * takes them by import() of this mode, never by a static import, which would split them into chunks of their own.
+ * What the Lines pane's strip and cards draw with (WP31), with the pane parts (`bay.pane`: the picked card's kind
+ * tile and mark) and the key: Caltrain's rows as "Caltrain trains now" has them, the stations list's words for a
+ * change, and the picked train's card. All already in this mode's chunk, so naming them adds next to nothing to it;
+ * the Lines pane takes them by import() of this mode (../lines/lines.tsx › LinesKit), never by a static import,
+ * which would split them into chunks of their own.
  */
-export const linesKit = { ...panePart, TrainList, changeFor, Key };
+export { changeFor, PickedCard, TrainList };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
 export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };
