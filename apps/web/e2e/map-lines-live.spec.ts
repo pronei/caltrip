@@ -257,6 +257,23 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator('[data-lines-region] [data-chosen="bart:green"]').first()).toBeAttached();
     });
 
+    test("a station picked on the drawing with the list scrolled down the strip brings its card into view (board 6)", async ({ page }) => {
+      await open(page);
+      await toStrip(page);
+      await page.getByLabel("Line", { exact: true }).selectOption("bart:green");
+      // The pane's list scrolled to its end, far below the card's place at its top.
+      await strip(page).evaluate((el) => {
+        let at = el.parentElement;
+        while (at && !/(auto|scroll)/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
+        at!.scrollTop = at!.scrollHeight;
+      });
+      await pressStation(page, OPEN_STOP);
+      await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(OPEN_STOP)}`));
+      await expect.poll(() => cardTopShows(stationCard(page)), { timeout: 3_000 }).toBe(true);
+      await expect(stationCard(page)).toBeInViewport();
+      if (vp.width < 900) await expect(page.locator('[data-sheet="half"]')).toBeAttached();
+    });
+
     test("a stop's Yellow chip switches to Yellow with that stop in view and focused", async ({ page }) => {
       await open(page);
       await toStrip(page);

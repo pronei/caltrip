@@ -184,6 +184,36 @@ describe("the view's delegation", () => {
     await click('g[data-station="bart:millbrae-bart"] path');
     expect(w.onSheet).not.toHaveBeenCalled();
   });
+  it("a station picked on the drawing with the pane up brings its card to the top of the pane's list (board 6)", async () => {
+    // The pane's list scrolled far down the strip, with the picked station's card at its top.
+    const pane = document.createElement("div");
+    pane.id = "map-pane";
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    let top = 2400;
+    Object.defineProperty(list, "scrollTop", { get: () => top, set: (v: number) => void (top = v), configurable: true });
+    list.getBoundingClientRect = () => ({ top: 80, bottom: 900 }) as DOMRect;
+    const card = document.createElement("section");
+    card.setAttribute("data-station-card", "bart:millbrae-bart");
+    card.getBoundingClientRect = () => ({ top: 80 - 2400 + 16 }) as DOMRect;
+    list.append(card);
+    pane.append(list);
+    document.body.append(pane);
+    try {
+      for (const l of [live({ wide: true, sheet: "half" }), live({ wide: false, sheet: "half" })]) {
+        top = 2400;
+        await show(l);
+        await click('g[data-station="bart:millbrae-bart"] path');
+        await act(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(undefined)))));
+        // 8px below the list's top, as the island puts the picked card; the sheet isn't moved.
+        expect(top).toBe(2400 + (80 - 2400 + 16) - 80 - 8);
+        expect(l.onSheet).not.toHaveBeenCalled();
+        await click('g[data-station="bart:millbrae-bart"] path');
+      }
+    } finally {
+      pane.remove();
+    }
+  });
   it("a line's stroke chosen at peek raises the sheet to half at the strip", async () => {
     const l = live({ wide: false, sheet: "peek" });
     await show(l);

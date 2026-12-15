@@ -325,6 +325,18 @@ export function toListTop(el: HTMLElement): void {
   if (at) at.scrollTop += el.getBoundingClientRect().top - at.getBoundingClientRect().top - 8;
 }
 
+/**
+ * The pane's card that `sel` names brought to its list's top once it is drawn: looked for on the next frames (a pick's
+ * card renders after the press), a few at most. Focus never moves.
+ */
+export function toCard(sel: string, tries = 6): void {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`#map-pane ${sel}`);
+    if (el) toListTop(el);
+    else if (tries > 1) toCard(sel, tries - 1);
+  });
+}
+
 /** ...only if it isn't already wholly in the part of its list that shows. Focus never moves. */
 export function intoList(el: HTMLElement): void {
   const at = listOf(el);
@@ -548,8 +560,10 @@ export function LinesView(p: LinesViewProps) {
       share({ from: null });
       const picking = pl.stop !== id;
       pl.onStop(picking ? id : null, live?.model.stations.find((x) => x.id === id)?.name);
-      // As a train's: at peek, a station picked on the drawing raises the sheet to half at its card.
-      if (picking) raise(`[aria-label="${STATION_CARD}"]`);
+      // As a train's: at peek, a station picked on the drawing raises the sheet to half at its card. Otherwise (the
+      // pane from 900px, or the sheet already up) its card is brought to the list's top once it is drawn (board 6),
+      // however far down the strip the list was: the polite line says the card is at the top of the panel.
+      if (picking && !raise(`[aria-label="${STATION_CARD}"]`)) toCard(`[data-station-card="${CSS.escape(id)}"]`);
       return;
     }
     const ln = t.closest("[data-line], [data-line-name], [data-end], [data-chosen]");
