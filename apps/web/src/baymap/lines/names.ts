@@ -27,7 +27,54 @@ export interface PlacedName {
   big: boolean;
   /** Earliest size at which this name shows (`data-from`). */
   from: DiagramSize;
+  /**
+   * The sizes it shows at, where not every size from `from` (`data-at`): a ferry terminal that connects to nothing is
+   * named at Whole network and Every stop, not at Lines (the owner's review, 2026-12-15).
+   */
+  at?: DiagramSize[];
 }
+
+/** The ends a ferry terminal's name drops, in this order (the owner's review, 2026-12-15). */
+export const TERMINAL_ENDS = [" Ferry Terminal", " Terminal", " Dock"] as const;
+
+const terminalMemo = new WeakMap<object, Map<string, string>>();
+
+/**
+ * Each ferry terminal's name as the diagram and the strip show it: its name without "Ferry Terminal", "Terminal" or
+ * "Dock" at its end, the first of the three (in that order) whose rest is no other station's name on the diagram, of
+ * any system, and no other terminal's shortened name, so it still names that place alone ("Oakland Ferry Terminal" is
+ * "Oakland"; "San Francisco Ferry Terminal" is "San Francisco Ferry", Caltrain's station being "San Francisco"). A
+ * name that ends in none of them, or whose every rest is taken, is kept whole. The full name stays the accessible
+ * name: the drawing's words are hidden from assistive technology, and the strip's row says it in full.
+ */
+export function terminalNames(m: Pick<DiagramModel, "stations">): Map<string, string> {
+  const memo = terminalMemo.get(m.stations);
+  if (memo) return memo;
+  const taken = new Set(m.stations.map((s) => s.name.toLowerCase()));
+  const out = new Map<string, string>();
+  for (const s of m.stations) {
+    if (s.system !== "ferry") continue;
+    for (const end of TERMINAL_ENDS) {
+      const rest = s.name.endsWith(end) ? s.name.slice(0, -end.length).trim() : "";
+      if (rest && !taken.has(rest.toLowerCase())) {
+        out.set(s.id, rest);
+        break;
+      }
+    }
+  }
+  // Two terminals shortened to the same words are both kept whole.
+  const count = new Map<string, number>();
+  for (const v of out.values()) count.set(v.toLowerCase(), (count.get(v.toLowerCase()) ?? 0) + 1);
+  for (const [id, v] of out) if (count.get(v.toLowerCase())! > 1) out.delete(id);
+  terminalMemo.set(m.stations, out);
+  return out;
+}
+
+/** A station's name as the drawing writes it: a ferry terminal's shortened (`terminalNames`), any other's as it is. */
+export const drawnName = (m: Pick<DiagramModel, "stations">, st: Pick<DiagramStation, "id" | "name">) => terminalNames(m).get(st.id) ?? st.name;
+
+/** Whether a placed name shows at `size`: from its first size on, or at the sizes it lists. */
+export const nameShows = (n: Pick<PlacedName, "from" | "at">, size: DiagramSize) => (n.at ? n.at.includes(size) : showsAtSize(n.from, size));
 
 export interface Rect {
   x0: number;
@@ -196,6 +243,15 @@ export function placeNames(m: DiagramModel, drawn: ReadonlySet<string>): PlacedN
     } else {
       from = "stops";
     }
+    // At the Lines size a ferry terminal is named only where it connects (a join or a tie: the San Francisco Ferry
+    // Terminal); the others are marks without names until Every stop, and at Whole network are as they were (the
+    // owner's review, 2026-12-15: the feed's long terminal names sprawled over the Bay).
+    let at: DiagramSize[] | undefined;
+    const ferry = members.every((idx) => m.stations[idx]!.system === "ferry");
+    if (ferry && !isJoin && !isTied) {
+      if (from === "network") at = ["network", "stops"];
+      else if (from === "lines") from = "stops";
+    }
     const big = minRank === 0 || isJoin || isTied || isEnd;
 
     // Bounding box of the mark: the bar across every drawn stopping lane of every member.
@@ -258,7 +314,10 @@ export function placeNames(m: DiagramModel, drawn: ReadonlySet<string>): PlacedN
     }
 
     // Wrap long prominent/rank-0 names cleanly onto 2–3 lines; keep dense street stops (`from === "stops"`) on one line so they stay compact vertically.
-    const wrapped = big ? wrapStationName(primary.name, 16) : [primary.name];
+    // A ferry terminal's words are its shortened name (`terminalNames`); `text` stays the network file's.
+    const label = ferry ? drawnName(m, primary) : primary.name;
+    // The layout may set a shorter line for a name it keeps off a tie (Embarcadero BART, beside the ferry's).
+    const wrapped = big ? wrapStationName(label, primary.wrap ?? 16) : [label];
 
     out.push({
       id: primary.id,
@@ -270,6 +329,7 @@ export function placeNames(m: DiagramModel, drawn: ReadonlySet<string>): PlacedN
       textAnchor,
       big,
       from,
+      ...(at ? { at } : {}),
     });
   }
   return out;
@@ -364,8 +424,8 @@ export function findNameOverlaps(
   drawn: ReadonlySet<string>,
   size: DiagramSize,
 ): { a: string; b: string; boxA: Rect; boxB: Rect }[] {
-  const visible = placeNames(m, drawn).filter((n) => showsAtSize(n.from, size));
-  const boxes = visible.map((n) => ({ name: n, box: nameBox(n, size) }));
+  const visible = placeNames(m, drawn).filter((n) => nameShows(n, size));
+  const boxes =visible.map((n) => ({ name: n, box: nameBox(n, size) }));
   const hits: { a: string; b: string; boxA: Rect; boxB: Rect }[] = [];
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
@@ -401,7 +461,7 @@ export function findNameStrokeCrossings(
   drawn: ReadonlySet<string>,
   size: DiagramSize,
 ): { station: string; line: string; box: Rect }[] {
-  const visible = placeNames(m, drawn).filter((n) => showsAtSize(n.from, size));
+  const visible = placeNames(m, drawn).filter((n) => nameShows(n, size));
   const collapseTrunks = size === "network" && soloSystem(m, drawn) === null;
 
   // Gather all drawn stroke segments with their half-widths.
@@ -431,6 +491,17 @@ export function findNameStrokeCrossings(
       }
     }
   }
+  // Ties, as Diagram draws them (`.tieOut`: 7, 5 and 3.5 user units wide): a name across one is across a stroke too.
+  const served = new Set<number>();
+  for (const line of m.lines) if (drawn.has(line.id)) for (const s of line.stops) served.add(s.station);
+  const tieHw = size === "network" ? 3.5 : size === "lines" ? 2.5 : 1.75;
+  for (const tie of m.ties) {
+    const a = drawnMemberOf(m, tie.stations[0], served);
+    const b = drawnMemberOf(m, tie.stations[1], served);
+    if (a === null || b === null) continue;
+    const pts: [number, number][] = [[m.stations[a]!.x, m.stations[a]!.y], ...tie.via, [m.stations[b]!.x, m.stations[b]!.y]];
+    for (let i = 1; i < pts.length; i++) strokes.push({ id: `tie:${m.stations[a]!.id}`, a: pts[i - 1]!, b: pts[i]!, hw: tieHw });
+  }
 
   const hits: { station: string; line: string; box: Rect }[] = [];
   for (const n of visible) {
@@ -454,8 +525,8 @@ export function findNamesOutOfBounds(
   drawn: ReadonlySet<string>,
   size: DiagramSize,
 ): { station: string; box: Rect }[] {
-  const visible = placeNames(m, drawn).filter((n) => showsAtSize(n.from, size));
-  const out: { station: string; box: Rect }[] = [];
+  const visible = placeNames(m, drawn).filter((n) => nameShows(n, size));
+  const out:{ station: string; box: Rect }[] = [];
   for (const n of visible) {
     const box = nameBox(n, size);
     if (box.x0 < 0 || box.y0 < 0 || box.x1 > m.width || box.y1 > m.height) {

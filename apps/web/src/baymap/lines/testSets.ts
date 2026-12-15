@@ -10,6 +10,8 @@ export function drawnSets(m: DiagramModel): [string, ReadonlySet<string>][] {
   const out: [string, ReadonlySet<string>][] = [
     ["the usual four", def],
     ["all six", all],
+    // Ferries switched on beside the usual four: the set the owner's review of 2026-12-15 looked at.
+    ["the usual four with ferries", new Set([...def, ...[...all].filter((id) => ofSystem(id) === "ferry")])],
   ];
   for (const sys of SYSTEMS) {
     out.push([`${sys} alone`, new Set([...all].filter((id) => ofSystem(id) === sys))]);

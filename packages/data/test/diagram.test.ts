@@ -60,6 +60,17 @@ describe("diagram layout", () => {
     expect(problems.some((p) => p.includes("share cell") && p.includes("bart:oak"))).toBe(true);
   });
 
+  it("takes a whole wrap of 4 or more characters and rejects any other", () => {
+    for (const wrap of [0, 3, 12.5, "12"]) {
+      const broken = clone();
+      (broken.stations["bart:embarcadero-bart"] as { wrap?: unknown }).wrap = wrap;
+      expect(checkLayout(broken, network).some((p) => p.includes("bart:embarcadero-bart") && /invalid wrap/.test(p))).toBe(true);
+    }
+    const fine = clone();
+    fine.stations["bart:embarcadero-bart"]!.wrap = 4;
+    expect(checkLayout(fine, network)).toEqual([]);
+  });
+
   it("rejects a stroke passing through a station it does not stop at", () => {
     const broken = clone();
     // Put a non-stop station directly on bart:grey between oakland-coliseum-bart and oak

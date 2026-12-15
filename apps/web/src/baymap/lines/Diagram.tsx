@@ -416,6 +416,7 @@ export function Diagram({ model, drawn, size = "lines", leaving, chosen, pickedS
                 className={cx(s.name, n.big && s.nameBig)}
                 data-name-of={n.id}
                 data-from={n.from}
+                data-at={n.at ? atAttr(n.at) : undefined}
                 data-picked={pickedStop && named.get(pickedStop) === n.id ? "" : undefined}
                 data-side={n.side}
                 x={fmt(n.x)}

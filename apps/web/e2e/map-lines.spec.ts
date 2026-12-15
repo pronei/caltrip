@@ -302,6 +302,60 @@ test.describe("systems", () => {
   });
 });
 
+/**
+ * The names the drawing shows at its size, as drawn: each one's box (its glyphs' box less the font's space above and
+ * below the letters), every pair that overlaps, and every name a drawn stroke passes through (the stroke's middle
+ * sampled every 2 units, widened by half its width).
+ */
+const drawnNames = (page: Page) => page.locator("[data-lines-region] [data-diagram] > svg").evaluate((svg: SVGSVGElement) => {
+  const shown = (el: Element) => getComputedStyle(el).display !== "none" && !el.closest('[style*="display: none"]');
+  const names = [...svg.querySelectorAll<SVGTextElement>("[data-name-of]")].filter(shown).map((t) => {
+    const b = t.getBBox(), inset = b.height * 0.18 / Math.max(1, t.querySelectorAll("tspan").length || 1);
+    return { id: t.getAttribute("data-name-of")!, x0: b.x, x1: b.x + b.width, y0: b.y + inset, y1: b.y + b.height - inset };
+  });
+  const overlaps: string[] = [];
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const a = names[i]!, b = names[j]!;
+    if (a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) overlaps.push(`${a.id}/${b.id}`);
+  }
+  const crossings = new Set<string>();
+  // A tie's outer path (its ink) counts as a stroke as much as a line's.
+  for (const p of svg.querySelectorAll<SVGPathElement>("path[data-line], path[data-trunk], [data-tie] > path:first-child")) {
+    if (!shown(p)) continue;
+    const hw = parseFloat(getComputedStyle(p).strokeWidth) / 2, len = p.getTotalLength();
+    const what = p.getAttribute("data-line") ?? p.getAttribute("data-trunk") ?? `tie ${p.parentElement?.getAttribute("data-tie")}`;
+    for (let s = 0; s <= len; s += 2) {
+      const q = p.getPointAtLength(s);
+      for (const n of names) if (q.x > n.x0 - hw && q.x < n.x1 + hw && q.y > n.y0 - hw && q.y < n.y1 + hw) crossings.add(`${n.id} × ${what}`);
+    }
+  }
+  return { ids: names.map((n) => n.id), overlaps, crossings: [...crossings] };
+});
+
+test.describe("every system on (the owner's review, 2026-12-15)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const ALL = { caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: true };
+
+  test("at each size no name overlaps another or crosses a stroke, and at Lines only a connecting ferry terminal is named", async ({ page }) => {
+    await page.addInitScript((all) => localStorage.setItem("caltrip.mapSystems", JSON.stringify(all)), ALL);
+    await open(page);
+    await expect(page.locator('[data-lines-region] path[data-line][data-system="ferry"]').first()).toBeAttached();
+    await expect(page.locator('[data-lines-region] path[data-line][data-system="rail"]').first()).toBeAttached();
+    const ferries = (ids: string[]) => ids.filter((id) => id.startsWith("ferry:")).sort();
+    for (const step of [null, "Zoom out", "Zoom in", "Zoom in"] as const) {
+      if (step) await zoom(page, step).click();
+      const size = await diagram(page).getAttribute("data-size");
+      const got = await drawnNames(page);
+      expect(got.overlaps, `names overlapping at ${size}`).toEqual([]);
+      expect(got.crossings, `names a stroke crosses at ${size}`).toEqual([]);
+      if (size === "lines") expect(ferries(got.ids)).toEqual(["ferry:san-francisco-ferry-terminal"]);
+      else expect(ferries(got.ids).length, `ferry names at ${size}`).toBeGreaterThanOrEqual(14);
+    }
+    // A ferry terminal's name is shortened on the drawing ("Oakland"), its full name kept in the network file's words.
+    await expect(page.locator('[data-lines-region] [data-name-of="ferry:7209"]')).toHaveText("Oakland");
+  });
+});
+
 test.describe("Caltrain stops", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

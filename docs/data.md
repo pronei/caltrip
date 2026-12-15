@@ -111,7 +111,7 @@ The hand-kept schematic layout of the Bay's six systems for the Lines view (`/ma
 
 - **Who keeps it:** hand-maintained in the repository. It started from the "Map: Lines" design skeleton (`docs/design/lines-view/source/Skeleton.dc.html`) and LOOM's six-system draft (`docs/design/lines-view/draft/six-systems.json`, via the one-off script `docs/design/lines-view/import-layout.mjs`), then tuned by hand. LOOM is not a dependency and runs in no build or workflow.
 - **Shape (`Layout`):** version `1` on a `170 × 180` grid (`grid: { cols, rows }`), holding:
-  - `stations`: every station in `network.json` that at least one line stops at (285 this week), keyed by its network id, with `{ at: [col, row], name: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" }`;
+  - `stations`: every station in `network.json` that at least one line stops at (285 this week), keyed by its network id, with `{ at: [col, row], name: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" }`, and optionally `wrap`, the most characters a line of its written name holds (16 otherwise; a whole number, 4 or more), which keeps a name off a tie (Embarcadero BART's 12, San Francisco Ferry's 20);
   - `omitted`: every station in `network.json` that no line stops at (the 12 Muni opposite-direction platform stops), each with its plain-language reason;
   - `joins`: groups of different-system stations drawn as one mark (under 250 m, `{ stations, name }`, where `name` is the member whose name is written once);
   - `ties`: pairs of different-system stations further apart, drawn as two marks with a short hollow link (`{ stations: [a, b], via? }`);

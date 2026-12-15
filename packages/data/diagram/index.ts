@@ -11,7 +11,8 @@ export interface Layout {
   version: 1;
   grid: { cols: number; rows: number };
   /** Every station a line stops at, by the network file's id (285 this week). */
-  stations: Record<string, { at: Cell; name: NameSide }>;
+  /** `wrap`, where set, is the most characters a line of the written name holds (16 otherwise), for a name kept off a tie. */
+  stations: Record<string, { at: Cell; name: NameSide; wrap?: number }>;
   /** Stations left out, each with its reason: exactly those no line stops at (12 Muni stops). */
   omitted: Record<string, string>;
   /** One mark across systems (under 250 m); `name` is the member whose name is written, once. */

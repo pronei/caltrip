@@ -14,7 +14,7 @@ import {
   type DiagramModel,
   type DiagramSize,
 } from "./model";
-import { nameBox, showsAtSize, type PlacedName } from "./names";
+import { nameBox, nameShows, showsAtSize, type PlacedName } from "./names";
 
 /** Line names, end chips and counts are authored in label px; one label px is this many user units at each size. */
 export const LABEL_SCALE: Record<DiagramSize, number> = { network: 1.82, lines: 1, stops: 0.5 };
@@ -337,7 +337,7 @@ export function drawnItems(
   const out: Item[] = [];
   const collapse = size === "network" && trunkMode(m, drawn);
   for (const n of names) {
-    if (!showsAtSize(n.from, size)) continue;
+    if (!nameShows(n, size)) continue;
     const b = nameBox(n, size);
     out.push({ quad: rectQuad(b.x0, b.y0, b.x1, b.y1), kind: "name", id: n.id });
   }
@@ -619,8 +619,11 @@ export function placeLabels(
     for (const group of groups) {
       if (group.some((s) => named[s].has(line.id))) continue;
       for (const nm of hosts) {
-        if (!group.every((s) => showsAtSize(nm.from, s))) continue;
-        if (tryChips(nm, nm.id, [line], group, `end:${nm.id}:${line.id}@${group.join("+")}`)) break;
+        // A name left out at a size it would otherwise show at (a ferry terminal's at Lines, ./names.ts) hosts the
+        // chip at its mark: the chip sits where the name would start.
+        const host = group.every((s) => nameShows(nm, s)) ? nm : group.every((s) => showsAtSize(nm.from, s)) ? { ...nm, lines: [""] } : null;
+        if (!host) continue;
+        if (tryChips(host, nm.id, [line], group, `end:${nm.id}:${line.id}@${group.join("+")}`)) break;
       }
     }
   }

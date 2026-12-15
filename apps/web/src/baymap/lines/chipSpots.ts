@@ -10,7 +10,7 @@
 import { countQuad, endQuad, labelQuad, placeLabels, quadsOverlap } from "./labels";
 import { buildMarks } from "./marks";
 import { buildOffsetSegments, pointAt, SCALE, type DiagramModel, type DiagramSize } from "./model";
-import { nameBox, placeNames, showsAtSize } from "./names";
+import { nameBox, nameShows, placeNames } from "./names";
 
 /** Level with the train's place east or west of its line, or a corner, just above or below that. */
 export type ChipSide = "e" | "w" | "ne" | "se" | "nw" | "sw";
@@ -57,7 +57,7 @@ function obstacles(m: DiagramModel, drawn: ReadonlySet<string>, size: DiagramSiz
     }
     const at = (sz: DiagramSize): Obstacles => ({
       quads: [
-        ...names.filter((n) => showsAtSize(n.from, sz)).map((n) => ({ q: quadOf(nameBox(n, sz)), name: n.id })),
+        ...names.filter((n) => nameShows(n, sz)).map((n) => ({ q: quadOf(nameBox(n, sz)), name: n.id })),
         ...placed.labels.filter((l) => l.at.includes(sz)).map((l) => ({ q: labelQuad(l, sz) as Quad })),
         ...placed.ends.filter((e) => e.at.includes(sz)).map((e) => ({ q: endQuad(e, sz) as Quad })),
         ...placed.counts.filter((c) => c.at.includes(sz)).map((c) => ({ q: countQuad(c, sz) as Quad })),

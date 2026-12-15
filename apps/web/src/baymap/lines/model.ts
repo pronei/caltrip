@@ -24,6 +24,8 @@ export interface DiagramStation {
   x: number;
   y: number;
   side: NameSide;
+  /** The layout's hand-set most characters per line of the written name, where it sets one. */
+  wrap?: number;
   lines: string[];
   change: SystemId[];
   join?: number;
@@ -102,6 +104,7 @@ export function buildDiagram(layout: Layout, n: PageNetwork): DiagramModel {
       x,
       y,
       side: placed.name,
+      ...(placed.wrap ? { wrap: placed.wrap } : {}),
       lines: linesByStation.get(st.id) ?? [],
       change: [...st.change],
     });

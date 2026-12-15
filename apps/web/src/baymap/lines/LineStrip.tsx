@@ -15,6 +15,7 @@ import { lineLabel, lineSaid } from "../lineLabel";
 import type { SystemsOn } from "../systems";
 import { intoList, share, type LinesKit, type LinesLive, type Shared } from "./lines";
 import type { DiagramLine, DiagramModel } from "./model";
+import { drawnName } from "./names";
 import { colorOf, stationFacts } from "./StationCard";
 import { drawnFor, lineAfterPick, lineInWords, quiet, rowWords, shownLineId, stripRows, type StripRow, type StripTrain } from "./strip";
 import c from "./Strip.module.css";
@@ -250,6 +251,7 @@ export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
     const others = st.lines.filter((l) => l !== line.id && drawn.has(l)).map((l) => model.lines.find((x) => x.id === l)).filter((l): l is DiagramLine => Boolean(l && l.system === st.system));
     const picked = pickedStops.has(id);
     const note = st.change.length ? `${kit.changeFor(st.change)}.` : "";
+    const short = drawnName(model, st);
     return (
       <li key={id} className={c.row}>
         <button
@@ -266,7 +268,8 @@ export function Strip({ model, live, kit, shared, systems, off }: StripProps) {
         >
           <span className={c.mark} aria-hidden="true"><span className={c.dot} /></span>
           <span>
-            <span className={c.name}>{st.name}</span>
+            {/* A ferry terminal's shortened name on screen, its full name for a screen reader (./names.ts › terminalNames). */}
+            {short !== st.name ? <span className={c.name}><span aria-hidden="true">{short}</span><span className="ct-sr">{st.name}</span></span> : <span className={c.name}>{st.name}</span>}
             {note ? <span className={c.sub}><span className="ct-sr">. </span>{note}</span> : null}
             {others.length ? <span className="ct-sr"> Also on: {others.map(lineLabel).join(", ")}.</span> : null}
           </span>

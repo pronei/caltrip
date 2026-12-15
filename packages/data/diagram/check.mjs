@@ -230,6 +230,9 @@ export function checkLayout(layout, network) {
     if (!NAME_SIDES.has(entry.name)) {
       problems.push(`diagram layout: station ${id} has invalid name side ${JSON.stringify(entry.name)} (use N, NE, E, SE, S, SW, W or NW)`);
     }
+    if (entry.wrap !== undefined && !(Number.isInteger(entry.wrap) && entry.wrap >= 4)) {
+      problems.push(`diagram layout: station ${id} has invalid wrap ${JSON.stringify(entry.wrap)} (a whole number of characters, 4 or more)`);
+    }
   }
 
   // 3. Line coverage, stop order, octilinear runs, and no stroke through a non-stop station.

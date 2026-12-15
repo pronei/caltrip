@@ -108,6 +108,21 @@ describe("the stops", () => {
     await act(() => q<HTMLButtonElement>(`[data-stop-row="${st.id}"]`)!.click());
     expect(l.onStop).toHaveBeenLastCalledWith(null, st.name);
   });
+  it("a ferry terminal shows its shortened name and keeps its full name for a screen reader (the owner's review)", async () => {
+    const line = model.lines.find((l) => l.system === "ferry" && l.stops.some((s) => model.stations[s.station]!.id === "ferry:7209"))!;
+    share({ line: line.id });
+    await show(live(), { ...defaults(), ferry: true });
+    const row = q<HTMLButtonElement>('[data-stop-row="ferry:7209"]')!;
+    // On screen "Oakland"; heard "Oakland Ferry Terminal".
+    expect(row.querySelector('[aria-hidden="true"]:not([class*="mark"])')!.textContent).toBe("Oakland");
+    expect(row.querySelector(".ct-sr")!.textContent).toBe("Oakland Ferry Terminal");
+    // A name with nothing to drop is written once, as it is.
+    const sausalito = model.lines.find((l) => l.system === "ferry" && l.stops.some((s) => model.stations[s.station]!.id === "ferry:43003"))!;
+    share({ line: sausalito.id });
+    await show(live(), { ...defaults(), ferry: true });
+    const plain = q<HTMLButtonElement>('[data-stop-row="ferry:43003"]')!;
+    expect(plain.textContent).toBe("Sausalito");
+  });
   it("its other lines are chips that show the same stop on that line, focus kept on it", async () => {
     const both = ids("bart:yellow").find((s) => s.lines.includes("bart:red"))!;
     share({ line: "bart:yellow" });
