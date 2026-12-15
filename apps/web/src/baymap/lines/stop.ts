@@ -1,6 +1,6 @@
 // The station picked on Lines (WP31) in the address: `?stop=<system>:<id>` (WP25's grammar), so `caltrain:palo-alto`
-// or `bart:901109`. It is the Lines mode's own: the core only lets it go when a train is picked (../selection.ts ›
-// withPick), so the address's station costs no page's first script but the Lines page's.
+// or `bart:901109`. It is the Lines mode's own, read, written and let go (a train picked, the view gone) in its lazy
+// chunk (./lines.tsx), so the address's station costs no page's first script but the Lines page's.
 
 /** A station's id in the network file: a Caltrain station's is its own ("palo-alto"), another system's "<system>:<id>". */
 const STOP = /^[a-z]{3,8}:[\w.:\-]{1,80}$/;

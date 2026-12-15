@@ -27,7 +27,7 @@ const ids = (line: string) => model.lines.find((l) => l.id === line)!.stops.map(
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const live = (over: Partial<LinesLive> = {}): LinesLive => ({
-  pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), onNames: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
+  pick: null, stop: null, onPick: vi.fn(), onStop: vi.fn(), onModel: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
   heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
   corridor: {} as LinesLive["corridor"], words: { systemName: SYSTEM_NAME } as LinesLive["words"], ...over,
 });

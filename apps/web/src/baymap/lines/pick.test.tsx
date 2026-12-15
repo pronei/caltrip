@@ -13,7 +13,7 @@ import { defaults, isUsual } from "../systems";
 import { PICKED_LABEL } from "../pane/labels";
 import { linesKit } from "../bay";
 import { Diagram } from "./Diagram";
-import { LinesView, PICKED_CARD, share, STATION_CARD, type IslandLive, type LinesLive } from "./lines";
+import { linesPickSaid, LinesView, PICKED_CARD, share, STATION_CARD, type IslandLive, type LinesLive } from "./lines";
 import { diagramModel } from "./server";
 import { endsSaid, STATION_LABEL, StationCard, stationFacts } from "./StationCard";
 
@@ -120,6 +120,22 @@ describe("a picked station's card", () => {
   });
 });
 
+describe("a train picked on Lines, said with its line (board 29)", () => {
+  const lineOf = (id: string) => ({ "bart:green": { name: "Green", color: "" }, "muni:n": { name: "N", color: "" }, "ferry:oa": { name: "Oakland Alameda Water Shuttle", color: "" }, "caltrain": { name: "Caltrain", color: "" } })[id];
+  const V = { id: "bart:1", system: "bart", line: "bart:green", destination: "Daly City" };
+  const said = (v: Record<string, unknown>) => linesPickSaid({ vehicles: [{ ...V, ...v }] as unknown as IslandLive["vehicles"], words: { lineOf } as unknown as IslandLive["words"] }, String(v.id ?? V.id));
+  it("names the line, the kind of vehicle and where it is going", () => {
+    expect(said({})).toBe("Following the Green line train to Daly City");
+    expect(said({ id: "muni:1", system: "muni", line: "muni:n", destination: undefined })).toBe("Following the N train");
+    expect(said({ id: "ferry:1", system: "ferry", line: "ferry:oa", destination: "Alameda" })).toBe("Following the Oakland Alameda Water Shuttle boat to Alameda");
+  });
+  it("leaves the island's own words for Caltrain's, a line it can't name, and a train it doesn't have", () => {
+    expect(said({ id: "150", system: "caltrain", line: "caltrain" })).toBeUndefined();
+    expect(said({ line: "bart:unknown" })).toBeUndefined();
+    expect(linesPickSaid({ vehicles: null, words: { lineOf } as unknown as IslandLive["words"] }, "bart:1")).toBeUndefined();
+  });
+});
+
 describe("the view's delegation", () => {
   let host: HTMLDivElement;
   let root: ReturnType<typeof createRoot>;
@@ -127,7 +143,7 @@ describe("the view's delegation", () => {
     for (let i = 0; i < 5; i++) await new Promise((ok) => setTimeout(ok, 0));
   });
   const live = (over: Partial<IslandLive> = {}): IslandLive => ({
-    pick: null, onPick: vi.fn(), onNames: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
+    pick: null, onPick: vi.fn(), onModel: vi.fn(), vehicles: [], caltrain: [], clock: () => 0, now: 0,
     heard: "answered", sheet: "half", onSheet: vi.fn(), wide: true, reduced: true, stations: [], interchanges: {},
     corridor: {} as LinesLive["corridor"], words: {} as LinesLive["words"], ...over,
   });
@@ -221,13 +237,23 @@ describe("the view's delegation", () => {
     const l = live();
     await show(l);
     await click("[data-train]");
-    expect(l.onPick).toHaveBeenCalledWith("bart:1");
+    // Not in this view's vehicles, so the island says it in its own words.
+    expect(l.onPick).toHaveBeenCalledWith("bart:1", undefined);
     await show({ ...l, pick: "bart:1" });
     await click("[data-train]");
-    expect(l.onPick).toHaveBeenLastCalledWith(null);
+    expect(l.onPick).toHaveBeenLastCalledWith(null, undefined);
     (l.onPick as ReturnType<typeof vi.fn>).mockClear();
     await click("[data-empty]");
-    expect(l.onPick).toHaveBeenCalledWith(null);
+    expect(l.onPick).toHaveBeenCalledWith(null, undefined);
+  });
+  it("a train of a line the view can name is picked with board 29's sentence", async () => {
+    const l = live({
+      vehicles: [{ id: "bart:1", system: "bart", line: "bart:yellow", destination: "Antioch" }] as unknown as IslandLive["vehicles"],
+      words: { lineOf: (id: string) => (id === "bart:yellow" ? { name: "Yellow", color: "" } : undefined) } as unknown as LinesLive["words"],
+    });
+    await show(l);
+    await click("[data-train]");
+    expect(l.onPick).toHaveBeenCalledWith("bart:1", "Following the Yellow line train to Antioch");
   });
   it("Escape lets a pick go", async () => {
     history.replaceState(null, "", "/map/lines/?stop=bart:millbrae-bart");
@@ -243,10 +269,11 @@ describe("the view's delegation", () => {
     await click("[data-train]");
     expect(l.onSheet).toHaveBeenCalledWith("half");
   });
-  it("hands the island the model's station names once", async () => {
+  it("hands the island the model once, for its stations' and lines' names", async () => {
     const l = live();
     await show(l);
-    expect(l.onNames).toHaveBeenCalledTimes(1);
-    expect((l.onNames as ReturnType<typeof vi.fn>).mock.calls[0]![0].get("bart:millbrae-bart")).toBe("Millbrae BART");
+    expect(l.onModel).toHaveBeenCalledTimes(1);
+    const m = (l.onModel as ReturnType<typeof vi.fn>).mock.calls[0]![0] as { stations: { id: string; name: string }[] };
+    expect(m.stations.find((x) => x.id === "bart:millbrae-bart")?.name).toBe("Millbrae BART");
   });
 });

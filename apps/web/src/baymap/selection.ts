@@ -15,14 +15,11 @@ export function readPick(search: string): string | null {
   return v && (CALTRAIN.test(v) || OTHER.test(v)) ? v : null;
 }
 
-/** The same address with ?train set, or removed: path, query and hash, for history.replaceState. A train picked lets a station go. */
+/** The same address with ?train set, or removed: path, query and hash, for history.replaceState. */
 export function withPick(url: URL, id: string | null): string {
   const u = new URL(url.href);
-  if (id) {
-    u.searchParams.set("train", id);
-    // One pick at a time: a train picked lets Lines' station go (./lines/stop.ts holds `?stop=`).
-    u.searchParams.delete("stop");
-  } else u.searchParams.delete("train");
+  if (id) u.searchParams.set("train", id);
+  else u.searchParams.delete("train");
   return `${u.pathname}${u.search}${u.hash}`;
 }
 

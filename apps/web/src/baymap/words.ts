@@ -90,17 +90,11 @@ export function systemOfPick(id: string): SystemId | null {
  * card says it: "Following a BART train", "Following a ferry") or let go ("Stopped following the 150", "Stopped
  * following this train", "Stopped following this boat"). Nothing picked: "".
  */
-export function pickSaid(how: "pick" | "stop", picked: Picked, lineOf?: (id: string) => { name: string } | undefined): string {
+export function pickSaid(how: "pick" | "stop", picked: Picked): string {
   if (picked.kind === "none") return "";
   if (how === "pick") {
     if (picked.kind === "train") return `Following ${picked.train.direction === "nb" ? "northbound" : "southbound"} ${SERVICE_NAME[picked.train.service]} ${picked.train.train}`;
-    if (picked.kind === "other") {
-      // On Lines, where a line is chosen by name (WP31, board 29): "Following the Green line train to Daly City".
-      const v = picked.vehicle, name = lineOf?.(v.line)?.name;
-      if (!name) return `Following ${vehicleWords(v.system).a}`;
-      const line = v.system === "bart" && !/\bline$/i.test(name) ? `${name} line` : name;
-      return `Following the ${line} ${v.system === "ferry" ? "boat" : "train"}${v.destination ? ` to ${v.destination}` : ""}`;
-    }
+    if (picked.kind === "other") return `Following ${vehicleWords(picked.vehicle.system).a}`;
   }
   const id = picked.kind === "train" ? String(picked.train.train) : picked.kind === "missing" ? picked.id : null;
   const sys = picked.kind === "other" ? picked.vehicle.system : id ? systemOfPick(id) : null;

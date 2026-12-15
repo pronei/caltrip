@@ -41,14 +41,6 @@ describe("picking a train", () => {
   });
 });
 
-describe("a train picked lets Lines' station go (?stop=, WP31; the rest is lines/stop.test.ts)", () => {
-  it("drops ?stop when a train is picked, and leaves it when one is let go", () => {
-    expect(withPick(new URL("https://x/map/lines/?stop=caltrain:millbrae"), "bart:1973133")).toBe("/map/lines/?train=bart%3A1973133");
-    // Letting a train go leaves a station alone (there is none while a train is picked).
-    expect(withPick(new URL("https://x/map/lines/?stop=caltrain:millbrae"), null)).toBe("/map/lines/?stop=caltrain%3Amillbrae");
-  });
-});
-
 describe("trains in words", () => {
   it("says where a train is", () => {
     expect(whereIs(C, { ...T, between: ["hillsdale", "belmont"], fraction: 0.4 })).toBe("between Hillsdale and Belmont");

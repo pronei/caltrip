@@ -102,11 +102,12 @@ export type BaySheetProps = {
   /** A station chosen in that list: bring it to the middle of the map. */
   onStop?(at: LngLat): void;
   /**
-   * On Lines (WP31), the Lines pane's parts, drawn with this mode's `linesKit`: a picked station's card at the top
-   * (a train's card is none while it holds: one pick at a time), and the strip, one line stop by stop, in place of
-   * Caltrain trains now and the stations. The Bay pane is otherwise as it is.
+   * On Lines (WP31), the Lines pane's parts, drawn with this mode's `linesKit` (the pane imports it): a picked
+   * station's card at the top (a train's card is none while it holds: one pick at a time), and the strip, one line
+   * stop by stop, with the train key under it, in place of Caltrain trains now and the stations. The Bay pane is
+   * otherwise as it is.
    */
-  linesPane?: (part: "card" | "strip", kit: typeof linesKit) => ReactNode;
+  linesPane?: (part: "card" | "strip") => ReactNode;
 };
 
 export function BaySheet(p: BaySheetProps) {
@@ -121,7 +122,7 @@ export function BaySheet(p: BaySheetProps) {
   const only = solo(p.systems);
   return (
     <>
-      {p.linesPane?.("card", linesKit)}
+      {p.linesPane?.("card")}
       <PickedCard picked={p.picked} corridor={p.corridor} now={p.now} onClose={() => p.onPick(null)} next={p.next} timeliness={p.timeliness} reduced={p.reduced} stationName={p.stationName} feedOf={feedOf} lineOf={p.lineOf} />
       {/* On the map first, under a pick's card (the owner's ask of 12-10, board 27's order); then Caltrain's trains. */}
       <OnTheMap
@@ -143,18 +144,13 @@ export function BaySheet(p: BaySheetProps) {
         now={p.now}
         heard={p.heard}
       />
-      {p.linesPane ? (
-        <>
-          {p.linesPane("strip", linesKit)}
-          <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
-        </>
-      ) : <>
+      {p.linesPane?.("strip") ?? <>
       <section className={pane.sec} aria-labelledby="bay-trains" data-trains="">
         {/* Where focus goes when a pick with no row here is let go (islands/BayMap.tsx › onPick). */}
         <h3 id="bay-trains" className={cx(pane.label, s.focusTarget, "ct-text-label")} tabIndex={-1} data-after-pick="">Caltrain trains now</h3>
         <TrainsNow corridor={p.corridor} trains={p.trains} picked={p.picked} onPick={p.onPick} now={p.now} on={p.systems.caltrain} wait={wait} />
         {p.systems.caltrain && !wait ? <Provenance className={pane.after} source={note.source} detail={note.detail} /> : null}
-        <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />
+        <Key />
         {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
         <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
       </section>
@@ -165,12 +161,16 @@ export function BaySheet(p: BaySheetProps) {
   );
 }
 
+/** The train key, every system: under Caltrain's trains on the Bay, under the strip on Lines. */
+const Key = () => <MarkKey className={cx(pane.after, pane.key)} title="Train key, every system" items={FRESHNESS} />;
+
 /**
  * What the Lines pane's strip and station card draw with (WP31): Caltrain's rows as "Caltrain trains now" has them,
- * the stations list's mark and badge, its words for a change, and the picked card's kind tile and mark. All already in
- * this mode's chunk, so handing them over adds nothing to it, and the Lines view's lazy part imports none of them.
+ * the stations list's mark and badge, its words for a change, the picked card's kind tile and mark (the pane parts),
+ * and the train key. All already in this mode's chunk, so handing them over adds next to nothing to it; the Lines pane
+ * takes them by import() of this mode, never by a static import, which would split them into chunks of their own.
  */
-export const linesKit = { TrainList, ConnectionMark, ServiceBadge, changeFor, KindTile: panePart.KindTile, TrainMark };
+export const linesKit = { ...panePart, TrainList, ConnectionMark, ServiceBadge, changeFor, Key };
 
 /** The Bay mode, as the island takes it (./modes.ts). */
 export const bay: BayMode = { BaySheet, bayHeader, pane: panePart };
