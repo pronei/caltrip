@@ -6,6 +6,7 @@
 // (map-lines-trains.spec.ts).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { pressStation } from "./lines";
 import { LIVE } from "./live";
 import { AS_OF, NETWORK } from "./fixtures/marks";
 
@@ -57,6 +58,8 @@ async function greenTrain(page: Page) {
 
 const mark = (page: Page, id: string) => page.locator(`[data-lines-region] button[data-train="${id}"]`);
 const stationMark = (page: Page, id: string) => page.locator(`[data-lines-region] [data-station="${id}"], [data-lines-region] [data-join~="${id}"]`).first();
+/** A Green stop no train's mark sits on at the fixture's minute, nor any other station's join: 16th Street / Mission. */
+const OPEN_STOP = "bart:901509";
 
 /** The picked card's top is in the part of the sheet's list that shows (the list is the card's nearest scroller). */
 const cardTopShows = (l: Locator) => l.evaluate((el) => {
@@ -140,10 +143,10 @@ for (const vp of VIEWPORTS) {
     test("a station's mark picks it with ?stop= in the address, and picking a train clears it", async ({ page }) => {
       await open(page);
       const { v, stops } = await greenTrain(page);
-      const st = stops[Math.floor(stops.length / 2)]!;
+      const st = OPEN_STOP;
+      expect(stops, "the stop is on Green").toContain(st);
       const sm = stationMark(page, st);
-      await sm.scrollIntoViewIfNeeded();
-      await sm.click();
+      await pressStation(page, st);
       await expect(page).toHaveURL(new RegExp(`[?&]stop=${encodeURIComponent(st)}`));
       await expect(stationCard(page)).toBeAttached();
       await expect(sm).toHaveAttribute("data-picked", "");
@@ -173,14 +176,12 @@ for (const vp of VIEWPORTS) {
       test(`passes axe in ${theme} with a train picked and with a station picked`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: theme });
         await open(page);
-        const { v, stops } = await greenTrain(page);
+        const { v } = await greenTrain(page);
         await mark(page, v.id).scrollIntoViewIfNeeded();
         await mark(page, v.id).click();
         await expect(card(page)).toBeAttached();
         await axe(page, `${theme}, a train picked`);
-        const sm = stationMark(page, stops[1]!);
-        await sm.scrollIntoViewIfNeeded();
-        await sm.click();
+        await pressStation(page, OPEN_STOP);
         await expect(stationCard(page)).toBeAttached();
         await axe(page, `${theme}, a station picked`);
       });

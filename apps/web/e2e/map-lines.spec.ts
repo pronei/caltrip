@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { pressStation } from "./lines";
 import { EVENING, routeLive } from "./live";
 
 // The site's service worker fetches the chunks once it controls the page, and page.route doesn't see its requests.
@@ -268,7 +269,9 @@ test.describe("systems", () => {
     await open(page);
     // Through an Area with the map up (the camera moves off the Bay framing), then back to Lines: Palo Alto picked on
     // the drawing, then its card's link to its Area.
-    await page.locator('[data-lines-region] a[data-station="palo-alto"]').click();
+    // Pressed where it is painted: a Caltrain train's target may lie over the link (lines/Trains.tsx hands such a press on).
+    await expect(page.locator("[data-lines-region] [data-trains]")).toBeAttached({ timeout: 20_000 });
+    await pressStation(page, "palo-alto");
     await page.locator("#map-pane").getByRole("link", { name: "Palo Alto’s area" }).click();
     await expect(page).toHaveURL(/\/map\/palo-alto\/$/);
     await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
@@ -301,7 +304,9 @@ test.describe("Caltrain stops", () => {
 
   test("a Caltrain stop on the drawing picks the station; its card's link opens its Area, in place", async ({ page }) => {
     await open(page);
-    await page.locator('[data-lines-region] a[data-station="palo-alto"]').click();
+    // Pressed where it is painted: a Caltrain train's target may lie over the link (lines/Trains.tsx hands such a press on).
+    await expect(page.locator("[data-lines-region] [data-trains]")).toBeAttached({ timeout: 20_000 });
+    await pressStation(page, "palo-alto");
     // With script the link picks the station (WP31): the address keeps Lines and says the pick.
     await expect(page).toHaveURL(/\/map\/lines\/\?stop=caltrain(%3A|:)palo-alto$/);
     const card = page.locator('#map-pane section[aria-label="The station you picked"]');
