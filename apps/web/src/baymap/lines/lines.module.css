@@ -18,6 +18,10 @@
 .glance > :first-child { min-height: 24px; font-size: 16px; line-height: 24px; font-weight: 800; }
 .glance > :last-child { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .failed { max-width: 320px; margin: var(--ct-space-4) 0 0; color: var(--ct-ink-2); font-size: 14px; line-height: 20px; }
+/* The Lines pane's strip on its way (lines.tsx › LinesPane): the pane's foot after it (islands/BayMap.tsx's footer,
+   a sibling in the sheet's body) waits with it, as it waits for the Bay mode, so it never moves down when the strip
+   arrives. A strip that couldn't load says so, and the foot comes. */
+.paneWait ~ footer { display: none; }
 
 @media (min-width: 900px) {
   .region { right: var(--pane); scroll-padding: 92px 84px 88px 24px; }

@@ -648,7 +648,8 @@ export type LinesPaneProps = {
  * The Lines pane's parts, in the Bay's pane (../bay.tsx takes them as `linesPane`): drawn by ./live.tsx, with the Bay
  * mode's kit (`kitOf`), once they and the model are here; until then the strip is the kit's Skeleton and the card the
  * train's without the model's names. The Bay mode is here already (it draws this pane), so its import() is the
- * island's own module, not a fetch.
+ * island's own module, not a fetch. While the strip waits, the pane's foot after it waits too (./lines.module.css ›
+ * .paneWait), so it doesn't move down when the strip arrives.
  */
 export function LinesPane(p: LinesPaneProps) {
   const [got, setGot] = useState<{ part: Live; kit: LinesKit; model?: DiagramModel } | null>(null);
@@ -692,7 +693,7 @@ export function LinesPane(p: LinesPaneProps) {
   if (!got?.model) {
     return failed
       ? <p className={l.failed} role="status">The lines couldn't load here. <a href="/map/" data-load="">The Bay map</a> lists Caltrain's trains.</p>
-      : <Skeleton variant="row" count={3} />;
+      : <div className={l.paneWait} data-strip-wait=""><Skeleton variant="row" count={3} /></div>;
   }
   // The strip has the Bay's train key under it, as Caltrain trains now has.
   return (

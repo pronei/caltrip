@@ -1187,7 +1187,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
               bayMode ? <bayMode.BaySheet {...bayProps} linesPane={linesLive && linesMode?.pane(linesLive)} /> : <ModeMissing failed={modesTried} what="The Bay's trains and stations" href={shortcutPath("bay")} page="Open the Bay map" nojs={mode === "lines"} />
             )}
             {/* On Lines, while the Bay's pane is on its way, the footer waits (where script runs) so it doesn't move down
-                when the pane arrives above it. */}
+                when the pane arrives above it; then while the Lines pane's strip is (baymap/lines/lines.module.css ›
+                .paneWait, a sibling before it). */}
             <footer className={cx(s.sheetFoot, mode === "lines" && !bayMode && !modesTried && "ct-nojs-only")}>
               <p>Times and places: Caltrain’s published timetable and 511’s live feed, as each line says.</p>
               <p>{foot}</p>
