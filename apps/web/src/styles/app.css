@@ -28,9 +28,9 @@ h1, h2, h3, p { margin: 0; }
 /* The header holds the fixed TabBar; its view-transition-name makes it a stacking context, so lift the whole of it above the content. */
 .site-header { view-transition-name: header; position: relative; z-index: 10; }
 .site-header .frame { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: 60px; }
-.brand { display: inline-flex; align-items: center; gap: 9px; min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
 /* The generated CT icon (an image with its own ground, light or dark by theme), at a fixed size so nothing moves as it loads. */
-.brand-mark, .brand-mark img { display: block; width: 28px; height: 28px; }
+.brand-mark, .brand-mark img { display: block; width: 40px; height: 40px; }
 .header-tools { display: flex; align-items: center; gap: var(--ct-space-1); }
 .round { display: inline-grid; place-items: center; min-width: var(--ct-target); height: var(--ct-target); padding: 0 var(--ct-space-2); box-sizing: border-box; border-radius: var(--ct-radius-pill); color: var(--ct-ink); text-decoration: none; cursor: pointer; }
 .round:hover { background: var(--ct-surface); }
