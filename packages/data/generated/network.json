@@ -1,5 +1,5 @@
 {
-"about": {"feed":"RG","version":"sha256:9c7de36ee092","built":"2026-12-08","weekday":"20261209","saturday":"20261212"},
+"about": {"feed":"RG","version":"sha256:7196f4d658ff","built":"2026-12-15","weekday":"20261216","saturday":"20261219"},
 "systems": [
   {"id": "caltrain", "operators": ["CT"],
   "lines": [
@@ -199,7 +199,7 @@
     {"id":"muni:14000","name":"Church St & 30th St","lon":-122.42646,"lat":37.74222,"rank":2,"stopIds":["14000"]},
     {"id":"muni:14004","name":"Church St & Day St","lon":-122.42665,"lat":37.74281,"rank":2,"stopIds":["14004"]},
     {"id":"muni:14006","name":"Church St & Duboce Ave","lon":-122.4293,"lat":37.76939,"rank":1,"stopIds":["14006","14447","14448"]},
-    {"id":"muni:14506","name":"The Embarcadero & Brannan St","lon":-122.38806,"lat":37.7845,"rank":1,"stopIds":["14506","17145"]},
+    {"id":"muni:14506","name":"The Embarcadero & Brannan St","lon":-122.38806,"lat":37.7845,"rank":2,"stopIds":["14506","17145"]},
     {"id":"muni:14509","name":"The Embarcadero & Folsom St","lon":-122.38977,"lat":37.79062,"rank":0,"stopIds":["14509","14510"]},
     {"id":"muni:14787","name":"San Jose Ave/Glen Park Station","lon":-122.43364,"lat":37.73247,"rank":0,"stopIds":["14787","14788"]},
     {"id":"muni:15118","name":"Irving St & 2nd Ave","lon":-122.45833,"lat":37.7644,"rank":1,"stopIds":["15118","15124"]},
@@ -220,7 +220,7 @@
     {"id":"muni:15219","name":"Judah St & Funston Ave","lon":-122.47045,"lat":37.76202,"rank":1,"stopIds":["15219","15220"]},
     {"id":"muni:15223","name":"Judah/La Playa/Ocean Beach","lon":-122.50843,"lat":37.76033,"rank":0,"stopIds":["15223","17219"]},
     {"id":"muni:15224","name":"Judah St & Sunset Blvd","lon":-122.49574,"lat":37.76089,"rank":1,"stopIds":["15224","15225"]},
-    {"id":"muni:15234","name":"King St & 2nd St","lon":-122.38984,"lat":37.77967,"rank":1,"stopIds":["15234","15237"]},
+    {"id":"muni:15234","name":"King St & 2nd St","lon":-122.38984,"lat":37.77967,"rank":2,"stopIds":["15234","15237"]},
     {"id":"muni:15239","name":"King St & 4th St","lon":-122.39398,"lat":37.77624,"rank":0,"stopIds":["15239","15240","17166","17397"]},
     {"id":"muni:15418","name":"Balboa Park BART/Mezzanine Level","lon":-122.44742,"lat":37.72181,"rank":0,"stopIds":["15418"]},
     {"id":"muni:15419","name":"Van Ness Station","lon":-122.41929,"lat":37.77518,"rank":0,"stopIds":["15419","16996"]},
