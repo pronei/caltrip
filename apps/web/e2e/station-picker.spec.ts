@@ -162,6 +162,34 @@ test.describe("station picker on Now", () => {
     await expect(field(page, "From")).toHaveAccessibleName("From Millbrae");
   });
 
+  // A press on something that can't take focus used to send it to <main>: the blur closed the popover and the same click
+  // opened it again. In Safari the field itself is such a thing; in every browser its label is, which is what runs here.
+  test("a press on the open field or its label closes the picker, and so does one outside", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.clock.install({ time: MORNING });
+    await page.goto("/");
+    const from = field(page, "From"), dialog = page.getByRole("dialog", { name: "From" });
+    const card = page.locator('form[action="/plan"]');
+    for (const press of [
+      () => from.click(),
+      () => card.locator("label").filter({ hasText: /^From$/ }).click(),
+      () => page.getByRole("heading", { name: "Plan a trip" }).click(),
+    ]) {
+      await from.click();
+      await expect(page.getByRole("combobox", { name: "Find a station" })).toBeFocused();
+      await press();
+      await expect(dialog).toBeHidden();
+      await page.waitForTimeout(400);
+      await expect(dialog).toBeHidden();
+      await expect(from).toHaveAttribute("aria-expanded", "false");
+    }
+    // A press on the popover's own text leaves it open.
+    await from.click();
+    await dialog.getByText("Near you", { exact: true }).click();
+    await page.waitForTimeout(400);
+    await expect(dialog).toBeVisible();
+  });
+
   /** Now at 1440 with the card hydrated and its live fields' chunk held until `release()`. */
   async function cardWithFieldsHeld(browser: import("@playwright/test").Browser) {
     // The service worker would answer the chunk itself, past page.route.

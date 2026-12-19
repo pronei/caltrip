@@ -6,6 +6,8 @@
 /* In a grid parent (StationBar) the label and the field take two subgrid rows, so two pickers line up even when a long
    name wraps to two lines. Outside a grid the rows are simply auto. */
 .root { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 2px; min-width: 0; font-family: var(--ct-font-sans); }
+/* It takes focus only from a press inside the open picker, never from the keyboard. */
+.root:focus { outline: none; }
 .label { color: var(--ct-ink-3); }
 .control { position: relative; display: flex; min-width: 0; }
 
