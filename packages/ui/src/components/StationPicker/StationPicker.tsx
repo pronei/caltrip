@@ -134,7 +134,9 @@ export function StationPicker({ label, name, stations, value, onChange, other, n
   }
 
   return (
-    <div ref={root} className={cx(s.root, className)}>
+    // Focusable while the popover is up, so a press on its label or (in Safari, which doesn't focus buttons) its field keeps
+    // focus in here. Otherwise focus goes to the page's <main>, the blur closes the popover and the click opens it again.
+    <div ref={root} tabIndex={mode === "popover" ? -1 : undefined} className={cx(s.root, className)}>
       <label htmlFor={`${uid}c`} id={`${uid}l`} className={cx("ct-text-label", s.label)}>{label}</label>
       <div className={s.control}>
         <button
