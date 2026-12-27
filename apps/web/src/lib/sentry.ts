@@ -1,7 +1,7 @@
 /**
  * Sentry in the browser: errors, traces and console warnings and errors as logs. Loaded only by
  * components/Sentry.astro, through import() on the first error or 10 s after `load`, so it stays out of the
- * 70 KB budget (ADR 0002) and out of Lighthouse's load window. No Session Replay.
+ * first-script budget (ADR 0002) and out of Lighthouse's load window. No Session Replay.
  */
 import { browserTracingIntegration, captureException, consoleLoggingIntegration, init } from "@sentry/browser";
 
@@ -24,6 +24,9 @@ export function start(dsn: string): void {
     environment,
     release: import.meta.env.PUBLIC_SENTRY_RELEASE || undefined,
     integrations: [browserTracingIntegration(), consoleLoggingIntegration({ levels: ["warn", "error"] })],
+    // The browser's own rejection when it skips a page transition, and a link scanner's injected error: the same
+    // pattern as the queue in components/Sentry.astro, which says why. Keep the two in step.
+    ignoreErrors: [/view ?transition|Transition was (aborted|skipped)|Object Not Found Matching Id/i],
     // Every trace locally and on previews, one in ten in production.
     tracesSampleRate: environment === "production" ? 0.1 : 1.0,
     // Continue traces into services/live (its CORS allows sentry-trace and baggage). EventSource sends no headers,

@@ -56,10 +56,10 @@ describe("the service worker and place search", () => {
   });
 });
 
-// #164: a new deploy's worker deletes the old deploy's cache. The places files change only when tools/map reruns, so
+// #164: a new deploy's worker drops the old deploy's pages and data (sw-deploy.test.ts has what it keeps). The places files change only when tools/map reruns, so
 // it carries them over first, and place search keeps working offline across a deploy.
 describe("the service worker across a deploy", () => {
-  it("copies /places/ from the previous cache into its own before deleting the old one", async () => {
+  it("copies /places/ from the previous cache into its own before dropping them from the old one", async () => {
     const stores = new Map<string, Map<string, Response>>();
     const path = (k: any) => new URL(typeof k === "string" ? k : k.url, "https://caltrip.test").pathname;
     const open = async (name: string) => {
@@ -83,8 +83,8 @@ describe("the service worker across a deploy", () => {
     let done: Promise<unknown> = Promise.resolve();
     handlers.activate!({ waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
-    expect(stores.has("caltrip-previous")).toBe(false);
-    const [current] = [...stores.keys()];
+    expect([...stores.get("caltrip-previous")!.keys()]).toEqual([]);
+    const current = [...stores.keys()].find((k) => k !== "caltrip-previous");
     expect(current).toMatch(/^caltrip-/);
     const now = await open(current!);
     expect(await (await now.match("/places/places.json"))!.text()).toBe('{"places":[1]}');
