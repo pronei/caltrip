@@ -40,7 +40,7 @@ Vehicle positions at 5:57 (illustrative): southbound 152 just left San Francisco
 
 Diridon connections (illustrative times): VTA Green Line every 15 min — to Winchester 6:05 · 6:20 · 6:35, to Old Ironsides 6:02 · 6:17 · 6:32, last 12:38 AM; VTA buses 22, 64A, 64B, 68, Rapid 500, 522, 568; ACE to Stockton 6:38 PM (last of the day); Capitol Corridor to Sacramento 6:40 PM; Highway 17 Express to Santa Cruz 6:20 PM; also Amtrak Coast Starlight and Thruway, Greyhound, Monterey-Salinas Transit (no times). `abbr` is the dashed logo well's text (VTA, ACE, CAP COR, HWY 17, AMTK, GRHD, MST).
 
-Also illustrative: Diridon's facilities (platform elevators working, bike racks, ParkMobile) and the real-time layer's age (8 s) for the LiveDot.
+Also illustrative: Diridon's facilities (platform elevators working, bike racks, ParkMobile) and the scenario's real-time layer's age (8 s).
 
 Alerts: minor delay on 154 (+4 min, touches the saved trip); construction at Diridon (elsewhere); planned fare change Jan 1, 2027; Holiday Train Dec 5, 2026.
 

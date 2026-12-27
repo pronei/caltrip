@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The live mark and its trigger</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+.mk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.mk-one { display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 16px; }
+.mk-big { height: 96px; display: flex; align-items: center; justify-content: center; }
+.mk-use { min-height: 44px; display: flex; align-items: center; }
+.tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.tr-one { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.tr-one > div { min-height: 44px; display: flex; align-items: center; }
+</style>
+</helmet>
+<div class="lv bd" data-theme="{{theme}}" style="width: 1440px;">
+<header>
+<h1>A train on the track</h1>
+<p class="bd-lede">Two rails and a train between them. While data is live the rails run on past the train, once a beat. As the data falls behind, the rails close: one end when it is stale, both when it is a kept copy. With no live data there is no train, only the track the timetable laid.</p>
+</header>
+<section class="bd-sec">
+<h2>The mark, state by state</h2>
+<div class="mk">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="6">
+<div class="bd-panel mk-one">
+<div class="mk-big"><dc-import name="LiveMark" state="{{m.state}}" size="{{big}}" hint-size="72px,72px"></dc-import></div>
+<h3>{{m.title}}</h3>
+<p class="bd-cap" style="min-height: 72px;">{{m.cap}}</p>
+<div class="mk-use"><dc-import name="Sources" state="{{m.state}}" screen="{{m.screen}}" align="{{m.align}}" hint-size="140px,44px"></dc-import></div>
+</div>
+</sc-for>
+</div>
+</section>
+<section class="bd-sec">
+<h2>Reduced motion</h2>
+<p class="bd-cap" style="max-width: 720px;">The pulse stops at its reach: the rails stay run on, faded, so the mark still looks open-ended beside a stale one. The other states never move, so they are their own twins.</p>
+<div style="display: flex; gap: 72px; align-items: center; padding-left: 8px;">
+<dc-import name="Sources" state="live" screen="board" still="{{yes}}" hint-size="140px,44px"></dc-import>
+<dc-import name="Sources" state="partly" screen="board" still="{{yes}}" hint-size="220px,44px"></dc-import>
+<dc-import name="LiveMark" state="live" size="{{big}}" still="{{yes}}" hint-size="72px,72px"></dc-import>
+<dc-import name="LiveMark" state="partly" size="{{big}}" still="{{yes}}" hint-size="72px,72px"></dc-import>
+</div>
+</section>
+<section class="bd-sec">
+<h2>The trigger</h2>
+<div class="tr">
+<sc-for list="{{looks}}" as="l" hint-placeholder-count="5">
+<div class="bd-panel tr-one"><h3>{{l.title}}</h3><div><dc-import name="Sources" state="live" screen="board" look="{{l.look}}" hint-size="140px,44px"></dc-import></div><p class="bd-cap">{{l.cap}}</p></div>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040},"theme":{"editor":"enum","options":["light","dark"],"default":"light"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : 'light', big: 72, yes: true,
+      marks: [
+        { state: 'live', title: 'Live', cap: 'Open rails, a train between them. Pulses.' },
+        { state: 'partly', title: 'Partly stale', cap: 'The train still runs; one rail is broken under it. Pulses.' },
+        { state: 'stale', title: 'Stale', cap: 'The track ends at a buffer stop, and the train stands at it. No pulse.' },
+        { state: 'timetable', title: 'Timetable only', cap: 'Track with no train on it. Also what the page shows before script runs.' },
+        { state: 'offline', title: 'Offline', cap: 'Both ends closed: a train put away in its shed. The last copy kept.' },
+        { state: 'illustrative', title: 'Illustrative', cap: 'Dotted rails: drawn, not laid. A recording or a fixture.' }
+      ].map((m, i) => ({ ...m, screen: 'board', align: i > 2 ? 'end' : 'start' })),
+      looks: [
+        { title: 'Resting', look: '', cap: 'No ground, a small chevron.' },
+        { title: 'Hovered', look: 'hover', cap: 'surface-2 ground, 32px tall; words turn ink.' },
+        { title: 'Focused', look: 'focus', cap: 'A 3px ring in link.' },
+        { title: 'Pressed', look: 'press', cap: 'hairline ground.' },
+        { title: 'Open', look: 'open', cap: 'Keeps the hover ground; the chevron turns up.', open: false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

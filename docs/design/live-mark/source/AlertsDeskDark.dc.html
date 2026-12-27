@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts, 1440 wide, dark</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="site-alerts.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<dc-import name="AlertsDesk" theme="dark" hint-size="1440px,900px"></dc-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"theme":{"editor":"enum","options":["light","dark"],"default":"dark"}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme === 'dark' ? 'dark' : 'light', yes: true, no: false }; }
+}
+</script>
+</body>
+</html>

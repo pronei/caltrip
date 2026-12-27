@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sources card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<div class="lv" data-theme="{{theme}}" style="width: {{width}}; background: none;">
+<div class="sc" role="group" aria-label="Where this data comes from" style="width: 100%;">
+<p class="sc-title">Where this comes from</p>
+<sc-if value="{{hasTop}}" hint-placeholder-val="{{false}}"><p class="sc-top"><sc-if value="{{hasTag}}" hint-placeholder-val="{{false}}"><span class="sc-tag">{{tag}}</span> </sc-if>{{top}}</p></sc-if>
+<ul class="sc-rows">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<li class="sc-row" data-ground="{{r.ground}}">
+<span class="sc-mk"><dc-import name="LiveMark" state="{{r.mark}}" still="{{yes}}" hint-size="12px,12px"></dc-import></span>
+<div><p class="sc-what">{{r.what}}</p><p class="sc-who">{{r.who}}</p></div>
+<p class="sc-when" data-quiet="{{r.quiet}}">{{r.age}}<sc-if value="{{r.hasAt}}" hint-placeholder-val="{{true}}"><small>{{r.at}}</small></sc-if></p>
+<sc-if value="{{r.hasNote}}" hint-placeholder-val="{{false}}"><p class="sc-note" data-tone="{{r.tone}}">{{r.note}}</p></sc-if>
+</li>
+</sc-for>
+</ul>
+<p class="sc-foot">511 is the Bay Area’s public transit data service. Caltrip is unofficial: Caltrain and 511 don’t run it.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":344,"height":300},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"screen":{"editor":"enum","options":["now","line","board","plan","ride","alerts","map","mapall"],"default":"board"},"state":{"editor":"enum","options":["live","partly","stale","silent","timetable","offline","illustrative"],"default":"live"},"width":{"editor":"text","default":"100%"}}'>
+// Every age and clock time here is illustrative. The timetable's version and dates are the build's own.
+const T = {
+  delays: { what: 'Delays and expected times', who: 'From 511', age: '8 s ago', at: '5:57:12 PM' },
+  delay: { what: 'This train’s delay', who: 'From 511', age: '8 s ago', at: '5:57:12 PM' },
+  place: { what: 'Where this train is', who: 'Reported by Caltrain, from 511', age: '14 s ago', at: '5:57:06 PM' },
+  trains: { what: 'Where the trains are', who: 'Reported by Caltrain, from 511', age: '14 s ago', at: '5:57:06 PM' },
+  alerts: { what: 'Alerts', who: 'From 511, checked every 5 min', age: '3 min ago', at: '5:54:31 PM' },
+  caltrain: { what: 'Caltrain', who: 'Positions from 511', age: '14 s ago', at: '5:57:06 PM' },
+  bart: { what: 'BART', who: 'Estimated from BART’s stop times', age: '22 s ago', at: '5:56:58 PM' },
+  vta: { what: 'VTA light rail', who: 'Positions from 511', age: '41 s ago', at: '5:56:39 PM' },
+  muni: { what: 'Muni Metro', who: 'Positions from 511', age: '41 s ago', at: '5:56:39 PM' },
+  ferry: { what: 'Ferries', who: 'From 511, checked every 2½ min', age: '1 min ago', at: '5:56:05 PM' },
+  rail: { what: 'Regional rail', who: 'Positions from 511', age: '41 s ago', at: '5:56:39 PM' }
+};
+const GROUND = { what: 'Scheduled times', who: 'Caltrain’s timetable, from 511. Good through Jan 31, 2027.', age: 'Nov 16', at: 'v20261113', mark: 'timetable', ground: true };
+const SCREENS = {
+  now: ['delays'], line: ['trains'], board: ['delays', 'alerts'], plan: ['delays', 'alerts'], ride: ['delay', 'place', 'alerts'],
+  alerts: ['alerts'], map: ['caltrain', 'bart', 'vta', 'muni'], mapall: ['caltrain', 'bart', 'vta', 'muni', 'ferry', 'rail']
+};
+const LATE = {
+  delays: 'Late: these delays are from 5:54:02 PM and may have changed.',
+  delay: 'Late: this delay is from 5:54:02 PM and may have changed.',
+  place: 'Late: placed by the timetable until 511 reports again.',
+  trains: 'Late: placed by the timetable until 511 reports again.',
+  alerts: 'Late: there may be newer alerts than these.'
+};
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const screen = p.screen ?? 'board';
+    const state = p.state ?? 'live';
+    const keys = SCREENS[screen] ?? SCREENS.board;
+    const map = screen === 'map' || screen === 'mapall';
+    const rows = keys.map((k, i) => {
+      const r = { mark: 'live', ...T[k] };
+      const first = i === 0;
+      if (state === 'partly' && (k === 'alerts' || (k === 'vta' && map))) return { ...r, mark: 'stale', age: k === 'alerts' ? '9 min ago' : '4 min ago', at: k === 'alerts' ? '5:48:02 PM' : '5:53:10 PM', note: LATE[k] ?? 'Late: these trains aren’t drawn until 511 reports again.' };
+      if (state === 'stale' && first) return { ...r, mark: 'stale', age: '3 min ago', at: '5:54:02 PM', note: LATE[k] ?? 'Late: placed by the timetable until 511 reports again.' };
+      if (state === 'silent' && (map ? (screen === 'mapall' ? k === 'ferry' : k === 'vta') : first)) return { ...r, mark: 'timetable', age: 'Nothing yet', at: '', quiet: true, tone: 'plain', note: map ? 'No live data right now, so no trains are drawn.' : 'No live data right now. Showing the timetable until 511 answers.' };
+      if (state === 'timetable') return { ...r, mark: 'timetable', age: 'Nothing yet', at: '', quiet: true };
+      if (state === 'offline') return { ...r, mark: 'offline', age: k === 'alerts' ? '14 min ago' : '12 min ago', at: k === 'alerts' ? '5:43:10 PM' : '5:45:08 PM' };
+      if (state === 'illustrative') return { ...r, mark: 'illustrative', who: 'A 511 recording', age: r.age, at: r.at };
+      return r;
+    });
+    const out = rows.concat(screen === 'alerts' ? [] : [GROUND]);
+    const top = state === 'offline' ? 'You’re offline. This is the last copy this device kept; it isn’t current.'
+      : state === 'timetable' ? 'Caltrip’s live service hasn’t answered. Every time here is the timetable’s.'
+      : state === 'illustrative' ? 'A recording played back on its own clock, not trains running now.' : '';
+    return {
+      theme: p.theme === 'dark' ? 'dark' : p.theme === 'light' ? 'light' : undefined, width: p.width ?? '100%', yes: true,
+      hasTop: !!top, top, hasTag: state === 'illustrative', tag: 'Illustrative.',
+      rows: out.map((r, i) => ({ key: i, ...r, hasAt: !!r.at, hasNote: !!r.note, tone: r.tone ?? 'late', quiet: r.quiet ? 'true' : 'false', ground: r.ground ? 'true' : 'false' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

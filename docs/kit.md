@@ -20,14 +20,20 @@ Card groups for `@dsCard`: **Actions**, **Trains**, **Time**, **Content**, **Nav
 ### RouteMark
 Hairline with 31 evenly spaced ticks. Props: `progress?: number` (0–1, fills ticks up to it in `ink`, rest `hairline`), `active?: number` (index of the current station, drawn as a ring), `orientation?: "horizontal" | "vertical"`, `labelled?: boolean` (adds `aria-label="Caltrain line, 31 stations"`; otherwise `aria-hidden`). Height 12px horizontal. Motion: progress animates with Glide; ticks never animate individually. Preview: three variants (plain, 40% progress, vertical).
 
-### LiveDot
-8px `good` dot with the Signal pulse ring (`ct-signal`: 1.6s on the Arrive curve, phase-locked to the page's one clock with `beat()`), paired text "Live · 8 s ago". Props: `ageSeconds: number`, `stale?: boolean` (over 90 s: dot turns `late`, text "Stale · 2 min", no pulse). Text is always present; the dot is `aria-hidden`.
+### LiveMark
+Two rails and a train between them, 12px (whole pixels at 8, 10, 12 and 16), `aria-hidden`. Props: `state`, `size`, `still`. The state is in the shape: `live` open rails and a train, pulsing; `partly` one rail broken, still pulsing; `stale` the track ends at a buffer stop; `timetable` track with no train; `offline` both ends closed; `illustrative` dotted rails. The pulse is Signal along the rails (`ct-signal-run`, on the page's one beat); reduced motion and `still` show the rails run on, faded. Design: `docs/design/live-mark/`.
+
+### Sources
+The live label as a button, "Live · 8 s ago" after a LiveMark, opening a SourcesCard. Props: `state`, `ageSeconds`, `late` (which source, for `partly`: "Live · 8 s ago, alerts late"), `word`, `compact` ("Live · 8 s", "Alerts late"), `align`, `bare`, `shield`, `delay`, `children` (the card). InfoTip's behaviour, from the same hook (`lib/popover.ts`). 44px to touch, 18px to the layout. `SourcesLabel` is the same label as plain text, "Timetable", for a page's HTML before script. `LiveDot` is the old name, plain text with the new mark, kept for one release and used by nothing.
+
+### SourcesCard
+"Where this comes from": `rows`, one for each source behind the screen (`state`, `what`, `who`, `when`, `whenSpoken`, `at`, `note`, and `ground` for the timetable's), an optional sentence over them (`children`, tagged by `illustrative`), and a last line that says what 511 is. 344px, 8px inside the viewport.
 
 ### Skeleton
 Shimmer placeholders shaped like the component they stand in for: `variant: "row" | "card" | "time" | "text"`, `lines?: number`. Shimmer is `ct-shimmer`, a 1.4s linear gradient sweep from the shared keyframe file; reduced motion: the static bone. `aria-busy` on the container, hidden text "Loading".
 
 ### Provenance
-The data-source line under tables and cards. Props: `source: "schedule" | "live" | "illustrative"`, `detail?: string` (e.g. "Tracks appear for the next hour, from live data."), `asOf?: Date`. Copy: schedule → "From the published timetable", live → "Live from 511, updated 8 s ago", illustrative → "[ILLUSTRATIVE] values for the prototype". 12px `ink-3`, `.ct-text-small`.
+The data-source line under tables and cards. Props: `source: "schedule" | "live" | "illustrative"`, `detail?: string` (e.g. "Tracks appear for the next hour, from live data."), `asOf?: Date`. Copy: schedule → "From the published timetable", live → "Live from 511, updated 8 s ago", illustrative → "[ILLUSTRATIVE] values for the prototype". Without `source` it is `detail` alone, on a screen whose Sources card has the age and the publisher. 12px `ink-3`, `.ct-text-small`.
 
 ### Icon
 Stroke icons, 24px grid, `stroke-width` 1.8, round caps; the set the screens need: clock, route, list, pin, alert, check, chevron-down, chevron-right, arrow-right, arrow-swap, bell, search, globe, download, bike, elevator, parking, wifi, back, north, close, map, layers (the map's Systems button). Four vehicle **kinds**, original drawings told apart by shape, never an agency's logo or wordmark: `commuter-train` (Caltrain, Regional rail), `metro-train` (BART), `light-rail` (VTA light rail, Muni Metro), `ferry`; `KIND_ICON` maps each system to its kind, and the map's system cards and picked badge use them. Props: `name`, `size?: 16|20|24` (17, 19 and 28 for the kinds), `label?: string` (absent → `aria-hidden`). Preview: the whole set in a grid and the kinds at 16, 20 and 28.
@@ -65,7 +71,7 @@ Row of 16×12 swatches with labels, `aria-hidden` by default (the things it expl
 The Now screen hero (`radius-hero`, `shadow-card`): DayPart eyebrow, origin → destination `h1`, inset `surface-2` block with ServiceBadge + "Train 526" + DelayTag, two TimeDisplays (hero) with StopsDisclosure between, a footer with "Leaves in **23 min**", TrackPill and fare pill, then two Buttons (Start this trip, Remind me) and an "Also leaving" list of DepartureRows. Props: the trip (`from`, `to`, `train`, `service`, `departs`, `arrives`, `stops`, `track?`, `fare`, `delayMinutes?`), `now`, `timeZone?`, `ageSeconds?`, `alsoLeaving: DepartureRow props[]`, `alsoLeavingClassName?` (a class on that block, so a page with its own list of those trains can hide it: Now from 960px), `source?` (a Provenance line), `onReverse`, `onStart`, `onRemind`. `reverseHref` and `startHref` make the two real links when there is no handler, so the hero works before hydration. `reminded` makes Remind me a pressed toggle ("Reminder set"). For the late-night takeover, `eyebrow` replaces the DayPart word ("Last train tonight") and `notice` adds a `sand` strip under the title. "Leaves in" copes with GTFS times past midnight and reads "4 h 10 min" from an hour on. Reverse button is 44px with `aria-label`.
 
 ### DayPart
-The eyebrow: "Your evening trip" (morning / midday / evening / late night from `now`) + LiveDot. Props: `now: Date`, `ageSeconds`, `label?: string` override.
+The eyebrow: "Your evening trip" (morning / midday / evening / late night from `now`) with the live label at its end. Props: `now: Date`, `live?: ReactNode` (a Sources), `label?: string` override.
 
 ## Content
 
