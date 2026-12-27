@@ -1,6 +1,7 @@
 name: deploy-live
 # services/live on Fly.io: app caltrip-live, one Machine in sjc (services/live/fly.toml, docs/adr/0001-live-hosting.md).
-# Pushes to main that touch the service or the generated schedule deploy it; pull requests that touch them validate
+# Pushes to main that touch the service, this workflow or the generated data its image bakes in (the schedule, the
+# network and the network timetables: services/live/Dockerfile) deploy it; pull requests that touch them validate
 # fly.toml against the platform. Needs the repository secret FLY_API_TOKEN; without it (forks, or before the owner
 # sets it) the job skips with a notice. The 511 key is a Fly secret (fly secrets set), never in the repo or here.
 # Setup: README.md › Deploy.
@@ -10,11 +11,15 @@ on:
     paths:
       - services/live/**
       - packages/data/generated/caltrain.json
+      - packages/data/generated/network.json
+      - packages/data/generated/network-timetables.json
       - .github/workflows/deploy-live.yml
   pull_request:
     paths:
       - services/live/**
       - packages/data/generated/caltrain.json
+      - packages/data/generated/network.json
+      - packages/data/generated/network-timetables.json
       - .github/workflows/deploy-live.yml
   workflow_dispatch:
 
@@ -35,7 +40,7 @@ jobs:
   fly:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Decide whether to validate and deploy
         id: gate
@@ -69,7 +74,7 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl config validate --strict --config services/live/fly.toml --app "$FLY_APP"
 
-      # From the repo root: the image bakes in packages/data/generated/caltrain.json. --ha=false keeps one Machine,
+      # From the repo root: the image bakes in files from packages/data/generated. --ha=false keeps one Machine,
       # so exactly one poller spends the 511 quota; the default rolling strategy replaces it in place (never two at once).
       - name: Deploy
         if: steps.gate.outputs.fly == 'true' && steps.gate.outputs.deploy == 'true'

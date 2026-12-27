@@ -8,7 +8,7 @@
  * server is running (`ACCEPT_REPLAY`).
  */
 import { useEffect, useReducer, useState } from "react";
-import type { LiveState, LiveStatus, LiveSubscription, LiveView, ResolvedTopic } from "@caltrip/data/live/browser";
+import type { LiveState, LiveStatus, LiveSubscription, LiveView } from "@caltrip/data/live/browser";
 import { onMinute } from "@caltrip/ui";
 import { SET_ASIDE_MINUTES, type Heard } from "./heard";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "./mode";
@@ -62,17 +62,18 @@ function acquire(topic: string): Entry {
   if (!e) {
     const entry: Entry = { state: null, refs: 0, listeners: new Set(), cachedAt: null, cachedOffset: null };
     entries.set(topic, entry);
+    // Not the fixture: this device's own last copy, always stale.
+    const lastCopy = (): LiveView | undefined => {
+      const c = readCopy(topic);
+      entry.cachedAt = c?.savedAt ?? null;
+      entry.cachedOffset = c?.offsetMs ?? null;
+      return c ? { ...c.view, stale: true } : undefined;
+    };
     import("./live-client").then(({ subscribe }) => {
       if (!entry.refs) return;
       const sub = subscribe(topic, {
         baseUrl: LIVE_URL,
-        // Not the fixture: this device's own last copy, always stale.
-        fallback: (_t: ResolvedTopic) => {
-          const c = readCopy(topic);
-          entry.cachedAt = c?.savedAt ?? null;
-          entry.cachedOffset = c?.offsetMs ?? null;
-          return c ? { ...c.view, stale: true } : undefined;
-        },
+        fallback: lastCopy,
       });
       entry.sub = sub;
       const update = () => {
@@ -83,6 +84,13 @@ function acquire(topic: string): Entry {
       };
       sub.listen(update);
       update();
+    }, () => {
+      // The client's chunk couldn't load (offline, or a deploy replaced the file): the same state as a service that
+      // can't be reached. The entry is forgotten, so the next island to ask for the topic tries the import again.
+      if (entries.get(topic) === entry) entries.delete(topic);
+      const view = lastCopy() ?? null;
+      entry.state = { status: "fallback", view, asOf: view?.asOf ?? null, stale: true, source: view?.source ?? null, lastEventId: null, clockOffsetMs: null };
+      for (const l of [...entry.listeners]) l();
     });
     e = entry;
   }
@@ -93,7 +101,8 @@ function acquire(topic: string): Entry {
 function release(topic: string, e: Entry) {
   if (--e.refs > 0) return;
   e.sub?.close();
-  entries.delete(topic);
+  // Not a newer entry's place: one whose client couldn't load has already left the map.
+  if (entries.get(topic) === e) entries.delete(topic);
 }
 
 function read<V extends LiveView>(e: Entry | null): Live<V> | null {

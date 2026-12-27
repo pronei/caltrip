@@ -88,7 +88,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const drawn = tt.withLiveVehicles(tt.vehiclesAt(schedule, realtime, at), fleetVehicles, schedule);
     const late = tt.delays(realtime);
     if (live?.view && !live.cached) for (const d of live.view.departures) if (d.delayMinutes && d.delayMinutes > 0) late.set(d.train, d.delayMinutes);
-    return lineModule.stripTrains(line, drawn, late);
+    return tt.stripTrains(line, drawn, late, (v) => tt.runEnd(schedule, v, at, late.get(v.train)));
   }, [glance, lineModule, minute, fleetVehicles, live?.view, live?.cached]);
   const fleetAge = ageSeconds(fleet, now);
   const placed = trains ? trains.filter((t) => t.provenance !== "schedule").length : 0;

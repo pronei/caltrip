@@ -105,8 +105,10 @@ export function caltrainFrom(net: NetworkVehicle[], feed: Pick<TimetableFeed, "s
     if (v.system !== "caltrain") continue;
     const train = Number(v.id);
     if (!Number.isInteger(train)) continue;
-    const southbound = v.next ? v.next.alongM >= v.alongM && !(v.next.alongM === v.alongM && v.reverse) : !v.reverse;
     const t = feed?.schedule.train(train);
+    // The timetable's direction, else its travel: never which side of its next stop it is on. 511 puts a waiting train
+    // a little past its platform, and a southbound one 75 m past San Francisco isn't coming back from 22nd Street.
+    const southbound = t ? t.direction === "sb" : !v.reverse;
     const direction = t?.direction ?? (southbound ? "sb" : "nb");
     let between: [string, string];
     let fraction = 0;

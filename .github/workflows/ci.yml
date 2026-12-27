@@ -11,60 +11,74 @@ on:
   pull_request:
     paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
+# A newer push to a pull request cancels its older run. Every other run (main, dispatched) has a group of its own, so
+# none is cancelled or queued.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Production doesn't wait for this workflow: deploy.yml deploys main beside it. The full suite still fails about a quarter
+# of its runs, mostly on tests that depend on timing, and would block deploys. Once it is steady, make the deploy wait.
 jobs:
-  build:
+  # What "green" means (CLAUDE.md): the build with a live service's URL, `pnpm check`, axe, Archivo and script errors on
+  # every main route with and without script, and the @core browser tests. The same command as on a laptop or a devbox.
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm check
-  # The browser tests in apps/web/e2e, against the built site. A job of their own rather than steps in `build`: it runs
-  # beside `build` instead of adding the Chromium install to it, a red e2e is its own check on the PR, and the tests run
-  # (and report) even when `pnpm check` fails on something else. The price is a second `pnpm build`.
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      # PUBLIC_E2E sets window.__caltripMap for the map tests; live.test is answered by Playwright (apps/web/e2e/live.ts).
-      # Neither is ever set by deploy.yml.
-      - run: pnpm build
-        env:
-          PUBLIC_E2E: "1"
-          PUBLIC_LIVE_URL: http://live.test
       - run: pnpm --filter @caltrip/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @caltrip/web e2e
-      # axe (WCAG 2.2 A/AA) and Archivo on every main route at 390×844 and 1440×900, light and dark, with and
-      # without script. Runs even when the map test failed, so one red check reports both. The clock is the coming
-      # Thursday at 5:57 PM Pacific, so a run doesn't pass or fail by the hour it happens to start.
-      - if: ${{ !cancelled() }}
-        run: pnpm --filter @caltrip/web qa:browser --no-js --at "$(TZ=America/Los_Angeles date -d 'next thursday 17:57' --iso-8601=seconds)"
+      - run: pnpm verify
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: verify-report
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
             apps/web/qa-output/
           retention-days: 14
+  # Every browser test in apps/web/e2e, in four parts beside `verify`. Each part makes its own build (under a minute):
+  # sharing one would have them all wait for the job that makes it. PUBLIC_E2E sets window.__caltripMap for the map
+  # tests; live.test is answered by Playwright (apps/web/e2e/live.ts). deploy.yml sets neither.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @caltrip/web exec playwright install --with-deps chromium
+      - run: pnpm build:e2e
+      - run: pnpm e2e --shard ${{ matrix.shard }}/4
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 14
   live:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     defaults:
       run:
         working-directory: services/live
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: services/live/go.mod
           cache-dependency-path: services/live/go.sum

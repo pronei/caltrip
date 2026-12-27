@@ -74,7 +74,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
 
 test.describe("the four shortcuts", () => {
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    test(`go where they say and mark the one shown, at ${vp.width}`, async ({ page }) => {
+    test(`go where they say and mark the one shown, at ${vp.width}`, { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       await page.setViewportSize(vp);
       await open(page);
       const link = (name: string) => views(page).getByRole("link", { name, exact: true });
@@ -214,7 +214,7 @@ test.describe("size", () => {
 test.describe("the keyboard", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the region is one tab stop after the header: the arrow keys scroll it, + and − step the size", async ({ page }) => {
+  test("the region is one tab stop after the header: the arrow keys scroll it, + and − step the size", { tag: "@core" }, async ({ page }) => {
     await open(page);
     await page.getByRole("link", { name: "Caltrip home" }).focus();
     await page.keyboard.press("Tab");
@@ -241,7 +241,7 @@ test.describe("the keyboard", () => {
 test.describe("systems", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("switching BART off removes its strokes and leaves Millbrae a Caltrain stop; on again, it is back", async ({ page }) => {
+  test("switching BART off removes its strokes and leaves Millbrae a Caltrain stop; on again, it is back", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const millbrae = page.locator('[data-lines-region] [data-station="millbrae"]');
     await expect(millbrae).toHaveAttribute("data-join", /\S+ \S+/);
@@ -362,7 +362,7 @@ test.describe("every system on (the owner's review, 2026-12-15)", () => {
 test.describe("Caltrain stops", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a Caltrain stop on the drawing picks the station; its card's link opens its Area, in place", async ({ page }) => {
+  test("a Caltrain stop on the drawing picks the station; its card's link opens its Area, in place", { tag: "@core" }, async ({ page }) => {
     await open(page);
     // Pressed where it is painted: a Caltrain train's target may lie over the link (lines/Trains.tsx hands such a press on).
     await expect(page.locator("[data-lines-region] [data-trains]")).toBeAttached({ timeout: 20_000 });
@@ -377,7 +377,7 @@ test.describe("Caltrain stops", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto");
   });
 
-  test("without script the diagram is there at the Lines size, and a Caltrain stop's link opens its Area", async ({ browser }) => {
+  test("without script the diagram is there at the Lines size, and a Caltrain stop's link opens its Area", { tag: "@core" }, async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto("/map/lines/");

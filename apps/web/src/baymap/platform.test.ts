@@ -1,6 +1,6 @@
 import type { LiveDeparture } from "@caltrip/data/live/browser";
 import { describe, expect, it } from "vitest";
-import { ARRIVING_S, DEPARTING_S, NEXT_WITHIN_MIN, bannerText, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
+import { ARRIVING_S, DEPARTING_S, NEXT_WITHIN_MIN, bannerText, minutesAway, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const A = Date.parse("2026-10-22T18:38:10-07:00");
@@ -100,7 +100,13 @@ describe("nextTrains", () => {
   });
   it("a live next train says so", () => {
     const live13 = { ...NB, expectedAt: iso(A + 13 * 60_000), arrivesAt: iso(A + 13 * 60_000), leavesAt: iso(A + 14 * 60_000) };
-    expect(nextTrains([live13], A, [])).toEqual([{ train: "425", service: "limited", direction: "nb", inMinutes: 13, live: true }]);
+    expect(nextTrains([live13], A, [])).toEqual([{ train: "425", service: "limited", direction: "nb", inMinutes: 14, live: true }]);
+  });
+  it("counts to the departure, 511's before the timetable's, and never says 0 for a train still to leave", () => {
+    expect(minutesAway({ ...DEP, leavesAt: iso(A + 6.4 * 60_000) }, A)).toBe(6);
+    expect(minutesAway({ ...scheduled13, scheduledAt: iso(A + 7 * 60_000) }, A)).toBe(7);
+    expect(minutesAway({ ...scheduled13, scheduledAt: iso(A + 20_000) }, A)).toBe(1);
+    expect(minutesAway({ ...scheduled13, scheduledAt: iso(A - 60_000) }, A)).toBe(-1);
   });
   it("with nothing drawn each direction shows its next", () => {
     const sb20 = { ...DEP, provenance: "schedule" as const, expectedAt: undefined, arrivesAt: undefined, leavesAt: undefined, scheduledAt: iso(A + 20 * 60_000) };

@@ -18,7 +18,7 @@ import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, s
 import { chipMode, markState, netMarkState } from "../baymap/chips";
 import { caltrainFrom, pageOffsetMs, swatchColor, timetableVehicles } from "../baymap/network";
 import { Preview } from "../baymap/Preview";
-import { readPick, resolvePick, withPick, type Picked } from "../baymap/selection";
+import { readPick, resolvePick, stationOfPick, withPick, type Picked } from "../baymap/selection";
 import type { PageNetwork, SystemLine } from "../baymap/server";
 import { loadModes, SYSTEMS_HEADING, type Modes } from "../baymap/modes";
 import { BAY_TITLE, PICKED_LABEL } from "../baymap/pane/labels";
@@ -244,6 +244,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   /** The last live update drew a network view: once it goes, with no timetable, what it drew is cleared. */
   const drewNetRef = useRef(false);
   const feedRef = useRef<TimetableFeed | null>(null);
+  /** lib/train-run.ts, fetched beside the timetable it reads: it says when a train is at an end of its run. */
+  const runEndRef = useRef<typeof import("../lib/train-run").runEnd | null>(null);
   /** What the layers were last given, so a pick or a ready map can be passed the same list. */
   const vehiclesRef = useRef<NetworkVehicle[] | null>(null);
   const pickRef = useRef<string | null>(null);
@@ -380,6 +382,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
    * stream over the timetable, as M3 drew it.
    */
   function present(scheduled: MapVehicle[], at: number): MapVehicle[] {
+    const f = feedRef.current, runEnd = runEndRef.current;
+    const drawn = place(scheduled, at);
+    return f && runEnd ? drawn.map((v) => ({ ...v, runEnd: runEnd(f.schedule, v, at) })) : drawn;
+  }
+  function place(scheduled: MapVehicle[], at: number): MapVehicle[] {
     const f = feedRef.current;
     const view = netRef.current;
     if (view) {
@@ -403,9 +410,11 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     const openedAt = performance.now();
     let stop: (() => void) | undefined;
     let cancelled = false;
-    loadTimetable(p.timetableUrl)
-      .then((t) => {
+    // Without train-run the trains are still placed, only not said to be at an end of their run.
+    Promise.all([loadTimetable(p.timetableUrl), import("../lib/train-run").catch(() => null)])
+      .then(([t, run]) => {
         if (cancelled) return;
+        runEndRef.current = run?.runEnd ?? null;
         setTimetable(t);
         const f = timetableFeed(t.payload, openedAt, undefined, () => new Date(Date.now() + offsetRef.current));
         feedRef.current = f;
@@ -576,6 +585,15 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   useEffect(() => () => {
     unmountedRef.current = true;
     controller.current?.destroy();
+  }, []);
+
+  // Escape closes the topmost thing open, one a press (../baymap/escape.ts).
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    import("../baymap/escape").then((m) => {
+      if (!unmountedRef.current && shellEl.current) off = m.listenForEscape(shellEl.current, { picked: () => pickRef.current !== null, hideCard: () => controller.current?.showCard(null), lower: () => setSheet("peek"), letGo: () => onPickRef.current(null) });
+    }, () => {});
+    return () => off?.();
   }, []);
 
   // Theme, motion and size follow the system and the window.
@@ -874,12 +892,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     : !snapped && followBayRef.current ? "bay"
     : camera && viewport ? shortcutAt(camera, stations, viewport, snapped, bayFraming(p.extents, systems, viewport))
     : p.shortcut === "area" ? "area" : null;
-  const sid = mode === "station" ? stationOf : snapped ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
+  // The station the map is on, else the picked train's, else the one nearest the middle.
+  const pickedAt = stationOfPick(picked);
+  const sid = mode === "station" ? stationOf : snapped ?? pickedAt ?? (camera ? nearest(stations, camera.center) : (p.stationId ?? home));
   // Lines first, then Bay beside Area (the owner's review, 2026-12-15): zooming in on Bay leads to Area, so the two sit
   // side by side. Only the order changes: `/map/` is still the Bay, and every address is the same.
   const order: Shortcut[] = ["lines", "bay", "area", "station"];
-  // Area and Station go to the station nearest the middle: with none on screen they say so and do nothing. Bay always goes.
-  const dimmed = mapReady && mode === "map" && noStation;
+  // Area and Station with nothing selected go to the station nearest the middle: with none on screen they say so and do nothing. Bay always goes.
+  const dimmed = mapReady && mode === "map" && noStation && !pickedAt;
   // The first paint frames what Bay frames: the same points, so the map lands where the preview's lines already were.
   const bayFrame = useMemo(() => bayPoints(p.extents, systems), [p.extents, systems]);
   const snappedStation = snapped ? corridor.station(snapped) : undefined;
@@ -1159,7 +1179,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
           pane, which is inert while away, and a train can still be picked or let go on the map then. */}
       <p className="ct-sr" role="status" data-pick-said=""><span key={pickSaid.n}>{pickSaid.text}</span></p>
       {mode !== "station" ? (
-        <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onFocus={onPaneFocus} onBlur={onPaneBlur} onKeyDown={(e) => e.key === "Escape" && cardByFocus.current && controller.current?.showCard(null)}>
+        <div ref={paneEl} id="map-pane" onClickCapture={onMapLink} onFocus={onPaneFocus} onBlur={onPaneBlur}>
           {/* On Lines the pane's glance arrives with the Bay mode: till then the Lines mode's stands in. */}
           <Sheet open persistent title={header.title} subtitle={header.meta} height={sheet} onHeightChange={setSheet} glance={glance() ?? (mode === "lines" && linesMode && <linesMode.LinesGlance clock={clock} failed={timetableFailed} />)} side="auto" position="absolute" className={s.sheet}>
             {snappedStation ? (

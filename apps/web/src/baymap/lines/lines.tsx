@@ -601,6 +601,8 @@ export function LinesView(p: LinesViewProps) {
     const onEsc = (e: globalThis.KeyboardEvent) => {
       const pl = plRef.current;
       if (e.key !== "Escape" || e.defaultPrevented || !pl || (!pl.pick && !pl.stop)) return;
+      // Handled: the map's own Escape (../escape.ts) leaves the sheet for the next press.
+      e.preventDefault();
       const from = shared.from;
       if (pl.pick) pl.onPick(null);
       if (pl.stop) pl.onStop(null);

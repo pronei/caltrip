@@ -162,7 +162,7 @@ describe("stopFeatures with one system on", () => {
 describe("withoutLines (WP32)", () => {
   it("drops a switched-off line's dots, and a station left with none", () => {
     const marks = marksOf("bart");
-    const oak = named("bart", "Oak").id, coliseum = named("bart", "Oakland Coliseum BART").id;
+    const oak = named("bart", "OAK").id, coliseum = named("bart", "Oakland Coliseum BART").id;
     const kept = withoutLines(marks, new Set(["bart:grey"]));
     expect(kept.some((m) => m.id === oak), "Oak is on the Grey line alone").toBe(false);
     const c = kept.find((m) => m.id === coliseum)!;

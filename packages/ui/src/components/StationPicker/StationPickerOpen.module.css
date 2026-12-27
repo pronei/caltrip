@@ -54,6 +54,8 @@
 .row {
   position: relative; display: flex; align-items: stretch; min-height: 48px; padding-right: var(--ct-space-3);
   border-radius: var(--ct-radius-control); cursor: pointer; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
+  /* Scrolled into view, a row stops below the sticky filter (its target and its padding), never under it. */
+  scroll-margin-top: calc(var(--ct-target) + 2 * var(--ct-space-2));
 }
 .row:hover, .selected { background: var(--ct-surface-2); }
 .active { outline: 3px solid var(--ct-link); outline-offset: -3px; }
