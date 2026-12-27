@@ -1,5 +1,5 @@
 /** The Now hero for any pair and moment, with the late-night rules from docs/screens.md › Late night. Schedule only. */
-import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
+import { firstDeparture, formatTime, lastDeparture, nextTrips, toLocalIso, type PairSource } from "@caltrip/data";
 import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
 import { alertTopic, groupAlerts, rememberedPairTrains, rememberPairTrains, staleWords, trainsAhead } from "./alerts";
@@ -8,11 +8,13 @@ import { fmtFare, loadOrigin, rowFor, svc, type Pair } from "./trips";
 const at12 = (t: string) => formatTime(t, { meridiem: true });
 
 export type Hero = {
-  trip: Omit<SavedTripProps, "now" | "onReverse" | "onStart" | "onRemind" | "reminded">;
+  trip: Omit<SavedTripProps, "now" | "onReverse" | "onStart" | "onRemind" | "reminded" | "remind">;
   /** The late-night state, for tests and the page's provenance line. */
   state: "day" | "last" | "resumes" | "first";
   /** Epoch ms of the hero's departure and of each "also leaving" train's, to match live values to the run. */
   departsAt: number;
+  /** The same departure as RFC 3339 with the line's own offset, as a reminder names it. */
+  scheduledAt: string;
   alsoAt: number[];
   /** 511 says the hero's train is cancelled, or (by index) an "also leaving" train is. */
   cancelled?: boolean;
@@ -59,6 +61,7 @@ export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pai
   return {
     state,
     departsAt: hero.departsAt,
+    scheduledAt: toLocalIso(hero.departsAt, src.timezone),
     alsoAt: also.map((d) => d.departsAt),
     trip: {
       from: name(pair.from), to, train: hero.train, service: svc(hero.service), departs: hero.departs, arrives: hero.arrives,

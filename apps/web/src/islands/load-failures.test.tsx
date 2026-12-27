@@ -80,7 +80,7 @@ describe("Now with storage blocked", () => {
     vi.doMock("../lib/trips", () => ({ loadOrigin }));
     const now = Date.now();
     vi.doMock("../lib/hero", () => ({
-      heroAt: () => ({ trip: { from: "San Francisco", to: "San Jose Diridon", train: "174", service: "local", departs: "18:00", arrives: "19:30", source: "schedule", stops: [] }, departsAt: now + 600_000 }),
+      heroAt: () => ({ trip: { from: "San Francisco", to: "San Jose Diridon", train: "174", service: "local", departs: "18:00", arrives: "19:30", source: "schedule", stops: [] }, departsAt: now + 600_000, scheduledAt: new Date(now + 600_000).toISOString() }),
       withLive: (h: unknown) => h, tipFor: () => null, routeStatus: () => null,
     }));
     const { default: SavedTripIsland } = await import("./SavedTripIsland");
@@ -91,11 +91,13 @@ describe("Now with storage blocked", () => {
     const errors: unknown[] = [];
     const onError = (e: ErrorEvent) => { e.preventDefault(); errors.push(e.error); };
     addEventListener("error", onError);
-    const before = remind.outerHTML;
+    Object.assign(URL, { createObjectURL: () => "blob:ics", revokeObjectURL: () => {} }); // jsdom has neither
+    // jsdom has no push, so there is no reminder to set: the calendar file instead.
+    expect(remind.textContent).toContain("Can't remind here");
     act(() => remind.click());
+    await vi.waitFor(() => { act(() => {}); expect(host.querySelector("a[download]")?.getAttribute("download")).toBe("caltrip-train-174.ics"); });
     removeEventListener("error", onError);
     expect(errors).toEqual([]);
-    expect(remind.outerHTML).not.toBe(before);
   });
 });
 

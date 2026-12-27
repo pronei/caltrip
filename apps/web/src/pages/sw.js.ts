@@ -22,6 +22,9 @@
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
 // OfflineBanner (Base.astro) says what is being shown.
+//
+// It also shows the reminders the live service pushes ("Remind me", docs/roadmap/remind-me.md), with the site closed
+// too, and opens the site when one is tapped.
 import { caltrainData } from "@caltrip/data/caltrain";
 
 const VERSION = `${caltrainData.feed.version}-${Date.now().toString(36)}`;
@@ -173,6 +176,55 @@ self.addEventListener("fetch", (e) => {
       return res;
     })());
   }
+});
+
+// A reminder, as the live service wrote it. Something is always shown, even for a push that can't be read: the
+// subscription promises a visible notification for each push, and a browser may end it after a silent one.
+async function showReminder(d) {
+  const r = d && typeof d === "object" ? d : {};
+  const text = (v, otherwise) => (typeof v === "string" && v ? v : otherwise);
+  const id = text(r.id, "");
+  await self.registration.showNotification(text(r.title, "Caltrip reminder"), {
+    body: text(r.body, "Open Caltrip for the current times."),
+    tag: text(r.tag, "caltrip-r"),
+    icon: "/icon-192.png",
+    data: { url: text(r.url, "/"), id },
+  });
+  // Open pages put their button back at rest (islands/useReminder.ts).
+  if (id) for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: "window" })) c.postMessage({ type: "caltrip-reminder-fired", id });
+}
+
+self.addEventListener("push", (e) => {
+  let d = null;
+  try { d = e.data.json(); } catch { /* nothing readable in it: the general text is shown */ }
+  e.waitUntil(showReminder(d));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const id = (e.notification.data && e.notification.data.id) || "";
+  let to = location.origin + "/";
+  try {
+    const u = new URL(e.notification.data.url, location.origin);
+    // A blob: address has this origin too.
+    if (u.origin === location.origin && u.protocol.startsWith("http")) to = u.href;
+  } catch { /* no address: Now */ }
+  // The id goes along, so a page that opens knows its reminder has rung (islands/useReminder.ts).
+  const at = id && !to.includes("#") ? to + "#rang=" + encodeURIComponent(id) : to;
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ includeUncontrolled: true, type: "window" })).filter((c) => new URL(c.url).origin === location.origin);
+    const win = open.find((c) => c.url === to) || open[0];
+    if (win) {
+      // A window this worker doesn't control can't be navigated: open another.
+      try {
+        await win.focus();
+        if (win.url !== to) await win.navigate(at);
+        else if (id) win.postMessage({ type: "caltrip-reminder-fired", id });
+        return;
+      } catch { /* below */ }
+    }
+    await self.clients.openWindow(at);
+  })());
 });
 `;
 
