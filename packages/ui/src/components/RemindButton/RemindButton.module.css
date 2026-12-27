@@ -1,0 +1,84 @@
+/* On the kit's secondary Button. `button.root` outranks Button's own rules whatever order the two files load in. */
+button.root {
+  --ct-remind-ground: var(--ct-surface);
+  position: relative; background: var(--ct-remind-ground); white-space: nowrap;
+  transition: transform var(--ct-dur-roll) var(--ct-ease-roll), background-color var(--ct-dur-roll) var(--ct-ease-roll),
+    border-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+button.root:hover { --ct-remind-ground: var(--ct-surface-2); }
+button.root:active { --ct-remind-ground: var(--ct-surface-2); border-color: var(--ct-ink-3); }
+/* Set: a 2px ink border, as a pressed Chip has, drawn over the 1px one so nothing inside moves; the bell is filled. */
+button.root::after { content: ""; position: absolute; inset: -1px; box-sizing: border-box; border: 2px solid transparent; border-radius: inherit; pointer-events: none; transition: border-color var(--ct-dur-roll) var(--ct-ease-roll); }
+button.root.set, button.root.set::after { border-color: var(--ct-ink); }
+/* Asking and saving: the press has been taken and there is nothing to press again. */
+button.root.inert { --ct-remind-ground: var(--ct-surface-2); border-color: var(--ct-border); color: var(--ct-ink-2); cursor: default; }
+button.root.inert:active { transform: none; }
+/* Not pressable at all (offline, or `disabled`): a dashed edge and muted ink. */
+button.root.off { border-style: dashed; color: var(--ct-ink-3); cursor: not-allowed; }
+
+/* Every label shares one grid cell. The sizers are the widest words, drawn hidden and flat, so the button never changes width. */
+.cell { position: relative; display: grid; justify-items: center; align-items: center; line-height: 20px; }
+.cell > * { grid-area: 1 / 1; }
+.sizer { height: 0; overflow: hidden; visibility: hidden; padding-left: calc(20px + var(--ct-space-2)); white-space: pre; }
+.sizer::before { content: attr(data-label); }
+.sizer[data-time]::after { content: attr(data-time); font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.sizerEnd::before { content: " PM"; }
+.meridiem, .sizerEnd { font-family: var(--ct-font-sans); font-size: 14px; }
+.face, .out { display: inline-flex; align-items: center; gap: var(--ct-space-2); }
+/* Saving starts where the longest label starts, so the bell is already in place when the time lands beside it
+   (centred, it would have to cross the word "Reminder" to get there). */
+.inert .face[data-state="saving"], .out[data-state="saving"] { justify-self: start; }
+/* The word that leaves keeps the place it had beside its bell. */
+.out { padding-left: calc(20px + var(--ct-space-2)); pointer-events: none; }
+.word::before { content: attr(data-label); }
+.word { display: inline-block; --ct-ms: var(--ct-dur-roll); --ct-from-y: calc(-1 * var(--ct-travel-2)); }
+/* The next word waits five stagger steps (150ms), until the last has gone (135ms): the two are never read on top of each other. */
+.label { display: inline-block; white-space: nowrap; --ct-ms: var(--ct-dur-roll); --ct-from-y: var(--ct-travel-2); --i: 5; }
+.time { display: inline-block; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.colon { margin: 0 -0.12em; }
+
+.glyph { position: relative; flex: none; display: inline-flex; width: 20px; height: 20px; }
+.bell { width: 20px; height: 20px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.filled .body { fill: currentColor; }
+/* The slash is cut out of the bell with a wider stroke in the button's own ground. */
+.gap { stroke: var(--ct-remind-ground); stroke-width: 6; stroke-linecap: butt; }
+.ring { position: absolute; inset: 0; box-sizing: border-box; border: 2px solid var(--ct-signal); border-radius: var(--ct-radius-pill); pointer-events: none; --ct-signal-scale: 2; }
+
+/* The note. Empty it takes no room; its parts carry their own space above. */
+.note { width: 100%; font-family: var(--ct-font-sans); color: var(--ct-ink-2); }
+.note .text { margin: var(--ct-space-3) 0 0; font-size: 14px; line-height: 20px; }
+.lead { display: inline-block; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
+.links { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-5); }
+.link {
+  display: inline-flex; align-items: center; gap: var(--ct-space-1); min-width: var(--ct-target); min-height: var(--ct-target); padding: 0;
+  border: 0; border-radius: var(--ct-radius-badge); background: transparent; color: var(--ct-link);
+  font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+/* The download glyph has air inside its box: pull it to the text's edge. */
+.link > :global(svg):first-child { margin-left: -4px; }
+.link:hover { color: var(--ct-ink); }
+.link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.chevron { display: inline-flex; transition: transform var(--ct-dur-doors) var(--ct-ease-doors); }
+.open .chevron { transform: rotate(180deg); }
+
+.leads { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: var(--ct-space-2); min-width: 0; max-width: 360px; margin: var(--ct-space-1) 0 0; padding: 0; border: 0; }
+.leads[hidden] { display: none; }
+.pill {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: var(--ct-target); box-sizing: border-box;
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill); background: var(--ct-surface); color: var(--ct-ink);
+  font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), border-color var(--ct-dur-roll) var(--ct-ease-roll), color var(--ct-dur-roll) var(--ct-ease-roll);
+}
+.pill:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
+.pill.on, .pill.on:hover { background: var(--ct-ink); border-color: var(--ct-ink); color: var(--ct-surface); }
+.pill:has(:focus-visible) { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+/* The radio itself fills the pill, so the pill is the target; the filled ground is its checked mark. */
+.radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.minutes { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; }
+
+@media (forced-colors: active) { .pill.on { outline: 2px solid; outline-offset: -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  button.root, button.root::after, .pill, .chevron { transition: none; }
+  .ring, .out { display: none; }
+}

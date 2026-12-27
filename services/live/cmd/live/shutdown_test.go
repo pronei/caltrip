@@ -15,6 +15,8 @@ import (
 
 	"github.com/pronei/caltrip/services/live/internal/history"
 	"github.com/pronei/caltrip/services/live/internal/merge"
+	"github.com/pronei/caltrip/services/live/internal/reminders"
+	"github.com/pronei/caltrip/services/live/internal/webpush"
 )
 
 // slowPut is a store whose writes take a while, as R2's do.
@@ -49,7 +51,7 @@ func TestShutdownWaitsForTheLastHistoryWrite(t *testing.T) {
 		k.Run(ctx)
 	}()
 	signal()
-	if err := shutdown(quiet, &http.Server{}, done, shutdownTimeout); err != nil {
+	if err := shutdown(quiet, &http.Server{}, shutdownTimeout, lastWrite{done: done, late: "late"}); err != nil {
 		t.Fatal(err)
 	}
 	if b, ok := store.Object("days/2026-12-08.json"); !ok || !strings.Contains(string(b), `"100"`) {
@@ -62,14 +64,84 @@ func TestShutdownWaitsForTheLastHistoryWrite(t *testing.T) {
 func TestShutdownGivesUpOnAHangingHistoryWrite(t *testing.T) {
 	var logs bytes.Buffer
 	start := time.Now()
-	if err := shutdown(slog.New(slog.NewTextHandler(&logs, nil)), &http.Server{}, make(chan struct{}), 50*time.Millisecond); err != nil {
+	if err := shutdown(slog.New(slog.NewTextHandler(&logs, nil)), &http.Server{}, 50*time.Millisecond,
+		lastWrite{done: make(chan struct{}), late: "history: the last write didn't finish"}, lastWrite{done: make(chan struct{}), late: "reminders: the last write didn't finish"}); err != nil {
 		t.Fatal(err)
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("waited %s", d)
 	}
-	if !strings.Contains(logs.String(), "last write didn't finish") {
-		t.Errorf("logs: %s", logs.String())
+	for _, want := range []string{"history: the last write didn't finish", "reminders: the last write didn't finish"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("logs: %s", logs.String())
+		}
+	}
+}
+
+// anyTrip is an operator whose timetable has every departure asked for.
+type anyTrip struct{}
+
+func (anyTrip) Resolve(_, _ string, _ time.Time) (reminders.Names, error) {
+	return reminders.Names{}, nil
+}
+func (anyTrip) Live(_, _ string, _ time.Time) (reminders.Live, bool) { return reminders.Live{}, false }
+
+// A reminder set by a request still open when the signal arrives is stored: its
+// client is told it was. A request that never ends doesn't stop that.
+func TestShutdownStoresARemindersRequestStillOpen(t *testing.T) {
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	keys, err := webpush.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hangs := range []bool{false, true} {
+		store := history.NewFake()
+		s := reminders.New(reminders.Options{Operators: map[string]reminders.Operator{"any": anyTrip{}},
+			Push: &webpush.Sender{Keys: keys}, Store: slowPut{store, 100 * time.Millisecond}, Log: quiet})
+		lead := 10
+		q := reminders.Request{Kind: "depart", Operator: "any", Trip: "1", Stop: "a", ScheduledAt: time.Now().Add(time.Hour).Format(time.RFC3339), LeadMinutes: &lead}
+		q.Subscription.Endpoint = "https://fcm.googleapis.com/fcm/send/x"
+		q.Subscription.Keys.P256dh, q.Subscription.Keys.Auth = keys.Public(), "AAAAAAAAAAAAAAAAAAAAAA"
+
+		ctx, signal := context.WithCancel(context.Background())
+		open, never := make(chan struct{}), make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			close(open)
+			<-ctx.Done()
+			time.Sleep(300 * time.Millisecond) // well after a write begun by the signal
+			if _, _, err := s.Put(q, ""); err != nil {
+				t.Error(err)
+			}
+			if hangs {
+				<-never
+			}
+		}))
+		w := runReminders(s)
+		answered := make(chan error, 1)
+		go func() {
+			resp, err := http.Get(srv.URL)
+			if err == nil {
+				resp.Body.Close()
+			}
+			answered <- err
+		}()
+		<-open
+		signal()
+		start := time.Now()
+		if err := shutdown(quiet, srv.Config, shutdownTimeout, w); (err != nil) != hangs {
+			t.Errorf("hangs %v: %v", hangs, err)
+		}
+		if d := time.Since(start); d > shutdownTimeout+time.Second {
+			t.Errorf("hangs %v: waited %s", hangs, d)
+		}
+		if b, _ := store.Object(reminders.Object); !strings.Contains(string(b), q.Subscription.Endpoint) {
+			t.Errorf("hangs %v: shutdown returned without the reminder stored: %q", hangs, b)
+		}
+		if err := <-answered; (err != nil) != hangs {
+			t.Errorf("hangs %v: the client got %v", hangs, err)
+		}
+		close(never)
+		srv.Close()
 	}
 }
 

@@ -39,6 +39,17 @@ One Go binary polls 511 and BART, joins their feeds to the schedule and serves r
 
 Once the four secrets are set, check that `/healthz` › `history` says `kept: true`, that today's object is in the bucket within 5 minutes of a train running, and that `/history/trains` has trains after a day.
 
+## Reminders
+
+Web Push for Now's Remind me (`internal/reminders`, `internal/webpush`; brief: [`roadmap/remind-me.md`](roadmap/remind-me.md); routes, codes and limits: README › Reminders).
+
+- A reminder names its own operator, trip, stop, scheduled departure and lead (1 to 120 minutes). Operators sit behind a registry with only `caltrain` in it. A time the timetable doesn't have is refused, and so is a train the live copy says is cancelled.
+- The sender runs every 15 s on the state the poller last merged: **it adds no 511 request.** The departure is 511's expected time when trip updates are current, else the timetable's, and the message says which. A train cancelled or skipping the stop after its reminder was set is told once, from an hour ahead. A delay that grows after the message isn't followed up.
+- **The VAPID key pair is permanent**: a new pair ends every subscription. The owner sets it once with `services/live/scripts/set-push-secrets.sh` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`; `VAPID_SUBJECT` is in `fly.toml`). Without it production answers 503 `push-off`. The page fetches the key from `/push/key`, so no site build holds it.
+- RFC 8291 and 8292 are written on the standard library and checked against the RFC's own example. The service posts only to the browsers' push services.
+- Stored: the push endpoint, its two keys, operator, trip, stop, time, lead and when it was set, in `push/reminders.json` in history's bucket. Each goes when sent, removed, 15 minutes after its departure, or when its subscription answers 404 or 410. No account or address is kept: limits count a salted hash of the address in memory. Without the `R2_*` secrets, or in a replay, reminders are in memory only.
+- Limits: 4 pending for a subscription; 10 writes a minute, 60 pending and 200 a day from one address (riders share addresses); 5,000 pending or 3 MB in all; at most 7 days ahead.
+
 ## Traffic
 
 TomTom's flow tiles, reduced to one GeoJSON file at `/traffic` (README › Traffic). The key stays on the server.

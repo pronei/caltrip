@@ -1,0 +1,59 @@
+<!-- @dsCard group="Actions" height=1800 -->
+<style>
+  .rb { display: grid; gap: 16px; padding: 16px; background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font-sans); }
+  .rb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+  .rb-cell { padding: 14px 16px 16px; border-radius: var(--ct-radius-card); background: var(--ct-surface); min-width: 0; }
+  .rb-cell h3 { margin: 0 0 10px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink-3); }
+</style>
+<div id="root"></div>
+<div data-theme="dark"><div id="root-dark"></div></div>
+<script>
+  const { createElement: h, useEffect, useRef, useState } = window.React;
+  const { RemindButton, RemindNote } = window.Caltrain;
+  const LEADS = [5, 10, 15, 20, 30];
+  // An illustrative 6:20 PM departure: every time here is worked out from it.
+  const rings = (lead) => { const m = 18 * 60 + 20 - lead; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+  const ics = { calendarHref: "data:text/calendar,", calendarDownload: "caltrip-train-526.ics" };
+  const noop = () => {};
+
+  // Press it: rest, asking, saving, set. Press again to go back to rest.
+  function Live() {
+    const [state, setState] = useState("rest");
+    const [lead, setLead] = useState(10);
+    const timer = useRef();
+    useEffect(() => () => clearTimeout(timer.current), []);
+    const press = () => {
+      if (state === "set") return setState("rest");
+      setState("asking");
+      timer.current = setTimeout(() => {
+        setState("saving");
+        timer.current = setTimeout(() => setState("set"), 700);
+      }, 1100);
+    };
+    return h("div", { className: "rb-cell", "data-live": "" },
+      h("h3", null, "Live: press it"),
+      h(RemindButton, { state, at: rings(lead), onPress: press }),
+      h(RemindNote, { state, lead, leads: LEADS, onLeadChange: setLead })
+    );
+  }
+
+  const cell = (name, button, note) => h("div", { className: "rb-cell", key: name, "data-state": name },
+    h("h3", null, name),
+    h(RemindButton, { onPress: noop, ...button }),
+    h(RemindNote, { state: button.state, lead: 10, ...note })
+  );
+  const demo = () => h("div", { className: "rb" }, h("div", { className: "rb-grid" },
+    h(Live),
+    cell("rest", { state: "rest" }),
+    cell("asking", { state: "asking" }, { help: "Your browser is asking whether Caltrip may notify you." }),
+    cell("saving", { state: "saving" }),
+    cell("set", { state: "set", at: "18:10" }, { leads: LEADS, onLeadChange: noop }),
+    cell("blocked", { state: "blocked" }, { help: "Notifications are off for this site. Turn them on in the browser's site settings, or use the calendar.", ...ics }),
+    cell("unavailable", { state: "unavailable" }, { help: "This browser can't ring with the site closed. Your calendar can.", ...ics }),
+    cell("unavailable, disabled", { state: "unavailable", disabled: true }, { help: "Illustrative: 511 reports Train 526 cancelled at San Francisco, so there is nothing to remind you of." }),
+    cell("offline", { state: "offline" }, { help: "Setting a reminder needs a connection." }),
+    cell("failed", { state: "failed" }, { help: "The reminder service didn't answer.", onRetry: noop, ...ics }),
+    cell("failed, too soon", { state: "failed" }, { help: "It leaves in 6 min, too soon for a 10 min reminder.", leads: [5], onLeadChange: noop })
+  ));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

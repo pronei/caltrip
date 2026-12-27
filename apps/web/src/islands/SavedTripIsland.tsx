@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
+import { Button, EmptyState, SavedTrip, StatusStrip, Toast } from "@caltrip/ui";
 import type { AlertsView, StationView } from "@caltrip/data/live/browser";
 import type { Pair, WhyNone } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
-import { useLive, useNow } from "../lib/live";
+import { nowOffsetMs, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
 import type { BarStation } from "../components/StationBar";
 import { PageSources } from "./PageSources";
+import { useReminder } from "./useReminder";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -40,7 +41,6 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
   const [pair, setPair] = useState<Pair | null>(saved);
   const [view, setView] = useState<View>(SCENARIO && trip ? { kind: "page" } : { kind: "loading" });
   const [moment, setMoment] = useState<Date | null>(null);
-  const [reminded, setReminded] = useState(false);
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
   const asked = useRef(0);
 
@@ -90,13 +90,17 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     return h && !moment && live?.view ? m.withLive(h, live.view, at) : h;
   }, [view, minute, live?.view]);
 
-  useEffect(() => {
-    const t = view.kind === "page" ? trip : hero?.trip;
-    if (!t) return;
-    let on = false;
-    try { on = localStorage.getItem(`caltrip.remind.${t.train}`) === "1"; } catch { /* storage blocked: not set */ }
-    setReminded(on);
-  }, [view, hero?.trip.train]);
+  // Remind me is about the hero's own departure. The scenario's trip says only "18:20", on the day and offset of its moment.
+  const onCard = view.kind === "page" && trip ? { trip, from: saved.from, scheduledAt: `${trip.now.slice(0, 11)}${trip.departs}:00${trip.now.slice(-6)}` }
+    : view.kind === "ready" && hero ? { trip: hero.trip, from: view.loaded.pair.from, scheduledAt: hero.scheduledAt } : null;
+  const { remind, toast, dismissToast } = useReminder(onCard && {
+    operator: "caltrain", trip: String(onCard.trip.train), stop: onCard.from, scheduledAt: onCard.scheduledAt,
+    tripName: `Train ${onCard.trip.train}`, stopName: onCard.trip.from,
+  }, {
+    offsetMs: nowOffsetMs(live), cancelled: view.kind === "ready" && Boolean(hero?.cancelled),
+    // The heartbeat has measured the clock, or there won't be one: the service can't be reached.
+    clockKnown: live != null && (live.clockOffsetMs !== null || (live.status !== "connecting" && live.status !== "live")),
+  });
 
   // The saved-trip form's fields are a chunk of their own, fetched only when the form is drawn: most visits never draw
   // it, so Now's first script doesn't carry the pickers (#250). The loading card stays until they are here, so the
@@ -148,8 +152,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           now={now}
           // From 960px the board beside the hero lists these trains with their destinations (docs/screens/now.md › The hero).
           alsoLeavingClassName={s.alsoNarrow}
-          reminded={reminded}
-          onRemind={() => { const next = !reminded; setReminded(next); keep(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
+          remind={remind}
         />
         <a className={s.onMap} href={`/map/?train=${t.train}`}>See the {t.train} on the map</a>
         {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
@@ -167,6 +170,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
         {moment && !(SCENARIO && trip && moment.getTime() === new Date(trip.now).getTime()) ? (
           <p className={s.moment}>Moment set with ?at: {moment.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
         ) : null}
+        <Toast toast={toast} onDismiss={dismissToast} />
       </>
     );
   }

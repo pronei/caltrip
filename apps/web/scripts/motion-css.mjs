@@ -25,7 +25,7 @@ const walk = (dir, out = []) => {
   return out;
 };
 const files = walk(dist);
-const keyframes = ["ct-arrive", "ct-arrive-solid", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-signal-run", "ct-shimmer"];
+const keyframes = ["ct-arrive", "ct-arrive-solid", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-signal-run", "ct-swing", "ct-shimmer"];
 const has = (text, name) => new RegExp(`@keyframes\\s+${name}\\s*\\{`).test(text);
 
 const sheets = new Map(files.filter((f) => /[\\/]_astro[\\/].*\.css$/.test(f)).map((f) => [resolve(f), readFileSync(f, "utf8")]));
@@ -36,7 +36,7 @@ if (!complete.length) {
   problems.push(`no stylesheet in ${dist}/_astro/ holds every motion keyframe (never found: ${missing.join(", ") || "all together in one file"})`);
 }
 
-const usesMotion = /class="[^"]*\bct-(arrive|depart|fade|draw|signal|shimmer|stagger)\b/;
+const usesMotion = /class="[^"]*\bct-(arrive|depart|fade|draw|signal|swing|shimmer|stagger)\b/;
 const pages = files.filter((f) => f.endsWith(".html"));
 let checked = 0;
 for (const page of pages) {

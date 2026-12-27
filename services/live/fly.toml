@@ -21,6 +21,10 @@
 # object is rewritten every 5 minutes while trains run (about 250 writes a day); the last 30 are read on start. R2 being
 # slow or down never delays a poll or a stream. No value, signed URL or signature is logged, sent to Sentry or put in
 # /healthz.
+# Reminders are Web Push messages signed with a VAPID pair, two Fly secrets the owner sets once with
+#   services/live/scripts/set-push-secrets.sh   (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY; it prints no value)
+# Without them push is off (/push/key and POST /reminders answer 503, and /healthz says why). The pair is permanent:
+# a new one ends every rider's subscription. Pending reminders are one object, push/reminders.json, in history's bucket.
 # Optional: fly secrets set SENTRY_DSN=…  (project caltrip-live) sends errors, panics, traces and Warn/Error logs to
 # Sentry, including an alert when 511 keeps refusing a key and it is retired.
 app = "caltrip-live"
@@ -38,6 +42,8 @@ primary_region = "sjc"
   # QUOTA_PER_HOUR is intentionally unset so it defaults to N × PER_KEY_PER_HOUR (the authorized keys' combined
   # budget); pinning it would cap the total and negate the extra keys. PER_KEY_PER_HOUR defaults to 511's 60/key.
   LOG_FORMAT = "json"
+  # Who a push service may contact about the reminders sent. Not a secret; every message carries it.
+  VAPID_SUBJECT = "https://caltrip.pages.dev"
   # A soft heap ceiling under the Machine's memory: the regional feed (every Bay Area operator in one response) is
   # decoded, trimmed to the systems drawn, and let go; the collector works harder near this rather than the
   # Machine running out. See the regional decode benchmark in internal/feed/bench_test.go.

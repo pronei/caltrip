@@ -1,6 +1,6 @@
 # live — ingest and SSE
 
-One Go binary. It polls 511 GTFS-Realtime for Caltrain, validates each feed against the published schedule, joins the two, and serves one resumable Server-Sent Events stream per station or train. It also reads 511's regional feed (every Bay Area operator in one response) and BART's own keyless stop-time feed, and serves two views of every system the map draws: `network` (every train on its line) and `connections/<station>` (the next departures of each system a Caltrain station connects to). Payloads say how fresh they are (`asOf`, `stale`) and where every value came from (`provenance`, and for a position or departure `source`). Spec: [`docs/live-service.md`](../../docs/live-service.md).
+One Go binary. It polls 511 GTFS-Realtime for Caltrain, validates each feed against the published schedule, joins the two, and serves one resumable Server-Sent Events stream per station or train. It also reads 511's regional feed (every Bay Area operator in one response) and BART's own keyless stop-time feed, and serves two views of every system the map draws: `network` (every train on its line) and `connections/<station>` (the next departures of each system a Caltrain station connects to). It also sends riders' departure reminders as Web Push messages ([Reminders](#reminders)). Payloads say how fresh they are (`asOf`, `stale`) and where every value came from (`provenance`, and for a position or departure `source`). Spec: [`docs/live-service.md`](../../docs/live-service.md).
 
 ## Run it
 
@@ -54,6 +54,10 @@ Go 1.27 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `R2_HISTORY_BUCKET` | — | the private bucket the days are kept in (`caltrip-history`) |
 | `R2_HISTORY_ACCESS_KEY_ID` | — | an R2 API token scoped to that bucket (object read and write): its access key id |
 | `R2_HISTORY_SECRET_ACCESS_KEY` | — | …and its secret. Without all four (or in a replay) history is kept in memory only and `/healthz` says so; with some, the missing ones are named in a warning (never a value) |
+| `VAPID_PUBLIC_KEY` | — | reminders (below): the push key pair's public half, base64url of the 65-byte P-256 point. A Fly secret, set once by `scripts/set-push-secrets.sh` |
+| `VAPID_PRIVATE_KEY` | — | …and its private half, base64url of the 32-byte scalar. Never logged, sent to Sentry or put in `/healthz`. Without a matching pair push is off; a replay ignores both and makes its own pair for the run |
+| `VAPID_SUBJECT` | `https://caltrip.pages.dev` | who a push service may contact about our messages; not a secret, set in `fly.toml` |
+| `PUSH_HOSTS` | — | push services allowed besides the browsers' own, comma-separated (`push.example.net`, `*.example.net`, `127.0.0.1:9000`) |
 | `LIVE_REPLAY` | — | `1` replays even with a key (saves quota in dev) |
 | `POLL_TRIP_UPDATES` | `45s` (replay `15s`) | each feed is polled on its own interval; one 511 request per poll |
 | `POLL_VEHICLE_POSITIONS` | `60s` (replay `15s`) | |
@@ -71,7 +75,7 @@ Go 1.27 (`go.mod` pins the toolchain). Devboxes have it: the boxes.dev Template'
 | `SCHEDULE_PATH` | `packages/data/generated/caltrain.json` (from the repo root or `services/live`) | |
 | `REPLAY_DIR` | `testdata/bay` (every feed), else `testdata/evening` (Thursday commute), else `testdata/recorded` | the container replays `testdata/bay` from `/data/recorded` |
 | `LIVE_ADDR` / `PORT` | `:8080` | |
-| `ALLOWED_ORIGINS` | `*` | comma-separated, for CORS |
+| `ALLOWED_ORIGINS` | `*` | comma-separated, for CORS and for who may set reminders |
 | `SSE_RING` | `128` | events kept per topic for resume |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | enables OTLP/HTTP traces and metrics; standard `OTEL_*` variables apply |
 | `LOG_FORMAT` | text | `json` in the container |
@@ -126,7 +130,10 @@ The budget is **0.9 of what the usable keys allow** (`server.Quota`: ⌊0.9 × u
 | `GET /now/connections/{id}` | same as JSON |
 | `GET /traffic` | GeoJSON of the motorways and major roads slower than usual (below); `ETag`, `Cache-Control: public, max-age=60`, gzip when accepted, 304 on a matching `If-None-Match`. 503 `{"error":"traffic unavailable"}` when there's no key, the cap is reached or the last complete copy is over 15 minutes old |
 | `GET /history/trains` | each Caltrain train's last 7 and 30 days (below): `{"asOf","source","since","onTimeUnderMinutes":6,"trains":{"522":{"d7":{"days","onTime","cancelled","medianLate"},"d30":{…}}}}`. From memory, never waiting on the store; `ETag` (changes only with a figure), `Cache-Control: public, max-age=3600`, gzip when accepted, 304 on a matching `If-None-Match` |
-| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `traffic` (`enabled`, `asOf`, `tilesToday`, `cap`, `capped`, `lastError`, never the key or a URL); `history` (`kept`, and `note` saying why not; `days` and `since` in memory, `unread` days of the last 30 not read from the store yet, `pending` days not written, `lastWrite`, `writes`, `failures`, `lastError`: never the account, a key, a URL or a signature); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
+| `GET /push/key` | `{"key"}`: the key a browser subscribes with; `Cache-Control: public, max-age=300`. 503 `push-off` |
+| `POST /reminders` | sets a reminder, or changes its lead ([Reminders](#reminders)) |
+| `DELETE /reminders/{id}` | removes one: 204, also when there is none |
+| `GET /healthz` | per-feed interval (`off`), `asOf`, age, `stale`, last error, poll and rejection counts; the key count and each key's used/remaining this hour, failures and `restingUntil` (by index, never the value); `network` (the network file loaded); `traffic` (`enabled`, `asOf`, `tilesToday`, `cap`, `capped`, `lastError`, never the key or a URL); `history` (`kept`, and `note` saying why not; `days` and `since` in memory, `unread` days of the last 30 not read from the store yet, `pending` days not written, `lastWrite`, `writes`, `failures`, `lastError`: never the account, a key, a URL or a signature); `push` (`on`, and `why` not; `kept`, and `note` saying why not; `unread` until the store has been read; `pending` reminders on how many `endpoints`; `sent`, `dropped`, `failures` and `lastError`, `storeFailures` and `storeLastError`: never an endpoint or a key); `status: ok | degraded | down`. 200 while the process runs, **503** once every key is retired (never in a replay) |
 
 Without the network file, the network and connections routes answer 404 `"network data not loaded"`. Unknown station or train → 404 on `/now`, and on `/sse` a 200 stream with one `not-found` event (EventSource can't read a failed response's status, so this is how the client learns to stop retrying). `/now` before the first poll → 503.
 
@@ -250,6 +257,47 @@ How each Caltrain train has run, for the map's train card (WP24, #205). `interna
 - **Counted:** a run is done once cancelled or past its predicted arrival. Per span (the last 7 and 30 service days, today included): `days` done, `onTime` (under 6 minutes late at the last stop, Caltrain's definition, `docs/facts.md`), `cancelled`, `medianLate` in whole minutes over the days it ran (mean of the middle two for an even count, half away from zero; null when none).
 - **Kept:** in R2, `days/YYYY-MM-DD.json`, with the four `R2_*` variables above: the last 30 read on start (each retried at every tick until read), the days that changed written every 5 minutes and once more on shutdown (which waits up to 4 s for it, inside the 5 s Fly allows by default), never a day not yet read. GetObject and PutObject only, signed with SigV4 by hand (`r2.go`; `TestSignMatchesAWSExample` pins AWS's worked example), 20 s per call, off the poll path: a slow or hanging bucket holds only the writer (`TestHistoryHangingStoreDelaysNothing`). Errors carry the operation, the object and the HTTP status only (`TestHistoryFailureLeaksNoSecret`). A replay is never written.
 
+### Reminders
+
+A reminder rings before a train leaves, as a Web Push message, so it rings with the site closed. `internal/reminders`, sent by `internal/webpush` (RFC 8291 encryption and the RFC 8292 ES256 token, standard library only; `TestEncryptMatchesRFC8291AppendixA` pins the RFC's example). No account: the browser's push subscription is the identity. No 511 request is made for it.
+
+`POST /reminders` takes:
+
+```jsonc
+{ "subscription": { "endpoint": "https://…", "keys": { "p256dh": "…", "auth": "…" } },
+  "kind": "depart", "operator": "caltrain", "trip": "526", "stop": "san-francisco",
+  "scheduledAt": "2026-12-28T18:20:00-08:00", "leadMinutes": 10 }
+```
+
+and answers 201, or 200 when the same reminder is there already (its lead is changed), with `{"id", "fireAt", "basis": "live" | "timetable", "expiresAt"}`, and `"illustrative": true` when the service is replaying a recording (absent otherwise). `id` is made from the endpoint, kind, operator, trip, stop and time, so only who set it knows it, and knowing it is what allows the `DELETE`. Failures are `{"error": "<code>"}`:
+
+| status | code | |
+| --- | --- | --- |
+| 400 | `bad-request` | not the body above: a bad time, another `kind`, a `p256dh` that isn't an uncompressed P-256 point (65 bytes) or an `auth` that isn't 16 bytes, an endpoint over 1,024 characters, with a character URLs don't use, or with a query (only `?token=…` on `*.notify.windows.com` may have one) |
+| 403 | `origin` | no `Origin`, or not one in `ALLOWED_ORIGINS`. `DELETE` too |
+| 409 | `too-many` | 4 are pending for this subscription |
+| 413, 415 | `too-large`, `content-type` | over 4 KB, or not `application/json` |
+| 422 | `operator`, `unknown-trip`, `mismatch` | not an operator here (only `caltrain`), no such train, or the timetable doesn't have it leaving that stop at `scheduledAt` |
+| 422 | `lead`, `past`, `too-far` | not 1 to 120 minutes; it would have rung already; more than 7 days ahead |
+| 422 | `cancelled` | the live copy says the train is cancelled or skips the stop: nothing is stored (one set before stays, and gets its notice) |
+| 422 | `endpoint-host` | not https on a browser's push service (Google, Mozilla, Apple, Microsoft, `PUSH_HOSTS`): the service posts nowhere else and follows no redirect |
+| 429 | `too-many-requests` | over 10 writes a minute from one address (`DELETE` too), 60 reminders pending from it, or 200 set in 24 hours (riders on a train's Wi-Fi or one mobile gateway share an address); with `Retry-After`. The address is `Fly-Client-IP`; an IPv6 /64 counts as one |
+| 503 | `push-off`, `full` | no key pair; 5,000 pending, or 3 MB of them as stored |
+
+- **When:** every 15 s, on the poller's clock. The departure is 511's expected time when the trip-updates copy is current and gives one for that train at that stop, else the timetable's; it rings `leadMinutes` before. A cancelled train is told once, from 60 minutes ahead (or the lead, if longer), and so is a train that runs but skips the stop. Nothing is sent more than 2 minutes after the departure, or for a train 511 says has been and gone. A train so late that its reminder would come after it expires rings a minute before that instead: early, with the right time.
+- **What it says:** all of it is written here, and the worker shows it as it is: `{"v":1,"id","title","body","tag":"caltrip-r-<id>","url":"/"}`. The body always says where the time is from: "Live from 511 at 6:13 PM.", "Timetable time: no live times right now.", or, in a replay, "Replayed 511 recording (illustrative)."
+- **Answers:** 2xx deletes the reminder. 404 and 410 mean the subscription has ended: all its reminders are deleted. 429, 5xx and no answer are tried again at the next tick. 401 and 403 are too, with one error logged a tick: a bad key must not empty the store. Any other 4xx, three times for one reminder, drops it.
+- **What is stored, and for how long:** the endpoint, its two keys, operator, trip, stop, time, lead and when it was set. A reminder is deleted when it is sent, when it is removed, or 15 minutes after the timetable's departure: at most 7 days and 15 minutes. Nothing is kept after sending. No account and no IP address: writes are counted against a hash of the address, salted with a random value made at start, in memory only (a minute for the writes, a day for the reminders set, and beside a pending reminder until it goes). It is never stored or logged, and a restart forgets it and starts the counts again. Logs have counts and the first 8 hex digits of an endpoint's hash; reminder requests are never traced.
+- **Where:** one object, `push/reminders.json` (`{"v":1,"reminders":[…]}`), in history's bucket with the same four `R2_*` secrets. Read on start and never written before that. An object that can never be read (corrupt, another version, over 4 MB) is logged as one error, the list starts empty, and the next change replaces it; a read that merely fails is tried again. It is written about 2 s after a change and once on shutdown, after the open requests (which get 2 s to finish) and inside the same 4 s. A crash within those 2 s can lose a new reminder or send one twice (the second replaces the first on the device). Without the secrets, or in a replay, reminders are in memory only and `/healthz` says so.
+- **The key pair is permanent.** Browsers subscribe to the public key, so a new pair ends every subscription and the reminders pending on them. The owner sets it once:
+
+  ```sh
+  services/live/scripts/set-push-secrets.sh
+  ```
+
+  It pipes `cmd/vapidgen` (which writes only into a pipe, never to a terminal or a file) into `fly secrets import`, prints no value, stops if a pair is already set, and restarts the machine.
+- **Locally** `pnpm live:dev` makes a pair for the run and really sends, to a subscription made on localhost. Its clock is the recording's (`now` in `/healthz`), so `scheduledAt` must be a departure near that time: today's answers `too-far` or `past`. The pair changes at every start, and with it the subscription.
+
 ### Data honesty
 
 - `provenance: "schedule"`: from the published GTFS, no realtime said otherwise.
@@ -324,7 +372,12 @@ internal/place/      placing along a line: from a position, between two stops, a
 internal/netview/    the network and connections views and their diffs
 internal/traffic/    TomTom flow tiles: which, fetching (key never in an error), reducing to slow roads; the refresh, cap and file
 internal/history/    how each Caltrain train has run: the record from each merge, the R2 store (SigV4 by hand) and its fake, /history/trains
+internal/webpush/    Web Push: message encryption, the VAPID token and pair, one send
+internal/reminders/  reminders: the operators, the store, when each rings and what it says
+cmd/vapidgen/        make the VAPID pair, into a pipe only
 cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn
 scripts/record.sh    record polls into testdata/recorded (OUT= for another directory; FEEDS=all for every feed)
+scripts/set-push-secrets.sh     set the VAPID pair as Fly secrets, once
+scripts/set-history-secrets.sh  set the history bucket's Fly secrets
 testdata/            recorded feeds (see testdata/README.md)
 ```

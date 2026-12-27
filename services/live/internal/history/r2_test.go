@@ -151,3 +151,16 @@ func TestR2TimesOut(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// An object past the read limit says so, so its reader can tell it from a
+// failure worth trying again.
+func TestR2GetTooLarge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write(make([]byte, maxObject+1))
+	}))
+	defer srv.Close()
+	r := &R2{AccountID: "account", Bucket: "bucket", AccessKeyID: "key-id", SecretAccessKey: "secret", Endpoint: srv.URL}
+	if _, err := r.Get(context.Background(), "push/reminders.json"); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("err = %v", err)
+	}
+}

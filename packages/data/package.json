@@ -10,6 +10,7 @@
     "./live": "./src/live/index.ts",
     "./live/browser": "./src/live/browser.ts",
     "./live/history": "./src/live/history.ts",
+    "./live/reminders": "./src/live/reminders.ts",
     "./network": "./src/network/index.ts",
     "./diagram": "./diagram/index.ts",
     "./places/match": "./src/places/match.ts",

@@ -35,6 +35,9 @@ import (
 //	GET /now/connections/{id}  JSON snapshot
 //	GET /traffic            GeoJSON of the slow motorways and major roads (TomTom), ETag and gzip; 503 when off, capped or stale
 //	GET /history/trains     JSON: each Caltrain train's last 7 and 30 days (internal/history), cached an hour, ETag and gzip
+//	GET /push/key           JSON: the key browsers subscribe to reminders with; 503 when push is off
+//	POST /reminders         sets a reminder (internal/reminders)
+//	DELETE /reminders/{id}  removes one
 //	GET /healthz            JSON feed freshness; 200 while the process is up, 503 once every 511 key is retired
 //
 // Without the network file the network and connections routes answer 404
@@ -119,6 +122,7 @@ func Handler(p *Poller, b *sse.Broker, s *schedule.Schedule, allowedOrigins []st
 	mux.HandleFunc("GET /now/connections/{id}", now(connections))
 	mux.Handle("GET /traffic", trafficHandler(tr))
 	mux.Handle("GET /history/trains", historyHandler(p.History()))
+	reminderRoutes(mux, p.Reminders(), allowedOrigins, time.Now)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		h := p.Health()
 		if tr != nil {
@@ -241,10 +245,10 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 }
 
 // cors allows the web app (another origin in dev and production) to read the
-// API. The data is public; "*" is the default. An entry "https://*.example.dev"
+// API and set reminders. The data is public; "*" is the default. An entry "https://*.example.dev"
 // allows every subdomain of example.dev over https (Pages previews).
 func cors(next http.Handler, origins []string) http.Handler {
-	anyOrigin := len(origins) == 0 || slices.Contains(origins, "*")
+	anyOrigin := allOrigins(origins)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if o := r.Header.Get("Origin"); o != "" {
 			switch {
@@ -254,11 +258,11 @@ func cors(next http.Handler, origins []string) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", o)
 				w.Header().Add("Vary", "Origin")
 			}
-			w.Header().Set("Access-Control-Expose-Headers", "X-Last-Event-ID, ETag")
+			w.Header().Set("Access-Control-Expose-Headers", "X-Last-Event-ID, ETag, Retry-After")
 		}
 		if r.Method == http.MethodOptions {
-			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Last-Event-ID, Cache-Control, sentry-trace, baggage")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Last-Event-ID, Cache-Control, sentry-trace, baggage")
 			w.Header().Set("Access-Control-Max-Age", "86400")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -266,6 +270,8 @@ func cors(next http.Handler, origins []string) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func allOrigins(origins []string) bool { return len(origins) == 0 || slices.Contains(origins, "*") }
 
 func originAllowed(allowed []string, origin string) bool {
 	for _, a := range allowed {
