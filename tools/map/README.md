@@ -51,7 +51,7 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 ## Places
 
-`build-places.mjs` writes the gazetteer that turns "Stanford", "94301" or "SFO" into the nearest stations (docs/data.md › Places). There is no geocoder: everything is in one static file, so nothing a rider types leaves the site, and street addresses are not searchable.
+`build-places.mjs` writes the gazetteer that turns "Stanford", "94301" or "SFO" into the nearest stations (docs/data/places.md). There is no geocoder: everything is in one static file, so nothing a rider types leaves the site, and street addresses are not searchable.
 
 - **OpenStreetMap names** come from the `places` and `pois` layers of the raw z7–14 Protomaps extract (the one `tiles` caches as `.cache/protomaps-<build>-z7-14.pmtiles`, before it is cut down; the script extracts it if it isn't there), read at z14. It keeps cities, towns and neighbourhoods, and the points of interest riders ask for: universities and colleges, hospitals, airports (their IATA code becomes an `alt` name), stadiums and arenas (to `min_zoom` 15, so Chase Center, SAP Center and Oakland Arena are in), event venues, museums, attractions, parks the basemap labels by z13, shopping centres and other rail stations. Prominence is Protomaps' `min_zoom` (per-kind limits in `POI_KINDS`). The same name and kind within 2 km is one place; ties are broken in code-unit order, so the machine's locale can't change which twin is kept.
 - **What is left out:** depots, yards and rail landuse that Protomaps files as stations (`NOT_A_STATION`; its `railway` kind counts only when the name says Station or Transit Center); school grounds filed as stadiums (running tracks, numbered diamonds, fields, courts, gyms, auditoriums: `NOT_AN_ARENA`); and Caltrain's own stations, matched on name or on being within 400 m of one in `packages/data/generated/caltrain.json`, because the station results already list them. The builder prints what it dropped as Caltrain's own.
@@ -61,7 +61,7 @@ Each entry is `name`, `kind`, `lat`, `lon` (rounded to 5 decimals, about a metre
 
 ## Network
 
-`build-network.mjs` (rules in `lib/network.mjs`, types in `packages/data/src/network/types.ts`, spec in `docs/data.md` › Network) reads the regional feed once and writes three files:
+`build-network.mjs` (rules in `lib/network.mjs`, types in `packages/data/src/network/types.ts`, spec in `docs/data/network.md` › Network) reads the regional feed once and writes three files:
 
 - `packages/data/generated/network.json`: the six systems (Caltrain, BART, VTA light rail, Muni Metro J K L M N T, ferries SB and GF, regional rail ACE and Capitol Corridor), each with its lines (the agency's colour, a shape simplified to 15 m, its stops in travel order with metres along it) and stations, and which Caltrain stations connect to which systems. Caltrain's line and stations come from `corridor.json`; the others from the feed. A station connects when another system's station is within 450 m, plus or minus `interchanges.json` (`{ "add": {}, "remove": {} }`, each keyed by a Caltrain station id; empty now).
 - `packages/data/generated/network-timetables.json`: every ferry and regional-rail trip on the weekday, Saturday and Sunday read, with its days.

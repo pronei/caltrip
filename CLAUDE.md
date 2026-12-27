@@ -38,7 +38,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Shipping a work package
 
-Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `docs/README.md`, the issue and `docs/roadmap.md` win.
+Your issue is your whole brief. Where it disagrees with `docs/README.md`, the issue and `docs/roadmap.md` win.
 
 - One package per thread, on its own devbox, on one branch from `main`, ending in one PR to `main` (`gh pr create --base main`). Never stack PRs.
 - A package is a vertical slice: it owns every layer it needs. A kit prop addition ships in the same PR as the screen that needs it, in its own commit, with the component's README and `preview.html` updated.

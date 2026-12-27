@@ -7,7 +7,7 @@ const fares = { "palo-alto": 8.5 };
 const pair = { from: "san-francisco", to: "palo-alto" };
 const hero = (iso: string) => heroAt(caltrainData, fares, pair, new Date(iso), name, [102, 176])!;
 
-describe("Now hero at night (docs/screens.md › Late night)", () => {
+describe("Now hero at night (docs/screens/now.md › Late night)", () => {
   it("is the normal next train in the evening", () => {
     const h = hero("2026-10-22T17:57:00-07:00");
     expect(h.state).toBe("day");

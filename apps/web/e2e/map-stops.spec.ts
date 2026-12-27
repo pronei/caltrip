@@ -1,7 +1,7 @@
 // Stops that read at every zoom (WP22): every system's stations drawn and named by rank as the zoom grows
 // (baymap/labels.ts › SHOW_FROM), the one system on drawn on its own lines by its stop spacing and listed in the pane, no two names overlapping, and axe with
 // screenshots at zoom 9, 11 and 13. Build with PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test (CI's e2e job).
-// STOPS_SHOTS=<dir> keeps the screenshots (docs/handoff/stops-by-rank).
+// STOPS_SHOTS=<dir> keeps the screenshots.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";

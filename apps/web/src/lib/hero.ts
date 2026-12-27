@@ -1,4 +1,4 @@
-/** The Now hero for any pair and moment, with the late-night rules from docs/screens.md › Late night. Schedule only. */
+/** The Now hero for any pair and moment, with the late-night rules from docs/screens/now.md › Late night. Schedule only. */
 import { firstDeparture, formatTime, lastDeparture, nextTrips, type PairSource } from "@caltrip/data";
 import type { LiveAlert, LiveDeparture, StationView } from "@caltrip/data/live/browser";
 import type { SavedTripProps, StatusStripProps } from "@caltrip/ui";
@@ -116,7 +116,7 @@ export type TipTrip = {
 export type TipTrain = { departs: string; service: string; arrives: string; delayed: boolean; first: boolean };
 /**
  * What the tip under the hero says. It shows only when it tells the rider something the list doesn't
- * (docs/screens.md › Now): `later`, a train leaving after the hero's that arrives first; `late`, the hero's train is
+ * (docs/screens/now.md › The hero): `later`, a train leaving after the hero's that arrives first; `late`, the hero's train is
  * late (with the later train that now gets there first, if one does); `cancelled`, the hero's train is cancelled
  * (with the next one). Arrivals count the live delay, and a cancelled "also leaving" train is never suggested.
  */

@@ -1,6 +1,6 @@
 # Caltrip — notes for Gemini 4 Argon working in this repo
 
-This file is for Gemini 4 Argon. It carries the same rules as `CLAUDE.md`. When the two disagree, `CLAUDE.md` wins, and you should fix this file in the same PR. When a thread prompt in `docs/threads.md` says "Read CLAUDE.md", read this file instead; the rules are the same.
+This file is for Gemini 4 Argon. It carries the same rules as `CLAUDE.md`. When the two disagree, `CLAUDE.md` wins, and you should fix this file in the same PR. When a thread prompt says "Read CLAUDE.md", read this file instead; the rules are the same.
 
 Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Caltrain's or any agency's logo or wordmark — connection cards use dashed logo wells, the Caltrip mark is original.
 
@@ -47,7 +47,7 @@ Every time shown comes from the published GTFS schedule or the 511 real-time fee
 
 ## Shipping a work package
 
-Your issue is your whole brief. Where it disagrees with `docs/threads.md` or `docs/README.md`, the issue and `docs/roadmap.md` win.
+Your issue is your whole brief. Where it disagrees with `docs/README.md`, the issue and `docs/roadmap.md` win.
 
 - One package per thread, on its own devbox, on one branch from `main`, ending in one PR to `main` (`gh pr create --base main`). Never stack PRs.
 - A package is a vertical slice: it owns every layer it needs. A kit prop addition ships in the same PR as the screen that needs it, in its own commit, with the component's README and `preview.html` updated.

@@ -30,4 +30,4 @@ The map's traffic layer draws roads slower than usual in four steps, from amber 
 | `traffic-3` | `#7a3319` | `#d47458` | Crawling (under 25%) |
 | `traffic-4` | `#5e1524` | `#bf5670` | Closed |
 
-Components stay compatible with React 18 and 19: the Design canvas mounts them on React 18, the app runs React 19, so no `use()`, `useActionState`, `useOptimistic` or ref-as-prop inside this package.
+Components stay compatible with React 18 and 19: the Design canvas mounts them on React 18, the app runs Preact through `preact/compat`, so no `use()`, `useActionState`, `useOptimistic` or ref-as-prop inside this package.

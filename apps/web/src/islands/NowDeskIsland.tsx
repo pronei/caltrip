@@ -71,7 +71,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
   const rows: BoardRow[] | null = useMemo(() => {
     if (!loaded || loaded === "offline" || !now) return null;
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
-    // The hero's train is the hero, so the board lists the four after it (docs/screens.md › Now).
+    // The hero's train is the hero, so the board lists the four after it (docs/screens/now.md › Desktop).
     const h = hasHero ? loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides) : null;
     return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
   }, [loaded, minute, live?.view, pair.from, pair.to, direction, hasHero]);
