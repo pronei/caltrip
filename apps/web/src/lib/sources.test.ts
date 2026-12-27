@@ -81,6 +81,12 @@ describe("a station board", () => {
 });
 
 describe("a ride", () => {
+  it("the calendar code didn't load: the timetable, and no claim that 511 says nothing about the train", () => {
+    const s = sourcesFor({ of: "ride", live: live<TripView>(fresh), used: false, failed: true }, NOW, ON);
+    expect(s).toMatchObject({ state: "timetable", late: undefined, top: undefined });
+    expect(s.rows[0]).toMatchObject({ state: "live", note: "Part of this page didn’t load, so its times are the timetable’s." });
+  });
+
   const position = { asOf: iso(14), provenance: "live" } as TripView["position"];
   const ride = (v: Partial<TripView>) => sourcesFor({ of: "ride", live: live<TripView>({ ...fresh, ...v }), used: true }, NOW, ON);
   it("the train's place has its own fix's time", () => {

@@ -2,18 +2,32 @@
 // button on the map, and in the picked train's card.
 import type { NetworkSystemStatus, NetworkVehicle } from "@caltrip/data/live/browser";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import { AT_PLATFORM_M, placeWords, type RunEnd } from "../lib/train-place";
 import type { Corridor } from "../map/corridor";
 import { SERVICE_NAME, type MapVehicle } from "../map/model";
 import type { Picked } from "./selection";
 
-/** "at Millbrae", "between Hillsdale and Belmont", "approaching Palo Alto" (more than 85% of the way there). */
-export function whereIs(corridor: Corridor, v: MapVehicle): string {
-  const name = (id: string) => corridor.station(id)?.name ?? id;
-  const [a, b] = v.between;
-  // `between: [a, a]` is the service's way of saying the train is at a stop (its first or last, or standing).
-  if (a === b) return `at ${name(a)}`;
-  if (v.fraction > 0.85) return `approaching ${name(b)}`;
-  return `between ${name(a)} and ${name(b)}`;
+/** A train with, where the island has worked it out from the timetable (lib/train-run.ts), the end of its run it is at. */
+type Placed = MapVehicle & { runEnd?: RunEnd | null };
+
+/**
+ * The ends the line alone shows, without the timetable. A train placed between two stations against the way it runs is
+ * one whose next stop is still its first (../baymap/network.ts takes the stop behind it from which side of that stop
+ * 511's position is): it is there. A northbound train at San Francisco, or a southbound one at Gilroy, has arrived.
+ */
+function lineEnd(corridor: Corridor, v: MapVehicle): RunEnd | null {
+  const [a, b] = v.between.map((id) => corridor.station(id));
+  if (!a || !b) return null;
+  const on = (b.measure - a.measure) * (v.direction === "sb" ? 1 : -1);
+  if (on < 0) return { end: "origin", station: b.id };
+  if (b !== (v.direction === "sb" ? corridor.stations.at(-1) : corridor.stations[0])) return null;
+  const reported = v.provenance !== "schedule" && !v.estimated;
+  return on === 0 || (reported && on * (1 - v.fraction) <= AT_PLATFORM_M) ? { end: "terminus", station: b.id } : null;
+}
+
+/** Where a train is, in lib/train-place.ts's words, which Now's line at a glance says too. */
+export function whereIs(corridor: Corridor, v: Placed): string {
+  return placeWords(v, (id) => corridor.station(id)?.name ?? id, v.runEnd ?? lineEnd(corridor, v));
 }
 
 /** Whole seconds from `asOf` to `now`, never negative; null when `asOf` is missing or doesn't parse. */

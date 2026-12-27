@@ -8,6 +8,7 @@ import { RING, type Extents } from "./camera";
 import { distance } from "../map/geo";
 import { measure, type Measured } from "./along";
 import { byKeyName, swatchColor } from "./network";
+import { fixCase } from "./stationCase";
 
 export interface PageLine {
   id: string;
@@ -269,7 +270,7 @@ export function pageNetworkFrom(n: Network): PageNetwork {
         const near = nearestOn(m, at);
         return near.d <= ON_LINE_METRES ? [[first + i, Math.round(near.alongM)]] : [];
       });
-      stations.push({ id: st.id, system: s.id, name: st.name, at, rank: st.rank, on: listed ?? beside, change: change.get(st.id) ?? [] });
+      stations.push({ id: st.id, system: s.id, name: fixCase(st.name), at, rank: st.rank, on: listed ?? beside, change: change.get(st.id) ?? [] });
     }
   }
   const withLines = new Set(lines.map((l) => l.system));

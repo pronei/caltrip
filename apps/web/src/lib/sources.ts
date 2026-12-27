@@ -18,7 +18,8 @@ export type SourcesOf =
   | { of: "now" | "board"; live: Live<StationView> | null; used: boolean }
   /** `train`: the open row whose place comes from its own trip view. */
   | { of: "plan"; live: Live<StationView | TripView> | null; used: boolean; train?: { number: number; trip: Live<TripView> } | null }
-  | { of: "ride"; live: Live<TripView> | null; used: boolean }
+  /** `failed`: the calendar code didn't load, so the page can't tell which run 511 is talking about. */
+  | { of: "ride"; live: Live<TripView> | null; used: boolean; failed?: boolean }
   | { of: "line"; live: Live<VehiclesView> | null; used: boolean }
   | { of: "alerts"; live: Live<AlertsView> | null }
   /** `setAside`: the view is too old to draw (#234). With a service older than the network view, `live` is the vehicles view. */
@@ -160,6 +161,7 @@ const UNUSED: Partial<Record<SourcesOf["of"], string>> = {
   ride: "Nothing about this train right now, so its times are the timetable’s.",
   line: "No positions right now, so the timetable places every train.",
 };
+const FAILED = "Part of this page didn’t load, so its times are the timetable’s.";
 const UNUSED_TIMES = "Nothing about these trains right now, so their times are the timetable’s.";
 
 function timetableRow(): SourceRow {
@@ -182,6 +184,7 @@ export function sourcesFor(s: SourcesOf, now: number, page: { service: boolean; 
   const feeds = feedsOf(s, now);
   const replay = s.live?.source === "replay";
   const used = !("used" in s) || s.used;
+  const unused = s.of === "ride" && s.failed ? FAILED : (UNUSED[s.of] ?? UNUSED_TIMES);
   const drawn = s.of !== "map" && s.of !== "line";
   // The live service itself has said nothing: every row is "Nothing yet", and one sentence over them says why.
   const unheard = !s.live?.view;
@@ -196,7 +199,7 @@ export function sourcesFor(s: SourcesOf, now: number, page: { service: boolean; 
       state, what: f.what, who, at,
       when: age < 60 ? `${age} s ago` : `${m} min ago`,
       whenSpoken: `${age < 60 ? unit(age, "second") : unit(m, "minute")} ago`,
-      note: i === 0 && !used ? (UNUSED[s.of] ?? UNUSED_TIMES) : state === "stale" ? f.late(at) : undefined,
+      note: i === 0 && !used ? unused : state === "stale" ? f.late(at) : undefined,
     };
   });
 

@@ -82,7 +82,7 @@ async function at(page: Page, ms: number) {
 test.describe("Station view states", () => {
   test.use({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
 
-  test("arriving, then at the platform, then departing, then gone", async ({ page }) => {
+  test("arriving, then at the platform, then departing, then gone", { tag: "@core" }, async ({ page }) => {
     await open(page);
     for (const s of STATES) {
       await at(page, s.at);
@@ -123,7 +123,7 @@ test.describe("Station view states", () => {
     expect(still).toEqual({ anim: "none", transition: "0s", ring: "none" });
   });
 
-  test("with no live data: no train, no banner, and no claim that one is there", async ({ page }) => {
+  test("with no live data: no train, no banner, and no claim that one is there", { tag: "@core" }, async ({ page }) => {
     await open(page, {});
     await at(page, 25_000);
     await expect(page.locator('[data-train][data-status]:not([data-status="next"])')).toHaveCount(0);

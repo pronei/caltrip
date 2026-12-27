@@ -92,7 +92,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const drawn = tt.withLiveVehicles(tt.vehiclesAt(schedule, realtime, at), fleetVehicles, schedule);
     const late = tt.delays(realtime);
     if (live?.view && !live.cached) for (const d of live.view.departures) if (d.delayMinutes && d.delayMinutes > 0) late.set(d.train, d.delayMinutes);
-    return lineModule.stripTrains(line, drawn, late);
+    return tt.stripTrains(line, drawn, late, (v) => tt.runEnd(schedule, v, at, late.get(v.train)));
   }, [glance, lineModule, minute, fleetVehicles, live?.view, live?.cached]);
   const placed = trains ? trains.filter((t) => t.provenance !== "schedule").length : 0;
   const Strip = lineModule?.LineStrip ?? null;
@@ -119,7 +119,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
           <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
-          <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />
+          {loaded === "offline" ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">

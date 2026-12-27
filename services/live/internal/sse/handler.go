@@ -3,6 +3,7 @@ package sse
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -19,6 +20,15 @@ import (
 // EventSource never surfaces comments, so the client couldn't see it.
 var Heartbeat = 15 * time.Second
 
+// WriteTimeout is how long one event may take to leave for the client. A
+// client that stops reading fills the socket's buffers and would hold its
+// goroutine until TCP gives up, many minutes later; past this it counts as
+// gone, and reconnects with Last-Event-ID. It is longer than two heartbeats,
+// so a slow phone has time for the largest snapshot, and shorter than the 45 s
+// of silence after which our own client gives the stream up. It limits each
+// write, not the stream, which stays open for as long as it is read.
+var WriteTimeout = 30 * time.Second
+
 // Heartbeat and not-found events carry no id, so a client's Last-Event-ID
 // stays on the last real event and resuming skips nothing.
 const (
@@ -31,7 +41,8 @@ const RetryMs = 3000
 
 var tracer = otel.Tracer("github.com/pronei/caltrip/services/live/sse")
 
-// Serve streams a topic to one client until it disconnects or is dropped.
+// Serve streams a topic to one client until it disconnects, stops
+// reading for WriteTimeout, or is dropped.
 // Last-Event-ID comes from the header EventSource sets on reconnect, or from
 // a lastEventId query parameter for clients that cannot set headers.
 func (b *Broker) Serve(w http.ResponseWriter, r *http.Request, name string) {
@@ -51,7 +62,13 @@ func (b *Broker) Serve(w http.ResponseWriter, r *http.Request, name string) {
 	defer b.Unsubscribe(sub)
 
 	bw := bufio.NewWriter(w)
-	flush := func() error {
+	write := func(format string, args ...any) error {
+		// Set before formatting: an event larger than bw's buffer starts going
+		// out inside Fprintf. A writer without deadlines streams without one.
+		if err := rc.SetWriteDeadline(time.Now().Add(WriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			return err
+		}
+		fmt.Fprintf(bw, format, args...) // bw keeps the first error, and Flush returns it
 		if err := bw.Flush(); err != nil {
 			return err
 		}
@@ -62,18 +79,16 @@ func (b *Broker) Serve(w http.ResponseWriter, r *http.Request, name string) {
 			trace.WithSpanKind(trace.SpanKindServer),
 			trace.WithAttributes(attribute.String("sse.topic", name), attribute.String("sse.event", ev.Type), attribute.String("sse.id", ev.ID)))
 		defer span.End()
-		fmt.Fprintf(bw, "id: %s\nevent: %s\ndata: %s\n\n", ev.ID, ev.Type, ev.Data)
-		return flush()
+		return write("id: %s\nevent: %s\ndata: %s\n\n", ev.ID, ev.Type, ev.Data)
 	}
 
 	// The service's clock, so a client can line its countdowns up with a
 	// replay's virtual time (and see that the stream is alive).
 	heartbeat := func() error {
-		fmt.Fprintf(bw, "event: %s\ndata: {\"now\":%q}\n\n", EventHeartbeat, b.Now().UTC().Format(time.RFC3339))
-		return flush()
+		return write("event: %s\ndata: {\"now\":%q}\n\n", EventHeartbeat, b.Now().UTC().Format(time.RFC3339))
 	}
 
-	fmt.Fprintf(bw, "retry: %d\n\n", RetryMs)
+	fmt.Fprintf(bw, "retry: %d\n\n", RetryMs) // small enough to wait in bw for the first write
 	for _, ev := range backlog {
 		if err := send(ev); err != nil {
 			return

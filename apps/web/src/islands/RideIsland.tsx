@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
 import { AlertCard, Button, DelayTag, Icon, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
-import { alertsFrom, alertTopic, isCurrent, whereLabel } from "../lib/alerts";
+import { alertsFrom, alertTopic, onRide, whereLabel } from "../lib/alerts";
 import { useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
+import { hasLeft, toldDelay } from "../lib/train-place";
 import { PageSources } from "./PageSources";
 import s from "./RideIsland.module.css";
 
@@ -33,6 +34,8 @@ const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles"
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const hhmm = (n: number) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(Math.floor(n) % 60).padStart(2, "0")}`;
 const clock12 = (n: number) => { const h = Math.floor(n / 60) % 24; return `${h % 12 || 12}:${String(Math.floor(n) % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+/** The GTFS route each service runs on, as 511's alerts name them. */
+const ROUTE: Record<TripView["service"], string> = { express: "Express", limited: "Limited", local: "Local Weekday", weekend: "Local Weekend", "south-county": "South County" };
 const STOP_H = 52, PASS_H = 26;
 /** The first sentence: Ride shows alerts compact, and the Alerts page has the rest. */
 const firstSentence = (t: string) => /^[^.!?]*[.!?]/.exec(t)?.[0] ?? t;
@@ -45,10 +48,13 @@ export default function RideIsland(p: Props) {
   const live = useLive<TripView>(SCENARIO ? null : Number(p.train));
   const now = useNow(live);
   const minute = now ? Math.floor(now.getTime() / 60_000) : null;
-  // The calendar code is a lazy chunk (lib/runs.ts), loaded after hydration.
-  const [runs, setRuns] = useState<typeof import("../lib/runs") | null>(null);
-  useEffect(() => { if (p.runs) import("../lib/runs").then(setRuns); }, []);
-  const run = useMemo(() => (p.runs && now && runs ? runs.pickRun(p.runs, now.getTime()) : null), [minute, runs]);
+  // The calendar code is a lazy chunk (lib/runs.ts), loaded after hydration. Without it (offline, or a deploy replaced
+  // the file) the island can't tell which run is today's: it says so and keeps the page's published stops and times.
+  const [runs, setRuns] = useState<typeof import("../lib/runs") | "failed" | null>(null);
+  useEffect(() => { if (p.runs) import("../lib/runs").then(setRuns, () => setRuns("failed")); }, []);
+  const failed = runs === "failed";
+  const someDiffer = (p.runs?.length ?? 0) > 1 ? "; some days differ" : "";
+  const run = useMemo(() => (p.runs && now && runs && runs !== "failed" ? runs.pickRun(p.runs, now.getTime()) : null), [minute, runs]);
   const stations = run ? p.stations.map((x, i) => ({ ...x, time: run.times[i] ?? undefined })) : p.stations;
   const timed = stations.map((x, i) => ({ i, name: x.name, t: x.time ? mins(x.time) : NaN })).filter((x) => !Number.isNaN(x.t));
   const first = timed[0], last = timed.at(-1)!;
@@ -57,7 +63,9 @@ export default function RideIsland(p: Props) {
   // 511 on this run: its delay at the rider's stop (or the latest it gave), and where it places the train.
   const trip = live?.view && run && live.view.serviceDate === run.date && live.view.runsToday ? live.view : null;
   const liveStops = trip?.stops.filter((x) => x.provenance !== "schedule" && x.delayMinutes !== undefined) ?? [];
-  const liveDelay = trip ? (trip.stops.find((x) => x.stationId === p.stations.at(-1)!.id && x.delayMinutes !== undefined)?.delayMinutes ?? liveStops.at(-1)?.delayMinutes) : undefined;
+  const yours = p.stations.at(-1)!.id;
+  // One figure for the header, the arrival line and the stops: less than a minute early is on time (lib/train-place.ts).
+  const liveDelay = toldDelay(trip?.stops.find((x) => x.stationId === yours && x.delayMinutes !== undefined) ?? liveStops.at(-1));
   const delay = SCENARIO ? p.delayMinutes : liveDelay;
   // A tap when 511 changes the delay it gave (not when it first gives one). The trip view carries no track.
   const lastDelay = useRef(liveDelay);
@@ -88,7 +96,15 @@ export default function RideIsland(p: Props) {
     const k = timed.findIndex((x, j) => at >= x.t && at < timed[j + 1].t);
     pos = timed[k].i + ((at - timed[k].t) / (timed[k + 1].t - timed[k].t)) * (timed[k + 1].i - timed[k].i);
   }
-  const phase = at === null || at < first.t ? (placed && pos > first.i ? "riding" : "before") : at >= last.t ? "arrived" : "riding";
+  // Not left its first station here until 511 says so or its time passes: a waiting train's position is often a little
+  // past the platform. At the rider's stop it has arrived, whatever the clock says.
+  const left = at !== null && hasLeft({
+    timePassed: at >= first.t,
+    saidSo: replayClock === null && trip?.stops.some((x) => x.stationId === stations[first.i]!.id && x.status === "departed" && x.provenance !== "schedule"),
+    beyondNext: Boolean(placed && placed[1]! >= 0 && placed[0]! > first.i),
+  });
+  const phase = !left ? "before" : at! >= last.t || (placed && pos >= last.i) ? "arrived" : "riding";
+  if (phase === "before") pos = first.i;
   const next = timed.find((x) => x.i > pos) ?? last;
   const stopsAway = timed.filter((x) => x.i > pos).length;
 
@@ -110,15 +126,20 @@ export default function RideIsland(p: Props) {
 
   const startReplay = () => { reminded.current = false; setNotice(null); setClock(first.t - 2); setReplaying(true); };
   const yourTime = last.t + (delay ?? 0);
+  const timesAre = delay ? "your stop's time includes 511's delay, and the other stop times are the published timetable" : "stop times are the published timetable";
   const label = (n: number) => {
-    if (n <= 0) return "now";
-    if (n < 120) return `in ${Math.round(n)} min`;
+    const m = Math.round(n);
+    if (m <= 0) return "now";
+    if (m < 120) return `in ${m} min`;
     // Not today, or hours away: say when.
     const today = now ? TODAY.format(now) : null;
-    return run && today && run.date !== today && n > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(n / 60)} h ${Math.round(n % 60)} min`;
+    return run && today && run.date !== today && m > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(m / 60)} h ${m % 60} min`;
   };
-  // 511's current alerts for this train, its route, its stations or the whole line (the trip stream's own targeting).
-  const alerts = !SCENARIO && live?.view ? live.view.alerts.filter(isCurrent) : [];
+  // 511's current alerts about this ride (lib/alerts.ts › onRide), once the run is known; without the calendar code, the train's.
+  const alerts = !SCENARIO && live?.view && (run || failed) ? live.view.alerts.filter((a) => onRide(a, {
+    from: p.stations[0]!.id, to: yours, train: Number(p.train), direction: live.view!.direction, route: ROUTE[live.view!.service], today: failed || Boolean(trip),
+    run: run ? { starts: run.first, ends: run.dayStart + last.t * 60_000 } : undefined,
+  })) : [];
   const stationName = (id: string) => p.stations.find((x) => x.id === id)?.name ?? titled(id);
   // The alerts' own age, not the trip's: their copy can be hours older than the trip updates (#158).
   const from = live ? alertsFrom(live, now) : "From 511";
@@ -129,7 +150,7 @@ export default function RideIsland(p: Props) {
         <p className={s.train}>
           <ServiceBadge service={p.service} />
           <span className={s.mono} data-vt="chip" style={{ viewTransitionName: "chip" }}>Train {p.train}</span>
-          <DelayTag minutes={delay} />
+          {delay && delay < 0 ? <span className={s.note}>{-delay} min early</span> : <DelayTag minutes={delay} />}
           {/* In the line it already has: arriving moves nothing. The cards are under the stops. */}
           {alerts.length ? <a className={`${s.alertLink} ct-arrive`} href="#ride-alerts"><Icon name="alert" size={16} />{alerts.length} {alerts.length === 1 ? "alert" : "alerts"}</a> : null}
         </p>
@@ -140,9 +161,10 @@ export default function RideIsland(p: Props) {
           {clock === null ? (
             <>
               {/* As tall as the lines that replace it (label, stop, time), so the stops below don't move (#95). */}
-              <p className="ct-text-label ct-js-only" aria-hidden="true">{"\u00a0"}</p>
-              <span className={`${s.hold} ct-js-only`} aria-hidden="true" />
-              <p className={`${s.eta} ct-js-only`} role="status">{p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
+              {failed ? null : <p className="ct-text-label ct-js-only" aria-hidden="true">{"\u00a0"}</p>}
+              {failed ? null : <span className={`${s.hold} ct-js-only`} aria-hidden="true" />}
+              <p className={`${s.eta} ct-js-only`} role="status">{failed ? `Can't work out where train ${p.train} is: part of this page didn't load. The times shown are its published timetable${someDiffer}. Reload the page to try again.`
+                : p.runs && now && runs && !run ? `Train ${p.train} doesn't run in the coming week.` : `Finding train ${p.train}…`}</p>
             </>
           ) : phase === "before" ? (
             <>
@@ -154,7 +176,7 @@ export default function RideIsland(p: Props) {
             <>
               <p className="ct-text-label">{next.i === last.i ? "Next stop is yours" : "Next stop"}</p>
               <p className={s.big}>{next.name}</p>
-              <p className={s.eta}><TimeDisplay time={hhmm(next.t)} /> <span>{label(next.t + shift - clock)}</span></p>
+              <p className={s.eta}><TimeDisplay time={hhmm(next.i === last.i ? yourTime : next.t)} /> <span>{label(next.t + shift - clock)}</span></p>
             </>
           ) : (
             <>
@@ -199,8 +221,8 @@ export default function RideIsland(p: Props) {
           {clock !== null ? <span className={`${s.marker} ${s[p.service]}`} aria-hidden="true" style={{ transform: `translateY(${markerY}px)` }} /> : null}
           <ol className={s.list}>
             {stations.map((x, i) => {
-              const yours = i === stations.length - 1;
-              const passed = i < pos || (phase === "arrived" && !yours);
+              const isYours = i === stations.length - 1;
+              const passed = i < pos || (phase === "arrived" && !isYours);
               if (!x.time) return (
                 <li key={x.id} className={`${s.pass} ${passed ? s.passed : ""}`} style={{ height: PASS_H }}>
                   <span className={s.tick} aria-hidden="true" />
@@ -208,10 +230,10 @@ export default function RideIsland(p: Props) {
                 </li>
               );
               return (
-                <li key={x.id} className={`${s.stop} ${passed ? s.passed : ""} ${yours ? s.yours : ""}`} style={{ height: STOP_H }}>
+                <li key={x.id} className={`${s.stop} ${passed ? s.passed : ""} ${isYours ? s.yours : ""}`} style={{ height: STOP_H }}>
                   <span className={s.dot} aria-hidden="true" />
-                  <span className={s.name}>{x.name}{yours ? <span className={s.tag}>your stop</span> : null}</span>
-                  <TimeDisplay time={x.time} muted={passed} />
+                  <span className={s.name}>{x.name}{isYours ? <span className={s.tag}>your stop</span> : null}</span>
+                  <TimeDisplay time={isYours ? hhmm(yourTime) : x.time} muted={passed} />
                 </li>
               );
             })}
@@ -233,12 +255,13 @@ export default function RideIsland(p: Props) {
       ) : null}
       {!SCENARIO ? (
         <div className={s.source}>
-          <PageSources of="ride" live={live} used={Boolean(trip && (placed || liveDelay !== undefined))} />
-          {clock !== null ? <Provenance
+          <PageSources of="ride" live={live} used={Boolean(trip && (placed || liveDelay !== undefined))} failed={failed} />
+          {clock !== null || failed ? <Provenance
             source={trip && (placed || liveDelay !== undefined) ? (live!.source === "replay" ? "illustrative" : undefined) : "schedule"}
-            detail={trip && placed && trip.position?.estimated ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; the position is estimated from ${live!.source === "replay" ? "the recording's" : "511's"} expected stop times, which its reported position contradicted; the times shown are the published timetable.`
-              : trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; stop times from the published timetable.`
-              : trip && liveDelay !== undefined ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}; the position is estimated from the timetable.`
+            detail={failed ? `The times shown are the published timetable${someDiffer}.`
+              : trip && placed && trip.position?.estimated ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; the position is estimated from ${live!.source === "replay" ? "the recording's" : "511's"} expected stop times, which its reported position contradicted; ${timesAre}.`
+              : trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; ${timesAre}.`
+              : trip && liveDelay !== undefined ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}; the position is estimated from the timetable; ${timesAre}.`
               : "Positions are estimated from scheduled times; no live data for this train right now."}
           /> : null}
         </div>

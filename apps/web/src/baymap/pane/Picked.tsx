@@ -32,13 +32,14 @@ export type NextStop = {
 
 /**
  * A picked train's next stop: its expected time from its own live stream, or the timetable's (with a fixture delay).
- * In the labelled scenario there is no 511: a time without a fixture delay is the published timetable's, and says so.
+ * A train waiting at its first stop has the stop after as its next (where it is says "at San Francisco, leaves 8:55 PM");
+ * one at its last has none. In the labelled scenario there is no 511: a time without a fixture delay is the published timetable's, and says so.
  */
 export function nextStopOf(v: MapVehicle, t: Timetable | null, trip: TripView | null, corridor: Corridor, scenario = false): NextStop | null {
   const train = t?.schedule.train(v.train);
-  if (!train) return null;
+  if (!train || v.runEnd?.end === "terminus") return null;
   const i = train.stops.findIndex((x) => x.stationId === v.between[0]);
-  const nextId = v.between[0] !== v.between[1] ? v.between[1] : train.stops[i + 1]?.stationId;
+  const nextId = v.runEnd ? train.stops[1]?.stationId : v.between[0] !== v.between[1] ? v.between[1] : train.stops[i + 1]?.stationId;
   const stop = nextId ? train.stops.find((x) => x.stationId === nextId) : undefined;
   if (!stop || !nextId) return null;
   const name = corridor.station(nextId)?.name ?? nextId;

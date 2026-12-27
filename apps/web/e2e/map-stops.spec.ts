@@ -188,7 +188,7 @@ for (const vp of VIEWPORTS) {
       }
     });
 
-    test("with only Muni on, the pane lists its stations by line and a station chosen there comes to the middle of the map", async ({ page }) => {
+    test("with only Muni on, the pane lists its stations by line and a station chosen there comes to the middle of the map", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       test.skip(vp.name === "phone", "the pane is a sheet over the map on a phone: the list is the same markup");
       await open(page, ONLY_MUNI);
       const net = await network(page);

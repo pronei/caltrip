@@ -41,3 +41,9 @@ export function resolvePick(id: string | null, trains: MapVehicle[], net?: Netwo
   const vehicle = net?.find((v) => v.id === id);
   return vehicle ? { kind: "other", vehicle } : { kind: "missing", id };
 }
+
+/**
+ * The Caltrain station a pick is about, for the Area and Station shortcuts: a Caltrain train's next one, or the one it
+ * is at (`between` holds it twice). None for another system's train, whose next stop has no Area.
+ */
+export const stationOfPick = (p: Picked): string | undefined => (p.kind === "train" ? (p.train.runEnd?.station ?? p.train.between[1]) : undefined);

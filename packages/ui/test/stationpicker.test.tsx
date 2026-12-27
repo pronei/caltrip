@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -105,6 +107,33 @@ describe("StationPicker", () => {
     // The rider's own station is where the list starts.
     expect(document.getElementById(list.getAttribute("aria-activedescendant")!)?.getAttribute("aria-selected")).toBe("true");
     expect(option("Palo Alto").getAttribute("aria-selected")).toBe("true");
+  });
+
+  // A browser scrolls a focused list taller than the sheet to the list's own top, under the sticky filter: San
+  // Francisco's row was half hidden and "Use my location" scrolled away.
+  it("scrolls to the field's station, and the focus that follows scrolls nothing", async () => {
+    const calls: string[] = [];
+    const focus = HTMLElement.prototype.focus;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, o?: FocusOptions) {
+      if (this.getAttribute("role") === "listbox") calls.push(`focus ${o?.preventScroll === true}`);
+      focus.call(this, o);
+    });
+    Element.prototype.scrollIntoView = function (this: Element) { calls.push(`scroll ${this.getAttribute("aria-selected")}`); };
+    render();
+    await openField();
+    expect(calls).toEqual(["scroll true", "focus true"]);
+    spy.mockRestore();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("a row scrolled into view stops below the sticky filter, and the closed field is one height for every name", () => {
+    const css = (f: string) => readFileSync(resolve(process.cwd(), "src/components/StationPicker", f), "utf8");
+    expect(css("StationPickerOpen.module.css")).toMatch(/\.row \{[^}]*scroll-margin-top: calc\(var\(--ct-target\) \+ 2 \* var\(--ct-space-2\)\)/);
+    const closed = css("StationPicker.module.css");
+    expect(closed).toMatch(/\.field \{[^}]*container-type: inline-size/);
+    // Two lines at the largest size, with the padding and the border, are no taller than the target.
+    const [, max, line] = closed.match(/\.field \.value \{ font-size: clamp\(13px, [\d.]+cqi, (\d+)px\); line-height: ([\d.]+);/)!;
+    expect(2 * Number(max) * Number(line) + 2 * 2 + 2).toBeLessThanOrEqual(44);
   });
 
   it("opens a popover with the filter focused from 960px", async () => {

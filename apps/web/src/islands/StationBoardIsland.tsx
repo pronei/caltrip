@@ -9,7 +9,7 @@ import { PageSources } from "./PageSources";
 import { Row } from "./Row";
 import s from "./StationBoardIsland.module.css";
 
-type Panel = { id: "nb" | "sb"; label: string; rows: DepartureRowProps[]; empty: { title: string; body: string } };
+type Panel = { id: "nb" | "sb"; label: string; rows: DepartureRowProps[]; empty: { title: string; body: string; train?: number }; };
 type Props = {
   stationId: string;
   /** Scenario: both directions at the fixture moment, rendered into the HTML. Otherwise their labels and empty states, filled after hydration. */
@@ -18,7 +18,7 @@ type Props = {
   /** Station names by id, for where each train goes. */
   names: Record<string, string>;
 };
-type Loaded = { board: typeof import("../lib/board"); src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"] };
+type Loaded = { board: typeof import("../lib/board"); days: typeof import("../lib/service-days"); src: Awaited<ReturnType<typeof import("../lib/trips").loadOrigin>>["src"] };
 
 /** How long the board waits for the live service before showing without it: its notices then arrive with the rows. */
 const LIVE_WAIT_MS = 1500;
@@ -57,8 +57,10 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
   useEffect(() => {
     if (SCENARIO) return;
     try { localStorage.setItem("caltrip.lastStation", stationId); } catch { /* not kept */ }
-    Promise.all([import("../lib/board"), import("../lib/trips")])
-      .then(([board, t]) => t.loadOrigin(stationId).then((o) => setLoaded({ board, src: o.src })), () => setLoaded("offline"));
+    Promise.all([import("../lib/board"), import("../lib/trips"), import("../lib/service-days")])
+      .then(([board, t, days]) => t.loadOrigin(stationId).then((o) => ({ board, days, src: o.src })))
+      // After both steps, so a schedule file that can't load is caught as well as the code.
+      .then(setLoaded, () => setLoaded("offline"));
   }, [stationId]);
 
   const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
@@ -67,8 +69,23 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
     return loaded.board.liveBoard(loaded.board.boardAt(loaded.src, stationId, now, 10, 90, loaded.board.LATE_SLACK), live?.view ?? null, now);
   }, [loaded, minute, live?.view, settled]);
 
+  // An empty window says when the next train leaves, and that none runs today when that is why (a weekday-only station on
+  // a Saturday): from the station's own timetable, with the train's page to open.
+  const emptyFor = (p: Panel): Panel["empty"] => {
+    if (!loaded || loaded === "offline" || !now) return p.empty;
+    const { serviceDay, nextWords, quietWords } = loaded.days, tz = loaded.src.timezone;
+    const day = serviceDay(loaded.src, stationId, (t) => t.direction === p.id, now);
+    if (!day.ever) return p.empty; // the end of the line, or no service at all: the page's own words
+    const way = p.label.toLowerCase(), to = day.next && (names[day.next.terminus] ?? day.next.terminus);
+    return {
+      title: day.quiet ? `No ${way} trains ${quietWords(day.quiet)}` : day.today ? p.empty.title : `No more ${way} trains today`,
+      body: to ? `${nextWords(day, now, tz).slice(0, -1)}, to ${to}.` : nextWords(day, now, tz),
+      train: day.next?.train,
+    };
+  };
   const shown: Panel[] = SCENARIO || !rows ? panels : panels.map((p) => ({
     ...p,
+    empty: rows.some((r) => r.direction === p.id) ? p.empty : emptyFor(p),
     rows: rows.filter((r) => r.direction === p.id).map((r) => ({
       train: r.train, service: svc(r.service), departs: r.departs, destination: names[r.destination] ?? r.destination,
       delayMinutes: r.delayMinutes, boarding: r.status === "boarding", departed: r.status === "departed",
@@ -117,7 +134,10 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
             {p.rows.length ? (
               <ul className={s.rows}>{p.rows.map((r) => <Row key={`${r.train}-${r.departs}`} carryKey={`row-${p.id}-${r.train}-${r.departs}`}><DepartureRow {...r} direction={p.id} /></Row>)}</ul>
             ) : (
-              <EmptyState title={p.empty.title} body={p.empty.body} headingLevel={3} />
+              <EmptyState title={p.empty.title} body={p.empty.body} headingLevel={3} action={p.empty.train ? (
+                // Inline for the reason the notices' styles are.
+                <a href={`/ride/${p.empty.train}`} style={{ display: "inline-flex", alignItems: "center", minHeight: "var(--ct-target)", fontWeight: 700 }}>Train {p.empty.train} and its stops</a>
+              ) : undefined} />
             )}
           </div>
         ))
@@ -130,7 +150,7 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
               ? live!.cached ? "Times are the published timetable; delays and boarding are this device's last copy from 511, not current."
                 : live!.source === "replay" ? "Times are the published timetable; delays and boarding are a replayed 511 recording, on its clock."
                 : "Times are the published timetable; delays and boarding are from 511."
-              : "No live data for these trains right now."}
+              : rows.length ? "No live data for these trains right now." : undefined}
           />
         </div>
       ) : null}

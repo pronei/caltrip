@@ -10,7 +10,7 @@ ARG SCHEDULE=packages/data/generated/caltrain.json
 ARG NETWORK=packages/data/generated/network.json
 ARG TIMETABLES=packages/data/generated/network-timetables.json
 
-FROM golang:1.25 AS build
+FROM golang:1.27 AS build
 WORKDIR /src
 COPY services/live/go.mod services/live/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

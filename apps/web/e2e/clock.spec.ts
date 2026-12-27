@@ -37,7 +37,7 @@ async function board(browser: Browser, deviceAt: number) {
   return out;
 }
 
-test("a device five minutes fast shows the same countdowns as one that's right (#196)", async ({ browser }) => {
+test("a device five minutes fast shows the same countdowns as one that's right (#196)", { tag: "@core" }, async ({ browser }) => {
   const right = await board(browser, EVENING.getTime());
   const fast = await board(browser, EVENING.getTime() + FIVE_MIN);
   expect(right.length).toBeGreaterThan(1);

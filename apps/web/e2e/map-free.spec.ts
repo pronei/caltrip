@@ -47,7 +47,7 @@ async function drag(page: Page, dx: number, dy: number, key?: "Control") {
 test.describe("on a wide screen", () => {
   test.use({ viewport: DESK });
 
-  test("dragging pans and deselects the shortcut", async ({ page }) => {
+  test("dragging pans and deselects the shortcut", { tag: "@core" }, async ({ page }) => {
     await open(page);
     await expect(page.locator(shell)).toHaveAttribute("data-shortcut", "bay");
     const before = await center(page);
@@ -104,7 +104,7 @@ test.describe("on a wide screen", () => {
     await expect.poll(async () => Number(await data(page, "zoom"))).toBeGreaterThan(z0);
   });
 
-  test("zooming in on Palo Alto snaps to it", async ({ page }) => {
+  test("zooming in on Palo Alto snaps to it", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const pa = at("palo-alto");
     await page.evaluate((c) => (window as unknown as { __caltripMap: MapApi }).__caltripMap.jumpTo({ center: [c[0] + 0.004, c[1]], zoom: 11.7 }), pa);
@@ -117,7 +117,7 @@ test.describe("on a wide screen", () => {
     await expect.poll(async () => Math.abs((await center(page)).lng - pa[0])).toBeLessThan(0.0005);
   });
 
-  test("zooming back out releases the snap", async ({ page }) => {
+  test("zooming back out releases the snap", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/palo-alto/");
     await expect(page.locator(shell)).toHaveAttribute("data-snapped", "palo-alto");
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom out" }).click();
@@ -176,7 +176,7 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
   });
 
-  test("ferries are off at first; switching them on draws them and survives a reload", async ({ page }) => {
+  test("ferries are off at first; switching them on draws them and survives a reload", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const ferries = page.getByRole("switch", { name: /^Ferries/ });
     await expect(ferries).toHaveAttribute("aria-checked", "false");
@@ -208,7 +208,7 @@ test.describe("on a wide screen", () => {
     await expect.poll(async () => (await lines(page)).every((p) => p.solo === false && p.color === "")).toBe(true);
   });
 
-  test("picking a train from the list marks it, shows its card and puts it in the address", async ({ page }) => {
+  test("picking a train from the list marks it, shows its card and puts it in the address", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const first = page.locator("[data-trains] button").first();
     const number = (await first.locator("[data-said]").textContent())!.match(/ (\d+),/)![1];
@@ -224,7 +224,7 @@ test.describe("on a wide screen", () => {
     await expect(page.locator("[data-badge]")).toHaveAttribute("data-kind", "commuter-train");
   });
 
-  test("opening /map/?train=<first train> shows that train picked; closing clears the address", async ({ page }) => {
+  test("opening /map/?train=<first train> shows that train picked; closing clears the address", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const number = (await page.locator("[data-trains] button [data-said]").first().textContent())!.match(/ (\d+),/)![1];
     await page.goto(`/map/?train=${number}`);
@@ -250,7 +250,7 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("button", { name: /^Stop following/ })).toHaveCount(0);
   });
 
-  test("without WebGL the preview and lists stay, with a line saying why", async ({ page }) => {
+  test("without WebGL the preview and lists stay, with a line saying why", { tag: "@core" }, async ({ page }) => {
     await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -282,7 +282,7 @@ test.describe("on a wide screen", () => {
     expect((await drawn()).lines).toBeGreaterThan(0);
   });
 
-  test("locate asks only on a tap", async ({ page }) => {
+  test("locate asks only on a tap", { tag: "@core" }, async ({ page }) => {
     await page.addInitScript(() => {
       const w = window as unknown as { __located: number };
       w.__located = 0;
@@ -352,7 +352,7 @@ test.describe("on a phone", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-bearing", "-30");
   });
 
-  test("the Systems button opens the sheet to On the map, where a system is switched off", async ({ page }) => {
+  test("the Systems button opens the sheet to On the map, where a system is switched off", { tag: "@core" }, async ({ page }) => {
     await open(page);
     await expect(page.getByRole("group", { name: "Systems on the map" })).toHaveCount(0);
     await page.getByRole("button", { name: "Systems", exact: true }).click();
@@ -381,7 +381,7 @@ test.describe("on a phone", () => {
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false, viewport: DESK });
 
-  test("the shortcuts are links and the lists are there", async ({ page }) => {
+  test("the shortcuts are links and the lists are there", { tag: "@core" }, async ({ page }) => {
     await page.goto("/map/");
     const views = page.getByRole("navigation", { name: "Map views" });
     await expect(views.getByRole("link", { name: "Bay" })).toHaveAttribute("href", "/map/");

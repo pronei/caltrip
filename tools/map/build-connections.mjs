@@ -18,6 +18,7 @@ import { join, relative } from "node:path";
 import { areaFeatures } from "./lib/area.mjs";
 import { boxAround, clipLine, distance, projector, round6, simplify } from "./lib/geo.mjs";
 import { feed, openZip, rows, serviceDates, servicesOn, table } from "./lib/gtfs.mjs";
+import { titleCase } from "./lib/names.mjs";
 import { MAP_DATA, PUBLIC_MAP, REPO } from "./lib/paths.mjs";
 
 const RADIUS = 350;
@@ -56,7 +57,6 @@ function towards(headsigns, stationName) {
   for (let covered = 0, i = 0; i < list.length && keep.length < 3 && covered < 0.8 * total; i++) keep.push(list[i][0]), (covered += list[i][1]);
   return keep.length ? `To ${keep.join(" · ")}` : "";
 }
-const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
 
 // The map's stations (corridor.json), with names and positions from @caltrip/data.
 const line = JSON.parse(readFileSync(join(MAP_DATA, "corridor.json"), "utf8"));

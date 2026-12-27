@@ -7,8 +7,10 @@ import { localParts, nextTrips, pairSource, shiftDate, tripsOn, type OriginFile,
 import type { DepartureRowProps, Service, TimetableRow } from "@caltrip/ui";
 import { clockMinutes } from "./clock";
 import { LATE_SLACK } from "./board";
+import { CHANGE_AT, whyNone, type Named, type Pair, type WhyNone } from "./no-direct";
+import { dayLabel, nextWords, pairDays, quietWords } from "./service-days";
 
-export type Pair = { from: string; to: string };
+export type { Pair, WhyNone };
 export type Origin = { src: PairSource; fares: Record<string, number>; feed: OriginFile["feed"] };
 
 const cache = new Map<string, Promise<Origin>>();
@@ -37,15 +39,38 @@ export const rowFor = (d: PairTrip, t: number, rides: number[]): DepartureRowPro
   href: rides.includes(d.train) ? `/ride/${d.train}` : undefined,
 });
 
-/** Timetable rows for a pair: today 40 min back to 3 h ahead of `now`, and the whole weekend day. */
-export async function timetableFor(p: Pair, now: string, weekendDate: string, rides: number[]) {
+/** Why `p` has nothing to show at `at` (`lib/no-direct.ts`). San Jose Diridon's file is fetched only for a pair with no direct train. */
+export async function whyNot(p: Pair, at: string, stations: Named[]): Promise<WhyNone> {
+  const { src } = await loadOrigin(p.from);
+  const via = pairDays(src, p.from, p.to, at).ever || p.from === CHANGE_AT ? null : await loadOrigin(CHANGE_AT).then((o) => o.src, () => null);
+  return whyNone(src, p, at, stations, via);
+}
+
+/** "24:05" of the night before, on the clock of the day it leaves: "00:05". */
+const nextMorning = (t: string) => `${String(Number(t.slice(0, 2)) - 24).padStart(2, "0")}${t.slice(2)}`;
+
+/**
+ * Timetable's three lists for a pair: the rest of today's service from 40 min back (after midnight, last night's trains
+ * still to leave first), and the whole of an ordinary weekday and of the weekend day. `why` when one has no trains.
+ */
+export async function timetableFor(p: Pair, now: string, weekendDate: string, rides: number[], stations: Named[] = []) {
   const o = await loadOrigin(p.from);
-  const t = new Date(now).getTime();
+  const t = new Date(now).getTime(), date = localParts(now, o.src.timezone).date;
   const row = (d: PairTrip): TimetableRow => ({ train: d.train, service: svc(d.service), departs: d.departs, arrives: d.arrives, href: rides.includes(d.train) ? `/ride/${d.train}` : undefined });
-  return {
-    weekday: nextTrips(o.src, p.from, p.to, now, { departedWithin: 40 }).filter((d) => d.departsAt <= t + 3 * 3_600_000).map(row),
-    weekend: tripsOn(o.src, p.from, p.to, weekendDate).map(row),
-  };
+  const lastNight = tripsOn(o.src, p.from, p.to, shiftDate(date, -1)).filter((d) => d.departsAt >= t).map((d) => ({ ...row(d), departs: nextMorning(d.departs), arrives: nextMorning(d.arrives) }));
+  const today = [...lastNight, ...tripsOn(o.src, p.from, p.to, date).filter((d) => d.departsAt >= t - 40 * 60_000).map(row)];
+  const weekdayDate = weekdayFrom(o.src, now);
+  const weekday = tripsOn(o.src, p.from, p.to, weekdayDate).map(row), weekend = tripsOn(o.src, p.from, p.to, weekendDate).map(row);
+  const why = today.length && weekday.length && weekend.length ? undefined : await whyNot(p, now, stations);
+  return { today, weekday, weekend, weekdayLabel: dayLabel(weekdayDate), why };
+}
+
+/** The next ordinary weekday from `now`, today included: no calendar adds or removes it (a holiday, a modified day). */
+export function weekdayFrom(src: PairSource, now: Date | string): string {
+  const p = localParts(now, src.timezone);
+  const changed = new Set(Object.values(src.calendars).flatMap((c) => [...c.added, ...c.removed]));
+  const days = Array.from({ length: 14 }, (_, k) => shiftDate(p.date, k)).filter((_, k) => (p.weekday + k) % 7 < 5);
+  return days.find((d) => !changed.has(d.replaceAll("-", ""))) ?? days[0]!;
 }
 
 /** One option on Plan: a trip from the published schedule, and what is true of its train. */
@@ -94,20 +119,40 @@ export function optionsFor(src: PairSource, p: Pair, at: string, timeZone: strin
   };
 }
 
+/** What Plan says about the day besides its trains; absent when there is nothing to say. */
+export type PlanDay = {
+  /** No train is left to list, and why. */
+  why?: WhyNone;
+  /** The listed trains leave another day, since today has none: "No trains on weekends. Next: Monday 5:52 AM." */
+  note?: string;
+  /** No Express or Limited runs between the two on the listed trains' day: "Weekend trains are all Local." */
+  allLocal?: string;
+};
+
 /**
  * Plan's options for a pair at `at`, from the origin's `/schedule/<id>.json`. They reach back as far as the station
  * board does (`LATE_SLACK`, an hour) for trains 511 may still expect: a train 40 minutes late stays a row until it
  * leaves, as it stays on the board (#143). 511's station view itself reaches 45 minutes back.
  */
-export async function planFor(p: Pair, at: string, timeZone: string) {
-  const o = await loadOrigin(p.from);
-  return optionsFor(o.src, p, at, timeZone, o.fares, LATE_SLACK);
+export async function planFor(p: Pair, at: string, timeZone: string, stations: Named[] = []): Promise<ReturnType<typeof optionsFor> & PlanDay> {
+  const o = await loadOrigin(p.from), plan = optionsFor(o.src, p, at, timeZone, o.fares, LATE_SLACK);
+  const next = nextTrips(o.src, p.from, p.to, at, { limit: 1 })[0];
+  if (!next) return { ...plan, why: await whyNot(p, at, stations) };
+  const day = pairDays(o.src, p.from, p.to, at);
+  return {
+    ...plan,
+    note: day.quiet ? `No trains ${quietWords(day.quiet)}. ${nextWords(day, at, timeZone)}` : undefined,
+    allLocal: [...plan.options, ...tripsOn(o.src, p.from, p.to, next.serviceDate)].some((x) => svc(x.service) !== "local") ? undefined
+      : `${dayTrains(next.serviceDate, localParts(at, timeZone).date)} are all Local.`,
+  };
 }
+/** "Weekend trains", "Today's trains", "Monday's trains". */
+const dayTrains = (date: string, today: string) =>
+  localParts(`${date}T12:00:00Z`, "UTC").weekday >= 5 ? "Weekend trains" : date === today ? "Today's trains" : `${dayLabel(date).split(",")[0]}'s trains`;
 
 /** The weekend day the Timetable shows from `now`: today on a Saturday or Sunday, otherwise the coming Saturday. */
 export function weekendFrom(now: Date | string, timeZone = "America/Los_Angeles"): { date: string; label: string } {
   const p = localParts(now, timeZone);
   const date = p.weekday >= 5 ? p.date : shiftDate(p.date, 5 - p.weekday);
-  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
-  return { date, label };
+  return { date, label: dayLabel(date) };
 }

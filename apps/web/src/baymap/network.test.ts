@@ -79,9 +79,9 @@ describe("stopFeatures with lines off", () => {
   it("leaves out a station only a switched-off line serves, and keeps one another line still serves", () => {
     const N = pageNetwork();
     const names = (off: ReadonlySet<string> = new Set()) => new Set(drawnStopFeatures(stopFeatures(N, defaults(), 16), N, off).features.filter((f) => f.properties.system === "bart").map((f) => f.properties.name));
-    expect(names().has("Oak")).toBe(true);
+    expect(names().has("OAK")).toBe(true);
     const noGrey = names(new Set(["bart:grey"]));
-    expect(noGrey.has("Oak"), "Oak is on the Grey line alone").toBe(false);
+    expect(noGrey.has("OAK"), "Oak is on the Grey line alone").toBe(false);
     // Coliseum is on the Grey line and others: it stays.
     expect(noGrey.has("Oakland Coliseum BART")).toBe(true);
     expect(names(new Set(["bart:yellow"])).has("Antioch")).toBe(false);
@@ -340,6 +340,16 @@ describe("Caltrain's trains from the network view", () => {
   it("a trip first seen mid-run (no prev) is between the stop before its next one and that stop", () => {
     const [t] = caltrainFrom([v({ prev: undefined })], feed, corridor);
     expect(t.between).toEqual(["menlo-park", "palo-alto"]);
+  });
+  // 2026-12-26: southbound 654, waiting 75 m past San Francisco, was "between 22nd Street and San Francisco".
+  it("a train waiting a little past its first stop is at it, and one past its last stop isn't from beyond it", () => {
+    const [origin] = caltrainFrom([v({ alongM: 75, prev: undefined, next: { station: "san-francisco", alongM: 0, at: iso(AT) } })], feed, corridor);
+    expect(origin).toMatchObject({ direction: "sb", between: ["san-francisco", "san-francisco"], fraction: 0 });
+    const end = corridor.station("san-jose-diridon")!.measure;
+    const [terminus] = caltrainFrom([v({ alongM: end + 60, prev: undefined, next: { station: "san-jose-diridon", alongM: end, at: iso(AT) } })], feed, corridor);
+    expect(terminus).toMatchObject({ direction: "sb", between: ["san-jose-diridon", "san-jose-diridon"], fraction: 0 });
+    // The same by the train's own travel where the timetable doesn't have it.
+    expect(caltrainFrom([v({ id: "999", alongM: 75, prev: undefined, next: { station: "san-francisco", alongM: 0, at: iso(AT) } })], feed, corridor)[0]).toMatchObject({ direction: "sb", between: ["san-francisco", "san-francisco"] });
   });
   it("estimated and timetable places say so; other systems are left out", () => {
     const list = caltrainFrom([v({ source: "estimated" }), v({ id: "bart:1", system: "bart", line: "bart:red" })], feed, corridor);

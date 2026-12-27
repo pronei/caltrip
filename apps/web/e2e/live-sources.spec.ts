@@ -95,7 +95,7 @@ for (const size of SIZES) {
   test.describe(`at ${size.width}`, () => {
     test.use({ viewport: size });
     for (const s of SCREENS.filter((x) => !x.desk || size.width >= 960)) {
-      test(`${s.name}: the label, its card's rows, on screen and clear of axe in both themes`, async ({ page }) => {
+      test(`${s.name}: the label, its card's rows, on screen and clear of axe in both themes`, { tag: size.width === 390 && ["now", "map"].includes(s.name) ? "@core" : [] }, async ({ page }) => {
         await open(page, s.path);
         const compact = s.tight && size.width < 600;
         await says(page, compact ? /^Live · \d+ s$/ : s.full, s.index);
@@ -142,7 +142,7 @@ for (const size of SIZES) {
 test.describe("how it behaves", () => {
   test.use({ viewport: SIZES[1] });
 
-  test("on the map, a press outside closes the card and picks nothing", async ({ page }) => {
+  test("on the map, a press outside closes the card and picks nothing", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/");
     await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
     await says(page, /^Live/);
