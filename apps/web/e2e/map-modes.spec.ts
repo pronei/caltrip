@@ -29,7 +29,7 @@ async function open(page: Page, path: string) {
   await page.waitForSelector(`${shell}[class*="_ready_"]`, { timeout: 30_000 });
 }
 
-test("from the Bay, Station shows the platforms view", async ({ page }) => {
+test("from the Bay, Station shows the platforms view", { tag: "@core" }, async ({ page }) => {
   await open(page, "/map/");
   await views(page).getByRole("link", { name: "Station", exact: true }).click();
   await expect(page).toHaveURL(/\/platforms\/$/);
@@ -37,7 +37,7 @@ test("from the Bay, Station shows the platforms view", async ({ page }) => {
   await expect(page.locator(sheet).getByRole("heading", { name: /platforms$/, level: 2 })).toBeVisible();
 });
 
-test("from the Bay, snapping to a station shows its Area pane", async ({ page }) => {
+test("from the Bay, snapping to a station shows its Area pane", { tag: "@core" }, async ({ page }) => {
   await open(page, "/map/");
   await page.locator(`${sheet} nav[data-stations]`).getByRole("link", { name: /^Millbrae/ }).click();
   await expect(page.locator(shell)).toHaveAttribute("data-snapped", "millbrae");
@@ -45,7 +45,7 @@ test("from the Bay, snapping to a station shows its Area pane", async ({ page })
   await expect(page.locator(sheet).getByRole("heading", { name: "Millbrae", level: 2 })).toBeVisible();
 });
 
-test("from a station's platforms page, Bay shows the map and the Bay pane", async ({ page }) => {
+test("from a station's platforms page, Bay shows the map and the Bay pane", { tag: "@core" }, async ({ page }) => {
   await hydrated(page, "/map/millbrae/platforms/");
   await expect(page.locator("[data-station-view]")).toBeVisible();
   await views(page).getByRole("link", { name: "Bay", exact: true }).click();
@@ -56,7 +56,7 @@ test("from a station's platforms page, Bay shows the map and the Bay pane", asyn
   await expect(page.locator("[data-station-view]")).toHaveCount(0);
 });
 
-test("a mode asked for before it has loaded shows a skeleton, then the content", async ({ page }) => {
+test("a mode asked for before it has loaded shows a skeleton, then the content", { tag: "@core" }, async ({ page }) => {
   // The Station view's chunk is held until the skeleton has been seen, as on a slow first connection.
   let release = () => {};
   const held = new Promise<void>((ok) => (release = ok));
@@ -76,7 +76,7 @@ test("a mode asked for before it has loaded shows a skeleton, then the content",
   await expect(page.getByRole("heading", { name: "Next departures" })).toBeVisible();
 });
 
-test("a mode that can't load says so, with the page that has it", async ({ page }) => {
+test("a mode that can't load says so, with the page that has it", { tag: "@core" }, async ({ page }) => {
   await page.route(/\/station\.[\w-]+\.js$/, (r) => r.abort());
   await hydrated(page, "/map/");
   await views(page).getByRole("link", { name: "Station", exact: true }).click();
@@ -181,7 +181,7 @@ async function observeShifts(page: Page) {
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`at ${size.width}, each page hydrates without a layout shift`, async ({ browser }) => {
+  test(`at ${size.width}, each page hydrates without a layout shift`, { tag: size.width === 390 ? "@core" : [] }, async ({ browser }) => {
     for (const path of ["/map/", "/map/lines/", "/map/millbrae/", "/map/millbrae/platforms/"]) {
       const ctx = await browser.newContext({ viewport: size, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await ctx.newPage();

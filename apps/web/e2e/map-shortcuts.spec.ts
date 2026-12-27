@@ -35,7 +35,7 @@ const jump = (page: Page, to: { center: LngLat; zoom: number }) =>
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("with no Caltrain station on screen, Area and Station are dimmed, say why and go nowhere", async ({ page }) => {
+  test("with no Caltrain station on screen, Area and Station are dimmed, say why and go nowhere", { tag: "@core" }, async ({ page }) => {
     await open(page);
     for (const name of ["Bay", "Lines", "Area", "Station"] as const) await expect(link(page, name)).not.toHaveAttribute("aria-disabled");
     const bay = await camera(page);

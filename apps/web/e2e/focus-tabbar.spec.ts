@@ -50,7 +50,7 @@ async function sweep(page: Page): Promise<{ steps: number; hidden: Hidden[] }> {
 
 test.describe("focus is never entirely under the bottom tab bar, 390×844 (#130)", () => {
   for (const route of ROUTES) {
-    test(route, async ({ page }) => {
+    test(route, { tag: ["/stations/", "/plan/?from=palo-alto"].includes(route) ? "@core" : [] }, async ({ page }) => {
       test.setTimeout(120_000);
       await page.clock.setFixedTime(EVENING);
       await routeLive(page);

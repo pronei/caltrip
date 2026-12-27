@@ -91,7 +91,7 @@ for (const vp of VIEWPORTS) {
       expect((await layerIds(page)).filter((id) => TRAFFIC.includes(id))).toEqual([]);
     });
 
-    test("switching it on draws it under every transit line", async ({ page }) => {
+    test("switching it on draws it under every transit line", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       await open(page);
       const before = await layerIds(page);
       await switchOn(page, phone);
@@ -123,7 +123,7 @@ for (const vp of VIEWPORTS) {
       expect(near.rendered).toBeGreaterThan(0);
     });
 
-    test("a 503 says traffic isn't available and the map is otherwise unchanged", async ({ page }) => {
+    test("a 503 says traffic isn't available and the map is otherwise unchanged", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       const { asked } = await open(page, { status: 503, body: '{"error":"traffic unavailable"}' });
       const before = await layerIds(page);
       await switchOn(page, phone);
@@ -162,7 +162,7 @@ for (const vp of VIEWPORTS) {
       expect(everything.map((r) => new URL(r.url()).hostname).filter((h) => h === "tomtom.com" || h.endsWith(".tomtom.com"))).toEqual([]);
     });
 
-    test("the choice survives a reload", async ({ page }) => {
+    test("the choice survives a reload", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       const { asked } = await open(page);
       await switchOn(page, phone);
       await expect.poll(() => asked.length).toBeGreaterThan(0);

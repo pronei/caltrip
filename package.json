@@ -7,12 +7,16 @@
   "scripts": {
     "dev": "pnpm --filter @caltrip/web dev",
     "build": "pnpm --filter @caltrip/ui tokens && pnpm -r --filter './apps/*' --filter './tools/*' build",
+    "build:e2e": "PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test PMTILES_URL= pnpm build",
     "check": "pnpm -r check",
+    "verify": "node scripts/verify.mjs",
+    "verify:quick": "node scripts/verify.mjs --quick",
     "tokens": "pnpm --filter @caltrip/ui tokens",
     "ds:build": "pnpm --filter @caltrip/design-system-producer build",
     "qa:browser": "pnpm --filter @caltrip/web qa:browser",
     "design:shots": "pnpm --filter @caltrip/web design:shots",
     "e2e": "pnpm --filter @caltrip/web e2e",
+    "e2e:core": "pnpm --filter @caltrip/web e2e --grep @core",
     "live:dev": "cd services/live && LIVE_ADDR=${LIVE_ADDR:-:8787} ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:4321,http://127.0.0.1:4321} go run ./cmd/live",
     "live:test": "cd services/live && go test -race ./... && test -z \"$(gofmt -l .)\""
   }

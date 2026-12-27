@@ -51,7 +51,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     test.describe(`line switches at ${size.width}, ${theme}`, () => {
       test.use({ viewport: size, colorScheme: theme, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
 
-      test("BART's chips, in step with its switch, on the map, and kept for the next visit", async ({ page }) => {
+      test("BART's chips, in step with its switch, on the map, and kept for the next visit", { tag: size.width === 1440 && theme === "light" ? "@core" : [] }, async ({ page }) => {
         await open(page);
         await openBart(page, phone);
         // All six pressed, in the key's order, each named with its system and that it is shown.
@@ -141,7 +141,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
 test.describe("line switches by keyboard", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("from the Systems switches into BART's card: a line off and on, every step visible, each chip named with its state", async ({ page }) => {
+  test("from the Systems switches into BART's card: a line off and on, every step visible, each chip named with its state", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const visible = () => page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;

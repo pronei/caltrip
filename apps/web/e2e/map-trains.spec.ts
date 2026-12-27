@@ -132,7 +132,7 @@ for (const vp of VIEWPORTS) {
   test.describe(`${vp.name} ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
-    test("every on system has marks, and a switched-off system has none", async ({ page }) => {
+    test("every on system has marks, and a switched-off system has none", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       await open(page, "/map/");
       const all = await marks(page, NETWORK.vehicles.length);
       const by = (sys: string) => all.filter((d) => d.system === sys).length;
@@ -148,7 +148,7 @@ for (const vp of VIEWPORTS) {
       expect((await drawn(page)).filter((d) => d.system === "muni").length).toBeGreaterThan(0);
     });
 
-    test("ferries reported: off at first, on the map once switched on", async ({ page }) => {
+    test("ferries reported: off at first, on the map once switched on", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       await open(page, "/map/", { views: { network: withFerries() } });
       await marks(page, 50);
       expect((await drawn(page)).filter((d) => d.system === "ferry")).toHaveLength(0);
@@ -296,7 +296,7 @@ for (const vp of VIEWPORTS) {
         expect(compared).toBeGreaterThan(50);
       });
 
-      test("tapping another system's train picks it: the address, its card in the sheet, a close button", async ({ page }) => {
+      test("tapping another system's train picks it: the address, its card in the sheet, a close button", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
         await open(page, "/map/");
         await marks(page, 50);
         // The whole ring on a phone has no BART or VTA train 30 px clear of the rest: centre, close in, on the one with
@@ -422,7 +422,7 @@ for (const vp of VIEWPORTS) {
       expect(Math.abs(fit.rowRight - fit.minsRight)).toBeLessThan(1);
     });
 
-    test("with the network topic missing, Caltrain still draws from vehicles", async ({ page }) => {
+    test("with the network topic missing, Caltrain still draws from vehicles", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       const caltrain = NETWORK.vehicles.filter((v) => v.system === "caltrain" && v.prev && v.next);
       const vehicles = {
         asOf: NETWORK.asOf, stale: false, source: "511",
@@ -498,7 +498,7 @@ test.describe("a network view days from the page's clock", () => {
     }));
   }
 
-  test("is set aside (#234): the timetable's trains alone, no row says reported, no other system's marks, and the header keeps its age", async ({ browser }) => {
+  test("is set aside (#234): the timetable's trains alone, no row says reported, no other system's marks, and the header keeps its age", { tag: "@core" }, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const without = await seen(await ctx.newPage(), {});
     expect(without.rows.length, "the timetable places trains at 5:57 PM").toBeGreaterThan(5);

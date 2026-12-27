@@ -104,7 +104,7 @@ const overlaps = (a: { x: number; y: number; width: number; height: number }, b:
 test.describe("a card for any train, at 1440 × 900", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("resting on Caltrain's chip shows its card, with how it has run, and doesn't pick it", async ({ page }) => {
+  test("resting on Caltrain's chip shows its card, with how it has run, and doesn't pick it", { tag: "@core" }, async ({ page }) => {
     const asked = await open(page);
     expect(asked).toEqual([]); // fetched only when a card first shows
     await putAt(page, "614", 0.35, 0.5);
@@ -226,7 +226,7 @@ test.describe("a card for any train, at 1440 × 900", () => {
     await expect(card(page)).toHaveCount(1);
   });
 
-  test("keyboard focus on a train's row shows its card; Escape hides it; its label says how it has run", async ({ page }) => {
+  test("keyboard focus on a train's row shows its card; Escape hides it; its label says how it has run", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const row = page.locator('button[data-train-row="614"]');
     await row.focus();

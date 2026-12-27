@@ -118,7 +118,7 @@ test.describe("the picked train's badge", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   for (const [id, kind, system] of [["614", "commuter-train", "caltrain"], ["bart:1973133", "metro-train", "bart"], [VTA_ID, "light-rail", "vta"], [MUNI_ID, "light-rail", "muni"], [FERRY_ID, "ferry", "ferry"], [RAIL_ID, "commuter-train", "rail"]]) {
-    test(`picking ${id} turns its dot into the ${kind} badge, and closing turns it back`, async ({ page }) => {
+    test(`picking ${id} turns its dot into the ${kind} badge, and closing turns it back`, { tag: system === "bart" ? "@core" : [] }, async ({ page }) => {
       await open(page, `/map/?train=${encodeURIComponent(id)}`, system);
       await drawn(page, id);
       await centreOn(page, id);
@@ -177,7 +177,7 @@ test.describe("the picked train's badge", () => {
     await expect(page.getByText("That train isn’t on the map right now").filter({ visible: true })).toBeVisible();
   });
 
-  test("a picked train whose system is switched off lets its badge go, and switching back on doesn't bring it back", async ({ page }) => {
+  test("a picked train whose system is switched off lets its badge go, and switching back on doesn't bring it back", { tag: "@core" }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, "/map/?train=bart%3A1973133");
