@@ -48,7 +48,7 @@ func setupAlerts(log *slog.Logger, release string) (*slog.Logger, func()) {
 		return log, func() {}
 	}
 	toSentry := sentryslog.Option{LogLevel: []slog.Level{slog.LevelWarn, slog.LevelError}}.NewSentryHandler(context.Background())
-	log = slog.New(fanout{log.Handler(), toSentry})
+	log = slog.New(slog.NewMultiHandler(log.Handler(), toSentry))
 	slog.SetDefault(log)
 	log.Info("alerts go to Sentry", "environment", environment, "tracesSampleRate", rate)
 	return log, func() { sentry.Flush(2 * time.Second) }
@@ -67,53 +67,13 @@ func tracesRate(environment string) float64 {
 }
 
 // withSentry reports panics in a handler and traces each request. A no-op
-// without SENTRY_DSN. Its response writer keeps http.Flusher, which SSE needs.
+// without SENTRY_DSN. Its response writer keeps http.Flusher and unwraps
+// to the server's own for write deadlines; SSE needs both.
 func withSentry(h http.Handler) http.Handler {
 	if sentry.CurrentHub().Client() == nil {
 		return h
 	}
 	return sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(h)
-}
-
-// fanout writes each record to every handler that takes its level. Go 1.26
-// has slog.NewMultiHandler; this module is on 1.25.
-type fanout []slog.Handler
-
-func (f fanout) Enabled(ctx context.Context, l slog.Level) bool {
-	for _, h := range f {
-		if h.Enabled(ctx, l) {
-			return true
-		}
-	}
-	return false
-}
-
-func (f fanout) Handle(ctx context.Context, r slog.Record) error {
-	var first error
-	for _, h := range f {
-		if h.Enabled(ctx, r.Level) {
-			if err := h.Handle(ctx, r.Clone()); err != nil && first == nil {
-				first = err
-			}
-		}
-	}
-	return first
-}
-
-func (f fanout) WithAttrs(as []slog.Attr) slog.Handler {
-	out := make(fanout, len(f))
-	for i, h := range f {
-		out[i] = h.WithAttrs(as)
-	}
-	return out
-}
-
-func (f fanout) WithGroup(name string) slog.Handler {
-	out := make(fanout, len(f))
-	for i, h := range f {
-		out[i] = h.WithGroup(name)
-	}
-	return out
 }
 
 // alertKeyRetired raises one Sentry event when a 511 key is taken out of

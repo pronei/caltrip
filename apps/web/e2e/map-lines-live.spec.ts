@@ -111,7 +111,7 @@ for (const vp of VIEWPORTS) {
   test.describe(`at ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: vp });
 
-    test("a BART train's mark is on its line between the two stops its row names; a tap picks it and a second lets it go", async ({ page }) => {
+    test("a BART train's mark is on its line between the two stops its row names; a tap picks it and a second lets it go", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       await open(page);
       const { v } = await greenTrain(page);
       const m = mark(page, v.id);
@@ -155,7 +155,7 @@ for (const vp of VIEWPORTS) {
       await expect(row(page, v.id)).toHaveAttribute("aria-pressed", "false");
     });
 
-    test("a station's mark picks it with ?stop= in the address, and picking a train clears it", async ({ page }) => {
+    test("a station's mark picks it with ?stop= in the address, and picking a train clears it", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       await open(page);
       const { v, stops } = await greenTrain(page);
       const st = OPEN_STOP;
@@ -194,7 +194,7 @@ for (const vp of VIEWPORTS) {
       await expect(stationCard(page)).toBeAttached();
     });
 
-    test("a page opened with ?train= shows that train in the visible part of the region", async ({ page }) => {
+    test("a page opened with ?train= shows that train in the visible part of the region", { tag: vp.width === 1440 ? "@core" : [] }, async ({ page }) => {
       // A train far from San Francisco, where Lines would open without one.
       const far = NETWORK.vehicles.find((x) => x.line === "bart:yellow" && x.destination === "Pittsburg / Bay Point" && x.prev?.station === "bart:walnut-creek-bart")!;
       await open(page, `/map/lines/?train=${encodeURIComponent(far.id)}`);
@@ -253,7 +253,7 @@ for (const vp of VIEWPORTS) {
 test.describe("with the live service down", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("every Caltrain train in the strip, placed by the timetable alone, has its mark on the drawing", async ({ page }) => {
+  test("every Caltrain train in the strip, placed by the timetable alone, has its mark on the drawing", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/lines/", "failing");
     await expect(strip(page)).toHaveAttribute("data-strip", "caltrain");
     const rows = strip(page).locator("[data-train-row]");
@@ -278,7 +278,7 @@ for (const vp of VIEWPORTS) {
   test.describe(`the strip at ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: vp });
 
-    test("choosing BART Green shows Green's stops and trains and no other line's", async ({ page }) => {
+    test("choosing BART Green shows Green's stops and trains and no other line's", { tag: vp.width === 390 ? "@core" : [] }, async ({ page }) => {
       await open(page);
       await toStrip(page);
       await page.getByRole("combobox", { name: "Line", exact: true }).selectOption("bart:green");
@@ -372,7 +372,7 @@ test.describe("the strip", () => {
 test.describe("the keyboard alone", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("from the select to a BART train picked and back: every step visible, the mark ringed", async ({ page }) => {
+  test("from the select to a BART train picked and back: every step visible, the mark ringed", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const { v } = await greenTrain(page);
     const select = page.getByRole("combobox", { name: "Line", exact: true });

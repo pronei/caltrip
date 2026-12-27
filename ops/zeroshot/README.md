@@ -1,145 +1,51 @@
 # The `caltrip` Zeroshot profile
 
-`caltrip.profile.json` is the built-in "Software change" graph (pull-request delivery) with a `planner`
-step in front of the change loop and one reviewer instead of two, all on Claude Code. It is imported
-into Zeroshot Platform as the personal profile `caltrip` (New profile → Personal → Blank profile →
-Import a file).
+One task in, one open pull request out; the owner merges. It runs locally only: Zeroshot 18.3 refuses script nodes on named targets and Platform ("script bindings currently require local execution"), and refuses per-node permissions there too.
 
-| File                        | What it is                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------- |
-| `caltrip.profile.json`      | The profile to import. Generated; don't edit by hand.                           |
-| `software-change.base.json` | The base it is built from, in the editor's export shape (`name`, `graph`, `runtime`). |
-| `build_profile.py`          | Applies the edits to a base: `python3 ops/zeroshot/build_profile.py [BASE.json]`. |
-
-## The base is a stand-in for the Platform export
-
-Neither the CLI nor the browser pane was signed in to Platform when this was built, so the base was
-not downloaded from Profiles → `default`. Its graph is `zeroshot template show software-change
---pr --json` from CLI 17.6.2: `deliver` on `builtin.git-delivery.pr@2`, `maxIterations` 10. The
-first version used `--ship` (merge delivery, as the handoff described the org default); it was
-switched on 2026-12-10 because `CLAUDE.md` leaves merging to the owner and `main` deploys. A run
-now ends with an open pull request, so CI, the Pages preview and CodeRabbit all see it. Its runtime is the
-`codex`/`openai`/`medium` plan with `gpt-5.6` on each agent node. The envelope is the editor's own
-(`ui/src/App.tsx` writes `{name, graph, runtime}`, two-space indent).
-
-To rebase onto a real export, download it and run `python3 ops/zeroshot/build_profile.py
-path/to/default.json`. If Platform's graph has moved on from 17.6.2 the result will differ from the
-committed file; that diff is the thing to read.
-
-## Edits
-
-Graph:
-
-- A `plan` string on every state record; `planner` as `root.children[0]`; `plan` added to
-  `worker`'s input, bindings and instructions.
-- `planner`'s `worker` label is `caltrip.agent.planner@1`, not the handoff's
-  `builtin.agent.software-worker@1`. A label names one contract per graph, and the CLI rejects the
-  reuse with `worker builtin.agent.software-worker@1 is reused with inconsistent executable
-  declarations (planner, worker)`. Labels are local to the graph and add no behaviour
-  (`docs/guides/review-loop.md`).
-- The `acceptance` reviewer is gone and `code` is the only reviewer. `acceptance` was the node
-  that judged the task against the request and wrote the pull request title and description and
-  `phase.after`, so `code` now does all of that: its instructions open with the acceptance check,
-  then the code review, then the title and description rules, then the tail both reviewers
-  shared. Its label is `caltrip.agent.reviewer@1` because its contract changed. `parallel_reviews`
-  is replaced by `code` itself, `review_result` reads only `code`, and `acceptanceFeedback` leaves
-  the state (10 records of 19 fields: minus `acceptanceFeedback`, plus `plan`), the worker's input
-  and the promoted paths. The worker's instructions name `codeFeedback` and "the independent
-  reviewer".
-
-Nothing checks the reviewer's work now: one Opus pass decides both "is the task met" and "is the
-code sound". To get the second opinion back, delete the `drop_acceptance(root)` line in
-`build_profile.py` and give `acceptance` a binding in `RUNTIME_NODES`.
-
-Runtime: default lane `claude`/`anthropic`, no per-node lanes; `size` and `deliver` untouched.
-
-| Node      | Model              | Effort | Connection                          |
-| --------- | ------------------ | ------ | ----------------------------------- |
-| `planner` | `claude-fable-5-2` | medium | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
-| `worker`  | `claude-opus-5-5`  | high   | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
-| `code`    | `claude-opus-5-5`  | max    | `claude`: `CLAUDE_CODE_OAUTH_TOKEN` |
-| `deliver` | (git delivery)     |        | `github`: `GH_TOKEN`                |
-
-## Open questions, settled from the zeroshot source (`origin/main`, 2026-12-09)
-
-Questions 1 and 3 and the Gemini half of 5 no longer apply to this profile; they are kept for
-the day a second lane comes back.
-
-1. **Per-node harness.** The key is `lane: {"harness", "provider"}` on an `agent` binding
-   (`docs/reference/runtime-plan.md`, "Per-node lanes"). The target must advertise
-   `openengine.node-runtime-lanes/v1`.
-2. **Claude auth.** `{"claude": ["CLAUDE_CODE_OAUTH_TOKEN"]}` is honoured. The claude/anthropic
-   lane accepts any one of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
-   `CLAUDE_CODE_OAUTH_REFRESH_TOKEN` (`harnesses/adapters/core/claude/access.rs`), and the match is
-   on field names across all of a node's connections, not on the connection's name
-   (`native_v2_candidate/provider_access.rs`, `supports_authored_access`). No `anthropic`
-   connection is added when the field is declared.
-3. **Gemini auth.** The canonical connection is `google` with the field `GEMINI_API_KEY`
-   (`antigravity/registration.rs`); contained targets always need it.
-4. **Effort.** Zeroshot passes the value straight through as `--effort` and does not check it
-   against the model. `claude` 2.1.340 lists `low, medium, high, xhigh, max`; `agy` 1.5.27 lists
-   `none|low|medium|high|xhigh|max`. Both `max` and `xhigh` ran in the trial below.
-5. **Model ids.** Zeroshot keeps no catalog; the ids go to each CLI as written. The three Claude
-   ids and `gemini-4-neon` all ran locally. Not checked: `gemini-4-neon` under an API key on
-   Platform. Local `agy models` (Google sign-in) lists `gemini-4-neon-xhigh` and siblings rather
-   than a bare `gemini-4-neon`, so if the first hosted run rejects the model, try that id.
-
-Also: `sessionScope` takes `execution` or `node_instance` (there is no `node`). The profile sets
-none, as in the base, so every node gets a fresh session each visit.
-
-## Verification
-
-```console
-$ zeroshot run --title "caltrip profile check" --graph graph.json --runtime-config runtime.json \
-    --input input.json --validate-only
-{"valid":true}
+```
+planner -> worker -> gate -> code + look -> full -> deliver
+             ^        red       rejected     red    CI red, conflict
+             +---------+------------+--------+---------+
 ```
 
-`graph.json` and `runtime.json` are the profile's two halves. The local target offers only the
-`host` size, so `size: "medium"` was left out of `runtime.json` for this command; with it the only
-error is `this target does not offer run size medium`.
+| Node | What it does | Runs on |
+| --- | --- | --- |
+| `planner` | Reads the task and the repo, returns the plan. | `claude-fable-5-2`, medium |
+| `worker` | Builds, and repairs what comes back. Returns `blocked` when it cannot do the task. | `claude-opus-5-5`, high |
+| `gate` | `gate.py`: `pnpm install --frozen-lockfile`, `pnpm verify`. Red goes straight back to the worker. | script |
+| `code` | Is the task as asked met? Then: is the code sound? Writes the PR's title and description. | `claude-opus-5-5`, max |
+| `look` | Opens the pictures `qa:browser` kept and the boards the task names. Accepts at once when nothing visual changed. | `claude-fable-5-2`, medium |
+| `full` | `gate.py --full`: `pnpm e2e` on the build the gate made, once both reviewers accept. | script |
+| `deliver` | Commits, pushes, opens the pull request, watches its checks. | git delivery |
 
-By script: all 10 state records carry `plan` and none carries `acceptanceFeedback`; the four
-executable nodes (`planner`, `worker`, `code`, `deliver`) each have a runtime binding and nothing
-else does; no `acceptance` or `gemini` string is left in the file.
+Ten rounds at most. A worker that reports `blocked`, or a machine that cannot start pnpm, ends the run at `gate_blocked` with the reason in `zeroshot status`.
 
-Local trials, each the same edits on the `--delivery none` template with no connections (native
-logins), in a scratch repository, task "append one line to README.md". Delivery was not exercised.
+## Files
 
-- Two reviewers (the earlier version, Gemini on `acceptance`), run
-  `01a25ee9-9e6c-7a50-8e08-7fd7a66016bb`: succeeded on the first round; the planner returned
-  `plan` and the worker's `reviewContext` ends "I made no deviations from the plan".
-- One reviewer (this version): run `01a25ef4-215e-7d22-867f-0a18b62b9744`: succeeded on the first
-  round, with `code` returning the verdict, title and description on its own.
+`build_profile.py` holds the instructions, permissions, models and edges, and writes `caltrip.profile.json` (don't edit that) from `software-change.base.json`, the CLI's own template. `tasks/` has past tasks.
 
-## Import
+## Build, check, register
 
-Imported on 2026-12-09 through Chrome as the personal profile `caltrip` in the org "atropos". The
-editor reported "Profile valid" and 4 activities. After saving, the profile list shows it as
-Configured, and "Connections it uses" lists `claude` (`CLAUDE_CODE_OAUTH_TOKEN`) and `github`
-(`GH_TOKEN`), both Personal, nothing Missing. No Gemini connection is needed.
-
-That import was the merge-delivery version. On 2026-12-10 the saved profile's graph was replaced
-with this file's `graph` through the editor's Graph JSON dialog and saved: "Profile valid", 4
-activities, delivery "Pull request", the same two connections. The runtime needed no change.
-
-Re-importing under the same name is refused ("This profile already exists"). To update the saved
-profile, paste the new `graph` into its Graph JSON dialog (`{ }` in the editor's toolbar), apply,
-and save; a runtime change goes through the Runtime panel.
-
-## The Lines run, 2026-12-13
-
-A second graph, for one long local run: WP30, WP31, WP32 and the kit's Chip in five stages on one
-branch. It is in [`lines/`](lines/): [`instructions.md`](lines/instructions.md) has the shape and
-every agent's instructions, `build_graph.py` writes `graph.json` and `runtime.json` from it, and
-`gate.py` is the script gate (`pnpm build && pnpm check`, then the build the browser tests need).
-The task is [`tasks/2026-12-lines.md`](tasks/2026-12-lines.md). It runs on this Mac's own `claude`
-and `agy` logins, because Platform has no Antigravity lane, and has no delivery node: the branch
-is pushed and its pull request opened by hand.
+On each machine, from a checkout that has this folder committed. Register again after every change here.
 
 ```console
-$ python3 ops/zeroshot/lines/build_graph.py
-$ python3 -c 'import json; print(json.dumps({"task": open("ops/zeroshot/tasks/2026-12-lines.md").read()}))' > /tmp/lines-input.json
-$ zeroshot run --title "Lines" --graph ops/zeroshot/lines/graph.json \
-    --runtime-config ops/zeroshot/lines/runtime.json --input /tmp/lines-input.json --worktree
+python3 ops/zeroshot/build_profile.py --split /tmp/caltrip-zs
+echo '{"task":"Append one line to README.md"}' > /tmp/caltrip-zs/input.json
+zeroshot run --title check --graph /tmp/caltrip-zs/graph.json --runtime-config /tmp/caltrip-zs/runtime.json --input /tmp/caltrip-zs/input.json --validate-only
+zeroshot profile set caltrip --graph /tmp/caltrip-zs/graph.json --runtime-config /tmp/caltrip-zs/runtime.json
 ```
+
+The machine needs `claude` and `gh` signed in, and Playwright's Chromium. Run it from an up-to-date `main`:
+
+```console
+zeroshot run --title "…" --profile local:caltrip --input task.json --worktree
+```
+
+## Rules, each paid for by a failed run
+
+- **The gate is what "green" means.** One that skipped the browser checks passed trees that reviewers then rejected.
+- **Suites run in scripts, one at a time.** Two reviewers running the browser suite at once took 15 minutes and made a flake.
+- **Nobody approves a tool call.** What a node needs is in its `--settings` in `build_profile.py`. Those merge with the machine's own rules and a deny always wins, so deny what a node must not do. Without `--settings`, a machine with no permission rules runs the node with every check bypassed.
+- **Rules are not a sandbox.** `node` can open any file, and `grep -r` can read a `.env`. Use `--worktree`: it holds committed files only, so there is no `.env` in it.
+- **A refusal is reported, a red check is repaired.** Neither is "verified".
+- **Try a model and effort before a long run.** Zeroshot does not check the pair; a refused one fails when its node starts.

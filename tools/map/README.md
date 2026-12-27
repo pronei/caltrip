@@ -77,9 +77,9 @@ The `network-refresh` workflow (`.github/workflows/network-refresh.yml`, Mondays
 
 Nothing places a new station automatically. When a weekly `network-refresh` run adds, renames or removes a station or line, `check-assets.mjs` fails with each station or line id and the workflow opens its PR as a draft:
 
-1. Check out `data/network-refresh` and run `pnpm --filter @caltrip/map-tools check` to list every missing or removed id.
+1. Branch from `data/network-refresh` (don't push to it: the workflow rewrites it from `main` on every run, which would drop your commit) and run `pnpm --filter @caltrip/map-tools check` to list every missing or removed id.
 2. Edit `packages/data/diagram/layout.json` by hand: place any new served station under `stations` (`{ "at": [col, row], "name": "…" }`) and insert its id into its line's `path` (and `bundles`, `joins` or `ties` if it connects to another system); move any unserved station to `omitted` with its reason; remove any retired station or line from `stations`, `omitted`, `joins`, `ties`, `lines` and `bundles`.
-3. Re-run `pnpm --filter @caltrip/map-tools check` and `pnpm --filter @caltrip/data check` (and the diagram unit tests in `apps/web`) until green, inspect the rendered diagram at all three sizes in both themes, then commit and mark the PR ready for review.
+3. Re-run `pnpm --filter @caltrip/map-tools check` and `pnpm --filter @caltrip/data check` (and the diagram unit tests in `apps/web`) until green, inspect the rendered diagram at all three sizes in both themes, then commit and open a PR from your branch, so the data and the layout land in one change. The next run finds nothing left to refresh once it is merged; close the workflow's draft then.
 
 Tests: `pnpm --filter @caltrip/map-tools test` builds a small invented regional feed in a temp folder (`test/fixture-zip.mjs`) and runs the builders on it, so they need neither the network nor a key. `pnpm check` runs them with `check-assets.mjs`.
 

@@ -20,8 +20,10 @@ const (
 	// writeTimeout bounds one object's write or read; a store that ignores it
 	// holds only the writer, never a poll or a request.
 	writeTimeout = 20 * time.Second
-	// flushTimeout bounds the last write on shutdown.
-	flushTimeout = 5 * time.Second
+	// flushTimeout bounds the last write on shutdown. It is under the time
+	// cmd/live waits for Run to return (shutdownTimeout), which is under Fly's
+	// 5 s, so a store that is down is logged before the process is killed.
+	flushTimeout = 3 * time.Second
 )
 
 // Options configures a Keeper.
@@ -131,7 +133,8 @@ func (k *Keeper) window(now time.Time) []string {
 }
 
 // Run reads the last 30 days from the store, then writes the days that
-// changed every Every, until ctx ends, when it writes them once more. A day
+// changed every Every, until ctx ends, when it writes them once more and
+// returns: wait for that before exiting, or the last write is lost. A day
 // isn't written until it has been read (or found missing), so a restart never
 // overwrites what it hasn't seen; a failed read or write is logged and tried
 // again at the next tick. Without a store it only drops old days.

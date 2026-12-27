@@ -63,7 +63,7 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.find.outputs.url != ''
         with:
           sparse-checkout: |
@@ -71,7 +71,7 @@ jobs:
             .nvmrc
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.find.outputs.url != ''
         with:
           node-version-file: .nvmrc
@@ -113,7 +113,7 @@ jobs:
           done | sort)
           verdict=$([ "$OUTCOME" = "success" ] && echo "within the Budgets board" || echo "**over the Budgets board**: see the run's assertion log")
           marker='<!-- caltrip-lighthouse -->'
-          body=$(printf '%s\n**Lighthouse** on %s (%s), mid-range Android on slow 4G, median of 3: %s.\n\n| page | LCP (≤ 2 s) | CLS (≤ 0.05) | TBT | script on the wire (≤ 70 KB) | score |\n| --- | --- | --- | --- | --- | --- |\n%s\n\nINP needs real input, so it comes from RUM, not Lighthouse. Reports: [run artifacts](%s).' \
+          body=$(printf '%s\n**Lighthouse** on %s (%s), mid-range Android on slow 4G, median of 3: %s.\n\n| page | LCP (≤ 2.5 s) | CLS (≤ 0.05) | TBT | script on the wire | score |\n| --- | --- | --- | --- | --- | --- |\n%s\n\nINP needs real input, so it comes from RUM, not Lighthouse. Reports: [run artifacts](%s).' \
             "$marker" "$URL" "${SHA:0:7}" "$verdict" "$rows" "$RUN")
           echo "$body" >> "$GITHUB_STEP_SUMMARY"
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
@@ -134,9 +134,9 @@ jobs:
         run: |
           if [ "$OUTCOME" = "success" ]; then state=success; text="Within the Budgets board"; else state=failure; text="Over the Budgets board"; fi
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context="lighthouse / preview" \
-            -f description="$text (LCP ≤ 2 s, CLS ≤ 0.05, script ≤ 70 KB)" -f target_url="$RUN" > /dev/null
+            -f description="$text (LCP ≤ 2.5 s, CLS ≤ 0.05)" -f target_url="$RUN" > /dev/null
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.find.outputs.url != ''
         with:
           name: lighthouse-${{ github.event.workflow_run.head_sha }}

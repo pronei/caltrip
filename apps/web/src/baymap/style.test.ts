@@ -32,11 +32,12 @@ describe("the new map's style", () => {
     it(`has exactly the layers of ORDER, in its order (${theme})`, () => {
       expect(ids).toEqual(ORDER);
     });
-    it(`keeps a place for traffic above the roads and under every transit layer, and one for trains on top (${theme})`, () => {
+    it(`keeps a place for traffic above the roads and under every transit layer, and one for trains under Caltrain's names alone (${theme})`, () => {
       const slot = ids.indexOf(LAYER.trafficSlot);
       expect(slot).toBeGreaterThan(ids.indexOf(LAYER.roads));
       for (const id of TRANSIT) expect(ids.indexOf(id)).toBeGreaterThan(slot);
-      expect(ids.at(-1)).toBe(LAYER.vehicleSlot);
+      // Another system's dot never covers a Caltrain station's name ("Mountain V", 2026-12-26).
+      expect(ids.slice(-2)).toEqual([LAYER.vehicleSlot, LAYER.stationNames]);
     });
     it(`draws other systems' stops and names at every zoom the controller pushes them, as symbols that fade in (${theme})`, () => {
       // What shows is by rank (labels.ts › SHOW_FROM), pushed as features: no layer of the stops waits on a zoom.
@@ -102,13 +103,13 @@ describe("the new map's style", () => {
       expect(JSON.stringify(layer(LAYER.stationNames).layout?.["symbol-sort-key"])).toContain("rank");
       expect(layer(LAYER.stationNames).layout?.["text-variable-anchor"]).toEqual(["left", "right", "top", "bottom"]);
     });
-    it(`with the train layers added before the slot it still validates, and slot-vehicles is still last (${theme})`, () => {
+    it(`with the train layers added before the slot it still validates, and only the station names are over them (${theme})`, () => {
       const layers = [...style.layers];
-      layers.splice(layers.length - 1, 0, ...vehiclePaint(theme));
+      layers.splice(ids.indexOf(LAYER.vehicleSlot), 0, ...vehiclePaint(theme));
       const withTrains = { ...style, layers, sources: { ...style.sources, [VEHICLE_SOURCE.marks]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } }, [VEHICLE_SOURCE.tails]: { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } } } };
       expect(validateStyleMin(withTrains)).toEqual([]);
       const trains = Object.values(VEHICLE_LAYER);
-      expect(withTrains.layers.map((l) => l.id).slice(-trains.length - 1)).toEqual([...trains, LAYER.vehicleSlot]);
+      expect(withTrains.layers.map((l) => l.id).slice(-trains.length - 2)).toEqual([...trains, LAYER.vehicleSlot, LAYER.stationNames]);
       const allowed = new Set(Object.values(palette(theme)).map((c) => c.toLowerCase()));
       for (const c of JSON.stringify(vehiclePaint(theme)).match(/#[0-9a-fA-F]{6}\b/g) ?? []) expect(allowed.has(c.toLowerCase()), c).toBe(true);
     });

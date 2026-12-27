@@ -7,6 +7,7 @@
 // coordinate is rounded to 5 decimals and every distance to whole metres, so the same feed builds the same bytes.
 import { clipLine, distance, projector, simplify } from "./geo.mjs";
 import { feedRange, rows, servicesOn, table } from "./gtfs.mjs";
+import { titleCase } from "./names.mjs";
 
 const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
 
@@ -57,7 +58,6 @@ const unprefix = (id) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : id)
 const fold = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 /** Names that are one station's: folded, without a last word "station" ("Fremont Station" and "Fremont", ACE's and the Capitol Corridor's stops 4 m apart). */
 const sameName = (a, b) => fold(a).replace(/ station$/, "") === fold(b).replace(/ station$/, "");
-const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s);
 // A platform's direction is not part of its station's name: "(Northbound)", " Outbound", "/Downtown", and Muni's "Metro " before a subway station.
 const stationName = (s) => titleCase(s.trim()).replace(/ \((northbound|southbound|eastbound|westbound|inbound|outbound)\)$/i, "").replace(/(\/| )(downtown|inbound|outbound|northbound|southbound|eastbound|westbound)$/i, "").replace(/^metro (?=\S)/i, "");
 /** The streets a stop's name joins, folded and in one order: "King St & 4th St" and "4th St & King St" are the same junction. */

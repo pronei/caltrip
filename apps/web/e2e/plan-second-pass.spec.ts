@@ -88,7 +88,7 @@ const header = { source: "511", stale: false, asOf: EVENING.toISOString() };
 const stationView = (station: string, departures: object[] = []) => ({ ...header, station, departures, alerts: [] });
 const departure = (r: Shown, more: object = {}) => ({ train: r.train, service: "local", direction: "sb", departs: "", scheduledAt: r.scheduledAt, status: "scheduled", provenance: "live", ...more });
 
-test("a slow schedule file for a pair the rider has left doesn't replace the rows of the pair they're on (#142)", async ({ page }) => {
+test("a slow schedule file for a pair the rider has left doesn't replace the rows of the pair they're on (#142)", { tag: "@core" }, async ({ page }) => {
   await open(page);
   // Palo Alto's file takes three seconds; San Francisco's is already here.
   await page.route("**/schedule/palo-alto.json", async (route) => { await new Promise((r) => setTimeout(r, 3_000)); await route.continue(); });
@@ -105,7 +105,7 @@ test("a slow schedule file for a pair the rider has left doesn't replace the row
   expect(trains.every((n) => n % 2 === 0), `trains ${trains.join(", ")}`).toBe(true);
 });
 
-test("the foot counts the open row's 511 trip view: it never says live data isn't there under 511's word of where the train is (#145)", async ({ page, browser }) => {
+test("the foot counts the open row's 511 trip view: it never says live data isn't there under 511's word of where the train is (#145)", { tag: "@core" }, async ({ page, browser }) => {
   const path = "/plan/?from=millbrae&to=san-jose-diridon";
   const [first] = await rowsAt(browser, path);
   // 511 matches none of Millbrae's departures, but the first train's own trip says it has left San Francisco.
@@ -126,7 +126,7 @@ test("the foot counts the open row's 511 trip view: it never says live data isn'
   await check(page, "where-from-511");
 });
 
-test("the late stub on the last train is as long as its delay, whatever time it arrives (#147)", async ({ page, browser }) => {
+test("the late stub on the last train is as long as its delay, whatever time it arrives (#147)", { tag: "@core" }, async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const rows = await rowsAt(browser, "/plan/");
   // The row that gets in last: 35 minutes late is past any half hour the axis would otherwise end on.
@@ -145,7 +145,7 @@ test("the late stub on the last train is as long as its delay, whatever time it 
 test.describe("a pair that isn't the default (#148)", () => {
   const path = "/plan/?from=millbrae&to=san-jose-diridon";
 
-  test("the page names no fare and no station of the default pair before it knows the pair", async ({ page }) => {
+  test("the page names no fare and no station of the default pair before it knows the pair", { tag: "@core" }, async ({ page }) => {
     // The HTML is the same for every address; outside the station bar it says nothing that belongs to one pair.
     const html = await (await page.request.get(path)).text();
     expect(html).not.toMatch(/tap on at San Francisco|tap off at Palo Alto|Loading trains from|Trains to Palo Alto/);
@@ -173,7 +173,7 @@ test.describe("a pair that isn't the default (#148)", () => {
     return { cls: all.reduce((a, s) => a + s.value, 0), all };
   }
 
-  test("nothing moves that doesn't move for the default pair, with the CPU six times slower", async ({ browser }) => {
+  test("nothing moves that doesn't move for the default pair, with the CPU six times slower", { tag: "@core" }, async ({ browser }) => {
     const run = async (at: string) => {
       const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const out = await shifts(await ctx.newPage(), at);
@@ -190,7 +190,7 @@ test.describe("a pair that isn't the default (#148)", () => {
   });
 });
 
-test("a pair change closes the open row's trip stream (#149)", async ({ page, browser }) => {
+test("a pair change closes the open row's trip stream (#149)", { tag: "@core" }, async ({ page, browser }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __es: { url: string; closed: boolean }[]; EventSource: typeof EventSource };
     w.__es = [];
@@ -219,7 +219,7 @@ test("a pair change closes the open row's trip stream (#149)", async ({ page, br
   expect(await openTrips()).toEqual([]);
 });
 
-test("when the focused row leaves the list, focus moves to the next row and the page says why, once (#150)", async ({ page, browser }) => {
+test("when the focused row leaves the list, focus moves to the next row and the page says why, once (#150)", { tag: "@core" }, async ({ page, browser }) => {
   const [first, second] = await rowsAt(browser, "/plan/");
   // A minute before the first train is due.
   const at = Date.parse(first!.scheduledAt) - 60_000;

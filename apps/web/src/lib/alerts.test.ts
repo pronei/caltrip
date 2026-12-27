@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveAlert } from "@caltrip/data/live/browser";
-import { alertsFrom, alertTopic, groupAlerts, onTrip, staleWords, stationNotices, trainsAhead, whereLabel } from "./alerts";
+import { alertsFrom, alertTopic, groupAlerts, onRide, onTrip, staleWords, stationNotices, trainsAhead, whereLabel } from "./alerts";
 import { routeStatus } from "./hero";
 
 // Alert shapes as the live service sends them; the text is made up for the tests. The elevator is the evening
@@ -66,6 +66,28 @@ describe("on your trips", () => {
     const sm = { from: "san-mateo", to: "palo-alto" };
     expect(routeStatus([elevator], sm, [])).toMatchObject({ status: "ok", headline: "Your route: 1 elevator alert from 511" });
     expect(routeStatus([elevator, t154], sm, [154])).toMatchObject({ status: "minor", headline: "Your route: 2 alerts from 511" });
+  });
+});
+
+describe("on one ride", () => {
+  const ride = { ...pair, train: 154, direction: "sb" as const, route: "Local Weekday", today: true };
+  const run = { starts: Date.parse("2026-10-29T18:25:00-07:00"), ends: Date.parse("2026-10-29T19:20:00-07:00") };
+  const ids = (alerts: LiveAlert[], r = {}) => alerts.filter((a) => onRide(a, { ...ride, run, ...r })).map((a) => a.id);
+  const lift = (side: string) => ({ ...elevator, id: side, affects: { ...elevator.affects, elevators: [{ id: "x", stationId: "san-mateo", name: `San Mateo ${side}` }] } });
+  it("is Now's rule for its two stations and its train, and its route", () => {
+    expect(ids(all)).toEqual(["pa", "t154", "line"]);
+    expect(ids([express], { route: "Express" })).toEqual(["express"]);
+  });
+  it("leaves out the elevator to the other direction's platform", () => {
+    const sm = { to: "san-mateo" };
+    expect(ids([lift("Northbound"), lift("Southbound"), lift("Concourse")], sm)).toEqual(["Southbound", "Concourse"]);
+    expect(ids([lift("Northbound")], { ...sm, direction: "nb" })).toEqual(["Northbound"]);
+    // Named for the station and an elevator: the other elevator doesn't decide.
+    expect(ids([{ ...lift("Northbound"), affects: { ...lift("Northbound").affects, stationIds: ["san-mateo", "palo-alto"] } }])).toEqual(["Northbound"]);
+  });
+  it("leaves out what is over before the run, and today's word on a train that runs another day", () => {
+    expect(ids([{ ...atPA, endsAt: "2026-10-29T20:00:00Z" }])).toEqual([]);
+    expect(ids([atPA, t154], { today: false })).toEqual(["pa"]);
   });
 });
 

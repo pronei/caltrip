@@ -74,6 +74,23 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
     {map ? null : <SiteFooter full={fullFooter} />}
     {map ? null : <AlertsCount />}
     <script is:inline>/*vt*/addEventListener("click",e=>{var a=e.target.closest("a[href]"),n,x,i=0;if(a)for(n=(a.closest("[data-vt-scope]")||a).querySelectorAll("[data-vt]");x=n[i++];){document.querySelectorAll("[data-vt="+x.dataset.vt+"]").forEach(y=>y.style.viewTransitionName="");x.style.viewTransitionName=x.dataset.vt}},1)</script>
+    {/* A tab left open across a deploy imports its next chunk by a name the site may no longer serve (the worker keeps
+        only the previous deploy's, and only those it saw). Vite says so with vite:preloadError. If this page's HTML now
+        names other files than the ones it loaded, a new deploy is out: reload to get it, at most once in ten minutes, and
+        never without storage to remember that in. If it names the same files, the connection failed, and a reload would
+        only lose the rider's place. The event isn't cancelled: Vite would then resolve the import to undefined, and the
+        islands handle a failed import, not an empty one. The path is read now because the map changes it in place. */}
+    <script is:inline>
+      ((page) => addEventListener("vite:preloadError", () => {
+        if (!navigator.onLine) return;
+        fetch(page, { cache: "no-cache" }).then((r) => (r.ok ? r.text() : Promise.reject())).then((html) => {
+          const files = [...document.querySelectorAll("astro-island[component-url],script[src^='/_astro/']")].map((el) => el.getAttribute("component-url") || el.getAttribute("src"));
+          if (files.every((f) => html.includes(f)) || Date.now() - sessionStorage.getItem("caltrip.reloadedAt") < 6e5) return;
+          sessionStorage.setItem("caltrip.reloadedAt", Date.now());
+          location.reload();
+        }).catch(() => {});
+      }))(location.pathname);
+    </script>
     <script is:inline>
       // Offline: the banner under the header (from navigator.onLine and the service worker), and the worker that keeps
       // the timetable, the last station and their files (/sw.js, src/pages/sw.js.ts).
@@ -87,7 +104,9 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
           if (!off) return void region.replaceChildren();
           if (region.firstChild) return;
           const p = strip.content.firstElementChild.querySelector("p").cloneNode(true);
-          const saved = Number(localStorage.getItem("caltrip.savedAt")) || 0, live = Date.parse(localStorage.getItem("caltrip.lastLive") || "");
+          // Storage can be blocked (private windows, cookies off) and then throws: the banner still shows, without the times.
+          const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+          const saved = Number(kept("caltrip.savedAt")) || 0, live = Date.parse(kept("caltrip.lastLive") || "");
           const parts = [saved ? "timetable saved " + day(new Date(saved)) : "", live ? "live times as of " + clock(new Date(live)) : ""].filter(Boolean);
           p.lastChild.textContent = parts.join(", ") || "showing what's saved on this device";
           region.append(p);
@@ -104,7 +123,7 @@ const alertsCount = sortedAlerts().filter((a) => a.affectsYou).length;
             const keep = () => reg.active && reg.active.postMessage({ type: "caltrip-keep", urls: [location.pathname, ...performance.getEntriesByType("resource").map((r) => r.name)].filter((u) => new URL(u, location.href).origin === location.origin) });
             keep();
             setTimeout(keep, 4000);
-            if (/^\/timetable\/?$/.test(location.pathname) && navigator.onLine) localStorage.setItem("caltrip.savedAt", String(Date.now()));
+            try { if (/^\/timetable\/?$/.test(location.pathname) && navigator.onLine) localStorage.setItem("caltrip.savedAt", String(Date.now())); } catch { /* not kept */ }
             dispatchEvent(new Event("caltrip:saved"));
           }).catch(() => {});
         });

@@ -4,14 +4,22 @@
 // The inline script queues errors from first paint. The SDK (lib/sentry.ts, about 50 KB on the wire) loads with
 // import() only once the page has settled: on the first queued error, or 10 s after `load` at the next idle moment,
 // whichever comes first. Loading it on the first idle after `load` (#170) put it inside Lighthouse's load window,
-// ahead of the islands' chunks, which cost / a second of LCP and took every page over the 70 KB script budget.
+// ahead of the islands' chunks, which cost / a second of LCP and took every page over its script budget.
 // Lighthouse stops recording a second or two after `load` once the network and CPU are quiet, so a page that throws
 // nothing is measured without the SDK; one that throws loads it at once, because the error matters more than the
 // score. When it starts, the SDK reports the queued errors and the page-load trace (it reads the browser's
 // buffered timings, so LCP and the navigation timing are still those of the load).
+// Two rejections are never queued, so they neither reach Sentry nor load the SDK early (lib/sentry.ts ignores them
+// with the same pattern once it runs; keep the two in step):
+//   - a skipped page transition. app.css opts every navigation in (`@view-transition`), and when the browser skips
+//     one (the tab is hidden, a second navigation starts, the next page hasn't opted in) it rejects a promise
+//     nobody holds: "Skipping view transition because skipTransition() was called" in Safari, "Transition was
+//     aborted because of invalid state" in Chrome. Nothing is wrong on the page.
+//   - "Object Not Found Matching Id:n, MethodName:update", which embedded-Chromium link scanners throw into the pages
+//     they open; no rider's browser does.
 const dsn = import.meta.env.PUBLIC_SENTRY_DSN?.trim();
 ---
-{dsn ? <script is:inline>(()=>{var q=window.__ctSentryQueue=[];addEventListener("error",e=>window.__ctSentryQueue&&q.push(e.error||new Error(e.message)));addEventListener("unhandledrejection",e=>window.__ctSentryQueue&&q.push(e.reason))})()</script> : null}
+{dsn ? <script is:inline>(()=>{var q=window.__ctSentryQueue=[],n=/view ?transition|Transition was (aborted|skipped)|Object Not Found Matching Id/i,p=x=>{window.__ctSentryQueue&&!n.test(x&&x.message||x)&&q.push(x)};addEventListener("error",e=>p(e.error||new Error(e.message)));addEventListener("unhandledrejection",e=>p(e.reason))})()</script> : null}
 <script>
   const dsn = import.meta.env.PUBLIC_SENTRY_DSN?.trim();
   if (dsn) {
@@ -22,15 +30,20 @@ const dsn = import.meta.env.PUBLIC_SENTRY_DSN?.trim();
     const load = () => {
       if (started) return;
       started = true;
-      removeEventListener("error", load);
-      removeEventListener("unhandledrejection", load);
+      removeEventListener("error", onError);
+      removeEventListener("unhandledrejection", onError);
       import("../lib/sentry").then((m) => m.start(dsn)).catch(() => {});
+    };
+    // The inline script's listeners were added first, so they have already queued this error, or left it out as
+    // noise; only a queued one is worth the SDK.
+    const onError = () => {
+      if (window.__ctSentryQueue?.length) load();
     };
     // Errors the inline script queued before this module ran, then any later ones.
     if (window.__ctSentryQueue?.length) load();
     else {
-      addEventListener("error", load);
-      addEventListener("unhandledrejection", load);
+      addEventListener("error", onError);
+      addEventListener("unhandledrejection", onError);
       const later = () =>
         setTimeout(() => ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 4000 }) : load()), SETTLE_MS);
       if (document.readyState === "complete") later();

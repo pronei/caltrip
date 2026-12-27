@@ -85,10 +85,11 @@ type CaltrainNext = { station: string; at: string; late?: number; byTimetable: b
 
 /**
  * A Caltrain train's next stop for its card: 511's expected time from the network view and how late that is against
- * the timetable, or (without one, or a train only the timetable places) the picked card's own way (nextStopOf).
+ * the timetable, or (without one, or a train only the timetable places) the picked card's own way (nextStopOf). At an
+ * end of its run the network view's next stop is the one it is at: the picked card's way then too, so the two agree.
  */
 export function caltrainNext(v: MapVehicle, net: NetworkVehicle | undefined, t: Timetable | null, corridor: Corridor, parts: CardParts): CaltrainNext | null {
-  if (net?.next && net.source !== "timetable" && Number.isFinite(Date.parse(net.next.at))) {
+  if (net?.next && !v.runEnd && net.source !== "timetable" && Number.isFinite(Date.parse(net.next.at))) {
     const at = parts.HHMM.format(Date.parse(net.next.at));
     const stop = t?.schedule.train(v.train)?.stops.find((x) => x.stationId === net.next!.station);
     const scheduled = stop?.arrives ?? stop?.departs;

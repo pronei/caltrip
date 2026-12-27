@@ -3,8 +3,8 @@
  * StationPickerOpen.module.css, which loads with its chunk. Tokens only.
  */
 
-/* In a grid parent (StationBar) the label and the field take two subgrid rows, so two pickers line up even when a long
-   name wraps to two lines. Outside a grid the rows are simply auto. */
+/* In a grid parent (StationBar) the label and the field take two subgrid rows, so two pickers line up whatever is in
+   them. Outside a grid the rows are simply auto. */
 .root { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 2px; min-width: 0; font-family: var(--ct-font-sans); }
 /* It takes focus only from a press inside the open picker, never from the keyboard. */
 .root:focus { outline: none; }
@@ -12,16 +12,21 @@
 .control { position: relative; display: flex; min-width: 0; }
 
 .field {
-  flex: 1; display: flex; align-items: center; gap: var(--ct-space-1); min-width: 0; min-height: var(--ct-target); box-sizing: border-box;
-  margin: 0; padding: var(--ct-space-1) var(--ct-space-2) var(--ct-space-1) var(--ct-space-3);
+  flex: 1; display: flex; align-items: center; min-width: 0; min-height: var(--ct-target); box-sizing: border-box;
+  margin: 0; padding: 2px var(--ct-space-1) 2px var(--ct-space-3);
   border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink);
   font: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), border-color var(--ct-dur-roll) var(--ct-ease-roll);
+  /* The name's size follows the field's width (.value). On the button, not .control: the Sheet inside that is fixed. */
+  container-type: inline-size;
 }
 .field:hover { background: var(--ct-surface-2); }
 .field:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .field[aria-expanded="true"] { border-color: var(--ct-ink); }
-/* Never cut, never abbreviated: a long name takes two balanced lines and both fields grow together. */
+/* Never cut, never abbreviated: a long name takes two balanced lines, which the 44px field holds, so it is one height
+   whatever the name. The type is heading's 16px, smaller in a field too narrow for it: "San Francisco" keeps one line
+   on a 375px phone's half-width field, and "Francisco" one line of its own at 320. */
+.field .value { font-size: clamp(13px, 11.9cqi, 16px); line-height: 1.15; }
 .value { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
 .chev { flex: none; color: var(--ct-ink-2); transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
 .field[aria-expanded="true"] .chev { transform: rotate(180deg); }

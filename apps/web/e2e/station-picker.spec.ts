@@ -11,7 +11,7 @@ const field = (page: Page, label: "From" | "To") => page.getByRole("button", { n
 const hydrated = (page: Page) => expect(page.locator("astro-island:not([ssr]) form")).toHaveCount(1, { timeout: 20_000 });
 
 test.describe("station picker on Plan", () => {
-  test("a phone opens a sheet on the line, focused on the field's own station", async ({ page }) => {
+  test("a phone opens a sheet on the line, focused on the field's own station", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/plan/");
     await hydrated(page);
@@ -32,7 +32,40 @@ test.describe("station picker on Plan", () => {
     await expect(field(page, "To")).toHaveAccessibleName("To San Francisco");
   });
 
-  test("from 960px a popover opens with focus in the filter, and the keyboard chooses", async ({ page }) => {
+  test("a phone's list opens at its top for San Francisco, its row whole and clear of the filter", { tag: "@core" }, async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/plan/");
+    await hydrated(page);
+    await field(page, "From").click();
+    const sheet = page.getByRole("dialog", { name: "From" });
+    await expect(sheet.getByRole("listbox")).toBeFocused();
+    await expect(sheet.getByRole("button", { name: "Use my location" })).toBeInViewport({ ratio: 1 });
+    const filter = (await sheet.getByRole("combobox").boundingBox())!, row = (await sheet.getByRole("option", { selected: true }).boundingBox())!;
+    expect(row.y).toBeGreaterThanOrEqual(filter.y + filter.height);
+  });
+
+  for (const width of [390, 320]) {
+    test(`at ${width} every station's name fits its field, and the field is 44px whatever the name`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [from, to] of [["san-francisco", "palo-alto"], ["south-san-francisco", "san-jose-diridon"], ["california-avenue", "south-san-francisco"]]) {
+        await page.goto(`/plan/?from=${from}&to=${to}`);
+        await hydrated(page);
+        await page.evaluate(() => document.fonts.ready);
+        for (const label of ["From", "To"] as const) {
+          const m = await field(page, label).evaluate((b) => {
+            const name = b.querySelector("span")!, range = document.createRange();
+            range.selectNodeContents(name);
+            return { height: b.getBoundingClientRect().height, cut: name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size };
+          });
+          expect(m.height, `${label} ${from} ${to}`).toBeCloseTo(44, 0);
+          expect(m.cut, `${label} ${from} ${to}`).toBe(false);
+          expect(m.lines, `${label} ${from} ${to}`).toBeLessThanOrEqual(width === 390 && from === "san-francisco" ? 1 : 2);
+        }
+      }
+    });
+  }
+
+  test("from 960px a popover opens with focus in the filter, and the keyboard chooses", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/plan/");
     await hydrated(page);
@@ -56,7 +89,7 @@ test.describe("station picker on Plan", () => {
     await expect(from).toHaveAccessibleName("From Lawrence");
   });
 
-  test("a name the line doesn't have goes to place search", async ({ page }) => {
+  test("a name the line doesn't have goes to place search", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/plan/");
     await hydrated(page);
@@ -107,7 +140,7 @@ test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
   // The server draws the kit's closed fields too, for readers with script (#226); without it they are hidden, so the
   // selects are found by role, which skips hidden elements.
-  test("Plan's bar is native selects in a GET form", async ({ page }) => {
+  test("Plan's bar is native selects in a GET form", { tag: "@core" }, async ({ page }) => {
     await page.goto("/plan/");
     await expect(page.getByRole("combobox", { name: "From" })).toHaveJSProperty("tagName", "SELECT");
     await expect(page.getByRole("combobox", { name: "To" })).toHaveValue("palo-alto");
@@ -148,10 +181,11 @@ test.describe("station picker on Now", () => {
     expect((await rows.first().innerText()).split("\n").map((x) => x.trim())).toContain(String(hero + 2));
   });
 
-  test("the card's From opens the picker, and Show trains lands on Plan with the pair", async ({ page }) => {
+  test("the card's From opens the picker, and Show trains lands on Plan with the pair", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.clock.install({ time: MORNING });
     await page.goto("/");
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
     const from = field(page, "From");
     await from.click();
     await page.getByRole("combobox", { name: "Find a station" }).fill("mill");
@@ -164,10 +198,12 @@ test.describe("station picker on Now", () => {
 
   // A press on something that can't take focus used to send it to <main>: the blur closed the popover and the same click
   // opened it again. In Safari the field itself is such a thing; in every browser its label is, which is what runs here.
-  test("a press on the open field or its label closes the picker, and so does one outside", async ({ page }) => {
+  test("a press on the open field or its label closes the picker, and so does one outside", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.clock.install({ time: MORNING });
     await page.goto("/");
+    // The card's live fields have come: this is about presses on them, not on what stands in for them until then.
+    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
     const from = field(page, "From"), dialog = page.getByRole("dialog", { name: "From" });
     const card = page.locator('form[action="/plan"]');
     for (const press of [
@@ -206,6 +242,23 @@ test.describe("station picker on Now", () => {
 
   test("a press on the card's From before its fields are live opens the picker once they are", async ({ browser }) => {
     const { ctx, page, release } = await cardWithFieldsHeld(browser);
+    await field(page, "From").click();
+    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
+    release();
+    await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
+    await ctx.close();
+  });
+
+  test("a press on the card's From before the card itself has hydrated opens the picker once it has", { tag: "@core" }, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: DESKTOP, serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/_astro\/PlanCardIsland\.[^/]+\.js$/, async (route) => { await held; await route.continue(); });
+    await page.clock.install({ time: MORNING });
+    await page.goto("/");
+    const island = page.locator('astro-island[component-url*="PlanCardIsland"]');
+    await expect(island).toHaveAttribute("ssr", "");
     await field(page, "From").click();
     await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
     release();
@@ -303,6 +356,7 @@ test.describe("station picker on Now", () => {
         await page.setViewportSize(size);
         await page.clock.install({ time: MORNING });
         await page.goto(path);
+        if (name === "card") await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
         await field(page, "From").click();
         await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
         await page.waitForTimeout(400);
@@ -329,7 +383,7 @@ test.describe("station picker on Now", () => {
 
 test.describe("Now without script", () => {
   test.use({ javaScriptEnabled: false, viewport: DESKTOP });
-  test("the Plan a trip card is native selects and still GETs /plan", async ({ page }) => {
+  test("the Plan a trip card is native selects and still GETs /plan", { tag: "@core" }, async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("combobox", { name: "From" })).toHaveJSProperty("tagName", "SELECT");
     await page.getByRole("combobox", { name: "To" }).selectOption("mountain-view");

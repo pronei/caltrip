@@ -10,7 +10,7 @@ Top to bottom: the Cadence strip ("4 trains, 5 to 23 min apart", with an InfoTip
 
 - **Another day's trains**, listed because today has none, say so above the list.
 - **Fastest only** hides Local rows. On a day with no Express or Limited it is off: "Weekend trains are all Local." When only the listed trains have none: "None of these trains is an Express or a Limited.", with Show all trains.
-- "Later trains in the timetable" carries the pair. With no list, that link and the line about live delays go.
+- "Later trains in the timetable" carries the pair, before hydration too (an inline script points it at the address's). With no list, that link and the line about live delays go.
 
 ## A row
 

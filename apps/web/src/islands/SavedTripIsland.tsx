@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
 import type { AlertsView, StationView } from "@caltrip/data/live/browser";
-import { noDirect, type Pair } from "../lib/no-direct";
+import type { Pair, WhyNone } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
 import { ageSeconds, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
@@ -9,6 +9,8 @@ import type { BarStation } from "../components/StationBar";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
+/** Storage can be blocked (cookies off, some private modes), and then every call throws: the choice holds for this visit only. */
+const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
 type Props = {
   /** Scenario only: the hero the page rendered for the default pair at the fixture moment, `now` as an ISO string. */
   trip?: Hero["trip"] & { now: string; ageSeconds?: number };
@@ -63,10 +65,15 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (q.get("trip") === "none") localStorage.removeItem(KEY);
-    else if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(saved)); // the default rider
+    const none = q.get("trip") === "none";
+    let kept: string | null = null;
+    try {
+      if (none) localStorage.removeItem(KEY);
+      else kept = localStorage.getItem(KEY);
+    } catch { /* storage blocked: nothing saved */ }
+    if (!none && !kept) keep(KEY, (kept = JSON.stringify(saved))); // the default rider, also where nothing can be kept
     let p: Pair | null = null;
-    try { p = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* treat as no trip */ }
+    try { p = JSON.parse(kept ?? "null"); } catch { /* treat as no trip */ }
     const a = q.get("at") ? new Date(q.get("at")!) : null;
     const valid = a && !Number.isNaN(a.getTime()) ? a : SCENARIO && trip && p && (p.from !== saved.from || p.to !== saved.to) ? new Date(trip.now) : null;
     setMoment(valid);
@@ -84,7 +91,10 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
 
   useEffect(() => {
     const t = view.kind === "page" ? trip : hero?.trip;
-    if (t) setReminded(localStorage.getItem(`caltrip.remind.${t.train}`) === "1");
+    if (!t) return;
+    let on = false;
+    try { on = localStorage.getItem(`caltrip.remind.${t.train}`) === "1"; } catch { /* storage blocked: not set */ }
+    setReminded(on);
   }, [view, hero?.trip.train]);
 
   // The saved-trip form's fields are a chunk of their own, fetched only when the form is drawn: most visits never draw
@@ -96,12 +106,18 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     if (empty && fields === null) import("./StationFields").then((m) => setFields(() => m.StationFields), () => setFields("failed"));
   }, [empty]);
   const Fields = typeof fields === "function" ? fields : null;
+  // Why the timetable has no train for the pair, worked out once per pair; the loading card stays until it is known too.
+  const none = view.kind === "ready" && hero === null ? view.loaded.pair : null;
+  const [why, setWhy] = useState<{ pair: Pair; is: WhyNone | null } | null>(null);
+  useEffect(() => {
+    if (none && at) import("../lib/trips").then((m) => m.whyNot(none, at.toISOString(), stations)).then((is) => setWhy({ pair: none, is }), () => setWhy({ pair: none, is: null }));
+  }, [none, minute]);
 
-  if (view.kind === "loading" || (view.kind === "ready" && hero === undefined) || (empty && fields === null)) {
+  if (view.kind === "loading" || (view.kind === "ready" && hero === undefined) || (empty && fields === null) || (none && why?.pair !== none)) {
     return <p className={`card ${s.loading} ct-js-only`} role="status">{pair ? `Finding the next train from ${name(pair.from)} to ${name(pair.to)}…` : "Finding your trip…"}</p>;
   }
   if (view.kind === "ready" && hero === null) {
-    return <Empty reason="no-trains" pair={view.loaded.pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+    return <Empty reason="no-trains" why={why?.is} pair={view.loaded.pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { keep(KEY, JSON.stringify(p)); show(p, moment); }} />;
   }
   if (view.kind === "page" || view.kind === "ready") {
     const t = view.kind === "page" ? trip! : hero!.trip;
@@ -133,7 +149,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           // From 960px the board beside the hero lists these trains with their destinations (docs/screens/now.md › The hero).
           alsoLeavingClassName={s.alsoNarrow}
           reminded={reminded}
-          onRemind={() => { const next = !reminded; setReminded(next); localStorage.setItem(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
+          onRemind={() => { const next = !reminded; setReminded(next); keep(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}
         />
         <a className={s.onMap} href={`/map/?train=${t.train}`}>See the {t.train} on the map</a>
         {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
@@ -154,7 +170,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
       </>
     );
   }
-  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { localStorage.setItem(KEY, JSON.stringify(p)); show(p, moment); }} />;
+  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { keep(KEY, JSON.stringify(p)); show(p, moment); }} />;
 }
 
 const Service = ({ s: x }: { s: string }) => <>{x[0]!.toUpperCase() + x.slice(1)}</>;
@@ -179,7 +195,7 @@ export function TipCard({ tip, to }: { tip: Tip; to: string }) {
   );
 }
 
-function Empty({ reason, pair, saved, stations, name, Fields, onSave }: { reason: "none" | "no-trains" | "offline"; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; Fields: Fields | null; onSave: (p: Pair) => void }) {
+function Empty({ reason, why, pair, saved, stations, name, Fields, onSave }: { reason: "none" | "no-trains" | "offline"; why?: WhyNone | null; pair: Pair | null; saved: Pair; stations: Props["stations"]; name: (id: string) => string; Fields: Fields | null; onSave: (p: Pair) => void }) {
   // Empty is drawn only after hydration (the server's HTML holds the loading card), so the fields are the kit's pickers
   // from the start; the native selects the picker falls back to are for the pickers' own failure.
   const [chosen, setChosen] = useState<Pair>(pair ?? saved);
@@ -189,10 +205,10 @@ function Empty({ reason, pair, saved, stations, name, Fields, onSave }: { reason
   };
   const title = reason === "none" ? "Save the trip you ride most"
     : reason === "offline" ? `Can't load the timetable for ${name(pair!.from)} → ${name(pair!.to)}`
-    : `No trains from ${name(pair!.from)} to ${name(pair!.to)}`;
+    : why?.title ?? `No trains from ${name(pair!.from)} to ${name(pair!.to)}`;
   const body = reason === "none" ? "Pick two stations. Caltrip keeps them on this device, no account."
     : reason === "offline" ? "You seem to be offline. Pick the trip again when you're back online."
-    : `${noDirect(pair!)} Pick another pair.`;
+    : `${why ? `${why.body} From the published timetable. ` : ""}Pick another pair.`;
   return (
     <EmptyState
       headingLevel={1}

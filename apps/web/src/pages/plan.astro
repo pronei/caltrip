@@ -37,14 +37,18 @@ const cadence = plan.cadence;
         </div>
       </NoScript>
     )}
-    <p class="later"><a href="/timetable">Later trains in the timetable</a></p>
+    {/* Before the island hydrates its "Later trains" link is the page's own pair: point it at the address's, if it names one. */}
+    <script is:inline>
+      (() => {
+        const q = new URLSearchParams(location.search), from = q.get("from"), to = q.get("to");
+        if (from && to) document.querySelector("a[data-later]")?.setAttribute("href", `/timetable?${new URLSearchParams({ from, to })}`);
+      })();
+    </script>
   </div>
 </Base>
 
 <style>
-  .later { font-size: 14px; }
   .nojs { display: flex; flex-direction: column; gap: var(--ct-space-4); }
   .muted { color: var(--ct-ink-3); font-size: 14px; }
-  .later a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
   @media (min-width: 960px) { .plan { max-width: 880px; } }
 </style>

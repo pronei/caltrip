@@ -76,7 +76,7 @@ test.describe("a view's alerts say how old they are (#158)", () => {
   const smt = (extra: Record<string, unknown>) => ({ "station/san-mateo": station("san-mateo", { alerts: [elevator], ...extra }) });
   const notice = (page: Page) => page.getByRole("list", { name: "Notices" }).getByRole("link");
 
-  test("Station: a current board with a two-hour-old alerts copy says so on the notice", async ({ browser }) => {
+  test("Station: a current board with a two-hour-old alerts copy says so on the notice", { tag: "@core" }, async ({ browser }) => {
     const { page, close } = await open(browser, "/stations/san-mateo/", smt({ alertsAsOf: iso(T - 125 * MIN), alertsStale: true }));
     await expect(notice(page)).toContainText("Elevator at San Mateo, northbound · From 511 · Stale · 125 min · All alerts", { timeout: 20_000 });
     await close();
@@ -98,11 +98,12 @@ test.describe("a view's alerts say how old they are (#158)", () => {
   test("Ride: the train's alert card says its copy is old", async ({ browser }) => {
     const trip = {
       ...header(T - 20_000), train: "151", service: "local", direction: "nb", runsToday: true, status: "scheduled", stops: [], position: null,
-      alerts: [elevator], alertsAsOf: iso(T - 125 * MIN), alertsStale: true,
+      // At the rider's own stop: Ride leaves out other stations' alerts and the other direction's elevators.
+      alerts: [{ ...elevator, title: "Test alert at San Francisco.", affects: { stationIds: ["san-francisco"], trainNumbers: [], routeIds: [] } }], alertsAsOf: iso(T - 125 * MIN), alertsStale: true,
     };
     const { page, close } = await open(browser, "/ride/151/", { "trip/151": trip });
     const card = page.locator("#ride-alerts li").first();
-    await expect(card).toContainText("Elevator at San Mateo, northbound · From 511 · Stale · 125 min", { timeout: 20_000 });
+    await expect(card).toContainText("San Francisco · From 511 · Stale · 125 min", { timeout: 20_000 });
     await close();
   });
 });
@@ -113,7 +114,7 @@ test.describe("Now's strip from an old copy of the alerts (#157)", () => {
   const sf = { "station/san-francisco": station("san-francisco") };
   const mark = (page: Page) => strip(page).locator("span").first();
 
-  test("the service says the alerts feed is late: no OK mark, and how old", async ({ browser }) => {
+  test("the service says the alerts feed is late: no OK mark, and how old", { tag: "@core" }, async ({ browser }) => {
     const { page, close } = await open(browser, "/", { ...sf, alerts: { ...header(T - 125 * MIN, true), alerts: [] } });
     await expect(strip(page)).toContainText("Your route: no alerts from 511", { timeout: 20_000 });
     await expect(strip(page)).toContainText("Stale · 125 min");
@@ -121,7 +122,7 @@ test.describe("Now's strip from an old copy of the alerts (#157)", () => {
     await close();
   });
 
-  test("the service can't be reached: this device's copy, with its age", async ({ browser }) => {
+  test("the service can't be reached: this device's copy, with its age", { tag: "@core" }, async ({ browser }) => {
     const copy = { view: { ...header(T - 125 * MIN), alerts: [] }, savedAt: T - 120 * MIN, offsetMs: null };
     const { page, close } = await open(browser, "/", sf, new Function(`localStorage.setItem("caltrip.live.alerts", ${JSON.stringify(JSON.stringify(copy))})`) as () => void);
     await expect(strip(page)).toContainText("Stale · 125 min · this device's last copy", { timeout: 20_000 });
@@ -162,7 +163,7 @@ const late526 = {
 
 for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   for (const [what, alerts] of [["a long alert across the line", [elevator]], ["no alerts at all", []]] as const) {
-    test(`Now at ${size.width}, ${what}: nothing moves when 511's alerts arrive (#135)`, async ({ browser }) => {
+    test(`Now at ${size.width}, ${what}: nothing moves when 511's alerts arrive (#135)`, { tag: size.width === 390 && alerts.length ? "@core" : [] }, async ({ browser }) => {
       const ctx = await browser.newContext({ viewport: size });
       const page = await ctx.newPage();
       await page.clock.install({ time: T });
@@ -194,7 +195,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
 
 test.describe("the Alerts page without script (#131)", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
-  test("says why there are no alerts and where to find them", async ({ page }) => {
+  test("says why there are no alerts and where to find them", { tag: "@core" }, async ({ page }) => {
     await page.goto("/alerts/");
     await expect(page.getByText("Without script Caltrip can't show 511's live alerts.")).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "caltrain.com" })).toHaveAttribute("href", "https://www.caltrain.com");

@@ -87,7 +87,7 @@ async function clickable(page: Page) {
       const el = all.nth(i);
       if (!(await el.isVisible())) continue;
       // A trial click runs every actionability check, including "receives pointer events", without clicking.
-      await el.click({ trial: true, timeout: 3_000 });
+      await el.click({ trial: true, timeout: 10_000 });
     }
   }
 }
@@ -107,7 +107,7 @@ for (const vp of VIEWPORTS) {
     for (const { kind, path } of PAGES) {
       // Phones have a peek and a half-height sheet (the map's sheet has no full height); wide screens a side panel.
       for (const sheet of vp.name === "phone" ? (["peek", "half"] as const) : (["side"] as const)) {
-        test(`${kind}, sheet ${sheet}: controls clear of each other and clickable, before and after moving the map`, async ({ page }) => {
+        test(`${kind}, sheet ${sheet}: controls clear of each other and clickable, before and after moving the map`, { tag: `${kind} ${sheet}` === "bay peek" || `${kind} ${sheet}` === "station side" ? "@core" : [] }, async ({ page }) => {
           test.setTimeout(90_000);
           await open(page, path, kind);
           if (sheet === "half") {

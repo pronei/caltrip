@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// The browser pass CLAUDE.md asks of a UI change, in one command, against the built site (`pnpm build` first): each
+// The browser pass CLAUDE.md asks of a UI change, in one command, against the built site (`pnpm build:e2e` first): each
 // route at 390×844 and 1440×900, light and dark, with axe (WCAG 2.2 A/AA), Archivo checked as loaded in
-// document.fonts, console errors counted, and a full-page screenshot of each. It serves dist/ itself on a free port,
-// so a dev server or another checkout's preview on 4321 can never answer in place of this build.
-// Exits 1 on an axe violation, a page without Archivo, or a route that isn't in dist/; 2 when dist/ or Playwright's
-// Chromium is missing. Screenshots and report.json go to --out (default apps/web/qa-output/, git-ignored).
+// document.fonts, its scripts run without an error, and a full-page screenshot of each. It serves dist/ itself on a free
+// port, so a dev server or another checkout's preview on 4321 can never answer in place of this build.
+// Exits 1 on an axe violation, a page without Archivo, an uncaught error, a console error QUIET doesn't name, an island
+// on screen that doesn't hydrate, or a route that isn't in dist/; 2 when dist/ or Playwright's Chromium is missing.
+// Screenshots and report.json go to --out (default apps/web/qa-output/, git-ignored).
 // Usage: pnpm qa:browser [--routes /,/plan/] [--out docs/handoff/<package>] [--at 2026-11-19T17:57:00-08:00]
 //                        [--sizes 390x844,1440x900] [--themes light,dark] [--no-js]
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
@@ -16,6 +17,13 @@ import { chromium } from "@playwright/test";
 
 const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/map/", "/map/lines/"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+/** Where `pnpm build:e2e` looks for the live service (PUBLIC_LIVE_URL). Not a real host: answered here with 503. */
+const LIVE = "http://live.test/";
+/** Console errors that don't fail the run, each with why. Add one only for an error the page is right to cause. */
+const QUIET = [
+  // This pass has no live service, so the pages show the timetable. Chromium itself logs every request answered 503.
+  (m) => m.location().url.startsWith(LIVE) && /^Failed to load resource: .* 503 /.test(m.text()),
+];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".pbf": "application/x-protobuf", ".pmtiles": "application/octet-stream", ".txt": "text/plain", ".xml": "application/xml" };
 
 const args = process.argv.slice(2);
@@ -33,7 +41,7 @@ const at = opt("--at");
 const noJs = args.includes("--no-js");
 
 if (!existsSync(join(dist, "index.html"))) {
-  console.error(`qa-browser: no build in ${dist}. Run \`pnpm build\` first.`);
+  console.error(`qa-browser: no build in ${dist}. Run \`pnpm build:e2e\` first.`);
   process.exit(2);
 }
 
@@ -94,6 +102,7 @@ const rows = [];
 // again, for this error only, until the page has a surface. A page still without one after SHOT_PATIENCE_MS is a real
 // failure. How long a page made it wait is in the report and the summary, so a runner that gets slower shows.
 const SHOT_PATIENCE_MS = 20_000;
+const HYDRATE_MS = 10_000;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 async function capture(page, path) {
   const began = Date.now();
@@ -122,22 +131,35 @@ async function pass({ width, height }, theme, js) {
     if (!response) return route.abort();
     await route.fulfill({ response, headers: { ...response.headers(), "access-control-allow-origin": "*" } });
   });
+  await context.route(`${LIVE}**`, (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "qa-browser: no live service" }));
   for (const route of routes) {
-    const row = { route, width, theme, js, axe: [], archivo: null, consoleErrors: [], error: null, shot: null };
+    const row = { route, width, theme, js, axe: [], archivo: null, scriptErrors: [], unhydrated: [], error: null, shot: null };
     rows.push(row);
     if (!fileFor(route.split("?")[0])) { row.error = "not in dist/"; continue; }
     const page = await context.newPage();
-    page.on("console", (m) => { if (m.type() === "error") row.consoleErrors.push(m.text()); });
-    page.on("pageerror", (e) => row.consoleErrors.push(String(e.message ?? e)));
+    page.on("console", (m) => { if (m.type() === "error" && !QUIET.some((ok) => ok(m))) row.scriptErrors.push(`console: ${m.text()}${m.location().url ? ` (${m.location().url})` : ""}`); });
+    page.on("pageerror", (e) => row.scriptErrors.push(`uncaught: ${e.message ?? e}`));
     try {
       await page.goto(base + route, { waitUntil: "load", timeout: 45_000 });
       if (js) {
         await page.evaluate(() => document.fonts.ready);
-        // Islands hydrate on view: wait for the ones on screen, not the ones further down.
-        await page.waitForFunction(() => [...document.querySelectorAll("astro-island[ssr]")].every((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width === 0 || r.bottom < 0 || r.top > innerHeight;
-        }), null, { timeout: 10_000 }).catch(() => row.consoleErrors.push("qa-browser: islands on screen still unhydrated after 10 s"));
+        // Islands hydrate on view: wait for the ones on screen, not the ones further down. An astro-island is
+        // `display: contents` and has no box of its own (its rectangle is all zeros, which once made this wait pass
+        // at once for every island), so its children say where it is. One that draws nothing isn't waited for, nor
+        // is a client:media island at a width its query doesn't match: it never hydrates there.
+        const waiting = () => [...document.querySelectorAll("astro-island[ssr]")].filter((el) => {
+          if (el.getAttribute("client") === "media") {
+            let query = "";
+            try { query = JSON.parse(el.getAttribute("opts") ?? "{}").value ?? ""; } catch { /* no query to read */ }
+            if (query && !matchMedia(query).matches) return false;
+          }
+          return ![...el.children].every((child) => {
+            const r = child.getBoundingClientRect();
+            return (r.width === 0 && r.height === 0) || r.bottom < 0 || r.top > innerHeight;
+          });
+        }).map((el) => /([^/]+?)(\.[^/]*)?$/.exec(el.getAttribute("component-url") ?? "")?.[1] ?? "island");
+        const began = Date.now();
+        while ((row.unhydrated = await page.evaluate(waiting)).length && Date.now() - began < HYDRATE_MS) await pause(50);
         await page.waitForTimeout(400);
         // check() is true when no face of a family exists at all, so look for a loaded "Archivo" face itself.
         row.archivo = await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Archivo" && f.status === "loaded"));
@@ -163,15 +185,22 @@ server.close();
 
 const order = (r) => [!r.js, routes.indexOf(r.route), r.width, themes.indexOf(r.theme)];
 rows.sort((a, b) => { const x = order(a), y = order(b); return x.reduce((d, v, i) => d || (v > y[i]) - (v < y[i]), 0); });
-const failed = rows.filter((r) => r.error || r.axe.length || (r.js && r.archivo === false));
+const problems = (r) => [
+  ...r.axe.map((v) => `${v.id}×${v.nodes}`),
+  ...(r.js && !r.error && !r.archivo ? ["ARCHIVO NOT LOADED"] : []),
+  ...(r.unhydrated.length ? [`NOT HYDRATED after ${HYDRATE_MS / 1000} s: ${r.unhydrated.join(", ")}`] : []),
+  ...(r.scriptErrors.length ? [`${r.scriptErrors.length} SCRIPT ERROR(S)`] : []),
+];
+const failed = rows.filter((r) => r.error || problems(r).length);
 for (const r of rows) {
-  const verdict = r.error ? `ERROR ${r.error}` : !r.js ? "no script: screenshot only" : `${r.axe.length ? r.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : "axe clean"}${r.archivo ? "" : ", ARCHIVO NOT LOADED"}`;
-  console.log(`${r.route.padEnd(24)} ${String(r.width).padStart(4)} ${r.theme.padEnd(5)} ${verdict}${r.shotWaitedMs ? ` · screenshot waited ${r.shotWaitedMs} ms` : ""}${r.consoleErrors.length ? ` · ${r.consoleErrors.length} console error(s)` : ""}`);
+  const found = problems(r).join(", ");
+  const verdict = r.error ? `ERROR ${r.error}${found ? `, ${found}` : ""}` : found || (r.js ? "clean" : "no script: screenshot only");
+  console.log(`${r.route.padEnd(24)} ${String(r.width).padStart(4)} ${r.theme.padEnd(5)} ${verdict}${r.shotWaitedMs ? ` · screenshot waited ${r.shotWaitedMs} ms` : ""}`);
 }
 const waited = rows.filter((r) => r.shotWaitedMs);
 if (waited.length) console.log(`\n${waited.length} screenshot(s) waited for their page to have a surface to copy (Chromium says "Unable to capture screenshot" until it does), the longest ${Math.max(...waited.map((r) => r.shotWaitedMs))} ms.`);
 writeFileSync(join(out, "report.json"), JSON.stringify({ base: "dist/", at: at ?? null, tags: TAGS, rows }, null, 2));
-const errors = [...new Set(rows.flatMap((r) => r.consoleErrors))];
-if (errors.length) console.log(`\nConsole errors (${errors.length} distinct):\n${errors.slice(0, 10).map((e) => `  ${e.slice(0, 200)}`).join("\n")}`);
+const errors = [...new Set(rows.flatMap((r) => r.scriptErrors.map((e) => e.replaceAll(base, "").replace(/\?astro-retry=\d+/g, ""))))];
+if (errors.length) console.log(`\nScript errors (${errors.length} distinct):\n${errors.slice(0, 10).map((e) => `  ${e.slice(0, 300)}`).join("\n")}`);
 console.log(`\n${rows.length} runs in ${Math.round((Date.now() - started) / 1000)} s: ${failed.length ? `${failed.length} failed` : "all clean"}. Screenshots and report.json in ${out}`);
 process.exit(failed.length ? 1 : 0);

@@ -16,6 +16,8 @@ import type { Picked } from "./selection";
 import { interchanges, systemOperators } from "./server";
 import type { Heard } from "../lib/heard";
 import { defaults, type SystemsOn } from "./systems";
+import { caltrainNext, type CardParts } from "./TrainCard";
+import { HHMM } from "./words";
 
 const corridor = createCorridor(mapStations());
 const NOW = Date.parse("2026-11-24T17:57:00-08:00");
@@ -522,6 +524,19 @@ describe("the picked train's card", () => {
     expect(nextStopOf(base, t, null, corridor, false)!.detail).toBe("511 has no expected time for this train yet.");
     // Placed by the timetable: true whether it was never reported or its report was set aside for its age (#234).
     expect(nextStopOf({ ...base, provenance: "schedule" }, t, null, corridor, false)!.detail).toBe("No current report from this train.");
+  });
+  it("waiting at its first stop, the next is the stop after, on both cards; at its last there is none", () => {
+    const t = { schedule: { train: () => ({ stops: [{ stationId: "san-francisco", departs: "20:55" }, { stationId: "22nd-street", arrives: "21:00", departs: "21:00" }] }) }, realtime: { trips: [] } } as unknown as Timetable;
+    const origin: MapVehicle = { ...base, direction: "sb", between: ["san-francisco", "san-francisco"], fraction: 0, runEnd: { end: "origin", station: "san-francisco", leaves: "8:55 PM" } };
+    const net = { id: String(base.train), system: "caltrain", line: "caltrain", alongM: 75, asOf: new Date(NOW).toISOString(), source: "reported", provenance: "live", next: { station: "san-francisco", alongM: 0, at: new Date(NOW).toISOString() } } as NetworkVehicle;
+    const parts = { HHMM, timetableNext: (v: MapVehicle) => nextStopOf(v, t, null, corridor) } as unknown as CardParts;
+    expect(nextStopOf(origin, t, null, corridor)).toMatchObject({ station: "22nd Street", at: "21:00" });
+    expect(caltrainNext(origin, net, t, corridor, parts)).toMatchObject({ station: "22nd Street", at: "21:00", byTimetable: true });
+    // Placed on its first stretch before its time: still the stop after, not the one after that.
+    expect(nextStopOf({ ...origin, between: ["san-francisco", "22nd-street"], fraction: 0.02 }, t, null, corridor)).toMatchObject({ station: "22nd Street" });
+    const last: MapVehicle = { ...origin, runEnd: { end: "terminus", station: "san-jose-diridon" } };
+    expect(nextStopOf(last, t, null, corridor)).toBeNull();
+    expect(caltrainNext(last, net, t, corridor, parts)).toBeNull();
   });
   it("is nothing when nothing is picked", () => {
     expect(renderToString(createElement(PickedCard, { picked: { kind: "none" }, corridor, now: NOW, onClose: () => {} }))).toBe("");

@@ -55,10 +55,10 @@ test.describe("first visit, then offline (#140)", () => {
     await context.close();
   }
 
-  test("Now opened offline has the chunks it loaded on a first visit the rider left at once", async ({ browser }) => {
+  test("Now opened offline has the chunks it loaded on a first visit the rider left at once", { tag: "@core" }, async ({ browser }) => {
     await nowOffline(browser, { handOff: true });
   });
-  test("and when the page's own list of what it loaded never reaches the worker", async ({ browser }) => {
+  test("and when the page's own list of what it loaded never reaches the worker", { tag: "@core" }, async ({ browser }) => {
     await nowOffline(browser, { handOff: false });
   });
 });

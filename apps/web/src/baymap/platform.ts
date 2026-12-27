@@ -57,6 +57,18 @@ function liveTimes(d: LiveDeparture): { arrive: number; depart: number } | null 
   return { arrive, depart: Math.max(arrive, depart) };
 }
 
+/**
+ * Minutes until a train leaves here, by 511's expected departure, or the timetable's where it has none: the one figure
+ * the plan's outline and the departures list both show. A train still to leave is never "in 0 min". Undefined with
+ * neither time.
+ */
+export function minutesAway(d: LiveDeparture, now: number): number | undefined {
+  const at = liveTimes(d)?.depart ?? parse(d.scheduledAt);
+  if (at === undefined) return undefined;
+  const m = (at - now) / 60_000;
+  return m > 0 ? Math.max(1, Math.round(m)) : Math.round(m);
+}
+
 function kindAt(arrive: number, depart: number, now: number, origin: boolean): PlatformKind | null {
   // Where the train's run starts it doesn't arrive: it stands (by its position alone) and then departs.
   if (origin) return now >= depart && now < depart + DEPARTING_S * 1000 ? "departing" : null;
@@ -104,7 +116,7 @@ export function nextTrains(departures: LiveDeparture[], now: number, drawn: Plat
       if (at === undefined || at <= now || at > now + NEXT_WITHIN_MIN * 60_000) continue;
       if (!best || at < best.at) best = { d, at, live: times !== null };
     }
-    if (best) out.push({ train: String(best.d.train), service: best.d.service, direction, inMinutes: Math.max(1, Math.round((best.at - now) / 60_000)), live: best.live });
+    if (best) out.push({ train: String(best.d.train), service: best.d.service, direction, inMinutes: minutesAway(best.d, now) ?? 1, live: best.live });
   }
   return out.sort((a, b) => a.inMinutes - b.inMinutes);
 }

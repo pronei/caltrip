@@ -1,8 +1,8 @@
 module github.com/pronei/caltrip/services/live
 
-go 1.25.0
+go 1.27.0
 
-toolchain go1.25.14
+toolchain go1.27.5
 
 require (
 	github.com/MobilityData/gtfs-realtime-bindings/golang/gtfs v1.0.0

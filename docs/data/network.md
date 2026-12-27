@@ -49,4 +49,4 @@ Every station has one, from the data, never by hand. The map shows stations by i
 
 - Left-to-right order survives a turn, so keep it where lines pass from one bundle to the next. A bundle's lanes are centred on its path, except where its lines come straight on from a wider bundle: they keep their lanes.
 - `checkLayout` (`diagram/check.mjs`, in `pnpm check`) fails, naming each id, on: a missing or unknown station or line; a wrong `omitted`; a run not at 0, 45 or 90°; two marks in one cell; a stroke through a station it doesn't stop at; stops out of the network's order; a bundle segment not on all its lines; a join or tie that isn't a mutual-nearest connection.
-- **When the weekly refresh adds or moves a station the check fails and the PR opens as a draft.** Edit the layout by hand: `tools/map/README.md` › When the weekly refresh fails on the diagram layout.
+- **When the weekly refresh adds or moves a station the check fails and the PR opens as a draft.** Edit the layout by hand, on a branch of your own (the workflow rewrites its own): `tools/map/README.md` › When the weekly refresh fails on the diagram layout.

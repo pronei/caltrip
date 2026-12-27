@@ -36,6 +36,11 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/traffic"
 )
 
+// shutdownTimeout is how long the open requests and the last history write
+// get, together, once the process is told to stop. fly.toml sets no
+// kill_timeout, so Fly kills the Machine 5 s after its signal.
+const shutdownTimeout = 4 * time.Second
+
 func main() {
 	log := newLogger()
 	slog.SetDefault(log)
@@ -172,7 +177,11 @@ func run(log *slog.Logger) error {
 	p.Poll(first)
 	cancel()
 	go p.Run(ctx, envDuration("REFRESH_INTERVAL", 15*time.Second))
-	go hist.Run(ctx)
+	histDone := make(chan struct{})
+	go func() {
+		defer close(histDone)
+		hist.Run(ctx)
+	}()
 	tr := newTraffic(log, replay)
 	go tr.Run(ctx)
 
@@ -189,7 +198,8 @@ func run(log *slog.Logger) error {
 		Handler:           withSentry(server.Handler(p, broker, sched, origins, tr)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		// No WriteTimeout: SSE responses stay open. Streams end when ctx does.
+		// No WriteTimeout: it would end every SSE stream at that age. The stream handler sets a deadline on each
+		// write instead (sse.WriteTimeout). Streams end when ctx does.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 	errc := make(chan error, 1)
@@ -202,12 +212,27 @@ func run(log *slog.Logger) error {
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
-	c, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancelShutdown()
-	if err := srv.Shutdown(c); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	return shutdown(log, srv, histDone, shutdownTimeout)
+}
+
+// shutdown closes the server and waits for the history keeper's last write
+// (histDone closes when it is over), both within limit. The write starts when
+// the signal arrives, so it runs while the requests finish. A request that
+// won't finish doesn't cut the write short.
+func shutdown(log *slog.Logger, srv *http.Server, histDone <-chan struct{}, limit time.Duration) error {
+	c, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	err := srv.Shutdown(c)
+	select {
+	case <-histDone:
+	case <-c.Done():
+		select {
+		case <-histDone: // both were ready: the write is safe
+		default:
+			log.Warn("history: the last write didn't finish before shutdown; up to five minutes of runs may be lost", "waited", limit.String())
+		}
 	}
-	return nil
+	return err
 }
 
 // historyEnv are the four Fly secrets the history store needs (the owner

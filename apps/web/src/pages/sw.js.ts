@@ -1,5 +1,9 @@
-// /sw.js, written at build time so every deploy gets its own cache name: a new worker installs, takes over, and
-// deletes the caches of older deploys (_headers serves this file with no-cache, so browsers check it each visit).
+// /sw.js, written at build time so every deploy gets its own cache name: a new worker installs and takes over
+// (_headers serves this file with no-cache, so browsers check it each visit). Of the older deploys' caches it keeps
+// the newest one's /_astro/ files and deletes the rest: a tab still open on the previous deploy imports its chunks by
+// their old names, which the site no longer serves. Every lookup reads this deploy's own cache first, and only
+// /_astro/ requests, whose names carry a hash of what is in them, go on to the older one, so an old page or timetable
+// is never shown for a new one. A tab older than that, or one whose chunk was never kept, reloads itself (Base.astro).
 //
 // What it keeps for offline use, in one cache per deploy:
 //   - pages: network first, the cached copy offline. It keeps /timetable/, Now, Plan, Alerts and ride pages as
@@ -9,10 +13,12 @@
 //   - /places/places.json and /places/stops.json (place search on Stations): network first, the last copy kept, and
 //     carried over to the next deploy's cache. They change only when tools/map is rerun, so after one search, place
 //     search works offline, across deploys too.
-//   - /_astro/* (hashed build output) and fonts: cache first. What a page loaded before this worker controlled it is
-//     kept from the page's `caltrip-keep` message, the page it was opened from at install, and the chunks those name:
-//     Vite lists every chunk a dynamic import needs in the importing chunk (`__vite__mapDeps`), so the worker follows
-//     them and doesn't depend on when a message arrives or on the rider staying on the page (#140).
+//   - /_astro/* (hashed build output) and fonts: cache first. A file found only in the previous deploy's cache is
+//     copied into this one, since a page in use needs it and the next deploy deletes that cache. What a page loaded
+//     before this worker controlled it is kept from the page's `caltrip-keep` message, the page it was opened from at
+//     install, and the chunks those name: Vite lists every chunk a dynamic import needs in the importing chunk
+//     (`__vite__mapDeps`), so the worker follows them and doesn't depend on when a message arrives or on the rider
+//     staying on the page (#140).
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
 // OfflineBanner (Base.astro) says what is being shown.
@@ -52,18 +58,24 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  // The places files change only when tools/map reruns: carry them over from older deploys before their caches go,
-  // so place search keeps working offline across a deploy (#164). A copy this deploy already has wins.
+  // caches.keys() lists caches in the order they were made, so reversed, the previous deploy's comes first. After a
+  // rollback that is still the deploy the open tabs are on, which the build time in the name wouldn't say.
   const mine = await caches.open(CACHE);
-  for (const k of await caches.keys()) {
-    if (!k.startsWith("caltrip-") || k === CACHE) continue;
+  const older = (await caches.keys()).filter((k) => k.startsWith("caltrip-") && k !== CACHE).reverse();
+  for (const [i, k] of older.entries()) {
     const old = await caches.open(k);
     for (const r of await old.keys()) {
-      if (!new URL(r.url).pathname.startsWith("/places/") || (await mine.match(r))) continue;
-      const res = await old.match(r);
-      if (res) await mine.put(r, res);
+      const path = new URL(r.url).pathname;
+      // The places files change only when tools/map reruns: carry them over from older deploys, so place search keeps
+      // working offline across a deploy (#164). A copy this deploy already has wins, then the newest.
+      if (path.startsWith("/places/") && !(await mine.match(r))) {
+        const res = await old.match(r);
+        if (res) await mine.put(r, res);
+      }
+      // The previous deploy's tabs need its hashed files and nothing else of it.
+      if (i === 0 && !path.startsWith("/_astro/")) await old.delete(r);
     }
-    await caches.delete(k);
+    if (i > 0) await caches.delete(k);
   }
   await self.clients.claim();
 })()));
@@ -136,7 +148,8 @@ self.addEventListener("fetch", (e) => {
       return res;
     }).catch(async () => {
       e.waitUntil(offline());
-      return (await caches.match(pageKey(url), { ignoreSearch: true })) || (await caches.match("/timetable/")) || Response.error();
+      const c = await caches.open(CACHE);
+      return (await c.match(pageKey(url), { ignoreSearch: true })) || (await c.match("/timetable/")) || Response.error();
     }));
     return;
   }
@@ -144,15 +157,21 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) e.waitUntil(keep(req, res.clone(), url.pathname));
       return res;
-    }).catch(async () => (await caches.match(url.pathname)) || Response.error()));
+    }).catch(async () => (await (await caches.open(CACHE)).match(url.pathname)) || Response.error()));
     return;
   }
   if (url.pathname.startsWith("/_astro/") || /\\.(woff2?|svg)$/.test(url.pathname)) {
     // Match on the path alone: module requests differ in mode/Vary, and Astro retries with ?astro-retry=.
-    e.respondWith(caches.match(url.pathname, { ignoreVary: true, ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(url.pathname, copy))); }
+    const how = { ignoreVary: true, ignoreSearch: true };
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      const hit = await c.match(url.pathname, how);
+      if (hit) return hit;
+      // A hashed file this deploy hasn't kept: the previous deploy's cache may have it.
+      const res = (url.pathname.startsWith("/_astro/") && (await caches.match(url.pathname, how))) || (await fetch(req));
+      if (res.ok) e.waitUntil(c.put(url.pathname, res.clone()));
       return res;
-    })));
+    })());
   }
 });
 `;

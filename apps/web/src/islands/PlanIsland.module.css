@@ -61,3 +61,11 @@ details[open] .chev { transform: rotate(180deg); }
 .pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 620px; }
 /* Under the list: LiveDot (when 511 answered) over the one Provenance line. */
 .foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-1); }
+/* What is said of the day: that these trains leave another one, or that the filter leaves none. */
+.note { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
+.noneFast { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-2); font-size: 14px; color: var(--ct-ink-2); }
+.noneFast p { margin: 0; }
+.axis[hidden] { display: none; }
+.legs { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.later { margin: 0; font-size: 14px; }
+.later a { display: inline-flex; align-items: center; min-height: var(--ct-target); }

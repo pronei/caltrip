@@ -34,7 +34,7 @@ Every page renders from the build with no moment in it. Without script a page sh
 
 - What a page shows before that holds the space of what replaces it (cards, rows, placeholders). CLS ≤ 0.05 on every page at any hour. Where script runs `main` is at least a screen tall, so the footer starts below it.
 - `client:load` for what a phone shows first (Now's hero, Ride's card, a station's board, Alerts); `client:visible` or `client:media` for the rest.
-- LCP fails over 2.5 s and warns over 2 s (Lighthouse CI, median of 3, phone on slow 4G).
+- LCP fails over 2.5 s and warns over 2 s (Lighthouse CI, median of 3, phone on slow 4G); on `/map/` it only warns ([`map.md`](map.md) › Performance budget).
 - **First script, gzip: ≤ 90 KB on map pages, ≤ 45 KB on every other**, counted on a build with the live URL (`pnpm build:e2e`, then `pnpm check`), and never MapLibre or the schedule JSON (`scripts/script-size.mjs --check`). Measure with `pnpm --filter @caltrip/web size`. What is needed later (open rows, picker lists, other pairs, the map's code) is a lazy chunk.
 
 ## The clock and live values

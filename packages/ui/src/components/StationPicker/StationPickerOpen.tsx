@@ -83,7 +83,7 @@ function Panel({ uid, label, stations, value, other, saved, changeAt, placeHref,
   const fallback = q ? keys.find((k) => !unserved(k)) ?? "" : `line:${value}`;
   const current = keys.includes(active) ? active : keys.includes(fallback) ? fallback : "";
 
-  // Open on the field's own station, in the middle of the view.
+  // Open on the field's own station, in the middle of the view, or with the list at its top when the station is near it.
   useEffect(() => {
     document.getElementById(domId(`line:${value}`))?.scrollIntoView?.({ block: "center" });
   }, []);
@@ -94,7 +94,7 @@ function Panel({ uid, label, stations, value, other, saved, changeAt, placeHref,
   useEffect(() => {
     if (near?.state !== "found" || !near.list.length) return;
     setActive(`near:${near.list[0]!.id}`);
-    (inSheet ? list.current : input.current)?.focus();
+    (inSheet ? list.current : input.current)?.focus({ preventScroll: true });
   }, [near?.state]);
 
   const pick = (key: string) => { if (!unserved(key)) onChoose(idOf(key)); };

@@ -11,10 +11,11 @@ import { mercX, mercY, metersPerPixel } from "../map/geo";
 import type { LngLat, MapStation, MapVehicle } from "../map/model";
 import { VehicleAnimator } from "../map/vehicles";
 import type { Measured } from "./along";
-import { chooseSides, homeSide, type Box, type ChipAsk, type ChipSide } from "./chips";
+import { chipBox, chooseSides, homeSide, type Box, type ChipAsk, type ChipSide } from "./chips";
 import { areaFraming, band, BAND, constrain, snapTarget, ZOOM, zoomGoal, type Band, type Camera, type Viewport } from "./camera";
 import { showsAt, stageOf, stationFeatures } from "./labels";
 import { lineFeatures, soloShows, stopFeatures } from "./network";
+import { trainAt, type CaltrainSpot } from "./pickAt";
 import type { PageNetwork } from "./server";
 import { buildStyle, LAYER, lineOffsetAt, palette, SOLO_GAP_PX, STOP_ICON, stopIconSvg, type Theme } from "./style";
 import { drawnLineFeatures, drawnStopFeatures, namePlace, soloDotFeatures, soloStops, withoutLines, type SoloStop } from "./soloStops";
@@ -409,6 +410,7 @@ class Controller implements BayMapController {
             onPick: (id) => o.onPickVehicle?.(id),
             onFrame: this.kick,
             onHover: (id) => this.cardIntent.hover(id),
+            resolve: (p, near) => trainAt(p, this.caltrainSpots(p), near, this.stationUnder(p)),
           });
           this.applyPart();
           if (this.pendingVehicles) this.setVehicles(this.pendingVehicles.vehicles, this.pendingVehicles.picked);
@@ -459,7 +461,7 @@ class Controller implements BayMapController {
     });
     this.map.on("moveend", this.onMoveEnd);
     this.map.on("click", (e) => {
-      // A train's dot over a station's mark: the train (trainLayers picks it).
+      // A train's (trainLayers picks it), by pickAt.ts's order: what is painted under the press, then Caltrain.
       if (this.trainLayers?.hit(e.point)) return;
       const id = this.stationNear(e.point);
       if (id) this.o.onPickStation(id);
@@ -861,6 +863,36 @@ class Controller implements BayMapController {
         this.applyPart();
       })
       .catch(() => {});
+  }
+
+  /** Caltrain's trains near a point on the screen, each with its chip's box: what a press just off its button is weighed by. */
+  private caltrainSpots(p: { x: number; y: number }): CaltrainSpot[] {
+    if (!this.systems.caltrain) return [];
+    const out: CaltrainSpot[] = [];
+    for (const el of this.o.trains.querySelectorAll<HTMLElement>("[data-train]")) {
+      const id = el.dataset.train ?? "", at = this.caltrainAt.get(id);
+      if (!at) continue;
+      const q = this.map.project(at);
+      // Further off than any chip reaches: not laid out for nothing.
+      if (Math.abs(q.x - p.x) > 120 || Math.abs(q.y - p.y) > 60) continue;
+      const w = el.dataset.mode === "dot" ? 0 : chipWidth(el);
+      const side = (el.dataset.side as ChipSide | undefined) ?? homeSide(el.dataset.direction);
+      out.push({ id, x: q.x, y: q.y, ...(w && { chip: chipBox(q.x, q.y, side, w, el.dataset.picked !== undefined) }) });
+    }
+    return out;
+  }
+
+  /** How far off the nearest Caltrain station is whose painted mark or name is under a point, or null when none is. */
+  private stationUnder(p: { x: number; y: number }): number | null {
+    if (!this.up || !this.systems.caltrain) return null;
+    let best: number | null = null;
+    for (const f of this.map.queryRenderedFeatures([p.x, p.y], { layers: [LAYER.stations, LAYER.stationNames] })) {
+      const st = this.o.stations.find((s) => s.id === String(f.properties?.id));
+      if (!st) continue;
+      const q = this.map.project(st.at), d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (best === null || d < best) best = d;
+    }
+    return best;
   }
 
   private stationNear(p: { x: number; y: number }): string | null {

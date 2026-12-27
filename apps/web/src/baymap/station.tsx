@@ -18,7 +18,7 @@ import { SCENARIO } from "../lib/mode";
 import { shortcutPath } from "./camera";
 import type { StationMode } from "./modes";
 import { untilTimetable } from "./sheets";
-import { bannerText, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
+import { bannerText, minutesAway, nextTrains, platformTrains, rowStatus, type PlatformTrain } from "./platform";
 import { useTimetable } from "./timetable";
 import s from "./BayMap.module.css";
 
@@ -62,9 +62,11 @@ function rowFor(t: PlatformTrain, board: MapDeparture[] | null, departures: Live
   return { ...d, destination: d.destination ? (corridor.station(d.destination)?.name ?? d.destination) : "" };
 }
 
-function StationSheet({ stationId, board, here, notices, from, clock, stale, noLive, unheard = false, failed = false }: {
+function StationSheet({ stationId, board, live, here, notices, from, clock, stale, noLive, unheard = false, failed = false }: {
   stationId: string;
   board: MapDeparture[] | null;
+  /** 511's departures by train number, those it has a time for: their minutes and delay, as the plan reads them. */
+  live: ReadonlyMap<string, LiveDeparture>;
   /** The trains on the plan, each with its row and its state's words. */
   here: { row: MapDeparture; words: string }[];
   notices: string[];
@@ -83,19 +85,25 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
   const drawn = new Set(here.map((h) => String(h.row.train)));
   const next = rows.filter((r) => !drawn.has(String(r.train)) && r.status !== "boarding").slice(0, 6);
   const illustrative = rows.some((r) => r.provenance === "illustrative");
+  const liveRows = next.some((r) => live.has(String(r.train)));
+  /** The plan's own figure (platform.ts › minutesAway) for a train 511 times; the timetable's for the rest. */
+  const minutes = (d: MapDeparture) => {
+    const timed = live.get(String(d.train));
+    return timed ? minutesAway(timed, clock) : Math.max(1, minutesUntil(d, new Date(clock)));
+  };
   const row = (d: MapDeparture, words?: string) => (
     <li key={d.train} data-row={d.train}>
       <DepartureRow
         train={d.train}
         service={chipService(d.service)}
         departs={d.departs}
-        delayMinutes={d.delayMinutes}
+        delayMinutes={(live.get(String(d.train)) ?? d).delayMinutes}
         track={d.track}
         trackChangedFrom={d.trackChangedFrom}
         departed={!words && d.status === "departed"}
         destination={d.destination}
         // A train on the plan says its state in words in place of the minutes.
-        minutesUntil={words ? undefined : minutesUntil(d, new Date(clock))}
+        minutesUntil={words ? undefined : minutes(d)}
       />
       {words ? <p className={cx(s.rowState, "ct-text-small")}>{words}{SCENARIO ? null : " · live from 511"}</p> : null}
     </li>
@@ -113,7 +121,7 @@ function StationSheet({ stationId, board, here, notices, from, clock, stale, noL
         <Provenance
           source={illustrative || (SCENARIO && notices.length) ? "illustrative" : "schedule"}
           detail={SCENARIO && (illustrative || notices.length) ? "Times are the published timetable; tracks, delays, boarding and notices are fixture values."
-            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", notices.length ? `notices are ${from.charAt(0).toLowerCase()}${from.slice(1)}` : "", illustrative ? "" : "a train is shown at the platforms only from 511's live times"].filter(Boolean).join("; ")}.`}
+            : `Times are the published timetable; ${[illustrative ? "delays and boarding are illustrative" : "", liveRows ? "delays and minutes are live from 511 where it has a time" : "", notices.length ? `notices are ${from.charAt(0).toLowerCase()}${from.slice(1)}` : "", illustrative ? "" : "a train is shown at the platforms only from 511's live times"].filter(Boolean).join("; ")}.`}
         />
       </section>
       {/* Under the board, not over it: 511's notices arrive after the timetable, and here they move only the links below. */}
@@ -194,6 +202,8 @@ export function StationView(p: StationViewProps) {
     const id = i >= 0 ? train?.stops[i + 1]?.stationId : undefined;
     return id ? corridor.station(id)?.name : undefined;
   };
+  // Only departures 511 gives a time for, and none from a stale view: the rest of the list is the timetable's.
+  const timed = new Map(stale ? [] : departures.filter((d) => d.provenance !== "schedule" && d.status !== "cancelled" && d.expectedAt).map((d) => [String(d.train), d] as const));
   const candidates = departures.length && !stale ? departures : clock === null ? [] : scheduledDepartures(board, clock);
   const next = clock === null ? [] : nextTrains(candidates, clock, drawn).flatMap((n) => {
     const track = trackFor(station.id, n.train, n.direction, board);
@@ -234,7 +244,7 @@ export function StationView(p: StationViewProps) {
         position="absolute"
         className={p.sheet.className}
       >
-        <StationSheet stationId={station.id} board={board} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} noLive={noLive} unheard={heard === "waiting" || heard === "unheard"} failed={failed} />
+        <StationSheet stationId={station.id} board={board} live={timed} here={here} notices={notices} from={from} clock={clock ?? Date.now()} stale={stale} noLive={noLive} unheard={heard === "waiting" || heard === "unheard"} failed={failed} />
         {p.foot ? <p className={cx(s.sheetFoot, "ct-text-small")}>{p.foot}</p> : null}
       </Sheet>
     </>

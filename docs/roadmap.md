@@ -20,15 +20,15 @@ WP25 and WP27 share `islands/BayMap.tsx` and the kit's Sheet; whoever merges sec
 
 - #239: what a tap on a dimmed shortcut does on iOS Safari is unchecked; Firefox and WebKit aren't in `playwright.config.ts` (they need a machine with root). Its other boxes are done.
 - #241: every box is done; it can be closed.
-- #263: the verify build now uses the live URL (a change on another branch). What remains is measuring `/map/` with the Sentry DSN set: the deploy's inline Sentry loader is in no measured build.
+- #263: `pnpm verify` now measures a build with the live URL. What remains is measuring `/map/` with the Sentry DSN set: the deploy's inline Sentry loader is in no measured build.
 
-**Open PR #273**, the weekly network refresh, is a draft because the diagram layout check fails (`ferry:oa` now has 3 stops, the layout 2): [`data/network.md`](data/network.md) › Diagram says how to fix it.
+**The next network refresh can fail the diagram check again.** The builder takes a line's stops from its longest weekday trip, and only the 06:25 Oakland & Alameda ferry calls at Main Street Alameda (#277). Taking the longest trip over every sampled day would hold it steady; that needs a real feed run.
 
 ## Waiting on the owner
 
 - **R2 secrets for train history.** Without the four in [`live-service.md`](live-service.md) › How each Caltrain train has run, nothing is kept across a restart.
 - **TomTom's clause 11.4** before `TOMTOM_API_KEY` goes on the public service ([`live-service.md`](live-service.md) › Traffic).
-- **LCP on the 2 s line** (#256, #136; the check now warns over 2 s and fails over 2.5): subset the two fonts (57 to 34 KB, as a new build step)? Inline each page's CSS?
+- **LCP on the 2 s line** (#256, #136; the check warns over 2 s and fails over 2.5, except on `/map/`, which only warns until its 4 to 5 s is fixed): subset the two fonts (57 to 34 KB, as a new build step)? Inline each page's CSS?
 - **The Lines view, on a real phone and with a mouse and pen:** scrolling, picks, the tabs, the ferries' chips; and the Key with a screen reader. Also its three open points, built as drawn: the feed's odd names ("Sfo", "Oak"), twelve Muni stops left undrawn, the uneven top of Caltrain's spine.
 - **Reversing direction with motion** (`docs/design/station-picker/`, boards 15 to 21): Now's hero reverse button, and the arrows' half turn.
 - **Countdowns:** boards round to the nearest minute, the hero counts on the minute, so they can differ by one.

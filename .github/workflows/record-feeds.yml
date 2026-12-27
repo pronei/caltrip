@@ -25,8 +25,8 @@ jobs:
       run:
         working-directory: services/live
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: services/live/go.mod
           cache-dependency-path: services/live/go.sum
@@ -59,7 +59,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           mv "$RUNNER_TEMP/bay" "$RUNNER_TEMP/measurement.md" "$RUNNER_TEMP/out/"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bay-recording
           path: ${{ runner.temp }}/out

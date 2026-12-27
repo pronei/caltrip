@@ -1,6 +1,7 @@
 // What the map draws, in @caltrip/data's terms: its stations with where they sit on the drawn line, and its
 // vehicles with the service and direction a TrainChip and a sentence about the train need.
 import type { Departure, Direction, Service, Station, VehiclePosition } from "@caltrip/data";
+import type { RunEnd } from "../lib/train-place";
 
 export type { Direction, Service };
 export type LngLat = [number, number];
@@ -21,6 +22,8 @@ export interface MapVehicle extends VehiclePosition {
   direction: Direction;
   /** Standing at `between[0]` with its doors open. */
   boarding: boolean;
+  /** The end of its run it is at, where the island has worked it out from the timetable (lib/train-run.ts). */
+  runEnd?: RunEnd | null;
 }
 
 /** A departure on the Station tier's board: a station board row with the train's direction and terminus. */
