@@ -1,3 +1,5 @@
+> A past task, kept as it was run. The briefs, notes and handoffs it names are deleted; read them in git at `7fd459f` (`git show 7fd459f:<path>`). The map's specs are now in `docs/map/`.
+
 The owner looked at the finished Lines view on 2026-12-15 and asked for seven changes, then a pass of visual polish. Build them on this branch, which holds the whole Lines run (the kit's Chip, WP30, WP32, WP31, their handoffs). The owner opens one pull request from it by hand.
 
 Read `CLAUDE.md` first (Runtime and commands, Component rules, Data honesty), then `docs/handoff/lines-run.md` and the three handoffs it names for what was built and where, and `docs/map.md` › Lines. The design is `docs/design/lines-view/` (board 29 is its spec). **The owner's points below are newer than the canvas, the notes and the briefs, and win where they differ**; each such place is said in the handoff.

@@ -1,3 +1,5 @@
+> A past task, kept as it was run. The briefs, notes and handoffs it names are deleted; read them in git at `7fd459f` (`git show 7fd459f:<path>`). The map's specs are now in `docs/map/`.
+
 Close three small open issues in pronei/caltrip and do a bounded round of housekeeping, as one pull request to `main`.
 
 Read `CLAUDE.md` first (Component rules, Data honesty, Runtime and commands), then each issue in full; the issue is the brief for its part. Use `gh issue view <n> --repo pronei/caltrip`, or, if `gh` has no login here, `curl -s https://api.github.com/repos/pronei/caltrip/issues/<n>` (the repository is public). This run ends in one pull request, so the "one PR per package" line in `CLAUDE.md` does not apply to it. Delivery owns the branch and the pull request, and the owner merges: do not push, open or merge a pull request, comment on issues or close them yourself. Everything else in `CLAUDE.md` holds.

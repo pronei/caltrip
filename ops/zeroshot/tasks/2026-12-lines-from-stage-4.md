@@ -1,3 +1,5 @@
+> A past task, kept as it was run. The briefs, notes and handoffs it names are deleted; read them in git at `7fd459f` (`git show 7fd459f:<path>`). The map's specs are now in `docs/map/`.
+
 **This run picks up an earlier one.** Read this section first; the task below it is the earlier run's and holds unchanged, except where this section says otherwise.
 
 The earlier run (`01a272ab-6483-77a1-8328-214d1d658c3b`) died with the machine on 2026-12-14, during stage 4's third review round. Its work is the branch you are on:
