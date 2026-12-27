@@ -960,10 +960,13 @@ test.describe("before its data comes, and without script", () => {
       await answered;
       await route.fallback();
     });
+    const asked = page.waitForRequest(/\/sse\/network(\?|$)/);
     await page.goto("/map/");
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
     // Effects wait for a frame or a 100 ms timer: step 400 ms of the page's time, well short of the 3 s.
     for (let i = 0; i < 4; i++) await page.clock.runFor(100);
+    // The client is a lazy chunk, and its 3 s start when it asks: the held clock doesn't hold the chunk.
+    await asked;
     return answer;
   }
 
