@@ -631,7 +631,10 @@ test.describe("the Systems button stays on screen", () => {
           await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [SYSTEMS_KEY, JSON.stringify(set)]);
           await open(page, "/map/", { network: NETWORK });
           // The longest short words the live label takes here: the kept copy's (lib/sources.ts).
-          await page.getByRole("button", { name: /Where this data comes from$/ }).locator("> span[aria-hidden]").last().evaluate((e) => (e.textContent = "Last copy · 12 min"));
+          await page.getByRole("button", { name: /Where this data comes from$/ }).evaluate((b) => {
+            b.querySelector("span:not(.ct-motion)")!.textContent = "Last copy";
+            b.nextElementSibling!.textContent = " · 12 min";
+          });
           const m = await measure(page);
           expect(m.text).toBe(width < 460 ? narrow : full);
           expect(m.right).toBeGreaterThanOrEqual(m.margin - 0.5);
@@ -1443,12 +1446,17 @@ test.describe("the cards and the sheet, on a phone", () => {
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
       const sheet = page.locator('section[class*="_sheet_"]');
       await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      // Doors lasts 220ms, less than a busy machine can take between the click and the next look, so the sheet writes down
+      // what moved: a transition already over by then still counts.
+      await sheet.evaluate((el: HTMLElement) => {
+        el.dataset.moved = "";
+        el.addEventListener("transitionrun", (e) => { if (e.target === el) el.dataset.moved += `${e.propertyName} `; });
+      });
       await page.getByRole("button", { name: "Show the whole sheet" }).click();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
-      const moving = await sheet.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty));
-      if (motion === "reduce") expect(moving).not.toContain("height");
-      else expect(moving).toContain("height");
+      if (motion !== "reduce") await expect(sheet).toHaveAttribute("data-moved", /\bheight\b/);
       await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      if (motion === "reduce") await expect(sheet).not.toHaveAttribute("data-moved", /\bheight\b/);
       const box = (await sheet.boundingBox())!;
       expect(Math.round(box.y)).toBe(72);
       expect(Math.round(box.y + box.height)).toBe(844);
