@@ -1,30 +1,38 @@
-/* The label: the mark, its words and (as a button) a chevron. 44px to touch, 18px to the layout. */
-.label, .button { display: inline-flex; align-items: center; gap: var(--ct-space-2); font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
+/* The label: the mark, its words and (as a button) their age and a chevron. 44px to touch, 18px to the layout. */
+.label, .pill { display: inline-flex; align-items: center; font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
+.label { gap: var(--ct-space-2); }
 .label, .root { width: max-content; }
 .track { fill: var(--ct-ink-3); }
 .root { position: relative; display: inline-flex; flex: none; margin: -13px calc(-1 * var(--ct-space-2)); }
+.pill { position: relative; isolation: isolate; box-sizing: border-box; min-height: var(--ct-target); padding-right: var(--ct-space-2); }
+/* The button holds the mark and the words; the age and the chevron stand beside it. Not positioned itself, so that its
+   ::before (the ground and the focus ring) and ::after (what a press lands on) are the pill's size. */
 .button {
-  position: relative; isolation: isolate; min-height: var(--ct-target); margin: 0; padding: 0 var(--ct-space-2); border: 0;
-  border-radius: var(--ct-radius-pill); background: none; text-align: left; cursor: pointer;
+  display: inline-flex; align-items: center; align-self: stretch; gap: var(--ct-space-2); margin: 0; padding: 0 0 0 var(--ct-space-2); border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; white-space: inherit; cursor: pointer;
 }
+.button::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--ct-radius-pill); }
 /* The ground: 32px tall, inside the 44px target. */
 .button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: var(--ct-radius-pill); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
-.button:hover, .button[aria-expanded="true"] { color: var(--ct-ink); }
+.button:is(:hover, [aria-expanded="true"]), .button:is(:hover, [aria-expanded="true"]) ~ * { color: var(--ct-ink); }
 .button:hover::before, .button[aria-expanded="true"]::before { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 .button:active::before { background: var(--ct-hairline); box-shadow: inset 0 0 0 1px var(--ct-border); }
 /* On a floating pill, under its title: the 44px reach up over the title, not below the pill over what is behind it. */
 .bare { margin-block: -20px -6px; }
-.bare .button { padding-top: 14px; }
+.bare .pill { padding-top: 14px; }
+.bare .button { margin-top: -14px; padding-top: 14px; }
 .bare .button::before { inset: 18px 2px 4px; background: none; box-shadow: none; }
 .bare .card { margin-top: var(--ct-space-2); }
 .button:focus-visible { outline: none; }
 .button:focus-visible::before { outline: 3px solid var(--ct-link); outline-offset: 1px; }
-/* The words hold the width of "59 s", so the chevron stays put from second to second. */
-.hold { min-width: 90px; }
-.holdShort { min-width: 62px; }
+/* The pill holds the width of "59 s", so the chevron stays put from second to second. */
+.hold { min-width: 144px; }
+.holdShort { min-width: 116px; }
+/* Its leading space is the one after the button's words. It takes the slack, so the chevron is at the pill's end. */
+.since { flex: 1 0 auto; white-space: pre; }
 .age { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; word-spacing: -.32em; }
-.chevron { flex: none; width: 12px; height: 12px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
-.button[aria-expanded="true"] .chevron { transform: scaleY(-1); }
+.chevron { flex: none; width: 12px; height: 12px; margin-left: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.button[aria-expanded="true"] ~ .chevron { transform: scaleY(-1); }
 
 /* The card's place: 6px under the ground, lined up with the trigger, moved sideways to stay in the viewport. It Rolls in and out. */
 .card {

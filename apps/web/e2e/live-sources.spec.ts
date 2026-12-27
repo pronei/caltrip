@@ -80,7 +80,16 @@ const SCREENS = [
 const SIZES = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
 const trigger = (page: Page, index = 0) => page.getByRole("button", { name: /Where this data comes from$/ }).nth(index);
 const cardOf = async (page: Page, index = 0) => page.locator(`[id="${await trigger(page, index).getAttribute("aria-controls")}"]`);
-const words = (page: Page, index = 0) => trigger(page, index).locator("> span[aria-hidden]").last();
+/** The label as it is seen: the button's words and the age beside them, without the text only a screen reader gets. */
+const label = (page: Page, index = 0) => trigger(page, index).locator("..").evaluate(seen);
+/** What the button itself shows. */
+const shown = (page: Page, index = 0) => trigger(page, index).evaluate(seen);
+const seen = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(".ct-sr").forEach((e) => e.remove());
+  return copy.textContent!.replace(/\s+/g, " ").trim();
+};
+const says = (page: Page, words: RegExp, index = 0) => expect.poll(() => label(page, index), { timeout: 30_000 }).toMatch(words);
 
 for (const size of SIZES) {
   test.describe(`at ${size.width}`, () => {
@@ -89,10 +98,16 @@ for (const size of SIZES) {
       test(`${s.name}: the label, its card's rows, on screen and clear of axe in both themes`, async ({ page }) => {
         await open(page, s.path);
         const compact = s.tight && size.width < 600;
-        await expect(words(page, s.index)).toHaveText(compact ? /^Live · \d+ s$/ : s.full, { timeout: 30_000 });
-        const box = (await trigger(page, s.index).boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(44);
+        await says(page, compact ? /^Live · \d+ s$/ : s.full, s.index);
         await trigger(page, s.index).scrollIntoViewIfNeeded();
+        // The whole pill is the button's, the age and the chevron too: 44px to touch.
+        const pill = await trigger(page, s.index).evaluate((b) => {
+          const r = b.parentElement!.getBoundingClientRect(), mid = r.top + r.height / 2;
+          const at: [number, number][] = [[r.left + 2, mid], [r.right - 2, mid], [r.right - 14, mid], [r.left + r.width / 2, r.top + 1], [r.left + r.width / 2, r.bottom - 1]];
+          return { height: r.height, hits: at.map(([x, y]) => document.elementFromPoint(x, y) === b) };
+        });
+        expect(pill.height).toBeGreaterThanOrEqual(44);
+        expect(pill.hits).toEqual([true, true, true, true, true]);
         await trigger(page, s.index).click();
         const card = await cardOf(page, s.index);
         await expect(card).toBeVisible();
@@ -101,8 +116,16 @@ for (const size of SIZES) {
         expect(c.x).toBeGreaterThanOrEqual(8);
         expect(c.x + c.width).toBeLessThanOrEqual(size.width - 8 + 0.5);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll").toBe(true);
-        // While it has focus the button's name keeps the age it was read with (kit README), so it is checked without.
-        await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+        // With focus on it, and after the age has moved on (Alerts' is in minutes), the button's name holds what it shows.
+        const b = trigger(page, s.index);
+        await expect(b).toBeFocused();
+        if (s.name !== "alerts") {
+          const before = await label(page, s.index);
+          await page.clock.fastForward(2_000);
+          await expect.poll(() => label(page, s.index)).not.toBe(before);
+        }
+        await expect(b).toHaveAccessibleName("Live. Where this data comes from");
+        expect(await shown(page, s.index)).toBe("Live");
         for (const scheme of ["light", "dark"] as const) {
           await page.emulateMedia({ colorScheme: scheme });
           const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
@@ -122,7 +145,7 @@ test.describe("how it behaves", () => {
   test("on the map, a press outside closes the card and picks nothing", async ({ page }) => {
     await open(page, "/map/");
     await page.waitForSelector('[class*="_shell_"][class*="_ready_"]', { timeout: 30_000 });
-    await expect(words(page)).toHaveText(/^Live/);
+    await says(page, /^Live/);
     await trigger(page).click();
     const p = await page.evaluate(() => {
       const w = window as unknown as { __caltripTrains(): { id: string; at: [number, number] }[]; __caltripMap: { project(p: [number, number]): { x: number; y: number }; getContainer(): HTMLElement } };
@@ -138,7 +161,7 @@ test.describe("how it behaves", () => {
 
   test("the keyboard: focus opens it after a rest, Escape closes it, Enter opens it, and focus stays put", async ({ page }) => {
     await open(page, "/stations/san-francisco/");
-    await expect(words(page)).toHaveText(/^Live/);
+    await says(page, /^Live/);
     await trigger(page).focus();
     const card = await cardOf(page);
     await expect(card).toBeVisible();
@@ -152,11 +175,12 @@ test.describe("how it behaves", () => {
 
   test("alerts late, and no live service: the label and the page say so, and live data arriving moves nothing", async ({ page, browser }) => {
     await open(page, "/stations/san-francisco/", { ...VIEWS, "station/san-francisco": { ...station, alertsAsOf: iso(560), alertsStale: true } });
-    await expect(words(page)).toHaveText(/^Live · \d+ s ago, alerts late$/);
+    await says(page, /^Live · \d+ s ago, alerts late$/);
+    await expect(trigger(page)).toHaveAccessibleName("Live, alerts late. Where this data comes from");
     const y = (p: Page) => p.locator('[role="tabpanel"]:not([hidden])').evaluate((e) => e.getBoundingClientRect().top);
     const other = await (await browser.newContext({ viewport: SIZES[1], serviceWorkers: "block", reducedMotion: "reduce" })).newPage();
     await open(other, "/stations/san-francisco/", null);
-    await expect(words(other)).toHaveText("Timetable");
+    await says(other, /^Timetable$/);
     await expect(other.locator('[role="tabpanel"] li').first()).toBeVisible();
     await expect(other.getByText("From the published timetable.").first()).toBeVisible();
     expect(await y(other)).toBe(await y(page));

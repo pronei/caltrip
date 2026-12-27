@@ -44,27 +44,49 @@ const panel = () => document.getElementById(button().getAttribute("aria-controls
 const mouseClick = () => act(() => { button().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
 const key = (k: string) => act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); });
 
-const words = () => button().querySelector("span[aria-hidden]:not(.ct-motion)")!.textContent;
+/** An element's text without what `hide` matches. */
+const text = (el: Element, hide: string) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(hide).forEach((e) => e.remove());
+  return copy.textContent!;
+};
+/** The wrapper with the pointer's listeners: the pill and the card in it. */
+const wrap = () => panel().parentElement!;
+/** The whole label as it is seen, the card aside. */
+const words = () => text(wrap(), ".ct-sr, [role=group]");
+/** What the button itself shows, and what it is called. */
+const shown = () => text(button(), ".ct-sr");
+const name = () => button().getAttribute("aria-label") ?? text(button(), "[aria-hidden=true]");
 
 describe("Sources", () => {
-  it("is one button named by the words on it and what it opens", () => {
-    expect(button().getAttribute("aria-label")).toBe("Live · 8 s ago. Where this data comes from");
+  it("is one button named by its state and what it opens", () => {
+    expect(name()).toBe("Live. Where this data comes from");
     expect(button().getAttribute("aria-expanded")).toBe("false");
+    render({ state: "partly", ageSeconds: 9, late: "alerts" });
+    expect(name()).toBe("Live, alerts late. Where this data comes from");
     render({ state: "partly", ageSeconds: 9, late: "alerts", compact: true });
-    expect(button().getAttribute("aria-label")).toBe("Alerts late. Where this data comes from");
+    expect(name()).toBe("Alerts late. Where this data comes from");
     expect(host.querySelector("[aria-live], [role=status]")).toBeNull();
   });
 
-  it("while it has focus its name doesn't tick, and changes only with the state", () => {
+  it("while it has focus the age ticks on screen, and its name still holds what it shows and doesn't change", () => {
     act(() => button().focus());
+    const before = name();
     render({ state: "live", ageSeconds: 9 });
+    expect(document.activeElement).toBe(button());
     expect(words()).toBe("Live · 9 s ago");
-    expect(button().getAttribute("aria-label")).toBe("Live · 8 s ago. Where this data comes from");
+    expect(shown()).not.toBe("");
+    expect(name()).toContain(shown());
+    expect(name()).toBe(before);
     render({ state: "stale", ageSeconds: 180 });
-    expect(button().getAttribute("aria-label")).toBe("Stale · 3 min. Where this data comes from");
-    act(() => button().blur());
-    render({ state: "stale", ageSeconds: 240 });
-    expect(button().getAttribute("aria-label")).toBe("Stale · 4 min. Where this data comes from");
+    expect(words()).toBe("Stale · 3 min");
+    expect(name()).toBe("Stale. Where this data comes from");
+  });
+
+  it("the age is plain text beside the button, for a screen reader to read", () => {
+    const age = button().nextElementSibling!;
+    expect(age.textContent).toBe(" · 8 s ago");
+    expect(age.closest("[aria-hidden]")).toBeNull();
   });
 
   it("has the card's content in the page from the first render, hidden", () => {
@@ -109,11 +131,10 @@ describe("Sources", () => {
 
   it("with a mouse, opens after a rest on hover or keyboard focus, and closes when they leave", () => {
     vi.useFakeTimers();
-    const wrap = button().parentElement!;
-    act(() => { wrap.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); wrap.dispatchEvent(new PointerEvent("pointerenter")); });
+    act(() => { wrap().dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); wrap().dispatchEvent(new PointerEvent("pointerenter")); });
     act(() => { vi.advanceTimersByTime(400); });
     expect(panel().hidden).toBe(false);
-    act(() => { wrap.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); wrap.dispatchEvent(new PointerEvent("pointerleave")); });
+    act(() => { wrap().dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); wrap().dispatchEvent(new PointerEvent("pointerleave")); });
     act(() => { vi.advanceTimersByTime(250); });
     expect(panel().hidden).toBe(true);
     act(() => button().focus());
@@ -126,13 +147,14 @@ describe("Sources", () => {
 
   it("shield: a press beside an opened card lands on the shield, which only closes the card", () => {
     render({ state: "live", ageSeconds: 8, shield: true });
-    const under = () => button().parentElement!.firstElementChild as HTMLElement;
-    expect(under()).toBe(button());
+    const pill = button().parentElement!;
+    const under = () => wrap().firstElementChild as HTMLElement;
+    expect(under()).toBe(pill);
     mouseClick();
-    expect(under()).not.toBe(button());
+    expect(under()).not.toBe(pill);
     act(() => under().click());
     expect(panel().hidden).toBe(true);
-    expect(under()).toBe(button());
+    expect(under()).toBe(pill);
   });
 });
 
