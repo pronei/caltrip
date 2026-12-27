@@ -1,0 +1,18 @@
+/* Two rails and a train between them. The upper rail and the train take the state's colour; the lower one its own when it is late. */
+.root { display: inline-block; flex: none; line-height: 0; fill: var(--ct-good); }
+.root svg { display: block; overflow: visible; }
+.partly .low, .stale { fill: var(--ct-late-ink); }
+.timetable { fill: var(--ct-ink-3); }
+.offline { fill: var(--ct-ink-2); }
+.illustrative { fill: var(--ct-sand-ink); }
+.root rect, .root circle { transition: fill var(--ct-dur-roll) var(--ct-ease-roll); }
+/* The train Arrives along the rails, 8px, when live data does. */
+.train { --ct-from-x: calc(-1 * var(--ct-travel-2)); --ct-from-y: 0; }
+/* The pulse's still twin: the rails run on by a third of the mark, faded, so open-ended still means live. */
+.reach { display: none; opacity: .45; }
+.still .reach { display: inline; }
+@media (prefers-reduced-motion: reduce) {
+  .run { display: none; }
+  .reach { display: inline; }
+  .root rect, .root circle { transition: none; }
+}

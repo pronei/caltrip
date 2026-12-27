@@ -1,0 +1,45 @@
+/* The label: the mark, its words and (as a button) a chevron. 44px to touch, 18px to the layout. */
+.label, .button { display: inline-flex; align-items: center; gap: var(--ct-space-2); font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); white-space: nowrap; }
+.label, .root { width: max-content; }
+.track { fill: var(--ct-ink-3); }
+.root { position: relative; display: inline-flex; flex: none; margin: -13px calc(-1 * var(--ct-space-2)); }
+.button {
+  position: relative; isolation: isolate; min-height: var(--ct-target); margin: 0; padding: 0 var(--ct-space-2); border: 0;
+  border-radius: var(--ct-radius-pill); background: none; text-align: left; cursor: pointer;
+}
+/* The ground: 32px tall, inside the 44px target. */
+.button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: var(--ct-radius-pill); transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.button:hover, .button[aria-expanded="true"] { color: var(--ct-ink); }
+.button:hover::before, .button[aria-expanded="true"]::before { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
+.button:active::before { background: var(--ct-hairline); box-shadow: inset 0 0 0 1px var(--ct-border); }
+/* On a floating pill, under its title: the 44px reach up over the title, not below the pill over what is behind it. */
+.bare { margin-block: -20px -6px; }
+.bare .button { padding-top: 14px; }
+.bare .button::before { inset: 18px 2px 4px; background: none; box-shadow: none; }
+.bare .card { margin-top: var(--ct-space-2); }
+.button:focus-visible { outline: none; }
+.button:focus-visible::before { outline: 3px solid var(--ct-link); outline-offset: 1px; }
+/* The words hold the width of "59 s", so the chevron stays put from second to second. */
+.hold { min-width: 90px; }
+.holdShort { min-width: 62px; }
+.age { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; word-spacing: -.32em; }
+.chevron { flex: none; width: 12px; height: 12px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.button[aria-expanded="true"] .chevron { transform: scaleY(-1); }
+
+/* The card's place: 6px under the ground, lined up with the trigger, moved sideways to stay in the viewport. It Rolls in and out. */
+.card {
+  position: absolute; z-index: 30; top: 100%; width: min(344px, calc(100vw - 16px)); translate: var(--ct-tip-shift, 0px) 0;
+  transition: opacity var(--ct-dur-roll) var(--ct-ease-roll), display var(--ct-dur-roll) allow-discrete;
+}
+.card[hidden] { display: none; opacity: 0; }
+@starting-style { .card { opacity: 0; } }
+.start { left: 0; }
+.end { right: 0; }
+.above { top: auto; bottom: 100%; }
+/* On a screen that doesn't scroll (the map) and is short, a phone held sideways, the card scrolls. */
+@media (max-height: 600px) { .bare .card { max-height: calc(100dvh - 80px); overflow-y: auto; border-radius: var(--ct-radius-control); } }
+.shield { position: fixed; inset: 0; z-index: 29; }
+
+@media (prefers-reduced-motion: reduce) {
+  .button::before, .card { transition: none; }
+}

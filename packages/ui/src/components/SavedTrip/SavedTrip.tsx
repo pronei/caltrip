@@ -33,16 +33,16 @@ export type SavedTripProps = {
   now: Date;
   /** IANA zone the clock is read in; defaults to the line's, America/Los_Angeles. */
   timeZone?: string;
-  /** Age of live data for the LiveDot; omit for schedule only. */
-  ageSeconds?: number;
-  /** The service's own verdict on whether the live data is stale; omit to judge by `ageSeconds` (90 s). */
-  stale?: boolean;
+  /** Beside the eyebrow: Sources, the live mark with its age and its card. */
+  live?: ReactNode;
   /** The next few trains on the same trip. */
   alsoLeaving?: DepartureRowProps[];
   /** A class on the "Also leaving" block, so a page can hide it where another list beside the card already shows those trains (Now from 960px). */
   alsoLeavingClassName?: string;
   /** Adds a Provenance line at the foot of the card. */
   source?: ProvenanceSource;
+  /** That line's sentence. Without `source` it stands alone, on a card whose Sources says the rest. */
+  sourceDetail?: string;
   /** Replace the DayPart eyebrow: "Last train tonight", "First train this morning". */
   eyebrow?: string;
   /** A sand strip under the title for what the rider must know before anything else (the last train, when service resumes). */
@@ -60,7 +60,7 @@ export type SavedTripProps = {
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], alsoLeavingClassName, source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, live, alsoLeaving = [], alsoLeavingClassName, source, sourceDetail, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
   const headingId = useId();
   const nowMin = minutesSinceMidnight(now, timeZone);
   // The clock wraps at midnight but GTFS times don't ("24:05"); a train more than 12 h "ago" is tomorrow's.
@@ -70,7 +70,7 @@ export function SavedTrip(props: SavedTripProps) {
   const reverseLabel = `Reverse trip: ${to} to ${from}`;
   return (
     <section className={cx(s.root, className)} aria-labelledby={headingId}>
-      <DayPart now={now} timeZone={timeZone} ageSeconds={ageSeconds} stale={stale} label={eyebrow} />
+      <DayPart now={now} timeZone={timeZone} live={live} label={eyebrow} />
       <div className={s.head}>
         <h1 id={headingId} className={s.title}>
           <span className={s.place}>{from}</span><span className={s.arrow}><Icon name="arrow-right" size={20} /></span><span className="ct-sr"> to </span><wbr /><span className={s.place}>{to}</span>
@@ -118,7 +118,7 @@ export function SavedTrip(props: SavedTripProps) {
           </ul>
         </div>
       ) : null}
-      {source ? <Provenance source={source} className={s.provenance} /> : null}
+      {source || sourceDetail ? <Provenance source={source} detail={sourceDetail} className={s.provenance} /> : null}
     </section>
   );
 }

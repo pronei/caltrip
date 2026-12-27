@@ -43,6 +43,10 @@
 @keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(var(--ct-signal-scale, 2.75)); opacity: 0; } }
 .ct-signal { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
 
+/* Signal along the track (LiveMark): a copy of a rail widens from its centre and fades, while the train and the rails stay put. */
+@keyframes ct-signal-run { from { transform: scaleX(1); opacity: .6; } to { transform: scaleX(2.25); opacity: 0; } }
+.ct-signal-run { transform-box: fill-box; transform-origin: center; animation: ct-signal-run var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
+
 @keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 .ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
 
@@ -53,5 +57,5 @@
 .ct-arrive-solid.ct-stagger { animation-fill-mode: backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
+  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-signal-run, .ct-shimmer, .ct-stagger { animation: none; }
 }

@@ -64,7 +64,7 @@ describe("one motion grammar", () => {
 
   it("motion.css defines every grammar class with a reduced-motion twin", () => {
     const css = readFileSync(join(root, MOTION), "utf8");
-    for (const c of ["ct-arrive", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-shimmer", "ct-stagger"]) {
+    for (const c of ["ct-arrive", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-signal-run", "ct-shimmer", "ct-stagger"]) {
       expect(css).toContain(`.${c}`);
     }
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
