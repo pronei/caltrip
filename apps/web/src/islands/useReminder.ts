@@ -50,10 +50,15 @@ export function writeReminders(list: StoredReminder[]) {
 export const sameTrip = (a: ReminderTrip, b: ReminderTrip): boolean =>
   a.operator === b.operator && a.trip === b.trip && a.stop === b.stop && Date.parse(a.scheduledAt) === Date.parse(b.scheduledAt);
 
-/** When it rings (ms), as the service last said; without that, the lead before the timetable's departure. */
+/** When it rings (ms), as the service said when it was set; without that, the lead before the timetable's departure. */
 const ringsAt = (r: StoredReminder): number => Date.parse(r.fireAt) || Date.parse(r.scheduledAt) - r.leadMinutes * 60_000;
-/** Still to ring. Afterwards it is over, whether or not a page was open to hear the worker say so. */
-export const pending = (r: StoredReminder, now: number): boolean => ringsAt(r) > now;
+/**
+ * When the service has dropped it for certain (ms): 15 minutes after the timetable's departure. A later delay moves the
+ * ring past `ringsAt`, so until this it can still ring, and can be removed.
+ */
+const endsAt = (r: StoredReminder): number => Date.parse(r.expiresAt) || Date.parse(r.scheduledAt) + 15 * 60_000;
+/** The service may still hold it. Afterwards it is over, whether or not a page was open to hear the worker say it rang. */
+export const pending = (r: StoredReminder, now: number): boolean => endsAt(r) > now;
 
 /** `p`, or a rejection after `ms`: the browser's push calls have no deadline of their own. */
 export function within<T>(p: Promise<T>, ms = 10_000): Promise<T> {
@@ -188,8 +193,8 @@ export function useReminder(target: ReminderTarget | null, { offsetMs = 0, clock
     }
     return target ? when(Date.parse(target.scheduledAt), () => { drop(); setToast(null); }) : undefined;
   }, [key, offsetMs]);
-  // Once a reminder's time has come it leaves the list.
-  const next = held ? ringsAt(held) : 0;
+  // Once the service has dropped a reminder it leaves the list.
+  const next = held ? endsAt(held) : 0;
   useEffect(() => {
     const over = () => { const all = readReminders(), left = all.filter((r) => pending(r, now())); if (left.length < all.length) writeReminders(left); };
     if (clockKnown) over();
@@ -224,7 +229,7 @@ export function useReminder(target: ReminderTarget | null, { offsetMs = 0, clock
   const undo = (r: StoredReminder, k: string) => {
     const run = begin(k, "saving");
     if (!run) return;
-    load().then((m) => m.removeReminder(r.id)).catch(() => false)
+    load().then((m) => m.removeReminder(r)).catch(() => false)
       .then((ok) => run.finish(ok ? null : { key: k, help: "Couldn't remove it, so it will still ring. Try again." }));
   };
 

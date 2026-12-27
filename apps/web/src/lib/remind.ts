@@ -6,7 +6,7 @@
  *
  * Every function takes the operator, trip, stop, time and lead it is about; the only defaults are the three constants.
  */
-import { deleteReminder, fetchPushKey, putReminder, type ReminderError, type ReminderOptions } from "@caltrip/data/live/reminders";
+import { deleteReminder, fetchPushKey, putReminder, type ReminderError, type ReminderOptions, type ReminderTrip } from "@caltrip/data/live/reminders";
 import { askPermission, cancelledWords, pending, readReminders, sameTrip, supportState, within, writeReminders, type ReminderTarget, type StoredReminder } from "../islands/useReminder";
 import { LIVE_URL } from "./mode";
 
@@ -76,7 +76,8 @@ async function subscribed(o: Options): Promise<PushSubscription> {
   if (have) {
     const its = new Uint8Array(have.options?.applicationServerKey ?? new ArrayBuffer(0));
     if (its.length === want.length && its.every((b, i) => b === want[i])) return have;
-    await within(have.unsubscribe());
+    // The reminders posted with it can't ring from here on, even if the browser takes past the deadline to say so.
+    await within(have.unsubscribe().then(() => loseHold(readReminders().filter((r) => r.endpoint === have.endpoint))));
   }
   try {
     return await within(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want }));
@@ -86,6 +87,19 @@ async function subscribed(o: Options): Promise<PushSubscription> {
     if (["NotAllowedError", "NotSupportedError", "SecurityError"].includes((e as { name?: string } | null)?.name ?? "")) throw new Stop({ state: Notification.permission === "denied" ? "blocked" : "unavailable" });
     throw e;
   }
+}
+
+/** The last step under way for each trip. */
+const turns = new Map<string, Promise<unknown>>();
+/**
+ * Runs `f` once the trip's last step has settled. A reminder posted again under another endpoint gets another id, so an
+ * Undo in the meantime waits for that id; removing only the old one would leave the new one to ring.
+ */
+function inTurn<T>(t: ReminderTrip, f: () => Promise<T>): Promise<T> {
+  const key = [t.operator, t.trip, t.stop, Date.parse(t.scheduledAt)].join("|");
+  const turn = (turns.get(key) ?? Promise.resolve()).then(f, f);
+  turns.set(key, turn);
+  return turn;
 }
 
 /** Posts one reminder and keeps it on this device. */
@@ -108,9 +122,12 @@ async function repost(sub: PushSubscription, o: Options) {
   const now = o.now ?? Date.now();
   for (const r of readReminders()) {
     if (r.endpoint === sub.endpoint || !pending(r, now)) continue;
-    const out = await post(r, r.leadMinutes, sub, o);
-    if (out.state === "failed" && FINAL.includes(out.error)) writeReminders(readReminders().filter((x) => x.id !== r.id));
-    else if (out.state !== "set") loseHold([r]);
+    await inTurn(r, async () => {
+      if (!readReminders().some((x) => x.id === r.id)) return; // removed since
+      const out = await post(r, r.leadMinutes, sub, o);
+      if (out.state === "failed" && FINAL.includes(out.error)) writeReminders(readReminders().filter((x) => x.id !== r.id));
+      else if (out.state !== "set") loseHold([r]);
+    });
   }
 }
 /** Nothing will ring for these until they are posted again: an empty endpoint says so, and the next visit tries. */
@@ -133,7 +150,7 @@ export async function setReminder(t: ReminderTarget, lead: number, o: Options & 
     o.onSaving?.();
     dropOldKeys();
     const sub = await subscribed(o);
-    const out = await post(t, lead, sub, o);
+    const out = await inTurn(t, () => post(t, lead, sub, o));
     await repost(sub, o);
     return out;
   } catch (e) {
@@ -149,10 +166,13 @@ export async function changeLead(t: ReminderTarget, lead: number, o: Parameters<
 }
 
 /** Undo. False when the service didn't answer: the reminder is still set, and still rings. */
-export async function removeReminder(id: string, o: Options = {}): Promise<boolean> {
-  const res = await deleteReminder(id, service(o));
-  if (res.ok) writeReminders(readReminders().filter((r) => r.id !== id));
-  return res.ok;
+export function removeReminder(reminder: StoredReminder, o: Options = {}): Promise<boolean> {
+  return inTurn(reminder, async () => {
+    const id = readReminders().find((r) => sameTrip(r, reminder))?.id ?? reminder.id;
+    const res = await deleteReminder(id, service(o));
+    if (res.ok) writeReminders(readReminders().filter((r) => r.id !== id));
+    return res.ok;
+  });
 }
 
 /** On a visit with reminders pending: if this browser's subscription has changed or expired, post them again. */

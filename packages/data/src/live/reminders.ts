@@ -83,7 +83,7 @@ export interface ReminderOptions {
   timeoutMs?: number;
 }
 
-/** The answer and its JSON (null when it isn't any), or why there is none. The deadline covers the body too. */
+/** The answer and its JSON (null when it isn't any), or why there is none. The deadline covers the body too; a refusal whose body misses it still has its status and headers. */
 async function send(path: string, init: RequestInit, o: ReminderOptions): Promise<{ ok: true; status: number; body: unknown } | ReminderFailure> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), o.timeoutMs ?? 10_000);
@@ -91,7 +91,7 @@ async function send(path: string, init: RequestInit, o: ReminderOptions): Promis
   try {
     res = await (o.fetch ?? fetch)(`${o.baseUrl.replace(/\/+$/, "")}${path}`, { ...init, signal: stop.signal });
     body = await res.json().catch(() => null);
-    if (stop.signal.aborted) throw stop.signal.reason;
+    if (stop.signal.aborted && res.ok) throw stop.signal.reason;
   } catch {
     return { ok: false, error: "unreachable", status: 0 };
   } finally {

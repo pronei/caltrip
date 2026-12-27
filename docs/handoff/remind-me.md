@@ -23,7 +23,7 @@ The app's half (docs/roadmap/remind-me.md, milestones 7 to 10). The kit's pictur
 - `remind.spec.ts` runs on `channel: "chromium"`: Playwright's headless shell answers "denied" for notifications whatever is granted. `playwright install chromium` brings both.
 
 ## Known bugs and rough edges
-- The ring time on the button is the service's answer from when the reminder was set. A delay reported later moves the reminder but not that figure, and the button goes back to rest at the figure's time.
+- The ring time on the button is the service's answer from when the reminder was set. A delay reported later moves the reminder but not that figure. The button stays set, and can remove the reminder, until the worker says it rang or 15 minutes after the timetable's departure, when the service drops it; a reminder that rang with no page open still reads as set until then.
 - On a cancelled train the button is inert but not `aria-disabled`: the kit does that only for asking, saving and offline. The same goes for pressing again while "Allow notifications…" shows, which the kit doesn't pass on; the page gives the button back after 20 s instead.
 - A picked lead is marked once the service has taken it, not on the tap.
 

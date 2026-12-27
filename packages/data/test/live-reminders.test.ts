@@ -69,6 +69,11 @@ describe("setting a reminder", () => {
     const stalls = vi.fn<typeof fetch>(async (_, init) => new Response(new ReadableStream({ start: (c) => init!.signal!.addEventListener("abort", () => c.error(init!.signal!.reason)) })));
     expect(await putReminder(request, { ...at(stalls), timeoutMs: 5 })).toEqual({ ok: false, error: "unreachable", status: 0 });
   });
+
+  it("keeps a refusal's status and Retry-After when its body never ends", async () => {
+    const stalls = vi.fn<typeof fetch>(async (_, init) => new Response(new ReadableStream({ start: (c) => init!.signal!.addEventListener("abort", () => c.error(init!.signal!.reason)) }), { status: 429, headers: { "retry-after": "60" } }));
+    expect(await putReminder(request, { ...at(stalls), timeoutMs: 5 })).toEqual({ ok: false, error: "too-many-requests", status: 429, retryAfterSeconds: 60 });
+  });
 });
 
 describe("deleting a reminder", () => {

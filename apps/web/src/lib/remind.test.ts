@@ -29,7 +29,7 @@ const subscription = (endpoint: string, key = KEY) => ({
   unsubscribe: vi.fn(async () => { sub = null; return true; }),
 });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-const receipt = (b: any) => ({ id: `id-${b.trip}`, fireAt: new Date(Date.parse(b.scheduledAt) - b.leadMinutes * 60_000).toISOString(), basis: "timetable", expiresAt: b.scheduledAt });
+const receipt = (b: any) => ({ id: `id-${b.trip}`, fireAt: new Date(Date.parse(b.scheduledAt) - b.leadMinutes * 60_000).toISOString(), basis: "timetable", expiresAt: new Date(Date.parse(b.scheduledAt) + 15 * 60_000).toISOString() });
 const permission = (p: NotificationPermission) => { (Notification as any).permission = p; };
 const online = (on: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(on);
 
@@ -130,6 +130,17 @@ describe("setting a reminder", () => {
     expect(store.readReminders().every((r) => r.endpoint === "https://push.example/2")).toBe(true);
   });
 
+  it("counts on none of the old ones when the new subscription can't be had, until they are posted again", async () => {
+    await remind.setReminder(other, 10);
+    sub = subscription("https://push.example/old", OLD_KEY);
+    store.writeReminders(store.readReminders().map((r) => ({ ...r, endpoint: "https://push.example/old" })));
+    subscribe.mockRejectedValueOnce(new DOMException("no", "AbortError"));
+    expect(await remind.setReminder(target, 10)).toMatchObject({ state: "failed" });
+    expect(store.readReminders().map((r) => [r.trip, r.endpoint])).toEqual([["R7", ""]]);
+    await remind.setReminder(target, 10);
+    expect(store.readReminders().map((r) => [r.trip, r.endpoint])).toEqual([["526", "https://push.example/2"], ["R7", "https://push.example/2"]]);
+  });
+
   it.each([["NotAllowedError", "unavailable"], ["AbortError", "failed"]])("a subscribe that ends in %s is %s", async (name, state) => {
     subscribe.mockRejectedValue(new DOMException("no", name));
     expect(await remind.setReminder(target, 10)).toMatchObject({ state });
@@ -145,11 +156,12 @@ describe("setting a reminder", () => {
 
   it("undoes, but not when the service didn't hear it", async () => {
     await remind.setReminder(target, 10);
+    const [set] = store.readReminders();
     deleteStatus = 429;
-    expect(await remind.removeReminder("id-526")).toBe(false);
+    expect(await remind.removeReminder(set!)).toBe(false);
     expect(store.readReminders()).toHaveLength(1);
     deleteStatus = 204;
-    expect(await remind.removeReminder("id-526")).toBe(true);
+    expect(await remind.removeReminder(set!)).toBe(true);
     expect(store.readReminders()).toEqual([]);
     expect(deletes.at(-1)).toMatch(/\/reminders\/id-526$/);
   });
@@ -191,8 +203,47 @@ describe("a later visit", () => {
   });
   it("leaves one whose train has gone alone", async () => {
     sub = null;
-    await remind.refreshReminders({ now: Date.parse(target.scheduledAt) });
+    await remind.refreshReminders({ now: Date.parse(target.scheduledAt) + 15 * 60_000 });
     expect(posts).toEqual([]);
+  });
+
+  describe("Undo while they are being posted again", () => {
+    /** The next POST is answered when the test says so, with an id for its endpoint as the service makes one. */
+    const held = () => {
+      const real = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+      let answer!: () => void;
+      const gate = new Promise<void>((r) => (answer = r));
+      reply = (b) => json(201, { ...receipt(b), id: `new-${b.trip}` });
+      vi.stubGlobal("fetch", async (u: string, i?: RequestInit) => { const res = await real(u, i); if (i?.method === "POST") await gate; return res; });
+      return answer;
+    };
+    const ids = () => deletes.map((u) => u.split("/").pop());
+
+    it("removes the new one, not only the one it replaces", async () => {
+      sub = subscription("https://push.example/new");
+      const answer = held(), [old] = store.readReminders();
+      const refreshed = remind.refreshReminders();
+      await vi.waitFor(() => expect(posts).toHaveLength(1));
+      const removed = remind.removeReminder(old!);
+      answer();
+      expect(await removed).toBe(true);
+      await refreshed;
+      expect(ids()).toContain("new-526");
+      expect(store.readReminders()).toEqual([]);
+    });
+    it("doesn't post one that was removed while another was being posted", async () => {
+      await remind.setReminder(other, 10);
+      posts = [];
+      sub = subscription("https://push.example/new");
+      const answer = held(), second = store.readReminders().find((r) => r.trip === "R7")!;
+      const refreshed = remind.refreshReminders();
+      await vi.waitFor(() => expect(posts).toHaveLength(1));
+      expect(await remind.removeReminder(second)).toBe(true);
+      answer();
+      await refreshed;
+      expect(posts.map((p) => p.trip)).toEqual(["526"]);
+      expect(store.readReminders().map((r) => r.id)).toEqual(["new-526"]);
+    });
   });
 });
 
@@ -235,7 +286,7 @@ describe("the lead and the device's storage", () => {
     expect(remind.leadFor("caltrain")).toBe(10);
     expect(await remind.changeLead(target, 20)).toMatchObject({ state: "set" });
     expect(store.readReminders()).toHaveLength(1);
-    expect(await remind.removeReminder("id-526")).toBe(true);
+    expect(await remind.removeReminder(store.readReminders()[0]!)).toBe(true);
     expect(store.readReminders()).toEqual([]);
   });
 });
@@ -335,41 +386,43 @@ describe("useReminder", () => {
     expect(got.remind).toMatchObject({ button: { state: "set", at: "18:14" }, note: { lead: 10, help: expect.stringMatching(/^6:14 PM counts 511's live times/) } });
   });
 
-  it("is over once it has rung, with no page open to hear it", async () => {
+  it("is over once the service has dropped it, with no page open to hear it ring", async () => {
     await remind.setReminder(target, 10);
     await remind.setReminder(other, 10);
-    vi.setSystemTime(Date.parse("2026-12-28T18:10:00-08:00"));
+    vi.setSystemTime(Date.parse("2026-12-28T18:35:00-08:00"));
     await mount();
     expect(state()).toBe("rest");
     expect(store.readReminders().map((r) => r.trip)).toEqual(["R7"]);
   });
 
-  it("goes to rest at the ring time while the page is open: the service's, not the timetable's", async () => {
-    reply = (b) => json(201, { ...receipt(b), fireAt: "2026-12-29T02:14:00Z", basis: "live" });
+  it("can still be removed after the time it was set for: a later delay moves the ring, and the service has it", async () => {
     await remind.setReminder(target, 10);
     await mount();
-    act(() => { vi.advanceTimersByTime(73 * 60_000); });
-    expect(state()).toBe("set");
+    act(() => { vi.advanceTimersByTime(75 * 60_000); }); // 6:15, and nothing has rung
+    expect(got.remind!.button).toMatchObject({ state: "set", at: "18:10" });
+    press();
+    await becomes("rest");
+    expect(deletes).toHaveLength(1);
+    expect(store.readReminders()).toEqual([]);
+  });
+
+  it.each(["as the service said", "without the service's word"])("goes to rest while the page is open when the service drops it, 15 min after the departure (%s)", async (how) => {
+    await remind.setReminder(target, 10);
+    if (how !== "as the service said") localStorage.setItem("caltrip.reminders", JSON.stringify(store.readReminders().map(({ fireAt: _, expiresAt: __, ...r }) => r)));
+    await mount();
+    act(() => { vi.advanceTimersByTime(94 * 60_000); });
+    expect(got.remind!.button).toMatchObject({ state: "set", at: "18:10" });
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(state()).toBe("rest");
     expect(store.readReminders()).toEqual([]);
   });
 
-  it("without a ring time, counts the lead back from the timetable", async () => {
-    await remind.setReminder(target, 10);
-    localStorage.setItem("caltrip.reminders", JSON.stringify(store.readReminders().map(({ fireAt: _, ...r }) => r)));
-    await mount();
-    expect(got.remind!.button).toMatchObject({ state: "set", at: "18:10" });
-    act(() => { vi.advanceTimersByTime(70 * 60_000); });
-    expect(state()).toBe("rest");
-  });
-
   it("keeps the list until it knows the service's clock", async () => {
     await remind.setReminder(target, 10);
-    vi.setSystemTime(NOW + 90 * 60_000); // this device is 90 minutes fast
+    vi.setSystemTime(NOW + 100 * 60_000); // this device is 100 minutes fast
     await mount(target, { clockKnown: false });
     expect(store.readReminders()).toHaveLength(1);
-    show(target, { clockKnown: true, offsetMs: -90 * 60_000 });
+    show(target, { clockKnown: true, offsetMs: -100 * 60_000 });
     expect(state()).toBe("set");
   });
 
