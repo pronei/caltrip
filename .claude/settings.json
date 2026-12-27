@@ -1,0 +1,52 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm install --frozen-lockfile)",
+      "Bash(pnpm verify*)",
+      "Bash(pnpm build*)",
+      "Bash(pnpm check)",
+      "Bash(pnpm tokens)",
+      "Bash(pnpm ds:build)",
+      "Bash(pnpm e2e*)",
+      "Bash(pnpm qa:browser*)",
+      "Bash(pnpm live:test)",
+      "Bash(pnpm --filter @caltrip/web check)",
+      "Bash(pnpm --filter @caltrip/web test)",
+      "Bash(pnpm --filter @caltrip/ui check)",
+      "Bash(pnpm --filter @caltrip/ui test)",
+      "Bash(pnpm --filter @caltrip/data check)",
+      "Bash(pnpm --filter @caltrip/data test)",
+      "Bash(pnpm --filter @caltrip/map-tools check)",
+      "Bash(pnpm --filter @caltrip/map-tools test)",
+      "Bash(pnpm --filter @caltrip/web exec vitest *)",
+      "Bash(pnpm --filter @caltrip/web exec tsc *)",
+      "Bash(pnpm --filter @caltrip/ui exec vitest *)",
+      "Bash(pnpm --filter @caltrip/ui exec tsc *)",
+      "Bash(pnpm --filter @caltrip/data exec vitest *)",
+      "Bash(pnpm --filter @caltrip/data exec tsc *)",
+      "Bash(pnpm --filter @caltrip/web exec playwright test *)",
+      "Bash(pnpm --filter @caltrip/web exec playwright install chromium)",
+      "Bash(pnpm exec vitest *)",
+      "Bash(pnpm exec playwright test *)",
+      "Bash(pnpm exec tsc *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(gofmt -l *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr list*)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list*)",
+      "Bash(gh run view *)",
+      "Bash(gh run list*)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)"
+    ]
+  }
+}
