@@ -50,7 +50,7 @@ services/live/
   Dockerfile           # distroless, non-root, port 8080
 ```
 
-Go 1.25 modules, no framework; `TRANSIT_511_API_KEY` from env; `-race` tests on merge and sse with recorded fixtures (`testdata/`). CI runs gofmt, vet, the `-race` tests and the image build. The web app's client (`@caltrip/data/live/browser`, in `packages/data/src/live/browser.ts`) consumes this. When the service can't be reached it shows nothing by default, or the `fallback` it is given: the app passes this device's last live copy, always stale (`apps/web/src/lib/live.ts`); `loadFixtureView()` gives the fixture scenario, labelled `source: "fixture"` and stale, for development only (a lazy import, so production bundles don't carry it).
+Go 1.27 modules, no framework; `TRANSIT_511_API_KEY` from env; `-race` tests on merge and sse with recorded fixtures (`testdata/`). CI runs gofmt, vet, the `-race` tests and the image build. The web app's client (`@caltrip/data/live/browser`, in `packages/data/src/live/browser.ts`) consumes this. When the service can't be reached it shows nothing by default, or the `fallback` it is given: the app passes this device's last live copy, always stale (`apps/web/src/lib/live.ts`); `loadFixtureView()` gives the fixture scenario, labelled `source: "fixture"` and stale, for development only (a lazy import, so production bundles don't carry it).
 
 ## Production (Fly.io)
 
