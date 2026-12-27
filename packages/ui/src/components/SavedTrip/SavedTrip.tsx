@@ -7,6 +7,7 @@ import { TimeDisplay } from "../TimeDisplay/TimeDisplay";
 import { StopsDisclosure, type StopsDisclosureStop } from "../StopsDisclosure/StopsDisclosure";
 import { TrackPill } from "../TrackPill/TrackPill";
 import { Button } from "../Button/Button";
+import { RemindButton, RemindNote, type RemindButtonProps, type RemindNoteProps } from "../RemindButton/RemindButton";
 import { DepartureRow, type DepartureRowProps } from "../DepartureRow/DepartureRow";
 import { Provenance, type ProvenanceSource } from "../Provenance/Provenance";
 import { cx, minutesOf, minutesSinceMidnight } from "../../lib/format";
@@ -49,18 +50,21 @@ export type SavedTripProps = {
   notice?: ReactNode;
   onReverse?: () => void;
   onStart?: () => void;
+  /** Remind me: the button beside Start this trip and, with `note`, the line under both. Replaces `onRemind` and `reminded`. */
+  remind?: { button: RemindButtonProps; note?: RemindNoteProps };
+  /** @deprecated Use `remind`. Ignored when `remind` is given. */
   onRemind?: () => void;
   /** Links used when there is no handler, so the hero works before (or without) hydration. */
   reverseHref?: string;
   startHref?: string;
-  /** A reminder is set: Remind me becomes a pressed toggle reading "Reminder set". */
+  /** A reminder is set: Remind me becomes a pressed toggle reading "Reminder set". @deprecated Use `remind`. Ignored when `remind` is given. */
   reminded?: boolean;
   className?: string;
 };
 
 /** The Now screen hero: the rider's saved trip with the next train, its times and stops, two actions and what else is leaving. */
 export function SavedTrip(props: SavedTripProps) {
-  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], alsoLeavingClassName, source, eyebrow, notice, onReverse, onStart, onRemind, reverseHref, startHref, reminded, className } = props;
+  const { from, to, train, service, departs, arrives, stops, track, trackChangedFrom, fare, delayMinutes, now, timeZone, ageSeconds, stale, alsoLeaving = [], alsoLeavingClassName, source, eyebrow, notice, onReverse, onStart, remind, onRemind, reverseHref, startHref, reminded, className } = props;
   const headingId = useId();
   const nowMin = minutesSinceMidnight(now, timeZone);
   // The clock wraps at midnight but GTFS times don't ("24:05"); a train more than 12 h "ago" is tomorrow's.
@@ -101,13 +105,18 @@ export function SavedTrip(props: SavedTripProps) {
         </p>
       </div>
 
-      <div className={s.actions}>
-        {!onStart && startHref
-          ? <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" href={startHref}>Start this trip</Button>
-          : <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" onClick={onStart}>Start this trip</Button>}
-        <Button variant="secondary" icon={<Icon name={reminded ? "check" : "bell"} size={20} />} onClick={onRemind} aria-pressed={reminded === undefined ? undefined : reminded}>
-          {reminded ? "Reminder set" : "Remind me"}
-        </Button>
+      <div>
+        <div className={s.actions}>
+          {!onStart && startHref
+            ? <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" href={startHref}>Start this trip</Button>
+            : <Button variant="primary" icon={<Icon name="arrow-right" size={20} />} iconPosition="end" onClick={onStart}>Start this trip</Button>}
+          {remind ? <RemindButton {...remind.button} /> : (
+            <Button variant="secondary" icon={<Icon name={reminded ? "check" : "bell"} size={20} />} onClick={onRemind} aria-pressed={reminded === undefined ? undefined : reminded}>
+              {reminded ? "Reminder set" : "Remind me"}
+            </Button>
+          )}
+        </div>
+        {remind?.note ? <RemindNote {...remind.note} /> : null}
       </div>
 
       {alsoLeaving.length ? (

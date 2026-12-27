@@ -2,6 +2,8 @@ import "./components/sr.css";
 import "./components/motion.css";
 export { Button } from "./components/Button/Button";
 export type { ButtonProps } from "./components/Button/Button";
+export { RemindButton, RemindNote } from "./components/RemindButton/RemindButton";
+export type { RemindButtonProps, RemindNoteProps, RemindState } from "./components/RemindButton/RemindButton";
 export { ServiceBadge } from "./components/ServiceBadge/ServiceBadge";
 export type { ServiceBadgeProps, Service } from "./components/ServiceBadge/ServiceBadge";
 export { TrainChip } from "./components/TrainChip/TrainChip";

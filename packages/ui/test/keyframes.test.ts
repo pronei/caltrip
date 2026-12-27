@@ -64,7 +64,7 @@ describe("one motion grammar", () => {
 
   it("motion.css defines every grammar class with a reduced-motion twin", () => {
     const css = readFileSync(join(root, MOTION), "utf8");
-    for (const c of ["ct-arrive", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-shimmer", "ct-stagger"]) {
+    for (const c of ["ct-arrive", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-signal-once", "ct-swing", "ct-shimmer", "ct-stagger"]) {
       expect(css).toContain(`.${c}`);
     }
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
@@ -90,6 +90,22 @@ describe("one motion grammar", () => {
     expect(card).toContain("ct-arrive-solid ct-stagger");
     expect(card).not.toMatch(/["'`\s]ct-arrive[\s"'`]/);
   });
+
+  it("ct-swing and ct-signal-once play once, stop without overshoot and have a reduced-motion twin", () => {
+    const css = strip(readFileSync(join(root, MOTION), "utf8"));
+    const swing = /@keyframes\s+ct-swing\s*\{((?:[^{}]*\{[^}]*\})*[^{}]*)\}/.exec(css)?.[1] ?? "";
+    // Two stops only: from the angle to rest, so nothing swings past the centre.
+    expect(swing.match(/\{/g)?.length).toBe(2);
+    expect(swing).toMatch(/to\s*\{\s*transform:\s*none/);
+    for (const c of ["ct-swing", "ct-signal-once"]) {
+      const rule = new RegExp(`\\.${c}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+      expect(rule).toContain("animation:");
+      expect(rule).toContain("var(--ct-ease-arrive)");
+      expect(rule).not.toContain("infinite");
+      expect(css).toMatch(new RegExp(`prefers-reduced-motion: reduce\\)\\s*\\{[^}]*\\.${c}[^}]*animation: none`));
+    }
+  });
+
   it("PlatformPlan: every motion it uses has a reduced-motion twin, and only the banner dot's Signal loops", () => {
     const dir = join(root, "packages/ui/src/components/PlatformPlan");
     const tsx = readFileSync(join(dir, "PlatformPlan.tsx"), "utf8");

@@ -43,6 +43,13 @@
 @keyframes ct-signal { from { transform: scale(1); opacity: .55; } to { transform: scale(var(--ct-signal-scale, 2.75)); opacity: 0; } }
 .ct-signal { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) infinite; }
 
+/* Signal, once: one ring for something that has just been set. Its element must not draw under reduced motion (hide it there). */
+.ct-signal-once { animation: ct-signal var(--ct-dur-signal) var(--ct-ease-arrive) 1 both; }
+
+/* Swing: a hanging thing (a bell) let go at --ct-swing-from, braking to a stop on the Arrive curve; it never passes centre. */
+@keyframes ct-swing { from { transform: rotate(var(--ct-swing-from, -18deg)); } to { transform: none; } }
+.ct-swing { transform-origin: 50% 15%; animation: ct-swing var(--ct-dur-stop) var(--ct-ease-arrive); }
+
 @keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 .ct-shimmer { animation: ct-shimmer 1.4s linear infinite; }
 
@@ -53,5 +60,5 @@
 .ct-arrive-solid.ct-stagger { animation-fill-mode: backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-shimmer, .ct-stagger { animation: none; }
+  .ct-arrive, .ct-arrive-solid, .ct-depart, .ct-fade, .ct-draw, .ct-signal, .ct-signal-once, .ct-swing, .ct-shimmer, .ct-stagger { animation: none; }
 }
