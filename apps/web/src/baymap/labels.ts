@@ -12,7 +12,7 @@ import type { FeatureCollection, Point } from "./network";
 export const ALWAYS = ZOOM.min;
 
 /**
- * From which zoom each rank's marks and names show (WP22's start values; docs/map.md › What shows at each zoom).
+ * From which zoom each rank's marks and names show (WP22's start values; docs/map/systems.md › What shows at each zoom).
  * Rank comes from the network file (tools/map ranks): 0 a place to change, a line's end, or where two lines part;
  * 1 a Caltrain Express stop, or another system's station on two lines or in its busiest third; 2 the rest. Every
  * name shows no earlier than its mark, and zooming in only ever adds (labels.test.ts walks it).
@@ -31,7 +31,7 @@ export type Row = Record<Shows, readonly [number, number, number]>;
  * marks and names from the zoom at which the system's usual distance between stops (the network file's `spacing`) is
  * this many pixels. Rank 0, the places to change, line ends and where lines part, always. So Muni alone opens on
  * its places to change and fills in a zoom step at a time, while BART, its stations kilometres apart, shows nearly
- * all of them at once (docs/map.md › Stations by rank).
+ * all of them at once (docs/map/systems.md › Stations by rank).
  */
 export const SOLO_SPACING_PX = { mark: [0, 24, 40], name: [0, 40, 80] } as const satisfies Row;
 /** The Bay's latitude, for turning a distance on the ground into pixels at a zoom. */

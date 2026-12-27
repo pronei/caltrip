@@ -4,8 +4,8 @@ import StationBoardIsland from "../../islands/StationBoardIsland";
 import ConnectionListIsland from "../../islands/ConnectionListIsland";
 import DayTimes from "../../components/DayTimes.astro";
 import NoScript from "../../components/NoScript.astro";
-import { Icon, LiveDot, LogoWell, Provenance } from "@caltrip/ui";
-import { FEED_END, LIVE_AGE_SECONDS, PICKER_STATIONS, STATIONS, TYPICAL, alsoConnections, connectionsAt, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
+import { Icon, LogoWell, Provenance } from "@caltrip/ui";
+import { FEED_END, PICKER_STATIONS, STATIONS, TYPICAL, alsoConnections, connectionsAt, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
 import { gtfsConnections } from "../../map/connections";
 import connectionDates from "../../map/data/connections.json";
 import { SCENARIO } from "../../lib/mode";
@@ -66,7 +66,7 @@ const f = station.facilities;
           Inline, not in the <style> below: one more rule there pushes this page's CSS past Astro's 4 KB inline limit into a
           new external sheet, and Chrome then skipped the page transition whenever the service worker served the page. */}
       <h1 class="ct-text-display" data-vt="station" style="view-transition-name: station; align-self: flex-start">{station.name}</h1>
-      <p class="meta"><span class="zone">Zone {station.zone}</span>{hasLive ? <LiveDot ageSeconds={LIVE_AGE_SECONDS} /> : null}</p>
+      <p class="meta"><span class="zone">Zone {station.zone}</span></p>
       {notices.map((a) => (
         <p class="notice"><Icon name="alert" size={20} /><span><strong>{a.title}.</strong> {a.body} <span class="tag">[ILLUSTRATIVE]</span></span></p>
       ))}
@@ -94,7 +94,7 @@ const f = station.facilities;
       )}
     </section>
 
-    {/* A card only where there is data for this station, and no section without one (docs/screens.md › Station).
+    {/* A card only where there is data for this station, and no section without one (docs/screens/stations.md › A station).
         Today only the scenario has any, labelled illustrative. Parking isn't sourced per station (docs/facts.md) and
         Clipper is Plan's fare line, so neither is a station fact. */}
     {f.elevators?.length || f.bikeRacks ? (

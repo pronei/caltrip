@@ -254,7 +254,7 @@ func shutdown(log *slog.Logger, srv *http.Server, limit time.Duration, writes ..
 }
 
 // historyEnv are the four Fly secrets the history store needs (the owner
-// sets them; docs/roadmap/wp24-train-card.md). Their values are never logged.
+// sets them; docs/live-service.md › How each Caltrain train has run). Their values are never logged.
 var historyEnv = []string{"R2_ACCOUNT_ID", "R2_HISTORY_BUCKET", "R2_HISTORY_ACCESS_KEY_ID", "R2_HISTORY_SECRET_ACCESS_KEY"}
 
 // r2FromEnv is the bucket the four secrets name, or nil and the ones missing.
@@ -399,7 +399,7 @@ func describe(iv server.Intervals) string {
 }
 
 // systemPositions is what each system's feed gives for placing its trains,
-// from the measurement (docs/handoff/live-systems-measurement.md), or
+// from the measurement (docs/live-service.md › Measured), or
 // SYSTEM_POSITIONS ("vta=reported,muni=reported,bart=estimated,ferry=reported").
 func systemPositions(log *slog.Logger) map[string]string {
 	out := map[string]string{}

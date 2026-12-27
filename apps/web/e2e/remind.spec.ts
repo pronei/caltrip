@@ -1,4 +1,4 @@
-// Remind me on Now (docs/screens.md › Now, docs/roadmap/remind-me.md). The live service is answered for at live.test,
+// Remind me on Now (docs/screens/now.md › The hero, docs/roadmap/remind-me.md). The live service is answered for at live.test,
 // and the browser's push subscription is a stub: no push service is contacted. The rest is real: the page, its
 // permission state, the built service worker, the notification it shows and the file it saves.
 import { readFile } from "node:fs/promises";

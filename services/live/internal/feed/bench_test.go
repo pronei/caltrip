@@ -9,7 +9,7 @@ import (
 )
 
 // untrimmedRegionalBytes is the largest untrimmed regional response the
-// recording measured (docs/handoff/live-systems-measurement.md).
+// recording measured (docs/live-service.md › Measured).
 const untrimmedRegionalBytes = 553456
 
 // BenchmarkRegionalDecode decodes a regional-sized response: recorded

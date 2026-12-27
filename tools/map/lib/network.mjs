@@ -1,7 +1,7 @@
 // The network a Caltrain rider can change to, read from 511's regional GTFS (operator RG): systems, their lines (the
 // agency's colour, a simplified shape, the stops in travel order with each one's distance along it), stations, and
 // which Caltrain stations connect to which systems. Pure: GTFS tables in, plain objects out; build-network.mjs writes
-// them. Types: packages/data/src/network/types.ts. Rules: docs/data.md › Network.
+// them. Types: packages/data/src/network/types.ts. Rules: docs/data/network.md › Network.
 //
 // Deterministic: nothing depends on row order (every choice is sorted, ties broken by id in code-unit order), every
 // coordinate is rounded to 5 decimals and every distance to whole metres, so the same feed builds the same bytes.
@@ -36,7 +36,7 @@ export const OPPOSITE_PLATFORM_METRES = 60;
 export const OPPOSITE_CROSS_METRES = 150;
 export const SIMPLIFY_METRES = 15;
 /**
- * Rank (docs/data.md › Network › Rank): 0 a place to change between systems, a line's first or last stop, or where two
+ * Rank (docs/data/network.md › Rank): 0 a place to change between systems, a line's first or last stop, or where two
  * of a system's lines part; 1 a Caltrain Express stop, or, for the other systems, a station on two or more lines or in
  * the busiest third of its system by weekday trips; 2 the rest. The map shows stations by it as a rider zooms in.
  */

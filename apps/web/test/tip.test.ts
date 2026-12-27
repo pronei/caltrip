@@ -1,4 +1,4 @@
-// The tip under Now's hero shows only when it says something the list doesn't (docs/screens.md › Now, WP14 #108).
+// The tip under Now's hero shows only when it says something the list doesn't (docs/screens/now.md › The hero, WP14 #108).
 import { describe, expect, it } from "vitest";
 import { tipFor, type TipTrip } from "../src/lib/hero";
 

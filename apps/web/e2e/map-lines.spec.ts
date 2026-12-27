@@ -214,9 +214,14 @@ test.describe("size", () => {
 test.describe("the keyboard", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the region is one tab stop after the header: the arrow keys scroll it, + and − step the size", { tag: "@core" }, async ({ page }) => {
+  test("the region is one tab stop after the header (its way back, then where the trains come from): the arrow keys scroll it, + and − step the size", { tag: "@core" }, async ({ page }) => {
     await open(page);
+    // The label is plain text until its chunk is here; then it is a button, and a stop.
+    const label = page.getByRole("button", { name: /Where this data comes from$/ });
+    await expect(label).toBeVisible();
     await page.getByRole("link", { name: "Caltrip home" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(label).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(region(page)).toBeFocused();
     // The Caltrain stops' links aren't tab stops once script runs: the next stop is the zoom buttons.

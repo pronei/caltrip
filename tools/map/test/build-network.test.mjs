@@ -228,7 +228,7 @@ test("ferries are named in words, with ids from their codes", async () => {
   assert.deepEqual(ferry.lines.map((l) => [l.id, l.name]), [["ferry:lssf", "Larkspur Ferry"]]);
 });
 
-// Rank (docs/data.md › Network › Rank), on the fixture feed.
+// Rank (docs/data/network.md › Rank), on the fixture feed.
 const rankIn = (network) => Object.fromEntries(network.systems.flatMap((s) => s.stations.map((x) => [x.id, x.rank])));
 test("rank 0: a place to change, a line's first or last stop, and where two lines part", async () => {
   const r = rankIn((await readNetwork(zip, opts)).network);

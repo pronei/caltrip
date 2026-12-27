@@ -1,0 +1,366 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T02:05:00Z"
+ },
+ "title": "Live mark and sources card",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1040,
+   "title": "The mark and its trigger · Daylight"
+  },
+  "MainDark.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1040,
+   "title": "The mark and its trigger · Railroad Earth"
+  },
+  "NowPhone.dc.html": {
+   "x": 0,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Now · 390 · Daylight",
+   "is_interactive": true
+  },
+  "NowPhoneDark.dc.html": {
+   "x": 470,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Now · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "NowDesk.dc.html": {
+   "x": 0,
+   "y": 2924,
+   "w": 1440,
+   "h": 900,
+   "title": "Now · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "NowDeskDark.dc.html": {
+   "x": 1520,
+   "y": 2924,
+   "w": 1440,
+   "h": 900,
+   "title": "Now · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "BoardPhone.dc.html": {
+   "x": 940,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Station board · 390 · Daylight",
+   "is_interactive": true
+  },
+  "BoardPhoneDark.dc.html": {
+   "x": 1410,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Station board · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "BoardDesk.dc.html": {
+   "x": 3040,
+   "y": 2924,
+   "w": 1440,
+   "h": 900,
+   "title": "Station board · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "BoardDeskDark.dc.html": {
+   "x": 4560,
+   "y": 2924,
+   "w": 1440,
+   "h": 900,
+   "title": "Station board · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "PlanPhone.dc.html": {
+   "x": 1880,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · Daylight",
+   "is_interactive": true
+  },
+  "PlanPhoneDark.dc.html": {
+   "x": 2350,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Plan · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "PlanDesk.dc.html": {
+   "x": 0,
+   "y": 3944,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "PlanDeskDark.dc.html": {
+   "x": 1520,
+   "y": 3944,
+   "w": 1440,
+   "h": 900,
+   "title": "Plan · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "RidePhone.dc.html": {
+   "x": 2820,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Ride · 390 · Daylight",
+   "is_interactive": true
+  },
+  "RidePhoneDark.dc.html": {
+   "x": 3290,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Ride · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "RideDesk.dc.html": {
+   "x": 3040,
+   "y": 3944,
+   "w": 1440,
+   "h": 900,
+   "title": "Ride · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "RideDeskDark.dc.html": {
+   "x": 4560,
+   "y": 3944,
+   "w": 1440,
+   "h": 900,
+   "title": "Ride · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "AlertsPhone.dc.html": {
+   "x": 3760,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Alerts · 390 · Daylight",
+   "is_interactive": true
+  },
+  "AlertsPhoneDark.dc.html": {
+   "x": 4230,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Alerts · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "AlertsDesk.dc.html": {
+   "x": 0,
+   "y": 4964,
+   "w": 1440,
+   "h": 900,
+   "title": "Alerts · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "AlertsDeskDark.dc.html": {
+   "x": 1520,
+   "y": 4964,
+   "w": 1440,
+   "h": 900,
+   "title": "Alerts · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "LivemapPhone.dc.html": {
+   "x": 4700,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Live map · 390 · Daylight",
+   "is_interactive": true
+  },
+  "LivemapPhoneDark.dc.html": {
+   "x": 5170,
+   "y": 1660,
+   "w": 390,
+   "h": 844,
+   "title": "Live map · 390 · Railroad Earth",
+   "is_interactive": true
+  },
+  "LivemapDesk.dc.html": {
+   "x": 3040,
+   "y": 4964,
+   "w": 1440,
+   "h": 900,
+   "title": "Live map · 1440 · Daylight",
+   "is_interactive": true
+  },
+  "LivemapDeskDark.dc.html": {
+   "x": 4560,
+   "y": 4964,
+   "w": 1440,
+   "h": 900,
+   "title": "Live map · 1440 · Railroad Earth",
+   "is_interactive": true
+  },
+  "Cards.dc.html": {
+   "x": 0,
+   "y": 6284,
+   "w": 1568,
+   "h": 2858,
+   "title": "The sources card, every state · Daylight"
+  },
+  "CardsDark.dc.html": {
+   "x": 1648,
+   "y": 6284,
+   "w": 1568,
+   "h": 2858,
+   "title": "The sources card, every state · Railroad Earth"
+  },
+  "Grid.dc.html": {
+   "x": 3376,
+   "y": 6284,
+   "w": 1448,
+   "h": 2121,
+   "title": "The mark on the pixel grid · Daylight"
+  },
+  "GridDark.dc.html": {
+   "x": 4904,
+   "y": 6284,
+   "w": 1448,
+   "h": 2121,
+   "title": "The mark on the pixel grid · Railroad Earth"
+  },
+  "Spec.dc.html": {
+   "x": 0,
+   "y": 9544,
+   "w": 1680,
+   "h": 2460,
+   "title": "Spec and decisions"
+  },
+  "LiveMark.dc.html": {
+   "x": 1840,
+   "y": 9544,
+   "w": 120,
+   "h": 60,
+   "title": "LiveMark"
+  },
+  "Sources.dc.html": {
+   "x": 2040,
+   "y": 9544,
+   "w": 400,
+   "h": 340,
+   "title": "Sources · press or hover the label",
+   "is_interactive": true
+  },
+  "SourcesCard.dc.html": {
+   "x": 2520,
+   "y": 9544,
+   "w": 344,
+   "h": 300,
+   "title": "SourcesCard"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "MainDark.dc.html",
+  "NowPhone.dc.html",
+  "NowPhoneDark.dc.html",
+  "NowDesk.dc.html",
+  "NowDeskDark.dc.html",
+  "BoardPhone.dc.html",
+  "BoardPhoneDark.dc.html",
+  "BoardDesk.dc.html",
+  "BoardDeskDark.dc.html",
+  "PlanPhone.dc.html",
+  "PlanPhoneDark.dc.html",
+  "PlanDesk.dc.html",
+  "PlanDeskDark.dc.html",
+  "RidePhone.dc.html",
+  "RidePhoneDark.dc.html",
+  "RideDesk.dc.html",
+  "RideDeskDark.dc.html",
+  "AlertsPhone.dc.html",
+  "AlertsPhoneDark.dc.html",
+  "AlertsDesk.dc.html",
+  "AlertsDeskDark.dc.html",
+  "LivemapPhone.dc.html",
+  "LivemapPhoneDark.dc.html",
+  "LivemapDesk.dc.html",
+  "LivemapDeskDark.dc.html",
+  "Cards.dc.html",
+  "CardsDark.dc.html",
+  "Grid.dc.html",
+  "GridDark.dc.html",
+  "Spec.dc.html",
+  "LiveMark.dc.html",
+  "Sources.dc.html",
+  "SourcesCard.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "The mark and its trigger",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "t2": {
+   "x": 0,
+   "y": 1360,
+   "text": "Where it lives · phone 390 × 844 · live values are illustrative",
+   "kind": "title1",
+   "maxW": 5560
+  },
+  "t3": {
+   "x": 0,
+   "y": 2624,
+   "text": "Where it lives · desktop 1440 × 900 · live values are illustrative",
+   "kind": "title1",
+   "maxW": 5960
+  },
+  "t4": {
+   "x": 0,
+   "y": 5984,
+   "text": "The card",
+   "kind": "title1",
+   "maxW": 3200
+  },
+  "t5": {
+   "x": 3376,
+   "y": 5984,
+   "text": "The mark, pixel by pixel",
+   "kind": "title1",
+   "maxW": 2600
+  },
+  "t6": {
+   "x": 0,
+   "y": 9244,
+   "text": "Spec, decisions and the components",
+   "kind": "title1",
+   "maxW": 2900
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Caltrip",
+   "namespace": "caltrain",
+   "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
+   "version": "1796759113-73da",
+   "copiedAt": "2026-12-27T02:00:49Z"
+  }
+ ]
+}

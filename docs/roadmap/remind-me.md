@@ -157,14 +157,14 @@ type RemindNoteProps = { state: RemindState; lead: number; leads?: number[]; onL
 7. data: reminders client
 8. web: `lib/remind.ts`
 9. web: worker handlers
-10. web: island wiring, manifest, e2e, `docs/screens.md`
+10. web: island wiring, manifest, e2e, `docs/screens/now.md`
 11. cleanup: remove `onRemind`/`reminded`, handoff doc (coordinator, after the three land)
 
 | Brief | Owns | Done when | Proof |
 |---|---|---|---|
 | A kit (4 to 6) | `packages/ui/**`, `docs/kit.md` | Every state in preview, both themes; tests green | `pnpm --filter @caltrip/ui check`, `pnpm ds:build` |
 | B Go (1 to 3) | `services/live/**`, `docs/live-service.md` | Replay sends a real push to a localhost subscription; reminders survive a restart on the fake store | `pnpm live:test` |
-| C app (7 to 10) | `apps/web/**`, `packages/data/src/live/reminders.ts`, `packages/data/package.json`, `docs/screens.md` | Both `@core` tests pass; budget holds | `pnpm verify`, `pnpm e2e remind` |
+| C app (7 to 10) | `apps/web/**`, `packages/data/src/live/reminders.ts`, `packages/data/package.json`, `docs/screens/now.md` | Both `@core` tests pass; budget holds | `pnpm verify`, `pnpm e2e remind` |
 
 The contract is the model, API table, payload, worker message and prop types above. C's milestones 7 to 9 need neither A nor B; milestone 10 needs A on the branch.
 

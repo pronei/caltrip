@@ -4,7 +4,7 @@ For Claude Design, in the Caltrip Design System (https://claude.ai/artifact/WS6j
 
 Work on a **new canvas**, "Map: Lines". It is exported to `docs/design/lines-view/` when you are done. The Map pane canvas (https://claude.ai/artifact/Ahi3UngVgHKz2qP4Yq5krJ, exported to `docs/design/map-pane/`) holds the pane, the sheet and the parts this view reuses: match them and change none of them.
 
-Read first: [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](../superpowers/specs/2026-12-13-map-lines-view-notes.md). Lines marked (owner) are decided. Lines marked (call) are proposals you may confirm or change; say which you changed and why. **Section 2 of the notes, the picture, is all (call). Deciding it is what this brief is for.**
+Read first: the notes of 2026-12-13 (in git history). Lines marked (owner) are decided. Lines marked (call) are proposals you may confirm or change; say which you changed and why. **Section 2 of the notes, the picture, is all (call). Deciding it is what this brief is for.**
 
 ## What is being drawn
 
@@ -14,7 +14,7 @@ No canvas exists for any of it. Three packages wait on yours: WP30 (the diagram)
 
 ## To attach with this brief
 
-- The notes above, and the briefs built from them: `docs/roadmap/wp30-lines-diagram.md`, `wp31-lines-live.md`, `wp32-line-switches.md`
+- The notes above, and the briefs built from them, WP30 to WP32 (in git history)
 - [`docs/design/lines-view/lines-and-stops.md`](lines-view/lines-and-stops.md): every line's stops in order, with each station's id, its rank and where a rider can change. **It is the only source for a name, a stop or a connection on your boards.**
 - `docs/design/lines-view/shots/1-four-systems-ranked-stops.png` and `2-four-systems-every-stop.png`, with [`docs/design/lines-view/spike/README.md`](lines-view/spike/README.md): a layout tool's drafts. They are right about which lines share track and where they connect, and wrong about most of what a designer would care about; the README lists how.
 - `docs/map.md` › Systems, › Stations by rank, › Every system's trains (what a train's mark says today); `docs/kit.md`

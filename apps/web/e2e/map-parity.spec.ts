@@ -1,6 +1,6 @@
 // Canvas parity (WP23, Task 15): one picture per screen board of the Claude Design canvas "Map pane" (boards 1 to 28,
 // 47 to 60 and 62 to 65 in docs/design/map-pane/), taken from the built page at the board's own size and theme and in
-// its state, for docs/handoff/map-pane.md to set beside the board. Runs only with PARITY=1:
+// its state, into qa-output/map-parity/ (git ignores it), to set beside the board. Runs only with PARITY=1:
 //   PUBLIC_E2E=1 PUBLIC_LIVE_URL=http://live.test pnpm build
 //   PARITY=1 pnpm --filter @caltrip/web exec playwright test map-parity
 // The page's clock is the canvas's moment, 5:57 PM on Tuesday, Dec 1, 2026, and the live service answers with
@@ -9,8 +9,7 @@
 // trains 511 reported and when, and every other system's trains and times, are made up, as on the canvas.
 // The pictures are taken with motion on, as the boards are drawn (with reduced motion the picked card's heading says
 // "Following"). Boards 53 to 58 draw a card for a train under the pointer, which issue #205 builds: their rows rest the
-// pointer on that train and take no picture of their own, since the map then looks as boards 1 and 2 do (the handoff
-// shows those). The test asserts only that each picture was taken with Archivo loaded.
+// pointer on that train and take no picture of their own, since the map then looks as boards 1 and 2 do. The test asserts only that each picture was taken with Archivo loaded.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import boards from "./fixtures/boards-network.json" with { type: "json" };
@@ -18,7 +17,7 @@ import { EVENING, LIVE, routeLive } from "./live";
 
 test.skip(!process.env.PARITY, "parity pictures: PARITY=1");
 
-const OUT = new URL("../../../docs/handoff/map-pane/", import.meta.url);
+const OUT = new URL("../qa-output/map-parity/", import.meta.url);
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 type LngLat = [number, number];

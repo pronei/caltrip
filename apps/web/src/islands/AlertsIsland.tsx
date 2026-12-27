@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { AlertCard, LiveDot, Provenance } from "@caltrip/ui";
+import { AlertCard, Provenance } from "@caltrip/ui";
 import type { AlertsView, LiveAlert } from "@caltrip/data/live/browser";
 import { alertTopic, announceCount, groupAlerts, whereLabel } from "../lib/alerts";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { useLive, useNow } from "../lib/live";
 import type { Pair } from "../lib/trips";
+import { PageSources } from "./PageSources";
 import s from "./AlertsIsland.module.css";
 
 type Props = { saved: Pair; names: Record<string, string> };
@@ -53,7 +54,6 @@ export default function AlertsIsland({ saved, names }: Props) {
   }
 
   const name = (id: string) => names[id] ?? id;
-  const age = ageSeconds(live, now);
   const checked = live.asOf ? `Last checked ${fmtClock(live.asOf)}` : null;
   const sections = [
     { key: "mine", title: "On your trips", note: `${name(pair.from)} → ${name(pair.to)}`, list: groups.mine },
@@ -87,11 +87,9 @@ export default function AlertsIsland({ saved, names }: Props) {
         ))
       )}
       <div className={s.foot}>
-        {age !== null ? <LiveDot ageSeconds={age} stale={live.stale} /> : null}
+        <PageSources of="alerts" live={live} />
         <Provenance
-          source={live.source === "replay" ? "illustrative" : "live"}
-          asOf={live.asOf ? new Date(live.asOf) : undefined}
-          now={now ?? undefined}
+          source={live.source === "replay" ? "illustrative" : undefined}
           detail={live.cached
             ? `This device's last copy of ${from}'s alerts, not current: Caltrip's live service can't be reached. caltrain.com has the current ones.`
             : live.stale ? `Every alert on the line from ${from}'s service-alerts feed, but it hasn't updated when it should have, so there may be newer ones.`

@@ -103,7 +103,7 @@ type Input struct {
 }
 
 // DefaultPositions is what each system's feed gives, from the measurement in
-// docs/handoff/live-systems-measurement.md.
+// docs/live-service.md › Measured.
 var DefaultPositions = map[string]string{
 	"vta":   PositionsReported,
 	"muni":  PositionsReported,

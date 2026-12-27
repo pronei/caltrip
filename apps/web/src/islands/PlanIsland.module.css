@@ -59,7 +59,7 @@ details[open] .chev { transform: rotate(180deg); }
    were 630 to 690px, and what 511 adds to an open row would have pushed the rows under it. */
 .cadenceHold { display: flex; align-items: center; min-height: 28px; margin: 0; }
 .pending { display: flex; flex-direction: column; gap: var(--ct-space-2); min-height: 620px; }
-/* Under the list: LiveDot (when 511 answered) over the one Provenance line. */
+/* Under the list: the live label over the one Provenance line. */
 .foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-1); }
 /* What is said of the day: that these trains leave another one, or that the filter leaves none. */
 .note { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Station board, 390 wide, dark</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="site-board.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<dc-import name="BoardPhone" theme="dark" hint-size="390px,844px"></dc-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"theme":{"editor":"enum","options":["light","dark"],"default":"dark"}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme === 'dark' ? 'dark' : 'light', yes: true, no: false }; }
+}
+</script>
+</body>
+</html>

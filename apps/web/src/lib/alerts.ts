@@ -102,7 +102,7 @@ export function whereLabel(a: LiveAlert, name: (id: string) => string): string {
   return parts.join(" · ");
 }
 
-/** A station's notices: current alerts about the station itself, not about a train and not planned (docs/screens.md › Station). */
+/** A station's notices: current alerts about the station itself, not about a train and not planned (docs/screens/alerts.md › Elsewhere). */
 export const stationNotices = (alerts: readonly LiveAlert[], stationId: string): LiveAlert[] =>
   alerts.filter((a) => isCurrent(a) && !a.affects.trainNumbers.length && a.affects.stationIds.includes(stationId)).sort(byWeight);
 
@@ -129,11 +129,11 @@ export function rememberedPairTrains(pair: Pair): number[] {
   }
 }
 
-/** An age as LiveDot words it: "8 s", "12 min" (the kit's `formatAge`). */
+/** An age as the live label words it: "8 s", "12 min" (the kit's `formatAge`). */
 const age = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
 /**
- * An old copy in the hero's words for stale times (LiveDot's "Stale · 12 min"): the copy published at `asOf`, at `now`;
+ * An old copy in the hero's words for stale times (the live label's "Stale · 12 min"): the copy published at `asOf`, at `now`;
  * "Stale" alone when its age isn't known.
  */
 export function staleWords(asOf: string | number | null | undefined, now: Date | null): string {

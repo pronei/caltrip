@@ -165,6 +165,8 @@
 
 /* ── Chrome over the map ─────────────────────────────────────────────────────────────────────────────────────────── */
 .topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; display: flex; align-items: center; gap: var(--ct-space-2); }
+/* The sources card opens over the shortcuts, the pane and the bottom sheet (z-index 20). */
+.topbar:has([aria-expanded="true"]) { z-index: 21; }
 .back {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
   border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink);
@@ -175,7 +177,6 @@
   border-radius: var(--ct-radius-pill); background: var(--ct-surface); box-shadow: var(--ct-shadow-float), inset 0 0 0 1px var(--ct-hairline);
 }
 .titleText { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
-.age { font-size: 12px; line-height: 16px; white-space: nowrap; }
 .failNote {
   position: absolute; z-index: 3; top: 64px; left: 12px; right: 12px; margin: 0; padding: var(--ct-space-2) var(--ct-space-3);
   border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); color: var(--ct-ink-2);
@@ -191,9 +192,9 @@
 .count { white-space: nowrap; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; }
 .systemsButton .count { color: var(--ct-ink-2); }
 /* The header holds the back button (44), the title pill and this button, 8px apart and 12px from each edge. With the
-   longest title the live-data age gives (132px, "Live · 10 min ago", measured in Archivo) "Systems · none on" (195px)
-   needs 411px: narrower, the button says the count alone ("5 of 6"); its name still says "Systems, 5 of 6 on the map". */
-@media (max-width: 410.98px) {
+   longest words the live label takes here (a 177px pill, "Last copy · 125 min", measured in Archivo) "Systems · none on" (195px)
+   needs 456px: narrower, the button says the count alone ("5 of 6"); its name still says "Systems, 5 of 6 on the map". */
+@media (max-width: 459.98px) {
   .systemsButton .sysWord { display: none; }
   .systemsButton .count { color: var(--ct-ink); }
 }

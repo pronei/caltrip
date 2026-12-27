@@ -174,7 +174,7 @@ test.describe("station picker on Now", () => {
     await page.clock.install({ time: MORNING });
     await page.goto("/");
     const hero = Number((await page.getByText(/^Train \d+$/).first().innerText()).replace("Train ", ""));
-    const rows = page.locator('[aria-labelledby="desk-board"] li');
+    const rows = page.locator('[aria-labelledby="desk-board"] li[data-carry]');
     await expect(rows).toHaveCount(4);
     for (const row of await rows.all()) expect((await row.innerText()).split("\n").map((x) => x.trim())).not.toContain(String(hero));
     // The board starts with the train after the hero's.
@@ -346,7 +346,9 @@ test.describe("station picker on Now", () => {
     await expect(to).toHaveAccessibleName("To Mountain View");
     await page.getByRole("button", { name: "Save this trip" }).click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("caltrip.savedTrip"))).toBe(JSON.stringify({ from: "san-francisco", to: "mountain-view" }));
-    await expect(page.getByText("Train", { exact: false }).first()).toBeVisible();
+    // The hero's train, by its number: a bare "Train" also matches "Caltrain's timetable" in the sources card, which is
+    // in the page, hidden, as soon as it has loaded.
+    await expect(page.getByText(/^Train \d+$/).first()).toBeVisible();
   });
 
   for (const theme of ["light", "dark"] as const) {

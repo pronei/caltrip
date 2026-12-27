@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, LiveDot, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
+import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
 import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
-import { ageSeconds, heardFrom, useLive, useNow } from "../lib/live";
+import { heardFrom, useLive, useNow } from "../lib/live";
 import { positionsNote } from "../lib/positions";
 import type { Pair } from "../lib/trips";
 import type { Schedule, RealtimeSnapshot } from "@caltrip/data";
 import type { TimetablePayload } from "../map/timetable";
+import { PageSources } from "./PageSources";
 import { Row } from "./Row";
 import s from "./NowDeskIsland.module.css";
 
@@ -25,6 +26,9 @@ type Loaded = { board: typeof import("../lib/board"); hero: typeof import("../li
 /** The line at a glance, loaded after hydration: the strip and its positions code, and the timetable the map uses. */
 type LineModule = typeof import("../lib/line");
 type Glance = { schedule: Schedule; realtime: RealtimeSnapshot };
+
+/** A live line keeps its sentence alone: its age and publisher are the label's and its card's. */
+const sentence = (n: ReturnType<typeof positionsNote>) => (n.source === "live" ? { detail: n.detail } : n);
 
 const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as "express" | "limited" | "local";
 
@@ -71,7 +75,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
   const rows: BoardRow[] | null = useMemo(() => {
     if (!loaded || loaded === "offline" || !now) return null;
     const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
-    // The hero's train is the hero, so the board lists the four after it (docs/screens.md › Now).
+    // The hero's train is the hero, so the board lists the four after it (docs/screens/now.md › Desktop).
     const h = hasHero ? loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides) : null;
     return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
   }, [loaded, minute, live?.view, pair.from, pair.to, direction, hasHero]);
@@ -90,10 +94,8 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     if (live?.view && !live.cached) for (const d of live.view.departures) if (d.delayMinutes && d.delayMinutes > 0) late.set(d.train, d.delayMinutes);
     return tt.stripTrains(line, drawn, late, (v) => tt.runEnd(schedule, v, at, late.get(v.train)));
   }, [glance, lineModule, minute, fleetVehicles, live?.view, live?.cached]);
-  const fleetAge = ageSeconds(fleet, now);
   const placed = trains ? trains.filter((t) => t.provenance !== "schedule").length : 0;
   const Strip = lineModule?.LineStrip ?? null;
-  const age = ageSeconds(live, now);
   const anyLive = rows?.some((r) => r.provenance !== "schedule");
   const status = (text: string) => <p className={`${s.status} ct-js-only`} role="status">{text}</p>;
 
@@ -113,11 +115,11 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             </ul>
           ) : status("No more trains this way in the next three hours.")}
         </div>
-        {/* The LiveDot shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
+        {/* The live label shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
           <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
-          {rows && anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
+          {loaded === "offline" ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">
@@ -134,19 +136,17 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             : !trains ? status("Loading where the trains are…")
             : (
               <>
-                {placed && fleetAge !== null ? <LiveDot ageSeconds={fleetAge} stale={fleet!.stale} /> : null}
+                <PageSources of="line" live={fleet} used={placed > 0} />
                 {/* The same words as the live map's Line sheet (lib/positions.ts). */}
                 <Provenance
-                  {...positionsNote(trains, fleet?.source, undefined, heardFrom(fleet))}
-                  asOf={placed && fleet?.asOf && fleet.source !== "replay" ? new Date(fleet.asOf) : undefined}
-                  now={now ?? undefined}
+                  {...sentence(positionsNote(trains, fleet?.source, undefined, heardFrom(fleet)))}
                 />
               </>
             )}
         </div>
         <a className={s.more} href="/map">Open the live map</a>
       </section>
-      <Provenance source={anyLive ? "live" : "schedule"} asOf={anyLive && live?.asOf ? new Date(live.asOf) : undefined} now={now ?? undefined} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
+      <Provenance source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
   );
 }

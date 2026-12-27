@@ -1,0 +1,18 @@
+/* Paddings, not margins, on the paragraphs: a card inside another component keeps them whatever it does to its own `p`. */
+.root { padding-top: var(--ct-space-3); overflow: hidden; border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink-2); font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 400; text-align: left; white-space: normal; }
+.root p { margin: 0; }
+.title { padding: 0 var(--ct-space-4) var(--ct-space-2); font-size: 14px; line-height: 20px; font-weight: 800; color: var(--ct-ink); }
+.top { padding: 0 var(--ct-space-4) var(--ct-space-2); font-size: 13px; line-height: 18px; }
+.tag { padding: 1px 5px; border-radius: var(--ct-radius-badge); background: var(--ct-sand); color: var(--ct-sand-ink); font-weight: 600; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; column-gap: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-4); }
+.row + .row, .foot { border-top: 1px solid var(--ct-hairline); }
+.ground, .foot { background: var(--ct-surface-2); }
+.mark { padding-top: 4px; line-height: 0; }
+.what { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ct-ink); }
+.when { position: relative; text-align: right; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 20px; font-weight: 600; word-spacing: -.32em; white-space: nowrap; color: var(--ct-ink); }
+.quiet { color: var(--ct-ink-3); }
+.at { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--ct-ink-3); }
+.note { grid-column: 2 / -1; padding-top: var(--ct-space-1); font-weight: 600; }
+.late { color: var(--ct-late-ink); }
+.foot { padding: var(--ct-space-2) var(--ct-space-4) var(--ct-space-3); color: var(--ct-ink-3); }

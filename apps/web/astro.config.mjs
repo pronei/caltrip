@@ -1,4 +1,5 @@
 // @ts-check
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,12 +10,16 @@ import kitImports from "./kit-imports.mjs";
 const require = createRequire(import.meta.url);
 const preactDir = dirname(require.resolve("preact/package.json"));
 
+// The timetable's version, fetch date and last day, for the sources card (src/lib/timetable-feed.ts).
+const { version, fetchedAt, end } = JSON.parse(readFileSync(new URL("../../packages/data/generated/caltrain.json", import.meta.url), "utf8")).feed;
+
 export default defineConfig({
   integrations: [preact({ compat: true })],
   output: "static",
   // `.onboxes.dev` lets boxes.dev public links and Project URLs reach the dev and preview servers.
   server: { host: true, port: 4321, allowedHosts: [".onboxes.dev"] },
   vite: {
+    define: { __TIMETABLE_FEED__: JSON.stringify({ version, fetchedAt, end }) },
     // Each page gets the CSS of the kit components it uses, not the whole kit's (kit-imports.mjs, #256).
     plugins: [kitImports(fileURLToPath(new URL("../../packages/ui", import.meta.url)))],
     css: { modules: { localsConvention: "camelCase" } },

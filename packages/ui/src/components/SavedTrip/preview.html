@@ -4,7 +4,8 @@
 <style>.preview-also-hidden { display: none; }</style>
 <script>
   const { createElement: h } = window.React;
-  const { SavedTrip } = window.Caltrain;
+  const { SavedTrip, Sources, SourcesCard } = window.Caltrain;
+  const live = (state, ageSeconds) => h(Sources, { state, ageSeconds, align: "end" }, h(SourcesCard, { rows: [{ state, what: "Delays and expected times", who: "From 511" }] }));
   const stops = [
     { name: "22nd Street", time: "18:24" }, { name: "South San Francisco", time: "18:32" }, { name: "Millbrae", time: "18:38" },
     { name: "San Mateo", time: "18:43" }, { name: "Hillsdale", time: "18:46" }, { name: "Redwood City", time: "18:53" },
@@ -12,7 +13,7 @@
   ];
   const evening = (alsoLeavingClassName, remind) => h(SavedTrip, {
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
-    stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 8, stale: false, source: "illustrative",
+    stops, track: 6, fare: "$8.50", delayMinutes: 0, now: new Date(2026, 9, 22, 17, 57), live: live("live", 8), source: "illustrative",
     alsoLeavingClassName, remind,
     alsoLeaving: [
       { train: 154, service: "local", departs: "18:25", arrives: "19:14", delayMinutes: 4, minutesUntil: 28, href: "#154" },
@@ -25,18 +26,18 @@
     eyebrow: "Last train tonight", notice: "The last train to Palo Alto tonight. After it, trains run again at 4:55 AM.",
     startHref: "#ride", reverseHref: "#reverse", reminded: true
   });
-  // Two minutes old: the service says trip updates are current up to 180 s, so `stale={false}` keeps it fresh; `stale` reads "Stale".
+  // Two minutes old: whether that is late is the live service's to say.
   const twoMinutes = (stale) => h(SavedTrip, {
     from: "San Francisco", to: "Palo Alto", train: 526, service: "express", departs: "18:20", arrives: "18:59",
-    stops, track: 6, fare: "$8.50", delayMinutes: 2, now: new Date(2026, 9, 22, 17, 57), ageSeconds: 120, stale, source: "illustrative"
+    stops, track: 6, fare: "$8.50", delayMinutes: 2, now: new Date(2026, 9, 22, 17, 57), live: live(stale ? "stale" : "live", 120), source: "illustrative"
   });
+  // Beside a board that already lists those trains: the page hides "Also leaving" with `alsoLeavingClassName`.
   // The reminder through `remind`: set, ringing 10 min before, with its note under the two actions.
   const reminder = { button: { state: "set", at: "18:10", onPress: () => {} }, note: { state: "set", lead: 10, leads: [5, 10, 15, 20, 30], onLeadChange: () => {} } };
   const blocked = {
     button: { state: "blocked", onPress: () => {} },
     note: { state: "blocked", lead: 10, help: "Notifications are off for this site. Turn them on in the browser's site settings, or use the calendar.", calendarHref: "#ics", calendarDownload: "caltrip-train-526.ics" }
   };
-  // Beside a board that already lists those trains: the page hides "Also leaving" with `alsoLeavingClassName`.
   const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), evening("preview-also-hidden", reminder), evening("preview-also-hidden", blocked), twoMinutes(false), twoMinutes(true), lastTrain());
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

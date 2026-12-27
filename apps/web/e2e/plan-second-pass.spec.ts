@@ -121,8 +121,11 @@ test("the foot counts the open row's 511 trip view: it never says live data isn'
   await expect(foot(page)).toHaveText(/aren't available/);
   await list(page).first().locator("summary").click();
   await expect(list(page).first().getByText("1 stop away")).toBeVisible();
-  await expect(foot(page)).toHaveText(new RegExp(`^Live from 511, updated .* ago\\. Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
-  await expect(page.locator("main").getByText(/Live · /)).toBeVisible();
+  await expect(foot(page)).toHaveText(new RegExp(`^Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
+  // The age is beside the label's button, not in it.
+  const label = page.locator("main").getByRole("button", { name: "Live. Where this data comes from" });
+  await expect(label).toBeVisible();
+  await expect(label.locator("..")).toContainText(/ · \d+ s ago$/);
   await check(page, "where-from-511");
 });
 
