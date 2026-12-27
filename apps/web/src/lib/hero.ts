@@ -32,19 +32,26 @@ export function heroAt(src: PairSource, fares: Record<string, number>, pair: Pai
   const to = name(pair.to);
   let state: Hero["state"] = "day", eyebrow: string | undefined, notice: string | undefined;
   let hero = next[0];
+  // "at 5:52 AM" means the coming morning. A train on a later day (Gilroy on a Saturday: Monday's) names its day.
+  const local = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: src.timezone, ...o }).format(ms);
+  const ymd: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
+  const dayOf = (ms: number) => (ms - t > 12 * 3_600_000 && local(ms, ymd) !== local(t, ymd) ? local(ms, { weekday: "long" }) : null);
+  const when = (d: { departs: string; departsAt: number }) => `${dayOf(d.departsAt) ? `${dayOf(d.departsAt)} ` : ""}at ${at12(d.departs)}`;
   if (last && last.departsAt < t && first) {
     hero = first;
     const soon = first.departsAt - t <= 90 * 60_000;
     state = soon ? "first" : "resumes";
-    eyebrow = soon ? "First train this morning" : `Service resumes at ${at12(first.departs)}`;
-    notice = `The last train to ${to} left at ${at12(last.departs)}. Trains run again at ${at12(first.departs)}.`;
+    eyebrow = soon ? "First train this morning" : `Service resumes ${when(first)}`;
+    notice = `The last train to ${to} left at ${at12(last.departs)}. Trains run again ${when(first)}.`;
   } else if (last && last.departsAt - t <= 60 * 60_000) {
     state = "last";
     const isLast = hero && hero.train === last.train && hero.serviceDate === last.serviceDate;
     eyebrow = isLast ? "Last train tonight" : undefined;
     notice = isLast
-      ? `This is the last train to ${to} tonight.${first ? ` After it, trains run again at ${at12(first.departs)}.` : ""}`
+      ? `This is the last train to ${to} tonight.${first ? ` After it, trains run again ${when(first)}.` : ""}`
       : `The last train to ${to} tonight leaves at ${at12(last.departs)}.`;
+  } else if (hero && dayOf(hero.departsAt)) {
+    eyebrow = `Next train ${dayOf(hero.departsAt)}`;
   }
   if (!hero) return null;
   // Only the same night's (or morning's) trains: after the last train, nothing else is "also leaving".

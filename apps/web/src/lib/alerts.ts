@@ -33,6 +33,39 @@ export function onTrip(a: LiveAlert, pair: Pair, trains: readonly number[]): boo
   return Boolean(agencyWide) || stationIds.includes(pair.from) || stationIds.includes(pair.to) || trainNumbers.some((n) => trains.includes(n));
 }
 
+/** One ride on one train: its two stations, and its run. */
+export type RideTrip = Pair & {
+  train: number;
+  direction: "nb" | "sb";
+  /** The GTFS route the train runs on ("Express", "Local Weekday"), where known. */
+  route?: string;
+  /** Whether the run is the service day's that 511 is reporting: its word on a train is about that run. */
+  today: boolean;
+  /** When the run starts and ends (epoch ms), where known. */
+  run?: { starts: number; ends: number };
+};
+
+/** An elevator to the platform the other direction uses ("San Mateo Northbound" for a southbound train). */
+const otherSide = (name: string, direction: RideTrip["direction"]) => (direction === "sb" ? /\bnorthbound\b/i : /\bsouthbound\b/i).test(name);
+
+/**
+ * On this ride: `onTrip` for its two stations and its train, narrowed to the one train a Ride page is about. An alert
+ * about an elevator to the other direction's platform isn't; nor is one that is over before the run, or word about the
+ * train when the page shows another day's run. One about the train's route is.
+ */
+export function onRide(a: LiveAlert, ride: RideTrip): boolean {
+  if (!isCurrent(a)) return false;
+  const { run, direction, train, route } = ride;
+  if (run && (Date.parse(a.startsAt) > run.ends || (a.endsAt && Date.parse(a.endsAt) < run.starts))) return false;
+  if (ride.today && route && a.affects.routeIds.includes(route)) return true;
+  const { stationIds, elevators = [] } = a.affects;
+  const reached = stationIds.filter((id) => {
+    const here = elevators.filter((e) => e.stationId === id);
+    return !here.length || here.some((e) => !otherSide(e.name, direction));
+  });
+  return onTrip({ ...a, affects: { ...a.affects, stationIds: reached } }, ride, ride.today ? [train] : []);
+}
+
 const rank = { major: 0, minor: 1, info: 2, planned: 3 } as const;
 const byWeight = (a: LiveAlert, b: LiveAlert) => rank[a.severity] - rank[b.severity] || Date.parse(a.startsAt) - Date.parse(b.startsAt) || (a.id < b.id ? -1 : 1);
 

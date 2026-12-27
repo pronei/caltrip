@@ -28,6 +28,13 @@ export default function PlanCardIsland({ stations, pair: start, children }: Prop
   const focused = useRef(-1), pressed = useRef(-1), swaps = useRef(0);
   const index = (b: Element | null) => [...(form.current?.querySelectorAll("button") ?? [])].indexOf(b as HTMLButtonElement);
   useEffect(() => {
+    // Presses made before this island hydrated: the page's inline script kept them on the form (index.astro).
+    const kept = form.current?.dataset;
+    if (kept) {
+      if (kept.pressed) pressed.current = Number(kept.pressed);
+      swaps.current += Number(kept.swaps ?? 0);
+      kept.live = "1"; // from here on the island's own handler takes the presses
+    }
     import("./StationFields").then(
       (m) => {
         const active = document.activeElement;
@@ -55,7 +62,7 @@ export default function PlanCardIsland({ stations, pair: start, children }: Prop
     if (from && to) [from.value, to.value] = [to.value, from.value];
   };
   return (
-    <form ref={form} className={Fields === "failed" ? `${s.form} ${s.native}` : s.form} action="/plan" method="get" onClickCapture={Fields === null ? early : undefined}>
+    <form ref={form} data-plan-card className={Fields === "failed" ? `${s.form} ${s.native}` : s.form} action="/plan" method="get" onClickCapture={Fields === null ? early : undefined}>
       {typeof Fields === "function" ? <Fields stations={stations} pair={pair} onChange={setPair} hydrated /> : children}
       <Button type="submit" variant="secondary">Show trains</Button>
     </form>

@@ -7,7 +7,9 @@
 .list a { display: flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
 .list a:hover { background: var(--ct-surface-2); }
 .unserved { margin-left: auto; padding-left: var(--ct-space-3); font-size: 13px; font-weight: 400; color: var(--ct-ink-3); }
-@media (min-width: 960px) { .list { columns: 2; column-gap: 0; } .list li { break-inside: avoid; } }
+@media (min-width: 960px) { .list { columns: 2; column-gap: 0; } .list li { break-inside: avoid; }
+  /* The right column's first row has no line above it, so both columns start level. */
+  .list .columnTop { break-before: column; border-top: 0; } }
 /* Place search: "Use my location", place cards and the near-you card. */
 .locate { display: flex; flex-direction: column; align-items: flex-start; }
 .note { margin: var(--ct-space-2) 0 0; font-size: 15px; color: var(--ct-ink-2); }

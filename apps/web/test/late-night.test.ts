@@ -41,4 +41,11 @@ describe("Now hero at night (docs/screens.md › Late night)", () => {
     expect(h.state).toBe("resumes");
     expect(h.trip).toMatchObject({ train: 602, eyebrow: "Service resumes at 7:55 AM" });
   });
+
+  it("names the day when service resumes later than the coming morning (Gilroy on a Friday afternoon)", () => {
+    const h = heroAt(caltrainData, {}, { from: "gilroy", to: "san-jose-diridon" }, new Date("2026-12-18T15:00:00-08:00"), name, [])!;
+    expect(h.state).toBe("resumes");
+    expect(h.trip.eyebrow).toMatch(/^Service resumes Monday at \d+:\d\d AM$/);
+    expect(h.trip.notice).toMatch(/Trains run again Monday at \d+:\d\d AM\.$/);
+  });
 });

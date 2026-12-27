@@ -2,9 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
 import type { StationView, TripView } from "@caltrip/data/live/browser";
 import { StationBar, type BarStation } from "../components/StationBar";
-import { noDirect } from "../lib/no-direct";
 import { planPair } from "../lib/places";
-import type { Pair, PlanCadence, PlanOption } from "../lib/trips";
+import type { Pair, PlanCadence, PlanDay, PlanOption } from "../lib/trips";
 import s from "./PlanIsland.module.css";
 import { clockMinutes } from "../lib/clock";
 import { alertsFor, cadenceNote, departureFor, goneWhy, overlay, type Row } from "../lib/plan";
@@ -34,7 +33,7 @@ type Props = {
   rides: number[];
 };
 /** `at` is the moment (epoch ms) the options were worked out for: rows go when it passes them, once a minute, as before. */
-type Result = { options: PlanOption[]; cadence: PlanCadence[]; fare: string; source: "illustrative" | "schedule"; at: number } | "loading" | "offline";
+type Result = PlanDay & { options: PlanOption[]; cadence: PlanCadence[]; fare: string; source: "illustrative" | "schedule"; at: number } | "loading" | "offline";
 
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 // Minutes past midnight to a clock time. A late train from before midnight can be negative after it, so wrap into one day.
@@ -66,8 +65,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   // Another pair's list opens with every row closed: no row is open, so no train's trip is followed. Without this the
   // same train in the next list (swap and swap back) followed its trip with its row closed (#149).
   useEffect(() => setOpenTrain(null), [pair.from, pair.to]);
-  const [Lazy, setLazy] = useState<typeof PlanDetail | null>(null);
-  const Detail = scenarioDetail ?? Lazy;
+  const [Lazy, setLazy] = useState<typeof PlanDetail | "failed" | null>(null);
+  const Detail = scenarioDetail ?? (typeof Lazy === "function" ? Lazy : null);
   const list = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const axis = useRef<HTMLDivElement>(null);
@@ -83,7 +82,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     if (!quiet) setResult("loading");
     const latest = (r: Result) => { if (n === asked.current) setResult(r); };
     // Loaded after hydration (and only then): the page's first script carries none of it.
-    import("../lib/trips").then((m) => m.planFor(p, when, timeZone)).then((r) => latest({ ...r, source: "schedule", at: new Date(when).getTime() }), () => latest("offline"));
+    import("../lib/trips").then((m) => m.planFor(p, when, timeZone, stations)).then((r) => latest({ ...r, source: "schedule", at: new Date(when).getTime() }), () => latest("offline"));
   };
   useEffect(() => {
     const q = new URLSearchParams(location.search), a = q.get("at");
@@ -113,7 +112,9 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const rows = r ? overlay(r.options, live?.view ?? null, r.at) : [];
   const options = rows.map((x) => x.o);
   const nowMs = moment ? new Date(moment).getTime() : 0;
-  const shown = fastest ? options.filter((o) => o.service !== "local") : options;
+  // On a day with no Express or Limited at all the filter is off, and the page says why; the rider's choice is kept.
+  const fast = fastest && !r?.allLocal;
+  const shown = fast ? options.filter((o) => o.service !== "local") : options;
   // The filter hides rows in CSS (:has(input:checked)), so no commit moves them: the remaining rows glide by hand.
   // The box has already changed when this runs, so it is set back for a moment to read (quietly) where the rows were.
   const filter = (on: boolean) => {
@@ -181,13 +182,14 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const feed = stationLive ? live : where ? trip : null;
   const age = ageSeconds(feed, clock);
   const from511 = feed?.cached ? "this device's last copy from 511, not current" : feed?.source === "replay" ? "a replayed 511 recording, on its clock" : "from 511";
-  const detail = !anyLive ? (r ? "Live delays and alerts aren't available for these trains right now." : undefined)
+  const detail = !anyLive ? (options.length ? "Live delays and alerts aren't available for these trains right now." : undefined)
     : !where ? `Times are the published timetable; delays and alerts are ${from511}.`
     : stationLive ? `Times are the published timetable, except where the ${opened!.train} is now; that, delays and alerts are ${from511}.`
     : `Times are the published timetable, except where the ${opened!.train} is now, which is ${from511}.`;
-  // The open row's code comes once there are rows to open, a moment after the options.
+  // The open row's code comes once there are rows to open, a moment after the options. If it can't load (offline, or a
+  // deploy replaced the file), a row opens to its published stops alone; another pair's rows try again.
   const hasRows = rows.length > 0;
-  useEffect(() => { if (!SCENARIO && hasRows) import("./PlanDetail").then((m) => setLazy(() => m.default)); }, [hasRows]);
+  useEffect(() => { if (!SCENARIO && hasRows) import("./PlanDetail").then((m) => setLazy(() => m.default), () => setLazy("failed")); }, [hasRows]);
   const axisStart = Math.floor(start / 30) * 30;
   // The axis reaches the latest expected arrival: 511's delay (or the scenario's) counted, so a late stub is never cut (#147).
   const late = (x: (typeof rows)[number]) => (x.status === "cancelled" ? 0 : Math.max(0, x.delay ?? 0));
@@ -214,6 +216,11 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
     addEventListener("resize", fit);
     return () => removeEventListener("resize", fit);
   }, [axisStart, axisEnd, result]);
+
+  // Nothing left to list, and why: from the timetable (`lib/no-direct.ts`), or only its title when the last listed train has
+  // just gone and the next minute's answer isn't here yet.
+  const why = r?.why;
+  const legs = why?.legs.map((l) => <Button key={l.from} variant="secondary" href={`${why.legsToday ? "/plan" : "/timetable"}?from=${l.from}&to=${l.to}`}>{name(l.from)} → {name(l.to)}</Button>);
 
   return (
     <div className={s.root}>
@@ -247,21 +254,29 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
         </div>
       ) : result === "offline" || !options.length ? (
         <EmptyState
-          title={result === "offline" ? `Can't load trains from ${name(pair.from)}` : `No trains from ${name(pair.from)} to ${name(pair.to)}`}
-          body={result === "offline" ? "You seem to be offline. Try again when you're back online." : noDirect(pair)}
-          action={<Button variant="secondary" href={`/timetable?from=${pair.from}&to=${pair.to}`}>Open the timetable</Button>}
+          title={result === "offline" ? `Can't load trains from ${name(pair.from)}` : why?.title ?? `No trains from ${name(pair.from)} to ${name(pair.to)} right now`}
+          body={result === "offline" ? "You seem to be offline. Try again when you're back online." : why?.body}
+          action={legs?.length ? <div className={s.legs}>{legs}</div> : why?.kind === "none" ? undefined : <Button variant="secondary" href={`/timetable?from=${pair.from}&to=${pair.to}`}>Open the timetable</Button>}
         />
       ) : (
         <section className={s.results} aria-labelledby="plan-options">
           <div className={s.bar}>
             <h2 id="plan-options" ref={heading} tabIndex={-1} className="ct-text-heading">Trains to {name(pair.to)}</h2>
-            <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fastest} onChange={filter} />
+            <Checkbox label="Fastest only" name="fastest" className={s.fastest} checked={fast} disabled={Boolean(r!.allLocal)} aria-describedby={r!.allLocal ? "plan-all-local" : undefined} onChange={filter} />
           </div>
+          {r!.note ? <p className={s.note}>{r!.note}</p> : null}
           {rate(r!.fare)}
           <p className={s.count} aria-live="polite">
-            {fastest ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
+            {fast ? `Express and Limited only: ${shown.length} of ${options.length} trains` : `${options.length} trains, ${fmt(options[0].dep)} to ${fmt(options.at(-1)!.dep)}`}
+            {r!.allLocal ? <span id="plan-all-local"> · {r!.allLocal}</span> : null}
           </p>
-          <div ref={axis} className={s.axis} aria-hidden="true">
+          {fast && !shown.length ? (
+            <div className={`card ${s.noneFast}`}>
+              <p>None of these trains is an Express or a Limited.</p>
+              <Button variant="secondary" size="sm" onClick={() => { heading.current?.focus(); filter(false); }}>Show all trains</Button>
+            </div>
+          ) : null}
+          <div ref={axis} className={s.axis} aria-hidden="true" hidden={!shown.length}>
             {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{fmt(t, false)}</span>)}
           </div>
           <ol ref={list} className={s.list}>
@@ -292,7 +307,17 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
                         {delay && delay > 0 && status !== "cancelled" ? <span className={s.delay} style={{ left: pct(a), width: `${(Math.max(0, Math.min(delay, axisEnd - a)) / span) * 100}%` }} /> : null}
                       </span>
                     </summary>
-                    {Detail ? <Detail o={o} i={i} contenders={contenders} pair={pair} name={name} alerts={alerts} timeZone={timeZone} ride={rides.includes(o.train) && status !== "cancelled"} open={openTrain === o.train} /> : <div className={s.detail} />}
+                    {Detail ? <Detail o={o} i={i} contenders={contenders} pair={pair} name={name} alerts={alerts} timeZone={timeZone} ride={rides.includes(o.train) && status !== "cancelled"} open={openTrain === o.train} /> : (
+                      <div className={s.detail}>
+                        {Lazy === "failed" ? <>
+                          {/* What the foot says comes from 511 is here too: where the open row's train is, and its alerts. */}
+                          {opened === o && where ? <p className={s.where}>{where}</p> : null}
+                          {alerts.map((al) => <p key={al.id} className={s.compare}>Alert: {al.title}</p>)}
+                          <p className={s.runs}>Stops: {o.stops.map((x, k) => <span key={x.id}>{k ? " · " : ""}{name(x.id)} <span className={s.mono}>{fmt(mins(x.time))}</span></span>)}</p>
+                          <p className={s.runs}>The rest of this train's details didn't load. Reload the page to try again.</p>
+                        </> : null}
+                      </div>
+                    )}
                   </details>
                 </li>
               );
@@ -301,7 +326,7 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
         </section>
       )}
       {/* Where the times come from, once for the whole list: the published timetable, with 511's delays and alerts when it has them. */}
-      {SCENARIO ? null : (
+      {SCENARIO || result === "offline" ? null : (
         <div className={s.foot}>
           {feed && age !== null ? <LiveDot ageSeconds={age} stale={feed.stale} /> : null}
           <Provenance
@@ -312,6 +337,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
           />
         </div>
       )}
+      {/* In the HTML too, for the page's pair (the page's own script points it at the address's before hydration); gone when nothing is listed. */}
+      {result === "loading" || options.length ? <p className={s.later}><a data-later href={`/timetable?from=${pair.from}&to=${pair.to}`}>Later trains in the timetable</a></p> : null}
     </div>
   );
 }

@@ -5,11 +5,13 @@
 // loads this module (and the strip with it) after hydration.
 import type { LineStripStation, LineStripTrain } from "@caltrip/ui";
 import type { MapStation, MapVehicle } from "../map/model";
+import { placeWords, type RunEnd } from "./train-place";
 
 // The strip itself and the map's timetable code, so Now's island loads them with the positions, after hydration, and
 // not in its first script.
 export { LineStrip } from "@caltrip/ui";
 export { delays, timetableFeed, vehiclesAt, withLiveVehicles } from "../map/timetable";
+export { runEnd } from "./train-run";
 
 /** The 30 stations as the strip draws them: their share of the line's length, and whether Express trains stop. */
 export function lineStations(stations: Pick<MapStation, "id" | "name" | "express" | "measure">[]): LineStripStation[] {
@@ -25,17 +27,18 @@ const DRAWN_AS_LOCAL: Partial<Record<MapVehicle["service"], string>> = { weekend
 /**
  * The strip's trains from the map's vehicles (the timetable's estimates with 511's positions over them, some of
  * those estimated from 511's stop times):
- * where each is along the line, in words too, and its delay where one is known (`delays`, minutes by train).
+ * where each is along the line, in words too (the map's: lib/train-place.ts), and its delay where one is known
+ * (`delays`, minutes by train). `endOf` says which are at an end of their run (`runEnd`).
  * A train between stations the strip doesn't draw (Stanford, on event days) is left off.
  */
-export function stripTrains(line: LineStripStation[], vehicles: MapVehicle[], delays: ReadonlyMap<number, number> = new Map()): LineStripTrain[] {
+export function stripTrains(line: LineStripStation[], vehicles: MapVehicle[], delays: ReadonlyMap<number, number> = new Map(), endOf?: (v: MapVehicle) => RunEnd | null): LineStripTrain[] {
   const at = new Map(line.map((s) => [s.id, s]));
   const out: LineStripTrain[] = [];
   for (const v of vehicles) {
     const a = at.get(v.between[0]), b = at.get(v.between[1]);
     if (!a || !b) continue;
     const offset = a === b ? a.offset : a.offset + (b.offset - a.offset) * Math.min(1, Math.max(0, v.fraction));
-    const where = a === b || v.fraction <= 0 ? `at ${a.name}` : v.fraction >= 1 ? `at ${b.name}` : `between ${a.name} and ${b.name}`;
+    const where = placeWords(v, (id) => at.get(id)?.name ?? id, endOf?.(v));
     const delay = delays.get(v.train);
     out.push({
       train: v.train,
