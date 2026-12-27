@@ -10,7 +10,7 @@
 
 ## Sources
 
-- **Schedule:** 511's GTFS, `operator_id=CT`, into `generated/caltrain.json`, refreshed weekly by `gtfs-refresh`.
+- **Schedule:** 511's GTFS, `operator_id=CT`, into `generated/caltrain.json`, refreshed weekly by `gtfs-refresh`. Its `feed` holds the version, the fetch date and the last day covered; the web build sets them as a constant (`apps/web/src/lib/timetable-feed.ts`) for the timetable's row in the sources card.
 - **Network and connections:** 511's regional GTFS, `operator_id=RG`, weekly by `network-refresh`. Other operators: `BA` BART, `SC` VTA, `SF` Muni, `SM` SamTrans, `CE` ACE, `AM` Capitol Corridor, `SB` and `GF` ferries, `CR` Santa Cruz METRO (Highway 17 Express; not in 511's regional feed).
 - **Live:** `services/live` only. The browser never calls 511.
 

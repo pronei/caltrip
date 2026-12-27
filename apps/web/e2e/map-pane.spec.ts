@@ -623,17 +623,20 @@ test.describe("the Systems button stays on screen", () => {
     const margin = parseFloat(getComputedStyle(b.parentElement!).right);
     return { text: b.innerText.replace(/\s+/g, " ").trim(), right: innerWidth - r.right, gap: r.left - title.right, margin };
   });
-  for (const width of [390, 430]) {
+  for (const width of [390, 430, 460]) {
     test.describe(`${width} wide`, () => {
       test.use({ viewport: { width, height: 844 } });
       for (const [name, set, narrow, full] of SETS) {
         test(`${name}: inside the header's margin, clear of the title`, async ({ page }) => {
           await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [SYSTEMS_KEY, JSON.stringify(set)]);
           await open(page, "/map/", { network: NETWORK });
-          // The longest title the live-data age gives here.
-          await page.locator('header [class*="_age_"] > span:last-child').evaluate((e) => (e.textContent = "Live · 10 min ago"));
+          // The longest short words the live label takes here: the kept copy's (lib/sources.ts).
+          await page.getByRole("button", { name: /Where this data comes from$/ }).evaluate((b) => {
+            b.querySelector("span:not(.ct-motion)")!.textContent = "Last copy";
+            b.nextElementSibling!.textContent = " · 12 min";
+          });
           const m = await measure(page);
-          expect(m.text).toBe(width === 390 ? narrow : full);
+          expect(m.text).toBe(width < 460 ? narrow : full);
           expect(m.right).toBeGreaterThanOrEqual(m.margin - 0.5);
           expect(m.gap).toBeGreaterThanOrEqual(8);
         });
@@ -957,10 +960,13 @@ test.describe("before its data comes, and without script", () => {
       await answered;
       await route.fallback();
     });
+    const asked = page.waitForRequest(/\/sse\/network(\?|$)/);
     await page.goto("/map/");
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
     // Effects wait for a frame or a 100 ms timer: step 400 ms of the page's time, well short of the 3 s.
     for (let i = 0; i < 4; i++) await page.clock.runFor(100);
+    // The client is a lazy chunk, and its 3 s start when it asks: the held clock doesn't hold the chunk.
+    await asked;
     return answer;
   }
 
@@ -1417,7 +1423,9 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
     // A pointer's focus on a link in the body: the body has no height at peek, so after a real click elsewhere (the
     // modality is the mouse's) the link is focused and clicked from the script. The click is kept from moving the map.
-    await page.getByRole("heading", { name: "Live map" }).click();
+    // On the header's pill, left of the live label, whose 44px target covers the title.
+    const pill = (await page.locator('[class*="_topbar_"] > [class*="_title_"]').boundingBox())!;
+    await page.mouse.click(pill.x + 2, pill.y + pill.height / 2);
     await page.evaluate(() => addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true }));
     // The first link in the body that is rendered (the no-script keys are hidden).
     await page.evaluate(() => {
@@ -1441,12 +1449,17 @@ test.describe("the cards and the sheet, on a phone", () => {
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
       const sheet = page.locator('section[class*="_sheet_"]');
       await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      // Doors lasts 220ms, less than a busy machine can take between the click and the next look, so the sheet writes down
+      // what moved: a transition already over by then still counts.
+      await sheet.evaluate((el: HTMLElement) => {
+        el.dataset.moved = "";
+        el.addEventListener("transitionrun", (e) => { if (e.target === el) el.dataset.moved += `${e.propertyName} `; });
+      });
       await page.getByRole("button", { name: "Show the whole sheet" }).click();
       await expect(page.locator(shell)).toHaveAttribute("data-sheet", "full");
-      const moving = await sheet.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty));
-      if (motion === "reduce") expect(moving).not.toContain("height");
-      else expect(moving).toContain("height");
+      if (motion !== "reduce") await expect(sheet).toHaveAttribute("data-moved", /\bheight\b/);
       await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
+      if (motion === "reduce") await expect(sheet).not.toHaveAttribute("data-moved", /\bheight\b/);
       const box = (await sheet.boundingBox())!;
       expect(Math.round(box.y)).toBe(72);
       expect(Math.round(box.y + box.height)).toBe(844);

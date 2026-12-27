@@ -6,6 +6,7 @@ Shared rules: [`../screens.md`](../screens.md).
 
 The rider's one saved trip (`caltrip.savedTrip`, no account): the next train with its stops, "Leaves in", fare, **Start this trip** (→ `/ride/<train>`), **Remind me** and "Also leaving". The first visit stores San Francisco → Palo Alto; `/?trip=none` clears it.
 
+- The live label ends the eyebrow's row. Its card's rows: delays and expected times (the origin's station view), alerts (the line-wide topic the strip reads). With `?at` there is no label.
 - Start and reverse are links in the HTML, so they work before hydration.
 - Remind me is only a pressed toggle kept on the device (`caltrip.remind.<train>`): nothing is sent.
 - "Also leaving" is hidden from 960px, where the board beside the hero lists those trains.
@@ -29,7 +30,7 @@ Under it, in the order they can arrive, so nothing already placed is pushed: the
 Hero on the left; on the right:
 
 1. **Plan a trip:** a GET form to `/plan` with two StationPickers. The page draws the closed fields; a lazy chunk makes them live. It submits without script.
-2. **The next four trains** at the saved trip's origin. **Never the hero's train.**
-3. **The line at a glance** (`NowDeskIsland.tsx`, kit LineStrip): the line drawn straight with the trains on it now; solid where 511 placed the train, hollow where estimated. An InfoTip and a visible key say what the marks mean. Its words for the source are `lib/positions.ts`, shared with the map; the interval is worded to hold for any number of keys ("every minute or so, and sometimes less often"). Positions move only when 511 reports or the timetable's minute turns. Its box is in the HTML at its final height (214px). Without script it links to the map and the timetable.
+2. **The next four trains** at the saved trip's origin. **Never the hero's train.** The live label shares the row of "All departures at …"; its card has one live row, delays and expected times.
+3. **The line at a glance** (`NowDeskIsland.tsx`, kit LineStrip): the line drawn straight with the trains on it now; solid where 511 placed the train, hollow where estimated. An InfoTip and a visible key say what the marks mean. Its words for the source are `lib/positions.ts`, shared with the map; the interval is worded to hold for any number of keys ("every minute or so, and sometimes less often"). Positions move only when 511 reports or the timetable's minute turns. The live label sits over its Provenance line; its card has one live row, where the trains are (the vehicles view). This device's copy isn't drawn: the card says the timetable places the trains. Its box is in the HTML at its final height (214px). Without script it links to the map and the timetable.
 
 A phone has no glance: it would add the strip's code to the phone's page and needs its own layout.

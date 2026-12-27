@@ -43,7 +43,7 @@ Code: `apps/web/src/baymap/` and `apps/web/src/islands/BayMap.tsx`; helpers othe
 
 ### Controls over the map
 
-- The header: back to Caltrip, the `h1` "Live map", the LiveDot, and on a phone one Systems button that opens the sheet to half at On the map.
+- The header: back to Caltrip, the `h1` "Live map", the live label ([`map/systems.md`](map/systems.md) › The live label), and on a phone one Systems button that opens the sheet to half at On the map.
 - Top right: the pane's button (from 900px), Compass (returns to the starting bearing), "Show where I am" (asks only on a tap, centres at zoom 13, stores nothing), and zoom buttons in `<nav aria-label="Map zoom">`.
 - ScaleBar and "© OpenStreetMap contributors"; the shortcuts bottom centre.
 - No control covers another, at any size or sheet height (`e2e/map-chrome.spec.ts`). Site header, tab bar and footer aren't drawn on map pages.

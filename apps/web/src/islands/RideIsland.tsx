@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScheduleCalendar } from "@caltrip/data";
 import type { TripView } from "@caltrip/data/live/browser";
-import { AlertCard, Button, DelayTag, Icon, LiveDot, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
+import { AlertCard, Button, DelayTag, Icon, Provenance, ServiceBadge, TimeDisplay, Toggle, TrackPill, tick, type Service } from "@caltrip/ui";
 import { alertsFrom, alertTopic, onRide, whereLabel } from "../lib/alerts";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 import { hasLeft, toldDelay } from "../lib/train-place";
+import { PageSources } from "./PageSources";
 import s from "./RideIsland.module.css";
 
 /** Every station between the rider's origin and stop; `time` only where this train is scheduled to stop and the schedule says when. */
@@ -134,7 +135,6 @@ export default function RideIsland(p: Props) {
     const today = now ? TODAY.format(now) : null;
     return run && today && run.date !== today && m > 12 * 60 ? `on ${DAY.format(new Date(`${run.date}T12:00:00Z`))}` : `in ${Math.floor(m / 60)} h ${m % 60} min`;
   };
-  const age = ageSeconds(live, now);
   // 511's current alerts about this ride (lib/alerts.ts › onRide), once the run is known; without the calendar code, the train's.
   const alerts = !SCENARIO && live?.view && (run || failed) ? live.view.alerts.filter((a) => onRide(a, {
     from: p.stations[0]!.id, to: yours, train: Number(p.train), direction: live.view!.direction, route: ROUTE[live.view!.service], today: failed || Boolean(trip),
@@ -253,19 +253,17 @@ export default function RideIsland(p: Props) {
           </ul>
         </section>
       ) : null}
-      {!SCENARIO && (clock !== null || failed) ? (
+      {!SCENARIO ? (
         <div className={s.source}>
-          {trip && age !== null && (placed || liveDelay !== undefined) ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
-          <Provenance
-            source={trip && (placed || liveDelay !== undefined) ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
-            asOf={trip && live!.asOf ? new Date(live!.asOf) : undefined}
-            now={now ?? undefined}
+          <PageSources of="ride" live={live} used={Boolean(trip && (placed || liveDelay !== undefined))} failed={failed} />
+          {clock !== null || failed ? <Provenance
+            source={trip && (placed || liveDelay !== undefined) ? (live!.source === "replay" ? "illustrative" : undefined) : "schedule"}
             detail={failed ? `The times shown are the published timetable${someDiffer}.`
               : trip && placed && trip.position?.estimated ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; the position is estimated from ${live!.source === "replay" ? "the recording's" : "511's"} expected stop times, which its reported position contradicted; ${timesAre}.`
               : trip && placed ? `Position and delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}${live!.cached ? ", this device's last copy, not current" : ""}; ${timesAre}.`
               : trip && liveDelay !== undefined ? `Delay from ${live!.source === "replay" ? "a replayed 511 recording" : "511"}; the position is estimated from the timetable; ${timesAre}.`
               : "Positions are estimated from scheduled times; no live data for this train right now."}
-          />
+          /> : null}
         </div>
       ) : null}
     </div>

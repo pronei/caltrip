@@ -41,10 +41,30 @@ Every page renders from the build with no moment in it. Without script a page sh
 
 - **"Now"** is the service's clock in America/Los_Angeles: the device's, corrected by the live service's heartbeat, so a wrong phone clock still counts down right. The service day comes from the GTFS calendars. `?at=<ISO>` sets the moment on Now and Plan for screenshots; away from now, Plan is schedule only.
 - Now, Plan, Station, Ride, Map and Alerts subscribe after hydration through `lib/live.ts`: one stream per topic per page. 511's values are laid over a run by train and scheduled instant.
-- **Every live value says where it came from.** LiveDot gives the age ("Live · 40 s ago", "Stale · 3 min") from the service's own flag; Provenance says "Live from 511, updated 40 s ago" or "From the published timetable".
+- **Every live value says where it came from.** The live label gives the state and the age ("Live · 40 s ago", "Stale · 3 min") and opens the sources card (below); Provenance says which numbers are live and which are the timetable's.
 - Say "511 has none right now" only once the stream has answered with a current view (`heardFrom`). While connecting, stale or without a service, say that instead.
 - A position placed from 511's stop times (`estimated: "stop-times"`) is never counted as 511's own.
 - A built site shows only `source: "511"`. `scripts/honest.mjs` fails a production build that holds a fixture alert, track, delay, connection time or moment.
+
+## Where the data comes from
+
+Each block of live numbers has one live label (kit Sources, through `islands/PageSources.tsx`). It opens a card with a row for each source behind that block, then the timetable's own ([`data.md`](data.md) › Sources). Each screen's file lists its rows. `lib/sources.ts` has the states, words and rows; a source whose age isn't in the payload has no row.
+
+| label | when |
+| --- | --- |
+| Live · 8 s ago | the block's main source is current |
+| Live · 8 s ago, alerts late | the main source is current, another isn't |
+| Stale · 3 min | the main source is late, or the connection is lost |
+| Timetable | nothing has come from the main source, or it has nothing about what is on screen; its row says which |
+| Offline · 12 min | this device's copy, and the device is offline |
+| Last copy · 12 min | this device's copy, and only the service is out of reach |
+| Illustrative | a replay in dev, or the scenario |
+
+- A late or silent row says in one sentence what that means and what the page does instead.
+- "Checked every 5 min" is said of alerts only while the copy's age fits it (6½ minutes): no payload carries the interval.
+- A block whose timetable can't load shows no times, so it has no label.
+- The HTML has the label as plain text, "Timetable", in the same box. The button and card are one lazy chunk, loaded after hydration; if it can't load, the label goes once live data shows.
+- Ages tick each second on the service's clock and are never announced.
 
 ## Any pair of stations
 

@@ -3,9 +3,10 @@ import { Button, EmptyState, SavedTrip, StatusStrip } from "@caltrip/ui";
 import type { AlertsView, StationView } from "@caltrip/data/live/browser";
 import type { Pair, WhyNone } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
 import type { BarStation } from "../components/StationBar";
+import { PageSources } from "./PageSources";
 import s from "./SavedTripIsland.module.css";
 
 const KEY = "caltrip.savedTrip";
@@ -13,7 +14,7 @@ const KEY = "caltrip.savedTrip";
 const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
 type Props = {
   /** Scenario only: the hero the page rendered for the default pair at the fixture moment, `now` as an ISO string. */
-  trip?: Hero["trip"] & { now: string; ageSeconds?: number };
+  trip?: Hero["trip"] & { now: string };
   saved: Pair;
   /** The line in order, as the pickers need it (lib/schedule.ts `PICKER_STATIONS`). */
   stations: BarStation[];
@@ -122,8 +123,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
   if (view.kind === "page" || view.kind === "ready") {
     const t = view.kind === "page" ? trip! : hero!.trip;
     const now = view.kind === "page" ? new Date(trip!.now) : at!;
-    const age = ageSeconds(live, clock);
-    const showLive = view.kind === "ready" && live?.view && t.source === "live" && age !== null;
+    const showLive = view.kind === "ready" && live?.view && t.source === "live" && live.asOf !== null;
     const tip = view.kind === "ready" ? view.loaded.m.tipFor(hero!.trip, hero!.cancelled, hero!.alsoCancelled) : null;
     const followsAlerts = view.kind === "ready" && !moment && Boolean(LIVE_URL);
     // An old copy of the alerts (the service says the feed is late, the connection is lost, or it is this device's) says
@@ -141,10 +141,10 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
         <SavedTrip
           {...t}
           // A replay is real 511 data, but not about now: illustrative.
-          source={t.source === "live" && live?.source === "replay" ? "illustrative" : t.source}
-          // The scenario's age, or a live hero's age with the service's own stale flag, for the dot in the eyebrow.
-          ageSeconds={view.kind === "page" ? trip!.ageSeconds : showLive ? age! : undefined}
-          stale={view.kind === "ready" && showLive ? live!.stale : undefined}
+          source={t.source !== "live" ? t.source : live?.source === "replay" ? "illustrative" : undefined}
+          sourceDetail={t.source !== "live" || live?.source === "replay" ? undefined : live?.cached ? "Times are the published timetable." : "Times are the published timetable; delays are from 511."}
+          // A moment set with ?at isn't now: nothing live is asked for, and the line under the card says so.
+          live={moment ? null : <PageSources of="hero" live={live} alerts={lineAlerts} used={Boolean(showLive)} align="end" />}
           now={now}
           // From 960px the board beside the hero lists these trains with their destinations (docs/screens/now.md › The hero).
           alsoLeavingClassName={s.alsoNarrow}
@@ -158,7 +158,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
         {view.kind === "page" ? below : null}
         {status ? <StatusStrip {...status} href="/alerts" /> : held ? <div className={s.stripWait} role="status">{held}</div> : null}
         {tip ? <TipCard tip={tip} to={name(view.kind === "ready" ? view.loaded.pair.to : saved.to)} /> : null}
-        {/* Only what the card's own source line ("Live from 511") doesn't say: a replay, or this device's last copy. */}
+        {/* Only what the card's own source line doesn't say: a replay, or this device's last copy. */}
         {showLive && (live!.cached || live!.source === "replay") ? (
           <p className={s.fresh}>
             <span>{live!.cached ? "Last live times on this device; the live service can't be reached." : "Delays from a replayed 511 recording (illustrative), on its clock."}</span>

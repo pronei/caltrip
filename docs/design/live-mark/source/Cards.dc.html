@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sources card, every state</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<div class="lv bd" data-theme="{{theme}}" style="width: 1568px;">
+<header><h1>The sources card</h1><p class="bd-lede">One row for each feed behind this screen, then the timetable under them all. Marks in the card are still: only the trigger pulses. Ages and clock times are illustrative; the timetable’s dates and version are the build’s.</p></header>
+<section class="bd-sec"><h2>A station board, state by state</h2><div style="display: grid; grid-template-columns: repeat(4, 344px); gap: 40px 32px; align-items: start;">
+<div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>All fresh</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="board" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>One stale</h3><p class="bd-cap">The usual case: alerts.</p></div><dc-import name="SourcesCard" screen="board" state="partly" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Times stale</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="board" state="stale" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>One silent</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="board" state="silent" theme="inherit" hint-size="344px,240px"></dc-import></div>
+<div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Timetable only</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="board" state="timetable" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Offline</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="board" state="offline" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Illustrative</h3><p class="bd-cap">A recording or a fixture.</p></div><dc-import name="SourcesCard" screen="board" state="illustrative" theme="inherit" hint-size="344px,240px"></dc-import></div>
+</div></section>
+<section class="bd-sec"><h2>Other screens</h2><div style="display: grid; grid-template-columns: repeat(4, 344px); gap: 40px 32px; align-items: start;">
+<div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Now, the next trains</h3><p class="bd-cap">Shortest with a timetable.</p></div><dc-import name="SourcesCard" screen="now" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Now, the line at a glance</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="line" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Ride</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="ride" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Alerts</h3><p class="bd-cap">Shortest of all.</p></div><dc-import name="SourcesCard" screen="alerts" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div>
+</div></section>
+<section class="bd-sec"><h2>The live map</h2><div style="display: grid; grid-template-columns: repeat(4, 344px); gap: 40px 32px; align-items: start;">
+<div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>The usual four systems</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="map" state="live" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>All six on, one silent</h3><p class="bd-cap">The longest case.</p></div><dc-import name="SourcesCard" screen="mapall" state="silent" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>One system stale</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="map" state="partly" theme="inherit" hint-size="344px,240px"></dc-import></div><div style="width: 344px; display: flex; flex-direction: column; gap: 12px;"><div style="min-height: 38px;"><h3>Offline</h3><p class="bd-cap"></p></div><dc-import name="SourcesCard" screen="map" state="offline" theme="inherit" hint-size="344px,240px"></dc-import></div>
+</div></section>
+<section class="bd-sec"><h2>At its narrowest</h2><p class="bd-cap" style="max-width: 720px;">The card is 344px and keeps 8px from the screen’s edges, so at 390 it is still its natural width. It narrows only below 360. The outline is the screen.</p>
+<div style="display: flex; gap: 40px; align-items: flex-start;"><div style="width: 390px; display: flex; flex-direction: column; gap: 12px;"><h3>390, a stale source</h3><div style="padding: 8px; border-radius: var(--ct-radius-card); box-shadow: inset 0 0 0 1px var(--ct-border);"><dc-import name="SourcesCard" screen="ride" state="partly" width="344px" theme="inherit" hint-size="374px,300px"></dc-import></div></div><div style="width: 320px; display: flex; flex-direction: column; gap: 12px;"><h3>320, a stale source</h3><div style="padding: 8px; border-radius: var(--ct-radius-card); box-shadow: inset 0 0 0 1px var(--ct-border);"><dc-import name="SourcesCard" screen="board" state="partly" theme="inherit" hint-size="304px,300px"></dc-import></div></div><div style="width: 320px; display: flex; flex-direction: column; gap: 12px;"><h3>320, all six systems</h3><div style="padding: 8px; border-radius: var(--ct-radius-card); box-shadow: inset 0 0 0 1px var(--ct-border);"><dc-import name="SourcesCard" screen="mapall" state="silent" theme="inherit" hint-size="304px,300px"></dc-import></div></div></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1568,"height":2858},"theme":{"editor":"enum","options":["light","dark"],"default":"light"}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme === 'dark' ? 'dark' : 'light', yes: true, no: false }; }
+}
+</script>
+</body>
+</html>

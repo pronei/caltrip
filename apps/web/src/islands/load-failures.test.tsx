@@ -46,6 +46,8 @@ describe("Ride without the calendar code", () => {
     expect(host.textContent).not.toContain("Finding train");
     expect(host.textContent).toContain("published timetable");
     expect(host.querySelectorAll("ol li")).toHaveLength(2);
+    // Where the data comes from is still said: the timetable.
+    await vi.waitFor(() => expect(host.querySelector('button[aria-controls$="-panel"]')?.textContent).toMatch(/^Timetable/));
   });
 });
 

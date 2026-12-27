@@ -22,13 +22,15 @@
 | Overlays | Dialog, Sheet |
 | Feedback | InfoTip, OfflineBanner, Toast |
 | Map | Compass, ConnectionMark, LineStrip (and LineStripKey), MarkKey, PlatformPlan, ScaleBar, SystemCard (and `useSystemCards`), SystemRow, TrainMark, TrainMarker |
-| Foundations | Icon, LiveDot, Provenance, RouteMark, Skeleton |
+| Foundations | Icon, LiveMark, Provenance, RouteMark, Skeleton, Sources (and SourcesLabel), SourcesCard; LiveDot is deprecated and used by nothing |
 
 The `@dsCard` groups are the first column. The route mark, a hairline with 31 ticks, is the only ornament.
 
 Rules that cross components:
 
 - Red (`signal`) means Express, the primary action and the now line. It never means error, and a destructive action is never red.
+- The live mark says its state by shape, never by colour alone, and always has its words beside it. Where a block has a Sources, Provenance has no `source`: the age and publisher are the card's.
+- InfoTip and Sources open and close alike, from one hook (`src/lib/popover.ts`).
 - LogoWell holds an abbreviation; never draw an agency's logo in code. The vehicle icons (`KIND_ICON`) are original drawings.
 - A Sheet's own Escape works only while focus is inside it, so one press can't close several. The map's sheet is lowered by the page ([`map/trains.md`](map/trains.md) › Escape).
 - `Toggle hideLabel` and a colour-only swatch are allowed only where something beside them already names them on screen.

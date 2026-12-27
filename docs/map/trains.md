@@ -65,7 +65,7 @@ Resting a pointer on a train for 150 ms shows one card beside it (`TrainCard.tsx
 
 `escape.ts`: closes the topmost thing open, wherever focus is, **one per press**:
 
-1. An open InfoTip.
+1. An open InfoTip or sources card.
 2. A train's card beside its mark.
 3. On Lines, a pick ([`lines.md`](lines.md) › Picks).
 4. Below 900px, a risen sheet, down to peek. Focus that was in it goes to the Systems button if that raised it, else to the sheet's handle.

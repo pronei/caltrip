@@ -512,7 +512,7 @@ test.describe("a network view days from the page's clock", () => {
     expect(withOld.reported, "no row says it was reported").toBe(false);
     expect(withOld.drawn.filter((id) => id.includes(":")), "no other system's days-old marks").toEqual([]);
     // What the page shows instead is said: the header's age, and why the positions are the timetable's.
-    expect(withOld.header).toMatch(/Stale · \d+ min/);
+    expect(withOld.header).toMatch(/Stale\. Where this data comes from · \d+ min/);
     expect(withOld.positions).toContain("511's last report is more than 10 minutes old, so it isn't used.");
     // Each counts its lines first (WP32): this week's network file's.
     for (const [id, lines] of [["bart", "6 lines"], ["vta", "4 lines"], ["muni", "6 lines"]]) {

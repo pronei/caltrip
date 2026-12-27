@@ -44,7 +44,7 @@ Caltrain, BART, VTA light rail, Muni Metro, ferries, and regional rail (ACE, Cap
 - **Switches:** the four rail systems start on, ferries and regional rail off. The choice is kept on the device (`caltrip.mapSystems`), never in the address; bad storage gives the defaults. A system with no lines this week is "Not in this week's data" and can't be switched on. Every system may be off, Caltrain included.
 - **Status line** (`role="status"`, in the page from the first render, `cardWords.ts` › `setStatus`): with one system on, that its lines are in their own colours; with none, "Every system is off. The map shows streets and water only."
 - **"Show the usual systems"** (`pane/Usual.tsx`) shows when the set isn't the usual four, or, in the Bay and Lines panes, when any line is off. The Area's chips judge by systems alone.
-- **The count** rides on the phone's Systems button when the set isn't the usual one ("Systems · 5 of 6"; the count alone under 411px, its name unchanged), and on the pane's button while the pane is away.
+- **The count** rides on the phone's Systems button when the set isn't the usual one ("Systems · 5 of 6"; the count alone under 460px, its name unchanged), and on the pane's button while the pane is away.
 - **Zero positions isn't zero running.** A system on with a fresh feed and no positions says "On · no positions from 511 right now" (BART: "no trains in BART’s stop times right now"), never that nothing runs. Ferries and regional rail add the next timetabled departure when the service sends `nextAt` and it is still ahead.
 - Switching off the picked train's system lets the train go and says so once.
 
@@ -62,6 +62,15 @@ Caltrain, BART, VTA light rail, Muni Metro, ferries, and regional rail (ACE, Cap
 | a replay | "replayed recording, illustrative" |
 
 Never say a silent feed "sent nothing" or "had none": the service also marks a feed stale when it rejects its latest response.
+
+### The live label
+
+In the header, in short words below 600px. What it is on every screen: [`../screens.md`](../screens.md) › Where the data comes from.
+
+- The label's state and age are the first system's that is on. The card has a row for each system that is on: who gives its places, its `systems[].asOf`, and how often it is asked when that is over a minute ("checked every 2½ min").
+- A row is late when the service says so, the connection is lost, or the view is set aside ([`trains.md`](trains.md) › Where the trains come from). A late Caltrain row says the timetable places its trains; another system's, that none are drawn until its feed reports again.
+- Traffic has no row: its source and age are under its switch.
+- A press outside the open card only closes it and doesn't reach the map.
 
 ### Colour and shared track
 

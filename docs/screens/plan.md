@@ -31,7 +31,8 @@ Never shown: tracks or platforms (511 publishes none), crowding, bike cars.
 
 - One stream, the origin's station view, covers every row. A late train stays until it leaves (up to an hour, `LATE_SLACK` in `lib/board.ts`); one 511 says has departed goes at once; with no live view it goes at its scheduled time.
 - If focus was in a row that goes, it moves to the next row and one status line says why.
-- One Provenance line sits under the list. With no live service: "Live delays and alerts aren't available for these trains right now". Never "none": the schedule alone can't say a train is on time.
+- The live label and one Provenance line sit under the list. The card's rows: delays and expected times; where the open row's train is, by its position's own time, late past 10 minutes; alerts (`alertsAsOf`).
+- The Provenance line says which numbers are 511's. With no live service: "Live delays and alerts aren't available for these trains right now". Never "none": the schedule alone can't say a train is on time.
 
 ## Before hydration
 

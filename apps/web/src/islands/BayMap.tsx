@@ -11,7 +11,7 @@ import type { Connection } from "@caltrip/data";
 import type { ConnectionsView, NetworkVehicle, NetworkView, TripView, VehiclesView } from "@caltrip/data/live/browser";
 import type { TrainHistoryFile } from "@caltrip/data/live/history";
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
-import { brake, Icon, LiveDot, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
+import { brake, Icon, SegmentedControl, Sheet, Skeleton, TrainChip, reducedMotion, type SheetHeight } from "@caltrip/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { BayMapController } from "../baymap/controller";
 import { areaFraming, band, bayFraming, bayPoints, fit, parsePath, shortcutAt, shortcutPath, startBearing, WIDE, type Band, type Camera, type Extents, type Shortcut, type Viewport } from "../baymap/camera";
@@ -27,6 +27,7 @@ import { TrafficRow, useTraffic } from "../baymap/TrafficRow";
 import type { Drawn } from "../baymap/lineSwitch";
 type LineParts = typeof import("../baymap/lineParts");
 import { defaults, isUsual, load, newlyOffScreen, save, solo, systemsLabel, type SystemsOn } from "../baymap/systems";
+import { PageSources } from "./PageSources";
 import { loadTimetable, type Timetable } from "../baymap/timetable";
 import { TIMETABLE, untilTimetable, type TimetableWait } from "../baymap/sheets";
 import { caltrainTitle, HHMM, howKnown, otherTrainParts, pickSaid as pickWords, sayHistory, systemOfPick, trainSaid, vehicleWords, whereIs } from "../baymap/words";
@@ -38,7 +39,7 @@ import { distance, metersPerPixel } from "../map/geo";
 import { cardsFor } from "../map/connections";
 import { chipService, type LngLat, type MapDeparture, type MapFirstPaint, type MapStation, type MapVehicle } from "../map/model";
 import { boardAt, timetableFeed, vehiclesAt, withLiveVehicles, type TimetableFeed } from "../map/timetable";
-import { ageSeconds, heardFrom, tooOld, useLive, useNow } from "../lib/live";
+import { heardFrom, tooOld, useLive, useNow } from "../lib/live";
 import { ACCEPT_REPLAY, LIVE_URL, SCENARIO } from "../lib/mode";
 import type { LocateError } from "../lib/places";
 import { currentTheme, storage } from "../baymap/device";
@@ -76,7 +77,6 @@ export type BayMapProps = {
   networkUrl: string;
   /** The Lines diagram's model, for its lazy part (baymap/lines/live.tsx). */
   diagramUrl: string;
-  liveAgeSeconds?: number;
 };
 
 export function mapTitle(shortcut: Shortcut, name?: string): string {
@@ -920,11 +920,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   const netHeard = heardFrom(net, { now: judgedAt });
   // Caltrain's positions come from the vehicles stream with a service older than the network view.
   const positionsHeard = heardFrom(netGone ? live : net, { now: judgedAt });
-  const placedLive = positions.filter((v) => v.provenance !== "schedule").length;
   const shown = netView ? net : live;
   // A view set aside (#234) draws nothing, but the header still says how old the last report is, as stale.
   const setAside = netGone ? liveOld : netOld;
-  const age = ageSeconds(setAside ? (netGone ? live : net) : shown, liveNow);
   const stationName = (id: string) => stationNames.get(id) ?? corridor.station(id)?.name;
   const feedOf = (id: SystemId) => netView?.systems.find((x) => x.system === id)?.feed ?? "511";
   const lineOf = (id: string): SystemLine | undefined => lines.get(id);
@@ -1076,16 +1074,14 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
         </span>
       </div>
 
-      {/* The map's own header: back to Caltrip, the page's title and the real-time layer's age. */}
+      {/* The map's own header: back to Caltrip, the page's title and where its trains come from. */}
       <header className={s.topbar}>
         <a className={s.back} href="/" aria-label="Caltrip home">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
         </a>
         <div className={s.title}>
           <h1 className={cx(s.titleText, "ct-text-heading")}>Live map</h1>
-          {SCENARIO && first.now && clock !== null
-            ? <LiveDot className={s.age} ageSeconds={Math.round((p.liveAgeSeconds ?? 0) + (clock - Date.parse(first.now)) / 1000)} />
-            : (placedLive || setAside) && age !== null ? <LiveDot className={s.age} ageSeconds={age} stale={setAside || Boolean(shown?.stale)} /> : null}
+          <PageSources of="map" live={netGone ? live : net} systems={systems} setAside={setAside} tight bare shield />
         </div>
         {/* A phone's one way to the switches from the map: the sheet at half, focus on its system switches' heading. */}
         {mode !== "station" ? (

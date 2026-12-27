@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LiveMark</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<span class="lm" data-state="{{state}}" data-still="{{still}}" data-frame="{{frame}}" style="{{frameStyle}}" aria-hidden="true">
+<svg width="{{size}}" height="{{size}}" viewBox="{{box}}" shape-rendering="geometricPrecision">
+<sc-if value="{{live}}" hint-placeholder-val="{{true}}">
+<rect class="a run" x="0" y="0" width="{{g}}" height="{{r}}"></rect>
+<sc-if value="{{whole}}" hint-placeholder-val="{{true}}"><rect class="b run" x="0" y="{{y2}}" width="{{g}}" height="{{r}}"></rect></sc-if>
+<g class="tail"><rect class="a" x="{{tl}}" y="0" width="{{tw}}" height="{{r}}"></rect><rect class="a" x="{{g}}" y="0" width="{{tw}}" height="{{r}}"></rect><sc-if value="{{whole}}" hint-placeholder-val="{{true}}"><rect class="b" x="{{tl}}" y="{{y2}}" width="{{tw}}" height="{{r}}"></rect><rect class="b" x="{{g}}" y="{{y2}}" width="{{tw}}" height="{{r}}"></rect></sc-if></g>
+</sc-if>
+<sc-for list="{{upper}}" as="s" hint-placeholder-count="1"><rect class="a" x="{{s.x}}" y="0" width="{{s.w}}" height="{{r}}"></rect></sc-for>
+<sc-for list="{{lower}}" as="s" hint-placeholder-count="1"><rect class="b" x="{{s.x}}" y="{{y2}}" width="{{s.w}}" height="{{r}}"></rect></sc-for>
+<sc-for list="{{stops}}" as="s" hint-placeholder-count="0"><rect class="a" x="{{s.x}}" y="0" width="{{r}}" height="{{g}}"></rect></sc-for>
+<sc-if value="{{train}}" hint-placeholder-val="{{true}}"><circle class="a" cx="{{cx}}" cy="{{cy}}" r="{{lamp}}"></circle></sc-if>
+</svg>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":120,"height":60},"state":{"editor":"enum","options":["live","partly","stale","timetable","offline","illustrative"],"default":"live"},"size":{"editor":"int","default":12,"min":8,"max":192},"still":{"editor":"boolean","default":false}}'>
+// Drawn on whole pixels at 8, 10, 12 and 16: rail, gap, train, gap, rail. Larger sizes scale the 12px drawing.
+const GRID = {
+  8: { r: 1, lamp: 2, gap: [3, 2], dots: [2, 1], tail: 3 },
+  10: { r: 1, lamp: 3, gap: [3, 4], dots: [2, 2], tail: 4 },
+  12: { r: 2, lamp: 3, gap: [4, 4], dots: [2, 3], tail: 4 },
+  16: { r: 2, lamp: 4, gap: [5, 6], dots: [4, 2], tail: 6 }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const state = this.props.state ?? 'live';
+    const size = Number(this.props.size ?? 12);
+    const g = GRID[this.props.grid] ? Number(this.props.grid) : GRID[size] ? size : 12;
+    const k = GRID[g];
+    const whole = [{ x: 0, w: g }];
+    const dots = [0, 1, 2].map((i) => ({ x: i * (k.dots[0] + k.dots[1]), w: k.dots[0] }));
+    const broken = [{ x: 0, w: k.gap[0] }, { x: k.gap[0] + k.gap[1], w: k.gap[0] }];
+    const drawn = state === 'illustrative';
+    return {
+      state, size, still: this.props.still ? 'true' : 'false', frame: this.props.sx ? 'true' : 'false', frameStyle: this.props.sx ? { '--sx': this.props.sx, '--so': this.props.so } : undefined, g, r: k.r, y2: g - k.r, box: `0 0 ${g} ${g}`,
+      live: state === 'live' || state === 'partly', whole: state === 'live', tl: -k.tail, tw: k.tail,
+      upper: drawn ? dots : whole, lower: drawn ? dots : state === 'partly' ? broken : whole,
+      stops: state === 'stale' ? [{ x: g - k.r }] : state === 'offline' ? [{ x: 0 }, { x: g - k.r }] : [],
+      train: state !== 'timetable', cy: g / 2, cx: state === 'stale' ? g / 2 - (k.r > 1 ? 1 : 0.5) : g / 2,
+      lamp: state === 'offline' ? k.lamp - (g > 8 ? 1 : 0.5) : k.lamp
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!-- @dsCard group="Foundations" height=2320 -->
+<div id="root" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px;background:var(--ct-canvas)"></div></div>
+<script>
+  // Every age and clock time here is illustrative; the timetable's dates and version are one build's.
+  const { createElement: h } = window.React;
+  const { SourcesCard } = window.Caltrain;
+  const GROUND = { state: "timetable", ground: true, what: "Scheduled times", who: "Caltrain’s timetable, from 511. Good through Jan 31, 2027.", when: "Nov 16", at: "v20261113" };
+  const delays = { state: "live", what: "Delays and expected times", who: "From 511", when: "8 s ago", whenSpoken: "8 seconds ago", at: "5:57:12 PM" };
+  const alerts = { state: "live", what: "Alerts", who: "From 511, checked every 5 min", when: "3 min ago", whenSpoken: "3 minutes ago", at: "5:54:31 PM" };
+  const lateAlerts = { ...alerts, state: "stale", when: "9 min ago", whenSpoken: "9 minutes ago", at: "5:48:02 PM", note: "Late: there may be newer alerts than these." };
+  const silent = { state: "timetable", what: delays.what, who: "From 511", when: "Nothing yet" };
+  const system = (what, who, when, whenSpoken, at) => ({ state: "live", what, who, when, whenSpoken, at });
+  const map = [
+    system("Caltrain", "Positions from 511", "14 s ago", "14 seconds ago", "5:57:06 PM"),
+    system("BART", "Estimated from BART’s stop times", "22 s ago", "22 seconds ago", "5:56:58 PM"),
+    { ...system("VTA light rail", "Positions from 511", "4 min ago", "4 minutes ago", "5:53:10 PM"), state: "stale", note: "Late: these trains aren’t drawn until 511 reports again." },
+    system("Muni Metro", "Positions from 511", "41 s ago", "41 seconds ago", "5:56:39 PM"),
+    { state: "timetable", what: "Ferries", who: "From 511", when: "Nothing yet", note: "No live data right now, so none are drawn." },
+  ];
+  const at = (rows, props, top) => h("div", { style: { width: 344 } }, h(SourcesCard, { rows, ...props }, top));
+  const demo = () => h(React.Fragment, null,
+    at([delays, alerts, GROUND]),
+    at([delays, lateAlerts, GROUND]),
+    at([{ ...silent, note: "No live data right now. Showing the timetable until 511 answers." }, alerts, GROUND]),
+    at([silent, GROUND], {}, "Caltrip’s live service hasn’t answered. Every time here is the timetable’s."),
+    at([{ ...delays, state: "offline", when: "12 min ago", whenSpoken: "12 minutes ago", at: "5:45:08 PM" }, GROUND], {}, "You’re offline. This is the last copy this device kept; it isn’t current."),
+    at([{ ...delays, state: "illustrative", who: "A 511 recording" }, GROUND], { illustrative: true }, "A recording played back on its own clock, not trains running now."),
+    at([...map, GROUND]),
+    at([alerts])
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

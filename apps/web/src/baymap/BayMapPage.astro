@@ -10,7 +10,7 @@ import BayMapArea from "../islands/BayMapArea";
 import BayMapBay from "../islands/BayMapBay";
 import BayMapLines from "../islands/BayMapLines";
 import BayMapStation from "../islands/BayMapStation";
-import { firstPaint, fixtureConnections, HOME_STATION, LIVE_AGE_SECONDS, mapNotices, mapStations } from "../map/server";
+import { firstPaint, fixtureConnections, HOME_STATION, mapNotices, mapStations } from "../map/server";
 import { emptySystems, interchanges, previewLines, ringExtents, systemLines, systemOperators } from "./server";
 import { Diagram } from "./lines/Diagram";
 import { diagramModel } from "./lines/server";
@@ -56,7 +56,6 @@ const props: BayMapProps = {
   timetableUrl: "/map/timetable.json",
   networkUrl: "/map/network.json",
   diagramUrl: "/map/diagram.json",
-  liveAgeSeconds: SCENARIO ? LIVE_AGE_SECONDS : undefined,
 };
 ---
 <Base title={mapTitle(shortcut, name)} description={description}>

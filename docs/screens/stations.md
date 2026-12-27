@@ -4,7 +4,8 @@ Shared rules: [`../screens.md`](../screens.md).
 
 ## A station (`/stations/[id]`)
 
-- Header: name, zone, LiveDot when the board carries live values. Construction shows only as per-train changed tracks ("Trk 2 → 4"), never as a station-wide banner.
+- Header: name and zone. Construction shows only as per-train changed tracks ("Trk 2 → 4"), never as a station-wide banner.
+- **The live label** ends the direction tabs' row, in short words below 600px ("Live · 8 s", "Alerts late"). Its card's rows: delays and expected times, alerts (`alertsAsOf`; no row from a service that sends no age).
 - **The board:** direction tabs over DepartureRows, from 10 minutes back to 90 minutes ahead. Every station has both directions; the end of the line says so. An empty window gives the reason and the next train's day, time and page: "No northbound trains on weekends", "Next: Monday 5:52 AM, to San Jose Diridon.", "Train 805 and its stops". The reason is "No more northbound trains today" after the last, or "… in the next 90 minutes" when one leaves later today. Stanford says "No regular service" and its nearest station. Without script both render under headings. On a phone the board fills the rest of the first screen, before and after hydration.
 - **At the station:** a card only where the station has data. No section or heading without any, so production shows none. Parking is unsourced ([`../facts.md`](../facts.md)); Clipper is Plan's fact.
 - **Connections:** ConnectionCards for the main services, one open at a time, named "weekdays only" (or weekends) where its routes run only then; minor ones on one "Also" line (`Connection.minor`). A link to the map's Station view.

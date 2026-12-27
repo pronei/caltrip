@@ -14,6 +14,7 @@ let host: HTMLElement;
 let unmount = () => {};
 beforeEach(() => {
   vi.resetModules();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   host = document.createElement("div");
   document.body.append(host);
 });
@@ -22,6 +23,7 @@ afterEach(() => {
   host.remove();
   vi.doUnmock("../lib/live");
   vi.doUnmock("../lib/runs");
+  vi.unstubAllGlobals();
 });
 
 const elevator = (side: "Northbound" | "Southbound", stationId: string, name: string): LiveAlert => ({
@@ -41,8 +43,8 @@ async function ride(now: number, o: { seconds?: number; view?: Partial<TripView>
     })),
     ...view,
   } as unknown as TripView;
-  const live = { view: trip, asOf: trip.asOf, stale: false, source: "511", status: "live", cached: false };
-  vi.doMock("../lib/live", () => ({ useLive: () => live, useNow: () => new Date(now), ageSeconds: () => 20 }));
+  const live = { view: trip, asOf: Date.parse(trip.asOf!), stale: false, source: "511", status: "live", cached: false };
+  vi.doMock("../lib/live", () => ({ useLive: () => live, useNow: () => new Date(now), nowOffsetMs: () => 0 }));
   const dayStart = Date.parse(`${date}T00:00:00-08:00`);
   vi.doMock("../lib/runs", () => ({ pickRun: () => ({ date, times: TIMES, first: dayStart + (20 * 60 + 55) * 60_000, dayStart }) }));
   const { default: RideIsland } = await import("./RideIsland");
@@ -56,7 +58,7 @@ async function ride(now: number, o: { seconds?: number; view?: Partial<TripView>
 const next = () => host.querySelector("[aria-live=polite]")!.textContent!.replace(/\s+/g, " ");
 const card = () => host.querySelector("section")!.textContent!.replace(/\s+/g, " ");
 const stop = (i: number) => host.querySelectorAll("ol li")[i]!;
-const position = (between: [string, string], fraction: number) => ({ train: 654, lat: 37.7757, lon: -122.395, between, fraction, asOf: "", provenance: "live" }) as TripView["position"];
+const position = (between: [string, string], fraction: number) => ({ train: 654, lat: 37.7757, lon: -122.395, between, fraction, asOf: new Date(at("20:54:00")).toISOString(), provenance: "live" }) as TripView["position"];
 const HERE = position(["san-francisco", "22nd-street"], 0.028);
 
 it("a train at its first station's platform hasn't left it", async () => {

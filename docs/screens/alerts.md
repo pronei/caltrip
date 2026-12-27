@@ -7,12 +7,13 @@ Shared rules: [`../screens.md`](../screens.md). Matching, ranking and words are 
 Every alert on the line from the alerts topic, in three groups, most severe first: **On your trips** (naming either station of the saved pair, a train serving it in the next three hours, or the whole line), **Across the line**, **Planned**.
 
 - An alert that isn't about lateness says what it is about instead of its severity's word (`alertTopic`): "Elevator", never "Minor delay".
+- The live label is at the foot, with one row in its card, alerts, and no timetable row.
 - The `when` line says where, then when (`whereLabel`): "Elevator at San Mateo, northbound · Through Oct 31, 2026".
 
 | state | the page |
 | --- | --- |
 | no alerts | "No alerts from 511 right now", with when it last checked. 511 often has none |
-| stale | the same alerts, never more or fewer, with "Stale · 3 min" and that there may be newer ones |
+| stale | the same alerts, never more or fewer, with the label "Stale · 3 min" and that there may be newer ones |
 | service unreachable | this device's last copy (up to 6 hours), labelled; with none, says so and points to caltrain.com |
 | no script | says it can't show live alerts and points to caltrain.com; no old ones |
 | no live service in the build | says the site runs on the timetable alone |

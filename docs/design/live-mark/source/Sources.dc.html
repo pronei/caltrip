@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sources trigger and card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<span class="lv st" style="margin: {{pad}};" onPointerEnter="{{enter}}" onPointerLeave="{{leave}}" onKeyDown="{{key}}">
+<button type="button" class="st-btn" data-look="{{look}}" data-bare="{{bare}}" aria-label="{{name}}" aria-expanded="{{open}}" aria-controls="{{id}}" aria-describedby="{{idAge}}" onClick="{{toggle}}">
+<dc-import name="LiveMark" state="{{mark}}" size="{{size}}" still="{{still}}" hint-size="12px,12px"></dc-import>
+<span class="st-words" aria-hidden="true" style="min-width: {{min}};">{{word}}<sc-if value="{{hasAge}}" hint-placeholder-val="{{true}}">{{dot}}<span class="lv-num">{{age}}</span>{{after}}</sc-if></span>
+<svg class="st-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"></path></svg>
+</button>
+<span class="lv-sr" id="{{idAge}}" hidden="{{yes}}">{{updated}}</span>
+<span class="st-card" id="{{id}}" data-align="{{align}}" data-up="{{up}}" hidden="{{closed}}" style="width: {{cardWidth}}; margin-inline: {{shift}};">
+<dc-import name="SourcesCard" screen="{{screen}}" state="{{state}}" theme="{{inherit}}" hint-size="100%,260px"></dc-import>
+</span>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":340},"state":{"editor":"enum","options":["live","partly","stale","silent","timetable","offline","illustrative"],"default":"live"},"screen":{"editor":"enum","options":["","now","line","board","plan","ride","alerts","map"],"default":""},"compact":{"editor":"boolean","default":false},"open":{"editor":"boolean","default":false},"look":{"editor":"enum","options":["","hover","focus","press","open"],"default":""},"align":{"editor":"enum","options":["start","end"],"default":"start"},"up":{"editor":"boolean","default":false}}'>
+const WORDS = {
+  live: ['Live', '8 s', ' ago'], partly: ['Live', '8 s', ' ago, alerts late'], stale: ['Stale', '3 min', ''], silent: ['Timetable', '', ''],
+  timetable: ['Timetable', '', ''], offline: ['Offline', '12 min', ''], illustrative: ['Illustrative', '', '']
+};
+const SPOKEN = {
+  live: 'Live', partly: 'Live, one source is late', stale: 'Stale', silent: 'Timetable', timetable: 'Timetable', offline: 'Offline, last copy', illustrative: 'Illustrative'
+};
+const UPDATED = {
+  live: 'Updated less than a minute ago.', partly: 'Updated less than a minute ago.', stale: 'Updated 3 minutes ago.', silent: 'No live data right now.',
+  timetable: 'No live data.', offline: 'Last updated 12 minutes ago.', illustrative: 'A recording, not now.'
+};
+class Component extends DCLogic {
+  state = { open: !!this.props.open || !this.props.screen };
+  id = 'src' + Math.random().toString(36).slice(2, 7);
+  componentDidUpdate(prev) { if (!!prev.open !== !!this.props.open) this.setState({ open: !!this.props.open }); }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const p = this.props;
+    const state = p.state ?? 'live';
+    const screen = p.screen || 'board';
+    let [word, age, after] = WORDS[state] ?? WORDS.live;
+    if (screen === 'map' && state === 'partly') after = ' ago, VTA late';
+    if (screen === 'map' || screen === 'line') age = age === '8 s' ? '14 s' : age;
+    if (screen === 'alerts' && state === 'live') age = '3 min';
+    const compact = !!p.compact;
+    if (compact) {
+      after = '';
+      if (state === 'partly') { word = screen === 'map' ? 'VTA late' : 'Alerts late'; age = ''; }
+    }
+    const fine = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    return {
+      mark: state === 'silent' ? 'timetable' : state, state, screen, size: Number(p.size ?? 12), still: !!p.still, look: p.look ?? '', bare: p.bare ? 'true' : 'false',
+      word, hasAge: !!age, dot: word ? ' · ' : '', age, after, min: state === 'live' ? (compact ? '62px' : '90px') : 'auto',
+      name: (SPOKEN[state] ?? 'Live') + '. Where this data comes from', id: this.id, idAge: this.id + '-age', yes: true, updated: UPDATED[state] ?? '', open: this.state.open, closed: !this.state.open,
+      align: p.align ?? 'start', up: p.up ? 'true' : 'false', cardWidth: p.cardWidth ?? '344px', shift: p.shift ?? '0', inherit: 'inherit', pad: p.screen ? undefined : '12px 16px',
+      toggle: () => { clearTimeout(this.t); this.setState((s) => ({ open: s.pinned ? false : true, pinned: !s.pinned })); },
+      enter: () => { clearTimeout(this.t); if (fine() && !this.state.open) this.t = setTimeout(() => this.setState({ open: true }), 350); },
+      leave: () => { clearTimeout(this.t); if (this.state.open && !this.state.pinned && !p.open) this.t = setTimeout(() => this.setState({ open: false }), 200); },
+      key: (e) => { if (e.key === 'Escape') this.setState({ open: false, pinned: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

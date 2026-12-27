@@ -25,7 +25,7 @@ const walk = (dir, out = []) => {
   return out;
 };
 const files = walk(dist);
-const keyframes = ["ct-arrive", "ct-arrive-solid", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-shimmer"];
+const keyframes = ["ct-arrive", "ct-arrive-solid", "ct-depart", "ct-fade", "ct-draw", "ct-signal", "ct-signal-run", "ct-shimmer"];
 const has = (text, name) => new RegExp(`@keyframes\\s+${name}\\s*\\{`).test(text);
 
 const sheets = new Map(files.filter((f) => /[\\/]_astro[\\/].*\.css$/.test(f)).map((f) => [resolve(f), readFileSync(f, "utf8")]));

@@ -1,0 +1,14 @@
+<!-- @dsCard group="Foundations" height=660 -->
+<div id="root" style="display:grid;gap:20px;padding:20px;background:var(--ct-surface)"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:20px;padding:20px;background:var(--ct-surface)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { LiveMark } = window.Caltrain;
+  const STATES = [["live", "Live"], ["partly", "Partly stale"], ["stale", "Stale"], ["timetable", "Timetable only"], ["offline", "Offline"], ["illustrative", "Illustrative"]];
+  const row = (size, still) => h("div", { key: `${size}${still}`, style: { display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 16, alignItems: "center", justifyItems: "center" } }, STATES.map(([state]) => h(LiveMark, { key: state, state, size, still })));
+  const demo = () => h(React.Fragment, null,
+    row(48), row(48, true), row(16), row(12), row(10), row(8),
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 16, textAlign: "center", font: "600 13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } }, STATES.map(([state, word]) => h("span", { key: state }, word)))
+  );
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>
