@@ -146,7 +146,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           ageSeconds={view.kind === "page" ? trip!.ageSeconds : showLive ? age! : undefined}
           stale={view.kind === "ready" && showLive ? live!.stale : undefined}
           now={now}
-          // From 960px the board beside the hero lists these trains with their destinations (docs/screens.md › Now).
+          // From 960px the board beside the hero lists these trains with their destinations (docs/screens/now.md › The hero).
           alsoLeavingClassName={s.alsoNarrow}
           reminded={reminded}
           onRemind={() => { const next = !reminded; setReminded(next); keep(`caltrip.remind.${t.train}`, next ? "1" : "0"); }}

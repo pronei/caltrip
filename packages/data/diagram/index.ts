@@ -1,5 +1,5 @@
 /**
- * The hand-kept schematic layout of the Bay Area rail and ferry network (WP30, docs/data.md › Diagram).
+ * The hand-kept schematic layout of the Bay Area rail and ferry network (WP30, docs/data/network.md › Diagram).
  * Server-only: never import this module or layout.json into an island bundle.
  */
 import raw from "./layout.json";

@@ -19,7 +19,7 @@ const TRANSIT = ["bus-corridors", "system-casing", "system-lines", "caltrain-cas
 const TRAFFIC = ["traffic-heat", "traffic-lines"];
 const shell = '[class*="_shell_"]';
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
-/** TRAFFIC_SHOTS=<dir> keeps a screenshot of each size and theme with the layer on (docs/handoff/traffic). */
+/** TRAFFIC_SHOTS=<dir> keeps a screenshot of each size and theme with the layer on. */
 const SHOTS = process.env.TRAFFIC_SHOTS;
 
 type Answer = { status: number; body: string };

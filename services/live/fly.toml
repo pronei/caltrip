@@ -12,7 +12,7 @@
 # Without it /traffic answers 503 and the map's row says traffic isn't available. With it the service fetches 25
 # flow tiles every 3 minutes, only while someone has asked for /traffic in the last 15, capped at 13,000 tiles a
 # UTC day (TRAFFIC_EVERY, TRAFFIC_TILES_PER_DAY in [env] to change them; keep 25 × 24h/TRAFFIC_EVERY under the cap). The key is never logged, sent to Sentry
-# or put in /healthz. Before setting it here, read docs/handoff/traffic.md › 2b (TomTom's terms, clause 11.4).
+# or put in /healthz. Before setting it here, read docs/live-service.md › Traffic (TomTom's terms, clause 11.4).
 # History (how each Caltrain train has run, for the map's train card) is kept in a private R2 bucket, one small object
 # per service day. The owner creates the bucket (caltrip-history) and an API token scoped to it (object read and
 # write), and sets four secrets:  fly secrets set R2_ACCOUNT_ID=… R2_HISTORY_BUCKET=caltrip-history \

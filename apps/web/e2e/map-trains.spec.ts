@@ -448,7 +448,7 @@ for (const vp of VIEWPORTS) {
 }
 
 // Accessibility (WCAG 2.2 A/AA) and screenshots with marks drawn, in both themes and at both sizes. Set
-// SHOTS=<dir> to keep the screenshots (docs/handoff/map-tidy/ for WP21's PR).
+// SHOTS=<dir> to keep the screenshots.
 for (const vp of VIEWPORTS) {
   for (const theme of ["light", "dark"] as const) {
     // The defaults, Caltrain alone and BART alone (WP21: the ring, and trains on their own lines), and an Area.

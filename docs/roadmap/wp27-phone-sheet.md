@@ -2,11 +2,11 @@
 
 Labels: `map`, `kit`, `screen`, `a11y`. Branch: `thread/phone-sheet` from `main`. Agent: any; it needs a real phone at the end. Issue: #247.
 
-You are one thread making the map's bottom sheet behave the way a thumb expects. The owner's report: the phone's Systems button opens the sheet and can't close it; and the sheet in general wants refining. Today its height changes only by its handle, a button that steps peek → half → full → peek; it can't be dragged, and half back to peek takes two presses by way of full. Read `CLAUDE.md` (Component rules, Motion), `docs/map.md` › The sheet, `packages/ui/src/components/Sheet/README.md`, `docs/handoff/map-pane.md`, and the design: [`docs/superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md`](../superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md) › note 3. The Systems button is the owner's; the other five changes are the notes' (call)s: build them as written and name each in your handoff.
+Make the map's bottom sheet behave the way a thumb expects. The owner's report: the phone's Systems button opens the sheet and can't close it, and the sheet in general wants refining. Today its height changes only by its handle, a button that steps peek → half → full → peek; it can't be dragged, and half back to peek takes two presses. Read `CLAUDE.md` (Component rules), `docs/map.md`, `docs/map/sheet.md`, `docs/map/lines.md` › The pane and `packages/ui/src/components/Sheet/README.md`. The Systems button is the owner's ask; the other five changes are (call)s: build them as written and name each in your handoff.
 
-**The design is drawn:** `docs/design/map-pane/`, board 96 (the sheet mid-drag with the three heights marked, the handle's four states, Systems opened and closed, both themes) and the spec on board 97 (The sheet, Motion). Boards 11 to 28 and 62 to 65 still say how the sheet looks at each height. One thing the board adds to the list below: the handle becomes a 44 × 5 grip in `ink-3` (`ink-2` under a pointer, `ink` and 56px wide while held), where it was 36 × 4 in `border`.
+**The design:** `docs/design/map-pane/`, board 96 (the sheet mid-drag, the handle's four states, Systems opened and closed, both themes) and the spec on board 97 (The sheet, Motion). Boards 11 to 28 and 62 to 65 say how the sheet looks at each height. The board adds one thing to the list below: the handle becomes a 44 × 5 grip in `ink-3` (`ink-2` under a pointer, `ink` and 56px wide while held), where it was 36 × 4 in `border`.
 
-**Depends on:** WP29 merged: it does #241 and #239's items in `Sheet.tsx` and `Sheet.module.css` (the move to full that animates, a peeking sheet and the keyboard), and this builds on them. WP25 (#232) puts a station's card in this sheet and raises it on a pick, and WP31 puts the Lines view's strip in it (WP26, #236, which was to add lists to it, was withdrawn on 2026-12-13); whoever merges second rebases.
+**Depends on:** nothing unmerged. #241's and #239's work in the Sheet (the move to full that animates, a peeking sheet opening for the keyboard) is on `main`. The Lines view's strip and picks already use this sheet and raise it. WP25 (#232) will put a station's card in it; whoever merges second rebases.
 
 ## What to build
 
@@ -29,16 +29,16 @@ You are one thread making the map's bottom sheet behave the way a thumb expects.
 ## Rules that hold
 
 - Nothing depends on a drag (WCAG 2.5.7): every height is reachable by the handle's button and the keyboard.
-- The sheet stays non-modal at every height, and the keyboard rule of #237 stands: at half, Tab reaching below the fold opens it fully.
+- The sheet stays non-modal at every height, and the keyboard rules stand: focus entering the body at peek opens it to half, and at half, Tab reaching below the fold opens it fully.
 - From 900px there is no sheet: nothing here changes the desktop's pane or its button.
 - Figures never fade; nothing bounces: the settle is a brake, not a spring.
 
 ## You own
 
-- `packages/ui/src/components/Sheet/**` (the drag, the step's direction), its tests in `packages/ui/test/`, `docs/kit.md` › Sheet
+- `packages/ui/src/components/Sheet/**` (the drag, the step's direction), its tests in `packages/ui/test/` and its README
 - `apps/web/src/islands/BayMap.tsx` (the Systems button, the sheet's state, the status line), `apps/web/src/baymap/controller.ts` (the empty tap), `BayMap.module.css`, and their tests
 - `apps/web/e2e/map-sheet.spec.ts` (new), and the sheet's cases in `e2e/map-pane.spec.ts`
-- `docs/map.md` › The sheet, `docs/handoff/phone-sheet.md`
+- `docs/map/sheet.md`, `docs/handoff/phone-sheet.md`
 
 ## Milestones (one commit each, one PR at the end)
 
@@ -56,6 +56,6 @@ You are one thread making the map's bottom sheet behave the way a thumb expects.
 - [ ] With the keyboard alone at 390×844: every height by the handle; Tab at half below the fold still opens the sheet fully.
 - [ ] `@axe-core/playwright` (WCAG 2.2 A/AA) clean at each height in both themes; at 1440×900 `e2e/map-pane.spec.ts` passes unchanged.
 - [ ] Checked on the PR's Pages preview on a real phone, iOS Safari and Android Chrome if both are to hand (say which): the drag doesn't scroll the page or pull to refresh, and the sheet never jumps when let go.
-- [ ] `docs/map.md` › The sheet describes the toggle, the drag, the step and the tap; `docs/handoff/phone-sheet.md` from the template, with a short screen recording or frame sequence of the drag, each (call) it built, and how a half sheet looks when its content is shorter than half the screen (the notes' open question).
+- [ ] `docs/map/sheet.md` describes the toggle, the drag, the step and the tap; `docs/handoff/phone-sheet.md` from the template, with a short screen recording or frame sequence of the drag, each (call) it built, and how a half sheet looks when its content is shorter than half the screen (open: whether half should fit it).
 
 PR titled "map: the phone's sheet drags, and Systems closes what it opened", closing this issue. Don't republish the Design System.

@@ -47,7 +47,7 @@ func (k Kind) Costs511() bool { return k != BARTTripUpdates }
 // says its length, else as soon as it passes the limit. Decoding costs about
 // 12.5 times the body (BenchmarkRegionalDecode), so these keep one decode well
 // inside the 256 MB Machine: Caltrain's and BART's feeds are tens of KB, the
-// regional ones about 550 KB (docs/handoff/live-systems-measurement.md).
+// regional ones about 550 KB (docs/live-service.md › Measured).
 const (
 	MaxBody         = 4 << 20 // Caltrain's feeds and BART's
 	MaxRegionalBody = 6 << 20 // 511's regional feeds: over 10 times the largest measured
