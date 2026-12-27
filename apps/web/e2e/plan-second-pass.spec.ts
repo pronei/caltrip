@@ -121,7 +121,7 @@ test("the foot counts the open row's 511 trip view: it never says live data isn'
   await expect(foot(page)).toHaveText(/aren't available/);
   await list(page).first().locator("summary").click();
   await expect(list(page).first().getByText("1 stop away")).toBeVisible();
-  await expect(foot(page)).toHaveText(new RegExp(`^Live from 511, updated .* ago\\. Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
+  await expect(foot(page)).toHaveText(new RegExp(`^Times are the published timetable, except where the ${first!.train} is now, which is from 511\\.$`));
   await expect(page.locator("main").getByText(/Live · /)).toBeVisible();
   await check(page, "where-from-511");
 });

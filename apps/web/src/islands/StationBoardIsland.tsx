@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { DepartureRow, EmptyState, Icon, LiveDot, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
+import { DepartureRow, EmptyState, Icon, Provenance, SegmentedControl, type DepartureRowProps } from "@caltrip/ui";
 import type { StationView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { alertsFrom, stationNotices, whereLabel } from "../lib/alerts";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
+import { PageSources } from "./PageSources";
 import { Row } from "./Row";
 import s from "./StationBoardIsland.module.css";
 
@@ -22,6 +23,8 @@ type Loaded = { board: typeof import("../lib/board"); src: Awaited<ReturnType<ty
 /** How long the board waits for the live service before showing without it: its notices then arrive with the rows. */
 const LIVE_WAIT_MS = 1500;
 
+// The direction control and, at the end of its row, the live label: 44px tall already, so nothing shifts.
+const HEAD = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--ct-space-3)", minHeight: "var(--ct-target)" } as const;
 const NOTICES = { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "var(--ct-space-2)" } as const;
 const NOTICE = {
   display: "flex", gap: "var(--ct-space-2)", alignItems: "flex-start", minHeight: "var(--ct-target)", boxSizing: "border-box", padding: "var(--ct-space-3)",
@@ -73,7 +76,6 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
     })),
   }));
   const anyLive = rows?.some((r) => r.provenance !== "schedule") ?? false;
-  const age = ageSeconds(live, now);
   // 511's notices about the station itself (not a train, not planned), from the stream the board already follows.
   const notices = rows && live?.view ? stationNotices(live.view.alerts, stationId) : [];
   // The alerts' own age, not the board's: their copy can be hours older than the trip updates (#158).
@@ -81,6 +83,7 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
 
   return (
     <div className={`${s.root} ct-first-screen`}>
+      <div style={HEAD}>
       <SegmentedControl
         className={`${s.control} ct-js-only`}
         label="Direction"
@@ -89,6 +92,8 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
         value={dir}
         onChange={(id) => setDir(id as "nb" | "sb")}
       />
+      {loaded === "offline" ? null : <PageSources of="board" live={live} used={anyLive} align="end" tight />}
+      </div>
       {notices.length ? (
         // Inline styles, not the module: one more rule there takes the station page's CSS past Astro's 4 KB inline
         // limit (scripts/motion-css.mjs), and taps into the page would lose their transition.
@@ -119,11 +124,8 @@ export default function StationBoardIsland({ stationId, panels, initial, names }
       )}
       {rows ? (
         <div className={s.foot}>
-          {anyLive && age !== null ? <LiveDot ageSeconds={age} stale={live!.stale} /> : null}
           <Provenance
-            source={anyLive ? (live!.source === "replay" ? "illustrative" : "live") : "schedule"}
-            asOf={anyLive && live!.asOf ? new Date(live!.asOf) : undefined}
-            now={now ?? undefined}
+            source={anyLive ? (live!.source === "replay" ? "illustrative" : undefined) : "schedule"}
             detail={anyLive
               ? live!.cached ? "Times are the published timetable; delays and boarding are this device's last copy from 511, not current."
                 : live!.source === "replay" ? "Times are the published timetable; delays and boarding are a replayed 511 recording, on its clock."

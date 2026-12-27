@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, LiveDot, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
+import { Button, Cadence, CadenceKey, Checkbox, DelayTag, EmptyState, Icon, InfoTip, Provenance, ServiceBadge, Skeleton, carry, tick } from "@caltrip/ui";
 import type { StationView, TripView } from "@caltrip/data/live/browser";
+import { PageSources } from "./PageSources";
 import { StationBar, type BarStation } from "../components/StationBar";
 import { noDirect } from "../lib/no-direct";
 import { planPair } from "../lib/places";
@@ -11,7 +12,7 @@ import { alertsFor, cadenceNote, departureFor, goneWhy, overlay, type Row } from
 import { whereNow } from "../lib/where";
 import type { Contender } from "../lib/compare";
 import type PlanDetail from "./PlanDetail";
-import { ageSeconds, useLive, useNow } from "../lib/live";
+import { useLive, useNow } from "../lib/live";
 import { SCENARIO } from "../lib/mode";
 
 export type { PlanOption };
@@ -177,9 +178,8 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
   const opened = rows.find((x) => x.o.train === openTrain)?.o;
   const where = opened && trip && !trip.stale ? whereNow(trip.view, opened, pair, name, timeZone) : null;
   const anyLive = stationLive || where !== null;
-  // The feed the foot's dot and time are for: the station's when it has something, else the open row's trip.
+  // The feed the foot's label is for: the station's when it has something, else the open row's trip.
   const feed = stationLive ? live : where ? trip : null;
-  const age = ageSeconds(feed, clock);
   const from511 = feed?.cached ? "this device's last copy from 511, not current" : feed?.source === "replay" ? "a replayed 511 recording, on its clock" : "from 511";
   const detail = !anyLive ? (r ? "Live delays and alerts aren't available for these trains right now." : undefined)
     : !where ? `Times are the published timetable; delays and alerts are ${from511}.`
@@ -303,11 +303,9 @@ export default function PlanIsland({ options: initial, cadence, fixture, station
       {/* Where the times come from, once for the whole list: the published timetable, with 511's delays and alerts when it has them. */}
       {SCENARIO ? null : (
         <div className={s.foot}>
-          {feed && age !== null ? <LiveDot ageSeconds={age} stale={feed.stale} /> : null}
+          <PageSources of="plan" live={feed ?? live} used={anyLive} train={where && trip ? { number: opened!.train, trip } : null} />
           <Provenance
-            source={feed ? (feed.source === "replay" ? "illustrative" : "live") : "schedule"}
-            asOf={feed?.asOf ? new Date(feed.asOf) : undefined}
-            now={clock ?? undefined}
+            source={feed ? (feed.source === "replay" ? "illustrative" : undefined) : "schedule"}
             detail={detail}
           />
         </div>

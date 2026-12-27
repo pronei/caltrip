@@ -8,7 +8,7 @@ import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
 import { DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
 import {
-  FEED_END, LIVE_AGE_SECONDS, NOW, PICKER_STATIONS, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
+  FEED_END, NOW, PICKER_STATIONS, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
   board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 import { tipFor } from "../lib/hero";
@@ -32,7 +32,7 @@ const sc = SCENARIO ? (() => {
     from: stationName(from), to: stationName(to), service: svc(next.service),
     train: next.train, departs: next.departs, arrives: next.arrives!, track: next.track, delayMinutes: next.delayMinutes, fare: formatFare(f.amount),
     stops: stopsBetween(next.train, from, to).map((x) => ({ name: x.name, time: x.time, isYours: x.stationId === to })),
-    now: NOW, timeZone: TIME_ZONE, ageSeconds: LIVE_AGE_SECONDS, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
+    now: NOW, timeZone: TIME_ZONE, startHref: `/ride/${next.train}`, reverseHref: `/plan?from=${to}&to=${from}`,
     alsoLeaving: rest.slice(0, 2).map((d) => ({
       train: String(d.train), service: svc(d.service), departs: d.departs, arrives: d.arrives, delayMinutes: d.delayMinutes,
       minutesUntil: minutesUntil(d.departs), href: `/ride/${d.train}`,
