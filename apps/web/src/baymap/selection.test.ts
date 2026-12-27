@@ -3,7 +3,7 @@ import { createCorridor } from "../map/corridor";
 import type { NetworkVehicle } from "@caltrip/data/live/browser";
 import type { MapVehicle } from "../map/model";
 import { mapStations } from "../map/server";
-import { readPick, resolvePick, withPick } from "./selection";
+import { readPick, resolvePick, stationOfPick, withPick } from "./selection";
 import { howKnown, trainSaid, whereIs } from "./words";
 
 const C = createCorridor(mapStations());
@@ -45,8 +45,8 @@ describe("trains in words", () => {
   it("says where a train is", () => {
     expect(whereIs(C, { ...T, between: ["hillsdale", "belmont"], fraction: 0.4 })).toBe("between Hillsdale and Belmont");
     expect(whereIs(C, { ...T, between: ["san-francisco", "san-francisco"], fraction: 0 })).toBe("at San Francisco");
-    expect(whereIs(C, { ...T, between: ["california-avenue", "palo-alto"], fraction: 0.9 })).toBe("approaching Palo Alto");
-    expect(whereIs(C, { ...T, between: ["california-avenue", "palo-alto"], fraction: 0.85 })).toBe("between California Avenue and Palo Alto");
+    expect(whereIs(C, { ...T, direction: "nb", between: ["california-avenue", "palo-alto"], fraction: 0.9 })).toBe("approaching Palo Alto");
+    expect(whereIs(C, { ...T, direction: "nb", between: ["california-avenue", "palo-alto"], fraction: 0.85 })).toBe("between California Avenue and Palo Alto");
   });
   it("says how it is known", () => {
     expect(howKnown({ ...T, provenance: "live", asOf: iso(NOW - 40_000) }, NOW)).toBe("reported 40 seconds ago");
@@ -60,6 +60,21 @@ describe("trains in words", () => {
   });
   it("says the whole train", () => {
     expect(trainSaid(C, T, NOW)).toBe("Southbound Local 150, between Hillsdale and Belmont, reported 40 seconds ago");
-    expect(trainSaid(C, { ...T, train: 427, direction: "nb", service: "limited", provenance: "schedule" }, NOW)).toBe("Northbound Limited 427, between Hillsdale and Belmont, from the timetable");
+    expect(trainSaid(C, { ...T, train: 427, direction: "nb", between: ["belmont", "hillsdale"], service: "limited", provenance: "schedule" }, NOW)).toBe("Northbound Limited 427, between Belmont and Hillsdale, from the timetable");
+  });
+});
+
+// 2026-12-26: with the 654 picked at San Francisco, Area went to San Carlos, the station nearest the map's middle.
+describe("the station Area and Station go to with a train picked", () => {
+  const at = (o: Partial<MapVehicle>) => stationOfPick(resolvePick("150", [{ ...T, ...o }]));
+  it("is a Caltrain train's next stop, or the one it is at", () => {
+    expect(at({})).toBe("belmont");
+    expect(at({ between: ["san-francisco", "san-francisco"], fraction: 0 })).toBe("san-francisco");
+    expect(at({ between: ["san-francisco", "22nd-street"], fraction: 0.02, runEnd: { end: "origin", station: "san-francisco" } })).toBe("san-francisco");
+  });
+  it("is none for nothing picked, a train that isn't here, or another system's", () => {
+    expect(stationOfPick(resolvePick(null, TRAINS))).toBeUndefined();
+    expect(stationOfPick(resolvePick("999", TRAINS))).toBeUndefined();
+    expect(stationOfPick({ kind: "other", vehicle: { id: "bart:1" } as NetworkVehicle })).toBeUndefined();
   });
 });

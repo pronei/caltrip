@@ -420,7 +420,7 @@ describe("glideS", () => {
 
 // The layer rides in the Lines view's lazy part: a value it imported from a module some page's first script carries
 // would cut that module out into a chunk of its own, which the page pays for (the kit's TrainMark from here cost /map/
-// 216 B and put it over its 70 KB). So it imports only what the core already holds or only lazy chunks hold.
+// 216 B and put it over the 70 KB limit of the time). So it imports only what the core already holds or only lazy chunks hold.
 describe("the layer imports nothing that cuts a first script's chunk", () => {
   const values = (file: string) =>
     [...readFileSync(resolve(HERE, file), "utf8").matchAll(/^import\s+(?!type\b)([^;]*?)from\s+["']([^"']+)["']/gm)].map((m) => ({ names: m[1]!, from: m[2]! }));

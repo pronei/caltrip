@@ -43,7 +43,7 @@ const inPane = (page: Page) => page.evaluate(() => Boolean(document.getElementBy
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("putting the pane away keeps the same place in the middle, loses no control, and survives a reload", async ({ page }) => {
+  test("putting the pane away keeps the same place in the middle, loses no control, and survives a reload", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/millbrae/");
     const before = await offsetFromVisibleCentre(page, "millbrae");
     await page.getByRole("button", { name: "Hide panel" }).click();
@@ -58,7 +58,7 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("button", { name: "Show panel" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("narrowing below 900px while the pane is away brings the sheet back", async ({ page }) => {
+  test("narrowing below 900px while the pane is away brings the sheet back", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/");
     await page.getByRole("button", { name: "Hide panel" }).click();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -79,7 +79,7 @@ test.describe("on a wide screen", () => {
     await expect(page.locator('[aria-label="The train you picked"]')).toBeFocused();
   });
 
-  test("the button sits just before the pane in the tab order, and Tab never enters the pane while it is away", async ({ page }) => {
+  test("the button sits just before the pane in the tab order, and Tab never enters the pane while it is away", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/");
     const button = page.getByRole("button", { name: "Hide panel" });
     await expect(button).toHaveAttribute("aria-controls", "map-pane");
@@ -128,7 +128,7 @@ test.describe("on a wide screen", () => {
     expect(Math.round(b.x - (t.x + t.width))).toBe(8);
   });
 
-  test("a train picked on the map while the pane is away floats its glance; closing the pick from the pane returns focus to the pane's button", async ({ page }) => {
+  test("a train picked on the map while the pane is away floats its glance; closing the pick from the pane returns focus to the pane's button", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await page.getByRole("button", { name: "Hide panel" }).click();
     await expect(page.locator("[data-floating-glance]")).toHaveCount(0);
@@ -241,7 +241,7 @@ test.describe("a wide screen whose island's script is late or never comes", () =
   // The service worker the page registers would fetch Astro's retry past page.route.
   test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
-  test("put away, the pane is away from the first paint; if the island's script never comes, it shows again at 5 s", async ({ page }) => {
+  test("put away, the pane is away from the first paint; if the island's script never comes, it shows again at 5 s", { tag: "@core" }, async ({ page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, "away"), PANE_KEY);
     // The island's entry never arrives (nor Astro's retry a second later, with ?astro-retry): what shows is the
     // server's page and the head's one line. The page's clock, held, drives the head script's timer.
@@ -451,7 +451,7 @@ test.describe("which systems are on, on a wide screen", () => {
     expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SYSTEMS_KEY))!)).toEqual({ caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false });
   });
 
-  test("all six off: the none-on line, the map still moves, and the choice survives a reload", async ({ page }) => {
+  test("all six off: the none-on line, the map still moves, and the choice survives a reload", { tag: "@core" }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, "/map/", { network: NETWORK });
@@ -470,7 +470,7 @@ test.describe("which systems are on, on a wide screen", () => {
     expect(errors).toEqual([]);
   });
 
-  test("switching off the picked train's system lets the train go, and the pane says so once", async ({ page }) => {
+  test("switching off the picked train's system lets the train go, and the pane says so once", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/?train=bart%3A1973133", { network: NETWORK });
     const badge = page.locator("[data-badge]");
     await expect(badge).toBeVisible();
@@ -524,7 +524,7 @@ async function nudge(page: Page) {
 test.describe("a switch and the camera, on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("after the rider moves the map, switching a far system on doesn't move it and offers the way there", async ({ page }) => {
+  test("after the rider moves the map, switching a far system on doesn't move it and offers the way there", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/gilroy/"); await nudge(page);
     const before = await page.locator("[data-zoom]").getAttribute("data-zoom");
     await page.getByRole("switch", { name: "Ferries on the map" }).click();
@@ -667,7 +667,7 @@ test.describe("the pane says what was picked", () => {
     });
   }, system);
 
-  test("a pick and a stop each change the region once, and trains moving change nothing", async ({ page }) => {
+  test("a pick and a stop each change the region once, and trains moving change nothing", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await expect(page.locator("[data-pick-said]")).toHaveText("");
     await watch(page);
@@ -696,7 +696,7 @@ test.describe("the pane says what was picked", () => {
     await expect.poll(() => said(page)).toEqual(["Following a BART train", "Following a BART train", "Stopped following this train"]);
   });
 
-  test("with the pane away, a train tapped on the map is still said, outside the inert pane", async ({ page }) => {
+  test("with the pane away, a train tapped on the map is still said, outside the inert pane", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await page.getByRole("button", { name: "Hide panel" }).click();
     await expect(page.locator("#map-pane")).toHaveAttribute("inert", "");
@@ -761,7 +761,7 @@ test.describe("focus when a pick is let go, on a wide screen", () => {
   const card = (page: Page) => page.locator('[aria-label="The train you picked"]');
   const onBody = (page: Page) => page.evaluate(() => document.activeElement === document.body);
 
-  test("a Caltrain train's Stop following sends focus to its row in Caltrain trains now", async ({ page }) => {
+  test("a Caltrain train's Stop following sends focus to its row in Caltrain trains now", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/?train=614", { network: NETWORK });
     await page.getByRole("button", { name: "Stop following train 614" }).click();
     await expect(card(page)).toHaveCount(0);
@@ -974,7 +974,7 @@ test.describe("before its data comes, and without script", () => {
     await expect(head(page, "bart")).toHaveText(said("bart", "No live data right now"));
   });
 
-  test("a stream that hasn't answered by the client's 3 s stops saying live data is on its way", async ({ page }) => {
+  test("a stream that hasn't answered by the client's 3 s stops saying live data is on its way", { tag: "@core" }, async ({ page }) => {
     await connecting(page, { network: NETWORK });
     for (const id of ["bart", "vta", "muni"]) await expect(head(page, id), id).toHaveText(said(id, "Getting live data…"));
     // Just short of the client's fallback timer: still connecting.
@@ -998,7 +998,7 @@ test.describe("before its data comes, and without script", () => {
     await expect(page.locator("#map-pane")).not.toContainText("511 has none right now");
   });
 
-  test("a timetable that can't load: the header, the trains and Caltrain's card say the timetable failed, never loading for ever", async ({ page }) => {
+  test("a timetable that can't load: the header, the trains and Caltrain's card say the timetable failed, never loading for ever", { tag: "@core" }, async ({ page }) => {
     await page.route("**/map/timetable.json", (route) => route.fulfill({ status: 500, body: "test: no timetable" }));
     await page.clock.install({ time: EVENING });
     await routeLive(page);
@@ -1153,7 +1153,7 @@ test.describe("the cards, with motion", () => {
 test.describe("the cards, on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keyboard: Tab goes switch, next head, switch; Enter opens; the pane button folds it away and focus never lands inside", async ({ page }) => {
+  test("keyboard: Tab goes switch, next head, switch; Enter opens; the pane button folds it away and focus never lands inside", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/", { network: NETWORK });
     await chipsReady(page);
     // Caltrain's head is words, not a stop for Tab: its switch is the first control in the cards.
@@ -1338,7 +1338,7 @@ test.describe("a phone whose Area chunk is held", () => {
 test.describe("the cards and the sheet, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("phone: the Systems button opens the sheet to On the map and carries the count", async ({ browser }) => {
+  test("phone: the Systems button opens the sheet to On the map and carries the count", { tag: "@core" }, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
     const page = await ctx.newPage();
     await page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ caltrain: true, bart: true, vta: true, muni: true, ferry: true, rail: false })), SYSTEMS_KEY);
@@ -1375,7 +1375,7 @@ test.describe("the cards and the sheet, on a phone", () => {
 
   // The browser scrolls the focused element into the sheet's body before the focus event, so the kit's Sheet judges
   // the fold in the body's content, not on screen.
-  test("at half, Tab moving focus below the fold opens the sheet fully", async ({ page }) => {
+  test("at half, Tab moving focus below the fold opens the sheet fully", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/");
     await page.getByRole("button", { name: "Show more of the sheet" }).click();
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
@@ -1393,7 +1393,7 @@ test.describe("the cards and the sheet, on a phone", () => {
 
   // At peek the body has no height under the glance (#241): Tab from the glance would walk every link in it unseen. The
   // kit's Sheet opens to half when keyboard focus enters the body; a click on the glance opens it too, by its own rule.
-  test("at peek, Tab from the glance into the body opens the sheet to half, with what has focus in view", async ({ page }) => {
+  test("at peek, Tab from the glance into the body opens the sheet to half, with what has focus in view", { tag: "@core" }, async ({ page }) => {
     await open(page, "/map/");
     const glance = page.locator("[data-sheet-glance]");
     await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
@@ -1470,7 +1470,7 @@ test.describe("the cards and the sheet, on a phone", () => {
       return { ctx, page: await ctx.newPage() };
     };
 
-    test("by tap, a Caltrain train's row takes focus and the sheet stays at half", async ({ browser }) => {
+    test("by tap, a Caltrain train's row takes focus and the sheet stays at half", { tag: "@core" }, async ({ browser }) => {
       const { ctx, page } = await touch(browser);
       await toHalf(page, "/map/?train=614");
       await page.getByRole("button", { name: "Stop following train 614" }).tap();
@@ -1491,7 +1491,7 @@ test.describe("the cards and the sheet, on a phone", () => {
       await ctx.close();
     });
 
-    test("by keyboard, the row takes focus and the sheet opens fully, where the row is in view", async ({ page }) => {
+    test("by keyboard, the row takes focus and the sheet opens fully, where the row is in view", { tag: "@core" }, async ({ page }) => {
       await toHalf(page, "/map/?train=614");
       await page.getByRole("button", { name: "Stop following train 614" }).focus();
       await page.keyboard.press("Enter");
@@ -1572,6 +1572,22 @@ test.describe("the cards and the sheet, on a phone", () => {
     await expect(views.getByRole("link", { name: "Bay", exact: true })).not.toHaveAttribute("aria-disabled");
   });
 
+  // A train picked is what Area and Station are about: with the 654 picked at San Francisco, Area went to San Carlos.
+  test("with a train picked, Area and Station go to its next station, wherever the map is", { tag: "@core" }, async ({ page }) => {
+    await open(page, "/map/?train=614", { network: NETWORK });
+    const v = NETWORK.vehicles.find((x) => x.id === "614")!, id = (v.standing ?? v.next?.station)!;
+    const views = page.getByRole("navigation", { name: "Map views" });
+    // Over Oakland, with no Caltrain station on screen: the picked train still gives both somewhere to go.
+    await page.evaluate(() => (window as unknown as { __caltripMap: { jumpTo(o: object): void } }).__caltripMap.jumpTo({ center: [-122.27205, 37.80295], zoom: 12 }));
+    const area = views.getByRole("link", { name: "Area", exact: true });
+    await expect(area).not.toHaveAttribute("aria-disabled");
+    await expect(area).toHaveAttribute("href", `/map/${id}/`);
+    await expect(views.getByRole("link", { name: "Station", exact: true })).toHaveAttribute("href", `/map/${id}/platforms/`);
+    await area.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-snapped", id);
+    await expect(page).toHaveURL(/[?&]train=614/);
+  });
+
   test("a system switched on out of view: its card passes axe", async ({ page }) => {
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
@@ -1613,3 +1629,41 @@ for (const vp of AXE_SIZES) for (const theme of ["light", "dark"] as const) for 
     });
   });
 }
+
+// Escape closes the topmost thing open, one a press, and gives focus back (baymap/escape.ts).
+test.describe("Escape on the map", () => {
+  const picked = '[aria-label="The train you picked"]';
+
+  test("wide: the card beside a train, then the picked train", { tag: "@core" }, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "/map/?train=614", { network: NETWORK });
+    await expect(page.locator(picked)).toBeVisible();
+    const row = page.locator('button[data-train-row="614"]');
+    await row.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-train-card][data-open]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-train-card][data-open]")).toHaveCount(0);
+    await expect(page.locator(picked)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(picked)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/[?&]train=/);
+    await expect(row).toBeFocused();
+  });
+
+  test("phone: the sheet the Systems button raised, then the picked train; focus goes back to the button", { tag: "@core" }, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/map/?train=614", { network: NETWORK });
+    const button = page.locator("button[data-systems-button]");
+    await button.click();
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "half");
+    await expect(page.locator("#bay-systems")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(shell)).toHaveAttribute("data-sheet", "peek");
+    await expect(button).toBeFocused();
+    await expect(page).toHaveURL(/[?&]train=614/);
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/[?&]train=/);
+  });
+});

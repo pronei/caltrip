@@ -1,7 +1,7 @@
 // The new map's MapLibre style, from tokens.json in both themes: land `canvas`, water `water`, roads `map-road`,
 // Caltrain `ink` on a `surface` casing, every other system in its `system-*` colour (one system on: each line its own
 // colour, `["get","color"]`, on a casing of the theme's ink). Layer order is fixed (ORDER) with two empty slots kept for later packages: traffic goes
-// under every transit layer, trains on top of everything.
+// under every transit layer, trains over everything but Caltrain's station names.
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import tokens from "@caltrip/ui/tokens.json";
 import { BAND } from "./camera";
@@ -51,8 +51,8 @@ export const LAYER = {
   systemStops: "system-stops",
   systemStopNames: "system-stop-names",
   stations: "stations",
-  stationNames: "station-names",
   vehicleSlot: "slot-vehicles", // empty; M4 adds its layers before this id
+  stationNames: "station-names", // over every system's train dots: Caltrain's names are never covered by them
 } as const;
 
 /** The train layers (trainLayers.ts adds them before `slot-vehicles`), bottom to top, and their two sources. */
@@ -285,6 +285,7 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
         "symbol-sort-key": ["get", "rank"],
       },
     },
+    slot(LAYER.vehicleSlot),
     {
       id: LAYER.stationNames, type: "symbol", source: "stations", filter: ["boolean", ["get", "named"], false],
       layout: {
@@ -300,7 +301,6 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
       },
       paint: { "text-color": c.ink, ...halo },
     },
-    slot(LAYER.vehicleSlot),
   ];
   return {
     version: 8,

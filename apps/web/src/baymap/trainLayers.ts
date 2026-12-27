@@ -257,7 +257,7 @@ export interface TrainLayers {
   setTheme(t: Theme): void;
   setReducedMotion(reduced: boolean): void;
   positions(): DrawnVehicle[];
-  /** The nearest other-system dot within HIT_PX of a point on screen, or null. */
+  /** The train a press at a point on screen picks (`resolve`): the nearest other-system dot within HIT_PX, a Caltrain train, or null. */
   hit(p: { x: number; y: number }): string | null;
   remove(): void;
 }
@@ -273,6 +273,11 @@ export interface TrainLayerOptions {
   onFrame?(): void;
   /** The pointer (never a touch) came over a train's dot (its id) or off every dot, for the train's card. */
   onHover?(id: string | null): void;
+  /**
+   * Whose a press at `p` is, given the nearest dot in reach and its distance: the controller weighs it against
+   * Caltrain's trains and stations (pickAt.ts), and may answer a Caltrain train. Default: the nearest dot's.
+   */
+  resolve?(p: { x: number; y: number }, near: { id: string; d: number } | null): string | null;
 }
 
 /** Adds the four layers and two sources, and starts the timer. Paused while the document is hidden. */
@@ -365,7 +370,8 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
   const onMove = (e: MapMouseEvent) => {
     const id = layers.hit(e.point);
     if (id) map.getCanvas().style.cursor = "pointer";
-    if (!touch) hover(id);
+    // A Caltrain train's card is its own button's to show: the reach past its edge only takes the press.
+    if (!touch) hover(id && drawn.some((d) => d.id === id && d.system !== "caltrain") ? id : null);
   };
   const onOut = () => hover(null);
   // Parted, a dot's offset is in pixels, so a zoom moves it in metres: redraw with the map, once a frame.
@@ -423,7 +429,8 @@ export function addTrainLayers(map: MapLibreMap, o: TrainLayerOptions): TrainLay
         const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < bestD) (best = id), (bestD = d);
       }
-      return best;
+      const near = best === null ? null : { id: best, d: Math.sqrt(bestD) };
+      return o.resolve ? o.resolve(p, near) : best;
     },
     remove() {
       removed = true;

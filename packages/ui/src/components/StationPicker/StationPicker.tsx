@@ -98,9 +98,11 @@ export function StationPicker({ label, name, stations, value, onChange, other, n
 
   // Focus once the surface is up: the filter on desktop, or when a letter opened it; otherwise the list, so a phone's
   // keyboard doesn't cover half the line. This runs after the Sheet's own effect, which focuses its Close button first.
+  // Without scrolling: the open list has already put the field's station in view, and a browser scrolls a list taller
+  // than the sheet to its own top, under the sticky filter.
   useEffect(() => {
     if (!mode) return;
-    (mode === "popover" || seed ? input.current : list.current)?.focus();
+    (mode === "popover" || seed ? input.current : list.current)?.focus({ preventScroll: true });
   }, [mode]);
 
   // A popover closes, without a change, when the rider presses outside it.

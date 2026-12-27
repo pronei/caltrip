@@ -81,6 +81,24 @@ describe("the Station view", () => {
     expect(d.querySelector('[data-train="425"]')?.textContent).toContain("in 13 min, scheduled");
   });
 
+  // San Carlos, 2026-12-26: the plan said the 650 was "in 6 min" (511's arrival), the list beside it "in 7 min" (the timetable).
+  it("the plan and the list say the same minutes for the next train, 511's or the timetable's", () => {
+    const board: MapDeparture[] = [{ train: 425, service: "limited", departs: "18:51", status: "scheduled", provenance: "schedule", direction: "nb", destination: "San Francisco" }];
+    const said = (d: Document) => [d.querySelector('[data-train="425"]'), d.querySelector('[data-row="425"]')].map((el) => /in (\d+) min/.exec(el?.textContent ?? "")?.[1]);
+    state.now = A;
+    state.station = live([{ ...NB, provenance: "live", expectedAt: iso(A + 6 * 60_000), arrivesAt: iso(A + 6 * 60_000), leavesAt: iso(A + 6.8 * 60_000), delayMinutes: 0 }]);
+    let d = render(board);
+    expect(said(d)).toEqual(["7", "7"]);
+    expect(d.body.textContent).toContain("delays and minutes are live from 511");
+    state.station = live([NB]);
+    d = render(board);
+    expect(said(d)).toEqual(["13", "13"]);
+    expect(d.body.textContent).not.toContain("delays and minutes are live");
+    // A stale view gives the list nothing.
+    state.station = live([{ ...NB, provenance: "live", expectedAt: iso(A + 3 * 60_000), leavesAt: iso(A + 3 * 60_000) }], true);
+    expect(said(render(board))).toEqual(["13", "13"]);
+  });
+
   it("a train 511's position says is stopped here is at the platform even past its time", () => {
     state.network = network("palo-alto");
     state.now = D + 5 * 60_000;
