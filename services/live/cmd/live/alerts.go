@@ -37,7 +37,8 @@ func setupAlerts(log *slog.Logger, release string) (*slog.Logger, func()) {
 			// An SSE stream stays open for as long as a rider watches: one
 			// transaction per stream would last hours and say nothing. The
 			// health check is Fly's, every few seconds.
-			if name := c.Span.Name; strings.HasPrefix(name, "GET /sse/") || name == "GET /healthz" {
+			// A reminder's address holds its id, which is all it takes to delete it.
+			if name := c.Span.Name; strings.HasPrefix(name, "GET /sse/") || name == "GET /healthz" || strings.Contains(name, " /reminders") {
 				return 0
 			}
 			return rate

@@ -36,8 +36,8 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/traffic"
 )
 
-// shutdownTimeout is how long the open requests and the last history write
-// get, together, once the process is told to stop. fly.toml sets no
+// shutdownTimeout is how long the open requests and the last writes (history,
+// reminders) get, together, once the process is told to stop. fly.toml sets no
 // kill_timeout, so Fly kills the Machine 5 s after its signal.
 const shutdownTimeout = 4 * time.Second
 
@@ -161,6 +161,9 @@ func run(log *slog.Logger) error {
 	// The history of Caltrain's runs, on the poller's clock (a replay's own).
 	hist := newHistory(log, sched.Location, replay, opts.Now)
 	opts.History = hist
+	// Reminders, sent on the same clock from what the poller merges.
+	remind := newReminders(log, sched, replay, opts.Now)
+	opts.Reminders = remind
 	p := server.NewPoller(opts)
 	if pool != nil {
 		// #154: fit the intervals to the keys that can be used now.
@@ -181,6 +184,11 @@ func run(log *slog.Logger) error {
 	go func() {
 		defer close(histDone)
 		hist.Run(ctx)
+	}()
+	remindDone := make(chan struct{})
+	go func() {
+		defer close(remindDone)
+		remind.Run(ctx)
 	}()
 	tr := newTraffic(log, replay)
 	go tr.Run(ctx)
@@ -212,24 +220,34 @@ func run(log *slog.Logger) error {
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
-	return shutdown(log, srv, histDone, shutdownTimeout)
+	return shutdown(log, srv, shutdownTimeout,
+		lastWrite{histDone, "history: the last write didn't finish before shutdown; up to five minutes of runs may be lost"},
+		lastWrite{remindDone, "reminders: the last write didn't finish before shutdown; the last few seconds' changes may be lost"})
 }
 
-// shutdown closes the server and waits for the history keeper's last write
-// (histDone closes when it is over), both within limit. The write starts when
-// the signal arrives, so it runs while the requests finish. A request that
-// won't finish doesn't cut the write short.
-func shutdown(log *slog.Logger, srv *http.Server, histDone <-chan struct{}, limit time.Duration) error {
+// lastWrite is a store's write on shutdown: done closes when it is over, and
+// late is logged when that takes too long.
+type lastWrite struct {
+	done <-chan struct{}
+	late string
+}
+
+// shutdown closes the server and waits for the last writes, all within limit.
+// The writes start when the signal arrives, so they run together while the
+// requests finish. A request that won't finish doesn't cut a write short.
+func shutdown(log *slog.Logger, srv *http.Server, limit time.Duration, writes ...lastWrite) error {
 	c, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	err := srv.Shutdown(c)
-	select {
-	case <-histDone:
-	case <-c.Done():
+	for _, w := range writes {
 		select {
-		case <-histDone: // both were ready: the write is safe
-		default:
-			log.Warn("history: the last write didn't finish before shutdown; up to five minutes of runs may be lost", "waited", limit.String())
+		case <-w.done:
+		case <-c.Done():
+			select {
+			case <-w.done: // both were ready: the write is safe
+			default:
+				log.Warn(w.late, "waited", limit.String())
+			}
 		}
 	}
 	return err
@@ -239,17 +257,27 @@ func shutdown(log *slog.Logger, srv *http.Server, histDone <-chan struct{}, limi
 // sets them; docs/roadmap/wp24-train-card.md). Their values are never logged.
 var historyEnv = []string{"R2_ACCOUNT_ID", "R2_HISTORY_BUCKET", "R2_HISTORY_ACCESS_KEY_ID", "R2_HISTORY_SECRET_ACCESS_KEY"}
 
-// newHistory keeps Caltrain's runs in the R2 bucket when all four secrets
-// are set, and in memory otherwise (lost on restart, and /healthz says so). A
-// replay is never written: its values are illustrative.
-func newHistory(log *slog.Logger, loc *time.Location, replay bool, now func() time.Time) *history.Keeper {
-	o := history.Options{Location: loc, Replay: replay, Log: log, Now: now}
+// r2FromEnv is the bucket the four secrets name, or nil and the ones missing.
+func r2FromEnv() (*history.R2, []string) {
 	var missing []string
 	for _, k := range historyEnv {
 		if os.Getenv(k) == "" {
 			missing = append(missing, k)
 		}
 	}
+	if len(missing) > 0 {
+		return nil, missing
+	}
+	return &history.R2{AccountID: os.Getenv("R2_ACCOUNT_ID"), Bucket: os.Getenv("R2_HISTORY_BUCKET"),
+		AccessKeyID: os.Getenv("R2_HISTORY_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("R2_HISTORY_SECRET_ACCESS_KEY")}, nil
+}
+
+// newHistory keeps Caltrain's runs in the R2 bucket when all four secrets
+// are set, and in memory otherwise (lost on restart, and /healthz says so). A
+// replay is never written: its values are illustrative.
+func newHistory(log *slog.Logger, loc *time.Location, replay bool, now func() time.Time) *history.Keeper {
+	o := history.Options{Location: loc, Replay: replay, Log: log, Now: now}
+	r2, missing := r2FromEnv()
 	switch {
 	case replay:
 		o.Why = "a replay is kept in memory only, never written: its values are illustrative"
@@ -259,8 +287,7 @@ func newHistory(log *slog.Logger, loc *time.Location, replay bool, now func() ti
 		o.Why = "kept in memory only and lost on restart: " + strings.Join(missing, ", ") + " not set"
 		log.Warn("history: some R2 secrets are set but not all; keeping history in memory only", "missing", missing)
 	default:
-		o.Store = &history.R2{AccountID: os.Getenv("R2_ACCOUNT_ID"), Bucket: os.Getenv("R2_HISTORY_BUCKET"),
-			AccessKeyID: os.Getenv("R2_HISTORY_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("R2_HISTORY_SECRET_ACCESS_KEY")}
+		o.Store = r2
 	}
 	if o.Store != nil {
 		log.Info("history: keeping Caltrain's runs in R2", "every", history.DefaultEvery.String())

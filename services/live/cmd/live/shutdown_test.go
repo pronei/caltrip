@@ -49,7 +49,7 @@ func TestShutdownWaitsForTheLastHistoryWrite(t *testing.T) {
 		k.Run(ctx)
 	}()
 	signal()
-	if err := shutdown(quiet, &http.Server{}, done, shutdownTimeout); err != nil {
+	if err := shutdown(quiet, &http.Server{}, shutdownTimeout, lastWrite{done, "late"}); err != nil {
 		t.Fatal(err)
 	}
 	if b, ok := store.Object("days/2026-12-08.json"); !ok || !strings.Contains(string(b), `"100"`) {
@@ -62,14 +62,17 @@ func TestShutdownWaitsForTheLastHistoryWrite(t *testing.T) {
 func TestShutdownGivesUpOnAHangingHistoryWrite(t *testing.T) {
 	var logs bytes.Buffer
 	start := time.Now()
-	if err := shutdown(slog.New(slog.NewTextHandler(&logs, nil)), &http.Server{}, make(chan struct{}), 50*time.Millisecond); err != nil {
+	if err := shutdown(slog.New(slog.NewTextHandler(&logs, nil)), &http.Server{}, 50*time.Millisecond,
+		lastWrite{make(chan struct{}), "history: the last write didn't finish"}, lastWrite{make(chan struct{}), "reminders: the last write didn't finish"}); err != nil {
 		t.Fatal(err)
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("waited %s", d)
 	}
-	if !strings.Contains(logs.String(), "last write didn't finish") {
-		t.Errorf("logs: %s", logs.String())
+	for _, want := range []string{"history: the last write didn't finish", "reminders: the last write didn't finish"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("logs: %s", logs.String())
+		}
 	}
 }
 

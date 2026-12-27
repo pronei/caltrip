@@ -20,6 +20,7 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/history"
 	"github.com/pronei/caltrip/services/live/internal/merge"
 	"github.com/pronei/caltrip/services/live/internal/netview"
+	"github.com/pronei/caltrip/services/live/internal/reminders"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/sse"
 	"github.com/pronei/caltrip/services/live/internal/traffic"
@@ -42,6 +43,7 @@ type Poller struct {
 	notes     map[string]string
 	refit     chan struct{} // Run restarts its tickers when the intervals change
 	history   *history.Keeper
+	reminders *reminders.Service
 
 	polls metric.Int64Counter
 
@@ -88,6 +90,9 @@ type Options struct {
 	// History, when set, is handed every merge's trip views and records how
 	// each Caltrain train ran (internal/history). It never waits on its store.
 	History *history.Keeper
+	// Reminders, when set, is handed every merged state, so a reminder follows
+	// the live time (internal/reminders). It costs no request.
+	Reminders *reminders.Service
 }
 
 func wallTicker(d time.Duration) (<-chan time.Time, func()) {
@@ -110,7 +115,7 @@ func NewPoller(o Options) *Poller {
 	}
 	p := &Poller{
 		sched: o.Schedule, source: o.Source, replay: o.Replay, base: o.Every, now: o.Now, tick: o.NewTicker, broker: o.Broker, log: o.Log,
-		net: o.Network, positions: o.Positions, notes: o.Notes, refit: make(chan struct{}, 1), history: o.History,
+		net: o.Network, positions: o.Positions, notes: o.Notes, refit: make(chan struct{}, 1), history: o.History, reminders: o.Reminders,
 		feeds: map[feed.Kind]*feedState{},
 	}
 	p.kinds = append([]feed.Kind{}, feed.Kinds...)
@@ -156,6 +161,9 @@ func NewPoller(o Options) *Poller {
 
 // History is the history keeper, or nil.
 func (p *Poller) History() *history.Keeper { return p.history }
+
+// Reminders is the reminders service, or nil.
+func (p *Poller) Reminders() *reminders.Service { return p.reminders }
 
 // HasNetwork is whether the network and connections views are built.
 func (p *Poller) HasNetwork() bool { return p.net != nil }
@@ -434,6 +442,7 @@ func (p *Poller) mergeAndPublish(ctx context.Context, now time.Time) {
 		// Each new trip-updates copy is handed to the history: in memory, no I/O.
 		p.history.Observe(next.AsOf, next.Trips)
 	}
+	p.reminders.Observe(next)
 	mspan.SetAttributes(attribute.Bool("stale", next.Stale), attribute.Int("positions", len(next.Positions)), attribute.Int("alerts", len(next.Alerts)))
 	mspan.End()
 
@@ -596,6 +605,9 @@ type Health struct {
 	// History is whether Caltrain's runs are being kept, and how the store is
 	// doing. Never a key, a URL or a signature.
 	History *history.Health `json:"history,omitempty"`
+	// Push is whether reminders are on and kept, and how many. Never an
+	// endpoint or a key.
+	Push *reminders.Health `json:"push,omitempty"`
 }
 
 func (p *Poller) Health() Health {
@@ -648,6 +660,10 @@ func (p *Poller) Health() Health {
 	if p.history != nil {
 		hh := p.history.Health()
 		h.History = &hh
+	}
+	if p.reminders != nil {
+		ph := p.reminders.Health()
+		h.Push = &ph
 	}
 	return h
 }

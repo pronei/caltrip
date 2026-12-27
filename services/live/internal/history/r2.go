@@ -63,7 +63,7 @@ func (r *R2) Get(ctx context.Context, key string) ([]byte, error) {
 		return nil, fmt.Errorf("history: r2 get %s: reading the body failed", key)
 	}
 	if len(b) > maxObject {
-		return nil, fmt.Errorf("history: r2 get %s: object over %d bytes", key, maxObject)
+		return nil, fmt.Errorf("history: r2 get %s: over %d bytes: %w", key, maxObject, ErrTooLarge)
 	}
 	return b, nil
 }

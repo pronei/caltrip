@@ -9,6 +9,9 @@ import (
 // ErrNotFound is a Store's answer for an object that isn't there.
 var ErrNotFound = errors.New("history: no such object")
 
+// ErrTooLarge is a Store's answer for an object longer than it will read.
+var ErrTooLarge = errors.New("the object is too large to read")
+
 // Store keeps the days' objects. Its errors must never carry a key, a secret,
 // a signed URL or a signature: they are logged and shown in /healthz.
 type Store interface {
