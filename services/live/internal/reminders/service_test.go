@@ -48,6 +48,8 @@ type rig struct {
 	now    time.Time
 	status int
 	got    []got
+	// during, when set, runs in the push service while a message is being taken.
+	during func(path string)
 }
 
 var pacific = func() *time.Location {
@@ -77,6 +79,9 @@ func newRig(t *testing.T, change ...func(*Options)) *rig {
 		var p Payload
 		if err := json.Unmarshal(r.open(body), &p); err != nil {
 			t.Error(err)
+		}
+		if r.during != nil {
+			r.during(q.URL.Path)
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -738,6 +743,133 @@ func TestRefusedThreeTimesIsDropped(t *testing.T) {
 		t.Errorf("logs = %s", l)
 	}
 	r.pendingIs(2)
+}
+
+// queue sets one reminder more than are sent at once, all due at 6:10 PM, and
+// runs meanwhile while the last waits for a slot. It returns that one's answer
+// and what was sent for it.
+func (r *rig) queue(meanwhile func(last Answer)) (Answer, []got) {
+	r.t.Helper()
+	left := map[string]Answer{}
+	for i := range atOnce + 1 {
+		sub := fmt.Sprint("q", i)
+		left["/"+sub] = r.put(sub, 10)
+	}
+	var mu sync.Mutex
+	var last Answer
+	full := make(chan struct{})
+	r.during = func(path string) {
+		mu.Lock()
+		delete(left, path)
+		if len(left) == 1 {
+			for _, last = range left {
+			}
+			meanwhile(last)
+			close(full)
+		}
+		mu.Unlock()
+		<-full
+	}
+	var its []got
+	for _, g := range r.tick(at(18, 10)) {
+		if g.ID == last.ID {
+			its = append(its, g)
+		}
+	}
+	return last, its
+}
+
+// A message that waited for its turn is written when its turn comes.
+func TestQueuedMessageIsWrittenWhenItIsSent(t *testing.T) {
+	r := newRig(t)
+	clock := func(now time.Time) func(Answer) {
+		return func(Answer) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.now = now
+		}
+	}
+	_, g := r.queue(clock(at(18, 15)))
+	if m := one(t, g, "Train 526 leaves at 6:20 PM", "In about 5 min from San Francisco. Timetable time: no live times right now."); m.ttl != "420" {
+		t.Errorf("TTL = %s", m.ttl)
+	}
+	r.pendingIs(0)
+
+	r = newRig(t)
+	if _, g := r.queue(clock(at(18, 22))); len(g) != 0 {
+		t.Errorf("sent after the train left: %+v", g)
+	}
+	r.pendingIs(1)
+}
+
+func TestQueuedMessageIsNotSentOnceDeletedOrChanged(t *testing.T) {
+	r := newRig(t)
+	if _, g := r.queue(func(last Answer) { r.Delete(last.ID) }); len(g) != 0 {
+		t.Errorf("sent after it was deleted: %+v", g)
+	}
+	r.pendingIs(0)
+
+	r = newRig(t)
+	last, g := r.queue(func(last Answer) {
+		r.Service.mu.Lock()
+		sub := strings.TrimPrefix(r.pending[last.ID].Endpoint, r.base+"/")
+		r.Service.mu.Unlock()
+		r.put(sub, 5)
+	})
+	if len(g) != 0 {
+		t.Errorf("sent at the old lead: %+v", g)
+	}
+	r.pendingIs(1)
+	r.during = nil
+	if g := one(t, r.tick(at(18, 15)), "Train 526 leaves at 6:20 PM", "In about 5 min from San Francisco. Timetable time: no live times right now."); g.ID != last.ID {
+		t.Errorf("message = %+v", g)
+	}
+}
+
+// The answer to a message says nothing about a reminder set in its place while
+// it was being sent.
+func TestNewLeadDuringASendIsKept(t *testing.T) {
+	for _, status := range []int{201, 400} {
+		r := newRig(t)
+		a := r.put("a", 10)
+		r.pending[a.ID].refused = refusals - 1
+		r.status = status
+		r.during = func(string) { r.put("a", 5) }
+		if g := r.tick(at(18, 10)); len(g) != 1 {
+			t.Fatalf("HTTP %d: %d messages", status, len(g))
+		}
+		r.pendingIs(1)
+		r.during, r.status = nil, 201
+		if g := r.tick(at(18, 15)); len(g) != 1 {
+			t.Errorf("HTTP %d: the new lead rang %d times", status, len(g))
+		}
+		r.pendingIs(0)
+	}
+}
+
+// Removing a reminder the store hasn't given back yet is written once it has.
+func TestDeleteBeforeReadingIsStored(t *testing.T) {
+	ctx := context.Background()
+	r := newRig(t)
+	a := r.put("a", 10)
+	b := r.put("b", 10)
+	r.Sync(ctx)
+	puts := r.store.Puts
+
+	again := newRig(t, func(o *Options) { o.Store = r.store })
+	again.hosts = r.hosts
+	r.store.Fail = errors.New("history: r2 get push/reminders.json: HTTP 500")
+	again.Delete(a.ID)
+	again.Sync(ctx)
+	if r.store.Puts != puts {
+		t.Error("wrote before the store was read")
+	}
+	r.store.Fail = nil
+	again.Sync(ctx)
+	again.pendingIs(1)
+	if o, _ := r.store.Object(Object); strings.Contains(string(o), a.ID) || !strings.Contains(string(o), b.ID) {
+		t.Errorf("stored = %s", o)
+	}
 }
 
 // Run writes about two seconds after a change, and once more on the way out.

@@ -30,6 +30,7 @@ import (
 	"github.com/pronei/caltrip/services/live/internal/netdata"
 	"github.com/pronei/caltrip/services/live/internal/netview"
 	"github.com/pronei/caltrip/services/live/internal/otel"
+	"github.com/pronei/caltrip/services/live/internal/reminders"
 	"github.com/pronei/caltrip/services/live/internal/schedule"
 	"github.com/pronei/caltrip/services/live/internal/server"
 	"github.com/pronei/caltrip/services/live/internal/sse"
@@ -185,11 +186,8 @@ func run(log *slog.Logger) error {
 		defer close(histDone)
 		hist.Run(ctx)
 	}()
-	remindDone := make(chan struct{})
-	go func() {
-		defer close(remindDone)
-		remind.Run(ctx)
-	}()
+	remindWrite := runReminders(remind)
+	defer remindWrite.stop()
 	tr := newTraffic(log, replay)
 	go tr.Run(ctx)
 
@@ -221,24 +219,49 @@ func run(log *slog.Logger) error {
 	}
 	log.Info("shutting down")
 	return shutdown(log, srv, shutdownTimeout,
-		lastWrite{histDone, "history: the last write didn't finish before shutdown; up to five minutes of runs may be lost"},
-		lastWrite{remindDone, "reminders: the last write didn't finish before shutdown; the last few seconds' changes may be lost"})
+		lastWrite{done: histDone, late: "history: the last write didn't finish before shutdown; up to five minutes of runs may be lost"},
+		remindWrite)
+}
+
+// runReminders runs s until its last write is told to start.
+func runReminders(s *reminders.Service) lastWrite {
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.Run(ctx)
+	}()
+	return lastWrite{done: done, late: "reminders: the last write didn't finish before shutdown; the last few seconds' changes may be lost", stop: stop}
 }
 
 // lastWrite is a store's write on shutdown: done closes when it is over, and
-// late is logged when that takes too long.
+// late is logged when that takes too long. One that requests can change has a
+// stop, which starts the write.
 type lastWrite struct {
 	done <-chan struct{}
 	late string
+	stop func()
 }
 
 // shutdown closes the server and waits for the last writes, all within limit.
-// The writes start when the signal arrives, so they run together while the
-// requests finish. A request that won't finish doesn't cut a write short.
+// A write without a stop starts when the signal arrives, while the requests
+// finish; one with a stop starts after them, to have what they changed. They
+// get half of limit, so one that won't finish doesn't cut a write short: its
+// connection is closed, and its client isn't told a change was kept.
 func shutdown(log *slog.Logger, srv *http.Server, limit time.Duration, writes ...lastWrite) error {
 	c, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	err := srv.Shutdown(c)
+	requests, cancelRequests := context.WithTimeout(c, limit/2)
+	defer cancelRequests()
+	err := srv.Shutdown(requests)
+	if err != nil {
+		srv.Close()
+	}
+	for _, w := range writes {
+		if w.stop != nil {
+			w.stop()
+		}
+	}
 	for _, w := range writes {
 		select {
 		case <-w.done:

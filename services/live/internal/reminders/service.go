@@ -26,7 +26,7 @@ const (
 	// Object is where the reminders are kept in the store.
 	Object = "push/reminders.json"
 	// storeTimeout bounds one read or write; flushTimeout the last write on
-	// shutdown, under the 4 s cmd/live waits.
+	// shutdown, which cmd/live waits for within its own 4 s.
 	storeTimeout = 20 * time.Second
 	flushTimeout = 3 * time.Second
 	// atOnce is how many messages are sent at the same time.
@@ -352,8 +352,8 @@ func (s *Service) touch() {
 }
 
 // Run sends due reminders every 15 s, reads the store, and writes it about 2 s
-// after a change. When ctx ends it writes once more and returns: wait for that
-// before exiting.
+// after a change. When ctx ends it writes once more and returns: end ctx once
+// no request can change a reminder, and wait for Run before exiting.
 func (s *Service) Run(ctx context.Context) {
 	sender := make(chan struct{})
 	go func() {
@@ -449,16 +449,22 @@ func (s *Service) load(ctx context.Context) {
 		s.o.Log.Warn("reminders: couldn't read the store; trying again", "err", err)
 		return
 	}
-	bad := 0
+	bad, gone := 0, false
 	for _, r := range o.Reminders {
 		if r == nil || r.ID != r.id() || s.o.Operators[r.Operator] == nil || r.LeadMinutes < MinLead || r.LeadMinutes > MaxLead || r.sub().CheckKeys() != nil || !wellFormed(r.Endpoint) || !hostAllowed(r.Endpoint, s.hosts) {
 			bad++
 			continue
 		}
-		if s.pending[r.ID] == nil && !s.goneIDs[r.ID] && !s.goneEndpoints[r.Endpoint] {
+		switch {
+		case s.goneIDs[r.ID] || s.goneEndpoints[r.Endpoint]:
+			gone = true
+		case s.pending[r.ID] == nil:
 			r.measure()
 			s.pending[r.ID] = r
 		}
+	}
+	if gone {
+		s.touch() // the store still has what was removed
 	}
 	s.loaded, s.storeErr = true, ""
 	clear(s.goneIDs)
@@ -500,58 +506,82 @@ func (s *Service) write(ctx context.Context) {
 }
 
 type outcome struct {
-	r      Reminder
+	r      *Reminder // the one sent: Put may have set another under its ID since
 	status int
 	err    error
+}
+
+// due is r's plan, and whether to send it now. Called with mu held.
+func (s *Service) due(r *Reminder, now time.Time) (plan, bool) {
+	p := s.plan(r, now)
+	return p, s.o.Push != nil && !p.hold && !now.Before(p.at) && now.Before(p.until)
+}
+
+// compose writes r's message as things stand; false when r has been removed or
+// replaced, or is no longer due.
+func (s *Service) compose(r *Reminder) (webpush.Message, bool) {
+	now := s.o.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pending[r.ID] != r {
+		return webpush.Message{}, false
+	}
+	p, ok := s.due(r, now)
+	if !ok {
+		return webpush.Message{}, false
+	}
+	n, err := s.o.Operators[r.Operator].Resolve(r.Trip, r.Stop, r.ScheduledAt)
+	if err != nil {
+		// A new timetable no longer has it, and no time is made up.
+		s.dropped++
+		s.remove(r.ID)
+		s.o.Log.Warn("reminders: the timetable no longer has a reminder's departure; dropped", "operator", r.Operator)
+		return webpush.Message{}, false
+	}
+	ttl := p.until.Sub(now)
+	if p.off {
+		ttl = max(linger, r.ScheduledAt.Add(linger).Sub(now))
+	}
+	return webpush.Message{Payload: message(r, n, p, now, s.o.Replay), TTL: ttl, Urgency: "high", Topic: r.ID}, true
 }
 
 // Tick drops what has expired and sends what is due. Run calls it every 15 s;
 // it isn't for calling twice at once.
 func (s *Service) Tick(ctx context.Context) {
 	now := s.o.Now()
-	type job struct {
-		r   Reminder
-		msg webpush.Message
-	}
-	var jobs []job
+	var jobs []*Reminder
 	s.mu.Lock()
 	for id, r := range s.pending {
 		if !now.Before(r.expiresAt()) {
 			s.remove(id)
 			continue
 		}
-		p := s.plan(r, now)
-		if s.o.Push == nil || p.hold || now.Before(p.at) || !now.Before(p.until) {
-			continue
+		if _, ok := s.due(r, now); ok {
+			jobs = append(jobs, r)
 		}
-		n, err := s.o.Operators[r.Operator].Resolve(r.Trip, r.Stop, r.ScheduledAt)
-		if err != nil {
-			// A new timetable no longer has it, and no time is made up.
-			s.dropped++
-			s.remove(id)
-			s.o.Log.Warn("reminders: the timetable no longer has a reminder's departure; dropped", "operator", r.Operator)
-			continue
-		}
-		ttl := p.until.Sub(now)
-		if p.off {
-			ttl = max(linger, r.ScheduledAt.Add(linger).Sub(now))
-		}
-		jobs = append(jobs, job{*r, webpush.Message{Payload: message(r, n, p, now, s.o.Replay), TTL: ttl, Urgency: "high", Topic: r.ID}})
 	}
 	s.mu.Unlock()
 	if len(jobs) == 0 {
 		return
 	}
 
-	outcomes := make([]outcome, len(jobs))
+	var outcomes []*outcome
 	slots := make(chan struct{}, atOnce)
 	var wg sync.WaitGroup
-	for i, j := range jobs {
+	for _, r := range jobs {
 		slots <- struct{}{}
+		// Written only now: the wait for a slot can be long enough for the time to
+		// pass, or for the rider to remove or change it.
+		msg, ok := s.compose(r)
+		if !ok {
+			<-slots
+			continue
+		}
+		o := &outcome{r: r}
+		outcomes = append(outcomes, o)
 		wg.Go(func() {
 			defer func() { <-slots }()
-			status, err := s.o.Push.Send(ctx, j.r.sub(), j.msg)
-			outcomes[i] = outcome{j.r, status, err}
+			o.status, o.err = s.o.Push.Send(ctx, r.sub(), msg)
 		})
 	}
 	wg.Wait()
@@ -559,8 +589,9 @@ func (s *Service) Tick(ctx context.Context) {
 }
 
 // settle removes what was sent, every reminder of an endpoint that is gone,
-// and one refused three times; anything else is kept for the next tick.
-func (s *Service) settle(ctx context.Context, outcomes []outcome) {
+// and one refused three times; anything else is kept for the next tick, and so
+// is a reminder set again while the old one was being sent.
+func (s *Service) settle(ctx context.Context, outcomes []*outcome) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sent, badKey, gaveUp, retrying := 0, 0, 0, 0
@@ -575,7 +606,9 @@ func (s *Service) settle(ctx context.Context, outcomes []outcome) {
 			lastErr = o.err.Error()
 		case o.status >= 200 && o.status < 300:
 			sent++
-			s.remove(o.r.ID)
+			if s.pending[o.r.ID] == o.r {
+				s.remove(o.r.ID)
+			}
 		case o.status == http.StatusNotFound || o.status == http.StatusGone:
 			n := 0
 			for id, r := range s.pending {
@@ -596,10 +629,10 @@ func (s *Service) settle(ctx context.Context, outcomes []outcome) {
 		case o.status >= 400 && o.status < 500 && o.status != http.StatusTooManyRequests:
 			s.sendFailures++
 			lastErr = fmt.Sprintf("the push service refused the message: HTTP %d", o.status)
-			if r := s.pending[o.r.ID]; r != nil {
-				if r.refused++; r.refused >= refusals {
+			if s.pending[o.r.ID] == o.r {
+				if o.r.refused++; o.r.refused >= refusals {
 					gaveUp++
-					s.remove(r.ID)
+					s.remove(o.r.ID)
 				}
 			}
 		default:
