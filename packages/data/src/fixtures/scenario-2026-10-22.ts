@@ -15,7 +15,7 @@ export const NOW = "2026-10-22T17:57:00-07:00";
 export const SERVICE_DATE = "2026-10-22";
 export const DAY_TYPE = "weekday" as const;
 export const SAVED_TRIP = { from: "san-francisco", to: "palo-alto" } as const;
-/** Seconds since the (illustrative) real-time layer last updated, for the LiveDot. */
+/** Seconds since the (illustrative) real-time layer last updated. */
 export const LIVE_AGE_SECONDS = 8;
 
 // ── Real-time layer (all illustrative) ───────────────────────────────────────

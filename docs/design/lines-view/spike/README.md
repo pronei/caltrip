@@ -1,6 +1,6 @@
 # Lines view: the layout spike
 
-Not the canvas (that is exported into the folder above this one; its brief is [`docs/design/lines-view-brief.md`](../../lines-view-brief.md)). On 2026-12-13 the owner asked whether the Bay's six systems could be drawn as a metro diagram, and whether a tool could draw the layout. This folder and its neighbours `../draft/` and `../shots/` are the answer to the second half: [LOOM](https://github.com/ad-freiburg/loom) (University of Freiburg, GPL-3.0) run once on the committed network file, with what it gave and what it didn't. The design it serves is [`docs/superpowers/specs/2026-12-13-map-lines-view-notes.md`](../../../superpowers/specs/2026-12-13-map-lines-view-notes.md); the package that turns a draft into the layout is [WP30](../../../roadmap/wp30-lines-diagram.md).
+Not the canvas (that is exported into the folder above this one; its brief is [`docs/design/lines-view-brief.md`](../../lines-view-brief.md)). On 2026-12-13 the owner asked whether the Bay's six systems could be drawn as a metro diagram, and whether a tool could draw the layout. This folder and its neighbours `../draft/` and `../shots/` are the answer to the second half: [LOOM](https://github.com/ad-freiburg/loom) (University of Freiburg, GPL-3.0) run once on the committed network file, with what it gave and what it didn't. The design it serves is the notes of 2026-12-13 (in git history); the package that turns a draft into the layout is WP30.
 
 **Nothing here ships and nothing here is the layout.** The drafts are where the layout's hand-tuning starts.
 

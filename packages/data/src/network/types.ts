@@ -1,7 +1,7 @@
 /**
  * The Bay Area rail and ferry network a Caltrain rider can change to, built weekly from 511's regional GTFS by
  * tools/map/build-network.mjs into `generated/network.json` and `generated/network-timetables.json`
- * (docs/data.md › Network). Never bundled into a page's first script.
+ * (docs/data/network.md › Network). Never bundled into a page's first script.
  */
 
 export type SystemId = "caltrain" | "bart" | "vta" | "muni" | "ferry" | "rail";
@@ -59,7 +59,7 @@ export interface NetworkStation {
   lon: number;
   lat: number;
   /**
-   * How prominent it is, from the data (tools/map/lib/network.mjs › ranks; docs/data.md › Network › Rank): 0 a place to
+   * How prominent it is, from the data (tools/map/lib/network.mjs › ranks; docs/data/network.md › Rank): 0 a place to
    * change between systems, a line's first or last stop, or where two of its system's lines part; 1 a Caltrain Express
    * stop, or another system's station on two or more lines or in its system's busiest third by weekday trips; 2 the
    * rest. The map draws and names stations by it as a rider zooms in.

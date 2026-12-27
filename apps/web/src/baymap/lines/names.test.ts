@@ -112,7 +112,7 @@ describe("station name collision checks at all three sizes", () => {
   it("shortens each ferry terminal's name by one rule, keeping it unique, and writes the short name", () => {
     const t = terminalNames(m);
     const before = m.stations.filter((s) => s.system === "ferry").map((s) => [s.name, t.get(s.id) ?? s.name]);
-    // The fifteen terminals, before and after (docs/handoff/lines-owner-review.md lists the same).
+    // The fifteen terminals, before and after.
     expect(before).toEqual([
       ["Angel Island-No Service to Tiburon", "Angel Island-No Service to Tiburon"],
       ["Sausalito", "Sausalito"],

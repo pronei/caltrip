@@ -1,6 +1,6 @@
 # Handoff — `<thread>` thread
 
-Written by the thread in its final PR. Scan-able, specific, with file paths. Delete at the end of the pass once the specs carry what is still true.
+Scan-able, specific, with file paths. Leave a section out when it is empty. Deleted after the merge (`README.md`).
 
 ## Shipped
 What exists now, by path.

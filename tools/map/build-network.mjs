@@ -8,7 +8,7 @@
 //   --out=<dir>        writes the three files into one folder instead (the tests do)
 //   --today=YYYY-MM-DD the day the service dates are counted from (default: today in California)
 //
-// The rules are in lib/network.mjs and docs/data.md › Network. Caltrain's line and stations come from
+// The rules are in lib/network.mjs and docs/data/network.md › Network. Caltrain's line and stations come from
 // apps/web/src/map/data/corridor.json (build-corridor.mjs) with names and Express stops from @caltrip/data; the hand-kept exceptions
 // to the 450 m interchange rule from interchanges.json. Nothing else is typed by hand. A rebuild from the same feed
 // on the same day writes the same bytes: `about.built` is that day, not the clock.

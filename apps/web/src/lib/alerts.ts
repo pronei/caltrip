@@ -102,7 +102,7 @@ export function whereLabel(a: LiveAlert, name: (id: string) => string): string {
   return parts.join(" · ");
 }
 
-/** A station's notices: current alerts about the station itself, not about a train and not planned (docs/screens.md › Station). */
+/** A station's notices: current alerts about the station itself, not about a train and not planned (docs/screens/alerts.md › Elsewhere). */
 export const stationNotices = (alerts: readonly LiveAlert[], stationId: string): LiveAlert[] =>
   alerts.filter((a) => isCurrent(a) && !a.affects.trainNumbers.length && a.affects.stationIds.includes(stationId)).sort(byWeight);
 

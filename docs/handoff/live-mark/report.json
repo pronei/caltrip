@@ -19,7 +19,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/home-390-light.png"
+      "shot": "docs/handoff/live-mark/home-390-light.png"
     },
     {
       "route": "/",
@@ -30,7 +30,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/home-390-dark.png"
+      "shot": "docs/handoff/live-mark/home-390-dark.png"
     },
     {
       "route": "/",
@@ -41,7 +41,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/home-1440-light.png"
+      "shot": "docs/handoff/live-mark/home-1440-light.png"
     },
     {
       "route": "/",
@@ -52,7 +52,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/home-1440-dark.png"
+      "shot": "docs/handoff/live-mark/home-1440-dark.png"
     },
     {
       "route": "/plan/",
@@ -63,7 +63,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/plan-390-light.png"
+      "shot": "docs/handoff/live-mark/plan-390-light.png"
     },
     {
       "route": "/plan/",
@@ -74,7 +74,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/plan-390-dark.png"
+      "shot": "docs/handoff/live-mark/plan-390-dark.png"
     },
     {
       "route": "/plan/",
@@ -85,7 +85,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/plan-1440-light.png"
+      "shot": "docs/handoff/live-mark/plan-1440-light.png"
     },
     {
       "route": "/plan/",
@@ -96,7 +96,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/plan-1440-dark.png"
+      "shot": "docs/handoff/live-mark/plan-1440-dark.png"
     },
     {
       "route": "/timetable/",
@@ -106,8 +106,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/timetable-390-light.png"
+      "error": null
     },
     {
       "route": "/timetable/",
@@ -117,8 +116,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/timetable-390-dark.png"
+      "error": null
     },
     {
       "route": "/timetable/",
@@ -128,8 +126,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/timetable-1440-light.png"
+      "error": null
     },
     {
       "route": "/timetable/",
@@ -139,8 +136,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/timetable-1440-dark.png"
+      "error": null
     },
     {
       "route": "/stations/",
@@ -150,8 +146,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-390-light.png"
+      "error": null
     },
     {
       "route": "/stations/",
@@ -161,8 +156,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-390-dark.png"
+      "error": null
     },
     {
       "route": "/stations/",
@@ -172,8 +166,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-1440-light.png"
+      "error": null
     },
     {
       "route": "/stations/",
@@ -183,8 +176,7 @@
       "axe": [],
       "archivo": true,
       "consoleErrors": [],
-      "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-1440-dark.png"
+      "error": null
     },
     {
       "route": "/stations/palo-alto/",
@@ -195,7 +187,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-palo-alto-390-light.png"
+      "shot": "docs/handoff/live-mark/stations-palo-alto-390-light.png"
     },
     {
       "route": "/stations/palo-alto/",
@@ -206,7 +198,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-palo-alto-390-dark.png"
+      "shot": "docs/handoff/live-mark/stations-palo-alto-390-dark.png"
     },
     {
       "route": "/stations/palo-alto/",
@@ -217,7 +209,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-palo-alto-1440-light.png"
+      "shot": "docs/handoff/live-mark/stations-palo-alto-1440-light.png"
     },
     {
       "route": "/stations/palo-alto/",
@@ -228,7 +220,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/stations-palo-alto-1440-dark.png"
+      "shot": "docs/handoff/live-mark/stations-palo-alto-1440-dark.png"
     },
     {
       "route": "/ride/526/",
@@ -239,7 +231,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/ride-526-390-light.png"
+      "shot": "docs/handoff/live-mark/ride-526-390-light.png"
     },
     {
       "route": "/ride/526/",
@@ -250,7 +242,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/ride-526-390-dark.png"
+      "shot": "docs/handoff/live-mark/ride-526-390-dark.png"
     },
     {
       "route": "/ride/526/",
@@ -261,7 +253,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/ride-526-1440-light.png"
+      "shot": "docs/handoff/live-mark/ride-526-1440-light.png"
     },
     {
       "route": "/ride/526/",
@@ -272,7 +264,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/ride-526-1440-dark.png"
+      "shot": "docs/handoff/live-mark/ride-526-1440-dark.png"
     },
     {
       "route": "/alerts/",
@@ -283,7 +275,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/alerts-390-light.png"
+      "shot": "docs/handoff/live-mark/alerts-390-light.png"
     },
     {
       "route": "/alerts/",
@@ -294,7 +286,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/alerts-390-dark.png"
+      "shot": "docs/handoff/live-mark/alerts-390-dark.png"
     },
     {
       "route": "/alerts/",
@@ -305,7 +297,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/alerts-1440-light.png"
+      "shot": "docs/handoff/live-mark/alerts-1440-light.png"
     },
     {
       "route": "/alerts/",
@@ -316,7 +308,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/alerts-1440-dark.png"
+      "shot": "docs/handoff/live-mark/alerts-1440-dark.png"
     },
     {
       "route": "/map/",
@@ -327,7 +319,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-390-light.png"
+      "shot": "docs/handoff/live-mark/map-390-light.png"
     },
     {
       "route": "/map/",
@@ -338,7 +330,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-390-dark.png"
+      "shot": "docs/handoff/live-mark/map-390-dark.png"
     },
     {
       "route": "/map/",
@@ -349,7 +341,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-1440-light.png"
+      "shot": "docs/handoff/live-mark/map-1440-light.png"
     },
     {
       "route": "/map/",
@@ -360,7 +352,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-1440-dark.png"
+      "shot": "docs/handoff/live-mark/map-1440-dark.png"
     },
     {
       "route": "/map/lines/",
@@ -371,7 +363,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-lines-390-light.png"
+      "shot": "docs/handoff/live-mark/map-lines-390-light.png"
     },
     {
       "route": "/map/lines/",
@@ -382,7 +374,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-lines-390-dark.png"
+      "shot": "docs/handoff/live-mark/map-lines-390-dark.png"
     },
     {
       "route": "/map/lines/",
@@ -393,7 +385,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-lines-1440-light.png"
+      "shot": "docs/handoff/live-mark/map-lines-1440-light.png"
     },
     {
       "route": "/map/lines/",
@@ -404,7 +396,7 @@
       "archivo": true,
       "consoleErrors": [],
       "error": null,
-      "shot": "/Users/pronei/work/caltrip/.claude/worktrees/agent-a7d5095abc0036a94/docs/handoff/live-mark/map-lines-1440-dark.png"
+      "shot": "docs/handoff/live-mark/map-lines-1440-dark.png"
     }
   ]
 }
