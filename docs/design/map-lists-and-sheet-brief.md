@@ -4,12 +4,11 @@ For Claude Design, in the Caltrip Design System (https://claude.ai/artifact/WS6j
 
 Work on the **Map pane** canvas (https://claude.ai/artifact/Ahi3UngVgHKz2qP4Yq5krJ, exported to `docs/design/map-pane/`) as its fourth pass. Add boards after the existing ones and change none of them.
 
-Read first: [`docs/superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md`](../superpowers/specs/2026-12-07-map-lists-and-phone-sheet-notes.md). Lines marked (owner) are decided. Lines marked (call) are proposals you may confirm or change; say which you changed and why.
+Read first: the notes of 2026-12-07 (in git history). Lines marked (owner) are decided. Lines marked (call) are proposals you may confirm or change; say which you changed and why.
 
 ## To attach with this brief
 
-- The notes above, and the briefs built from them: `docs/roadmap/wp25-station-cards.md`, `wp26-system-lists.md`, `wp27-phone-sheet.md`
-- `docs/handoff/map-pane.md` (the open differences D1, D4, D9 to D12) and `docs/handoff/muni-refine.md`
+- The notes above, and the briefs built from them: `docs/roadmap/wp25-station-cards.md`, `wp27-phone-sheet.md`
 - `docs/kit.md`, and `docs/map.md` › The sheet
 - `docs/design/station-card/05-Spec.png`, `06-PhoneA.png`, `07-PhoneADark.png`
 - The text of issues #235 and #243
