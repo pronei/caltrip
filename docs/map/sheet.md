@@ -9,7 +9,7 @@ Part of [`../map.md`](../map.md). The kit Sheet, `persistent`: from 900px a 400p
 1. The picked train's card.
 2. **On the map:** the six SystemCards, the status line, "Show the usual systems", the Key, then Roads with the traffic switch.
 3. **Caltrain trains now**, with a link to Lines ("Every line, stop by stop"): Southbound then Northbound, each in line order, every row a button. Then the Provenance line and the train key, which is about freshness only.
-4. With one system on that isn't Caltrain, **its stations by line** (`SystemStations.tsx`): a disclosure per line, each stop a button that brings it to the middle at zoom 14 or closer without snapping to a Caltrain station.
+4. With one system on that isn't Caltrain, **its stations by line** (`SystemStations.tsx`): a disclosure per line, each stop a button that brings it to the middle at zoom 14 or closer without snapping to a Caltrain station. Chosen before the map is ready, the last one is where it goes when it is; where the map failed, the stops are words, not buttons.
 5. The 30 stations as links: Express in words, the systems each connects to.
 
 **Provenance words** (`lib/positions.ts` › `positionsNote`): the interval is Caltrain's row's own (it depends on how many keys work); "511 has none right now" only once 511 has answered with a current view.
