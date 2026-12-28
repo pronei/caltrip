@@ -80,6 +80,21 @@ describe("the desk board beside the hero", () => {
     expect(board()).not.toContain(next(SJSF, NOW)[0]);
     expect(fetch).toHaveBeenCalledWith("/schedule/san-jose-diridon.json");
   });
+  it("a save after the timetable couldn't load says it is loading, not still offline", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await open("/?trip=none");
+    const said = () => host.querySelector('[aria-labelledby="desk-board"]')!.textContent;
+    await until(() => expect(said()).toContain("Can't load the timetable"));
+    let arrive = () => {};
+    vi.stubGlobal("fetch", vi.fn((url: string) => new Promise<Response>((done) => { arrive = () => done(new Response(JSON.stringify(originFile(caltrainData, /\/schedule\/(.+)\.json/.exec(String(url))![1]!)))); })));
+    const { saveTrip } = await import("../lib/saved-trip");
+    act(() => saveTrip(SJSF));
+    await until(() => expect(said()).toContain("Loading the next trains"));
+    expect(said()).not.toContain("Can't load the timetable");
+    await until(() => expect(fetch).toHaveBeenCalled());
+    arrive();
+    await until(() => expect(board()).toHaveLength(4));
+  });
   it("a board hydrated after the save (the window widened) knows of it", async () => {
     const { widen } = await open("/?trip=none", false);
     await save();

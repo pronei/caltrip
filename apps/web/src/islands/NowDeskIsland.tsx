@@ -65,6 +65,8 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
       setPair(p);
       setHasHero(hero);
       const n = ++asked.current;
+      // A load that failed is being tried again: the board says so, and keeps the trains it has otherwise.
+      setLoaded((l) => (l === "offline" ? null : l));
       Promise.all([import("../lib/board"), import("../lib/hero"), import("../lib/trips")])
         .then(([board, hero, t]) => t.loadOrigin(p.from).then((o) => ({ board, hero, fares: o.fares, srcs: { [p.from]: o.src } })))
         .then((l) => { if (n === asked.current) setLoaded(l); }, () => n === asked.current && setLoaded("offline"));
