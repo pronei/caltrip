@@ -138,7 +138,14 @@ export function StationPicker({ label, name, stations, value, onChange, other, n
   return (
     // Focusable while the popover is up, so a press on its label or (in Safari, which doesn't focus buttons) its field keeps
     // focus in here. Otherwise focus goes to the page's <main>, the blur closes the popover and the click opens it again.
-    <div ref={root} tabIndex={mode === "popover" ? -1 : undefined} className={cx(s.root, className)}>
+    // So the popover's Escape and blur are handled here, not on the popover: focus can be on this element itself.
+    <div
+      ref={root}
+      tabIndex={mode === "popover" ? -1 : undefined}
+      className={cx(s.root, className)}
+      onKeyDown={(e) => { if (mode === "popover" && e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }}
+      onBlur={(e) => { if (mode === "popover" && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) close(false); }}
+    >
       <label htmlFor={`${uid}c`} id={`${uid}l`} className={cx("ct-text-label", s.label)}>{label}</label>
       <div className={s.control}>
         <button
@@ -164,7 +171,7 @@ export function StationPicker({ label, name, stations, value, onChange, other, n
           <Open
             mode={mode} align={align} uid={uid} label={label} stations={stations} value={value} other={other} saved={saved}
             changeAt={changeAt} placeHref={placeHref} seed={seed} keyed={keyed} near={findNear ? near : null} onNear={findMe}
-            root={root} input={input} list={list} onChoose={(id) => { if (id !== value) onChange(id); close(); }} onClose={close}
+            input={input} list={list} onChoose={(id) => { if (id !== value) onChange(id); close(); }} onClose={close}
           />
         ) : null}
       </div>
