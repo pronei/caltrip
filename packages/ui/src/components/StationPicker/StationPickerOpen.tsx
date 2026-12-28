@@ -22,11 +22,10 @@ export type OpenProps = {
   keyed: boolean;
   near: NearState | null;
   onNear: () => void;
-  root: RefObject<HTMLDivElement | null>;
   input: RefObject<HTMLInputElement | null>;
   list: RefObject<HTMLUListElement | null>;
   onChoose: (id: string) => void;
-  onClose: (refocus?: boolean) => void;
+  onClose: () => void;
 };
 
 type Seg = { kind: "none" | "solid" | "dot"; trip: boolean };
@@ -41,7 +40,7 @@ const NONE: Seg = { kind: "none", trip: false };
 
 /** The open picker, a chunk of its own: the list in the kit's Sheet below 960px, or in a popover under the field from 960px. */
 export function StationPickerOpen(props: OpenProps) {
-  const { mode, align, uid, label, root, onClose } = props;
+  const { mode, align, uid, label, onClose } = props;
   const pop = usePresence(mode === "popover");
   return (
     <>
@@ -52,7 +51,6 @@ export function StationPickerOpen(props: OpenProps) {
           className={cx(s.popover, align === "end" ? s.end : s.start, pop.leaving ? "ct-depart" : "ct-arrive")}
           style={{ "--ct-ms": `${brake(TRAVEL[1])}ms` } as CSSProperties}
           onAnimationEnd={(e) => { if (pop.leaving && e.target === e.currentTarget) pop.done(); }}
-          onBlur={(e) => { if (e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) onClose(false); }}
         >
           <Panel {...props} inSheet={false} />
         </div>

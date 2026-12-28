@@ -80,10 +80,20 @@ test("a reminder is posted, rings from the service worker, and the button goes b
   const cdp = await context.newCDPSession(page);
   const registered = new Promise<string>((done) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { const r = e.registrations.find((x) => !x.isDeleted); if (r) done(r.registrationId); }));
   await cdp.send("ServiceWorker.enable");
+  // What the worker shows is read off its own call. Headless Chromium can drop a shown notification from its store
+  // within seconds when several browsers run at once, so getNotifications() afterwards is sometimes empty.
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+  const [worker] = context.serviceWorkers();
+  await worker!.evaluate(() => {
+    const w = self as unknown as { registration: ServiceWorkerRegistration; shown: unknown[] };
+    const show = w.registration.showNotification.bind(w.registration);
+    w.shown = [];
+    w.registration.showNotification = (title, o) => show(title, o).then(() => void w.shown.push({ title, body: o?.body, tag: o?.tag, data: o?.data }));
+  });
   const payload = { v: 1, id: ID, title: `Train ${train} leaves soon (test)`, body: "Made up for the test.", tag: `caltrip-r-${ID}`, url: "/" };
   await cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(page.url()).origin, registrationId: await registered, data: JSON.stringify(payload) });
 
-  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, data: n.data })));
+  const shown = () => worker!.evaluate(() => (self as unknown as { shown: unknown[] }).shown);
   await expect.poll(shown).toEqual([{ title: payload.title, body: payload.body, tag: payload.tag, data: { url: "/", id: ID } }]);
   await expect(button(page)).toHaveText(/Remind me/);
   await expect(button(page)).not.toHaveAttribute("aria-pressed");

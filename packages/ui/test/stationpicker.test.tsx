@@ -221,6 +221,42 @@ describe("StationPicker", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  // Safari doesn't focus a pressed button: a press on the field, its label or "Use my location" leaves focus on the root.
+  it("closes the popover from its own root: Escape goes back to the field, and focus leaving the picker takes it down", async () => {
+    wide = true;
+    const after = document.createElement("button");
+    document.body.append(after);
+    const shown = () => field().getAttribute("aria-expanded");
+    const picker = () => host.firstElementChild as HTMLElement;
+    render({ findNear: () => new Promise(() => {}) });
+    await openField();
+    act(() => picker().focus());
+    expect(document.activeElement).toBe(picker());
+    expect(shown()).toBe("true");
+    key(picker(), "Escape");
+    expect(shown()).toBe("false");
+    expect(document.activeElement).toBe(field());
+
+    // Between the picker's own parts it stays up, and Escape closes it from any of them.
+    await openField();
+    act(() => picker().focus());
+    act(() => field().focus());
+    const ask = $$("button").find((b) => b.textContent === "Use my location")!;
+    act(() => ask.focus());
+    expect(shown()).toBe("true");
+    key(ask, "Escape");
+    expect(shown()).toBe("false");
+
+    for (const from of [picker, field, filter]) {
+      await openField();
+      act(() => from().focus());
+      act(() => after.focus());
+      expect(shown()).toBe("false");
+      expect(document.activeElement).toBe(after); // where the rider went, not back at the field
+    }
+    after.remove();
+  });
+
   it("opens with a letter typed on the closed field already in the filter", async () => {
     wide = true;
     render();

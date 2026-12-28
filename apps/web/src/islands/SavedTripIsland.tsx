@@ -5,14 +5,12 @@ import type { Pair, WhyNone } from "../lib/no-direct";
 import type { Hero, Tip } from "../lib/hero";
 import { nowOffsetMs, useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
+import { keepTrip, momentAsked, SAVED_TRIP_KEY, saveTrip } from "../lib/saved-trip";
 import type { BarStation } from "../components/StationBar";
 import { PageSources } from "./PageSources";
 import { useReminder } from "./useReminder";
 import s from "./SavedTripIsland.module.css";
 
-const KEY = "caltrip.savedTrip";
-/** Storage can be blocked (cookies off, some private modes), and then every call throws: the choice holds for this visit only. */
-const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
 type Props = {
   /** Scenario only: the hero the page rendered for the default pair at the fixture moment, `now` as an ISO string. */
   trip?: Hero["trip"] & { now: string };
@@ -69,16 +67,16 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     const none = q.get("trip") === "none";
     let kept: string | null = null;
     try {
-      if (none) localStorage.removeItem(KEY);
-      else kept = localStorage.getItem(KEY);
+      if (none) localStorage.removeItem(SAVED_TRIP_KEY);
+      else kept = localStorage.getItem(SAVED_TRIP_KEY);
     } catch { /* storage blocked: nothing saved */ }
-    if (!none && !kept) keep(KEY, (kept = JSON.stringify(saved))); // the default rider, also where nothing can be kept
+    if (!none && !kept) keepTrip((kept = JSON.stringify(saved))); // the default rider, also where nothing can be kept
     let p: Pair | null = null;
     try { p = JSON.parse(kept ?? "null"); } catch { /* treat as no trip */ }
-    const a = q.get("at") ? new Date(q.get("at")!) : null;
-    const valid = a && !Number.isNaN(a.getTime()) ? a : SCENARIO && trip && p && (p.from !== saved.from || p.to !== saved.to) ? new Date(trip.now) : null;
+    const given = momentAsked(q);
+    const valid = given ?? (SCENARIO && trip && p && (p.from !== saved.from || p.to !== saved.to) ? new Date(trip.now) : null);
     setMoment(valid);
-    show(p && stations.some((x) => x.id === p.from) && stations.some((x) => x.id === p.to) ? p : null, a && valid ? valid : null);
+    show(p && stations.some((x) => x.id === p.from) && stations.some((x) => x.id === p.to) ? p : null, given);
   }, []);
 
   // The hero at this minute, with live values laid over it.
@@ -122,7 +120,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
     return <p className={`card ${s.loading} ct-js-only`} role="status">{pair ? `Finding the next train from ${name(pair.from)} to ${name(pair.to)}…` : "Finding your trip…"}</p>;
   }
   if (view.kind === "ready" && hero === null) {
-    return <Empty reason="no-trains" why={why?.is} pair={view.loaded.pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { keep(KEY, JSON.stringify(p)); show(p, moment); }} />;
+    return <Empty reason="no-trains" why={why?.is} pair={view.loaded.pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { saveTrip(p); show(p, moment); }} />;
   }
   if (view.kind === "page" || view.kind === "ready") {
     const t = view.kind === "page" ? trip! : hero!.trip;
@@ -174,7 +172,7 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
       </>
     );
   }
-  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { keep(KEY, JSON.stringify(p)); show(p, moment); }} />;
+  return <Empty reason={view.reason} pair={pair} saved={saved} stations={stations} name={name} Fields={Fields} onSave={(p) => { saveTrip(p); show(p, moment); }} />;
 }
 
 const Service = ({ s: x }: { s: string }) => <>{x[0]!.toUpperCase() + x.slice(1)}</>;

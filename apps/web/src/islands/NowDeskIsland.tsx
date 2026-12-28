@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
 import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
 import { heardFrom, useLive, useNow } from "../lib/live";
 import { positionsNote } from "../lib/positions";
+import { momentAsked, onTripSaved, SAVED_TRIP_KEY } from "../lib/saved-trip";
 import type { Pair } from "../lib/trips";
 import type { Schedule, RealtimeSnapshot } from "@caltrip/data";
 import type { TimetablePayload } from "../map/timetable";
@@ -38,27 +39,39 @@ const svc = (s: string) => (s === "express" || s === "limited" ? s : "local") as
  */
 export default function NowDeskIsland({ saved, stations, rides, line, timetableUrl }: Props) {
   const [pair, setPair] = useState<Pair>(saved);
-  // Whether the page shows a hero for this pair: not with `?trip=none` (the empty saved-trip form), where the board keeps all its trains.
+  // Whether the page shows a hero for this pair: not with `?trip=none` (the empty saved-trip form), where the board keeps all its trains, until a trip is saved there.
   const [hasHero, setHasHero] = useState(true);
   const [loaded, setLoaded] = useState<Loaded | "offline" | null>(null);
   const [lineModule, setLineModule] = useState<LineModule | null>(null);
   const [glance, setGlance] = useState<Glance | "offline" | null>(null);
-  const live = useLive<StationView>(loaded && loaded !== "offline" ? pair.from : null);
+  // The hero's moment when `?at` sets one: the board lists the trains after that hero, by the schedule alone as it does.
+  const [moment, setMoment] = useState<Date | null>(null);
+  const asked = useRef(0);
+  const live = useLive<StationView>(loaded && loaded !== "offline" && !moment ? pair.from : null);
   // 511's positions, over the timetable's estimates, once the timetable is here. A device's old copy isn't drawn.
   const fleet = useLive<VehiclesView>(glance && glance !== "offline" ? "vehicles" : null);
   const now = useNow(live);
+  const boardNow = moment ?? now;
   const name = (id: string) => stations.find((x) => x.id === id)?.name ?? id;
   const index = (id: string) => stations.findIndex((x) => x.id === id);
   const direction = index(pair.from) < index(pair.to) ? "sb" : "nb";
 
   useEffect(() => {
     let p = saved;
-    try { const v = JSON.parse(localStorage.getItem("caltrip.savedTrip") ?? "null"); if (v && index(v.from) >= 0 && index(v.to) >= 0) p = v; } catch { /* the default */ }
-    setPair(p);
-    setHasHero(new URLSearchParams(location.search).get("trip") !== "none");
-    Promise.all([import("../lib/board"), import("../lib/hero"), import("../lib/trips")])
-      .then(([board, hero, t]) => t.loadOrigin(p.from).then((o) => ({ board, hero, fares: o.fares, srcs: { [p.from]: o.src } })))
-      .then(setLoaded, () => setLoaded("offline"));
+    try { const v = JSON.parse(localStorage.getItem(SAVED_TRIP_KEY) ?? "null"); if (v && index(v.from) >= 0 && index(v.to) >= 0) p = v; } catch { /* the default */ }
+    const q = new URLSearchParams(location.search);
+    setMoment(momentAsked(q));
+    const follow = (p: Pair, hero: boolean) => {
+      setPair(p);
+      setHasHero(hero);
+      const n = ++asked.current;
+      // A load that failed is being tried again: the board says so, and keeps the trains it has otherwise.
+      setLoaded((l) => (l === "offline" ? null : l));
+      Promise.all([import("../lib/board"), import("../lib/hero"), import("../lib/trips")])
+        .then(([board, hero, t]) => t.loadOrigin(p.from).then((o) => ({ board, hero, fares: o.fares, srcs: { [p.from]: o.src } })))
+        .then((l) => { if (n === asked.current) setLoaded(l); }, () => n === asked.current && setLoaded("offline"));
+    };
+    follow(p, q.get("trip") !== "none");
     // The line at a glance: the strip, and the timetable the map estimates positions from, after hydration (none of
     // it is in the page's first script; its box is, at its final height).
     const line = import("../lib/line");
@@ -69,16 +82,20 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
         setGlance({ schedule: f.schedule, realtime: f.realtime });
       })
       .catch(() => setGlance("offline"));
+    // A trip saved in the hero's form brings its hero without a navigation: the board follows it.
+    return onTripSaved((p) => follow(p, true));
   }, []);
 
   const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
   const rows: BoardRow[] | null = useMemo(() => {
-    if (!loaded || loaded === "offline" || !now) return null;
-    const all = loaded.board.boardAt(loaded.srcs[pair.from]!, pair.from, now, 0, 180, loaded.board.LATE_SLACK);
+    // No file yet for a pair just saved from another station: its board is on the way.
+    const src = loaded && loaded !== "offline" ? loaded.srcs[pair.from] : null;
+    if (!loaded || loaded === "offline" || !src || !boardNow) return null;
+    const all = loaded.board.boardAt(src, pair.from, boardNow, 0, 180, loaded.board.LATE_SLACK);
     // The hero's train is the hero, so the board lists the four after it (docs/screens/now.md › Desktop).
-    const h = hasHero ? loaded.hero.heroAt(loaded.srcs[pair.from]!, loaded.fares, pair, now, name, rides) : null;
-    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, now, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
-  }, [loaded, minute, live?.view, pair.from, pair.to, direction, hasHero]);
+    const h = hasHero ? loaded.hero.heroAt(src, loaded.fares, pair, boardNow, name, rides) : null;
+    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, boardNow, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
+  }, [loaded, minute, moment, live?.view, pair.from, pair.to, direction, hasHero]);
   // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
   // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
   // service asks depends on its keys (`everySeconds`, on the network view; this island holds only the vehicles view,
@@ -110,7 +127,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             <ul className={s.rows}>
               {rows.map((d) => (
                 <Row key={`${d.train}-${d.departsAt}`} carryKey={`desk-${d.train}-${d.departsAt}`}><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={name(d.destination)}
-                  delayMinutes={d.delayMinutes} minutesUntil={Math.round(((d.expectedAt ?? d.departsAt) - now!.getTime()) / 60_000)} href={rides.includes(d.train) ? `/ride/${d.train}` : undefined} /></Row>
+                  delayMinutes={d.delayMinutes} minutesUntil={Math.round(((d.expectedAt ?? d.departsAt) - boardNow!.getTime()) / 60_000)} href={rides.includes(d.train) ? `/ride/${d.train}` : undefined} /></Row>
               ))}
             </ul>
           ) : status("No more trains this way in the next three hours.")}
@@ -119,7 +136,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
           <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
-          {loaded === "offline" ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
+          {loaded === "offline" || moment ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
       <section className={`card ${s.desk}`} aria-labelledby="desk-line">

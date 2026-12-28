@@ -99,7 +99,7 @@ export type BaySheetProps = {
   positionsHeard?: Heard;
   /** /map/network.json, once the map has it: with one system on (not Caltrain), its stations are listed by line. */
   network?: PageNetwork | null;
-  /** A station chosen in that list: bring it to the middle of the map. */
+  /** A station chosen in that list: bring it to the middle of the map. Absent when the map failed: the list is then only words. */
   onStop?(at: LngLat): void;
   /**
    * On Lines (WP31), the Lines pane's parts, drawn with what this mode names for it (the pane imports it: ./lines/lines.tsx › kitOf): the pick's card
@@ -158,7 +158,7 @@ export function BaySheet(p: BaySheetProps) {
         {/* Where the rest is (board 27): the Lines view, every system's lines and stops as one diagram. */}
         <p className={pane.after}><a className={s.actionLink} href="/map/lines/" data-lines-link="">Every line, stop by stop</a></p>
       </section>
-      {only && only !== "caltrain" && p.network && p.onStop ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
+      {only && only !== "caltrain" && p.network ? <SystemStations system={only} network={p.network} onStop={p.onStop} /> : null}
       <Stations stations={p.stations} interchanges={p.interchanges} />
       </>}
     </>

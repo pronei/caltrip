@@ -308,6 +308,8 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   /** Where focus went when a pick was let go: shown in its list once the picked card has gone from above it. */
   const revealRef = useRef<HTMLElement | null>(null);
   const controller = useRef<BayMapController | null>(null);
+  /** A stop chosen in a system's list before the map was ready: where the map goes when it is. */
+  const stopWanted = useRef<LngLat | null>(null);
   const getMap = useCallback(() => controller.current?.map, []);
   const traffic = useTraffic({ getMap, ready: mapReady, liveUrl: LIVE_URL, acceptReplay: ACCEPT_REPLAY });
   // The traffic note's age is against the wall clock, not the map's (which a replay runs on its own).
@@ -566,6 +568,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
         if (want && want !== station?.id) c.showStation(want);
         // Bay for the switches as they are now: this device's, read after the map began (or a Bay tap meanwhile).
         else if (!want && followBayRef.current) c.go(bayFraming(p.extents, systemsRef.current, now), { instant: true });
+        // A stop chosen in a system's list meanwhile, after whatever the map opened on.
+        if (stopWanted.current) c.showPlace(stopWanted.current, 14);
+        stopWanted.current = null;
         if (vehiclesRef.current) c.setVehicles(vehiclesRef.current, pickRef.current);
         else c.setTrains(positionsRef.current);
         c.setPicked(pickRef.current);
@@ -674,7 +679,9 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
   /** A station chosen in a system's list: to the middle of the map, close enough to see it. The map is the rider's from here. */
   const onStopAt = useCallback((at: LngLat) => {
     followBayRef.current = false;
-    controller.current?.showPlace(at, 14);
+    // The list can come before the map: the last stop chosen waits for it.
+    if (controller.current) controller.current.showPlace(at, 14);
+    else stopWanted.current = at;
   }, []);
   /**
    * Every switch, through the one rule. "Show the usual systems" is the defaults with every line. Before the rule has
@@ -782,6 +789,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
    */
   const goTo = useCallback((to: Shortcut, id?: string) => {
     const c = controller.current;
+    stopWanted.current = null;
     if (to !== "bay") followBayRef.current = false;
     if (to === "lines") {
       // The Bay's pane: nothing snapped.
@@ -968,7 +976,7 @@ export default function BayMap(p: BayMapProps & { modes: Modes; children?: React
     heard: netHeard,
     positionsHeard,
     network,
-    onStop: onStopAt,
+    onStop: mapFailed ? undefined : onStopAt,
   };
   const linesLive = mode === "lines" && hydrated && linesMode
     ? linesMode.live(bayProps, pick, p.diagramUrl, vehiclesRef.current, pageClock, sheet, setSheet, wide, CARD_PARTS)
