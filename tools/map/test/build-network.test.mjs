@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { distance } from "../lib/geo.mjs";
 import { openZip } from "../lib/gtfs.mjs";
-import { bartPlatformIds, partings, ranks, readNetwork, searchStops } from "../lib/network.mjs";
+import { bartPlatformIds, partings, ranks, readNetwork, searchStops, SPLIT_PAIRS_ALLOWED, splitPlatforms } from "../lib/network.mjs";
 import { BAY_BBOX, BBOX } from "../lib/paths.mjs";
 import { regional, zip as makeZip } from "./fixture-zip.mjs";
 
@@ -135,6 +135,22 @@ test("a stop's two platforms are one station whatever they are called; neighbour
     ["King St & 4th St", ["SF:K1", "SF:K2"]],
     ["Van Ness Station", ["SF:V1", "SF:V2"]], // "Metro " and " Outbound" are not part of the name
   ].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+});
+test("the committed network's check finds a build that stopped joining platforms, and passes the neighbours the build keeps apart", () => {
+  const at = (id, metres, north = 0) => ({ id, lat: 37.76 + north / 111195, lon: -122.5 + metres / 88000 });
+  const system = (stations, ...lines) => ({ stations, lines: lines.map((ids) => ({ stops: ids.map((station) => ({ station })) })) });
+  // Two stops 30 m apart that one trip calls at, or that two lines call at: the same way, as far as the file can say.
+  const near = [at("x1", 0), at("x2", 30)];
+  assert.deepEqual(splitPlatforms(system(near, ["x1", "x2"])), []);
+  assert.deepEqual(splitPlatforms(system(near, ["x1"], ["x2"])), []);
+  // A stop only a short run serves, beside one on the line: could be the same way, so a few of these prove nothing.
+  assert.deepEqual(splitPlatforms(system(near, ["x1"])), []);
+  // Every stop's far platform listed beside it and on no line, as the network was before #225.
+  const street = (n) => Array.from({ length: n }, (_, i) => [at(`out${i}`, i * 300), at(`back${i}`, i * 300, 15)]);
+  const split = (n) => splitPlatforms(system(street(n).flat(), street(n).map(([out]) => out.id)));
+  assert.deepEqual(split(SPLIT_PAIRS_ALLOWED), []);
+  assert.equal(split(SPLIT_PAIRS_ALLOWED + 1).length, SPLIT_PAIRS_ALLOWED + 1);
+  assert.deepEqual(split(SPLIT_PAIRS_ALLOWED + 1)[0], ["out0", "back0"]);
 });
 test("platforms of one name within 250 m are one station", async () => {
   const muni = (await readNetwork(zip, opts)).network.systems.find((s) => s.id === "muni");

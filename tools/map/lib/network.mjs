@@ -34,6 +34,8 @@ export const SAME_STATION_METRES = 250;
 export const OPPOSITE_PLATFORM_METRES = 60;
 /** …and this close when they also name the same streets, in either order ("4th St & King St", "King St & 4th St"): a far-side stop across a junction. */
 export const OPPOSITE_CROSS_METRES = 150;
+/** `splitPlatforms`: this many pairs in a system can be real neighbours. A build that joined none had 19, all Muni's (before #225); now there are none. */
+export const SPLIT_PAIRS_ALLOWED = 5;
 export const SIMPLIFY_METRES = 15;
 /**
  * Rank (docs/data/network.md › Rank): 0 a place to change between systems, a line's first or last stop, or where two
@@ -477,6 +479,20 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     timetables: { about, trips: timetableTrips },
     notes,
   };
+}
+
+/**
+ * The pairs of stations that say a built system no longer joins a stop's two platforms (#225), or none. The network
+ * doesn't carry the directions `stationsOf` joins by, but a line's stops are one trip's, one way: a platform left
+ * apart is on no line, within OPPOSITE_PLATFORM_METRES of one that is. A stop only a short run serves can look the
+ * same and rightly stay apart, so up to SPLIT_PAIRS_ALLOWED pairs pass; the build's tests hold the rule stop by stop.
+ */
+export function splitPlatforms({ stations, lines }) {
+  const on = new Set(lines.flatMap((l) => l.stops.map((x) => x.station)));
+  const pairs = stations.flatMap((a, i) => stations.slice(i + 1)
+    .filter((b) => on.has(a.id) !== on.has(b.id) && distance([a.lon, a.lat], [b.lon, b.lat]) < OPPOSITE_PLATFORM_METRES)
+    .map((b) => [a.id, b.id]));
+  return pairs.length > SPLIT_PAIRS_ALLOWED ? pairs : [];
 }
 
 /** BART and VTA stations in the place-search shape (`{ about, stops: [{ id, name, agency, lat, lon }] }`), inside `bbox`. */
