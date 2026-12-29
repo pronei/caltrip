@@ -79,7 +79,7 @@
 .ring { position: absolute; inset: 0; border-radius: inherit; background: var(--ct-signal); --ct-signal-scale: 2.2; }
 .b-departing .dot { background: var(--ct-ink-3); box-shadow: none; }
 .bannerText { display: flex; flex-direction: column; min-width: 0; }
-.bannerHead { font-size: 16px; line-height: 22px; font-weight: 800; color: var(--ct-ink); }
+.bannerHead { font-size: 16px; line-height: 22px; font-weight: 650; color: var(--ct-ink); }
 .bannerRest { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 
 @media (prefers-reduced-motion: reduce) {

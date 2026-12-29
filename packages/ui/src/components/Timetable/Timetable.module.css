@@ -1,9 +1,9 @@
 .root { width: 100%; border-collapse: collapse; font-family: var(--ct-font-sans); color: var(--ct-ink); }
-.caption { caption-side: top; text-align: left; padding: 0 0 var(--ct-space-2); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); }
+.caption { caption-side: top; text-align: left; padding: 0 0 var(--ct-space-2); font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ct-ink-3); }
 .root th, .root td { padding: 0 6px; text-align: left; vertical-align: middle; white-space: nowrap; }
 .root th:first-child, .root td:first-child { padding-left: 0; }
 .root th:last-child, .root td:last-child { padding-right: 0; }
-.root thead th { height: 28px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); border-bottom: 1px solid var(--ct-border); }
+.root thead th { height: 28px; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ct-ink-3); border-bottom: 1px solid var(--ct-border); }
 .root tbody tr { height: 36px; border-bottom: 1px solid var(--ct-hairline); }
 .root tbody th { font-weight: inherit; }
 /* The chip link keeps the 36px row; its hit area reaches 44px tall with an invisible extension. */

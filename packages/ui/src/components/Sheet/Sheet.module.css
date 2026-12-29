@@ -53,7 +53,7 @@
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); flex: none; padding: var(--ct-space-1) var(--ct-space-2) 0 var(--ct-space-4); }
 .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--ct-space-1) 0; }
 .subtitle { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
-.title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; }
 .close {
   display: inline-flex; align-items: center; justify-content: center; width: var(--ct-target); height: var(--ct-target);
   border: 0; border-radius: var(--ct-radius-pill); background: transparent; color: var(--ct-ink-2); cursor: pointer;

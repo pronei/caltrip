@@ -3,4 +3,4 @@
   margin: 0; padding: 6px var(--ct-space-4); background: var(--ct-sand); color: var(--ct-sand-ink);
   font-size: 13px; line-height: 18px; --ct-from-y: calc(var(--ct-travel-2) * -1); --ct-ms: var(--ct-dur-roll);
 }
-.lead { font-weight: 800; }
+.lead { font-weight: 650; }

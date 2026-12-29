@@ -48,7 +48,7 @@
   position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none;
   fill: none; stroke: var(--ct-ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-.head { display: flex; align-items: center; gap: var(--ct-space-2); margin: 0; font: 800 15px/20px var(--ct-font-sans); color: var(--ct-ink); }
+.head { display: flex; align-items: center; gap: var(--ct-space-2); margin: 0; font: 650 15px/20px var(--ct-font-sans); color: var(--ct-ink); }
 .head:focus { outline: none; }
 .head:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 /* The heading's dot Rolls to the new line's colour when the line changes (board 29, Choosing a line). */

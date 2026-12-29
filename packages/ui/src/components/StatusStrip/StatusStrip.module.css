@@ -16,7 +16,7 @@
 .text { display: grid; gap: 2px; min-width: 0; }
 /* One line each, so the strip's height never depends on how long the words are (#135). */
 .headline, .elsewhere { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.headline { font-size: 15px; line-height: 20px; font-weight: 800; }
+.headline { font-size: 15px; line-height: 20px; font-weight: 650; }
 .elsewhere { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .chevron { display: inline-flex; color: var(--ct-ink-3); }
 @media (prefers-reduced-motion: reduce) { .root { transition: none; } }

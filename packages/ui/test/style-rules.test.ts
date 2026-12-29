@@ -36,8 +36,7 @@ describe("the kit's style rules hold in the kit and the app", () => {
     expect(offenders(/(?<![\w-])color\s*:\s*var\(--ct-link\b[^;}]*/g)).toEqual([]);
   });
 
-  // Fails until the hand-written capitals are swept (the plan's Task 5).
-  it.fails("only the badge and the platform plan are set in capitals", () => {
+  it("only the badge and the platform plan are set in capitals", () => {
     const bad = sources.flatMap(({ file, css }) => {
       if (file.includes("components/PlatformPlan/")) return [];
       const rest = file.endsWith("tokens/tokens.css") ? css.replace(/\.ct-text-badge\s*\{[^}]*\}/, "") : css;

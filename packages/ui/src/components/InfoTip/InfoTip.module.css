@@ -20,7 +20,7 @@
 .start { left: 0; }
 .end { right: 0; }
 .above { top: auto; bottom: calc(100% + 4px); }
-.title { margin: 0 0 var(--ct-space-1); color: var(--ct-ink); font-size: 14px; line-height: 20px; font-weight: 800; }
+.title { margin: 0 0 var(--ct-space-1); color: var(--ct-ink); font-size: 14px; line-height: 20px; font-weight: 650; }
 .body > :first-child { margin-top: 0; }
 .body > :last-child { margin-bottom: 0; }
 .body p { margin: 0 0 var(--ct-space-2); }
