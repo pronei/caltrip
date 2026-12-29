@@ -90,7 +90,7 @@ test.describe("the bar", () => {
     await page.goto("/systems/bart/");
     await expect(picker(page)).toBeHidden();
     await expect(page.locator('astro-island[component-url*="SystemSheet"]:not([ssr])')).toHaveCount(1, { timeout: 20_000 });
-    const button = page.getByRole("button", { name: "BART, Bay Area · 1 of 6 systems, choose a transit system", exact: true });
+    const button = page.getByRole("button", { name: "BART Bay Area · 1 of 6 systems, choose a transit system", exact: true });
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await button.focus();
     await page.keyboard.press("Enter");

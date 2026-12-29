@@ -39,8 +39,5 @@ const items: SystemPickerItem[] = SYSTEMS.map((id) => ({
   .region { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-2); }
   .next { color: var(--ct-ink-3); }
   @media (max-width: 959px) and (scripting: enabled) { .wide { display: none; } }
-  @media (min-width: 960px) {
-    .system-bar { padding-bottom: var(--ct-space-5); }
-    .phone { display: none; }
-  }
+  @media (min-width: 960px) { .phone { display: none; } }
 </style>

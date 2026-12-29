@@ -6,6 +6,8 @@ import PlanCardIsland from "../islands/PlanCardIsland";
 import { StationFields } from "../islands/StationFields";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
+import SystemBar from "../components/SystemBar.astro";
+import SystemStore from "../components/SystemStore.astro";
 import { DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
 import {
   FEED_END, NOW, PICKER_STATIONS, SAVED_TRIP, STATIONS, TIME_ZONE, TYPICAL, departures, fare, formatFare,
@@ -54,6 +56,8 @@ const sc = SCENARIO ? (() => {
 const day = (date: string) => pairDay(from, to, date);
 ---
 <Base title="Caltrip · Now" tab="now" fullFooter>
+  <SystemStore slot="head" system="caltrain" />
+  <SystemBar system="caltrain" />
   <div class="frame stack now">
     <div class="stack trip">
     {sc ? (

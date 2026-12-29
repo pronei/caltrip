@@ -9,3 +9,4 @@
 /* The rows' grounds reach 12px past the sheet's words, so the tiles line up with its title. */
 .rows { margin: 0 calc(-1 * var(--ct-space-3)); }
 .next { display: flex; flex-direction: column; gap: var(--ct-space-1); margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-hairline); }
+.inline { padding: var(--ct-space-2) var(--ct-space-3); }
