@@ -62,6 +62,6 @@ a.reverse { text-decoration: none; }
   .from > .station { grid-column: 1 / -1; }
   .to > .station { grid-column: 1 / -1; text-align: right; }
   .stops { margin-block: 0; padding-top: var(--ct-space-1); border-top: 1px solid var(--ct-hairline); }
-  .footer { align-content: center; align-self: stretch; justify-content: flex-end; min-height: var(--ct-target); padding-top: var(--ct-space-1);}
+  .footer { align-self: start; justify-content: flex-end; min-height: var(--ct-target); padding-top: var(--ct-space-1);}
   .leaves { margin-right: 0; }
 }
