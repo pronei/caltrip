@@ -1,0 +1,50 @@
+/* The systems as links: chips in a row that wraps, or rows in a list. The current one is told by its edge or ground, a
+   check, and in rows a word; never by colour alone. */
+.root { font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.chips, .rows { list-style: none; margin: 0; padding: 0; display: flex; }
+.chips { flex-wrap: wrap; gap: var(--ct-space-2); }
+.rows { flex-direction: column; gap: 2px; }
+
+/* The tile, as SystemCard's: the vehicle in `surface` on the system's colour. */
+.tile {
+  --ct-sp: var(--ct-ink);
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px;
+  background: var(--ct-sp); color: var(--ct-surface);
+}
+.small { width: 28px; height: 28px; border-radius: 8px; }
+.caltrain { --ct-sp: var(--ct-ink); }
+.bart { --ct-sp: var(--ct-system-bart); }
+.vta { --ct-sp: var(--ct-system-vta); }
+.muni { --ct-sp: var(--ct-system-muni); }
+.ferry { --ct-sp: var(--ct-system-ferry); }
+.rail { --ct-sp: var(--ct-system-rail); }
+
+.chip, .row { box-sizing: border-box; color: var(--ct-ink); text-decoration: none; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 13px 0 7px;
+  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill); background: var(--ct-surface); white-space: nowrap;
+}
+/* The 2px edge takes a pixel from the padding, so a chip is as wide current as not, but for its check and its weight. */
+.chip[aria-current] { padding: 0 12px 0 6px; border: 2px solid var(--ct-ink); }
+.chip[aria-current] .name { font-weight: 800; }
+
+.row {
+  display: flex; align-items: center; gap: var(--ct-space-3); min-height: 60px; padding: 6px var(--ct-space-3);
+  border-radius: var(--ct-radius-control);
+}
+.row[aria-current] { background: var(--ct-surface-2); }
+.words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.note { color: var(--ct-ink-2); }
+.showing { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.chevron { flex: none; display: flex; color: var(--ct-ink-3); }
+
+/* A mouse only: a touch screen would keep the colour after the tap. */
+@media (hover: hover) {
+  .chip:hover, .row:hover { background: var(--ct-surface-2); }
+}
+.chip:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.row:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chip, .row { transition: none; }
+}

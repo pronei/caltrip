@@ -18,7 +18,7 @@
 | Trains | DepartureRow, Legend, SavedTrip (Now's hero), ServiceBadge, TrackPill, TrainChip |
 | Time | Cadence (and CadenceKey), DayPart, DelayTag, StopsDisclosure, TimeDisplay, Timetable |
 | Content | AlertCard, ConnectionCard, EmptyState, HeritageLine, LogoWell, StatusStrip |
-| Navigation | Search, SegmentedControl (tabs or links), StationPicker, TabBar |
+| Navigation | Search, SegmentedControl (tabs or links), StationPicker, SystemPicker (and SystemTile), TabBar |
 | Overlays | Dialog, Sheet |
 | Feedback | InfoTip, OfflineBanner, Toast |
 | Map | Compass, ConnectionMark, LineStrip (and LineStripKey), MarkKey, PlatformPlan, ScaleBar, SystemCard (and `useSystemCards`), SystemRow, TrainMark, TrainMarker |
