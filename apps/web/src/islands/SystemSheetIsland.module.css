@@ -1,0 +1,11 @@
+.button {
+  display: flex; align-items: center; gap: var(--ct-space-3); box-sizing: border-box; width: 100%; min-height: 52px;
+  padding: var(--ct-space-2) 14px var(--ct-space-2) 10px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control);
+  background: var(--ct-surface); color: var(--ct-ink); font-family: var(--ct-font-sans); text-align: left; cursor: pointer;
+}
+.words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.note, .label { color: var(--ct-ink-3); }
+.chevron { flex: none; display: flex; color: var(--ct-ink-2); }
+/* The rows' grounds reach 12px past the sheet's words, so the tiles line up with its title. */
+.rows { margin: 0 calc(-1 * var(--ct-space-3)); }
+.next { display: flex; flex-direction: column; gap: var(--ct-space-1); margin-top: var(--ct-space-3); padding-top: var(--ct-space-3); border-top: 1px solid var(--ct-hairline); }
