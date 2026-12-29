@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now on desktop, systems as a panel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Overpass+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Archivo";src:url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2");font-weight:400 900}
+@font-face{font-family:"Overpass Mono";src:url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2");font-weight:400 700}
+body{margin:0}
+nav[aria-label="Main"]{background:transparent}
+a{color:#1d4ed8}a:hover{color:#15171c}
+</style>
+</helmet>
+<div data-theme="light" style="background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font-sans); min-height: 1300px; padding-bottom: 48px">
+<div style="max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; align-items: center; gap: 16px; min-height: 76px; flex-wrap: wrap">
+<a href="#" aria-label="Caltrip, home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ct-ink)"><img src="ds/caltrain/assets/Logos/caltrip-icon-light.svg" width="40" height="40" alt=""><span class="ct-text-title">Caltrip</span></a>
+<div style="flex: 1 1 520px; min-width: 0"><x-import component-from-global-scope="Caltrain.TabBar" orientation="top" active="now"></x-import></div>
+<a href="#" aria-label="Search stations and places" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--ct-ink)"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{ s20 }}"></x-import></a>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 1.5 1 560px; min-width: 0">
+<section aria-labelledby="trip-h" style="background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); display: flex; flex-direction: column">
+<div style="box-sizing: border-box; padding: 28px 28px 20px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span class="ct-text-label" style="color: var(--ct-ink-3)">Your morning trip</span>
+<h2 id="trip-h" class="ct-text-display" style="margin: 0">San Francisco <span aria-hidden="true" style="color: var(--ct-ink-3); font-weight: 400">→</span> Palo Alto</h2>
+</div>
+<button type="button" aria-label="Reverse this trip" style="flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--ct-border); background: var(--ct-surface); color: var(--ct-ink); display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{ s20 }}"></x-import></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px"><x-import component-from-global-scope="Caltrain.ServiceBadge" service="local"></x-import><span class="ct-text-body-strong" style="color: var(--ct-ink-2)">Train 122</span></div>
+<div style="display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 4px">
+<x-import component-from-global-scope="Caltrain.TimeDisplay" time="10:25" size="hero"></x-import>
+<div aria-hidden="true" style="display: flex; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--ct-ink); border-radius: 999px; background: var(--ct-surface)"></span><span style="flex: 1 1 auto; height: 2px; background: var(--ct-ink)"></span><span style="width: 10px; height: 10px; border-radius: 999px; background: var(--ct-ink)"></span></div>
+<x-import component-from-global-scope="Caltrain.TimeDisplay" time="11:14" size="hero"></x-import>
+<span class="ct-text-body" style="color: var(--ct-ink-2)">San Francisco</span>
+<span></span>
+<span class="ct-text-body" style="color: var(--ct-ink-2); text-align: right">Palo Alto</span>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--ct-hairline); padding-top: 12px">
+<x-import component-from-global-scope="Caltrain.StopsDisclosure" duration-minutes="{{ dur }}" stops="{{ stops }}"></x-import>
+<span style="display: flex; align-items: center; gap: 12px"><span class="ct-text-body">Leaves in <strong style="font-weight: 800">25 min</strong></span><span class="ct-text-footnote-mono" style="padding: 3px 8px; border: 1px solid var(--ct-border); border-radius: 999px; font-weight: 700">$8.50</span></span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<x-import component-from-global-scope="Caltrain.Button" variant="primary">Start this trip</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary">Remind me</x-import>
+</div>
+<x-import component-from-global-scope="Caltrain.StatusStrip" status="ok" headline="Your route: running normally" href="#alerts"></x-import>
+</div>
+
+<div style="box-sizing: border-box; padding: 20px 28px 20px; border-top: 1px solid var(--ct-hairline); display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<h2 class="ct-text-heading" style="margin: 0">After the 122</h2>
+<span class="ct-text-small" style="color: var(--ct-ink-3)">San Francisco, southbound</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<li style="border-bottom: 1px solid var(--ct-hairline)"><x-import component-from-global-scope="Caltrain.DepartureRow" train="{{ r.train }}" service="local" departs="{{ r.departs }}" destination="{{ r.to }}" minutes-until="{{ r.min }}" href="#ride"></x-import></li>
+</sc-for>
+</ul>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: auto">
+<a href="#" class="ct-text-body-strong" style="display: inline-flex; align-items: center; min-height: 44px">All departures at San Francisco</a>
+<span class="ct-text-small" style="color: var(--ct-ink-3)">From the published timetable.</span>
+</div>
+</div>
+</section>
+
+</div>
+<div style="flex: 1 1 380px; min-width: 0">
+<aside aria-labelledby="sys-h" style="display: flex; flex-direction: column; gap: 20px; min-width: 0">
+<section style="background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px">
+<span style="display: flex; color: var(--ct-ink-2)"><x-import component-from-global-scope="Caltrain.Icon" name="pin" size="{{ s20 }}"></x-import></span>
+<h1 id="sys-h" class="ct-text-title" style="margin: 0">Bay Area</h1>
+<span class="ct-text-small" style="color: var(--ct-ink-3); margin-left: auto">6 systems</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<li><a href="#" aria-current="true" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: var(--ct-surface-2); color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-ink); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">Caltrain</span><span class="ct-text-small" style="color: var(--ct-ink-3)">30 stations · saved trips, fares, live times</span></span><span style="display: flex; align-items: center; gap: 6px; color: var(--ct-ink)" class="ct-text-small"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{ s16 }}"></x-import>Showing</span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: transparent; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-system-bart); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="metro-train" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">BART</span><span class="ct-text-small" style="color: var(--ct-ink-3)">6 lines · 50 stations</span></span><span style="display: flex; color: var(--ct-ink-3)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{ s20 }}"></x-import></span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: transparent; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-system-muni); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="light-rail" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">Muni Metro</span><span class="ct-text-small" style="color: var(--ct-ink-3)">6 lines · 124 stops</span></span><span style="display: flex; color: var(--ct-ink-3)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{ s20 }}"></x-import></span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: transparent; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-system-vta); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="light-rail" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">VTA light rail</span><span class="ct-text-small" style="color: var(--ct-ink-3)">4 lines · 59 stations</span></span><span style="display: flex; color: var(--ct-ink-3)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{ s20 }}"></x-import></span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: transparent; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-system-ferry); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="ferry" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">Ferries</span><span class="ct-text-small" style="color: var(--ct-ink-3)">12 routes · 15 terminals</span></span><span style="display: flex; color: var(--ct-ink-3)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{ s20 }}"></x-import></span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border-radius: 12px; background: transparent; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-system-rail); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s20 }}"></x-import></span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">Regional rail</span><span class="ct-text-small" style="color: var(--ct-ink-3)">ACE and Capitol Corridor · 19 stations</span></span><span style="display: flex; color: var(--ct-ink-3)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{ s20 }}"></x-import></span></a></li>
+</ul>
+<p class="ct-text-small" style="margin: 0; padding: 12px 12px 4px; border-top: 1px solid var(--ct-hairline); color: var(--ct-ink-3)">Los Angeles and San Diego come next.</p>
+</section>
+<a href="#" style="background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ct-ink); text-decoration: none; min-height: 44px"><span style="display: flex; flex-direction: column"><span class="ct-text-body-strong">All six on the live map</span><span class="ct-text-small" style="color: var(--ct-ink-3)">Lines, stations and trains, together</span></span><span style="display: flex"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-right" size="{{ s20 }}"></x-import></span></a>
+</aside>
+</div>
+</div>
+
+<section aria-labelledby="line-h" style="background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: 24px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><h2 id="line-h" class="ct-text-heading" style="margin: 0">The line at a glance</h2><span class="ct-text-small" style="color: var(--ct-ink-3)">San Francisco to Gilroy, 30 stations</span></div>
+<a href="#" class="ct-text-body-strong" style="display: inline-flex; align-items: center; min-height: 44px">Open the live map</a>
+</div>
+<div style="overflow-x: auto"><x-import component-from-global-scope="Caltrain.LineStrip" stations="{{ line }}" trains="{{ trains }}" trip="{{ trip }}" width="{{ stripW }}"></x-import></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<x-import component-from-global-scope="Caltrain.LineStripKey" solid-label="Live from 511" hollow-label="Estimated"></x-import>
+<span class="ct-text-small" style="color: var(--ct-ink-3)">Illustrative: the train positions in this sketch are made up.</span>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+var raw = [["san-francisco","San Francisco",0,1],["22nd-street","22nd Street",0.021,1],["bayshore","Bayshore",0.066,0],["south-san-francisco","South San Francisco",0.1184,1],["san-bruno","San Bruno",0.1431,0],["millbrae","Millbrae",0.176,1],["broadway","Broadway",0.1973,0],["burlingame","Burlingame",0.2117,0],["san-mateo","San Mateo",0.2298,1],["hayward-park","Hayward Park",0.247,0],["hillsdale","Hillsdale",0.2583,1],["belmont","Belmont",0.2846,0],["san-carlos","San Carlos",0.3012,0],["redwood-city","Redwood City",0.33,1],["menlo-park","Menlo Park",0.3748,0],["palo-alto","Palo Alto",0.3914,1],["california-avenue","California Avenue",0.4125,0],["san-antonio","San Antonio",0.4436,0],["mountain-view","Mountain View",0.4676,1],["sunnyvale","Sunnyvale",0.5034,1],["lawrence","Lawrence",0.5295,0],["santa-clara","Santa Clara",0.5766,0],["college-park","College Park",0.5943,0],["san-jose-diridon","San Jose Diridon",0.6101,1],["tamien","Tamien",0.633,0],["capitol","Capitol",0.6745,0],["blossom-hill","Blossom Hill",0.7171,0],["morgan-hill","Morgan Hill",0.8711,0],["san-martin","San Martin",0.9201,0],["gilroy","Gilroy",1,0]];
+var stops = [["22nd Street","10:30"],["Bayshore","10:34"],["South San Francisco","10:40"],["San Bruno","10:43"],["Millbrae","10:46"],["Burlingame","10:50"],["San Mateo","10:53"],["Hayward Park","10:55"],["Hillsdale","10:57"],["Belmont","11:01"],["San Carlos","11:03"],["Redwood City","11:07"],["Menlo Park","11:11"],["Palo Alto","11:14"]];
+return {
+s16: 16, s20: 20, dur: 49, stripW: 1140,
+stops: stops.map(function (s, i) { return { name: s[0], time: s[1], isYours: i === stops.length - 1 }; }),
+rows: [{ train: 124, departs: "10:55", to: "Tamien", min: 55 }, { train: 126, departs: "11:25", to: "San Jose Diridon", min: 85 }, { train: 128, departs: "11:55", to: "Tamien", min: 115 }, { train: 130, departs: "12:25", to: "San Jose Diridon", min: 145 }],
+line: raw.map(function (r) { return { id: r[0], name: r[1], offset: r[2], express: Boolean(r[3]), href: "#" + r[0] }; }),
+trains: [{ train: 120, offset: 0.03, direction: "sb", service: "local", provenance: "schedule" }, { train: 118, offset: 0.28, direction: "sb", service: "local", provenance: "live" }, { train: 116, offset: 0.52, direction: "sb", service: "local", provenance: "schedule" }, { train: 117, offset: 0.12, direction: "nb", service: "local", provenance: "live" }, { train: 119, offset: 0.36, direction: "nb", service: "local", provenance: "schedule" }, { train: 121, offset: 0.59, direction: "nb", service: "local", provenance: "schedule" }],
+trip: { from: "san-francisco", to: "palo-alto" }
+};
+}
+}
+</script>
+</body>
+</html>
