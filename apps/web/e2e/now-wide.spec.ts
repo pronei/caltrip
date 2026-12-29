@@ -103,6 +103,16 @@ test.describe("Now from 960px", () => {
     await expect(board(page)).toContainText("Millbrae, southbound");
   });
 
+  for (const size of [DESKTOP, { width: 390, height: 844 }])
+  test(`at ${size.width} the empty form's fields are wide enough for their stations' names`, async ({ page }) => {
+    await open(page, "/?trip=none", size);
+    for (const label of ["From", "To"]) {
+      const field = page.getByRole("button", { name: new RegExp(`^${label} `) });
+      await expect(field).toBeVisible();
+      expect((await box(field)).width).toBeGreaterThan(110);
+    }
+  });
+
   test("with ?at= the board is on the hero's clock", async ({ page }) => {
     await open(page, `/?at=${encodeURIComponent("2026-12-28T10:00:00-08:00")}`);
     await expect(rows(page)).toHaveCount(4);
@@ -123,6 +133,15 @@ test.describe("Now from 960px", () => {
     const [from, to] = [await box(part(page, "from")), await box(part(page, "to"))];
     expect(Math.abs(from.y - to.y)).toBeLessThanOrEqual(2);
     expect(to.x).toBeGreaterThanOrEqual(from.x + from.width - 1);
+  });
+
+  test("with the stops open, when it leaves stays beside their button", async ({ page }) => {
+    await open(page);
+    await expect(rows(page)).toHaveCount(4);
+    const before = (await box(part(page, "leaves").getByText(/^Leaves in/))).y;
+    await part(page, "stops").getByRole("button").click();
+    await expect(part(page, "stops").getByRole("listitem").first()).toBeVisible();
+    expect((await box(part(page, "leaves").getByText(/^Leaves in/))).y).toBe(before);
   });
 
   test("at 960 a long pair wraps and nothing overflows", async ({ page }) => {

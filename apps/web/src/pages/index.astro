@@ -2,8 +2,6 @@
 import Base from "../layouts/Base.astro";
 import SavedTripIsland, { TipCard } from "../islands/SavedTripIsland";
 import NowDeskIsland, { GlanceTip } from "../islands/NowDeskIsland";
-import PlanCardIsland from "../islands/PlanCardIsland";
-import { StationFields } from "../islands/StationFields";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
 import { DepartureRow, LineStrip, LineStripKey, Provenance, StatusStrip } from "@caltrip/ui";
@@ -86,18 +84,6 @@ const day = (date: string) => pairDay(from, to, date);
     </div>
 
     <div class="stack side">
-
-
-    <section class="card desk" aria-labelledby="desk-plan">
-      <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
-      {/* The fields drawn here, without script of their own; the card fetches the live ones as it hydrates (#250). */}
-      <PlanCardIsland client:media="(min-width: 960px)" stations={PICKER_STATIONS} pair={SAVED_TRIP}>
-        <StationFields stations={PICKER_STATIONS} pair={SAVED_TRIP} onChange={() => {}} hydrated={false} />
-      </PlanCardIsland>
-      {/* Until the card hydrates its drawn fields are buttons that do nothing: keep a press on From or To, and apply a
-          swap to the drawn selects, so the card can hand them to the live fields (PlanCardIsland reads them). */}
-      <script is:inline>addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("form[data-plan-card] button[type=button]"),f=b&&b.form,a,c,v;if(!f||f.dataset.live)return;if(b.hasAttribute("data-swap")){f.dataset.swaps=(+f.dataset.swaps||0)+1;a=f.elements.from;c=f.elements.to;if(a&&c){v=a.value;a.value=c.value;c.value=v}}else f.dataset.pressed=[].indexOf.call(f.querySelectorAll("button"),b)},true)</script>
-    </section>
 
     {sc ? (
       <>

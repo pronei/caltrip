@@ -89,6 +89,34 @@ test.describe("station picker on Plan", () => {
     await expect(from).toHaveAccessibleName("From Lawrence");
   });
 
+  // A press on something that can't take focus used to send it to <main>: the blur closed the popover and the same click
+  // opened it again. In Safari the field itself is such a thing; in every browser its label is, which is what runs here.
+  test("a press on the open field or its label closes the picker, and so does one outside", { tag: "@core" }, async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/plan/");
+    await hydrated(page);
+    const from = field(page, "From"), dialog = page.getByRole("dialog", { name: "From" });
+    const bar = page.locator("astro-island form");
+    for (const press of [
+      () => from.click(),
+      () => bar.locator("label").filter({ hasText: /^From$/ }).click(),
+      () => page.getByRole("contentinfo").click({ position: { x: 2, y: 2 } }),
+    ]) {
+      await from.click();
+      await expect(page.getByRole("combobox", { name: "Find a station" })).toBeFocused();
+      await press();
+      await expect(dialog).toBeHidden();
+      await page.waitForTimeout(400);
+      await expect(dialog).toBeHidden();
+      await expect(from).toHaveAttribute("aria-expanded", "false");
+    }
+    // A press on the popover's own text leaves it open.
+    await from.click();
+    await dialog.getByText("Near you", { exact: true }).click();
+    await page.waitForTimeout(400);
+    await expect(dialog).toBeVisible();
+  });
+
   test("a name the line doesn't have goes to place search", { tag: "@core" }, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/plan/");
@@ -149,12 +177,11 @@ test.describe("without script", () => {
   });
 });
 
-// Now: the saved-trip form (a phone, with no trip saved) and the Plan a trip card (from 960px), and the board that
-// never repeats the hero's train. A fixed clock: a Wednesday at 10:00 in the morning, Pacific.
+// Now: the saved-trip form (with no trip saved), and the board that never repeats the hero's train. A fixed clock: a Wednesday at 10:00 in the morning, Pacific.
 const MORNING = new Date("2026-12-09T18:00:00Z");
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
-/** Layout shifts inside a form (the card, or the saved-trip form), as a `layout-shift` observer sees them. */
+/** Layout shifts inside a form (the saved-trip form), as a `layout-shift` observer sees them. */
 async function observeFormShifts(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __formShifts: number[] };
@@ -181,157 +208,6 @@ test.describe("station picker on Now", () => {
     expect((await rows.first().innerText()).split("\n").map((x) => x.trim())).toContain(String(hero + 2));
   });
 
-  test("the card's From opens the picker, and Show trains lands on Plan with the pair", { tag: "@core" }, async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
-    const from = field(page, "From");
-    await from.click();
-    await page.getByRole("combobox", { name: "Find a station" }).fill("mill");
-    await page.keyboard.press("Enter");
-    await expect(from).toHaveAccessibleName("From Millbrae");
-    await page.getByRole("button", { name: "Show trains" }).click();
-    await expect(page).toHaveURL(/\/plan\/?\?from=millbrae&to=palo-alto/);
-    await expect(field(page, "From")).toHaveAccessibleName("From Millbrae");
-  });
-
-  // A press on something that can't take focus used to send it to <main>: the blur closed the popover and the same click
-  // opened it again. In Safari the field itself is such a thing; in every browser its label is, which is what runs here.
-  test("a press on the open field or its label closes the picker, and so does one outside", { tag: "@core" }, async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    // The card's live fields have come: this is about presses on them, not on what stands in for them until then.
-    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
-    const from = field(page, "From"), dialog = page.getByRole("dialog", { name: "From" });
-    const card = page.locator('form[action="/plan"]');
-    for (const press of [
-      () => from.click(),
-      () => card.locator("label").filter({ hasText: /^From$/ }).click(),
-      () => page.getByRole("heading", { name: "Plan a trip" }).click(),
-    ]) {
-      await from.click();
-      await expect(page.getByRole("combobox", { name: "Find a station" })).toBeFocused();
-      await press();
-      await expect(dialog).toBeHidden();
-      await page.waitForTimeout(400);
-      await expect(dialog).toBeHidden();
-      await expect(from).toHaveAttribute("aria-expanded", "false");
-    }
-    // A press on the popover's own text leaves it open.
-    await from.click();
-    await dialog.getByText("Near you", { exact: true }).click();
-    await page.waitForTimeout(400);
-    await expect(dialog).toBeVisible();
-  });
-
-  /** Now at 1440 with the card hydrated and its live fields' chunk held until `release()`. */
-  async function cardWithFieldsHeld(browser: import("@playwright/test").Browser) {
-    // The service worker would answer the chunk itself, past page.route.
-    const ctx = await browser.newContext({ viewport: DESKTOP, serviceWorkers: "block" });
-    const page = await ctx.newPage();
-    let release = () => {};
-    const held = new Promise<void>((r) => (release = r));
-    await page.route(/\/_astro\/StationFields\.[^/]+\.js$/, async (route) => { await held; await route.continue(); });
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    await expect(page.locator('astro-island[component-url*="PlanCardIsland"]:not([ssr])')).toHaveCount(1);
-    return { ctx, page, release };
-  }
-
-  test("a press on the card's From before its fields are live opens the picker once they are", async ({ browser }) => {
-    const { ctx, page, release } = await cardWithFieldsHeld(browser);
-    await field(page, "From").click();
-    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
-    release();
-    await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
-    await ctx.close();
-  });
-
-  test("a press on the card's From before the card itself has hydrated opens the picker once it has", { tag: "@core" }, async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: DESKTOP, serviceWorkers: "block" });
-    const page = await ctx.newPage();
-    let release = () => {};
-    const held = new Promise<void>((r) => (release = r));
-    await page.route(/\/_astro\/PlanCardIsland\.[^/]+\.js$/, async (route) => { await held; await route.continue(); });
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    const island = page.locator('astro-island[component-url*="PlanCardIsland"]');
-    await expect(island).toHaveAttribute("ssr", "");
-    await field(page, "From").click();
-    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
-    release();
-    await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
-    await ctx.close();
-  });
-
-  test("a press on From that the rider has tabbed away from isn't replayed", async ({ browser }) => {
-    const { ctx, page, release } = await cardWithFieldsHeld(browser);
-    await field(page, "From").click();
-    await page.keyboard.press("Tab");
-    const swap = page.getByRole("button", { name: "Swap origin and destination" });
-    await expect(swap).toBeFocused();
-    release();
-    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="from"]')).toHaveCount(1);
-    await page.waitForTimeout(300);
-    await expect(page.getByRole("dialog", { name: "From" })).toBeHidden();
-    await expect(swap).toBeFocused();
-    await ctx.close();
-  });
-
-  test("a swap before the card's fields are live goes with Show trains", async ({ browser }) => {
-    const { ctx, page, release } = await cardWithFieldsHeld(browser);
-    await page.getByRole("button", { name: "Swap origin and destination" }).click();
-    await page.getByRole("button", { name: "Show trains" }).click();
-    await expect(page).toHaveURL(/\/plan\/?\?from=palo-alto&to=san-francisco/);
-    release();
-    await ctx.close();
-  });
-
-  test("a swap before the card's fields are live is on screen once they are", async ({ browser }) => {
-    const { ctx, page, release } = await cardWithFieldsHeld(browser);
-    await page.getByRole("button", { name: "Swap origin and destination" }).click();
-    release();
-    await expect(field(page, "From")).toHaveAccessibleName("From Palo Alto");
-    await expect(field(page, "To")).toHaveAccessibleName("To San Francisco");
-    await ctx.close();
-  });
-
-  test("the card's swap button swaps the two", async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    await expect(field(page, "From")).toHaveAccessibleName("From San Francisco");
-    await page.getByRole("button", { name: "Swap origin and destination" }).click();
-    await expect(field(page, "From")).toHaveAccessibleName("From Palo Alto");
-    await expect(field(page, "To")).toHaveAccessibleName("To San Francisco");
-    await page.getByRole("button", { name: "Show trains" }).click();
-    await expect(page).toHaveURL(/from=palo-alto&to=san-francisco/);
-  });
-
-  test("with the keyboard alone the card's pickers open, filter, choose and close, focus back on the field", async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.clock.install({ time: MORNING });
-    await page.goto("/");
-    // The card's live fields are a chunk fetched as it hydrates (#250): a press before then is handed over, a key isn't.
-    await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
-    const to = field(page, "To");
-    await to.focus();
-    await page.keyboard.press("ArrowDown");
-    const filter = page.getByRole("combobox", { name: "Find a station" });
-    await expect(filter).toBeFocused();
-    await page.keyboard.type("gilr");
-    await page.keyboard.press("Enter");
-    await expect(to).toHaveAccessibleName("To Gilroy");
-    await expect(to).toBeFocused();
-    await to.press("ArrowDown");
-    await expect(filter).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(filter).toBeHidden();
-    await expect(to).toBeFocused();
-  });
-
   test("at 390 the saved-trip form's list opens on the line and a pair can be saved", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.clock.install({ time: MORNING });
@@ -352,13 +228,12 @@ test.describe("station picker on Now", () => {
   });
 
   for (const theme of ["light", "dark"] as const) {
-    for (const [name, size, path] of [["card", DESKTOP, "/"], ["form", PHONE, "/?trip=none"]] as const) {
+    for (const [name, size, path] of [["form", PHONE, "/?trip=none"], ["form", DESKTOP, "/?trip=none"]] as const) {
       test(`axe is clean at ${size.width} in ${theme} with the ${name}'s picker open`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize(size);
         await page.clock.install({ time: MORNING });
         await page.goto(path);
-        if (name === "card") await expect(page.locator('form[action="/plan"] input[type="hidden"][name="to"]')).toHaveCount(1);
         await field(page, "From").click();
         await expect(page.getByRole("dialog", { name: "From" })).toBeVisible();
         await page.waitForTimeout(400);
@@ -368,7 +243,7 @@ test.describe("station picker on Now", () => {
     }
   }
 
-  for (const [name, size, path] of [["card", DESKTOP, "/"], ["saved-trip form", PHONE, "/?trip=none"]] as const) {
+  for (const [name, size, path] of [["saved-trip form", PHONE, "/?trip=none"]] as const) {
     test(`the ${name} hydrates without a layout shift`, async ({ browser }) => {
       const ctx = await browser.newContext({ viewport: size, serviceWorkers: "block" });
       const page = await ctx.newPage();
@@ -381,15 +256,4 @@ test.describe("station picker on Now", () => {
       await ctx.close();
     });
   }
-});
-
-test.describe("Now without script", () => {
-  test.use({ javaScriptEnabled: false, viewport: DESKTOP });
-  test("the Plan a trip card is native selects and still GETs /plan", { tag: "@core" }, async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByRole("combobox", { name: "From" })).toHaveJSProperty("tagName", "SELECT");
-    await page.getByRole("combobox", { name: "To" }).selectOption("mountain-view");
-    await page.getByRole("button", { name: "Show trains" }).click();
-    await expect(page).toHaveURL(/\/plan\/?\?from=san-francisco&to=mountain-view/);
-  });
 });
