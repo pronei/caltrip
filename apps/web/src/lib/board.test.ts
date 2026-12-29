@@ -40,4 +40,11 @@ describe("allAfter", () => {
     expect(allAfter([early, ...after], hero)).toBe(false);
     expect(allAfter([{ ...early, expectedAt: min(25) }, ...after], hero)).toBe(true);
   });
+  it("is false when the hero is so late that a listed train leaves first", () => {
+    const after = deskRows(rows, "sb", hero).filter((r) => r.departsAt > hero.departsAt);
+    expect(allAfter(after, { ...hero, expectedAt: after[0]!.departsAt + 60_000 })).toBe(false);
+  });
+  it("is false for an empty board: its window can end before the hero leaves", () => {
+    expect(allAfter([], hero)).toBe(false);
+  });
 });

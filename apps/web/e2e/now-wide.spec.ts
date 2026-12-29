@@ -46,6 +46,28 @@ test.describe("Now from 960px", () => {
     for (const row of await rows(page).all()) expect((await row.innerText()).split("\n").map((x) => x.trim())).not.toContain(n);
   });
 
+  test("a hero later than the next train doesn't head the board", async ({ page }) => {
+    const asOf = new Date(MORNING.getTime() - 20_000).toISOString();
+    await routeLive(page, { "station/san-francisco": { source: "511", stale: false, asOf, station: "san-francisco", alerts: [], departures: [
+      { train: "122", service: "local", direction: "sb", destination: "san-jose-diridon", departs: "10:25", scheduledAt: "2026-12-09T10:25:00-08:00", expectedAt: "2026-12-09T11:05:00-08:00", delayMinutes: 40, status: "scheduled", provenance: "live" },
+    ] } });
+    await open(page);
+    await expect(hero(page)).toContainText("40");
+    await expect(rows(page).first()).toContainText("124");
+    await expect(heading(page)).toHaveText("Next trains · San Francisco southbound");
+  });
+
+  test("with script on, the no-script markup isn't printed on the page", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await expect(rows(page)).toHaveCount(4);
+    expect(await page.locator("main").innerText()).not.toMatch(/<\/?[a-z]+[ >]|needs script/);
+  });
+
+  test("the card's two links are 44px to touch", async ({ page }) => {
+    await open(page);
+    for (const name of [/^All departures at/, "Open the live map"]) expect((await box(page.getByRole("link", { name }))).height).toBeGreaterThanOrEqual(44);
+  });
+
   test("there is no Plan a trip card", async ({ page }) => {
     await open(page);
     await expect(rows(page)).toHaveCount(4);

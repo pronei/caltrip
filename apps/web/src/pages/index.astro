@@ -144,7 +144,7 @@ const day = (date: string) => pairDay(from, to, date);
     .now { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(580px, auto); align-items: start; gap: var(--ct-space-5) 0; }
     .now::before { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
     .trip { grid-area: 1 / 1; min-width: 0; padding: var(--ct-space-6); }
-    .side, .wrap, .side :global(noscript) { display: contents; }
+    .side, .wrap { display: contents; }
     .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); min-width: 0; }
     .board { grid-area: 1 / 2; align-self: stretch; box-sizing: border-box; padding: var(--ct-space-6); border-left: 1px solid var(--ct-hairline); }
     .board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-3); }
@@ -156,6 +156,9 @@ const day = (date: string) => pairDay(from, to, date);
     .glance-head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
     .glance-head h2 { margin: 0 auto 0 0; }
     .nojs { padding: 0; background: none; }
+    .board-foot, .glance-head a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
   }
+  /* Only without script: with it, a noscript's content is text, and anything but its own display: none prints the markup. */
+  @media (min-width: 960px) and (scripting: none) { .side :global(noscript) { display: contents; } }
   .nojs { gap: var(--ct-space-4); }
 </style>

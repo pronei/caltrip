@@ -81,7 +81,7 @@ export const minutesUntil = (r: Pick<BoardRow, "departsAt" | "expectedAt">, at: 
   Math.round(((r.expectedAt ?? r.departsAt) - new Date(at).getTime()) / 60_000);
 
 /** A train as the hero names it: its number and scheduled departure. */
-export type HeroTrain = { train: number; departsAt: number };
+export type HeroTrain = { train: number; departsAt: number; /** Epoch ms 511 expects it to leave. */ expectedAt?: number };
 
 /**
  * The desk board's rows: the trains still to leave in the trip's direction, without the hero's train (it is already
@@ -94,7 +94,10 @@ export function deskRows(rows: BoardRow[], direction: Direction, hero: HeroTrain
 }
 
 /**
- * Whether the board can be headed "After the <hero's train>": no listed train leaves before it. One can, when it
- * doesn't call at the rider's stop (Millbrae to Tamien: the trains that end at San Jose), or when it is running late.
+ * Whether the board can be headed "After the <hero's train>": there are trains listed, and none leaves before it,
+ * by 511's expected times where it has them. One can, when it doesn't call at the rider's stop (Millbrae to Tamien: the
+ * trains that end at San Jose), or when it or the hero is running late. An empty board says nothing of what follows the
+ * hero: at night the three hours it covers end before the first train.
  */
-export const allAfter = (rows: BoardRow[], hero: HeroTrain): boolean => rows.every((r) => (r.expectedAt ?? r.departsAt) >= hero.departsAt);
+export const allAfter = (rows: BoardRow[], hero: HeroTrain): boolean =>
+  rows.length > 0 && rows.every((r) => (r.expectedAt ?? r.departsAt) >= (hero.expectedAt ?? hero.departsAt));

@@ -95,8 +95,10 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const all = loaded.board.boardAt(src, pair.from, boardNow, 0, 180, loaded.board.LATE_SLACK);
     // The hero's train is the hero, so the board lists the four after it (docs/screens/now.md › Desktop).
     const h = hasHero ? loaded.hero.heroAt(src, loaded.fares, pair, boardNow, name, rides) : null;
-    const hero = h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null;
-    const rows = loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, boardNow, 0, 180), direction, hero);
+    const leaving = loaded.board.liveBoard(all, live?.view ?? null, boardNow, 0, 180);
+    const train = Number(h?.trip.train);
+    const hero = h ? { train, departsAt: h.departsAt, expectedAt: leaving.find((r) => r.train === train && r.departsAt === h.departsAt)?.expectedAt } : null;
+    const rows = loaded.board.deskRows(leaving, direction, hero);
     return { rows, after: hero && loaded.board.allAfter(rows, hero) ? hero : null };
   }, [loaded, minute, moment, live?.view, pair.from, pair.to, direction, hasHero]);
   const rows = board?.rows ?? null;
