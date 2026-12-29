@@ -19,13 +19,12 @@ import { ACCEPT_REPLAY, LIVE_URL } from "../lib/mode";
         const show = (n) => {
           tab.querySelectorAll("[data-n]").forEach((e) => e.remove());
           if (!n) return;
-          const b = tpl.content.querySelector("a span span").cloneNode(), s = document.createElement("span");
+          const b = tpl.content.querySelector("[data-alerts-count]").cloneNode(), s = document.createElement("span");
           b.textContent = n;
           s.className = "ct-sr";
           s.textContent = ", " + n + " on your trip";
           b.dataset.n = s.dataset.n = "";
-          tab.firstElementChild.append(b);
-          tab.append(s);
+          tab.append(b, s);
         };
         addEventListener("caltrip:alerts", (e) => show(e.detail));
         if (/^\/alerts/.test(location.pathname)) return;

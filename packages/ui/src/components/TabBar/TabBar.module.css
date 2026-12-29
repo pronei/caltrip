@@ -3,18 +3,19 @@
 .item { flex: 1; display: flex; min-width: 0; }
 .tab {
   position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
-  min-width: var(--ct-target); min-height: var(--ct-target); color: var(--ct-ink-3); text-decoration: none;
+  box-sizing: border-box; min-width: var(--ct-target); min-height: var(--ct-target); color: var(--ct-ink-3); text-decoration: none;
   border-radius: var(--ct-radius-control); transition: color var(--ct-dur-roll) var(--ct-ease-roll);
 }
 .tab:hover { color: var(--ct-ink); }
 .tab:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
-.tab[aria-current="page"] { color: var(--ct-signal-ink); }
-.tab[aria-current="page"] .label { font-weight: 800; }
-.icon { position: relative; display: inline-flex; }
-.label { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+/* The current tab: ink, a heavier word and a 2px rule (a border, so forced colours keep it). Never red: signal has its own three jobs. */
+.tab[aria-current="page"] { color: var(--ct-ink); }
+.tab[aria-current="page"] .label { font-weight: 650; }
+.icon { display: inline-flex; }
+.label { position: relative; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .badge {
-  position: absolute; top: -4px; left: 15px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
-  border-radius: var(--ct-radius-pill); background: var(--ct-signal); color: var(--ct-on-signal); box-shadow: 0 0 0 2px var(--ct-surface);
+  flex: none; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: var(--ct-radius-pill); background: var(--ct-signal); color: var(--ct-on-signal);
   font-size: 10px; line-height: 16px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
 }
 
@@ -22,15 +23,20 @@
 .bottom, .responsive { height: var(--ct-tab-bar); box-sizing: content-box; padding-bottom: env(safe-area-inset-bottom, 0); border-top: 1px solid var(--ct-hairline); }
 .bottom .list, .responsive .list { height: 100%; padding: 0 var(--ct-space-1); }
 .bottom .tab, .responsive .tab { flex-direction: column; gap: 3px; margin: var(--ct-space-1) 0; }
+/* The rule sits on the bar's top edge, over its hairline. */
+:is(.bottom, .responsive) .tab[aria-current="page"]::before { content: ""; position: absolute; top: calc(-1 * var(--ct-space-1) - 1px); left: 50%; width: 32px; margin-left: -16px; border-top: 2px solid; }
+/* The count on the icon's top right corner: the icon is 24px, over a 3px gap and a 16px label, centred in the tab. */
+:is(.bottom, .responsive) .badge { position: absolute; top: calc(50% - 25.5px); left: calc(50% + 3px); box-shadow: 0 0 0 2px var(--ct-surface); }
 .fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 
+/* The top nav: words alone, the count after its word, the rule under the current one. */
 .top { border-bottom: 1px solid var(--ct-hairline); }
 .top .list { flex-wrap: wrap; gap: var(--ct-space-1); padding: var(--ct-space-2) var(--ct-space-4); }
 .top .item { flex: none; }
 .top .tab { flex-direction: row; gap: var(--ct-space-2); padding: 0 var(--ct-space-3); }
-.top .tab[aria-current="page"] { background: color-mix(in srgb, var(--ct-signal) 8%, var(--ct-surface)); }
+.top .icon { display: none; }
 .top .label { font-size: 15px; line-height: 20px; }
-.top .badge { left: 14px; }
+.top .tab[aria-current="page"] .label::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; border-top: 2px solid; }
 
 /* From 960px a responsive bar is the top nav, sitting in the header row: no ground or rule of its own. */
 @media (min-width: 960px) {
@@ -38,8 +44,10 @@
   .responsive .list { height: auto; flex-wrap: wrap; gap: var(--ct-space-1); padding: 0; }
   .responsive .item { flex: none; }
   .responsive .tab { flex-direction: row; gap: var(--ct-space-2); margin: 0; padding: 0 var(--ct-space-3); }
-  .responsive .tab[aria-current="page"] { background: color-mix(in srgb, var(--ct-signal) 8%, var(--ct-surface)); }
+  .responsive .icon { display: none; }
   .responsive .label { font-size: 15px; line-height: 20px; }
-  .responsive .badge { left: 14px; }
+  .responsive .tab[aria-current="page"]::before { content: none; }
+  .responsive .tab[aria-current="page"] .label::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; border-top: 2px solid; }
+  .responsive .badge { position: static; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }

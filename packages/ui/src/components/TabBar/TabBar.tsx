@@ -39,11 +39,10 @@ export function TabBar({ active, hrefs = {}, alertsCount = 0, alertsAffectingYou
         {TABS.filter((t) => !hide.includes(t.id)).map((t) => (
           <li key={t.id} className={s.item}>
             <a href={hrefs[t.id] ?? t.href} className={s.tab} aria-current={active === t.id ? "page" : undefined}>
-              <span className={s.icon}>
-                <Icon name={t.icon} size={24} />
-                {t.id === "alerts" && alertsCount > 0 ? <span className={s.badge} aria-hidden="true">{alertsCount}</span> : null}
-              </span>
+              <span className={s.icon} data-tab-icon=""><Icon name={t.icon} size={24} /></span>
               <span className={s.label}>{t.label}</span>
+              {/* The tab's own child, not the icon's: the top nav has no icons and keeps the count. */}
+              {t.id === "alerts" && alertsCount > 0 ? <span className={s.badge} data-alerts-count="" aria-hidden="true">{alertsCount}</span> : null}
               {t.id === "alerts" && alertsCount > 0 ? (
                 <span className="ct-sr">, {alertsCount} {alertsCount === 1 ? "alert" : "alerts"}{affecting > 0 ? `, ${affecting} affecting your trips` : ""}</span>
               ) : null}
