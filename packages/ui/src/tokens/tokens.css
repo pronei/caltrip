@@ -155,11 +155,11 @@
   --ct-travel-4: 24px;
 }
 
-.ct-text-display { font-family: var(--ct-font-sans); font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em; }
+.ct-text-display { font-family: var(--ct-font-sans); font-size: 32px; line-height: 40px; font-weight: 650; letter-spacing: -0.02em; }
 
-.ct-text-title { font-family: var(--ct-font-sans); font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.ct-text-title { font-family: var(--ct-font-sans); font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; }
 
-.ct-text-heading { font-family: var(--ct-font-sans); font-size: 16px; line-height: 22px; font-weight: 800; }
+.ct-text-heading { font-family: var(--ct-font-sans); font-size: 16px; line-height: 22px; font-weight: 650; }
 
 .ct-text-body { font-family: var(--ct-font-sans); font-size: 15px; line-height: 21px; font-weight: 400; }
 
@@ -167,7 +167,7 @@
 
 .ct-text-small { font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
 
-.ct-text-label { font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ct-text-label { font-family: var(--ct-font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
 
 .ct-text-badge { font-family: var(--ct-font-sans); font-size: 11px; line-height: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 

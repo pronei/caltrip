@@ -129,3 +129,17 @@ describe("traffic ramp", () => {
     for (const name of STEPS) expect(css).toContain(`--ct-${name}:`);
   });
 });
+
+describe("type, corners and the card's edge", () => {
+  type Style = { name: string; fontWeight: number; letterSpacing?: string; textTransform?: string };
+  const tokens = JSON.parse(readFileSync(resolve(tokensDir, "tokens.json"), "utf8"));
+  const style = (n: string): Style => tokens.type.groups.flatMap((g: { styles: Style[] }) => g.styles).find((s: Style) => s.name === n)!;
+  it("headings are 650, and display and title are set tight", () => {
+    for (const n of ["display", "title", "heading"]) expect(style(n).fontWeight).toBe(650);
+    for (const n of ["display", "title"]) expect(style(n).letterSpacing).toBe("-0.02em");
+  });
+  it("a label is sentence case, and a badge keeps its capitals", () => {
+    expect(style("label")).toEqual({ name: "label", fontSize: "13px", lineHeight: "16px", fontWeight: 500 });
+    expect(style("badge").textTransform).toBe("uppercase");
+  });
+});
