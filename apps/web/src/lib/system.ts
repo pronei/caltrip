@@ -3,7 +3,7 @@
  * last one chosen is kept under on the device (components/SystemStore.astro). Safe in islands: names and order come
  * from the network's types, never from its data file.
  */
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 
 /** localStorage: the last system whose page was opened. */
 export const SYSTEM_KEY = "caltrip.system";
@@ -32,3 +32,9 @@ export function systemFacts(id: SystemId, n: { lines: number; stations: number }
   if (id === "caltrain") return `${count(n.stations, station)} · saved trips, fares, live times`;
   return `${count(n.lines, line)} · ${count(n.stations, station)}`;
 }
+
+/** A system inside a sentence: "for BART", "for ferries", "for regional rail". */
+export const systemInWords = (id: SystemId): string => (id === "ferry" || id === "rail" ? SYSTEM_NAME[id].toLowerCase() : SYSTEM_NAME[id]);
+
+/** What a system's list of lines is called: "BART lines", "Ferry routes". */
+export const systemLinesLabel = (id: SystemId): string => (id === "ferry" ? "Ferry routes" : `${SYSTEM_NAME[id]} lines`);
