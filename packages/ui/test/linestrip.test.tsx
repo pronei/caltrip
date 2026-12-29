@@ -19,6 +19,40 @@ const trains: LineStripTrain[] = [
   { train: 138, offset: 0.3, direction: "nb", service: "local", provenance: "schedule" },
 ];
 
+/** The line's 30 stations and offsets, as in the component's preview.html. */
+const line30: LineStripStation[] = ([
+  ["san-francisco", "San Francisco", 0, true],
+  ["22nd-street", "22nd Street", 0.021, true],
+  ["bayshore", "Bayshore", 0.066, false],
+  ["south-san-francisco", "South San Francisco", 0.1184, true],
+  ["san-bruno", "San Bruno", 0.1431, false],
+  ["millbrae", "Millbrae", 0.176, true],
+  ["broadway", "Broadway", 0.1973, false],
+  ["burlingame", "Burlingame", 0.2117, false],
+  ["san-mateo", "San Mateo", 0.2298, true],
+  ["hayward-park", "Hayward Park", 0.247, false],
+  ["hillsdale", "Hillsdale", 0.2583, true],
+  ["belmont", "Belmont", 0.2846, false],
+  ["san-carlos", "San Carlos", 0.3012, false],
+  ["redwood-city", "Redwood City", 0.33, true],
+  ["menlo-park", "Menlo Park", 0.3748, false],
+  ["palo-alto", "Palo Alto", 0.3914, true],
+  ["california-avenue", "California Avenue", 0.4125, false],
+  ["san-antonio", "San Antonio", 0.4436, false],
+  ["mountain-view", "Mountain View", 0.4676, true],
+  ["sunnyvale", "Sunnyvale", 0.5034, true],
+  ["lawrence", "Lawrence", 0.5295, false],
+  ["santa-clara", "Santa Clara", 0.5766, false],
+  ["college-park", "College Park", 0.5943, false],
+  ["san-jose-diridon", "San Jose Diridon", 0.6101, true],
+  ["tamien", "Tamien", 0.633, false],
+  ["capitol", "Capitol", 0.6745, false],
+  ["blossom-hill", "Blossom Hill", 0.7171, false],
+  ["morgan-hill", "Morgan Hill", 0.8711, false],
+  ["san-martin", "San Martin", 0.9201, false],
+  ["gilroy", "Gilroy", 1, false],
+] as [string, string, number, boolean][]).map(([id, name, offset, express]) => ({ id, name, offset, express }));
+
 let host: HTMLElement;
 let root: Root;
 beforeEach(() => {
@@ -198,6 +232,60 @@ describe("LineStrip", () => {
     it("a stop with no alert never gets the glyph", () => {
       render({ stations: crowd, trains: [], trip: undefined, alerts: [] });
       expect(host.querySelectorAll("svg[class*='stopGlyph']").length).toBe(0);
+    });
+  });
+
+  describe("Express stops take the room that is left (WP36)", () => {
+    const strip = (width: number, extra: Partial<Parameters<typeof LineStrip>[0]> = {}) => render({ stations: line30, trains: [], width, ...extra });
+    const labels = () => [...host.querySelectorAll<HTMLElement>("[class*='label']")];
+    const drawnAlerts = () => labels().filter((el) => /labelAlert/.test(el.className)).map((el) => el.textContent!);
+    const drawnNames = () => labels().filter((el) => !/labelAlert|labelTrip/.test(el.className)).map((el) => el.textContent!);
+    /** Each drawn label's row and edges in px, worked out from its style at this width with the strip's own estimate of a character. */
+    const boxes = (width: number) => labels().map((el) => {
+      // jsdom folds the calc() to its shares of the width and its pixels.
+      const sum = (unit: string) => [...el.style.left.matchAll(new RegExp(`([+-]?) ?([\\d.]+)${unit}`, "g"))].reduce((n, [, sign, v]) => n + Number(sign + v), 0);
+      const left = (sum("%") / 100) * width + sum("px");
+      return { text: el.textContent!, row: el.style.top, left, right: left + Math.ceil(el.textContent!.length * 6.9) + (/labelAlert/.test(el.className) ? 16 : 0) };
+    });
+
+    it("at 1144 names Express stops beyond the trip, and none twice", () => {
+      strip(1144);
+      const names = drawnNames();
+      for (const n of ["San Francisco", "Palo Alto", "Gilroy", "Mountain View", "San Jose Diridon"]) expect(names).toContain(n);
+      expect(names.length).toBeGreaterThan(5);
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it("names no stop that is not Express, the rider's or a terminal", () => {
+      strip(4000, { trip: { from: "belmont", to: "palo-alto" } });
+      const allowed = line30.filter((st) => st.express || ["belmont", "gilroy"].includes(st.id)).map((st) => st.name);
+      // At 4000px every one of them fits, and nothing else is added.
+      expect(drawnNames().sort()).toEqual(allowed.sort());
+    });
+
+    it("at 560 keeps every label it drew before", () => {
+      strip(560);
+      for (const n of ["San Francisco", "Palo Alto", "Gilroy"]) expect(drawnNames()).toContain(n);
+      expect(labels().map((el) => el.textContent)).toContain("Your trip");
+    });
+
+    it("an alert's words still come before any Express stop's name", () => {
+      for (const width of [560, 1144]) {
+        strip(width, { alerts: [{ stationId: "sunnyvale", label: "Delays" }, { stationId: "mountain-view", label: "Elevator out" }] });
+        expect(drawnAlerts()).toEqual(["Delays", "Elevator out"]);
+      }
+    });
+
+    it("no two labels in a row touch, at 560, 900 and 1144", () => {
+      for (const width of [560, 900, 1144]) {
+        strip(width, { alerts: [{ stationId: "sunnyvale", label: "Delays" }] });
+        const all = boxes(width);
+        for (const row of new Set(all.map((b) => b.row))) {
+          const inRow = all.filter((b) => b.row === row).sort((a, b) => a.left - b.left);
+          // 0.2: the drawn left edge is rounded to a tenth of a pixel.
+          inRow.slice(1).forEach((b, i) => expect(b.left, `${width}px: ${inRow[i].text} and ${b.text}`).toBeGreaterThanOrEqual(inRow[i].right + 8 - 0.2));
+        }
+      }
     });
   });
 });

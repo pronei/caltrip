@@ -126,7 +126,7 @@ function placeChips(trains: LineStripTrain[], w: number): Placed[] {
 
 type Label = { key: string; text: string; at: number; anchor: "start" | "middle" | "end"; kind: "name" | "trip" | "alert"; row?: 1 | 2; left?: number };
 
-/** The names under the line: the rider's stations, the terminals, "Your trip" and alerts, in two rows; one with no room is left off. */
+/** The names under the line: the rider's stations, the terminals, "Your trip", alerts and Express stops, in two rows; one with no room is left off. */
 function placeLabels(labels: Label[], w: number): Label[] {
   const rows: [number, number][][] = [[], []];
   const placed: Label[] = [];
@@ -169,8 +169,9 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
   const alertsAt = new Map<string, string[]>();
   for (const a of alerts) if (byId.has(a.stationId)) alertsAt.set(a.stationId, [...(alertsAt.get(a.stationId) ?? []), a.label]);
 
-  // Labels in priority order: alerts, the rider's stations, the terminals, then "Your trip". An alert's words win their place
-  // over a station's name (colour alone can't say it); a stop whose alert still has no room gets a glyph on the line.
+  // Labels in priority order: alerts, the rider's stations, the terminals, "Your trip", then the other Express stops, which
+  // take only the room that is left. An alert's words win their place over a station's name (colour alone can't say it);
+  // a stop whose alert still has no room gets a glyph on the line.
   const anchor = (st: LineStripStation): Label["anchor"] => (st === first ? "start" : st === last ? "end" : "middle");
   const name = (st: LineStripStation) => ({ key: `n-${st.id}`, text: st.name, at: st.offset, anchor: anchor(st), kind: "name" as const });
   const labels = placeLabels([
@@ -178,6 +179,7 @@ export function LineStrip({ stations, trains, trip, alerts = [], sourceText = {}
     ...[from, to].filter((st): st is LineStripStation => Boolean(st)).filter((st, i, all) => all.indexOf(st) === i).map(name),
     ...[first, last].filter((st) => st !== from && st !== to).map(name),
     ...(tripSpan ? [{ key: "trip", text: "Your trip", at: (tripSpan[0] + tripSpan[1]) / 2, anchor: "middle" as const, kind: "trip" as const }] : []),
+    ...sorted.filter((st) => st.express && ![from, to, first, last].includes(st)).map(name),
   ], w);
   const labelled = new Set(labels.map((l) => l.key));
   const chips = trains ? placeChips(trains, w) : [];
