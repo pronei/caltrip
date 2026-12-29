@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now on a phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Overpass+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Archivo";src:url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2");font-weight:400 900}
+@font-face{font-family:"Overpass Mono";src:url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2");font-weight:400 700}
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#15171c}
+</style>
+</helmet>
+<div data-theme="light" style="width: 390px; height: 980px; box-sizing: border-box; background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font-sans); display: flex; flex-direction: column; gap: 12px">
+<header style="display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 16px">
+<a href="#" aria-label="Caltrip, home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ct-ink)"><img src="ds/caltrain/assets/Logos/caltrip-icon-light.svg" width="32" height="32" alt=""><span class="ct-text-title">Caltrip</span></a>
+<a href="#" aria-label="Search stations and places" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ct-ink)"><x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{ s20 }}"></x-import></a>
+</header>
+<div style="padding: 0 16px"><button type="button" aria-haspopup="dialog" aria-expanded="false" style="width: 100%; min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font-family: var(--ct-font-sans); text-align: left">
+<span style="flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ct-ink); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s20 }}"></x-import></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span class="ct-text-body-strong">Caltrain</span><span class="ct-text-small" style="color: var(--ct-ink-3)">Bay Area · 1 of 6 systems</span></span>
+<span style="display: flex; color: var(--ct-ink-2)"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{ s20 }}"></x-import></span>
+</button></div>
+<main style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+<section aria-labelledby="trip-h" style="background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="ct-text-label" style="color: var(--ct-ink-3)">Your morning trip</span><h1 id="trip-h" class="ct-text-title" style="margin: 0">San Francisco <span aria-hidden="true" style="color: var(--ct-ink-3); font-weight: 400">→</span> Palo Alto</h1></div>
+<button type="button" aria-label="Reverse this trip" style="flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--ct-border); background: var(--ct-surface); color: var(--ct-ink); display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="arrow-swap" size="{{ s20 }}"></x-import></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px"><x-import component-from-global-scope="Caltrain.ServiceBadge" service="local"></x-import><span class="ct-text-body-strong" style="color: var(--ct-ink-2)">Train 122</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="10:25" size="hero"></x-import><span class="ct-text-body" style="color: var(--ct-ink-2)">San Francisco</span></div>
+<x-import component-from-global-scope="Caltrain.StopsDisclosure" duration-minutes="{{ dur }}" stops="{{ stops }}"></x-import>
+<div style="display: flex; align-items: baseline; gap: 10px"><x-import component-from-global-scope="Caltrain.TimeDisplay" time="11:14" size="hero"></x-import><span class="ct-text-body" style="color: var(--ct-ink-2)">Palo Alto</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ct-hairline); padding-top: 12px"><span class="ct-text-body">Leaves in <strong style="font-weight: 800">25 min</strong></span><span class="ct-text-footnote-mono" style="padding: 3px 8px; border: 1px solid var(--ct-border); border-radius: 999px; font-weight: 700">$8.50</span></div>
+<div style="display: flex; gap: 8px">
+<x-import component-from-global-scope="Caltrain.Button" variant="primary">Start this trip</x-import>
+<x-import component-from-global-scope="Caltrain.Button" variant="secondary">Remind me</x-import>
+</div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid var(--ct-hairline); padding-top: 12px">
+<span class="ct-text-label" style="color: var(--ct-ink-3)">Also leaving</span>
+<sc-for list="{{ also }}" as="r" hint-placeholder-count="2">
+<x-import component-from-global-scope="Caltrain.DepartureRow" train="{{ r.train }}" service="local" departs="{{ r.departs }}" arrives="{{ r.arrives }}" minutes-until="{{ r.minutesUntil }}" href="#ride"></x-import>
+</sc-for>
+</div>
+<span class="ct-text-small" style="color: var(--ct-ink-3)">From the published timetable.</span>
+</section>
+<x-import component-from-global-scope="Caltrain.StatusStrip" status="ok" headline="Your route: running normally" href="#alerts"></x-import>
+</main>
+<div style="margin-top: auto"><x-import component-from-global-scope="Caltrain.TabBar" active="now" fixed="{{ no }}"></x-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+var stops = [["22nd Street","10:30"],["Bayshore","10:34"],["South San Francisco","10:40"],["San Bruno","10:43"],["Millbrae","10:46"],["Burlingame","10:50"],["San Mateo","10:53"],["Hayward Park","10:55"],["Hillsdale","10:57"],["Belmont","11:01"],["San Carlos","11:03"],["Redwood City","11:07"],["Menlo Park","11:11"],["Palo Alto","11:14"]];
+return {
+s16: 16, s20: 20, dur: 49, no: false,
+now: new Date(Date.UTC(2026, 11, 28, 18, 0)),
+stops: stops.map(function (s, i) { return { name: s[0], time: s[1], isYours: i === stops.length - 1 }; }),
+also: [{ train: 124, service: "local", departs: "10:55", arrives: "11:44", minutesUntil: 55, href: "#124" }, { train: 126, service: "local", departs: "11:25", arrives: "12:14", minutesUntil: 85, href: "#126" }]
+};
+}
+}
+</script>
+</body>
+</html>

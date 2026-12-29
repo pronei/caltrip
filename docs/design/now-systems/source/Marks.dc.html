@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three ways to mark a system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Overpass+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Archivo";src:url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2");font-weight:400 900}
+@font-face{font-family:"Overpass Mono";src:url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2");font-weight:400 700}
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#15171c}
+</style>
+</helmet>
+<div data-theme="light" style="width: 1240px; height: 430px; box-sizing: border-box; padding: 36px 44px; background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font-sans); display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h1 class="ct-text-display" style="margin: 0">A mark on each system</h1>
+<span class="ct-text-body" style="color: var(--ct-ink-2)">None of these is an agency's logo. Row 1 is in layout A.</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<section style="display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: center; padding: 20px 0; border-top: 1px solid var(--ct-hairline)">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">01</span><h2 class="ct-text-heading" style="margin: 0">Vehicle glyphs</h2></div><p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">The kit has these already; the map uses them. Muni and VTA share a shape.</p></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="#" aria-current="true" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 2px solid var(--ct-ink); box-sizing: border-box; color: var(--ct-ink); text-decoration: none; font-weight: 800"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-ink); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s17 }}"></x-import></span>Caltrain<span style="display: flex"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{ s16 }}"></x-import></span></a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-bart); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="metro-train" size="{{ s17 }}"></x-import></span>BART</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-muni); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="light-rail" size="{{ s17 }}"></x-import></span>Muni Metro</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-vta); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="light-rail" size="{{ s17 }}"></x-import></span>VTA light rail</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-ferry); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="ferry" size="{{ s17 }}"></x-import></span>Ferries</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-rail); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s17 }}"></x-import></span>Regional rail</a>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: center; padding: 20px 0; border-top: 1px solid var(--ct-hairline)">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">02</span><h2 class="ct-text-heading" style="margin: 0">Monograms</h2></div><p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">One letter on the system colour. Six distinct marks, all Caltrip's own.</p></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="#" aria-current="true" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 2px solid var(--ct-ink); box-sizing: border-box; color: var(--ct-ink); text-decoration: none; font-weight: 800"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-ink); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">C</span></span>Caltrain<span style="display: flex"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{ s16 }}"></x-import></span></a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-bart); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">B</span></span>BART</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-muni); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">M</span></span>Muni Metro</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-vta); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">V</span></span>VTA light rail</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-ferry); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">F</span></span>Ferries</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-rail); color: #ffffff; display: flex; align-items: center; justify-content: center"><span class="ct-text-train-number">R</span></span>Regional rail</a>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: center; padding: 20px 0; border-top: 1px solid var(--ct-hairline)">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">03</span><h2 class="ct-text-heading" style="margin: 0">Logo wells</h2></div><p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">The slot an agency fills with its own mark. Ferries and Regional rail are several agencies each.</p></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="#" aria-current="true" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 2px solid var(--ct-ink); box-sizing: border-box; color: var(--ct-ink); text-decoration: none; font-weight: 800"><span style="display: flex"><x-import component-from-global-scope="Caltrain.LogoWell" abbr="CT"></x-import></span>Caltrain<span style="display: flex"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{ s16 }}"></x-import></span></a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="display: flex"><x-import component-from-global-scope="Caltrain.LogoWell" abbr="BART"></x-import></span>BART</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="display: flex"><x-import component-from-global-scope="Caltrain.LogoWell" abbr="MUNI"></x-import></span>Muni Metro</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="display: flex"><x-import component-from-global-scope="Caltrain.LogoWell" abbr="VTA"></x-import></span>VTA light rail</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-ferry); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="ferry" size="{{ s17 }}"></x-import></span>Ferries</a>
+<a href="#" class="ct-text-body-strong" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 7px; border-radius: 999px; background: var(--ct-surface); border: 1px solid var(--ct-border); box-sizing: border-box; color: var(--ct-ink); text-decoration: none"><span style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--ct-system-rail); color: #ffffff; display: flex; align-items: center; justify-content: center"><x-import component-from-global-scope="Caltrain.Icon" name="commuter-train" size="{{ s17 }}"></x-import></span>Regional rail</a>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":430}}'>
+class Component extends DCLogic {
+renderVals() {
+return { s16: 16, s17: 17, s20: 20 };
+}
+}
+</script>
+</body>
+</html>

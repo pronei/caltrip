@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taste flags, now and proposed</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Overpass+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Archivo";src:url("ds/caltrain/fonts/archivo-variable.woff2") format("woff2");font-weight:400 900}
+@font-face{font-family:"Overpass Mono";src:url("ds/caltrain/fonts/overpass-mono-variable.woff2") format("woff2");font-weight:400 700}
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#15171c}
+</style>
+</helmet>
+<div data-theme="light" style="width: 1280px; height: 720px; box-sizing: border-box; padding: 40px 44px; background: var(--ct-surface); color: var(--ct-ink); font-family: var(--ct-font-sans); display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h1 class="ct-text-display" style="margin: 0">Taste flags</h1>
+<span class="ct-text-body" style="color: var(--ct-ink-2)">Left, what the system ships today. Right, what a design-system pass could change. The sketches use today's.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 28px">
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">01</span><h2 class="ct-text-heading" style="margin: 0">Heading weight</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><div style="font: 800 20px/26px var(--ct-font-sans); letter-spacing: -0.01em">San Francisco <span aria-hidden="true" style="color: var(--ct-ink-3); font-weight: 400">→</span> Palo Alto</div><div style="font: 800 16px/22px var(--ct-font-sans); margin-top: 8px">Next trains</div></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><div style="font: 650 21px/26px var(--ct-font-sans); letter-spacing: -0.02em">San Francisco <span aria-hidden="true" style="color: var(--ct-ink-3); font-weight: 400">→</span> Palo Alto</div><div style="font: 650 16px/22px var(--ct-font-sans); letter-spacing: -0.005em; margin-top: 8px">Next trains</div></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">Every heading is 800. At 650 the mono times become the loudest thing on the card, which is the point.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">02</span><h2 class="ct-text-heading" style="margin: 0">A card inside a card</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><div style="background: var(--ct-surface); border-radius: 18px; box-shadow: var(--ct-shadow-card); padding: 10px"><div style="background: var(--ct-surface-2); border-radius: 22px; padding: 12px 14px"><span class="ct-text-time-hero" style="font-size: 24px; line-height: 28px">10:25</span><div class="ct-text-small" style="color: var(--ct-ink-2)">San Francisco</div></div></div></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><div style="background: var(--ct-surface); border-radius: 18px; box-shadow: var(--ct-shadow-card); padding: 12px 16px"><span class="ct-text-time-hero" style="font-size: 24px; line-height: 28px">10:25</span><div class="ct-text-small" style="color: var(--ct-ink-2); padding-bottom: 8px; border-bottom: 1px solid var(--ct-hairline)">San Francisco</div><div class="ct-text-small" style="padding-top: 8px">Leaves in <strong>25 min</strong></div></div></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">The inset has a larger radius (22) than the card that holds it (18). One surface, split by hairlines; if an inset stays, 18 outside means 8 to 10 inside.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">03</span><h2 class="ct-text-heading" style="margin: 0">Links</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><a href="#" style="font: 700 15px/21px var(--ct-font-sans); color: var(--ct-link); text-decoration: underline">All departures</a></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><a href="#" style="font: 600 15px/21px var(--ct-font-sans); color: var(--ct-ink); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--ct-border); padding-bottom: 2px">All departures <span aria-hidden="true">→</span></a></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">Bold, underlined, browser blue is three signals for one link, and the only blue on a red and paper page. Ink with a rule and an arrow; blue stays for the focus ring.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">04</span><h2 class="ct-text-heading" style="margin: 0">The active tab</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><div style="display: flex; gap: 4px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 9px; border-radius: 12px; background: #fbe9ea; color: var(--ct-signal-ink); font: 800 15px/21px var(--ct-font-sans)"><x-import component-from-global-scope="Caltrain.Icon" name="clock" size="{{ s20 }}"></x-import>Now</span><span style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 9px; color: var(--ct-ink-2); font: 700 15px/21px var(--ct-font-sans)"><x-import component-from-global-scope="Caltrain.Icon" name="route" size="{{ s20 }}"></x-import>Plan</span></div></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><div style="display: flex; gap: 18px; align-items: center"><span style="padding: 8px 0 6px; border-bottom: 2px solid var(--ct-ink); color: var(--ct-ink); font: 650 15px/21px var(--ct-font-sans)">Now</span><span style="padding: 8px 0 6px; border-bottom: 2px solid transparent; color: var(--ct-ink-3); font: 500 15px/21px var(--ct-font-sans)">Plan</span></div></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">The system says red has three jobs (Express, the primary action, the now line). The active tab is a fourth. On desktop, words with an ink rule; icons stay on the phone bar.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">05</span><h2 class="ct-text-heading" style="margin: 0">Shadow and corner</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><div style="background: var(--ct-surface); border-radius: 18px; box-shadow: 0 1px 2px rgba(21,23,28,.06), 0 10px 30px rgba(21,23,28,.06); padding: 14px 16px" class="ct-text-body-strong">Next trains</div></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><div style="background: var(--ct-surface); border-radius: 14px; border: 1px solid var(--ct-border); box-shadow: 0 1px 2px rgba(21,23,28,.05); padding: 14px 16px; font: 650 15px/21px var(--ct-font-sans)">Next trains</div></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">A 30px blur under an 18px corner is the soft, floating card of a few years ago. On paper, a hairline edge and a 14px corner read as printed, not hovering.</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="ct-text-train-number" style="color: var(--ct-ink-3)">06</span><h2 class="ct-text-heading" style="margin: 0">Small capitals everywhere</h2></div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Now</span><div style="margin: auto 0"><div style="display: flex; flex-direction: column; gap: 8px"><span class="ct-text-label" style="color: var(--ct-ink-3)">Your morning trip</span><span class="ct-text-label" style="color: var(--ct-ink-3)">From</span><span class="ct-text-label" style="color: var(--ct-ink-3)">Coming next</span></div></div></div>
+<div style="flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 168px; background: var(--ct-canvas); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><span class="ct-text-footnote-mono" style="color: var(--ct-ink-3)">Proposed</span><div style="margin: auto 0"><div style="display: flex; flex-direction: column; gap: 8px"><span style="font: 500 13px/18px var(--ct-font-sans); color: var(--ct-ink-3)">Your morning trip</span><span style="font: 500 13px/18px var(--ct-font-sans); color: var(--ct-ink-3)">From</span><span style="display: inline-flex"><x-import component-from-global-scope="Caltrain.ServiceBadge" service="local"></x-import></span></div></div></div>
+</div>
+<p class="ct-text-small" style="margin: 0; color: var(--ct-ink-2)">Tracked capitals on every label flatten the hierarchy. Sentence case for labels; capitals kept for the service badges, where they are the mark.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return { s16: 16, s20: 20 };
+}
+}
+</script>
+</body>
+</html>
