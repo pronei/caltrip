@@ -23,13 +23,20 @@ const sources = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "app
   .filter(({ file, text }) => text && !NOT_YET.some((n) => file.includes(n)))
   .map(({ file, text }) => ({
     file,
-    css: (file.endsWith(".css") ? text : [...text.matchAll(/^<style[^>]*>([\s\S]*?)^<\/style>/gm)].map((m) => m[1]).join("\n")).replace(/\/\*[\s\S]*?\*\//g, ""),
+    css: (file.endsWith(".css") ? text : [...text.matchAll(/^\s*<style[^>]*>([\s\S]*?)<\/style>/gm)].map((m) => m[1]).join("\n")).replace(/\/\*[\s\S]*?\*\//g, ""),
   }));
 const offenders = (rule: RegExp) => sources.flatMap(({ file, css }) => [...css.matchAll(rule)].map((m) => `${file}: ${m[0]}`));
+
+/** Styles written inline (`style={…}`, or an object it names) in the islands and components, where the CSS sweep can't see them. */
+const inline = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "apps/web/src"))]
+  .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))
+  .map((f) => ({ file: relative(root, f), text: readFileSync(f, "utf8") }))
+  .filter(({ file }) => !NOT_YET.some((n) => file.includes(n)));
 
 describe("the kit's style rules hold in the kit and the app", () => {
   it("reads the kit's and the app's CSS", () => {
     for (const f of ["packages/ui/src/base.css", "apps/web/src/styles/app.css", "apps/web/src/pages/index.astro"]) expect(sources.map((s) => s.file)).toContain(f);
+    expect(sources.find((s) => s.file === "apps/web/src/pages/stations/index.astro")!.css, "a <style> block on one line").toContain(".stations");
   });
 
   it("link blue is never a text colour", () => {
@@ -42,6 +49,14 @@ describe("the kit's style rules hold in the kit and the app", () => {
       const rest = file.endsWith("tokens/tokens.css") ? css.replace(/\.ct-text-badge\s*\{[^}]*\}/, "") : css;
       return /text-transform\s*:\s*uppercase/.test(rest) ? [file] : [];
     });
+    expect(bad).toEqual([]);
+  });
+
+  it("inline styles keep the rules too, and a card written inline has the card's edge", () => {
+    const bad = inline.flatMap(({ file, text }) => [
+      ...[...text.matchAll(/(?<![\w-])color: "var\(--ct-link\)"|textTransform: "uppercase"/g)].map((m) => `${file}: ${m[0]}`),
+      ...[...text.matchAll(/\{[^{}]*var\(--ct-radius-card\)[^{}]*\}/g)].filter((m) => !m[0].includes("--ct-shadow-card")).map(() => `${file}: a card with no edge`),
+    ]);
     expect(bad).toEqual([]);
   });
 

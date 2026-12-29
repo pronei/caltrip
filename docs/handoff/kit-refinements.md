@@ -21,10 +21,14 @@ What floats, in the dark theme: [a train's card on the map](kit-refinements/floa
 
 ## Deviations from the spec
 - **What floats keeps a 1px edge.** The plan had InfoTip, SourcesCard, the train card and the floating glance drop their rings for `shadow-sheet` alone. In the dark theme that shadow can't be seen, and an InfoTip lay flat on the card under it. They take `shadow-sheet` and a 1px ring in `border`, as StationPicker's popover already did. `BRAND.md` says so.
-- **AlertCard, ConnectionCard and the Skeleton's card** had a `hairline` border of their own. Their edge is now the same `border` ring as every card's; the PlatformPlan's banner lost its second ring.
+- **AlertCard, ConnectionCard, StatusStrip and the Skeleton's card** had a `hairline` border of their own. Their edge is now the same `border` ring as every card's; the PlatformPlan's banner lost its second ring.
 - **`ct-more` is an inline block, not an inline flex.** The arrow follows the last word with a no-break space, so the rule under it is unbroken and a name that wraps keeps its arrow. Its target is still 44px.
 - **`NOT_YET`** in `style-rules.test.ts` holds SavedTrip, LineStrip and SavedTripIsland only: Now's page and NowDeskIsland already pass.
 
+- **One line of `StationBoardIsland.tsx`**: a station's alert notice is a card styled inline, so it takes `shadow-card` there.
+
 ## Stubbed or deferred
+- SavedTripIsland's `.stripWait`, which holds the StatusStrip's place, still has the old `hairline` edge: WP34 (#284). Its height is the same, so nothing moves.
+- "← Stations" and "← Now" are ink with an arrow and no underline: the arrow is the cue. The plan doesn't name them.
 - SavedTrip still has its inset, its 800 title and "ALSO LEAVING" in capitals: WP34 (#284). LineStrip's own files are WP36's (#286).
 - The Design System isn't republished: WP6 (#72).

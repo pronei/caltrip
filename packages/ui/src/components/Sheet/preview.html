@@ -4,7 +4,7 @@
 <script>
   const { createElement: h, useState } = window.React;
   const { Sheet, Button, DepartureRow, Provenance } = window.Caltrain;
-  const frame = { position: "relative", height: 300, overflow: "hidden", borderRadius: 18, background: "var(--ct-water)" };
+  const frame = { position: "relative", height: 300, overflow: "hidden", borderRadius: "var(--ct-radius-card)", background: "var(--ct-water)" };
   function Frame({ height, side, title, children }) {
     const [open, setOpen] = useState(true);
     return h("div", { style: frame },

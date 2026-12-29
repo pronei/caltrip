@@ -28,7 +28,7 @@ const HEAD = { display: "flex", alignItems: "center", justifyContent: "space-bet
 const NOTICES = { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "var(--ct-space-2)" } as const;
 const NOTICE = {
   display: "flex", gap: "var(--ct-space-2)", alignItems: "flex-start", minHeight: "var(--ct-target)", boxSizing: "border-box", padding: "var(--ct-space-3)",
-  borderRadius: "var(--ct-radius-card)", background: "var(--ct-surface)", fontSize: 14, lineHeight: "20px", color: "var(--ct-ink)", textDecoration: "none",
+  borderRadius: "var(--ct-radius-card)", background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card)", fontSize: 14, lineHeight: "20px", color: "var(--ct-ink)", textDecoration: "none",
 } as const;
 
 const svc = (x: string) => (x === "express" || x === "limited" ? x : "local") as "express" | "limited" | "local";

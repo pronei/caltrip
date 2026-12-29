@@ -38,8 +38,9 @@
 .notice { margin: var(--ct-space-2) 0 0; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-control); background: var(--ct-sand); color: var(--ct-sand-ink); font-size: 14px; line-height: 20px; }
 
 /* ── The Station view: the platform plan where the map was ───────────────────────────────────────────────────────── */
-/* The plan is drawn at its own size (it doesn't scale), so a tall one (Diridon's nine tracks) scrolls in its box. */
-.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The plan is drawn at its own size (it doesn't scale), so a tall one (Diridon's nine tracks) scrolls in its box. The 1px at its sides
+   is for a banner's edge (shadow-card), which the box would clip. */
+.plan { position: absolute; display: flex; flex-direction: column; align-items: center; padding: var(--ct-space-2) 1px; overflow-y: auto; overscroll-behavior: contain; }
 .plan .planBody { flex: none; width: 100%; max-width: 720px; --ct-plan-ground: var(--ct-canvas); }
 .planCaption { flex: none; margin: var(--ct-space-2) 0 0; text-align: center; }
 .planStale { margin: 0 0 var(--ct-space-1); color: var(--ct-ink-2); }
