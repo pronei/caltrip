@@ -1,10 +1,11 @@
 # Caltrip — notes for agents working in this repo
 
-Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Caltrain's or any agency's logo or wordmark — connection cards use dashed logo wells, the Caltrip mark is original.
+Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Caltrain's or any agency's logo or wordmark — connection cards use dashed logo wells, the Caltrip mark is original. It began with Caltrain and now draws six Bay Area rail and ferry systems (Caltrain, BART, VTA light rail, Muni Metro, ferries, regional rail); only Caltrain has a planner, fares and saved trips.
 
 ## Runtime and commands
 
 - Node **26** (`.nvmrc`), pnpm **10.28.0** via `corepack enable` (pinned in `package.json#packageManager`). Astro 7 refuses Node below 22.23; don't downgrade.
+- Start from today's `main`: `git fetch origin`, then branch from `origin/main`. A devbox starts there; a checkout on a laptop can be weeks behind, and a path, a line or a plan read from it may no longer be true.
 - Install: `pnpm install --frozen-lockfile` (this is the devbox startup step; it finishes in under a minute).
 - App entrypoint (long-running, not a startup step): `pnpm dev` → http://localhost:4321 (Astro, `--host`).
 - After each change: `pnpm verify:quick` (build, `pnpm check`, `pnpm qa:browser`; `--routes /plan/,/map/` picks its pages). Before a PR: `pnpm verify` (the same with `--no-js`, then the `@core` browser tests); that is "green". Both stop at the first failure and print it; `--skip-build` reuses `dist/`. No command here needs an environment variable or a `cd`.
@@ -15,6 +16,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 - Never commit `dist/`, `.astro/` or `node_modules/`.
 - `pnpm qa:browser`: each main route at 390×844 and 1440×900, light and dark; fails on axe (WCAG 2.2 A/AA), a missing Archivo, a script error or an unhydrated island. `--out docs/handoff/<package>` keeps the screenshots, `--at <ISO time>` fixes the clock.
 - One spec: `pnpm build:e2e`, then `pnpm e2e map-free` (or `map-free:50`). CI runs the full suite. No Chromium: `pnpm --filter @caltrip/web exec playwright install chromium`.
+- Script per page, which the PR template asks for: `pnpm --filter @caltrip/web size` after a build (`--json` feeds `apps/web/scripts/script-growth.mjs`). An exported canvas's boards as pictures: `pnpm design:shots <folder>` (`docs/design/README.md`).
 - Looking at the site: use the boxes.dev shared Browser (skill `boxes-remote-browser`), the owner's own Chromium in the Browser pane. Open a served build (`pnpm --filter @caltrip/web preview`) with the skill's `POST /tabs`; `GET /tabs/<id>/screenshot` for pictures, `PUT /page-size` `fixed` for a size (then back to `fit`); for hover or the console, `chromium.connectOverCDP` from `@playwright/test` to the endpoint from `GET /cdp`. It has no WebGL (`/map/` shows only its fallback) and renders at 2×; CDP emulation (dark, touch, offline) shows on the owner's screen until undone, and the site's service worker stays in the profile, so unregister it, close your tabs, and never sign in there. Verifying a PR stays with `pnpm verify`.
 - Don't trust a port. `astro dev` and `astro preview` move to the next free port when theirs is taken, and on a shared machine another checkout's server may be the one answering on 4321. Read the URL the server prints. `pnpm qa:browser` and `pnpm e2e` serve this checkout's build on a free port of their own.
 - Check offline behaviour against a build (`pnpm --filter @caltrip/web preview`, at the URL it prints), not `pnpm dev`: the service worker can't keep the dev server's modules.
@@ -22,10 +24,10 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Layout
 
-- `apps/web` — Astro 7, static output. Islands are written for React and render through `preact/compat` (`docs/adr/0002-island-runtime.md`). HTML first: islands hydrate on view, no client router, first script at most 90 KB gzip on map pages and 45 KB on every other (`apps/web/scripts/script-size.mjs`).
-- `packages/ui` — the design system. `src/tokens/tokens.json` is the only source of truth for colour, type, spacing, radius, shadow; `pnpm tokens` regenerates `tokens.css` (never edit it by hand). Components live in `src/components/<Name>/` with `Name.tsx`, `Name.module.css`, `README.md` (first sentence = summary) and `preview.html` (line 1 is a `<!-- @dsCard group="…" height=N -->` marker; it mounts `window.Caltrain.<Name>`).
+- `apps/web` — Astro 7, static output. Islands are written for React and render through `preact/compat` (`docs/adr/0002-island-runtime.md`). HTML first: islands hydrate on view (`client:visible`), except what is on the first screen (`client:load`, as Now's hero is) and what only a wide screen shows (`client:media`); no client router, first script at most 90 KB gzip on map pages and 45 KB on every other (`apps/web/scripts/script-size.mjs`).
+- `packages/ui` — the design system. `src/tokens/tokens.json` is the only source of truth for colour, type, spacing, radius, shadow; `pnpm tokens` regenerates `tokens.css` (never edit it by hand). A change to `tokens.json` also needs `pnpm --filter @caltrip/web icons` (it uses Playwright's Chromium) and the `apps/web/scripts/icons.lock.json` it rewrites committed, or `pnpm check` fails. Components live in `src/components/<Name>/` with `Name.tsx`, `Name.module.css`, `README.md` (first sentence = summary) and `preview.html` (line 1 is a `<!-- @dsCard group="…" height=N -->` marker; it mounts `window.Caltrain.<Name>`), an export in `src/index.ts`, and tests in `packages/ui/test/<name>.test.tsx`, not beside the component.
 - `tools/design-system` — `pnpm ds:build` produces `dist/ds/project/**` in the Design System artifact format; `/design-sync` publishes it through the Artifact tool, so it runs only in a Claude Code session in the Claude desktop app, never on a devbox. The published system is read-only (`"editing": "code"`): change things here, then sync again.
-- `packages/data` — `@caltrip/data`: types, the schedule generated from the 511 GTFS (`generated/caltrain.json`, refreshed weekly by a workflow), queries, the labelled fixture scenario, and the browser client for the live service (`src/live`). The schedule JSON never goes into an island bundle.
+- `packages/data` — `@caltrip/data`: types, the schedule generated from the 511 GTFS (`generated/caltrain.json`, refreshed weekly by a workflow), queries, the labelled fixture scenario, the six systems' lines, stations and joins from 511's regional feed (`generated/network.json`, refreshed weekly by `network-refresh`; `network-timetables.json` has stop times for ferries and regional rail only, none for BART, VTA or Muni), and the browser client for the live service (`src/live`). Neither the schedule JSON nor the network JSON goes into an island bundle: only build-time code reads them (Astro frontmatter and the `/map/*.json` endpoints), by way of `apps/web/src/lib/schedule.ts` and `apps/web/src/baymap/server.ts`.
 - `services/live` — the Go GTFS-Realtime ingest and SSE API. Exactly one instance may run in production. 511 allows 60 requests an hour per key; the service may use several **authorized** keys (`TRANSIT_511_API_KEYS`) in plain round-robin, each kept within its own 60/hr limit. Never disguise traffic between keys (no randomized bursts or per-key header changes) or exceed a key's limit to get around the quota; if more throughput is needed, ask 511 for it.
 - `docs/roadmap.md` — the current plan. Each work package has a brief in `docs/roadmap/` and a GitHub issue created from it.
 
@@ -39,7 +41,7 @@ Unofficial rethink of caltrain.com. Not affiliated with Caltrain; never add Calt
 
 ## Shipping a work package
 
-Your issue is your whole brief. Where it disagrees with `docs/README.md`, the issue and `docs/roadmap.md` win.
+Your issue is your whole brief. Where it disagrees with `docs/README.md`, the issue and `docs/roadmap.md` win. A session that is not a devbox thread (the Claude desktop app, a laptop) keeps every rule here for code, commits and pull requests; what speaks of the devbox, its shared Browser and boxes.dev follow-ups doesn't apply to it.
 
 - One package per thread, on its own devbox, on one branch from `main`, ending in one PR to `main` (`gh pr create --base main`). Never stack PRs.
 - A package is a vertical slice: it owns every layer it needs. A kit prop addition ships in the same PR as the screen that needs it, in its own commit, with the component's README and `preview.html` updated.
