@@ -15,7 +15,8 @@ const { lines, stations } = pageNetwork();
 const items: SystemPickerItem[] = SYSTEMS.map((id) => ({
   system: id,
   name: SYSTEM_NAME[id],
-  href: systemHref(id, system),
+  // Always by name: a bare `/` could send a rider who is on Caltrain's page (?trip=none, ?at=…) to the system stored.
+  href: id === "caltrain" ? "/?system=caltrain" : systemHref(id, system),
   note: systemFacts(id, { lines: lines.filter((l) => l.system === id).length, stations: stations.filter((x) => x.system === id).length }),
 }));
 ---

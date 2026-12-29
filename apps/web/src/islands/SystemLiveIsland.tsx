@@ -15,8 +15,11 @@ export default function SystemLiveIsland({ system }: { system: SystemId }) {
   useNow(live); // re-rendered on the clock, so a view that ages in an open tab is set aside
   const now = live?.view ? Date.now() + nowOffsetMs(live) : null;
   const view = live?.view && !live.cached && !tooOld(live, now) ? live.view : null;
+  // A lost connection leaves the last view standing. The map's header says so; here the line itself does.
+  const row = view?.systems.find((x) => x.system === system);
+  const status = row && live?.status !== "live" ? { ...row, stale: true } : row;
   const said = cardNote(system, {
-    on: true, missing: false, status: view?.systems.find((x) => x.system === system), replay: live?.source === "replay", heard: heardFrom(live, { now }),
+    on: true, missing: false, status, replay: live?.source === "replay", heard: heardFrom(live, { now }),
   }).replace(/^On · /, "");
   return <p className={`ct-text-small ${s.line}`} data-system-live="">{said[0].toUpperCase() + said.slice(1)}</p>;
 }

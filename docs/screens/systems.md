@@ -11,8 +11,8 @@ Shared rules: [`../screens.md`](../screens.md).
 `components/SystemStore.astro`, an inline script in the head, keeps the last system in `caltrip.system`. Three rules:
 
 1. **Another system's page stores itself.**
-2. **`/?system=caltrain` stores Caltrain and stays.** It is Caltrain's address on another system's page, and on links that speak of a Caltrain trip (Ride's "← Now", the 404's).
-3. **`/` with nothing after it goes to the system stored**, before first paint, when that is one of the five by name. Any query or hash keeps the rider here: `?trip=none`, `?at=…`, and the `#rang=` a tap on a reminder opens. So does a stored value that is no system, or storage that is blocked.
+2. **`/?system=caltrain` stores Caltrain and stays.** It is Caltrain's address in the bar on every page, and on links that speak of a Caltrain trip (Ride's "← Now", the 404's). The `#rang=` a tap on a reminder opens does the same.
+3. **`/` with nothing after it goes to the system stored**, before first paint, when that is one of the five by name. Any query or hash keeps the rider here: `?trip=none`, `?at=…`. So does a stored value that is no system, or storage that is blocked.
 
 The Now tab, the brand link and the map's home arrow point at `/`, so they follow the choice.
 
@@ -31,7 +31,7 @@ A system's mark is its vehicle on a tile in its colour (SystemTile), never a log
 One card, the same for all five: the tile and the name (`h1`); how many lines and stations ("12 routes · 15 terminals" for ferries, "stops" for Muni); the live line; its lines, each beside a swatch in its own colour; links to `/map/` and `/map/lines/`; and what Caltrip lacks: "Caltrip has no departure times, fares or saved trips for BART yet. Plan, Timetable and Stations cover Caltrain."
 
 - **Counts and lines** are `network.json`'s, read in frontmatter. The file is in no script.
-- **The live line** (`islands/SystemLiveIsland.tsx`) reads the `network` view in the words of the map's system card (`baymap/cardWords.ts`), without the card's "On ·". It says "Getting live data…" while connecting, "Live data hasn't reached the page yet" when the service doesn't answer, "No live data right now" when it has none. This device's old copy and a view over 10 minutes old are not said as now. It is one 18px line from the first paint, so an answer moves nothing. Without script it isn't shown.
+- **The live line** (`islands/SystemLiveIsland.tsx`) reads the `network` view in the words of the map's system card (`baymap/cardWords.ts`), without the card's "On ·". It says "Getting live data…" while connecting, "Live data hasn't reached the page yet" when the service doesn't answer, "No live data right now" when it has none. This device's old copy and a view over 10 minutes old are not said as now, and a count left standing by a lost connection ends "not current". Its height is held from the first paint (one line, two on a phone), so an answer moves nothing. Without script it isn't shown.
 - **It is an overview, not a board.** Stop times are published here only for ferries and regional rail ([`../data/network.md`](../data/network.md)).
 
 Offline, a system's page is kept once visited. One never visited falls back to `/timetable/`, as any page does.

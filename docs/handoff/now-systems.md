@@ -23,7 +23,9 @@ The pictures have no live service, so the live line reads "Live data hasn't reac
 `/` 41.7 → 43.3. Each `/systems/<id>/` 22.1.
 
 ## Deviations from the spec
-- **A hash keeps the rider on `/` too.** The plan named only the query. A tapped reminder opens `/#rang=<id>`, about a Caltrain train, and would have landed on BART's page.
+- **A hash keeps the rider on `/` too.** The plan named only the query. A tapped reminder opens `/#rang=<id>`, about a Caltrain train, and would have landed on BART's page. It stores Caltrain too, since the page then drops the hash.
+- **The bar's Caltrain link is always `/?system=caltrain`.** `systemHref("caltrain", "caltrain")` is `/` as the plan pins it, but on `/?trip=none` with BART stored that link would have opened BART.
+- **The live line holds two lines on a phone, not one**: "… · not current", said when the connection is lost, wraps at 390px.
 - **The sheet is a lazy chunk.** In the first script it took `/` to 44.8 KB. If it can't load, the rows open under the button.
 - **The button's name has no comma after the system** ("Caltrain Bay Area · 1 of 6 systems, choose a transit system"): axe wants the name to hold the visible words as they are (WCAG 2.5.3).
 - **With a service that doesn't answer** the live line says "Live data hasn't reached the page yet", as the map does (#240). The plan's test had "No live data right now", which is what it says when the service answers without any.
@@ -31,5 +33,6 @@ The pictures have no live service, so the live line reads "Live data hasn't reac
 - **Without script a phone also shows the region line**, since the button that names the region is hidden.
 
 ## Known bugs and rough edges
+- A phone browser without the `scripting` media feature (Safari before 17) shows the chips and the button both, as `ct-nojs-only` already does elsewhere.
 - Offline, a system's page never visited falls back to the timetable, so a rider with BART stored who opens `/` offline for the first time since gets `/timetable/`.
 - "Caltrip has no departure times … for ferries yet" is the approved sentence. The map does say a quiet ferry's next sailing by the timetable; the sentence means this page has no board.

@@ -1,6 +1,8 @@
 // The six systems on Now (WP35): the choice kept on the device and where `/` sends a rider for it, the region line and
 // the chips, the phone's button and sheet, and each other system's page with its live line. Built with PUBLIC_E2E=1
 // PUBLIC_LIVE_URL=http://live.test (`pnpm build:e2e`).
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { EVENING, LIVE, routeLive } from "./live";
 
@@ -37,14 +39,29 @@ test.describe("the stored choice", () => {
       expect(at(page)).toBe("/");
     });
   }
-  // "#rang=" is what a tap on a reminder opens: the rider's Caltrain trip (islands/useReminder.ts).
-  for (const q of ["?trip=none", "?at=2026-12-28T10:00:00-08:00", "#rang=id-526"]) {
+  // "#rang=" is what a tap on a reminder opens: the rider's Caltrain trip. The page then takes it out of the address
+  // (islands/useReminder.ts), so it also stores Caltrain, or a reload would go to BART.
+  for (const [q, after] of [["?trip=none", "bart"], ["?at=2026-12-28T10:00:00-08:00", "bart"], ["#rang=id-526", "caltrain"]]) {
     test(`with BART stored, /${q} stays`, async ({ page }) => {
       await choose(page, "bart");
       await page.goto(`/${q}`);
       await expect(picker(page).first()).toBeAttached();
       expect(new URL(page.url()).pathname).toBe("/");
-      expect(await stored(page)).toBe("bart");
+      expect(await stored(page)).toBe(after);
+    });
+  }
+  for (const size of [PHONE, DESKTOP]) {
+    test(`at ${size.width}, on Caltrain's page with BART stored, choosing Caltrain stays with Caltrain`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await choose(page, "bart");
+      await page.goto("/?trip=none");
+      if (size === PHONE) {
+        await expect(page.locator('astro-island[component-url*="SystemSheet"]:not([ssr])')).toHaveCount(1, { timeout: 20_000 });
+        await page.getByRole("button", { name: /choose a transit system/ }).click();
+      }
+      await page.getByRole("navigation", { name: "Transit system" }).getByRole("link", { name: /^Caltrain/ }).click();
+      await expect(page).toHaveURL(/\/\?system=caltrain$/);
+      expect(await stored(page)).toBe("caltrain");
     });
   }
   test("/?system=caltrain stores Caltrain and stays, and so does / after it", async ({ page }) => {
@@ -150,6 +167,29 @@ async function observeShifts(page: Page) {
 }
 const shifted = (page: Page) => page.evaluate(() => (window as unknown as { __shift: number }).__shift);
 
+/**
+ * The live service with streams that stay open, as the real one's do: routeLive's end after their snapshot, which to the
+ * client is a lost connection. `streams` answers every topic but `network` with 503.
+ */
+let streams: Server;
+let view: unknown;
+test.beforeAll(async () => {
+  streams = createServer((req, res) => {
+    const cors = { "access-control-allow-origin": "*" };
+    if (!req.url!.endsWith("/network")) return void res.writeHead(503, cors).end();
+    if (req.url!.startsWith("/now/")) return void res.writeHead(200, { ...cors, "content-type": "application/json" }).end(JSON.stringify(view));
+    res.writeHead(200, { ...cors, "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write(`retry: 600000\nid: 1\nevent: snapshot\ndata: ${JSON.stringify(view)}\n\nevent: heartbeat\ndata: {}\n\n`);
+  });
+  await new Promise<void>((done) => streams.listen(0, "127.0.0.1", done));
+});
+test.afterAll(() => { streams.closeAllConnections(); streams.close(); });
+async function connected(page: Page, v: unknown) {
+  view = v;
+  const base = `http://127.0.0.1:${(streams.address() as AddressInfo).port}`;
+  await page.route(`${LIVE}/**`, (route) => route.continue({ url: base + new URL(route.request().url()).pathname }));
+}
+
 test.describe("a system's page", () => {
   for (const [id, name, facts, lines] of [
     ["bart", "BART", /^\d+ lines · \d+ stations$/, "BART lines"],
@@ -177,21 +217,32 @@ test.describe("a system's page", () => {
     await expect(page.locator(".site-header").getByRole("link", { name: "Now" })).toHaveAttribute("aria-current", "page");
   });
 
-  for (const size of [PHONE, DESKTOP]) {
+  for (const size of [{ width: 320, height: 640 }, PHONE, DESKTOP]) {
     test(`at ${size.width} the live line is the map's words, without its switch, and moves nothing`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.clock.install({ time: EVENING });
       await observeShifts(page);
-      await routeLive(page, { network: network() });
+      await connected(page, network());
       await page.goto("/systems/bart/");
       await expect(liveLine(page)).toHaveText("38 trains · estimated from BART’s stop times");
       await expect(page.getByText("On ·")).toHaveCount(0);
       expect(await shifted(page)).toBe(0);
     });
   }
+  for (const width of [390, 1440]) {
+    test(`at ${width} a count whose connection was lost says it is not current, and moves nothing`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.clock.install({ time: EVENING });
+      await observeShifts(page);
+      await routeLive(page, { network: network() });
+      await page.goto("/systems/bart/");
+      await expect(liveLine(page)).toHaveText("38 trains · estimated from BART’s stop times · not current");
+      expect(await shifted(page)).toBe(0);
+    });
+  }
   test("a quiet system's line starts its own sentence", async ({ page }) => {
     await page.clock.install({ time: EVENING });
-    await routeLive(page, { network: network() });
+    await connected(page, network());
     await page.goto("/systems/ferry/");
     await expect(liveLine(page)).toHaveText("No positions from 511 right now");
   });
@@ -219,7 +270,7 @@ test.describe("Now", () => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/");
     await expect(picker(page).locator('[aria-current="page"]')).toHaveText(["Caltrain"]);
-    await expect(picker(page).getByRole("link").first()).toHaveAttribute("href", "/");
+    await expect(picker(page).getByRole("link").first()).toHaveAttribute("href", "/?system=caltrain");
   });
   test("from BART's page the Caltrain chip goes home and is remembered", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
