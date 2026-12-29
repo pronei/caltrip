@@ -12,7 +12,6 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
-| any time, all four together | [WP33 Kit refinements](roadmap/wp33-kit-refinements.md): headings at 650, links in ink, the active tab without red, cards as an edge and a 1px shadow, labels in sentence case, across the kit and the app | #283 | now |
 | any time | [WP34 Now's desktop layout](roadmap/wp34-now-wide.md): one wide card with the next trains in it, the line at a glance at full width, no Plan a trip card | #284 | now |
 | any time | [WP35 Systems on Now](roadmap/wp35-now-systems.md): the Bay Area named, a picker for six systems, a page for each of the other five, the choice kept on the device | #285 | now |
 | any time | [WP36 The line strip names more stations](roadmap/wp36-linestrip-names.md) when it has the room | #286 | now |

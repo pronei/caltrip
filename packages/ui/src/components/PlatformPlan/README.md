@@ -17,4 +17,6 @@ The plan is schematic, not to scale or survey-accurate: it shows which platform 
 
 **Accessibility.** The plan is `role="img"` with a name ("Palo Alto platform plan") and a description that spells the whole plan out in text: platforms, closures, the tunnel, every train with its direction, service, state in words and track, the next train's note, and landmarks. Colour never carries a state alone.
 
+Its words are set in capitals, as a schematic's are: here and on the service badges only. A banner is a card at rest: `shadow-card` draws its edge.
+
 Tokens: `ink`, `ink-2`, `ink-3`, `canvas` (the ground under a `next` outline; override with `--ct-plan-ground`), `surface`, `border`, `local-ring`, `past`, `signal`, `on-signal`, `limited`, `limited-ink`, `font-sans`, `font-mono`, `radius-card`, `shadow-card`, the motion durations and curves. Put the departures list in the sheet under it; do not use it for the whole line (that is the map's Line tier) or as a wayfinding map.
