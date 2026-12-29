@@ -80,7 +80,8 @@ const along = (offset: number, dx: number) => `calc(${PAD}px + ${offset} * (100%
 const px = (offset: number, w: number) => PAD + offset * (w - 2 * PAD);
 /** Archivo at 12px/700 averages about 6.9px a character; mono 11px/800 6.7px. Enough to keep labels apart. */
 const textWidth = (text: string) => Math.ceil(text.length * 6.9);
-const chipWidth = (t: LineStripTrain) => Math.max(32, String(t.train).length * 6.7 + 10) + (t.delayMinutes && t.delayMinutes > 0 ? 6 + String(Math.round(t.delayMinutes)).length * 7.5 + 8 : 0);
+/** A TrainChip `sm` (32px at least, plus 5px of padding each side) and its DelayTag. */
+const chipWidth = (t: LineStripTrain) => Math.max(32, String(t.train).length * 6.7) + 10 + (t.delayMinutes && t.delayMinutes > 0 ? 6 + String(Math.round(t.delayMinutes)).length * 7.5 + 8 : 0);
 
 /** Where a station sits in its pointer cell (which spans `a`..`b` of the line), as a share of the cell: `(offset − a) / (b − a)`. */
 function bubbleShare(a: number, offset: number, b: number): string {

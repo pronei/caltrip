@@ -147,6 +147,14 @@ describe("LineStrip", () => {
     expect(host.querySelectorAll("ol li").length).toBe(3);
   });
 
+  it("counts a train number's padding, so two 39px apart take different rows", () => {
+    // TrainChip `sm` is content-box: 32px at least, and 5px of padding each side.
+    const pair: LineStripTrain[] = [{ train: 162, offset: 0.155, direction: "sb", service: "local", provenance: "live" }, { train: 513, offset: 0.19, direction: "sb", service: "express", provenance: "live" }];
+    render({ trains: pair, width: 1144 });
+    const tops = [...host.querySelectorAll<HTMLElement>("[class*='chip']")].map((el) => el.style.top);
+    expect(tops).toEqual(["42px", "20px"]);
+  });
+
   it("has a key that says solid against hollow in words", () => {
     act(() => root.render(createElement(LineStripKey, { solidLabel: "Live from 511", hollowLabel: "From the timetable" })));
     expect(host.textContent).toContain("Live from 511");
