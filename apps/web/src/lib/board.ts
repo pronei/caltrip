@@ -94,10 +94,9 @@ export function deskRows(rows: BoardRow[], direction: Direction, hero: HeroTrain
 }
 
 /**
- * Whether the board can be headed "After the <hero's train>": there are trains listed, and none leaves before it,
- * by 511's expected times where it has them. One can, when it doesn't call at the rider's stop (Millbrae to Tamien: the
- * trains that end at San Jose), or when it or the hero is running late. An empty board says nothing of what follows the
- * hero: at night the three hours it covers end before the first train.
+ * Whether the board can be headed "After the <hero's train>": no listed train leaves before it, by 511's expected times where it has them. One can, when it doesn't call at the rider's stop (Millbrae to Tamien: the
+ * trains that end at San Jose), or when it or the hero is running late. `leaving` is every train in the board's
+ * window: a hero that isn't among them leaves after it ends (at night), and an empty board says nothing of what follows.
  */
-export const allAfter = (rows: BoardRow[], hero: HeroTrain): boolean =>
-  rows.length > 0 && rows.every((r) => (r.expectedAt ?? r.departsAt) >= (hero.expectedAt ?? hero.departsAt));
+export const allAfter = (rows: BoardRow[], hero: HeroTrain, leaving: BoardRow[]): boolean =>
+  leaving.some((r) => r.train === hero.train && r.departsAt === hero.departsAt) && rows.every((r) => (r.expectedAt ?? r.departsAt) >= (hero.expectedAt ?? hero.departsAt));

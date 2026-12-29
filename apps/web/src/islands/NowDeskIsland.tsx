@@ -99,7 +99,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
     const train = Number(h?.trip.train);
     const hero = h ? { train, departsAt: h.departsAt, expectedAt: leaving.find((r) => r.train === train && r.departsAt === h.departsAt)?.expectedAt } : null;
     const rows = loaded.board.deskRows(leaving, direction, hero);
-    return { rows, after: hero && loaded.board.allAfter(rows, hero) ? hero : null };
+    return { rows, after: hero && loaded.board.allAfter(rows, hero, leaving) ? hero : null };
   }, [loaded, minute, moment, live?.view, pair.from, pair.to, direction, hasHero]);
   const rows = board?.rows ?? null;
   const heading = boardHeading(board?.after ?? null, name(pair.from), direction);

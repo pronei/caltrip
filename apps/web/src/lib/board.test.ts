@@ -35,16 +35,17 @@ describe("allAfter", () => {
   it("is false while a listed train leaves before the hero's, and counts 511's expected time", () => {
     const after = deskRows(rows, "sb", hero).filter((r) => r.departsAt > hero.departsAt);
     expect(after.length).toBeGreaterThan(0);
-    expect(allAfter(after, hero)).toBe(true);
+    expect(allAfter(after, hero, rows)).toBe(true);
     const early = { ...after[0]!, departsAt: min(10) };
-    expect(allAfter([early, ...after], hero)).toBe(false);
-    expect(allAfter([{ ...early, expectedAt: min(25) }, ...after], hero)).toBe(true);
+    expect(allAfter([early, ...after], hero, rows)).toBe(false);
+    expect(allAfter([{ ...early, expectedAt: min(25) }, ...after], hero, rows)).toBe(true);
   });
   it("is false when the hero is so late that a listed train leaves first", () => {
     const after = deskRows(rows, "sb", hero).filter((r) => r.departsAt > hero.departsAt);
-    expect(allAfter(after, { ...hero, expectedAt: after[0]!.departsAt + 60_000 })).toBe(false);
+    expect(allAfter(after, { ...hero, expectedAt: after[0]!.departsAt + 60_000 }, rows)).toBe(false);
   });
-  it("is false for an empty board: its window can end before the hero leaves", () => {
-    expect(allAfter([], hero)).toBe(false);
+  it("holds for an empty board only when the hero leaves inside its window", () => {
+    expect(allAfter([], hero, rows)).toBe(true);
+    expect(allAfter([], hero, [])).toBe(false);
   });
 });

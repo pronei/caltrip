@@ -131,6 +131,17 @@ describe("the desk board beside the hero", () => {
     expect(heading()).toBe("Next trains · Millbrae southbound");
     expect(sub()).toBeUndefined();
   });
+  it("an empty board is headed by the hero only when the hero leaves inside the board's three hours", async () => {
+    const said = () => host.querySelector('[aria-labelledby="desk-board"]')!.textContent;
+    await open(`/?at=${encodeURIComponent("2026-12-29T02:09:00-08:00")}`); // the 102 leaves at 4:55
+    await until(() => expect(said()).toContain("No more trains this way"));
+    expect(heading()).toBe("After the 102");
+  });
+  it("an empty board whose three hours end before the hero leaves isn't headed by it", async () => {
+    await open(`/?at=${encodeURIComponent("2026-12-29T01:44:00-08:00")}`);
+    await until(() => expect(host.querySelector('[aria-labelledby="desk-board"]')!.textContent).toContain("No more trains this way"));
+    expect(heading()).toBe("Next trains · San Francisco southbound");
+  });
   it("with ?at, is headed by that moment's hero", async () => {
     await open(`/?at=${encodeURIComponent(EVENING)}`);
     await until(() => expect(heading()).toBe(`After the ${next(SFPA, EVENING)[0]}`));
