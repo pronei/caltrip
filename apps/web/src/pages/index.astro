@@ -107,7 +107,7 @@ const day = (date: string) => pairDay(from, to, date);
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
       </ul>
-      <a class="more" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
+      <a class="ct-more" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
     </section>
 
     <section class="card desk" aria-labelledby="desk-line">
@@ -118,7 +118,7 @@ const day = (date: string) => pairDay(from, to, date);
       <LineStrip stations={line} trains={sc.glance} trip={SAVED_TRIP} width={560} sourceText={{ illustrative: "illustrative, from the fixture scenario" }} />
       <LineStripKey solidLabel="Illustrative (fixture)" hollowLabel="From the timetable" />
       <Provenance source="illustrative" detail="Positions are estimated from the published weekday timetable at 5:57 PM; the solid trains' delays and boarding are the fixture's." />
-      <a class="more" href="/map">Open the live map</a>
+      <a class="ct-more" href="/map">Open the live map</a>
     </section>
 
     <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
@@ -148,7 +148,6 @@ const day = (date: string) => pairDay(from, to, date);
     .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
     .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
     .rows li + li { border-top: 1px solid var(--ct-hairline); }
-    .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
     .glance-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
   }
   .nojs { gap: var(--ct-space-4); }

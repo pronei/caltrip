@@ -56,7 +56,7 @@
 }
 .actionButton {
   min-height: var(--ct-target); padding: 0 var(--ct-space-2); border: 0; border-radius: var(--ct-radius-control);
-  background: transparent; color: var(--ct-link); font: inherit; font-size: 14px; line-height: 20px; font-weight: 700;
+  background: transparent; color: var(--ct-ink); font: inherit; font-size: 14px; line-height: 20px; font-weight: 700;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 .actionButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }

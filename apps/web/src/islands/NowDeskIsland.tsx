@@ -135,7 +135,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
         {/* The live label shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
-          <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
+          <a className="ct-more" href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
           {loaded === "offline" || moment ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
@@ -161,7 +161,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
               </>
             )}
         </div>
-        <a className={s.more} href="/map">Open the live map</a>
+        <a className="ct-more" href="/map">Open the live map</a>
       </section>
       <Provenance source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
