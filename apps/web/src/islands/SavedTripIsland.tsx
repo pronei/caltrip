@@ -151,8 +151,9 @@ export default function SavedTripIsland({ trip, saved, stations, rides, below }:
           // From 960px the board beside the hero lists these trains with their destinations (docs/screens/now.md › The hero).
           alsoLeavingClassName={s.alsoNarrow}
           remind={remind}
+          className={s.pane}
         />
-        <a className={s.onMap} href={`/map/?train=${t.train}`}>See the {t.train} on the map</a>
+        <a className={`ct-more ${s.onMap}`} href={`/map/?train=${t.train}`}>See the {t.train} on the map</a>
         {/* Under the hero, in the order they can arrive, so what comes later never pushes what is already placed (#114):
             the route status (its line held from the start, the line-wide alerts filling it), the tip (from the schedule, or when 511 makes the hero late),
             then the line about where the delays came from. */}
@@ -214,6 +215,7 @@ function Empty({ reason, why, pair, saved, stations, name, Fields, onSave }: { r
   return (
     <EmptyState
       headingLevel={1}
+      className={s.form}
       title={title}
       body={body}
       action={Fields ? <form className={s.picker} action="/plan" method="get" onSubmit={save}>

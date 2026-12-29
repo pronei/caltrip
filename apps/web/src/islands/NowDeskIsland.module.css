@@ -1,18 +1,22 @@
-.desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+/* The sections are items of the page's grid (index.astro): the board is the main card's right pane, the line spans the
+   row under it. Only drawn from 960px, so no media query. */
+.desk { display: flex; flex-direction: column; gap: var(--ct-space-3); min-width: 0; }
+.pane { grid-area: 1 / 2; align-self: stretch; box-sizing: border-box; padding: var(--ct-space-6); border-left: 1px solid var(--ct-hairline); }
+.desk.line { grid-area: 2 / 1 / 3 / -1; padding: var(--ct-space-6); }
+.source { grid-column: 1 / -1; }
 /* The board's heading and, beside it, whose departures these are. */
 .boardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-3); }
 .sub { color: var(--ct-ink-3); }
 .rows { position: relative; list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
 .rows li + li { border-top: 1px solid var(--ct-hairline); }
-.more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
 /* The line at a glance: the heading with its InfoTip (44px, so the row is as tall before and after hydration). */
-.head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
-.head h2 { margin: 0; }
+.head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
+.head h2 { margin: 0 auto 0 0; }
 /* Where the positions came from: one or two lines once they load, held at that height from the start (#95). */
 .glanceFoot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1) var(--ct-space-3); min-height: 40px; }
 .status { margin: 0; color: var(--ct-ink-2); font-size: 14px; }
-/* The board's link and its live label in one row that never wraps. */
-.boardFoot { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-3); min-height: var(--ct-target); }
+/* The board's link and its live label in one row that never wraps, at the pane's bottom. */
+.boardFoot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-3); min-height: var(--ct-target); }
 .boardFoot > :last-child:not(a) { flex: none; }
 .muted { color: var(--ct-ink-3); }
 /* Hold the space of what loads after hydration (#95): four DepartureRows, and the glance's strip, whose box is in the

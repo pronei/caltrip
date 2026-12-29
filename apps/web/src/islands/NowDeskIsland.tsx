@@ -123,7 +123,7 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
 
   return (
     <>
-      <section className={`card ${s.desk}`} aria-labelledby="desk-board">
+      <section className={`${s.desk} ${s.pane}`} aria-labelledby="desk-board">
         <div className={s.boardHead}>
           <h2 id="desk-board" className="ct-text-heading">{heading.title}</h2>
           {heading.sub ? <span className={`ct-text-small ${s.sub}`}>{heading.sub}</span> : null}
@@ -143,17 +143,18 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
         {/* The live label shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
-          <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
+          <a className="ct-more" href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
           {loaded === "offline" || moment ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
-      <section className={`card ${s.desk}`} aria-labelledby="desk-line">
+      <section className={`card ${s.desk} ${s.line}`} aria-labelledby="desk-line">
         <div className={s.head}>
           <h2 id="desk-line" className="ct-text-heading">The line at a glance</h2>
+          <a className="ct-more" href="/map">Open the live map</a>
           <GlanceTip />
         </div>
         <div className={s.lines} style={{ minHeight: LINE_STRIP_HEIGHT }}>
-          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={560} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording", estimated: "estimated from the recording's stop times" } : undefined} /> : null}
+          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={1144} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording", estimated: "estimated from the recording's stop times" } : undefined} /> : null}
         </div>
         <LineStripKey solidLabel={fleet?.source === "replay" ? "From a 511 recording" : "Live from 511"} hollowLabel="Estimated" />
         <div className={s.glanceFoot}>
@@ -169,9 +170,8 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
               </>
             )}
         </div>
-        <a className={s.more} href="/map">Open the live map</a>
       </section>
-      <Provenance source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
+      <Provenance className={s.source} source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
   );
 }
