@@ -1,4 +1,7 @@
 .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+/* The board's heading and, beside it, whose departures these are. */
+.boardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-3); }
+.sub { color: var(--ct-ink-3); }
 .rows { position: relative; list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
 .rows li + li { border-top: 1px solid var(--ct-hairline); }
 .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }

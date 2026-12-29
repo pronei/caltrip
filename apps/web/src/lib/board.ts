@@ -5,6 +5,8 @@
 import { localParts, runsOn, serviceTimeToEpoch, shiftDate, type DepartureStatus, type Direction, type PairSource, type Provenance, type Service } from "@caltrip/data";
 import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
 
+export { boardHeading } from "./board-heading";
+
 export interface BoardRow {
   train: number;
   service: Service;
@@ -90,3 +92,9 @@ export function deskRows(rows: BoardRow[], direction: Direction, hero: HeroTrain
     .filter((r) => r.direction === direction && r.status !== "departed" && !(hero && r.train === hero.train && r.departsAt === hero.departsAt))
     .slice(0, limit);
 }
+
+/**
+ * Whether the board can be headed "After the <hero's train>": no listed train leaves before it. One can, when it
+ * doesn't call at the rider's stop (Millbrae to Tamien: the trains that end at San Jose), or when it is running late.
+ */
+export const allAfter = (rows: BoardRow[], hero: HeroTrain): boolean => rows.every((r) => (r.expectedAt ?? r.departsAt) >= hero.departsAt);
