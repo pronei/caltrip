@@ -40,7 +40,13 @@
   };
   const longPair = () => h(SavedTrip, {
     from: "South San Francisco", to: "San Jose Diridon", train: 122, service: "local", departs: "10:40", arrives: "11:42",
-    stops: [{ name: "San Bruno", time: "10:43" }, { name: "San Jose Diridon", time: "11:42", isYours: true }], fare: "$8.50", now: new Date(2026, 9, 22, 10, 5), source: "schedule"
+    stops: [
+      { name: "San Bruno", time: "10:43" }, { name: "Millbrae", time: "10:46" }, { name: "Burlingame", time: "10:50" }, { name: "San Mateo", time: "10:53" },
+      { name: "Hayward Park", time: "10:55" }, { name: "Hillsdale", time: "10:57" }, { name: "Belmont", time: "11:01" }, { name: "San Carlos", time: "11:03" },
+      { name: "Redwood City", time: "11:07" }, { name: "Menlo Park", time: "11:11" }, { name: "Palo Alto", time: "11:14" }, { name: "California Avenue", time: "11:17" },
+      { name: "San Antonio", time: "11:21" }, { name: "Mountain View", time: "11:24" }, { name: "Sunnyvale", time: "11:28" }, { name: "Lawrence", time: "11:31" },
+      { name: "Santa Clara", time: "11:36" }, { name: "San Jose Diridon", time: "11:42", isYours: true }
+    ], fare: "$10.75", now: new Date(2026, 9, 22, 10, 5), source: "schedule"
   });
   const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), evening("preview-also-hidden", reminder), evening("preview-also-hidden", blocked), twoMinutes(false), twoMinutes(true), lastTrain(),
     // By its own width: the two times on one row at 640px, stacked at 400px, where a long pair's title wraps.
