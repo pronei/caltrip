@@ -235,7 +235,7 @@
 /* Put away with a train picked: the glance floats at the top right beside the column (360 wide, top 16, right 72). */
 .floatGlance {
   position: absolute; z-index: 3; top: 16px; right: 72px; width: 360px; min-height: 76px; box-sizing: border-box; margin: 0; padding: var(--ct-space-3) var(--ct-space-4);
-  border: 0; border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-border);
+  border: 0; border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border);
   color: var(--ct-ink); font: inherit; font-family: var(--ct-font-sans); text-align: left; cursor: pointer;
 }
 .floatGlance:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }

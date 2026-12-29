@@ -142,4 +142,9 @@ describe("type, corners and the card's edge", () => {
     expect(style("label")).toEqual({ name: "label", fontSize: "13px", lineHeight: "16px", fontWeight: 500 });
     expect(style("badge").textTransform).toBe("uppercase");
   });
+  const tok = (group: "radius" | "shadow", n: string): string => tokens[group].tokens.find((t: { name: string }) => t.name === n)!.value;
+  it("corners step down, and a resting card is an edge with a 1px shadow", () => {
+    expect([tok("radius", "radius-control"), tok("radius", "radius-card"), tok("radius", "radius-hero")]).toEqual(["10px", "14px", "18px"]);
+    expect(tok("shadow", "shadow-card")).toBe("0 0 0 1px var(--ct-border), 0 1px 2px rgba(21,23,28,.05)");
+  });
 });

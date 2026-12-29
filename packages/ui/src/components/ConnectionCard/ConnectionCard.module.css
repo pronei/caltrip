@@ -1,4 +1,4 @@
-.root { border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline); font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.root { border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid transparent; box-shadow: var(--ct-shadow-card); font-family: var(--ct-font-sans); color: var(--ct-ink); }
 .heading { margin: 0; font: inherit; }
 .toggle {
   display: grid; grid-template-columns: 36px 1fr 20px; align-items: center; gap: var(--ct-space-3); width: 100%;

@@ -2,7 +2,7 @@
 .count { font-size: 13px; color: var(--ct-ink-3); }
 .zone { display: flex; flex-direction: column; gap: var(--ct-space-1); }
 .zone h2 { color: var(--ct-ink-3); }
-.list { list-style: none; margin: 0; padding: var(--ct-space-1) 0; background: var(--ct-surface); border-radius: var(--ct-radius-card); }
+.list { list-style: none; margin: 0; padding: var(--ct-space-1) 0; background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
 .list li + li { border-top: 1px solid var(--ct-hairline); }
 .list a { display: flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
 .list a:hover { background: var(--ct-surface-2); }
@@ -15,7 +15,7 @@
 .note { margin: var(--ct-space-2) 0 0; font-size: 15px; color: var(--ct-ink-2); }
 .note:empty { margin: 0; } /* stays in the tree, so its text is announced when it arrives */
 .places { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); }
-.card { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3) var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); }
+.card { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3) var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
 .placeName { margin: 0; font-size: 17px; font-weight: 800; color: var(--ct-ink); }
 .names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .meta { margin: 0; font-size: 14px; color: var(--ct-ink-2); }

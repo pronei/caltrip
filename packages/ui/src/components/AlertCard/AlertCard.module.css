@@ -1,9 +1,9 @@
 .root {
   position: relative; display: grid; gap: var(--ct-space-1); padding: var(--ct-space-4); box-sizing: border-box;
-  border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline);
+  border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid transparent; box-shadow: 0 0 0 1px var(--ct-border);
   color: var(--ct-ink); text-decoration: none; font-family: var(--ct-font-sans);
 }
-.yours { border-color: var(--ct-border); box-shadow: var(--ct-shadow-card); }
+.yours { box-shadow: var(--ct-shadow-card); }
 .meta { display: inline-flex; align-items: center; gap: var(--ct-space-2); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ct-ink-3); }
 .mark { width: 10px; height: 10px; flex: none; border-radius: 2px; }
 .minor { background: var(--ct-late); }

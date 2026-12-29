@@ -128,11 +128,11 @@
   --ct-target: 44px;
   --ct-tab-bar: 72px;
   --ct-radius-badge: 6px;
-  --ct-radius-control: 14px;
-  --ct-radius-card: 18px;
-  --ct-radius-hero: 22px;
+  --ct-radius-control: 10px;
+  --ct-radius-card: 14px;
+  --ct-radius-hero: 18px;
   --ct-radius-pill: 999px;
-  --ct-shadow-card: 0 1px 2px rgba(21,23,28,.06), 0 10px 30px rgba(21,23,28,.06);
+  --ct-shadow-card: 0 0 0 1px var(--ct-border), 0 1px 2px rgba(21,23,28,.05);
   --ct-shadow-sheet: 0 1px 2px rgba(21,23,28,.06), 0 10px 30px rgba(21,23,28,.08);
   --ct-shadow-float: 0 1px 2px rgba(21,23,28,.08);
 }

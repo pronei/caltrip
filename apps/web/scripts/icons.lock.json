@@ -3,7 +3,7 @@
   "sources": {
     "packages/ui/src/brand/caltrip-icon-light.svg": "ccb7abd7b09dd218a9c39b55bc0b74ce482449a4b0c38843bd50df94059ec814",
     "packages/ui/src/brand/caltrip-logo-light.svg": "be3fdc1cb695b9ee6ed809de8632f598a21957e9d76b163666af1d0800f3f153",
-    "packages/ui/src/tokens/tokens.json": "0bc2f65c175883fa07920d35d4066f2adefec0e6b151d03b1531c5999b2f7863",
+    "packages/ui/src/tokens/tokens.json": "734695a43b8474feb55879e8c7c9f6c4fd852c19aa9b683b2767566a77208195",
     "apps/web/node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2": "8f704806dbedeaaeca334b11ec348bc3ac3a439d6431544b3afb54f534ee4967",
     "apps/web/scripts/build-icons.mjs": "ffe1bfb24593c61d0dfc7b9c1cda1b415b0bcb9336a8f373491a5247ee20ba5c"
   },
