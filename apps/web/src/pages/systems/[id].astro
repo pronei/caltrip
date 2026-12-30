@@ -54,7 +54,8 @@ const facts = systemFacts(id, { lines: lines.length, stations: pageNetwork().sta
   /* The line's own colour in an ink casing, as the map's keys, so a pale one (BART's yellow) still reads. */
   .swatch { flex: none; width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px var(--ct-ink); }
   .links { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-6); }
-  .links a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
+  /* ct-more's own box, so the target is 44px before and after that class has its look (WP33). */
+  .links a { display: inline-block; box-sizing: border-box; min-height: var(--ct-target); padding-block: calc((var(--ct-target) - 1.375em) / 2); line-height: 1.375; }
   .lacks { color: var(--ct-ink-2); }
   @media (min-width: 960px) {
     .system { padding: var(--ct-space-6); }
