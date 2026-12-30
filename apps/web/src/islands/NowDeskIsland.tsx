@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DepartureRow, InfoTip, LineStripKey, LINE_STRIP_HEIGHT, Provenance, type LineStripStation, type LineStripTrain } from "@caltrip/ui";
 import type { StationView, VehiclesView } from "@caltrip/data/live/browser";
 import type { BoardRow } from "../lib/board";
+import { boardHeading } from "../lib/board-heading";
 import { heardFrom, useLive, useNow } from "../lib/live";
 import { positionsNote } from "../lib/positions";
 import { momentAsked, onTripSaved, SAVED_TRIP_KEY } from "../lib/saved-trip";
@@ -87,15 +88,21 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
   }, []);
 
   const minute = now ? Math.floor(now.getTime() / 60_000) : 0;
-  const rows: BoardRow[] | null = useMemo(() => {
+  const board: { rows: BoardRow[]; after: { train: number } | null } | null = useMemo(() => {
     // No file yet for a pair just saved from another station: its board is on the way.
     const src = loaded && loaded !== "offline" ? loaded.srcs[pair.from] : null;
     if (!loaded || loaded === "offline" || !src || !boardNow) return null;
     const all = loaded.board.boardAt(src, pair.from, boardNow, 0, 180, loaded.board.LATE_SLACK);
     // The hero's train is the hero, so the board lists the four after it (docs/screens/now.md › Desktop).
     const h = hasHero ? loaded.hero.heroAt(src, loaded.fares, pair, boardNow, name, rides) : null;
-    return loaded.board.deskRows(loaded.board.liveBoard(all, live?.view ?? null, boardNow, 0, 180), direction, h ? { train: Number(h.trip.train), departsAt: h.departsAt } : null);
+    const leaving = loaded.board.liveBoard(all, live?.view ?? null, boardNow, 0, 180);
+    const train = Number(h?.trip.train);
+    const hero = h ? { train, departsAt: h.departsAt, expectedAt: leaving.find((r) => r.train === train && r.departsAt === h.departsAt)?.expectedAt } : null;
+    const rows = loaded.board.deskRows(leaving, direction, hero);
+    return { rows, after: hero && loaded.board.allAfter(rows, hero, leaving) ? hero : null };
   }, [loaded, minute, moment, live?.view, pair.from, pair.to, direction, hasHero]);
+  const rows = board?.rows ?? null;
+  const heading = boardHeading(board?.after ?? null, name(pair.from), direction);
   // Where the trains are: the timetable's estimate at this minute, with 511's last positions over it, and 511's delays
   // for the trains it has at the rider's station. Positions move only when 511 reports again, and how often the live
   // service asks depends on its keys (`everySeconds`, on the network view; this island holds only the vehicles view,
@@ -118,8 +125,11 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
 
   return (
     <>
-      <section className={`card ${s.desk}`} aria-labelledby="desk-board">
-        <h2 id="desk-board" className="ct-text-heading">Next trains · {name(pair.from)} {direction === "sb" ? "southbound" : "northbound"}</h2>
+      <section className={`${s.desk} ${s.pane}`} aria-labelledby="desk-board">
+        <div className={s.boardHead}>
+          <h2 id="desk-board" className="ct-text-heading">{heading.title}</h2>
+          {heading.sub ? <span className={`ct-text-small ${s.sub}`}>{heading.sub}</span> : null}
+        </div>
         <div className={s.board}>
         {loaded === "offline" ? status("Can't load the timetable: you seem to be offline.")
           : !rows ? status("Loading the next trains…")
@@ -135,17 +145,18 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
         {/* The live label shares the link's 44px row, so when 511's values arrive it moves nothing (#114: on its own line
             under the rows it pushed the line at a glance down 31px). */}
         <div className={s.boardFoot}>
-          <a className={s.more} href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
+          <a className="ct-more" href={`/stations/${pair.from}`}>All departures at {name(pair.from)}</a>
           {loaded === "offline" || moment ? null : <PageSources of="now" live={live} used={Boolean(anyLive)} align="end" />}
         </div>
       </section>
-      <section className={`card ${s.desk}`} aria-labelledby="desk-line">
+      <section className={`card ${s.desk} ${s.line}`} aria-labelledby="desk-line">
         <div className={s.head}>
           <h2 id="desk-line" className="ct-text-heading">The line at a glance</h2>
+          <a className="ct-more" href="/map">Open the live map</a>
           <GlanceTip />
         </div>
         <div className={s.lines} style={{ minHeight: LINE_STRIP_HEIGHT }}>
-          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={560} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording", estimated: "estimated from the recording's stop times" } : undefined} /> : null}
+          {Strip ? <Strip stations={line} trains={trains} trip={pair} width={1144} sourceText={fleet?.source === "replay" ? { illustrative: "from a replayed 511 recording", estimated: "estimated from the recording's stop times" } : undefined} /> : null}
         </div>
         <LineStripKey solidLabel={fleet?.source === "replay" ? "From a 511 recording" : "Live from 511"} hollowLabel="Estimated" />
         <div className={s.glanceFoot}>
@@ -161,9 +172,8 @@ export default function NowDeskIsland({ saved, stations, rides, line, timetableU
               </>
             )}
         </div>
-        <a className={s.more} href="/map">Open the live map</a>
       </section>
-      <Provenance source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
+      <Provenance className={s.source} source={anyLive ? undefined : "schedule"} detail={anyLive ? "Times are the published timetable; delays are from 511." : undefined} />
     </>
   );
 }

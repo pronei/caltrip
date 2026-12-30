@@ -1,4 +1,4 @@
-<!-- @dsCard group="Trains" height=6400 -->
+<!-- @dsCard group="Trains" height=8400 -->
 <div id="root" style="padding:16px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:16px;background:var(--ct-canvas)"></div></div>
 <style>.preview-also-hidden { display: none; }</style>
@@ -38,6 +38,19 @@
     button: { state: "blocked", onPress: () => {} },
     note: { state: "blocked", lead: 10, help: "Notifications are off for this site. Turn them on in the browser's site settings, or use the calendar.", calendarHref: "#ics", calendarDownload: "caltrip-train-526.ics" }
   };
-  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), evening("preview-also-hidden", reminder), evening("preview-also-hidden", blocked), twoMinutes(false), twoMinutes(true), lastTrain());
+  const longPair = () => h(SavedTrip, {
+    from: "South San Francisco", to: "San Jose Diridon", train: 122, service: "local", departs: "10:40", arrives: "11:42",
+    stops: [
+      { name: "San Bruno", time: "10:43" }, { name: "Millbrae", time: "10:46" }, { name: "Burlingame", time: "10:50" }, { name: "San Mateo", time: "10:53" },
+      { name: "Hayward Park", time: "10:55" }, { name: "Hillsdale", time: "10:57" }, { name: "Belmont", time: "11:01" }, { name: "San Carlos", time: "11:03" },
+      { name: "Redwood City", time: "11:07" }, { name: "Menlo Park", time: "11:11" }, { name: "Palo Alto", time: "11:14" }, { name: "California Avenue", time: "11:17" },
+      { name: "San Antonio", time: "11:21" }, { name: "Mountain View", time: "11:24" }, { name: "Sunnyvale", time: "11:28" }, { name: "Lawrence", time: "11:31" },
+      { name: "Santa Clara", time: "11:36" }, { name: "San Jose Diridon", time: "11:42", isYours: true }
+    ], fare: "$10.75", now: new Date(2026, 9, 22, 10, 5), source: "schedule"
+  });
+  const demo = () => h("div", { style: { display: "grid", gap: "16px" } }, evening(), evening("preview-also-hidden", reminder), evening("preview-also-hidden", blocked), twoMinutes(false), twoMinutes(true), lastTrain(),
+    // By its own width: the two times on one row at 640px, stacked at 400px, where a long pair's title wraps.
+    h("div", { style: { width: "640px" } }, evening("preview-also-hidden", reminder)),
+    h("div", { style: { width: "400px" } }, longPair()));
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

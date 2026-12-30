@@ -24,7 +24,7 @@ type Props = {
 
 /**
  * From, a swap button and To: the one set of station fields on Plan's and Timetable's bar (`components/StationBar.tsx`)
- * and in Now's forms (the saved-trip form and the Plan a trip card). Choosing the other end's station swaps the two,
+ * and in Now's saved-trip form. Choosing the other end's station swaps the two,
  * so origin and destination never match.
  */
 export function StationFields({ stations, pair, onChange: emit, hydrated, saved }: Props) {
@@ -54,7 +54,7 @@ export function StationFields({ stations, pair, onChange: emit, hydrated, saved 
   return (
     <div className={s.od}>
       {field("from", false, "ct-js-only")}
-      <button type="button" data-swap className={`${s.swap} ct-js-only`} aria-label="Swap origin and destination" onClick={() => change({ from: pair.to, to: pair.from })}>
+      <button type="button" className={`${s.swap} ct-js-only`} aria-label="Swap origin and destination" onClick={() => change({ from: pair.to, to: pair.from })}>
         <Icon name="arrow-swap" size={20} />
       </button>
       {field("to", false, "ct-js-only")}
