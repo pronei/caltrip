@@ -11,7 +11,7 @@ Shared rules: [`../screens.md`](../screens.md).
 `components/SystemStore.astro`, an inline script in the head, keeps the last system in `caltrip.system`. Three rules:
 
 1. **Another system's page stores itself.**
-2. **`/?system=caltrain` stores Caltrain and stays.** It is Caltrain's address in the bar on every page, and on links that speak of a Caltrain trip (Ride's "← Now", the 404's). The `#rang=` a tap on a reminder opens does the same.
+2. **`/?system=caltrain` stores Caltrain and stays.** It is Caltrain's address in the bar on every page, and on links that speak of a Caltrain trip (Ride's "← Now", the 404's). The `#rang=` a tap on a reminder opens does the same, and so does a tap that finds Now already open (`islands/useReminder.ts`).
 3. **`/` with nothing after it goes to the system stored**, before first paint, when that is one of the five by name. Any query or hash keeps the rider here: `?trip=none`, `?at=…`. So does a stored value that is no system, or storage that is blocked.
 
 The Now tab, the brand link and the map's home arrow point at `/`, so they follow the choice.

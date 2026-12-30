@@ -51,10 +51,12 @@ export interface ReminderPayload {
   url: string;
 }
 
-/** What the service worker tells open pages once it has shown a reminder. */
+/** What the service worker tells open pages once it has shown a reminder, and the one a tap on it brings forward. */
 export interface ReminderFired {
   type: "caltrip-reminder-fired";
   id: string;
+  /** The rider tapped it and this page was already open. */
+  tapped?: true;
 }
 
 const CODES = ["push-off", "bad-request", "origin", "too-many", "operator", "unknown-trip", "mismatch", "lead", "past", "too-far", "endpoint-host", "cancelled", "full", "too-large", "content-type", "too-many-requests"] as const;

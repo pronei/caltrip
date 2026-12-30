@@ -7,6 +7,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import type { ReminderFired, ReminderReceipt, ReminderTrip } from "@caltrip/data/live/reminders";
 import type { RemindButtonProps, RemindNoteProps, RemindState, ToastMessage } from "@caltrip/ui";
 import { LIVE_URL } from "../lib/mode";
+import { SYSTEM_KEY } from "../lib/system";
 
 /** A departure to be reminded of. `scheduledAt` carries the stop's own offset: the button's time is read in it. */
 export interface ReminderTarget extends ReminderTrip {
@@ -145,7 +146,11 @@ export function useReminder(target: ReminderTarget | null, { offsetMs = 0, clock
     };
     const fired = (e: MessageEvent) => {
       const m = e.data as ReminderFired | null;
-      if (m?.type === "caltrip-reminder-fired") rang(m.id);
+      if (m?.type !== "caltrip-reminder-fired") return;
+      rang(m.id);
+      // A tap is about a Caltrain train, whatever system another tab chose since. One that opens the page has the head
+      // script do this (components/SystemStore.astro).
+      if (m.tapped) try { localStorage.setItem(SYSTEM_KEY, "caltrain"); } catch { /* not kept */ }
     };
     // Opened from the notification: the worker puts the reminder's id in the address (sw.js.ts).
     const tapped = () => {

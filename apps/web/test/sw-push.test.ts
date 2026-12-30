@@ -76,7 +76,7 @@ describe("a tap on it", () => {
     await worker([plan, now]).tap({ url: "/", id: "r1" });
     expect(now.focus).toHaveBeenCalledOnce();
     expect(now.navigate).not.toHaveBeenCalled();
-    expect(now.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "caltrip-reminder-fired", id: "r1" });
+    expect(now.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "caltrip-reminder-fired", id: "r1", tapped: true });
     expect(plan.focus).not.toHaveBeenCalled();
   });
 
