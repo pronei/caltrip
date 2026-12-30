@@ -1,6 +1,8 @@
-<!-- @dsCard group="Map" height=980 -->
+<!-- @dsCard group="Map" height=1800 -->
 <div id="root" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div>
-<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div></div>
+<div id="wide" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:1144px"></div>
+<div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:620px"></div>
+<div id="wide-dark" style="display:grid;gap:12px;padding:20px;background:var(--ct-surface);max-width:1144px"></div></div>
 <script>
   const { createElement: h } = window.React;
   const { LineStrip, LineStripKey, Provenance } = window.Caltrain;
@@ -30,5 +32,10 @@
       { stationId: "redwood-city", label: "Bus bridge" }, { stationId: "menlo-park", label: "Delays" } ] }),
     h(Provenance, { source: "illustrative", detail: "The trains, their positions and delays are [ILLUSTRATIVE]; the stations and their spacing are from the GTFS shapes." })
   );
+  // At 1144px, as wide as a desktop frame: the Express stops that have room are named too.
+  const wide = () => h(React.Fragment, null,
+    h("p", { style: { margin: 0, font: "700 12px var(--ct-font-sans)", color: "var(--ct-ink-3)" } }, "At 1144px: Express stops are named where there is room ([ILLUSTRATIVE] trains)"),
+    h(LineStrip, { stations, trains, trip: { from: "san-francisco", to: "palo-alto" }, width: 1144 }));
+  for (const id of ["wide", "wide-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(wide());
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

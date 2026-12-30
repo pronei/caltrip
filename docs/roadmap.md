@@ -12,14 +12,11 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
-| any time, all four together | [WP33 Kit refinements](roadmap/wp33-kit-refinements.md): headings at 650, links in ink, the active tab without red, cards as an edge and a 1px shadow, labels in sentence case, across the kit and the app | #283 | now |
-| any time | [WP34 Now's desktop layout](roadmap/wp34-now-wide.md): one wide card with the next trains in it, the line at a glance at full width, no Plan a trip card | #284 | now |
-| any time | [WP36 The line strip names more stations](roadmap/wp36-linestrip-names.md) when it has the room | #286 | now |
 | last | [WP6 Release check](roadmap/wp6-release.md): publish the Design System, canvas parity, every route | #72 | held by the owner until there is "substantial work to be designed first" |
 
 WP25 and WP27 share `islands/BayMap.tsx` and the kit's Sheet; whoever merges second rebases. WP25 meets the Lines view at `?stop=`: until it lands, the Lines pane's own station card stands in.
 
-WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.md`](roadmap/now-systems.md): what the owner decided, the calls made, what was left out; sketches in [`design/now-systems/`](design/now-systems/README.md)). All four start from `main` at once and each owns its files outright. They meet in three places, each named in the briefs: the action links on Now that WP33 restyles and WP34 moves (both write the class `ct-more`); two lines of `pages/index.astro` that WP35 adds to WP34's page; and the list of files WP33's new style test skips until their owner merges. Whoever merges second rebases, and any order leaves `main` right. Until WP36 merges, WP34's wider strip names three stations.
+WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.md`](roadmap/now-systems.md): what the owner decided, the calls made, what was left out; sketches in [`design/now-systems/`](design/now-systems/README.md)). All four start from `main` at once and each owns its files outright. They meet in three places, each named in the briefs: the action links on Now that WP33 restyles and WP34 moves (both write the class `ct-more`); two lines of `pages/index.astro` that WP35 adds to WP34's page; and the list of files WP33's new style test skips until their owner merges. Whoever merges second rebases, and any order leaves `main` right.
 
 **Leftovers of finished work** (issues still open):
 

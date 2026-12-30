@@ -2,8 +2,6 @@
 import Base from "../layouts/Base.astro";
 import SavedTripIsland, { TipCard } from "../islands/SavedTripIsland";
 import NowDeskIsland, { GlanceTip } from "../islands/NowDeskIsland";
-import PlanCardIsland from "../islands/PlanCardIsland";
-import { StationFields } from "../islands/StationFields";
 import DayTimes from "../components/DayTimes.astro";
 import NoScript from "../components/NoScript.astro";
 import SystemBar from "../components/SystemBar.astro";
@@ -14,6 +12,7 @@ import {
   board, minutesUntil, pairDay, rideTrains, sortedAlerts, stationName, stopsBetween, svc, terminus,
 } from "../lib/schedule";
 import { tipFor } from "../lib/hero";
+import { boardHeading } from "../lib/board-heading";
 import { SCENARIO } from "../lib/mode";
 import { lineStations, stripTrains } from "../lib/line";
 import { firstPaint, mapStations } from "../map/server";
@@ -44,12 +43,13 @@ const sc = SCENARIO ? (() => {
   const tip = tipFor({ ...trip, alsoLeaving: trip.alsoLeaving.map((r) => ({ ...r, service: r.service as string })) }, next.status === "cancelled");
   // Desktop: the live board, and the line at a glance with the scenario's trains at 5:57 PM (timetable positions,
   // with the fixture's delays and boarding: illustrative).
-  const live = board(from, "sb").filter((d) => d.status !== "departed").slice(0, 4);
+  const live = board(from, "sb").filter((d) => d.status !== "departed" && d.train !== next.train).slice(0, 4);
+  const heading = boardHeading(next, stationName(from), "sb");
   const glance = stripTrains(line, firstPaint().vehicles, delays(fx.realtime));
   const alerts = sortedAlerts();
   const mine = alerts.filter((a) => a.affectsYou);
   const elsewhere = alerts.find((a) => !a.affectsYou && a.alert.severity !== "planned");
-  return { trip, tip, live, glance, mine, elsewhere };
+  return { trip, tip, live, heading, glance, mine, elsewhere };
 })() : null;
 
 // Without the scenario: the whole day for the default pair, for readers without script.
@@ -89,51 +89,42 @@ const day = (date: string) => pairDay(from, to, date);
 
     <div class="stack side">
 
-
-    <section class="card desk" aria-labelledby="desk-plan">
-      <h2 id="desk-plan" class="ct-text-heading">Plan a trip</h2>
-      {/* The fields drawn here, without script of their own; the card fetches the live ones as it hydrates (#250). */}
-      <PlanCardIsland client:media="(min-width: 960px)" stations={PICKER_STATIONS} pair={SAVED_TRIP}>
-        <StationFields stations={PICKER_STATIONS} pair={SAVED_TRIP} onChange={() => {}} hydrated={false} />
-      </PlanCardIsland>
-      {/* Until the card hydrates its drawn fields are buttons that do nothing: keep a press on From or To, and apply a
-          swap to the drawn selects, so the card can hand them to the live fields (PlanCardIsland reads them). */}
-      <script is:inline>addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("form[data-plan-card] button[type=button]"),f=b&&b.form,a,c,v;if(!f||f.dataset.live)return;if(b.hasAttribute("data-swap")){f.dataset.swaps=(+f.dataset.swaps||0)+1;a=f.elements.from;c=f.elements.to;if(a&&c){v=a.value;a.value=c.value;c.value=v}}else f.dataset.pressed=[].indexOf.call(f.querySelectorAll("button"),b)},true)</script>
-    </section>
-
     {sc ? (
       <>
-    <section class="card desk" aria-labelledby="desk-board">
-      <h2 id="desk-board" class="ct-text-heading">Live board · {stationName(from)} southbound</h2>
+    <section class="desk board" aria-labelledby="desk-board">
+      <div class="board-head">
+        <h2 id="desk-board" class="ct-text-heading">{sc.heading.title}</h2>
+        <span class="ct-text-small muted">{sc.heading.sub}</span>
+      </div>
       <ul class="rows">
         {sc.live.map((d) => (
           <li><DepartureRow train={d.train} service={svc(d.service)} departs={d.departs} destination={stationName(terminus(d.train)!)}
             delayMinutes={d.delayMinutes} track={d.track} minutesUntil={minutesUntil(d.departs)} href={`/ride/${d.train}`} /></li>
         ))}
       </ul>
-      <a class="more" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
+      <a class="ct-more board-foot" href={`/stations/${from}`}>All departures at {stationName(from)}</a>
     </section>
 
-    <section class="card desk" aria-labelledby="desk-line">
+    <section class="card desk line" aria-labelledby="desk-line">
       <div class="glance-head">
         <h2 id="desk-line" class="ct-text-heading">The line at a glance</h2>
+        <a class="ct-more" href="/map">Open the live map</a>
         <GlanceTip client:media="(min-width: 960px)" illustrative />
       </div>
-      <LineStrip stations={line} trains={sc.glance} trip={SAVED_TRIP} width={560} sourceText={{ illustrative: "illustrative, from the fixture scenario" }} />
+      <LineStrip stations={line} trains={sc.glance} trip={SAVED_TRIP} width={1144} sourceText={{ illustrative: "illustrative, from the fixture scenario" }} />
       <LineStripKey solidLabel="Illustrative (fixture)" hollowLabel="From the timetable" />
       <Provenance source="illustrative" detail="Positions are estimated from the published weekday timetable at 5:57 PM; the solid trains' delays and boarding are the fixture's." />
-      <a class="more" href="/map">Open the live map</a>
     </section>
 
-    <Provenance source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
-    <NoScript><p class="ct-text-small muted">Without script this page shows the San Francisco to Palo Alto trip at the prototype's moment, 5:57 PM on Thursday, October 22; your saved trip and late-night times need script.</p></NoScript>
+    <Provenance className="desk-note" source="illustrative" detail="Train times are from the published weekday timetable; tracks, delays and live status are illustrative." />
+    <NoScript><p class="ct-text-small muted note">Without script this page shows the San Francisco to Palo Alto trip at the prototype's moment, 5:57 PM on Thursday, October 22; your saved trip and late-night times need script.</p></NoScript>
       </>
     ) : (
-      <div class="desk ct-js-only">
+      <div class="wrap ct-js-only">
         <NowDeskIsland client:media="(min-width: 960px)" saved={SAVED_TRIP} stations={stations} rides={rides} line={line} timetableUrl="/map/timetable.json" />
       </div>
       <NoScript>
-        <section class="card desk" aria-labelledby="desk-line-nojs">
+        <section class="card desk line" aria-labelledby="desk-line-nojs">
           <h2 id="desk-line-nojs" class="ct-text-heading">The line at a glance</h2>
           <p class="ct-text-body">Where the trains are now needs script. The <a href="/map">live map</a> draws the line and its stations, and the <a href="/timetable">timetable</a> has every train.</p>
         </section>
@@ -147,13 +138,31 @@ const day = (date: string) => pairDay(from, to, date);
   .now { padding-top: var(--ct-space-1); }
   .desk { display: none; }
   .muted { color: var(--ct-ink-3); }
+  .wrap { display: none; }
   @media (min-width: 960px) {
-    .now { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; gap: var(--ct-space-5); }
-    .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+    /* One card in two panes, the trip and the next trains, over the line at the frame's full width. The panes come from
+       two islands, so the card is a surface drawn behind their row, and the wrappers between the grid and the islands'
+       sections are display: contents (NowDeskIsland.module.css places the board and the line). The row holds the hero's
+       tallest ordinary height, status strip included, from the first paint, so the line under it doesn't move (#114): 540px with
+       the times on one row, 576 when a long pair's title wraps there, 579 with the times stacked (under about 1120px). */
+    .now { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(580px, auto); align-items: start; gap: var(--ct-space-5) 0; }
+    .now::before { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
+    .trip { grid-area: 1 / 1; min-width: 0; padding: var(--ct-space-6); }
+    .side, .wrap { display: contents; }
+    .desk { display: flex; flex-direction: column; gap: var(--ct-space-3); min-width: 0; }
+    .board { grid-area: 1 / 2; align-self: stretch; box-sizing: border-box; padding: var(--ct-space-6); border-left: 1px solid var(--ct-hairline); }
+    .board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-3); }
+    .board-foot { margin-top: auto; align-self: flex-start; }
+    .line { grid-area: 2 / 1 / 3 / -1; padding: var(--ct-space-6); }
+    .side :global(.desk-note), .note { grid-column: 1 / -1; }
     .rows { list-style: none; margin: 0 calc(-1 * var(--ct-space-3)); padding: 0; }
     .rows li + li { border-top: 1px solid var(--ct-hairline); }
-    .more { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
-    .glance-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
+    .glance-head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); margin: calc(-1 * var(--ct-space-2)) 0; }
+    .glance-head h2 { margin: 0 auto 0 0; }
+    .nojs { padding: 0; background: none; }
+    .board-foot, .glance-head a { display: inline-flex; align-items: center; min-height: var(--ct-target); }
   }
+  /* Only without script: with it, a noscript's content is text, and anything but its own display: none prints the markup. */
+  @media (min-width: 960px) and (scripting: none) { .side :global(noscript) { display: contents; } }
   .nojs { gap: var(--ct-space-4); }
 </style>

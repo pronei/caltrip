@@ -54,6 +54,7 @@ async function open(path: string, desk = true) {
 const trainsIn = (sel: string) => [...host.querySelectorAll(`${sel} a[href^="/ride/"]`)].map((a) => Number(a.getAttribute("href")!.slice(6)));
 const board = () => trainsIn('[aria-labelledby="desk-board"]');
 const heading = () => host.querySelector("#desk-board")!.textContent;
+const sub = () => host.querySelector("#desk-board + *")?.textContent;
 const until = (f: () => void) => vi.waitFor(() => { act(() => {}); f(); }, { timeout: 4000 });
 const save = async () => {
   await until(() => expect(host.querySelector("#hero form")).toBeTruthy());
@@ -76,7 +77,8 @@ describe("the desk board beside the hero", () => {
     const { saveTrip } = await import("../lib/saved-trip");
     act(() => saveTrip(SJSF));
     await until(() => expect(board()).toHaveLength(4));
-    expect(heading()).toBe("Next trains · San Jose Diridon northbound");
+    expect(heading()).toBe(`After the ${next(SJSF, NOW)[0]}`);
+    expect(sub()).toBe("San Jose Diridon, northbound");
     expect(board()).not.toContain(next(SJSF, NOW)[0]);
     expect(fetch).toHaveBeenCalledWith("/schedule/san-jose-diridon.json");
   });
@@ -110,6 +112,40 @@ describe("the desk board beside the hero", () => {
     expect(board()).not.toContain(hero);
     // The trip's own trains among them come after the hero's, in the evening.
     expect(next(SFPA, EVENING, 8).slice(1)).toContain(board()[0]);
+  });
+  it("is headed by the hero's train, and by the origin when there is no hero", async () => {
+    await open("/?trip=none");
+    await until(() => expect(board()).toHaveLength(4));
+    expect(heading()).toBe("Next trains · San Francisco southbound");
+    await save();
+    await until(() => expect(heading()).toBe(`After the ${next(SFPA, NOW)[0]}`));
+    expect(sub()).toBe("San Francisco, southbound");
+  });
+  it("isn't headed 'After the N' while it lists a train that leaves before N and skips the rider's stop", async () => {
+    const pair = { from: "millbrae", to: "tamien" }, at = "2026-12-29T06:00:00-08:00";
+    localStorage.setItem("caltrip.savedTrip", JSON.stringify(pair));
+    await open(`/?at=${encodeURIComponent(at)}`);
+    await until(() => expect(board()).toHaveLength(4));
+    expect(board()[0]).not.toBe(next(pair, at)[0]);
+    expect(next(pair, at, 8)).not.toContain(board()[0]);
+    expect(heading()).toBe("Next trains · Millbrae southbound");
+    expect(sub()).toBeUndefined();
+  });
+  it("an empty board is headed by the hero only when the hero leaves inside the board's three hours", async () => {
+    const said = () => host.querySelector('[aria-labelledby="desk-board"]')!.textContent;
+    await open(`/?at=${encodeURIComponent("2026-12-29T02:09:00-08:00")}`); // the 102 leaves at 4:55
+    await until(() => expect(said()).toContain("No more trains this way"));
+    expect(heading()).toBe("After the 102");
+  });
+  it("an empty board whose three hours end before the hero leaves isn't headed by it", async () => {
+    await open(`/?at=${encodeURIComponent("2026-12-29T01:44:00-08:00")}`);
+    await until(() => expect(host.querySelector('[aria-labelledby="desk-board"]')!.textContent).toContain("No more trains this way"));
+    expect(heading()).toBe("Next trains · San Francisco southbound");
+  });
+  it("with ?at, is headed by that moment's hero", async () => {
+    await open(`/?at=${encodeURIComponent(EVENING)}`);
+    await until(() => expect(heading()).toBe(`After the ${next(SFPA, EVENING)[0]}`));
+    expect(trainsIn("#hero")[0]).toBe(next(SFPA, EVENING)[0]);
   });
   it("an ?at that is no date is the clock's now, as the hero has it", async () => {
     await open("/?at=soon");

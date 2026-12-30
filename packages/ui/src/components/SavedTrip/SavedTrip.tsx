@@ -87,23 +87,20 @@ export function SavedTrip(props: SavedTripProps) {
       </div>
       {notice ? <p className={s.notice}>{notice}</p> : null}
 
-      <div className={s.inset}>
-        <p className={s.trainLine}>
-          <ServiceBadge service={service} />
-          <span className={s.trainNo}>Train {train}</span>
-          <DelayTag minutes={delayMinutes} />
-        </p>
-        <div className={s.leg}>
-          <p className={s.stopRow}><TimeDisplay time={departs} size="hero" /><span className={s.station}>{from}</span></p>
-          <StopsDisclosure durationMinutes={minutesOf(arrives) - minutesOf(departs)} stops={stops} />
-          <p className={s.stopRow}><TimeDisplay time={arrives} size="hero" /><span className={s.station}>{to}</span></p>
-        </div>
-        <p className={s.footer}>
-          <span className={s.leaves}>{leavesIn < 1 ? <strong>Leaving now</strong> : <>Leaves in <strong>{leavesIn < 60 ? `${leavesIn} min` : `${Math.floor(leavesIn / 60)} h ${leavesIn % 60} min`}</strong></>}</span>
-          <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} />
-          <span className={s.fare}><span className="ct-sr">Fare </span>{fare}</span>
-        </p>
-      </div>
+      {/* In the order they are read. On a card at least 520px wide the stylesheet sets the two stops on one row. */}
+      <p className={s.trainLine} data-part="train">
+        <ServiceBadge service={service} />
+        <span className={s.trainNo}>Train {train}</span>
+        <DelayTag minutes={delayMinutes} />
+      </p>
+      <p className={cx(s.stopRow, s.from)} data-part="from"><TimeDisplay time={departs} size="hero" /><span className={s.station}>{from}</span></p>
+      <div className={s.stops} data-part="stops"><StopsDisclosure durationMinutes={minutesOf(arrives) - minutesOf(departs)} stops={stops} /></div>
+      <p className={cx(s.stopRow, s.to)} data-part="to"><TimeDisplay time={arrives} size="hero" /><span className={s.station}>{to}</span></p>
+      <p className={s.footer} data-part="leaves">
+        <span className={s.leaves}>{leavesIn < 1 ? <strong>Leaving now</strong> : <>Leaves in <strong>{leavesIn < 60 ? `${leavesIn} min` : `${Math.floor(leavesIn / 60)} h ${leavesIn % 60} min`}</strong></>}</span>
+        <TrackPill track={track} changed={trackChangedFrom !== undefined ? { from: trackChangedFrom } : undefined} />
+        <span className={s.fare}><span className="ct-sr">Fare </span>{fare}</span>
+      </p>
 
       <div>
         <div className={s.actions}>
@@ -121,7 +118,7 @@ export function SavedTrip(props: SavedTripProps) {
 
       {alsoLeaving.length ? (
         <div className={cx(s.also, alsoLeavingClassName)}>
-          <h2 className={s.alsoTitle}>Also leaving</h2>
+          <h2 className={cx("ct-text-label", s.alsoTitle)}>Also leaving</h2>
           <ul className={s.alsoList}>
             {alsoLeaving.map((r) => <li key={`${r.train}-${r.departs}`}><DepartureRow {...r} /></li>)}
           </ul>

@@ -1,4 +1,6 @@
-.picker { display: grid; gap: var(--ct-space-3); justify-items: start; width: 100%; max-width: 420px; text-align: left; }
+.picker { display: grid; gap: var(--ct-space-3); justify-items: start; width: 100%; max-width: 420px; margin-inline: auto; text-align: left; }
+/* EmptyState centres its action at its own width, and a picker (a size container) has none to give: the row takes the card's. */
+.form > :has(> .picker) { justify-self: stretch; }
 .moment { margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 .loading { margin: 0; min-height: 320px; color: var(--ct-ink-2); }
 .fresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2); margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
@@ -9,5 +11,13 @@
 /* From 960px the board beside the hero lists the same trains, with their destinations: no "Also leaving" here.
    Doubled so it outranks the kit's own rule for the block, whichever stylesheet loads last. */
 @media (min-width: 960px) { .alsoNarrow.alsoNarrow { display: none; } }
+/* From 960px the hero is the left pane of the page's card (index.astro draws its ground), so no state brings a ground of
+   its own; the tip, which had one, takes the status strip's edge. Doubled for the same reason. */
+@media (min-width: 960px) {
+  .pane.pane { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .loading.loading { padding: 0; background: none; }
+  .form.form { padding: var(--ct-space-6) 0; }
+  .tip.tip { border: 1px solid var(--ct-hairline); }
+}
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
-.onMap { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ct-target); font-weight: 700; }
+.onMap { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ct-target); }
