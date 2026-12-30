@@ -37,8 +37,9 @@
 /* A hairline from a named stop down to its name, drawn under the trains. */
 .leader { position: absolute; width: 0; border-left: 1px dotted var(--ct-ink-3); }
 .leaderAlert { border-left-color: var(--ct-late-ink); }
-/* Names under the lanes: the rider's stations and the terminals in ink, "Your trip", and alerts with their glyph. */
-.label { position: absolute; display: inline-flex; align-items: center; gap: 4px; height: 16px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink); white-space: nowrap; }
+/* Names under the lanes: the rider's stations and the terminals in ink, "Your trip", Express stops with room, and alerts with
+   their glyph. On surface, so the leader to a name in the second row passes behind the first row's words. */
+.label { position: absolute; display: inline-flex; align-items: center; gap: 4px; height: 16px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ct-ink); background: var(--ct-surface); white-space: nowrap; }
 .labelTrip { font-weight: 800; }
 .labelAlert { color: var(--ct-late-ink); }
 .alertGlyph { flex: none; fill: currentColor; }
