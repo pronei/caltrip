@@ -5,6 +5,8 @@
 import { localParts, runsOn, serviceTimeToEpoch, shiftDate, type DepartureStatus, type Direction, type PairSource, type Provenance, type Service } from "@caltrip/data";
 import type { LiveDeparture, StationView } from "@caltrip/data/live/browser";
 
+export { boardHeading } from "./board-heading";
+
 export interface BoardRow {
   train: number;
   service: Service;
@@ -79,7 +81,7 @@ export const minutesUntil = (r: Pick<BoardRow, "departsAt" | "expectedAt">, at: 
   Math.round(((r.expectedAt ?? r.departsAt) - new Date(at).getTime()) / 60_000);
 
 /** A train as the hero names it: its number and scheduled departure. */
-export type HeroTrain = { train: number; departsAt: number };
+export type HeroTrain = { train: number; departsAt: number; /** Epoch ms 511 expects it to leave. */ expectedAt?: number };
 
 /**
  * The desk board's rows: the trains still to leave in the trip's direction, without the hero's train (it is already
@@ -90,3 +92,11 @@ export function deskRows(rows: BoardRow[], direction: Direction, hero: HeroTrain
     .filter((r) => r.direction === direction && r.status !== "departed" && !(hero && r.train === hero.train && r.departsAt === hero.departsAt))
     .slice(0, limit);
 }
+
+/**
+ * Whether the board can be headed "After the <hero's train>": no listed train leaves before it, by 511's expected times where it has them. One can, when it doesn't call at the rider's stop (Millbrae to Tamien: the
+ * trains that end at San Jose), or when it or the hero is running late. `leaving` is every train in the board's
+ * window: a hero that isn't among them leaves after it ends (at night), and an empty board says nothing of what follows.
+ */
+export const allAfter = (rows: BoardRow[], hero: HeroTrain, leaving: BoardRow[]): boolean =>
+  leaving.some((r) => r.train === hero.train && r.departsAt === hero.departsAt) && rows.every((r) => (r.expectedAt ?? r.departsAt) >= (hero.expectedAt ?? hero.departsAt));

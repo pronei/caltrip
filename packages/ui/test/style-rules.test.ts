@@ -5,9 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** Files other packages own until they merge (WP34, WP35, WP36); whoever merges last empties this list. */
-const NOT_YET = ["components/SavedTrip/", "components/LineStrip/", "islands/SavedTripIsland"];
-
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -20,7 +17,7 @@ function walk(dir: string, out: string[] = []): string[] {
 /** CSS text, without comments, of every .css file and every <style> block of every .astro file. */
 const sources = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "apps/web/src"))]
   .map((f) => ({ file: relative(root, f), text: /\.(css|astro)$/.test(f) ? readFileSync(f, "utf8") : "" }))
-  .filter(({ file, text }) => text && !NOT_YET.some((n) => file.includes(n)))
+  .filter(({ file, text }) => text)
   .map(({ file, text }) => ({
     file,
     css: (file.endsWith(".css") ? text : [...text.matchAll(/^\s*<style[^>]*>([\s\S]*?)<\/style>/gm)].map((m) => m[1]).join("\n")).replace(/\/\*[\s\S]*?\*\//g, ""),
@@ -30,8 +27,7 @@ const offenders = (rule: RegExp) => sources.flatMap(({ file, css }) => [...css.m
 /** Styles written inline (`style={…}`, or an object it names) in the islands and components, where the CSS sweep can't see them. */
 const inline = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "apps/web/src"))]
   .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))
-  .map((f) => ({ file: relative(root, f), text: readFileSync(f, "utf8") }))
-  .filter(({ file }) => !NOT_YET.some((n) => file.includes(n)));
+  .map((f) => ({ file: relative(root, f), text: readFileSync(f, "utf8") }));
 
 describe("the kit's style rules hold in the kit and the app", () => {
   it("reads the kit's and the app's CSS", () => {

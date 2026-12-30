@@ -6,6 +6,7 @@ Shared rules: [`../screens.md`](../screens.md).
 
 The rider's one saved trip (`caltrip.savedTrip`, no account): the next train with its stops, "Leaves in", fare, **Start this trip** (→ `/ride/<train>`), **Remind me** and "Also leaving". The first visit stores San Francisco → Palo Alto; `/?trip=none` clears it.
 
+- The kit's SavedTrip has no inset: its parts sit straight on the card. Where the card is at least 520px wide inside, the two times share a row, joined by a line, with the stops and "Leaves in" on the row under them; narrower, they stack. The card measures itself, so the HTML is the same everywhere.
 - The live label ends the eyebrow's row. Its card's rows: delays and expected times (the origin's station view), alerts (the line-wide topic the strip reads). With `?at` there is no label.
 - Start and reverse are links in the HTML, so they work before hydration.
 - **Remind me** (RemindButton and RemindNote; `islands/useReminder.ts`, with `lib/remind.ts` loaded on a press or when a reminder is pending) sets a push notification from the live service for the hero's departure, so it rings with the site closed ([`live-service.md`](../live-service.md) › Reminders).
@@ -33,10 +34,15 @@ Under it, in the order they can arrive, so nothing already placed is pushed: the
 
 ## Desktop, from 960px
 
-Hero on the left; on the right:
+One card in two panes, the hero on the left and the next trains on the right, over the line at the full width of the frame. The panes are two islands; the page's grid (`pages/index.astro`) draws the card behind them. Every state of the hero (loading, the empty form, a late-night notice, a cancelled train, the whole day without script) is in the left pane. Planning another trip is the Plan tab's.
 
-1. **Plan a trip:** a GET form to `/plan` with two StationPickers. The page draws the closed fields; a lazy chunk makes them live. It submits without script.
-2. **The next four trains** at the saved trip's origin. **Never the hero's train**, so the board follows a trip saved in the empty form and the moment `?at` sets (by the schedule alone, with no live label). The live label shares the row of "All departures at …"; its card has one live row, delays and expected times.
-3. **The line at a glance** (`NowDeskIsland.tsx`, kit LineStrip): the line drawn straight with the trains on it now; solid where 511 placed the train, hollow where estimated. An InfoTip and a visible key say what the marks mean. Its words for the source are `lib/positions.ts`, shared with the map; the interval is worded to hold for any number of keys ("every minute or so, and sometimes less often"). Positions move only when 511 reports or the timetable's minute turns. The live label sits over its Provenance line; its card has one live row, where the trains are (the vehicles view). This device's copy isn't drawn: the card says the timetable places the trains. Its box is in the HTML at its final height (214px). Without script it links to the map and the timetable.
+The card's row is held at 580px from the first paint, the tallest an ordinary hero gets (540 with the times on one row, 576 when a long pair's title wraps, 579 stacked), so the line under it doesn't move as the page loads. What isn't on every load can still push it: a tip, a late-night notice, a reminder's note, the stops opened.
+
+1. **The next four trains** at the saved trip's origin, in its direction. **Never the hero's train**, so the board follows a trip saved in the empty form and the moment `?at` sets (by the schedule alone, with no live label). Its heading follows them too (`lib/board-heading.ts`):
+   - "After the 122", with "San Francisco, southbound" beside it, when every train listed leaves after the hero's, by 511's expected times where it has them;
+   - "Next trains · San Francisco southbound" when there is no hero, until the timetable has loaded, and while the board lists a train that leaves before the hero's. One does when it skips the rider's stop (Millbrae to Tamien: the trains that end at San Jose) or when it or the hero runs late. An empty board has this heading too when the hero leaves after its three hours, as at night; when the hero is within them it is "After the 102", and no more trains.
+
+   The live label shares the row of "All departures at …", at the pane's foot; its card has one live row, delays and expected times.
+2. **The line at a glance** (`NowDeskIsland.tsx`, kit LineStrip): the line drawn straight with the trains on it now; solid where 511 placed the train, hollow where estimated. "Open the live map" and an InfoTip end its heading's row; the tip and a visible key say what the marks mean. Its words for the source are `lib/positions.ts`, shared with the map; the interval is worded to hold for any number of keys ("every minute or so, and sometimes less often"). Positions move only when 511 reports or the timetable's minute turns. The live label sits over its Provenance line; its card has one live row, where the trains are (the vehicles view). This device's copy isn't drawn: the card says the timetable places the trains. Its box is in the HTML at its final height (214px). Without script it links to the map and the timetable.
 
 A phone has no glance: it would add the strip's code to the phone's page and needs its own layout.
