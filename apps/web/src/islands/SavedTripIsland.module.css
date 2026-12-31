@@ -12,12 +12,11 @@
    Doubled so it outranks the kit's own rule for the block, whichever stylesheet loads last. */
 @media (min-width: 960px) { .alsoNarrow.alsoNarrow { display: none; } }
 /* From 960px the hero is the left pane of the page's card (index.astro draws its ground), so no state brings a ground of
-   its own; the tip, which had one, takes the status strip's edge. Doubled for the same reason. */
+   its own; the tip is a `card`, whose edge sets it apart there. Doubled for the same reason. */
 @media (min-width: 960px) {
   .pane.pane { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .loading.loading { padding: 0; background: none; }
   .form.form { padding: var(--ct-space-6) 0; }
-  .tip.tip { border: 1px solid var(--ct-border); }
 }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
 .onMap { align-self: flex-start; }

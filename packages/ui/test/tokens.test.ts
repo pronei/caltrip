@@ -143,6 +143,11 @@ describe("type, corners and the card's edge", () => {
     expect(style("badge").textTransform).toBe("uppercase");
   });
   const tok = (group: "radius" | "shadow", n: string): string => tokens[group].tokens.find((t: { name: string }) => t.name === n)!.value;
+  it("a card's edge is its own theme's, in a dark block on a light page too", () => {
+    // A var() resolves where the property is declared: on :root alone, every nested theme would inherit the page's edge.
+    const block = css.match(/([^{}]*)\{[^{}]*--ct-shadow-card:/)![1];
+    for (const sel of [":root", '[data-theme="light"]', '[data-theme="dark"]']) expect(block).toContain(sel);
+  });
   it("corners step down, and a resting card is an edge with a 1px shadow", () => {
     expect([tok("radius", "radius-control"), tok("radius", "radius-card"), tok("radius", "radius-hero")]).toEqual(["10px", "14px", "18px"]);
     expect(tok("shadow", "shadow-card")).toBe("0 0 0 1px var(--ct-border), 0 1px 2px rgba(21,23,28,.05)");

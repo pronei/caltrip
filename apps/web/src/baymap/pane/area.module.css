@@ -14,7 +14,7 @@
 /* ── Change here: per system a head and up to four 40px rows ───────────────────────────────────────────────────── */
 .changes { display: flex; flex-direction: column; gap: 20px; }
 .chHead { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
-.chName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; color: var(--ct-ink); }
+.chName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; color: var(--ct-ink); }
 .chSrc { flex-basis: 100%; margin: 0 0 0 calc(20px + var(--ct-space-2)); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 .chSrc strong { font-weight: 700; color: var(--ct-ink-2); }
 .swatch { flex: none; width: 20px; height: 4px; border-radius: 2px; background: var(--ct-ink); }

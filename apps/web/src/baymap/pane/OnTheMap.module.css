@@ -15,7 +15,7 @@
 .key { padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 .key > .groupH { margin: 0 0 var(--ct-space-3); font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ct-ink-3); }
 .plainKey + .plainKey { margin-top: var(--ct-space-4); padding-top: var(--ct-space-4); border-top: 1px solid var(--ct-border); }
-.plainName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; }
+.plainName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; }
 .plainHead { margin: var(--ct-space-3) 0 var(--ct-space-1); color: var(--ct-ink-3); }
 .plainList { display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-4); margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
 .plainList li { display: inline-flex; align-items: flex-start; gap: 6px; }
