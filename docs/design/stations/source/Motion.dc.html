@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion on Stations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="stations.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="st-sheet" data-theme="light" style="width: 1600px; height: 800px;">
+<p class="st-kicker">Motion grammar</p>
+<h1>What moves on Stations, and with which verb</h1>
+<p class="st-lede">Everything here is the kit’s grammar as it stands, plus two additions marked New. Both are built from verbs the kit already has, the way Doors is. Every board above plays it.</p>
+<div class="st-cols" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+<div class="st-note">
+<span class="st-new">New compound</span>
+<h2>Shunt: a list narrowing</h2>
+<p>Typing, choosing a system, or switching a line off rearranges the list the way a yard rearranges cars.</p>
+<dl>
+<dt>Leave</dt><dd>Depart where the row stands: 165 ms, 8 px down.</dd>
+<dt>Close up</dt><dd>Glide, by braking distance (180 to 640 ms), each row from where it is now.</dd>
+<dt>Return</dt><dd>Arrive: 220 ms, 8 px, the first five 30 ms apart.</dd>
+<dt>Heads</dt><dd>A system, line or letter with no rows left leaves with them.</dd>
+<dt>Retarget</dt><dd>A keystroke mid-move carries on from where the rows are.</dd>
+</dl>
+</div>
+<div class="st-note">
+<span class="st-kicker">InfoTip, with a shorter fuse</span>
+<h2>The line card</h2>
+<p>A system with several lines carries a card of switches, one per line. Every line starts on.</p>
+<dl>
+<dt>Open</dt><dd>Hover rests 150 ms, then Arrive: 180 ms, 6 px down from the chip. A press or a tap opens it at once.</dd>
+<dt>Swap</dt><dd>Moving to the next chip Glides the card across, 180 ms. Its rows swap at once.</dd>
+<dt>Switch</dt><dd>The knob Rolls, 180 ms. The line’s stations Shunt out of the list, or back in.</dd>
+<dt>Close</dt><dd>Depart: 120 ms, 4 px, the moment the pointer leaves the chip and the card. Also a tap elsewhere, a scroll, or Escape.</dd>
+</dl>
+</div>
+<div class="st-note">
+<span class="st-kicker">Doors, sideways</span>
+<h2>The station pane</h2>
+<p>The kit’s Sheet, 480 px on the right from 960 px; a bottom sheet on phones, as now.</p>
+<dl>
+<dt>Pane</dt><dd>Arrive: 220 ms, 24 px from the right. Leaves with Depart, 165 ms.</dd>
+<dt>Sections</dt><dd>Arrive: 8 px up, the first five 30 ms apart.</dd>
+<dt>Close</dt><dd>Escape, the Close button or the scrim. Focus goes back to the row.</dd>
+</dl>
+</div>
+<div class="st-note">
+<span class="st-new">New part of Doors</span>
+<h2>Scrim</h2>
+<p>The page stays where it is and dims, so the rider keeps their place in the list.</p>
+<dl>
+<dt>In</dt><dd>Roll: 180 ms to 44% of the dark canvas.</dd>
+<dt>Out</dt><dd>With the pane, 165 ms.</dd>
+<dt>Never</dt><dd>Blurs, moves or scales the page beneath.</dd>
+</dl>
+</div>
+<div class="st-note">
+<span class="st-kicker">Carry</span>
+<h2>The name travels</h2>
+<p>The station’s name leaves its row and lands as the pane’s title: Glide, by braking distance. One part only; the mark stays in the list.</p>
+</div>
+<div class="st-note">
+<span class="st-kicker">Figures and words</span>
+<h2>What never animates</h2>
+<p>Counts in the bar and on the chips swap at once. Matched letters take the sand highlight at once. Times in the pane follow DepartureRow’s own rules.</p>
+</div>
+<div class="st-note">
+<span class="st-kicker">Reduced motion</span>
+<h2>The twin</h2>
+<p>Rows appear and go in place, the pane, scrim and line card open without travel, nothing carries. The photo, when it loads, swaps in for its Skeleton without a fade.</p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
