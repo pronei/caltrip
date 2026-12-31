@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stations, every system, with the station pane</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/caltrain/tokens.css">
+<link rel="stylesheet" href="ds/caltrain/components/bundle.css">
+<script src="ds/caltrain/components/bundle.js"></script>
+<link rel="stylesheet" href="stations.css">
+<script src="stations-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{rootCls}}" data-theme="{{theme}}" ref="{{rootRef}}">
+<sc-if value="{{desk}}" hint-placeholder-val="{{ true }}">
+<header class="st-top"><span class="st-word">Caltrip</span><x-import component-from-global-scope="Caltrain.TabBar" active="stations" orientation="responsive"></x-import></header>
+</sc-if>
+<div class="st-scroll" onScroll="{{scrolled}}">
+<main class="st-page">
+<div class="st-titlerow">
+<h1 class="ct-text-display">Stations</h1>
+<p class="st-total"><span class="st-fig">{{total}}</span> stations, stops and terminals on six systems</p>
+</div>
+<div class="st-finder">
+<div class="st-bar">
+<x-import component-from-global-scope="Caltrain.Icon" name="search" size="{{s20}}"></x-import>
+<label class="st-sr" for="st-q">Search stations, stops and terminals</label>
+<input id="st-q" class="st-input" type="search" autocomplete="off" placeholder="Station, stop or terminal" value="{{text}}" onChange="{{type}}">
+<span class="st-tally" aria-live="polite"><span class="st-fig">{{shown}}</span> {{shownWord}}</span>
+<sc-if value="{{hasText}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="st-clear" aria-label="Clear search" onClick="{{clear}}"><x-import component-from-global-scope="Caltrain.Icon" name="close" size="{{s20}}"></x-import></button>
+</sc-if>
+<button type="button" class="st-near"><x-import component-from-global-scope="Caltrain.Icon" name="pin" size="{{s20}}"></x-import>Near me</button>
+</div>
+<div class="st-chipwrap">
+<div class="st-chips" role="group" aria-label="Systems">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+<button type="button" class="{{c.cls}}" data-chip="{{c.id}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}" onMouseEnter="{{c.enter}}" onMouseLeave="{{c.leave}}" onKeyDown="{{c.key}}">
+<sc-if value="{{c.mark}}" hint-placeholder-val="{{ true }}"><span class="{{c.markCls}} {{c.kind}}"></span></sc-if>
+<span>{{c.label}}</span><span class="st-fig">{{c.count}}</span>
+<sc-if value="{{c.part}}" hint-placeholder-val="{{ false }}"><span class="st-part">{{c.partText}}</span></sc-if>
+<span class="st-tick"><x-import component-from-global-scope="Caltrain.Icon" name="check" size="{{s16}}"></x-import></span>
+<sc-if value="{{c.multi}}" hint-placeholder-val="{{ false }}"><span class="st-more"><x-import component-from-global-scope="Caltrain.Icon" name="chevron-down" size="{{s16}}"></x-import></span><span class="st-sr">{{c.srLines}}</span></sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{lc.on}}" hint-placeholder-val="{{ false }}">
+<div class="{{lc.cls}}" style="left: {{lc.leftPx}}" role="group" aria-label="{{lc.title}}" onMouseEnter="{{lc.enter}}" onMouseLeave="{{lc.leave}}" onKeyDown="{{lc.key}}">
+<div class="st-lbox">
+<div class="st-lhead"><span class="{{lc.markCls}} {{lc.kind}}"></span><strong>{{lc.title}}</strong><span class="st-lcount"><span class="st-fig">{{lc.onN}}</span> of <span class="st-fig">{{lc.n}}</span> on</span></div>
+<ul class="st-llist">
+<sc-for list="{{lc.lines}}" as="l" hint-placeholder-count="5">
+<li class="st-lrow"><span class="st-dot" style="width: 16px; height: 16px; background-color: {{l.color}}"></span><x-import component-from-global-scope="Caltrain.Toggle" label="{{l.name}}" description="{{l.ends}}" checked="{{l.on}}" onChange="{{l.flip}}"></x-import></li>
+</sc-for>
+</ul>
+<div class="st-lfoot"><button type="button" class="st-lbtn" aria-disabled="{{lc.allOnOff}}" onClick="{{lc.allOn}}">All on</button><button type="button" class="st-lbtn" aria-disabled="{{lc.allOffOff}}" onClick="{{lc.allOff}}">All off</button><span class="st-lhint">{{lc.hint}}</span></div>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+<div class="{{listCls}}">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<section class="st-group" aria-label="{{g.label}}">
+<header class="{{g.headCls}}" data-flip="{{g.key}}">
+<sc-if value="{{g.tile}}" hint-placeholder-val="{{ true }}"><span class="{{g.markCls}} {{g.kind}}"></span></sc-if>
+<sc-if value="{{g.dot}}" hint-placeholder-val="{{ false }}"><span class="st-dot" style="width: 16px; height: 16px; background-color: {{g.color}}"></span></sc-if>
+<h2 class="{{g.titleCls}}">{{g.title}}</h2>
+<p class="st-gnote">{{g.note}}</p>
+<span class="st-gcount"><span class="st-fig">{{g.count}}</span> {{g.unit}}</span>
+</header>
+<ul class="st-rows" style="color: {{g.color}}">
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="8">
+<li class="{{r.cls}}" data-flip="{{r.key}}" data-i="{{r.i}}">
+<button type="button" class="st-rowbtn" onClick="{{r.open}}">
+<span class="{{r.markCls}} {{r.kind}}"></span>
+<span class="st-sr">{{r.sysName}}:</span>
+<span class="st-name"><span>{{r.pre}}</span><mark>{{r.hit}}</mark><span>{{r.post}}</span></span>
+<span class="st-meta">
+<span class="st-also"><sc-for list="{{r.also}}" as="a" hint-placeholder-count="0"><span class="{{a.cls}} {{a.kind}}"></span></sc-for></span>
+<span class="st-sr">{{r.alsoText}}</span>
+<span class="st-dots"><sc-for list="{{r.dots}}" as="d" hint-placeholder-count="0"><span class="st-dot" style="background-color: {{d.c}}"></span></sc-for></span>
+<span class="st-sr">{{r.linesText}}</span>
+<span class="st-mt">{{r.meta}}</span>
+</span>
+</button>
+</li>
+</sc-for>
+</ul>
+</section>
+</sc-for>
+</div>
+<sc-if value="{{none}}" hint-placeholder-val="{{ false }}">
+<p class="st-empty"><strong>{{emptyTitle}}</strong>{{emptyBody}}<sc-if value="{{emptyLines}}" hint-placeholder-val="{{ false }}"><button type="button" class="st-lbtn" onClick="{{linesBack}}">Switch every line back on</button></sc-if></p>
+</sc-if>
+<p class="st-fine">Stations and lines from 511’s regional GTFS, built {{built}}. Systems are named in words; each mark is a kind of vehicle on the system’s map colour, never an agency’s logo.</p>
+</main>
+</div>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}">
+<div class="st-tabs"><x-import component-from-global-scope="Caltrain.TabBar" active="stations" orientation="bottom" fixed="{{no}}"></x-import></div>
+</sc-if>
+<sc-if value="{{p.on}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="{{p.scrimCls}}" tabindex="-1" aria-label="Close station details" onClick="{{close}}"></button>
+<aside class="{{p.cls}}" role="dialog" aria-modal="true" aria-labelledby="st-ptitle" onKeyDown="{{paneKey}}">
+<div class="st-pbar">
+<span class="st-eyebrow"><span class="{{p.markCls}} {{p.kind}}"></span>{{p.sysName}}</span>
+<button type="button" class="st-x" aria-label="Close" onClick="{{close}}"><x-import component-from-global-scope="Caltrain.Icon" name="close" size="{{s24}}"></x-import></button>
+</div>
+<div class="{{p.bodyCls}}">
+<figure class="st-photo st-in" data-i="0">
+<sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{ true }}"><div class="{{p.photoCls}}" role="img" aria-label="{{p.photoAlt}}"></div>
+<figcaption class="st-credit">Photo: <a href="{{p.photoPage}}">{{p.photoBy}}</a> · {{p.photoLic}} · Wikimedia Commons</figcaption></sc-if>
+<sc-if value="{{p.noPhoto}}" hint-placeholder-val="{{ false }}"><div class="st-photo-well"><strong>Photo to come</strong><span>The lead picture of this station on Wikimedia Commons,<br>or failing that the newest sharp one</span></div>
+<figcaption class="st-credit">Photo: [PHOTOGRAPHER] · [LICENCE] · Wikimedia Commons</figcaption></sc-if>
+</figure>
+<header class="st-phead st-in" data-i="1">
+<h2 id="st-ptitle" class="st-ptitle">{{p.name}}</h2>
+<p class="st-pmeta"><sc-for list="{{p.tags}}" as="t" hint-placeholder-count="2"><span class="st-tag">{{t.text}}</span></sc-for></p>
+<sc-if value="{{p.ct}}" hint-placeholder-val="{{ true }}">
+<div class="st-acts"><x-import component-from-global-scope="Caltrain.Button" variant="primary" size="sm">Plan from here</x-import><x-import component-from-global-scope="Caltrain.Button" variant="secondary" size="sm">Plan to here</x-import></div>
+</sc-if>
+</header>
+<sc-if value="{{p.alert}}" hint-placeholder-val="{{ false }}">
+<div class="st-alert st-in" data-i="2"><x-import component-from-global-scope="Caltrain.AlertCard" severity="info" label="Elevator" title="Northbound platform elevator out of service" when="Through Jan 4, 2027" body="An example of a 511 accessibility alert that names this station. [ILLUSTRATIVE]" heading-level="{{h3}}"></x-import></div>
+</sc-if>
+<section class="st-sec st-secdep st-in" data-i="3" aria-labelledby="st-dep">
+<div class="st-sech"><h3 id="st-dep">{{p.depTitle}}</h3><sc-if value="{{p.hasDep}}" hint-placeholder-val="{{ true }}"><a href="#st-dep">Full board</a></sc-if></div>
+<sc-if value="{{p.hasDep}}" hint-placeholder-val="{{ true }}">
+<p class="st-dir">Northbound</p>
+<ul class="st-card st-deps"><sc-for list="{{p.nb}}" as="d" hint-placeholder-count="3"><li><x-import component-from-global-scope="Caltrain.DepartureRow" train="{{d.t}}" service="{{d.v}}" departs="{{d.d}}" destination="{{d.to}}" minutes-until="{{d.m}}" direction="nb"></x-import></li></sc-for></ul>
+<p class="st-fine">{{p.nbNone}}</p>
+<p class="st-dir">Southbound</p>
+<ul class="st-card st-deps"><sc-for list="{{p.sb}}" as="d" hint-placeholder-count="3"><li><x-import component-from-global-scope="Caltrain.DepartureRow" train="{{d.t}}" service="{{d.v}}" departs="{{d.d}}" destination="{{d.to}}" minutes-until="{{d.m}}" direction="sb"></x-import></li></sc-for></ul>
+<p class="st-fine">{{p.sbNone}}</p>
+<x-import component-from-global-scope="Caltrain.Provenance" source="schedule" detail="The weekday timetable, with the mockup’s clock at 5:42 PM. Tracks and delays join from 511 when it has them."></x-import>
+</sc-if>
+<sc-if value="{{p.hasLines}}" hint-placeholder-val="{{ false }}">
+<ul class="st-card"><sc-for list="{{p.lines}}" as="l" hint-placeholder-count="2"><li class="st-line"><span class="st-dot" style="width: 16px; height: 16px; background-color: {{l.color}}"></span><span class="st-ltext"><strong>{{l.name}}</strong><span>{{l.ends}}</span></span><span class="st-pill">live from 511</span></li></sc-for></ul>
+<p class="st-fine">{{p.liveNote}}</p>
+</sc-if>
+<sc-if value="{{p.unserved}}" hint-placeholder-val="{{ false }}"><p class="st-fine">No trains stop here in the published timetable. Trains call on event days only.</p></sc-if>
+</section>
+<sc-if value="{{p.hasConn}}" hint-placeholder-val="{{ true }}">
+<section class="st-sec st-secconn st-in" data-i="4" aria-labelledby="st-conn">
+<div class="st-sech"><h3 id="st-conn">Connections</h3></div>
+<ul class="st-card">
+<sc-for list="{{p.sibs}}" as="s" hint-placeholder-count="1"><li><button type="button" class="st-conn" onClick="{{s.open}}"><span class="{{s.markCls}} {{s.kind}}"></span><span class="st-ltext"><strong>{{s.title}}</strong><span>{{s.sub}}</span></span><x-import component-from-global-scope="Caltrain.Icon" name="chevron-right" size="{{s20}}"></x-import></button></li></sc-for>
+<sc-for list="{{p.conns}}" as="k" hint-placeholder-count="2"><li class="st-conn"><x-import component-from-global-scope="Caltrain.LogoWell" abbr="{{k.ab}}"></x-import><span class="st-ltext"><strong>{{k.n}}</strong><span>{{k.s}}</span></span></li></sc-for>
+</ul>
+<p class="st-fine">{{p.connNote}}</p>
+</section>
+</sc-if>
+<div class="st-sech st-place"><h3>The place</h3></div>
+<section class="st-sec st-secmap st-in" data-i="5" aria-labelledby="st-find">
+<div class="st-sech"><h3 id="st-find">Find it</h3></div>
+<div class="st-map">
+<svg viewBox="0 0 440 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<path class="st-mw" d="M318 0h122v96c-34-6-58-22-78-46S330 14 318 0z"></path>
+<path class="st-mr st-mr2" d="M-10 44 450 2M-10 132l460-44M96-10l40 196M300-10l34 196"></path>
+<path class="st-mr" d="M-10 86 450 44M-10 172l460-42M30-10l36 196M168-10l38 196M236-10l36 196M372-10l30 196"></path>
+<path class="st-mc" d="M-10 148 450 28"></path>
+<path class="st-ml" d="M-10 148 450 28"></path>
+<circle class="st-mp2" cx="220" cy="88" r="16"></circle>
+<circle class="st-mp" cx="220" cy="88" r="8"></circle>
+</svg>
+<span class="st-maplabel">{{p.name}}</span>
+<span class="st-mapnote">Stand-in drawing · © OpenStreetMap</span>
+</div>
+</section>
+<p class="st-links st-maplinks"><a href="{{p.gmaps}}">Open in Google Maps<x-import component-from-global-scope="Caltrain.Icon" name="arrow-right" size="{{s16}}"></x-import></a><a href="{{p.amaps}}">Apple Maps<x-import component-from-global-scope="Caltrain.Icon" name="arrow-right" size="{{s16}}"></x-import></a><span class="st-coords">{{p.coords}}</span></p>
+<sc-if value="{{p.facts}}" hint-placeholder-val="{{ true }}">
+<section class="st-sec st-secfacts" aria-labelledby="st-at">
+<div class="st-sech"><h3 id="st-at">At the station</h3><a href="#st-at">Platforms on the live map</a></div>
+<ul class="st-facts">
+<li class="st-fact"><x-import component-from-global-scope="Caltrain.Icon" name="elevator" size="{{s24}}"></x-import><strong>Elevators</strong><span>All working <span class="st-ill">[ILLUSTRATIVE]</span></span></li>
+<li class="st-fact"><x-import component-from-global-scope="Caltrain.Icon" name="bike" size="{{s24}}"></x-import><strong>Bikes</strong><span>Bike racks <span class="st-ill">[ILLUSTRATIVE]</span></span></li>
+</ul>
+</section>
+</sc-if>
+</div>
+</aside>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desk","phone","pane"],"default":"desk","section":"Board"},"list":{"editor":"enum","options":["line","system","az"],"default":"line","section":"Board"},"pane":{"editor":"enum","options":["photo","board"],"default":"photo","section":"Board"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Board"},"open":{"editor":"text","default":"","section":"Start with"},"q":{"editor":"text","default":"","section":"Start with"},"sys":{"editor":"text","default":"","section":"Start with"},"card":{"editor":"text","default":"","section":"Start with"},"off":{"editor":"text","default":"","section":"Start with"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  D() { return window.CT_STATIONS || { built: '', systems: [], stations: [], lineStops: {}, dep: {}, conn: {} }; }
+  fold(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  st() { return this.state || {}; }
+  cur() {
+    var s = this.st(), p = this.props || {};
+    return { q: s.q != null ? s.q : this.fold((p.q || '').trim()), text: s.text != null ? s.text : (p.q || ''), sys: s.sys || p.sys || 'all', list: p.list || 'line', off: s.off || this.offProp() };
+  }
+  offProp() { if (!this.op) { var m = {}; String((this.props || {}).off || '').split(',').forEach(function (k) { k = k.trim(); if (k) m[k] = 1; }); this.op = m; } return this.op; }
+  cardId() { var s = this.st(); return s.card != null ? s.card : ((this.props || {}).card || ''); }
+  multi(id) { return this.sysOf(id).lines.length > 1; }
+  place_(n) { return String(n || '').replace(/ BART\/.*$/, '').replace(/\/Mezzanine Level$/, ''); }
+  ends(l) { return this.place_(l.from) + ' to ' + this.place_(l.to); }
+  // The line card behaves like the kit's InfoTip with a shorter fuse: hover or a press opens it, leaving it or pressing elsewhere closes it at once.
+  hoverable() { return (this.props || {}).device !== 'phone' && !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches); }
+  place(id) {
+    var c = this.el && this.el.querySelector('[data-chip="' + id + '"]'), w = c && c.offsetParent;
+    if (!c || !w || (this.props || {}).device === 'phone') return 0;
+    return Math.max(0, Math.min(c.offsetLeft, w.offsetWidth - 372));
+  }
+  // On a phone the chips scroll sideways: bring the chosen one fully into the row before its card opens under it.
+  reveal(id) {
+    var c = this.el && this.el.querySelector('[data-chip="' + id + '"]'), w = c && c.parentNode; if (!c || !w || w.scrollWidth <= w.clientWidth) return;
+    var a = c.getBoundingClientRect(), b = w.getBoundingClientRect(), k = (b.width / w.offsetWidth) || 1;
+    if (a.right > b.right - 16 * k) w.scrollLeft += (a.right - b.right) / k + 16; else if (a.left < b.left + 16 * k) w.scrollLeft += (a.left - b.left) / k - 16;
+  }
+  showCard(id) {
+    var sc = this.el && this.el.querySelector('.st-scroll'); this.reveal(id);
+    clearTimeout(this.tc); clearTimeout(this.th); clearTimeout(this.tx);
+    this.cardScroll = sc ? sc.scrollTop : 0; this.quiet = Date.now() + 300;
+    this.setState({ card: id, cardLeft: this.place(id), cardOut: false });
+  }
+  hideCard(back) {
+    var me = this, id = this.cardId(); clearTimeout(this.tc); clearTimeout(this.th);
+    if (!id || this.st().cardOut) return;
+    var done = function () { me.setState({ card: '', cardOut: false }); };
+    if (back && this.el) { var c = this.el.querySelector('[data-chip="' + id + '"]'); if (c && c.focus) c.focus({ preventScroll: true }); }
+    if (this.reduced()) { done(); return; }
+    this.setState({ cardOut: true }); clearTimeout(this.tx); this.tx = setTimeout(done, 120);
+  }
+  chipEnter(id) {
+    var me = this, open = this.cardId(); if (!this.hoverable()) return;
+    clearTimeout(this.tc); clearTimeout(this.th);
+    if (!this.multi(id)) { if (open) this.tc = setTimeout(function () { me.hideCard(); }, 80); return; }
+    if (open === id && !this.st().cardOut) return;
+    if (open) { this.showCard(id); return; }
+    this.th = setTimeout(function () { me.showCard(id); }, 150);
+  }
+  chipLeave() { var me = this; if (!this.hoverable()) return; clearTimeout(this.th); clearTimeout(this.tc); this.tc = setTimeout(function () { me.hideCard(); }, 80); }
+  pick(id) {
+    var c = this.cur(), now = this.pending ? this.pending.sys : c.sys, open = this.cardId() === id && !this.st().cardOut;
+    if (now !== id) this.shunt({ sys: id });
+    if (!this.multi(id)) this.hideCard();
+    else if (open && now === id && !this.hoverable()) this.hideCard();
+    else if (!open) this.showCard(id);
+  }
+  flip(lines, on) {
+    var c = this.cur(), off = Object.assign({}, this.pending ? this.pending.off : c.off);
+    lines.forEach(function (id) { var to = on == null ? !!off[id] : on; if (to) delete off[id]; else off[id] = 1; });
+    this.quiet = Date.now() + 700; this.shunt({ off: off });
+  }
+  openId() { var s = this.st(); return s.open != null ? s.open : ((this.props || {}).open || ''); }
+  sysOf(id) { return this.D().systems.find(function (x) { return x.id === id; }) || { id: id, name: id, kind: 'commuter', unit: 'station', lines: [] }; }
+  hits(q, sys) {
+    var me = this;
+    return this.D().stations.filter(function (x) { return (sys === 'all' || x.s === sys) && (!q || me.fold(x.n).indexOf(q) >= 0); });
+  }
+  // The list as groups of rows: by system, by line, or A to Z. Keys are what the motion follows.
+  build(q, sys, list, off) {
+    off = off || {};
+    var D = this.D(), me = this, hit = this.hits(q, sys), groups = [];
+    var byName = function (a, b) { return a.n.localeCompare(b.n, 'en', { numeric: true }); };
+    if (list === 'az') {
+      var letters = {};
+      hit.slice().sort(byName).forEach(function (x) { var c = x.n.charAt(0).toUpperCase(); if (c >= '0' && c <= '9') c = '0–9'; (letters[c] = letters[c] || []).push(x); });
+      Object.keys(letters).sort().forEach(function (c) { groups.push({ key: 'g:' + c, type: 'letter', title: c, rows: letters[c].map(function (x) { return { key: 'az:' + x.id, x: x }; }) }); });
+    } else if (list === 'line') {
+      D.systems.forEach(function (s) {
+        s.lines.forEach(function (l, i) {
+          if (off[l.id]) return;
+          var ids = D.lineStops[l.id] || [], rows = [];
+          ids.forEach(function (id) { var x = hit.find(function (h) { return h.id === id; }); if (x) rows.push({ key: l.id + '|' + id, x: x }); });
+          if (rows.length) groups.push({ key: 'g:' + l.id, type: 'line', sys: s, line: l, title: s.id === 'caltrain' ? 'Caltrain' : s.name + ' · ' + l.name, note: me.ends(l), rows: rows });
+        });
+      });
+      var loose = hit.filter(function (x) { return !x.l || !x.l.length; }).sort(byName);
+      if (loose.length) groups.push({ key: 'g:off', type: 'letter', plain: true, title: 'On no line in this week’s data', rows: loose.map(function (x) { return { key: 'off:' + x.id, x: x }; }) });
+    } else {
+      D.systems.forEach(function (s) {
+        var rows = hit.filter(function (x) { return x.s === s.id; });
+        rows = s.id === 'caltrain' ? rows.slice().sort(function (a, b) { return a.p - b.p; }) : rows.slice().sort(byName);
+        if (rows.length) groups.push({ key: 'g:' + s.id, type: 'system', sys: s, title: s.name, note: s.lines.length > 1 ? s.lines.length + ' lines' : s.lines[0].from + ' to ' + s.lines[0].to + ', north to south', rows: rows.map(function (x) { return { key: 'sy:' + x.id, x: x }; }) });
+      });
+    }
+    return groups;
+  }
+  keys(groups) { var k = {}; groups.forEach(function (g) { k[g.key] = 1; g.rows.forEach(function (r) { k[r.key] = 1; }); }); return k; }
+  // Shunt: the rows that leave Depart where they stand, then the rest Glide to close up and any that return Arrive.
+  shunt(next) {
+    var me = this, c = this.cur(), base = this.pending || { q: c.q, sys: c.sys, off: c.off };
+    var to = { q: next.q != null ? next.q : base.q, sys: next.sys != null ? next.sys : base.sys, off: next.off || base.off };
+    var before = this.keys(this.build(c.q, c.sys, c.list, c.off)), after = this.keys(this.build(to.q, to.sys, c.list, to.off));
+    var leaving = {}, arriving = {}, any = false;
+    Object.keys(before).forEach(function (k) { if (!after[k]) { leaving[k] = 1; any = true; } });
+    Object.keys(after).forEach(function (k) { if (!before[k]) arriving[k] = 1; });
+    clearTimeout(this.t1); clearTimeout(this.t2);
+    if (this.reduced()) { this.pending = null; this.setState({ q: to.q, sys: to.sys, off: to.off, leaving: null, arriving: null }); return; }
+    var land = function () {
+      me.pending = null; me.snap();
+      me.setState({ q: to.q, sys: to.sys, off: to.off, leaving: null, arriving: arriving });
+      me.t2 = setTimeout(function () { me.setState({ arriving: null }); }, 520);
+    };
+    if (!any) { land(); return; }
+    this.pending = to; this.setState({ leaving: leaving }); this.t1 = setTimeout(land, 165);
+  }
+  snap() {
+    if (!this.el) { this.rects = null; return; }
+    var m = {};
+    Array.prototype.forEach.call(this.el.querySelectorAll('[data-flip]'), function (n) { if (!n.classList.contains('st-out')) m[n.getAttribute('data-flip')] = n.getBoundingClientRect(); });
+    this.rects = m;
+  }
+  componentDidUpdate() {
+    var me = this;
+    if (this.rects && this.el) {
+      var m = this.rects; this.rects = null;
+      Array.prototype.forEach.call(this.el.querySelectorAll('[data-flip]'), function (n) {
+        var a = m[n.getAttribute('data-flip')]; if (!a || !n.animate) return;
+        var b = n.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+        if ((!dx && !dy) || (a.top > 1400 && b.top > 1400)) return;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        n.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: Math.max(180, Math.min(640, 120 + 14 * Math.sqrt(d))), easing: 'cubic-bezier(0.3,0,0.2,1)' });
+      });
+    }
+    var open = this.openId();
+    if (open && open !== this.lastOpen && this.el) {
+      var x = this.el.querySelector('.st-x'), t = this.el.querySelector('.st-ptitle'), body = this.el.querySelector('.st-pbody');
+      if (body) body.scrollTop = 0;
+      if (x && x.focus) x.focus({ preventScroll: true });
+      // Carry: the station's name travels from its row to the pane's title.
+      if (this.from && t && t.animate && !this.reduced()) {
+        var a = this.from, b = t.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top, s = a.height / (b.height || 1), d = Math.sqrt(dx * dx + dy * dy);
+        t.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')' }, { transform: 'none' }], { duration: Math.max(180, Math.min(640, 120 + 14 * Math.sqrt(d))), easing: 'cubic-bezier(0.3,0,0.2,1)' });
+      }
+      this.from = null;
+    }
+    this.lastOpen = open;
+  }
+  componentDidMount() {
+    var me = this, doc = (this.el && this.el.ownerDocument) || document, seat = function () { var id = me.cardId(), y = me.cur().sys; if (y !== 'all') me.reveal(y); if (id && me.el) { me.reveal(id); me.setState({ cardLeft: me.place(id) }); } };
+    this.lastOpen = this.openId(); this.doc = doc;
+    // A press anywhere else closes the card. By touch that press does nothing more: it does not also open what lies under the finger.
+    this.down = function (e) {
+      var t = e.target; if (!me.cardId() || (me.el && me.el.contains(t) && t.closest && t.closest('.st-lcard, .st-chip'))) return;
+      if (!me.hoverable() || (e.pointerType && e.pointerType !== 'mouse')) me.eat = Date.now();
+      me.hideCard();
+    };
+    this.tapped = function (e) { if (me.eat && Date.now() - me.eat < 700) { me.eat = 0; e.stopPropagation(); e.preventDefault(); } };
+    this.esc = function (e) { if (e.key === 'Escape' && me.cardId() && !me.openId()) { var a = doc.activeElement; me.hideCard(!a || a === doc.body || !!(a.closest && a.closest('.st-lcard'))); } };
+    doc.addEventListener('pointerdown', this.down, true); doc.addEventListener('click', this.tapped, true); doc.addEventListener('keydown', this.esc);
+    seat(); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(seat);
+  }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); clearTimeout(this.tc); clearTimeout(this.th); clearTimeout(this.tx); if (this.doc) { this.doc.removeEventListener('pointerdown', this.down, true); this.doc.removeEventListener('click', this.tapped, true); this.doc.removeEventListener('keydown', this.esc); } }
+  openStation(id, e, keep) {
+    var n = e && e.currentTarget, nm = n && n.querySelector ? n.querySelector('.st-name') : null;
+    if (!keep && n) this.opener = n;
+    this.from = nm ? nm.getBoundingClientRect() : null;
+    clearTimeout(this.t3); this.setState({ open: id, closing: false });
+  }
+  close() {
+    var me = this, done = function () { me.setState({ open: '', closing: false }); if (me.opener && me.opener.focus) me.opener.focus({ preventScroll: true }); };
+    if (this.reduced()) { done(); return; }
+    this.setState({ closing: true }); clearTimeout(this.t3); this.t3 = setTimeout(done, 165);
+  }
+  dist(a, b) { var x = (b.lon - a.lon) * Math.PI / 180 * Math.cos((a.lat + b.lat) * Math.PI / 360), y = (b.lat - a.lat) * Math.PI / 180; return Math.sqrt(x * x + y * y) * 6371000; }
+  paneVM(id) {
+    var D = this.D(), me = this, s = this.st(), x = D.stations.find(function (o) { return o.id === id; });
+    if (!x) return { on: false };
+    var sys = this.sysOf(x.s), ct = x.s === 'caltrain', dep = ct ? (D.dep[x.id] || { nb: [], sb: [] }) : { nb: [], sb: [] };
+    var row = function (d) { return { t: String(d.t), v: d.v, d: d.d, to: d.to, m: d.m }; };
+    var sibs = [], seen = {};
+    D.stations.forEach(function (o) {
+      if (o.s === x.s || seen[o.s] || me.dist(x, o) >= 300) return; seen[o.s] = 1;
+      var os = me.sysOf(o.s);
+      sibs.push({ markCls: 'st-mark st-s-' + o.s, kind: 'st-k-' + os.kind, title: os.name + ' · ' + o.n, sub: 'Change here: ' + o.l.map(function (i) { return os.lines[i] ? os.lines[i].name : ''; }).filter(Boolean).slice(0, 4).join(', '), open: function (e) { me.openStation(o.id, e, true); } });
+    });
+    var conns = ct ? (D.conn[x.id] || []).filter(function (k) { return !sibs.some(function (b) { return k.n.indexOf(b.title.split(' · ')[0] + ' ·') === 0; }); }) : [];
+    var tags = [];
+    if (ct) { tags.push({ text: 'Zone ' + x.z }); if (x.x) tags.push({ text: 'Express stop' }); if (x.u) tags.push({ text: 'No regular service' }); }
+    else tags.push({ text: x.l.length + (x.l.length === 1 ? ' line' : ' lines') });
+    (x.a || []).forEach(function (a) { tags.push({ text: 'Change for ' + me.sysOf(a).name }); });
+    var ph = (D.photos || {})[x.id];
+    var end = function (list, word) { return list.length ? '' : (word === 'northbound' && x.p === 0) || (word === 'southbound' && x.id === 'gilroy') ? x.n + ' is the end of the line ' + word + '.' : 'No more ' + word + ' trains today in the weekday timetable.'; };
+    return {
+      on: true, cls: 'st-pane st-s-' + x.s + (s.closing ? ' st-leave' : ''), scrimCls: 'st-scrim' + (s.closing ? ' st-leave' : ''),
+      bodyCls: 'st-pbody' + ((this.props || {}).pane === 'board' ? ' st-board' : ''),
+      name: x.n, sysName: sys.name, markCls: 'st-mark st-s-' + x.s, kind: 'st-k-' + sys.kind, tags: tags, ct: ct,
+      alert: ct && x.id === 'millbrae', hasDep: ct && !x.u, unserved: ct && !!x.u, depTitle: ct ? 'Departures' : 'Lines here',
+      nb: dep.nb.map(row), sb: dep.sb.map(row), nbNone: ct ? end(dep.nb, 'northbound') : '', sbNone: ct ? end(dep.sb, 'southbound') : '',
+      hasLines: !ct, lines: ct ? [] : x.l.map(function (i) { var l = sys.lines[i]; return { name: l.name, ends: me.ends(l), color: l.color }; }),
+      liveNote: sys.name + ' departures come live from 511. This mockup shows no times it can’t source.',
+      sibs: sibs, conns: conns, hasConn: sibs.length + conns.length > 0,
+      connNote: ct ? 'Routes that stop within 350 m, from 511’s regional GTFS. Dashed wells stand in for agency marks.' : 'Stations of other systems within 300 m.',
+      gmaps: 'https://www.google.com/maps/search/?api=1&query=' + x.lat + ',' + x.lon, amaps: 'https://maps.apple.com/?ll=' + x.lat + ',' + x.lon + '&q=' + encodeURIComponent(x.n),
+      coords: x.lat.toFixed(4) + ', ' + x.lon.toFixed(4), facts: ct && !x.u,
+      hasPhoto: !!ph, noPhoto: !ph, photoCls: 'st-photo-img' + (ph ? ' st-ph-' + ph.k : ''), photoAlt: ph ? ph.alt : '', photoBy: ph ? ph.by : '', photoLic: ph ? ph.lic + (ph.year ? ', ' + ph.year : '') : '', photoPage: ph ? ph.page : ''
+    };
+  }
+  renderVals() {
+    var me = this, D = this.D(), p = this.props || {}, s = this.st(), c = this.cur();
+    var leaving = s.leaving || {}, arriving = s.arriving || {}, phone = p.device === 'phone', solo = p.device === 'pane', az = c.list === 'az', line = c.list === 'line';
+    var groups = this.build(c.q, c.sys, c.list, c.off), ids = {};
+    var off = this.pending ? this.pending.off : c.off, offN = function (y) { return y.lines.filter(function (l) { return off[l.id]; }).length; };
+    var card = this.cardId(), cs = card ? this.sysOf(card) : null, anyOff = Object.keys(off).length > 0;
+    var view = groups.map(function (g) {
+      var sys = g.sys;
+      return {
+        key: g.key, label: g.title, title: g.title, note: g.note || '', count: g.rows.length, color: g.type === 'line' ? g.line.color : g.plain ? 'transparent' : 'inherit',
+        unit: g.type === 'letter' ? (g.plain ? 'stops' : '') : (sys.unit + (g.rows.length === 1 ? '' : 's')),
+        headCls: 'st-ghead' + (leaving[g.key] ? ' st-out' : arriving[g.key] ? ' st-in' : ''),
+        tile: g.type === 'system' || (g.type === 'line' && sys.id === 'caltrain'), dot: g.type === 'line' && sys.id !== 'caltrain',
+        markCls: sys ? 'st-mark st-mark-lg st-s-' + sys.id : '', kind: sys ? 'st-k-' + sys.kind : '', titleCls: g.type === 'letter' && !g.plain ? 'st-letter' : 'st-gtitle',
+        rows: g.rows.map(function (r, i) {
+          var x = r.x, xs = me.sysOf(x.s), at = c.q ? me.fold(x.n).indexOf(c.q) : -1; ids[x.id] = 1;
+          var names = (x.a || []).map(function (a) { return me.sysOf(a).name; });
+          return {
+            key: r.key, cls: 'st-row' + (leaving[r.key] ? ' st-out' : arriving[r.key] ? ' st-in' : ''), i: String(Math.min(i, 5)),
+            pre: at >= 0 ? x.n.slice(0, at) : x.n, hit: at >= 0 ? x.n.slice(at, at + c.q.length) : '', post: at >= 0 ? x.n.slice(at + c.q.length) : '',
+            markCls: 'st-mark st-s-' + x.s, kind: 'st-k-' + xs.kind, sysName: xs.name,
+            also: (x.a || []).map(function (a) { return { cls: 'st-mark st-mark-sm st-s-' + a, kind: 'st-k-' + me.sysOf(a).kind }; }),
+            alsoText: names.length ? ', change for ' + names.join(' and ') : '',
+            dots: x.s !== 'caltrain' && !line ? x.l.map(function (j) { return { c: xs.lines[j].color }; }) : [],
+            linesText: x.s !== 'caltrain' && !line ? ', ' + x.l.map(function (j) { return xs.lines[j].name; }).join(', ') : '',
+            meta: x.u ? 'No regular service' : x.s === 'caltrain' ? 'Zone ' + x.z : az ? xs.name : '',
+            open: function (e) { me.openStation(x.id, e); }
+          };
+        })
+      };
+    });
+    var shown = Object.keys(ids).length, total = D.stations.length, narrowed = !!c.q || c.sys !== 'all' || anyOff;
+    var inQ = this.hits(c.q, 'all');
+    var chips = [{ id: 'all', label: 'All', mark: false, count: inQ.length }].concat(D.systems.map(function (y) { return { id: y.id, label: y.name, mark: true, markCls: 'st-mark st-s-' + y.id, kind: 'st-k-' + y.kind, count: inQ.filter(function (x) { return x.s === y.id; }).length, multi: y.lines.length > 1, n: y.lines.length, offN: offN(y) }; }));
+    chips.forEach(function (ch) {
+      ch.on = (me.pending ? me.pending.sys : c.sys) === ch.id; ch.open = card === ch.id && !s.cardOut;
+      ch.cls = 'st-chip' + (ch.on ? ' st-on' : '') + (ch.mark ? '' : ' st-chip-all') + (ch.multi ? ' st-chip-more' : '') + (ch.open ? ' st-open' : '');
+      ch.part = !!ch.offN; ch.partText = ch.part ? (ch.n - ch.offN) + ' of ' + ch.n + ' lines' : '';
+      ch.srLines = ch.multi ? ', ' + ch.n + ' lines, switches ' + (ch.open ? 'shown' : 'hidden') : '';
+      ch.pick = function () { me.pick(ch.id); }; ch.enter = function () { me.chipEnter(ch.id); }; ch.leave = function () { me.chipLeave(); };
+      ch.key = function (e) {
+        if (e.key === 'ArrowDown' && ch.open && me.el) { var b = me.el.querySelector('.st-lcard button'); if (b) { e.preventDefault(); b.focus(); } }
+      };
+    });
+    var lc = { on: false, lines: [] };
+    if (cs) {
+      var ids2 = cs.lines.map(function (l) { return l.id; }), onN = cs.lines.length - offN(cs);
+      lc = {
+        on: true, cls: 'st-lcard' + (s.cardOut ? ' st-leave' : ''), leftPx: (s.cardLeft || 0) + 'px', title: cs.name + ' lines', markCls: 'st-mark st-s-' + cs.id, kind: 'st-k-' + cs.kind, onN: onN, n: cs.lines.length,
+        lines: cs.lines.map(function (l) { return { name: l.name, ends: me.ends(l), color: l.color, on: !off[l.id], flip: function () { me.flip([l.id]); } }; }),
+        allOn: function () { if (onN < cs.lines.length) me.flip(ids2, true); }, allOff: function () { if (onN) me.flip(ids2, false); }, allOnOff: onN === cs.lines.length, allOffOff: onN === 0,
+        hint: this.hoverable() ? 'Move away to close' : 'Tap anywhere else to close',
+        enter: function () { clearTimeout(me.tc); }, leave: function () { if (me.hoverable()) me.hideCard(); },
+        key: function () {}
+      };
+    }
+    var linesOnly = !view.length && !c.q && anyOff;
+    return {
+      rootCls: 'st-root ' + (solo ? 'st-solo' : phone ? 'st-phone' : 'st-desk'), theme: p.theme === 'dark' ? 'dark' : 'light', rootRef: function (el) { if (el) me.el = el; },
+      desk: !phone && !solo, phone: phone, no: false, h3: 3, s16: 16, s20: 20, s24: 24,
+      total: total, built: D.built, text: c.text, hasText: !!c.text,
+      type: function (e) { var v = e.target.value; me.setState({ text: v }); me.shunt({ q: me.fold(v.trim()) }); },
+      clear: function () { me.setState({ text: '' }); me.shunt({ q: '' }); var i = me.el && me.el.querySelector('.st-input'); if (i) i.focus(); },
+      shown: shown, shownWord: narrowed ? 'of ' + total : 'in all',
+      chips: chips, lc: lc, groups: view, listCls: 'st-groups' + (line ? ' st-byline' : az ? ' st-az' : ''), none: !view.length,
+      emptyTitle: linesOnly ? 'Every line here is switched off' : 'No station matches “' + c.text + '”', emptyBody: linesOnly ? '' : anyOff ? 'Try fewer letters, another system, or switch its lines back on.' : 'Try fewer letters, or another system.',
+      emptyLines: !view.length && anyOff, linesBack: function () { me.quiet = Date.now() + 700; me.shunt({ off: {} }); },
+      scrolled: function (e) { var t = e.currentTarget; if (!me.cardId()) return; if (Date.now() < (me.quiet || 0)) { me.cardScroll = t.scrollTop; return; } if (Math.abs(t.scrollTop - (me.cardScroll || 0)) > 12) me.hideCard(); },
+      p: this.paneVM(this.openId()), close: function () { me.close(); }, paneKey: function (e) { if (e.key === 'Escape') { e.stopPropagation(); me.close(); } }
+    };
+  }
+}
+</script>
+</body>
+</html>
