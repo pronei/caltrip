@@ -1,0 +1,25 @@
+<!-- @dsCard group="Navigation" height=1400 -->
+<div id="root" style="padding:24px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:24px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { SystemPicker } = window.Caltrain;
+  // Counts from the weekly network file (511 regional GTFS), 2026-12-29.
+  const items = [
+    { system: "caltrain", name: "Caltrain", href: "#caltrain", note: "30 stations · saved trips, fares, live times" },
+    { system: "bart", name: "BART", href: "#bart", note: "6 lines · 50 stations" },
+    { system: "vta", name: "VTA light rail", href: "#vta", note: "4 lines · 59 stations" },
+    { system: "muni", name: "Muni Metro", href: "#muni", note: "6 lines · 124 stops" },
+    { system: "ferry", name: "Ferries", href: "#ferry", note: "12 routes · 15 terminals" },
+    { system: "rail", name: "Regional rail", href: "#rail", note: "2 lines · 19 stations" },
+  ];
+  const col = { display: "grid", gap: 16, alignContent: "start", color: "var(--ct-ink)" };
+  const cap = (t) => h("p", { className: "ct-text-label", style: { margin: 0, color: "var(--ct-ink-3)" } }, t);
+  const sheet = (current) => h("div", { style: { width: 374, padding: 8, borderRadius: 18, background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card)" } }, h(SystemPicker, { items, current, variant: "rows", label: `Transit system, ${current} current, rows` }));
+  const chips = (current) => h(SystemPicker, { key: current, items, current, label: `Transit system, ${current} current` });
+  // Light: every system current once as chips, and one list of rows. Dark: one of each.
+  window.ReactDOM.createRoot(document.getElementById("root")).render(h("div", { style: col },
+    cap("Chips, each system current once"), ...items.map((x) => chips(x.system)),
+    cap("Rows"), sheet("caltrain")));
+  window.ReactDOM.createRoot(document.getElementById("root-dark")).render(h("div", { style: col }, cap("Dark"), chips("bart"), sheet("ferry")));
+</script>

@@ -35,7 +35,7 @@ const runs: RideRun[] = SCENARIO ? [] : trainRuns(train.number).map(({ train: t,
 ---
 <Base title={`Caltrip · Train ${train.number} to ${stationName(to)}`} tab="now">
   <div class="frame stack ride">
-    <a class="back" href="/"><span aria-hidden="true">←</span> Now</a>
+    <a class="back" href="/?system=caltrain"><span aria-hidden="true">←</span> Now</a>
     {/* client:load, not client:visible: the card is the top of the page on every screen, so there is nothing to wait
         for, and waiting for the first frame's visibility check put a frame and a round trip before its script (#256). */}
     <RideIsland

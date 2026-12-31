@@ -1,0 +1,158 @@
+{
+  "base": "dist/",
+  "at": "2026-12-31T17:57:00-08:00",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22a",
+    "wcag22aa"
+  ],
+  "rows": [
+    {
+      "route": "/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/home-390-light.png"
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/home-390-dark.png"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/home-1440-light.png"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/home-1440-dark.png"
+    },
+    {
+      "route": "/systems/bart/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-bart-390-light.png"
+    },
+    {
+      "route": "/systems/bart/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-bart-390-dark.png"
+    },
+    {
+      "route": "/systems/bart/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-bart-1440-light.png"
+    },
+    {
+      "route": "/systems/bart/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-bart-1440-dark.png"
+    },
+    {
+      "route": "/systems/ferry/",
+      "width": 390,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-ferry-390-light.png"
+    },
+    {
+      "route": "/systems/ferry/",
+      "width": 390,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-ferry-390-dark.png"
+    },
+    {
+      "route": "/systems/ferry/",
+      "width": 1440,
+      "theme": "light",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-ferry-1440-light.png"
+    },
+    {
+      "route": "/systems/ferry/",
+      "width": 1440,
+      "theme": "dark",
+      "js": true,
+      "axe": [],
+      "archivo": true,
+      "scriptErrors": [],
+      "unhydrated": [],
+      "error": null,
+      "shot": "docs/handoff/now-systems/systems-ferry-1440-dark.png"
+    }
+  ]
+}

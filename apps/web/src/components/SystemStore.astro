@@ -1,0 +1,16 @@
+---
+// The last system chosen, kept on the device, in the page's head so that a rider sent on never sees Caltrain's page
+// first. Another system's page stores itself. Caltrain's, the root, stores Caltrain when the address says
+// ?system=caltrain, or #rang=, which a tap on a reminder for a Caltrain train opens and the page then removes. With
+// nothing at all after the path it sends the rider on to the system stored, if that is one of the other five by name.
+// Anything else in the address keeps the rider here: ?trip=none, ?at=…. Blocked storage throws, and the page stays.
+import { SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_KEY, systemHref } from "../lib/system";
+
+interface Props { system: SystemId }
+const { system } = Astro.props;
+const others = Object.fromEntries(SYSTEMS.filter((id) => id !== "caltrain").map((id) => [id, systemHref(id, "caltrain")]));
+---
+{system === "caltrain"
+  ? <script is:inline define:vars={{ k: SYSTEM_KEY, o: others }}>try{var l=location,v;if(new URLSearchParams(l.search).get("system")=="caltrain"||!l.hash.indexOf("#rang="))localStorage.setItem(k,"caltrain");else if(!l.search&&!l.hash){v=localStorage.getItem(k);o.hasOwnProperty(v)&&l.replace(o[v])}}catch(e){}</script>
+  : <script is:inline define:vars={{ k: SYSTEM_KEY, s: system }}>try{localStorage.setItem(k,s)}catch(e){}</script>}

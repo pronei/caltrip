@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 
-const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/map/", "/map/lines/"];
+const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/systems/bart/", "/map/", "/map/lines/"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 /** Where `pnpm build:e2e` looks for the live service (PUBLIC_LIVE_URL). Not a real host: answered here with 503. */
 const LIVE = "http://live.test/";

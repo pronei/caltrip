@@ -1,0 +1,64 @@
+---
+// A page for each system but Caltrain, whose page is the root: what it is, its lines, how many of its trains are
+// running, and what Caltrip doesn't have for it. An overview, not a board: there are no published stop times here for
+// BART, VTA or Muni. The lines and the counts are the weekly network file's, read at build time.
+import { SystemTile } from "@caltrip/ui";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import Base from "../../layouts/Base.astro";
+import SystemBar from "../../components/SystemBar.astro";
+import SystemStore from "../../components/SystemStore.astro";
+import SystemLiveIsland from "../../islands/SystemLiveIsland";
+import { pageNetwork, systemLines } from "../../baymap/server";
+import { systemFacts, systemInWords, systemLinesLabel } from "../../lib/system";
+
+export function getStaticPaths() {
+  return SYSTEMS.filter((id) => id !== "caltrain").map((id) => ({ params: { id } }));
+}
+const id = Astro.params.id as SystemId;
+const name = SYSTEM_NAME[id];
+const lines = systemLines()[id] ?? [];
+const facts = systemFacts(id, { lines: lines.length, stations: pageNetwork().stations.filter((x) => x.system === id).length });
+---
+<Base title={`Caltrip · ${name}`} tab="now" description={`${name} in the Bay Area: ${facts}, and what is running now. Unofficial.`}>
+  <SystemStore slot="head" system={id} />
+  <SystemBar system={id} />
+  <div class="frame">
+    <div class="card system">
+      <div class="head">
+        <SystemTile system={id} />
+        <h1 class="ct-text-display">{name}</h1>
+      </div>
+      <div class="facts">
+        <p class="ct-text-body-strong">{facts}</p>
+        <div class="ct-js-only"><SystemLiveIsland client:load system={id} /></div>
+      </div>
+      {/* A line with no colour of its own has its system's (baymap/network.ts › swatchColor). */}
+      <ul class="lines ct-text-body" aria-label={systemLinesLabel(id)}>
+        {lines.map((l) => <li><span class="swatch" style={`background:${l.color}`} aria-hidden="true"></span>{l.name}</li>)}
+      </ul>
+      <div class="links">
+        <a class="ct-more" href="/map/">The live map</a>
+        <a class="ct-more" href="/map/lines/">Every line, stop by stop</a>
+      </div>
+      <p class="ct-text-small lacks">Caltrip has no departure times, fares or saved trips for {systemInWords(id)} yet. Plan, Timetable and Stations cover Caltrain.</p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .system { display: flex; flex-direction: column; gap: var(--ct-space-4); }
+  .head { display: flex; align-items: center; gap: var(--ct-space-3); }
+  .facts { display: flex; flex-direction: column; gap: var(--ct-space-1); }
+  .lines { list-style: none; margin: 0; padding: var(--ct-space-4) 0; border: solid var(--ct-hairline); border-width: 1px 0; display: grid; gap: var(--ct-space-3) var(--ct-space-6); }
+  .lines li { display: flex; align-items: center; gap: var(--ct-space-3); }
+  /* The line's own colour in an ink casing, as the map's keys, so a pale one (BART's yellow) still reads. */
+  .swatch { flex: none; width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px var(--ct-ink); }
+  .links { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-6); }
+  /* ct-more's own box, so the target is 44px before and after that class has its look (WP33). */
+  .links a { display: inline-block; box-sizing: border-box; min-height: var(--ct-target); padding-block: calc((var(--ct-target) - 1.375em) / 2); line-height: 1.375; }
+  .lacks { color: var(--ct-ink-2); }
+  @media (min-width: 960px) {
+    .system { padding: var(--ct-space-6); }
+    .lines { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>

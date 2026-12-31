@@ -219,7 +219,7 @@ self.addEventListener("notificationclick", (e) => {
       try {
         await win.focus();
         if (win.url !== to) await win.navigate(at);
-        else if (id) win.postMessage({ type: "caltrip-reminder-fired", id });
+        else if (id) win.postMessage({ type: "caltrip-reminder-fired", id, tapped: true });
         return;
       } catch { /* below */ }
     }

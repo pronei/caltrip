@@ -1,0 +1,44 @@
+---
+// What Now covers and whose page this is: the region in words, then the six systems as links. From 960px, chips; on a
+// phone one button that opens the kit's Sheet (islands/SystemSheetIsland.tsx). Where script is off a phone shows the
+// region and the chips instead, since the button would do nothing. The counts are the network file's, read here at
+// build time; the island gets them as props, so the file is in no script.
+import { Icon, SystemPicker, type SystemPickerItem } from "@caltrip/ui";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import SystemSheetIsland from "../islands/SystemSheetIsland";
+import { pageNetwork } from "../baymap/server";
+import { REGION, systemFacts, systemHref } from "../lib/system";
+
+interface Props { system: SystemId }
+const { system } = Astro.props;
+const { lines, stations } = pageNetwork();
+const items: SystemPickerItem[] = SYSTEMS.map((id) => ({
+  system: id,
+  name: SYSTEM_NAME[id],
+  // Always by name: a bare `/` could send a rider who is on Caltrain's page (?trip=none, ?at=…) to the system stored.
+  href: id === "caltrain" ? "/?system=caltrain" : systemHref(id, system),
+  note: systemFacts(id, { lines: lines.filter((l) => l.system === id).length, stations: stations.filter((x) => x.system === id).length }),
+}));
+---
+<div class="frame system-bar">
+  <div class="wide">
+    <div class="region">
+      <Icon name="pin" size={20} />
+      <p class="ct-text-title">{REGION.name}</p>
+      <p class="ct-text-small next">{REGION.next}</p>
+    </div>
+    <SystemPicker items={items} current={system} />
+  </div>
+  <div class="phone ct-js-only">
+    <SystemSheetIsland client:media="(max-width: 959px)" items={items} current={system} region={REGION.name} />
+  </div>
+</div>
+
+<style>
+  .system-bar { padding-bottom: var(--ct-space-3); }
+  .wide { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  .region { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-2); }
+  .next { color: var(--ct-ink-3); }
+  @media (max-width: 959px) and (scripting: enabled) { .wide { display: none; } }
+  @media (min-width: 960px) { .phone { display: none; } }
+</style>

@@ -5,6 +5,7 @@ Phone frame 390×844; desktop from 960px, 1440 fluid. Astro pages, HTML first; i
 | route | screen | spec |
 | --- | --- | --- |
 | `/` | Now | [`screens/now.md`](screens/now.md) |
+| `/systems/[id]` | A system that isn't Caltrain; the region and system bar it shares with Now | [`screens/systems.md`](screens/systems.md) |
 | `/plan` | Plan | [`screens/plan.md`](screens/plan.md) |
 | `/stations`, `/stations/[id]` | Station index with place search; a station | [`screens/stations.md`](screens/stations.md) |
 | `/ride/[train]`, `/timetable` | On board; Timetable | [`screens/ride-and-timetable.md`](screens/ride-and-timetable.md) |
@@ -79,7 +80,7 @@ Pages render San Francisco → Palo Alto. For another pair an island fetches `/s
 
 ## Offline
 
-`/sw.js` is built per deploy (`src/pages/sw.js.ts`). It keeps `/timetable/`, Now, Plan, Alerts and ride pages as visited, the last-visited station page, the four most recent schedule files, `/places/*` and the hashed build output, following Vite's dependency lists so a first visit works offline however soon the rider leaves. A page it lacks falls back to `/timetable/`. Map pages aren't kept.
+`/sw.js` is built per deploy (`src/pages/sw.js.ts`). It keeps `/timetable/`, Now, the systems' pages, Plan, Alerts and ride pages as visited, the last-visited station page, the four most recent schedule files, `/places/*` and the hashed build output, following Vite's dependency lists so a first visit works offline however soon the rider leaves. A page it lacks falls back to `/timetable/`. Map pages aren't kept.
 
 Across deploys: a new worker keeps the previous deploy's `/_astro/*`, so an open tab can still load its chunks, and carries the places files over; everything else older goes. Pages and data are read only from the current deploy's cache. A tab whose chunk is gone anyway reloads once, if the site's HTML shows a new deploy (Base's `vite:preloadError` listener).
 

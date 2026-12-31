@@ -379,6 +379,16 @@ describe("useReminder", () => {
     expect(store.readReminders()).toEqual([]);
   });
 
+  it("a tap that finds Now already open is about a Caltrain train: Caltrain is stored, but not when it only rang", async () => {
+    localStorage.setItem("caltrip.system", "bart");
+    await mount();
+    const tell = (data: object) => act(() => { worker.dispatchEvent(new MessageEvent("message", { data: { type: "caltrip-reminder-fired", id: "id-526", ...data } })); });
+    tell({});
+    expect(localStorage.getItem("caltrip.system")).toBe("bart");
+    tell({ tapped: true });
+    expect(localStorage.getItem("caltrip.system")).toBe("caltrain");
+  });
+
   it("says when the time counts live values", async () => {
     reply = (b) => json(201, { ...receipt(b), fireAt: "2026-12-29T02:14:00Z", basis: "live" });
     await remind.setReminder(target, 10);
