@@ -14,11 +14,15 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
 | any time, all four together | [WP33 Kit refinements](roadmap/wp33-kit-refinements.md): headings at 650, links in ink, the active tab without red, cards as an edge and a 1px shadow, labels in sentence case, across the kit and the app | #283 | now |
 | any time | [WP35 Systems on Now](roadmap/wp35-now-systems.md): the Bay Area named, a picker for six systems, a page for each of the other five, the choice kept on the device | #285 | now |
+| after WP33 and WP35 | [WP37 Stations: every system's stations, by line](roadmap/wp37-stations-list.md): every station of the six systems by line, each with its system's mark; a chip for each system, a card of line switches on a system with several lines, the count in the search bar, and Shunt, the motion a list narrows with | #293 | WP33, WP35 |
+| after WP37 | [WP38 Stations: a pane for any station](roadmap/wp38-station-pane.md): a row opens its station from the right over a scrim, photo first; departures and alerts for Caltrain, the lines for the rest, where to change, how to find it | #294 | WP37 |
 | last | [WP6 Release check](roadmap/wp6-release.md): publish the Design System, canvas parity, every route | #72 | held by the owner until there is "substantial work to be designed first" |
 
 WP25 and WP27 share `islands/BayMap.tsx` and the kit's Sheet; whoever merges second rebases. WP25 meets the Lines view at `?stop=`: until it lands, the Lines pane's own station card stands in.
 
 WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.md`](roadmap/now-systems.md): what the owner decided, the calls made, what was left out; sketches in [`design/now-systems/`](design/now-systems/README.md)). All four start from `main` at once and each owns its files outright. They meet in three places, each named in the briefs: the action links on Now that WP33 restyles and WP34 moves (both write the class `ct-more`); two lines of `pages/index.astro` that WP35 adds to WP34's page; and the list of files WP33's new style test skips until their owner merges. Whoever merges second rebases, and any order leaves `main` right.
+
+WP37 and WP38 are one piece of work, Stations for every system ([`roadmap/stations.md`](roadmap/stations.md): what the owner asked for and chose, the calls made, what the boards can't show; the canvas in [`design/stations/`](design/stations/README.md)). They run one after the other, since both own `islands/StationSearchIsland.tsx`. WP37 waits for WP33, which restyles that island, and for WP35, whose system mark it reuses. This answers what a BART or Muni station's row links to: its pane, and without script the Lines view at that stop.
 
 **Leftovers of finished work** (issues still open):
 
@@ -44,6 +48,8 @@ WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.m
 - **Previews' basemap:** the Pages Preview environment has no `PMTILES_URL`, so previews draw the dev tiles.
 - **Real-user monitoring:** needs a Web Analytics token passed to the production build as `PUBLIC_CF_BEACON_TOKEN`.
 - **511's quota:** ask for more if polls should run faster.
+- **The map picture in the station pane** ([`roadmap/stations.md`](roadmap/stations.md) › The map picture): a still of Caltrip's own basemap, made ahead of time and kept beside the tiles (recommended), or Google's static map, which needs a key in the page and sends each rider's address to Google. WP38 ships the map links alone until this is chosen.
+- **Station photos** (WP38, #294): what contact the photo tool's User-Agent may carry, since Wikimedia asks automated clients for one; and two calls that stand until changed: a train in its operator's colours may be in a picture, and a picture whose subject is a recognisable person is not used.
 
 ## Decisions in force
 
@@ -66,10 +72,10 @@ WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.m
 
 ## Next, not yet cut
 
-- **Stations: every system.** List every drawn system's stations, each tagged by system, with chips to filter; all shown at first. Open: what a BART or Muni station's row links to (proposal: the map, centred on it).
+- **The map picture in the station pane:** a tool that renders each station on Caltrip's own basemap in both themes, and where about 600 small pictures live. Waits on the owner's choice (above).
 - **Caltrain's lists in its own card:** the owner's "eventually".
 - **A phone version of the line at a glance.**
-- **Departure boards for BART, Muni and VTA.** The repo has published stop times only for ferries and regional rail, so it starts with a data package. Until then a system's page on Now is an overview and says so (WP35).
+- **Departure boards for BART, Muni and VTA.** The repo has published stop times only for ferries and regional rail, so it starts with a data package. Until then a system's page on Now is an overview and says so (WP35). The station pane (WP38) lists another system's lines and no times for the same reason; its seam for times is WP25's `stop/<id>` view.
 
 ## After the first release
 
