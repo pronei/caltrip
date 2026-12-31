@@ -1,0 +1,226 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-29T09:23:29Z"
+ },
+ "title": "Stations overhaul",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "By line · every station hangs on its line",
+   "is_interactive": true
+  },
+  "LineCard.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Line card · hover a system with several lines",
+   "is_interactive": true
+  },
+  "LinesOff.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "BART chosen · Grey and Orange switched off",
+   "is_interactive": true
+  },
+  "Narrow.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Search · “san”",
+   "is_interactive": true
+  },
+  "OpenPhoto.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Pane · Millbrae",
+   "is_interactive": true
+  },
+  "OpenBart.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Pane · a BART station",
+   "is_interactive": true
+  },
+  "OpenDark.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Pane · San Jose Diridon, Railroad Earth",
+   "is_interactive": true
+  },
+  "PanePhoto.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 480,
+   "h": 1940,
+   "title": "Pane · every section",
+   "is_interactive": true
+  },
+  "Phone.dc.html": {
+   "x": 0,
+   "y": 3680,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · by line",
+   "is_interactive": true
+  },
+  "PhoneCard.dc.html": {
+   "x": 470,
+   "y": 3680,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · tap a system, its lines open",
+   "is_interactive": true
+  },
+  "PhoneOpen.dc.html": {
+   "x": 940,
+   "y": 3680,
+   "w": 390,
+   "h": 844,
+   "title": "Phone 390 · Millbrae, as a sheet",
+   "is_interactive": true
+  },
+  "Motion.dc.html": {
+   "x": 1410,
+   "y": 3680,
+   "w": 1600,
+   "h": 800,
+   "title": "Motion · verbs and what is new"
+  },
+  "BySystem.dc.html": {
+   "x": 0,
+   "y": 4920,
+   "w": 1440,
+   "h": 900,
+   "title": "Set aside · A · by system",
+   "is_interactive": true
+  },
+  "AZ.dc.html": {
+   "x": 1520,
+   "y": 4920,
+   "w": 1440,
+   "h": 900,
+   "title": "Set aside · C · A to Z",
+   "is_interactive": true
+  },
+  "OpenBoard.dc.html": {
+   "x": 3040,
+   "y": 4920,
+   "w": 1440,
+   "h": 900,
+   "title": "Set aside · departures-first pane",
+   "is_interactive": true
+  },
+  "PaneBoard.dc.html": {
+   "x": 4560,
+   "y": 4920,
+   "w": 480,
+   "h": 1670,
+   "title": "Set aside · departures-first, every section",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "LineCard.dc.html",
+  "LinesOff.dc.html",
+  "Narrow.dc.html",
+  "OpenPhoto.dc.html",
+  "OpenBart.dc.html",
+  "OpenDark.dc.html",
+  "PanePhoto.dc.html",
+  "Phone.dc.html",
+  "PhoneCard.dc.html",
+  "PhoneOpen.dc.html",
+  "Motion.dc.html",
+  "BySystem.dc.html",
+  "AZ.dc.html",
+  "OpenBoard.dc.html",
+  "PaneBoard.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "By line, with a card of switches for each system’s lines",
+   "kind": "title1",
+   "maxW": 6000
+  },
+  "t2": {
+   "x": 0,
+   "y": 1020,
+   "text": "The station pane, photo first",
+   "kind": "title1",
+   "maxW": 5040
+  },
+  "t3": {
+   "x": 0,
+   "y": 3380,
+   "text": "Phones, and the motion",
+   "kind": "title1",
+   "maxW": 3010
+  },
+  "s1": {
+   "x": -400,
+   "y": 0,
+   "w": 320,
+   "text": "Every board but Motion is live. Hover BART, Muni Metro, VTA, Ferries or Regional rail for its lines and switch some off; move the pointer away and the card goes. Type in the bar, click any of the 298 stations, press Escape.",
+   "fill": "blue"
+  },
+  "s2": {
+   "x": -400,
+   "y": 1320,
+   "w": 320,
+   "text": "Data: station names, lines and their ends are 511’s regional GTFS. Caltrain departures are the published weekday timetable at 5:42 PM. The alert and the facts under “At the station” are illustrative. No BART, Muni, VTA or ferry times are shown: none can be sourced yet.",
+   "fill": "orange"
+  },
+  "s3": {
+   "x": -400,
+   "y": 1740,
+   "w": 320,
+   "text": "Photos: five stations carry a real one from Wikimedia Commons, credited on the picture (Millbrae, Palo Alto, San Jose Diridon, San Francisco, Embarcadero on BART). The rule: the station’s lead picture on Wikipedia, or failing that the newest sharp one in its Commons category. The rest still show the placeholder. The map is a drawing standing in for a crop of Caltrip’s own tiles.",
+   "fill": "gray"
+  },
+  "t4": {
+   "x": 0,
+   "y": 4620,
+   "text": "Set aside",
+   "kind": "title1",
+   "maxW": 5040
+  },
+  "s4": {
+   "x": -400,
+   "y": 3680,
+   "w": 320,
+   "text": "Phones have no hover. A tap on a system chooses it and opens its lines, all on. A tap anywhere else, or a scroll of the list, closes the card. A second tap on the chip brings it back.",
+   "fill": "blue"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Caltrip",
+   "namespace": "caltrain",
+   "artifact": "https://claude.ai/artifact/WS6jHvPxkWhoULNWvfQMxd",
+   "version": "1796759113-73da",
+   "copiedAt": "2026-12-29T09:23:29Z"
+  }
+ ]
+}
