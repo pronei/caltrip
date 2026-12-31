@@ -7,17 +7,16 @@
 .tip p { margin: 0; color: var(--ct-ink-2); }
 /* The status strip's box while 511's alerts load: a two-line StatusStrip (20px headline, 2px gap, 18px second line,
    12px padding, 1px border), which is what Now always shows, so nothing under it moves when the alerts arrive (#135). */
-.stripWait { display: flex; align-items: center; box-sizing: border-box; min-height: 66px; margin: 0; padding: 0 var(--ct-space-4); border: 1px solid var(--ct-hairline); border-radius: var(--ct-radius-card); font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
+.stripWait { display: flex; align-items: center; box-sizing: border-box; min-height: 66px; margin: 0; padding: 0 var(--ct-space-4); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-card); font-size: 13px; line-height: 18px; color: var(--ct-ink-3); }
 /* From 960px the board beside the hero lists the same trains, with their destinations: no "Also leaving" here.
    Doubled so it outranks the kit's own rule for the block, whichever stylesheet loads last. */
 @media (min-width: 960px) { .alsoNarrow.alsoNarrow { display: none; } }
 /* From 960px the hero is the left pane of the page's card (index.astro draws its ground), so no state brings a ground of
-   its own; the tip, which had one, takes the status strip's edge. Doubled for the same reason. */
+   its own; the tip is a `card`, whose edge sets it apart there. Doubled for the same reason. */
 @media (min-width: 960px) {
   .pane.pane { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .loading.loading { padding: 0; background: none; }
   .form.form { padding: var(--ct-space-6) 0; }
-  .tip.tip { border: 1px solid var(--ct-hairline); }
 }
 .mono { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ct-ink); }
-.onMap { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ct-target); }
+.onMap { align-self: flex-start; }

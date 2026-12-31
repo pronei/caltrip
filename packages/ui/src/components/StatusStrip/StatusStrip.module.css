@@ -1,7 +1,7 @@
 .root {
   display: grid; grid-template-columns: 10px 1fr 20px; align-items: start; gap: var(--ct-space-3);
   min-height: var(--ct-target); box-sizing: border-box; padding: var(--ct-space-3) var(--ct-space-4);
-  border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline);
+  border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid transparent; box-shadow: var(--ct-shadow-card);
   color: var(--ct-ink); text-decoration: none; font-family: var(--ct-font-sans);
   transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
 }
@@ -16,7 +16,7 @@
 .text { display: grid; gap: 2px; min-width: 0; }
 /* One line each, so the strip's height never depends on how long the words are (#135). */
 .headline, .elsewhere { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.headline { font-size: 15px; line-height: 20px; font-weight: 800; }
+.headline { font-size: 15px; line-height: 20px; font-weight: 650; }
 .elsewhere { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .chevron { display: inline-flex; color: var(--ct-ink-3); }
 @media (prefers-reduced-motion: reduce) { .root { transition: none; } }

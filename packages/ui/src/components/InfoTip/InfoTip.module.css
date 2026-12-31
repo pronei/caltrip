@@ -12,7 +12,7 @@
 .panel {
   position: absolute; z-index: 30; top: calc(100% + 4px); width: max-content; max-width: min(340px, calc(100vw - 16px));
   padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-control); background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-card), inset 0 0 0 1px var(--ct-hairline); color: var(--ct-ink-2);
+  box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border); color: var(--ct-ink-2);
   font-family: var(--ct-font-sans); font-size: 14px; line-height: 20px; font-weight: 400; text-align: left; white-space: normal;
   translate: var(--ct-tip-shift, 0px) 0;
 }
@@ -20,7 +20,7 @@
 .start { left: 0; }
 .end { right: 0; }
 .above { top: auto; bottom: calc(100% + 4px); }
-.title { margin: 0 0 var(--ct-space-1); color: var(--ct-ink); font-size: 14px; line-height: 20px; font-weight: 800; }
+.title { margin: 0 0 var(--ct-space-1); color: var(--ct-ink); font-size: 14px; line-height: 20px; font-weight: 650; }
 .body > :first-child { margin-top: 0; }
 .body > :last-child { margin-bottom: 0; }
 .body p { margin: 0 0 var(--ct-space-2); }

@@ -5,6 +5,6 @@
 .none { color: var(--ct-ink-3); font-size: 14px; }
 .status { color: var(--ct-ink-2); }
 .status a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
-.empty { display: flex; flex-direction: column; gap: var(--ct-space-1); margin-top: var(--ct-space-2); padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); color: var(--ct-ink-2); font-size: 15px; line-height: 22px; }
+.empty { display: flex; flex-direction: column; gap: var(--ct-space-1); margin-top: var(--ct-space-2); padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); color: var(--ct-ink-2); font-size: 15px; line-height: 22px; }
 .empty h2 { color: var(--ct-ink); }
 .foot { display: flex; flex-direction: column; gap: var(--ct-space-1); }

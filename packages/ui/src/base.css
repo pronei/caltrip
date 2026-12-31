@@ -9,5 +9,16 @@ body {
   font-family: var(--ct-font-sans);
   -webkit-font-smoothing: antialiased;
 }
-a { color: var(--ct-link); }
+/* A link is ink, and the underline is what says so. Blue (`link`) is the focus ring's alone. */
+a { color: var(--ct-ink); text-decoration: underline 1px; text-underline-offset: 2px; }
+/* A link that stands alone as an action ("All departures at Palo Alto"): a quiet rule under it and an arrow, which a
+   screen reader skips. The arrow is text after the last word, its 6px a space that never breaks, so a long name wraps
+   with the arrow still beside it and the rule runs under both. A browser that doesn't know the alternative text for
+   `content` keeps the plain arrow. */
+.ct-more {
+  display: inline-block; box-sizing: border-box; min-height: var(--ct-target); padding-block: calc((var(--ct-target) - 1.375em) / 2);
+  color: var(--ct-ink); font-weight: 600; line-height: 1.375; text-decoration: underline 1px var(--ct-border); text-underline-offset: 4px;
+}
+.ct-more:hover { text-decoration-color: var(--ct-ink); }
+.ct-more::after { content: "\a0→"; content: "\a0→" / ""; word-spacing: 2px; }
 :focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }

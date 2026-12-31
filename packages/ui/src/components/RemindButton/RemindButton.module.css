@@ -52,12 +52,12 @@ button.root.off { border-style: dashed; color: var(--ct-ink-3); cursor: not-allo
 .links { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-5); }
 .link {
   display: inline-flex; align-items: center; gap: var(--ct-space-1); min-width: var(--ct-target); min-height: var(--ct-target); padding: 0;
-  border: 0; border-radius: var(--ct-radius-badge); background: transparent; color: var(--ct-link);
+  border: 0; border-radius: var(--ct-radius-badge); background: transparent; color: var(--ct-ink);
   font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 /* The download glyph has air inside its box: pull it to the text's edge. */
 .link > :global(svg):first-child { margin-left: -4px; }
-.link:hover { color: var(--ct-ink); }
+.link:hover { text-decoration-thickness: 2px; }
 .link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .chevron { display: inline-flex; transition: transform var(--ct-dur-doors) var(--ct-ease-doors); }
 .open .chevron { transform: rotate(180deg); }

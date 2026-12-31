@@ -19,7 +19,7 @@
 
 /* ── Caltrain trains now: buttons, grouped by direction, in line order ─────────────────────────────────────────── */
 .group + .group { margin-top: var(--ct-space-4); }
-.groupHead { margin: 0 0 var(--ct-space-1); font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ct-ink); }
+.groupHead { margin: 0 0 var(--ct-space-1); font-size: 13px; line-height: 18px; font-weight: 650; color: var(--ct-ink); }
 .towards { font-weight: 400; color: var(--ct-ink-2); }
 .trains { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .train {

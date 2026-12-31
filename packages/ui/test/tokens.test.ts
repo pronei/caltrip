@@ -129,3 +129,27 @@ describe("traffic ramp", () => {
     for (const name of STEPS) expect(css).toContain(`--ct-${name}:`);
   });
 });
+
+describe("type, corners and the card's edge", () => {
+  type Style = { name: string; fontWeight: number; letterSpacing?: string; textTransform?: string };
+  const tokens = JSON.parse(readFileSync(resolve(tokensDir, "tokens.json"), "utf8"));
+  const style = (n: string): Style => tokens.type.groups.flatMap((g: { styles: Style[] }) => g.styles).find((s: Style) => s.name === n)!;
+  it("headings are 650, and display and title are set tight", () => {
+    for (const n of ["display", "title", "heading"]) expect(style(n).fontWeight).toBe(650);
+    for (const n of ["display", "title"]) expect(style(n).letterSpacing).toBe("-0.02em");
+  });
+  it("a label is sentence case, and a badge keeps its capitals", () => {
+    expect(style("label")).toEqual({ name: "label", fontSize: "13px", lineHeight: "16px", fontWeight: 500 });
+    expect(style("badge").textTransform).toBe("uppercase");
+  });
+  const tok = (group: "radius" | "shadow", n: string): string => tokens[group].tokens.find((t: { name: string }) => t.name === n)!.value;
+  it("a card's edge is its own theme's, in a dark block on a light page too", () => {
+    // A var() resolves where the property is declared: on :root alone, every nested theme would inherit the page's edge.
+    const block = css.match(/([^{}]*)\{[^{}]*--ct-shadow-card:/)![1];
+    for (const sel of [":root", '[data-theme="light"]', '[data-theme="dark"]']) expect(block).toContain(sel);
+  });
+  it("corners step down, and a resting card is an edge with a 1px shadow", () => {
+    expect([tok("radius", "radius-control"), tok("radius", "radius-card"), tok("radius", "radius-hero")]).toEqual(["10px", "14px", "18px"]);
+    expect(tok("shadow", "shadow-card")).toBe("0 0 0 1px var(--ct-border), 0 1px 2px rgba(21,23,28,.05)");
+  });
+});

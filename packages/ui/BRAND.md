@@ -10,15 +10,17 @@ Plain, specific, calm. A time is a time ("6:20 PM", never "around 6:20"). Delays
 
 Two themes, **Daylight** and **Railroad Earth**, switched by the system setting. The ground is `canvas` (warm paper) with `surface` for cards. Text uses `ink`, `ink-2`, `ink-3`; every pair clears 4.5:1 on its own ground.
 
-`signal` is Caltrain red and does exactly three jobs: Express service, the primary action, and the now line. It never means error. `limited`/`limited-ink` is the teal pair for Limited service; Local is `surface` with a `local-ring`. Status is `good` (paired with a check icon), `late`/`late-ink` for minor delays, `sand`/`sand-ink` for changed tracks. Colour is never the only signal: a word or glyph always travels with it.
+`signal` is Caltrain red and does exactly three jobs: Express service, the primary action, and the now line. It never means error, and it isn't the current tab, which is `ink` with a 2px rule. `limited`/`limited-ink` is the teal pair for Limited service; Local is `surface` with a `local-ring`. Status is `good` (paired with a check icon), `late`/`late-ink` for minor delays, `sand`/`sand-ink` for changed tracks. Colour is never the only signal: a word or glyph always travels with it.
+
+Links are `ink`, and the underline says so. A link that stands alone as an action ("All departures at Palo Alto") takes the class `ct-more`: weight 600, a 1px rule in `border` and an arrow. Blue (`link`) is the focus ring and nothing's text.
 
 ## Type
 
-**Archivo** for everything read (`sans`), **Overpass Mono** for everything scanned (`mono`: times, train numbers, tracks, fares) with tabular figures so columns align. Styles are the `.ct-text-*` classes in `tokens.css`; the hero time is `time-hero`, labels are `label` (12px, letter-spaced, uppercase).
+**Archivo** for everything read (`sans`), **Overpass Mono** for everything scanned (`mono`: times, train numbers, tracks, fares) with tabular figures so columns align. Styles are the `.ct-text-*` classes in `tokens.css`; the hero time is `time-hero`, headings are 650, so the times stay the loudest thing on a card; labels are `label` (13px, 500, sentence case). Capitals are for the service badges and the words drawn on the PlatformPlan.
 
 ## Space and shape
 
-Spacing steps are 4-based (`space-1` … `space-10`); every tappable thing is at least `target` (44px). Radii grow with the object: `radius-badge` 6, `radius-control` 14, `radius-card` 18, `radius-hero` 22. Motion has its own section below.
+Spacing steps are 4-based (`space-1` … `space-10`); every tappable thing is at least `target` (44px). Radii grow with the object: `radius-badge` 6, `radius-control` 10, `radius-card` 14, `radius-hero` 18. A card at rest is a 1px edge in `border` with a 1px shadow (`shadow-card`, which draws both, so a card needs no border of its own). What floats over other content takes `shadow-sheet` with a 1px edge in `border`: on a dark ground the shadow alone doesn't show. Motion has its own section below.
 
 ## Motion
 

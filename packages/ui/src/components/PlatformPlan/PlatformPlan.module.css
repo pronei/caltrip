@@ -74,12 +74,12 @@
 /* Banners: one line per passing train. The dot is Signal; the words never blink. */
 .banners { display: flex; flex-direction: column; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
 .banners:empty { margin-top: 0; }
-.banner { display: flex; align-items: center; gap: var(--ct-space-3); margin: 0; padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card), inset 0 0 0 1px var(--ct-border); }
+.banner { display: flex; align-items: center; gap: var(--ct-space-3); margin: 0; padding: var(--ct-space-3) var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); }
 .dot { position: relative; flex: none; width: 14px; height: 14px; margin: 0 4px; border-radius: 50%; background: var(--ct-signal); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ct-signal) 20%, transparent); }
 .ring { position: absolute; inset: 0; border-radius: inherit; background: var(--ct-signal); --ct-signal-scale: 2.2; }
 .b-departing .dot { background: var(--ct-ink-3); box-shadow: none; }
 .bannerText { display: flex; flex-direction: column; min-width: 0; }
-.bannerHead { font-size: 16px; line-height: 22px; font-weight: 800; color: var(--ct-ink); }
+.bannerHead { font-size: 16px; line-height: 22px; font-weight: 650; color: var(--ct-ink); }
 .bannerRest { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,14 +7,14 @@
 .cards { display: flex; flex-direction: column; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
 .links { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
 .along { display: flex; justify-content: space-between; gap: var(--ct-space-2); margin-top: var(--ct-space-1); }
-.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); color: var(--ct-link); font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: none; }
-.along a:hover { text-decoration: underline; }
+.along a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ct-target); font-size: 14px; line-height: 20px; font-weight: 700; }
+.along a:hover { text-decoration-thickness: 2px; }
 .along svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ── Change here: per system a head and up to four 40px rows ───────────────────────────────────────────────────── */
 .changes { display: flex; flex-direction: column; gap: 20px; }
 .chHead { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ct-space-2); }
-.chName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; color: var(--ct-ink); }
+.chName { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; color: var(--ct-ink); }
 .chSrc { flex-basis: 100%; margin: 0 0 0 calc(20px + var(--ct-space-2)); font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
 .chSrc strong { font-weight: 700; color: var(--ct-ink-2); }
 .swatch { flex: none; width: 20px; height: 4px; border-radius: 2px; background: var(--ct-ink); }
@@ -41,7 +41,7 @@
 .chWait { margin-top: var(--ct-space-1); }
 /* A system with no rows: why, then its timetable. */
 .chQuiet { margin: var(--ct-space-1) 0 0 calc(20px + var(--ct-space-2)); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
-.chQuiet a { position: relative; color: var(--ct-link); font-weight: 700; }
+.chQuiet a { position: relative; font-weight: 700; }
 /* The link is a 20px line of text: its hit area is the 44px target, centred on it, with nothing drawn. */
 .chQuiet a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ct-target); transform: translateY(-50%); }
 /* Two timetables' links (Capitol Corridor and ACE): side by side they read as the one line they always were; wrapped,

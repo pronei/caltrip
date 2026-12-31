@@ -4,7 +4,7 @@
 <script>
   const { createElement: h } = window.React;
   const { InfoTip, CadenceKey } = window.Caltrain;
-  const heading = (text, tip) => h("div", { style: { display: "flex", alignItems: "center", gap: 4, font: "800 17px/24px var(--ct-font-sans)", color: "var(--ct-ink)" } }, text, tip);
+  const heading = (text, tip) => h("div", { style: { display: "flex", alignItems: "center", gap: 4, font: "650 17px/24px var(--ct-font-sans)", color: "var(--ct-ink)" } }, text, tip);
   const demo = () => h(React.Fragment, null,
     heading("The line at a glance", h(InfoTip, { label: "What the marks on the line mean", title: "Reading the line" },
       h("p", null, "Each mark is a train where it is now. Solid marks are positions reported by 511, which updates them about every minute; hollow marks are estimated from the published timetable."))),

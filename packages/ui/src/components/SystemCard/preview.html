@@ -42,7 +42,7 @@
     return h(SystemCard, { key: sys, system: sys, name: d.name, note, on, missing: mode === "missing", onSwitch: noop, state, onToggle: noop, action, chips });
   }
   const list = { display: "flex", flexDirection: "column", gap: 4, position: "relative" };
-  const panel = (style, ...kids) => h("div", { style: { width: 400, boxSizing: "border-box", padding: 16, borderRadius: 18, background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline)", ...style } }, h("div", { style: list }, ...kids));
+  const panel = (style, ...kids) => h("div", { style: { width: 400, boxSizing: "border-box", padding: 16, borderRadius: "var(--ct-radius-card)", background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card)", ...style } }, h("div", { style: list }, ...kids));
   const six = (states = {}, modes = {}, style) => panel(style, ...ORDER.map((sys) => card(sys, { state: states[sys], mode: modes[sys] })));
   const cap = (t) => h("p", { className: "ct-text-label", style: { margin: 0, color: "var(--ct-ink-3)" } }, t);
   const note = (t) => h("p", { style: { margin: 0, font: "13px/18px var(--ct-font-sans)", color: "var(--ct-ink-2)" } }, t);

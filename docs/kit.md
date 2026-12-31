@@ -29,6 +29,7 @@ The `@dsCard` groups are the first column. The route mark, a hairline with 31 ti
 Rules that cross components:
 
 - Red (`signal`) means Express, the primary action and the now line. It never means error, and a destructive action is never red.
+- Links are ink with an underline; one that stands alone as an action takes `ct-more` (`src/base.css`). Capitals are the badge's and the PlatformPlan's. `packages/ui/test/style-rules.test.ts` holds both, in the kit and the app.
 - The live mark says its state by shape, never by colour alone, and always has its words beside it. Where a block has a Sources, Provenance has no `source`: the age and publisher are the card's.
 - InfoTip and Sources open and close alike, from one hook (`src/lib/popover.ts`).
 - LogoWell holds an abbreviation; never draw an agency's logo in code. The vehicle icons (`KIND_ICON`) are original drawings.

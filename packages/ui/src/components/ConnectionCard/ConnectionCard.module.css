@@ -1,4 +1,4 @@
-.root { border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline); font-family: var(--ct-font-sans); color: var(--ct-ink); }
+.root { border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid transparent; box-shadow: var(--ct-shadow-card); font-family: var(--ct-font-sans); color: var(--ct-ink); }
 .heading { margin: 0; font: inherit; }
 .toggle {
   display: grid; grid-template-columns: 36px 1fr 20px; align-items: center; gap: var(--ct-space-3); width: 100%;
@@ -8,7 +8,7 @@
 .toggle:hover { background: var(--ct-surface-2); }
 .toggle:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 .titles { display: grid; gap: 2px; min-width: 0; }
-.name { font-size: 15px; line-height: 20px; font-weight: 800; }
+.name { font-size: 15px; line-height: 20px; font-weight: 650; }
 .summary { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .chevron { display: inline-flex; color: var(--ct-ink-3); transition: transform var(--ct-dur-doors) var(--ct-ease-doors); }
 .open .chevron { transform: rotate(180deg); }
@@ -23,6 +23,7 @@
 /* Each time arrives on its own, staggered: inline-block so it can travel. */
 .times > span { display: inline-block; }
 .note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
-.link { display: inline-flex; align-items: center; gap: var(--ct-space-1); justify-self: start; min-height: var(--ct-target); color: var(--ct-link); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.link { display: inline-flex; align-items: center; gap: var(--ct-space-1); justify-self: start; min-height: var(--ct-target); color: var(--ct-ink); font-size: 14px; font-weight: 600; text-decoration: underline 1px var(--ct-border); text-underline-offset: 4px; }
+.link:hover { text-decoration-color: var(--ct-ink); }
 .link:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

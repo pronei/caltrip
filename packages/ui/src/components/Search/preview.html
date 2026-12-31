@@ -11,7 +11,7 @@
     const hits = stations.filter((s) => s.toLowerCase().includes(q.toLowerCase()));
     return h(React.Fragment, null,
       h(Search, { value: "", onChange: () => {}, action: "#stations", name: "q", label: "Find a station" }),
-      h(Search, { value: q, onChange: setQ, results: q ? h("ul", { style: { margin: 0, padding: 4, listStyle: "none", background: "var(--ct-surface)", borderRadius: 14 } }, hits.map((s) => h("li", { key: s }, h("a", { href: "#" + s, style: link }, s)))) : null })
+      h(Search, { value: q, onChange: setQ, results: q ? h("ul", { style: { margin: 0, padding: 4, listStyle: "none", background: "var(--ct-surface)", borderRadius: "var(--ct-radius-card)" } }, hits.map((s) => h("li", { key: s }, h("a", { href: "#" + s, style: link }, s)))) : null })
     );
   }
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));

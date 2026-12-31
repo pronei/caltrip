@@ -34,7 +34,9 @@ const spacing = t.spacing.tokens.map((tok) => `  ${P}${tok.name}: ${tok.value};`
 const radius = t.radius.tokens.map((tok) => `  ${P}${tok.name}: ${tok.value};`);
 const shadow = (t.shadow?.tokens ?? []).map((tok) => `  ${P}${tok.name}: ${tok.value};`);
 lines.push(themes.map((id) => `[data-theme="${id}"] { color-scheme: ${id === "dark" ? "dark" : "light"}; }`).join("\n"));
-lines.push(`:root {\n${[...families, ...spacing, ...radius, ...shadow].join("\n")}\n}`);
+lines.push(`:root {\n${[...families, ...spacing, ...radius].join("\n")}\n}`);
+// On every theme's block, not :root alone: shadow-card reads var(--ct-border), which resolves where it is declared.
+if (shadow.length) lines.push(`${[":root", ...themes.map((id) => `[data-theme="${id}"]`)].join(", ")} {\n${shadow.join("\n")}\n}`);
 
 // Motion lives in motion.json, not tokens.json: the Design System type has no motion family.
 const m = JSON.parse(readFileSync(resolve(here, "../src/tokens/motion.json"), "utf8"));

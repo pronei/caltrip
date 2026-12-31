@@ -24,6 +24,6 @@ const { tab, alertsCount } = Astro.props;
   </div>
 </header>
 {LIVE_URL ? (
-  // The kit's own badge, for the count (components/AlertsCount.astro) to copy: absolutely placed, so writing it moves nothing.
+  // The kit's own badge, for the count (components/AlertsCount.astro) to copy. It goes after the last tab's word (over its icon on a phone), so writing it moves nothing.
   <template id="ct-alerts-badge"><TabBar alertsCount={1} hide={["now", "plan", "timetable", "stations", "map"]} /></template>
 ) : null}

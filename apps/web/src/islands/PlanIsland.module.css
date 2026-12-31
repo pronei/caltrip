@@ -11,7 +11,7 @@
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 
 .list { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
-.option { background: var(--ct-surface); border-radius: var(--ct-radius-card); }
+.option { background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
 /* The summary reads, in the page's order: service, train, departs, arrives, duration, status. The duration sits top right
    by its grid area, not by its place in the markup. */
 .summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "head head dur" "times status end" "track track track"; align-items: center; gap: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); min-height: var(--ct-target); cursor: pointer; list-style: none; border-radius: var(--ct-radius-card); }

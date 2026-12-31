@@ -128,11 +128,14 @@
   --ct-target: 44px;
   --ct-tab-bar: 72px;
   --ct-radius-badge: 6px;
-  --ct-radius-control: 14px;
-  --ct-radius-card: 18px;
-  --ct-radius-hero: 22px;
+  --ct-radius-control: 10px;
+  --ct-radius-card: 14px;
+  --ct-radius-hero: 18px;
   --ct-radius-pill: 999px;
-  --ct-shadow-card: 0 1px 2px rgba(21,23,28,.06), 0 10px 30px rgba(21,23,28,.06);
+}
+
+:root, [data-theme="light"], [data-theme="dark"] {
+  --ct-shadow-card: 0 0 0 1px var(--ct-border), 0 1px 2px rgba(21,23,28,.05);
   --ct-shadow-sheet: 0 1px 2px rgba(21,23,28,.06), 0 10px 30px rgba(21,23,28,.08);
   --ct-shadow-float: 0 1px 2px rgba(21,23,28,.08);
 }
@@ -155,11 +158,11 @@
   --ct-travel-4: 24px;
 }
 
-.ct-text-display { font-family: var(--ct-font-sans); font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em; }
+.ct-text-display { font-family: var(--ct-font-sans); font-size: 32px; line-height: 40px; font-weight: 650; letter-spacing: -0.02em; }
 
-.ct-text-title { font-family: var(--ct-font-sans); font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.ct-text-title { font-family: var(--ct-font-sans); font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; }
 
-.ct-text-heading { font-family: var(--ct-font-sans); font-size: 16px; line-height: 22px; font-weight: 800; }
+.ct-text-heading { font-family: var(--ct-font-sans); font-size: 16px; line-height: 22px; font-weight: 650; }
 
 .ct-text-body { font-family: var(--ct-font-sans); font-size: 15px; line-height: 21px; font-weight: 400; }
 
@@ -167,7 +170,7 @@
 
 .ct-text-small { font-family: var(--ct-font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
 
-.ct-text-label { font-family: var(--ct-font-sans); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ct-text-label { font-family: var(--ct-font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
 
 .ct-text-badge { font-family: var(--ct-font-sans); font-size: 11px; line-height: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 

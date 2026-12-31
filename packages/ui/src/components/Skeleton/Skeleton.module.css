@@ -14,7 +14,7 @@
 .dest { height: 14px; flex: 1; max-width: 140px; }
 .until { width: 56px; height: 14px; margin-left: auto; flex: none; }
 
-.card { display: flex; flex-direction: column; gap: var(--ct-space-2); padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid var(--ct-hairline); }
+.card { display: flex; flex-direction: column; gap: var(--ct-space-2); padding: var(--ct-space-4); border-radius: var(--ct-radius-card); background: var(--ct-surface); border: 1px solid transparent; box-shadow: var(--ct-shadow-card); }
 .card + .card { margin-top: var(--ct-space-3); }
 .title { width: 55%; height: 18px; margin-bottom: var(--ct-space-1); }
 
