@@ -9,7 +9,7 @@
 
 | | Before | After |
 | --- | --- | --- |
-| First script, gzip (limit 45 KB) | 19.5 KB | 27.6 KB |
+| First script, gzip (limit 45 KB) | 19.5 KB | 27.8 KB |
 | HTML | 31.5 KB (8.5 KB gzip) | 568.6 KB (34.2 KB gzip) |
 
 The HTML is 31 stations against 298 on several lines each; about a third of it is the marks' drawings.
