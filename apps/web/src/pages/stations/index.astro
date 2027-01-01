@@ -1,16 +1,28 @@
 ---
 import Base from "../../layouts/Base.astro";
 import StationSearchIsland from "../../islands/StationSearchIsland";
+import { pageNetwork } from "../../baymap/server";
 import { STATIONS } from "../../lib/schedule";
+import { stationsList } from "../../lib/stationsList";
 import { caltrainData } from "@caltrip/data/caltrain";
 
 // Stations with trains in the feed: the only honest answers to "nearest station" (Stanford is event-only).
 const served = new Set(caltrainData.trains.flatMap((t) => t.stops.map((x) => x.stationId)));
+const list = stationsList(pageNetwork(), STATIONS.map(({ id, name, zone, express }) => ({ id, name, zone, express, served: served.has(id) })));
+const systems = new Set(list.stations.map((s) => s.system)).size;
+const inWords = ["no", "one", "two", "three", "four", "five", "six"][systems];
 ---
 <Base title="Caltrip · Stations" tab="stations">
-  <div class="frame stack stations">
-    <h1 class="ct-text-display page-title">Stations</h1>
-    <StationSearchIsland client:visible stations={STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) }))} />
+  <div class="frame stack">
+    <div class="stations-title">
+      <h1 class="ct-text-display page-title">Stations</h1>
+      <p class="ct-text-small"><span class="figure">{list.stations.length}</span> stations, stops and terminals on {inWords} system{systems === 1 ? "" : "s"}</p>
+    </div>
+    <StationSearchIsland client:visible list={list} stations={STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) }))} />
   </div>
 </Base>
-<style>@media (min-width: 960px) { .stations { max-width: 880px; } }</style>
+<style>
+  .stations-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-4); }
+  .stations-title p { color: var(--ct-ink-2); }
+  .figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+</style>

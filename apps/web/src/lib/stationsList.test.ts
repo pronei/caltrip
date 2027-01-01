@@ -52,6 +52,7 @@ describe("stationsList", () => {
     expect(l.lines[1]).toMatchObject({ label: "Green", said: "BART Green line", ends: "Berryessa to Daly City", color: "var(--ct-system-bart)" });
     expect(l.lines[1]!.stops.map((i) => l.stations[i]!.name)).toEqual(["Berryessa", "San Leandro", "Daly City"]);
     expect(l.lines[2]!.color).toBe("#ff0000");
+    expect(l.lines[0]!.color, "Caltrain's near-black is its mark's ink, so it shows on a dark page").toBe("var(--ct-ink)");
   });
   it("has every station once, and a Caltrain station only the schedule knows in its place on the line", () => {
     const l = stationsList(net, caltrain);

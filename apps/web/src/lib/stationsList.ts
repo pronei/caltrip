@@ -46,7 +46,7 @@ export function stationsList(net: PageNetwork, caltrain: readonly { id: string; 
       const stops = l.system === "caltrain" && scheduled.length ? scheduled : l.stops;
       const first = stations[stops[0]!]?.name ?? "", last = stations[stops.at(-1)!]?.name ?? "";
       return {
-        id: l.id, system: l.system, label: lineLabel(l), said: lineSaid(l), color: swatchColor(l.system, l.color),
+        id: l.id, system: l.system, label: lineLabel(l), said: lineSaid(l), color: l.system === "caltrain" ? "var(--ct-ink)" : swatchColor(l.system, l.color),
         ends: stops.length > 1 && stops[0] === stops.at(-1) ? `From ${first} and back` : `${first} to ${last}`,
         stops: [...new Set(stops)],
       };
