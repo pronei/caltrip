@@ -1,6 +1,8 @@
 .root { display: flex; flex-direction: column; gap: var(--ct-space-4); }
 .finder { position: relative; display: flex; flex-direction: column; gap: var(--ct-space-2); }
-.tally { flex: none; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; }
+.chip { display: inline-flex; }
+.figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.tally { flex: none; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; }
 /* A phone's bar has no room for the count: the chips show it, and a screen reader still hears it here. */
 @media (max-width: 599px) { .tally { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .near {

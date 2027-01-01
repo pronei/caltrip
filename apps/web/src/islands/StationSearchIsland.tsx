@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
 import { SYSTEMS } from "@caltrip/data/network";
 import { Icon, Search, useShunt } from "@caltrip/ui";
 import { caltrainStops, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, type LocateError, type Query, type StationItem } from "../lib/places";
 import type { StationsList } from "../lib/stationsList";
+import { LineCard } from "../stations/LineCard";
 import { List } from "../stations/List";
 import { groupsOf, linesOf, onlyMatch, tally, type Filter, type Group } from "../stations/model";
 import { foundStatus, NearYou, PlacesFound, type Caltrain, type Where } from "../stations/Places";
 import { SystemChips } from "../stations/SystemChips";
+import { useLineCard } from "../stations/useLineCard";
 import s from "./StationSearchIsland.module.css";
 
 /** `list`: every system's stations by line, made at build time. `stations`: Caltrain's with their places, for the distances. */
@@ -36,6 +38,20 @@ export default function StationSearchIsland({ list, stations }: Props) {
   const empty = useMemo(() => SYSTEMS.filter((x) => !linesOf(list, x).length), [list]);
   const narrow = (to: Partial<Filter>) => setFilter((f) => ({ ...f, ...to }));
   const { q } = filter;
+  const multi = useMemo(() => new Set(SYSTEMS.filter((x) => linesOf(list, x).length > 1)), [list]);
+  const card = useLineCard(multi);
+  /** What pressed a chip: a click doesn't say in every browser. "" is the keyboard. */
+  const pointer = useRef("");
+  const finder = useRef<HTMLDivElement>(null);
+  /** The only way lines go on and off: the list under the card shrinks or grows, and that scroll isn't the rider's. */
+  const switchLines = (ids: readonly string[], on: boolean) => {
+    card.quiet();
+    setFilter((f) => {
+      const off = new Set(f.off);
+      for (const id of ids) if (on) off.delete(id); else off.add(id);
+      return { ...f, off };
+    });
+  };
 
   const wantPlaces = () => {
     if (places !== null && places !== "failed") return;
@@ -84,11 +100,11 @@ export default function StationSearchIsland({ list, stations }: Props) {
 
   const chosen = filter.system === "all" ? [] : linesOf(list, filter.system);
   const allOff = chosen.length > 0 && chosen.every((i) => filter.off.has(list.lines[i]!.id));
-  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={() => narrow({ off: NO_LINES })}>Switch every line back on</button> : null;
+  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={() => switchLines([...filter.off], true)}>Switch every line back on</button> : null;
 
   return (
     <div className={s.root}>
-      <div id="station-search" className={s.finder}>
+      <div id="station-search" className={s.finder} ref={finder}>
         <Search
           label="Search stations, stops and places" placeholder="Station, stop, city or ZIP" value={q} onChange={type} action="/stations" name="q"
           onSubmit={() => {
@@ -97,7 +113,8 @@ export default function StationSearchIsland({ list, stations }: Props) {
           }}
           status={
             <span role="status" className={s.tally}>
-              {count.shown === count.total ? count.words : <>{count.shown} {count.words}<span className="ct-sr"> stations{found.length ? `, ${found.length} place${found.length === 1 ? "" : "s"}` : ""}</span></>}
+              <span className={s.figure}>{count.shown}</span>{" "}
+              {count.shown === count.total ? "in all" : <>of <span className={s.figure}>{count.total}</span><span className="ct-sr"> stations{found.length ? `, ${found.length} place${found.length === 1 ? "" : "s"}` : ""}</span></>}
             </span>
           }
           after={
@@ -106,7 +123,30 @@ export default function StationSearchIsland({ list, stations }: Props) {
             </button>
           }
         />
-        <SystemChips list={list} filter={filter} empty={empty} onSystem={(system) => narrow({ system })} />
+        <SystemChips
+          list={list} filter={filter} empty={empty} open={card.leaving ? null : card.open}
+          onSystem={(system) => {
+            card.quiet();
+            card.pressed(system, pointer.current);
+            narrow({ system });
+          }}
+          wrap={(system, chip) => (
+            <span
+              className={s.chip}
+              {...card.chip(system)}
+              onPointerDown={(e) => { pointer.current = e.pointerType; }}
+              onKeyDown={(e) => { pointer.current = ""; card.chip(system).onKeyDown(e); }}
+            >
+              {chip}
+            </span>
+          )}
+        />
+        {card.open ? (
+          <LineCard
+            list={list} system={card.open} off={filter.off} leaving={card.leaving} touch={card.touch} onSwitch={switchLines} handlers={card.card}
+            anchor={finder.current?.querySelector(`[data-chip="${card.open}"]`) ?? null}
+          />
+        ) : null}
       </div>
       <p className={s.note} role="status">{status}</p>
       {located.state === "found" ? <NearYou reach={located.reach} /> : null}

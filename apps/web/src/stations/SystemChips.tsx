@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { Chip, SystemTile } from "@caltrip/ui";
+import { Chip, Icon, SystemTile } from "@caltrip/ui";
 import type { StationsList } from "../lib/stationsList";
-import { hit, NOUN, type Filter } from "./model";
+import { hit, linesOf, NOUN, type Filter } from "./model";
 import s from "./SystemChips.module.css";
 
 type Props = {
@@ -10,13 +10,15 @@ type Props = {
   filter: Filter;
   /** Systems with no lines in this week's data: their chips are disabled and say so. */
   empty: readonly SystemId[];
+  /** The system whose card of lines is showing. */
+  open?: SystemId | null;
   onSystem: (system: SystemId | "all") => void;
   /** Around a system's chip: where the card of its lines hangs its handlers. */
   wrap?: (system: SystemId, chip: ReactNode) => ReactNode;
 };
 
 /** All and the six systems, one chosen at a time, each with how many of its stations match what was typed. */
-export function SystemChips({ list, filter, empty, onSystem, wrap }: Props) {
+export function SystemChips({ list, filter, empty, open = null, onSystem, wrap }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const typed = filter.q.trim();
   const counts = new Map<SystemId, number>();
@@ -37,13 +39,18 @@ export function SystemChips({ list, filter, empty, onSystem, wrap }: Props) {
       <span data-chip="all"><Chip label="All" name={`All, ${all} station${all === 1 ? "" : "s"}`} count={all} pressed={filter.system === "all"} onPress={() => onSystem("all")} /></span>
       {SYSTEMS.map((system) => {
         const n = counts.get(system) ?? 0, missing = empty.includes(system);
+        const lines = linesOf(list, system), on = lines.filter((i) => !filter.off.has(list.lines[i]!.id)).length;
+        const noun = system === "ferry" ? "routes" : "lines", some = `${on} of ${lines.length} ${noun}`;
+        // A system with several lines has a card of switches: the chevron shows it, and the name says it.
+        const card = lines.length > 1 ? `, ${on < lines.length ? some : `${lines.length} ${noun}`}, switches ${open === system ? "shown" : "hidden"}` : "";
         const chip = (
           <Chip
             label={SYSTEM_NAME[system]}
-            name={missing ? undefined : `${SYSTEM_NAME[system]}, ${n} ${NOUN[system]}${n === 1 ? "" : "s"}`}
+            name={missing ? undefined : `${SYSTEM_NAME[system]}, ${n} ${NOUN[system]}${n === 1 ? "" : "s"}${card}`}
             count={missing ? undefined : n}
-            detail={missing ? "Not in this week's data" : undefined}
+            detail={missing ? "Not in this week's data" : card && on < lines.length ? some : undefined}
             leading={<SystemTile system={system} size={24} />}
+            trailing={card ? <span className={s.chevron} data-open={open === system ? "" : undefined}><Icon name="chevron-down" size={16} /></span> : undefined}
             pressed={filter.system === system}
             disabled={missing}
             onPress={() => onSystem(system)}

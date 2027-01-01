@@ -1,5 +1,6 @@
 // Stations, every system by line (WP37): the list, its chips and search, Shunt, and the card of line switches. Figures
 // are read from the page, never typed, so a weekly network refresh doesn't fail them.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EVENING, routeLive } from "./live";
 
@@ -211,4 +212,213 @@ test.describe("Shunt", () => {
     }, caltrainRow);
     expect(after).toEqual({ there: false, moving: 0 });
   });
+});
+
+test.describe("the card of a system's lines", () => {
+  const card = (page: Page, name = "BART") => page.getByRole("group", { name: `${name} lines`, exact: true });
+  const on = (page: Page, name?: string) => card(page, name).getByRole("switch", { checked: true });
+  const rest = (page: Page, name: string) => chip(page, name).hover();
+  const title = (page: Page) => page.getByRole("heading", { level: 1 });
+
+  test("with a mouse: rest on BART opens its lines; moving away closes them", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await rest(page, "BART");
+    await expect(card(page)).toBeVisible();
+    const n = await card(page).getByRole("switch").count();
+    expect(n).toBeGreaterThan(1);
+    await expect(card(page)).toContainText(`${n} of ${n} on`);
+    await expect(card(page)).toContainText("Move away to close");
+    const [c, b] = [(await chip(page, "BART").boundingBox())!, (await card(page).boundingBox())!];
+    expect(Math.abs(c.x - b.x)).toBeLessThanOrEqual(1);
+    expect(b.y).toBeLessThanOrEqual(c.y + c.height + 1); // no gap to cross
+    await card(page).getByRole("switch").nth(2).hover();
+    await page.waitForTimeout(300);
+    await expect(card(page)).toBeVisible();
+    await title(page).hover();
+    await expect(card(page)).toHaveCount(0, { timeout: 400 });
+    await rest(page, "Caltrain");
+    await page.waitForTimeout(400);
+    await expect(page.locator("[data-line-card]")).toHaveCount(0);
+  });
+  test("a line switched off leaves the list and the chip says so; all off says so, with a way back", async ({ page }) => {
+    await open(page);
+    await rest(page, "BART");
+    await expect(card(page)).toBeVisible();
+    const n = await card(page).getByRole("switch").count();
+    await card(page).getByRole("switch", { name: /^Grey/ }).click();
+    await expect(card(page).getByRole("switch", { name: /^Grey/ })).toHaveAttribute("aria-checked", "false");
+    await expect(group(page, "BART · Grey")).toHaveCount(0);
+    await expect(chip(page, "BART")).toContainText(`${n - 1} of ${n} lines`);
+    await expect(chip(page, "BART")).toHaveAccessibleName(new RegExp(`^BART, \\d+ stations, ${n - 1} of ${n} lines, switches shown$`));
+    await expect(card(page)).toBeVisible();
+    await card(page).getByRole("button", { name: "All off" }).click();
+    await expect(page.locator('[data-row^="bart:"]')).toHaveCount(0);
+    await expect(page.getByText("Every line here is switched off")).toHaveCount(0);
+    await expect(card(page).getByRole("button", { name: "All off" })).toHaveAttribute("aria-disabled", "true");
+    await chip(page, "BART").click();
+    await expect(page.getByText("Every line here is switched off")).toBeVisible();
+    await field(page).fill("san");
+    await expect(page.getByText("Every line here is switched off")).toBeVisible();
+    await field(page).fill("");
+    await page.getByRole("button", { name: "Switch every line back on" }).click();
+    await expect.poll(async () => (await groupNames(page)).length).toBe(n);
+  });
+  test("the switches hold while another system is chosen", async ({ page }) => {
+    await open(page);
+    await chip(page, "BART").click();
+    await card(page).getByRole("switch", { name: /^Grey/ }).click();
+    await chip(page, "Muni Metro").click();
+    await expect(on(page, "Muni Metro")).toHaveCount(await card(page, "Muni Metro").getByRole("switch").count());
+    await chip(page, "BART").click();
+    await expect(card(page).getByRole("switch", { name: /^Grey/ })).toHaveAttribute("aria-checked", "false");
+    await expect(group(page, "BART · Grey")).toHaveCount(0);
+  });
+  test("sliding from BART to VTA light rail moves one card and swaps its rows", async ({ page }) => {
+    await open(page);
+    await rest(page, "BART");
+    await expect(card(page)).toBeVisible();
+    await page.locator("[data-line-card]").evaluate((el) => { (el as HTMLElement).dataset.same = "yes"; });
+    await rest(page, "VTA light rail");
+    await expect(card(page, "VTA light rail")).toHaveAttribute("data-same", "yes");
+    await expect(card(page)).toHaveCount(0);
+    const [c, b] = [(await chip(page, "VTA light rail").boundingBox())!, (await card(page, "VTA light rail").boundingBox())!];
+    expect(Math.abs(c.x - b.x)).toBeLessThanOrEqual(1);
+  });
+  test("the ferries' twelve scroll inside the card, which stays inside the page", async ({ page }) => {
+    await open(page);
+    await rest(page, "Ferries");
+    const list = card(page, "Ferries").getByRole("list");
+    await expect(list).toBeVisible();
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    for (const name of ["Ferries", "Regional rail"]) {
+      await rest(page, name);
+      await expect(card(page, name)).toBeVisible();
+      const b = (await card(page, name).boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(DESK.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(DESK.height);
+    }
+  });
+  test("a press elsewhere and a scroll close it", async ({ page }) => {
+    await open(page);
+    for (const leave of [() => field(page).dispatchEvent("pointerdown", { pointerType: "mouse", bubbles: true }), () => page.evaluate(() => scrollBy(0, 60))]) {
+      await title(page).hover();
+      await rest(page, "BART");
+      await expect(card(page)).toBeVisible();
+      await leave();
+      await expect(card(page)).toHaveCount(0);
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+  });
+  test("by keyboard: Enter opens, Down goes in, Space switches, Escape returns; tabbing out closes it", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await chip(page, "BART").focus();
+    await page.keyboard.press("Enter");
+    await expect(card(page)).toBeVisible();
+    await expect(chip(page, "BART")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowDown");
+    const first = card(page).getByRole("switch").first();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(first).toHaveAttribute("aria-checked", "false");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    await expect(chip(page, "BART")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await card(page).getByRole("button", { name: "All off" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(card(page)).toHaveCount(0);
+    await expect(rows(page).first().locator("a")).toBeFocused();
+  });
+
+  const touch = { hasTouch: true, isMobile: true, viewport: PHONE, reducedMotion: "reduce" as const };
+  test("by touch at 390: a tap opens, a tap elsewhere only closes, the next tap opens a row", { tag: "@core" }, async ({ browser }) => {
+    const ctx = await browser.newContext(touch);
+    const page = await ctx.newPage();
+    await open(page, "/stations/", PHONE);
+    await chip(page, "Muni Metro").scrollIntoViewIfNeeded();
+    await chip(page, "Muni Metro").tap();
+    await expect(card(page, "Muni Metro")).toBeVisible();
+    await expect(card(page, "Muni Metro")).toContainText("Tap anywhere else to close");
+    const n = await card(page, "Muni Metro").getByRole("switch").count();
+    await expect(on(page, "Muni Metro")).toHaveCount(n);
+    await expect(rows(page).first()).toHaveAttribute("data-row", /^muni:/);
+    // A row below the card, above the tab bar.
+    const at = await page.evaluate(() => {
+      const under = document.querySelector("[data-line-card]")!.getBoundingClientRect().bottom, bar = document.querySelector("nav.tabbar")!.getBoundingClientRect().top;
+      const a = [...document.querySelectorAll("[data-row] a")].find((x) => x.getBoundingClientRect().top > under && x.getBoundingClientRect().bottom < bar)!;
+      const r = a.getBoundingClientRect();
+      return { x: r.x + 80, y: r.y + r.height / 2, href: a.getAttribute("href")! };
+    });
+    const url = page.url();
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(card(page, "Muni Metro")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(page.url()).toBe(url);
+    // The field too: the tap that closes the card doesn't bring up a keyboard.
+    await chip(page, "Muni Metro").tap();
+    await expect(card(page, "Muni Metro")).toBeVisible();
+    await field(page).tap();
+    await expect(card(page, "Muni Metro")).toHaveCount(0);
+    await expect(field(page)).not.toBeFocused();
+    // Again on the open chip closes it; a scroll does too.
+    await chip(page, "Muni Metro").tap();
+    await expect(card(page, "Muni Metro")).toBeVisible();
+    await chip(page, "Muni Metro").tap();
+    await expect(card(page, "Muni Metro")).toHaveCount(0);
+    await chip(page, "Muni Metro").tap();
+    await expect(card(page, "Muni Metro")).toBeVisible();
+    await page.waitForTimeout(800); // the list has settled
+    await page.evaluate(() => scrollBy(0, 40));
+    await expect(card(page, "Muni Metro")).toHaveCount(0);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page).toHaveURL(new RegExp(at.href.replace(/[?]/g, "\\?")));
+    await ctx.close();
+  });
+  test("a laptop with a touch screen: a mouse hover opens it, a touch tap follows the touch rules", async ({ browser }) => {
+    const ctx = await browser.newContext({ hasTouch: true, viewport: DESK, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    // With touch on, this browser says nothing hovers; such a laptop's primary pointer is its mouse or trackpad.
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === "(hover: hover) and (pointer: fine)" ? ({ ...real("all"), matches: true } as MediaQueryList) : real(q));
+    });
+    await open(page);
+    await rest(page, "BART");
+    await expect(card(page)).toBeVisible();
+    await title(page).hover();
+    await expect(card(page)).toHaveCount(0);
+    await chip(page, "BART").tap();
+    await expect(card(page)).toContainText("Tap anywhere else to close");
+    await page.waitForTimeout(400);
+    await expect(card(page)).toBeVisible();
+    await chip(page, "BART").tap();
+    await expect(card(page)).toHaveCount(0);
+    await ctx.close();
+  });
+  for (const size of [{ width: 320, height: 640 }, { width: 375, height: 667 }]) {
+    test(`at ${size.width} wide the card is the page's width, scrolls inside and clears the tab bar`, async ({ page }) => {
+      await open(page, "/stations/", size);
+      await chip(page, "Ferries").focus();
+      await page.keyboard.press("Enter");
+      await expect(card(page, "Ferries")).toBeVisible();
+      const b = (await card(page, "Ferries").boundingBox())!, bar = (await page.locator("nav.tabbar").boundingBox())!;
+      expect([b.x, b.width]).toEqual([16, size.width - 32]);
+      expect(b.y + b.height).toBeLessThanOrEqual(bar.y);
+      expect(await card(page, "Ferries").getByRole("list").evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width);
+    });
+  }
+  for (const size of [PHONE, DESK]) for (const colorScheme of ["light", "dark"] as const) {
+    test(`axe is clean at ${size.width} in ${colorScheme} with the card open and a line off`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await open(page, "/stations/", size);
+      await chip(page, "BART").focus();
+      await page.keyboard.press("Enter");
+      await card(page).getByRole("switch", { name: /^Grey/ }).press("Space");
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  }
 });
