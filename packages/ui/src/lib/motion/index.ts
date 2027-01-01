@@ -7,3 +7,4 @@ export type { MoveOptions } from "./move";
 export { beat, onMinute } from "./clock";
 export { carry } from "./carry";
 export { CarryItem, useCarry, usePresence, useRoll } from "./hooks";
+export { shuntPlan, useShunt } from "./shunt";

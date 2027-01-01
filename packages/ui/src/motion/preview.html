@@ -1,7 +1,7 @@
-<!-- @dsCard group="Foundations" height=560 -->
+<!-- @dsCard group="Foundations" height=760 -->
 <!--
-The Motion card: the grammar's verbs, braking distance, retargeting and the one clock, and a multi-part carry.
-Plain DOM over the kit's motion runtime (window.Caltrain: move, carry, beat, brake, tick, easing, DUR, TRAVEL): the card itself
+The Motion card: the grammar's verbs, braking distance, retargeting and the one clock, a multi-part carry, and Shunt.
+Plain DOM over the kit's motion runtime (window.Caltrain: move, carry, shuntPlan, beat, brake, tick, easing, DUR, TRAVEL): the card itself
 uses no React, so it runs on whichever React the bundle loaded with (the canvas uses React 18 UMD). Without React the bundle does
 not load, and the card says so. Every changing value is illustrative. No agency logo or wordmark: the wells are dashed.
 -->
@@ -63,6 +63,12 @@ not load, and the card says so. Every changing value is illustrative. No agency 
   .mc-legs[data-layout="detail"] .mc-t { font-size: 15px; }
   .mc-legs[data-layout="detail"] .mc-link { display: block; margin-top: 34px; }
   .mc-legs[data-layout="detail"] .mc-leg:last-child { align-items: flex-end; }
+
+  /* Shunt: a list and the field that narrows it. */
+  .mc-field { min-height: var(--ct-target); min-width: 0; width: 140px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 16px; }
+  .mc-field:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+  .mc-list { position: relative; list-style: none; margin: 0; padding: 0; height: 104px; columns: 2; column-gap: 16px; column-fill: auto; }
+  .mc-list li { height: 26px; line-height: 26px; font-weight: 700; break-inside: avoid; }
 </style>
 <div class="mc-wrap">
   <div id="motion-light"></div>
@@ -80,7 +86,7 @@ not load, and the card says so. Every changing value is illustrative. No agency 
     }
     return;
   }
-  const { move, carry, beat, brake, tick, easing, DUR, TRAVEL } = C;
+  const { move, carry, beat, brake, tick, easing, shuntPlan, DUR, TRAVEL } = C;
   const bezier = (curve) => easing(curve).replace("cubic-bezier", "");
   // Restarts a CSS animation class on el.
   const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -136,6 +142,12 @@ not load, and the card says so. Every changing value is illustrative. No agency 
           <div class="mc-leg"><span class="mc-well" data-k="wb">B</span><span class="mc-t" data-k="tb">6:51 PM</span><span class="mc-n" data-k="nb">Line 22</span><span class="mc-k" data-k="kb">Bay 3</span></div>
         </div>
         <p class="mc-note"><span class="mc-ill">Illustrative legs</span> Agencies A and B are placeholders in dashed wells. Times, train and track glide to the detail at full opacity; the connector draws.</p>
+      </section>
+
+      <section class="mc-row" aria-labelledby="${theme}-shunt">
+        <div class="mc-head"><h3 id="${theme}-shunt">Shunt (how a list narrows)</h3><input class="mc-field" type="text" autocomplete="off" aria-label="Narrow the names (${theme})" placeholder="Try san" data-narrow></div>
+        <ul class="mc-list" data-list></ul>
+        <p class="mc-note">What no longer matches Departs (${DEPART_MS} ms); then the rest Carry up and what joins Arrives (${DUR.doors} ms). Typing during it replaces the change that is waiting: nothing queues.</p>
       </section>
 
       <p class="mc-note">Nothing overshoots or bounces, and nothing loops except the Signal pulse and the Skeleton's loading shimmer.</p>
@@ -237,6 +249,33 @@ not load, and the card says so. Every changing value is illustrative. No agency 
       restart($(".mc-link"), "ct-draw");
       if (last) last.finished.then(() => tick("land"), () => {});
     }
+
+    // 5. Shunt: in React this is useShunt; here the same plan by hand.
+    const NAMES = ["San Francisco", "San Mateo", "Hillsdale", "San Carlos", "Redwood City", "Palo Alto", "San Antonio", "Mountain View"];
+    const list = $("[data-list]");
+    let shownNames = [], waiting = null, want = NAMES;
+    function land() {
+      waiting = null;
+      const plan = shuntPlan(shownNames, want);
+      const kept = new Map([...list.children].map((li) => [li.textContent, li]));
+      for (const li of kept.values()) { li.classList.remove("ct-arrive", "ct-depart"); carry(li, `${theme}-shunt-${li.textContent}`, true); }
+      list.replaceChildren(...want.map((name) => kept.get(name) || Object.assign(document.createElement("li"), { textContent: name })));
+      for (const li of list.children) {
+        if (plan.arrive.includes(li.textContent)) li.classList.add("ct-arrive");
+        else carry(li, `${theme}-shunt-${li.textContent}`);
+      }
+      shownNames = want;
+    }
+    function narrow(text) {
+      want = NAMES.filter((name) => name.toLowerCase().includes(text.trim().toLowerCase()));
+      const gone = new Set(shuntPlan(shownNames, want).leave);
+      for (const li of list.children) li.classList.toggle("ct-depart", gone.has(li.textContent));
+      if (!gone.size || matchMedia("(prefers-reduced-motion: reduce)").matches) { clearTimeout(waiting); land(); }
+      else waiting ??= setTimeout(land, DEPART_MS);
+    }
+    list.replaceChildren(...NAMES.map((name) => Object.assign(document.createElement("li"), { textContent: name })));
+    shownNames = NAMES;
+    $("[data-narrow]").addEventListener("input", (e) => narrow(e.target.value));
 
     const rows = { verbs, brake: lanes, clock, carry: transfer };
     root.addEventListener("click", (e) => {
