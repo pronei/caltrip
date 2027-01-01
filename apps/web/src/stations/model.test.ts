@@ -78,6 +78,10 @@ describe("onlyMatch", () => {
   it("is none of several places that only share a name, as two cities' Civic Centers do", () => {
     expect(of("millbr", twin([], []))).toBeUndefined();
   });
+  it("is none where only one of the two has the other's system near: Great America's rail and light rail stations", () => {
+    expect(of("millbr", twin(["caltrain"], []))).toBeUndefined();
+    expect(of("millbr", twin([], ["bart"]))).toBeUndefined();
+  });
 });
 
 describe("match", () => {

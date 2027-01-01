@@ -93,10 +93,11 @@ export function linesOf(list: StationsList, system: SystemId): number[] {
 
 /**
  * The station Enter opens: the only one left, or the first of several at one place (Millbrae is Caltrain's and BART's:
- * one name, and a rider changes between them). Two cities' Civic Centers are two places, so Enter opens neither.
+ * one name, and a rider changes between them). Two cities' Civic Centers are two places, so Enter
+ * opens neither. Each must list the other's system: one alone may mean another station of it nearby (Great America).
  */
 export function onlyMatch(list: StationsList, groups: Group[]): ListStation | undefined {
   const left = groups.flatMap((g) => g.rows.map((r) => list.stations[r.station]!));
   const [first] = left;
-  return left.every((s) => s.id === first!.id || (s.name === first!.name && s.change.includes(first!.system))) ? first : undefined;
+  return left.every((s) => s.id === first!.id || (s.name === first!.name && s.change.includes(first!.system) && first!.change.includes(s.system))) ? first : undefined;
 }

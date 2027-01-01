@@ -62,6 +62,8 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
   const show = (system: SystemId, byTouch: boolean) => {
     still();
     clearTimeout(t.gone);
+    // The last card's switches go with it: focus on one goes to the new card's chip, not to nowhere.
+    if (at.open && at.open !== system && within(document.activeElement, CARD)) chipOf(system)?.focus({ preventScroll: true });
     at.open = system;
     at.from = at.top;
     set({ open: system, leaving: false, touch: byTouch });

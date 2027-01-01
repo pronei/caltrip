@@ -12,6 +12,7 @@ function Host() {
   return (
     <>
       <span data-chip="bart"><button type="button">BART</button></span>
+      <span data-chip="muni"><button type="button">Muni Metro</button></span>
       <div data-line-card=""><button type="button" role="switch" aria-checked="true">Red</button></div>
     </>
   );
@@ -66,6 +67,16 @@ describe("useLineCard, with a mouse", () => {
     expect(api.open).toBe("muni");
     wait(500);
     expect(api.open).toBe("muni");
+  });
+  it("moving to another chip takes focus along from a switch that goes away, and otherwise leaves it", () => {
+    enter("bart");
+    wait(150);
+    enter("muni");
+    expect(document.activeElement).toBe(document.body);
+    on(() => host.querySelector<HTMLElement>("[role=switch]")!.focus());
+    enter("bart");
+    expect(document.activeElement).toBe(host.querySelector("[data-chip=bart] button"));
+    expect(api).toMatchObject({ open: "bart", leaving: false });
   });
   it("leaving the chip closes after 80 ms unless the card is entered; leaving the card closes at once", () => {
     enter("bart");
