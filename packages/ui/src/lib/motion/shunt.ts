@@ -40,7 +40,8 @@ export function useShunt<T>(next: T, keysOf: (value: T) => readonly string[]): {
     return () => clearTimeout(t);
   }, [departing]);
   const { arriving } = state;
-  useIsoLayoutEffect(() => {
+  // After the paint, not with the commit: a long list's first frame is slow, and would use up the Arrive's own time.
+  useEffect(() => {
     if (!arriving.size) return undefined;
     const t = setTimeout(() => setHeld((s) => (s.arriving === arriving ? { ...s, arriving: NONE } : s)), DUR.doors);
     return () => clearTimeout(t);
