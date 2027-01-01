@@ -179,8 +179,17 @@ test.describe("Shunt", () => {
     await open(page);
     await chip(page, "BART").click();
     await expect(page.locator(caltrainRow)).toHaveCount(0);
-    await chip(page, "All").click();
-    await expect(page.locator(`${caltrainRow}.ct-arrive`)).toHaveCount(1);
+    // Watched in the page: the Arrive is over sooner than a test outside it can be sure to look.
+    const arrived = await page.evaluate(async (row) => {
+      let seen = false;
+      (document.querySelector('[data-chip="all"] button') as HTMLButtonElement).click();
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        seen ||= document.querySelector(row)?.getAnimations().some((a) => a instanceof CSSAnimation && a.animationName === "ct-arrive") ?? false;
+      }
+      return seen;
+    }, caltrainRow);
+    expect(arrived).toBe(true);
     await expect(page.locator(".ct-arrive[data-row]")).toHaveCount(0);
     await expect(page.locator(caltrainRow)).toHaveCount(1);
   });
