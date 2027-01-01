@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
+import { SYSTEMS } from "@caltrip/data/network";
 import { Icon, Search } from "@caltrip/ui";
 import { caltrainStops, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, type LocateError, type Query, type StationItem } from "../lib/places";
 import type { StationsList } from "../lib/stationsList";
 import { List } from "../stations/List";
-import { groupsOf, tally } from "../stations/model";
+import { groupsOf, linesOf, onlyMatch, tally, type Filter } from "../stations/model";
 import { foundStatus, NearYou, PlacesFound, type Caltrain, type Where } from "../stations/Places";
+import { SystemChips } from "../stations/SystemChips";
 import s from "./StationSearchIsland.module.css";
 
 /** `list`: every system's stations by line, made at build time. `stations`: Caltrain's with their places, for the distances. */
@@ -13,17 +15,25 @@ type Props = { list: StationsList; stations: StationItem[] };
 type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } | { state: "error"; error: LocateError };
 type Loaded = { places: Place[]; others: Stop[] } & Query;
 
+const NO_LINES: ReadonlySet<string> = new Set();
+/** "Dec 21, 2026", from the network file's date. */
+const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
 /**
- * Station and place finder. Station names filter as you type; under them, places from the gazetteer (fetched on the
- * first keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light
- * rail's where they are nearer. "Use my location" asks for the position only on a click and keeps it nowhere. The list
- * is plain links and the form GETs ?q=, so it works without script.
+ * Stations: every station of the six systems, by line, and what narrows them. A chip chooses one system; the search
+ * narrows by name as you type, in any system. Under the list, places from the gazetteer (fetched on the first
+ * keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light rail's
+ * where they are nearer. "Near me" asks for the position only on a press and keeps it nowhere. The list is plain links
+ * and the form GETs ?q=, so it works without script.
  */
 export default function StationSearchIsland({ list, stations }: Props) {
-  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>({ q: "", system: "all", off: NO_LINES });
   const [places, setPlaces] = useState<Loaded | "loading" | "failed" | null>(null);
   const [located, setLocated] = useState<Located>({ state: "idle" });
   const stops = useMemo(() => caltrainStops(stations), [stations]);
+  const empty = useMemo(() => SYSTEMS.filter((x) => !linesOf(list, x).length), [list]);
+  const narrow = (to: Partial<Filter>) => setFilter((f) => ({ ...f, ...to }));
+  const { q } = filter;
 
   const wantPlaces = () => {
     if (places !== null && places !== "failed") return;
@@ -31,7 +41,7 @@ export default function StationSearchIsland({ list, stations }: Props) {
     loadPlaces().then(setPlaces, () => setPlaces("failed"));
   };
   const type = (v: string) => {
-    setQ(v);
+    narrow({ q: v });
     if (v.trim()) wantPlaces();
   };
   useEffect(() => {
@@ -55,40 +65,63 @@ export default function StationSearchIsland({ list, stations }: Props) {
     : located.state === "found" ? foundStatus(located.reach)
     : "";
 
+  const groups = useMemo(() => groupsOf(list, filter), [list, filter]);
+  const count = tally(list, groups);
   const needle = q.trim().toLowerCase();
-  const shown = useMemo(() => groupsOf(list, { q, system: "all", off: new Set() }), [list, q]);
-  const { shown: count } = tally(list, shown);
   const loaded = typeof places === "object" && places !== null ? places : null;
   // Matching and the distances behind it run when the query or the loaded data change, not on every render.
-  const { found, groups } = useMemo(() => {
-    if (!needle || !loaded) return { found: [] as Place[], groups: [] as PlaceGroup<Place, Caltrain>[] };
+  const { found, near } = useMemo(() => {
+    if (!needle || !loaded) return { found: [] as Place[], near: [] as PlaceGroup<Place, Caltrain>[] };
     const reach = (p: Place) => loaded.reachOf(p, stops, loaded.others);
     const found = loaded.matchPlaces(needle, loaded.places, 5, (p) => reach(p).far);
-    return { found, groups: loaded.groupByReach(found, reach) };
+    return { found, near: loaded.groupByReach(found, reach) };
   }, [needle, loaded, stops]);
+
+  const chosen = filter.system === "all" ? [] : linesOf(list, filter.system);
+  const allOff = chosen.length > 0 && chosen.every((i) => filter.off.has(list.lines[i]!.id));
+  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={() => narrow({ off: NO_LINES })}>Switch every line back on</button> : null;
 
   return (
     <div className={s.root}>
-      <div id="station-search">
-        <Search label="Search stations and places" placeholder="Station, city, ZIP or landmark" value={q} onChange={type} action="/stations" name="q" onSubmit={() => {
-          if (count === 1) location.href = list.stations[shown[0]!.rows[0]!.station]!.href;
-        }} />
+      <div id="station-search" className={s.finder}>
+        <Search
+          label="Search stations, stops and places" placeholder="Station, stop, city or ZIP" value={q} onChange={type} action="/stations" name="q"
+          onSubmit={() => {
+            const one = needle ? onlyMatch(list, groups) : undefined;
+            if (one) location.href = one.href;
+          }}
+          status={
+            <span role="status" className={s.tally}>
+              {count.shown === count.total ? count.words : <>{count.shown} {count.words}<span className="ct-sr"> stations{found.length ? `, ${found.length} place${found.length === 1 ? "" : "s"}` : ""}</span></>}
+            </span>
+          }
+          after={
+            <button type="button" className={`${s.near} ct-js-only`} onClick={findMe} aria-disabled={located.state === "asking"}>
+              <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Near me"}
+            </button>
+          }
+        />
+        <SystemChips list={list} filter={filter} empty={empty} onSystem={(system) => narrow({ system })} />
       </div>
-      <div className={`${s.locate} ct-js-only`}>
-        <button type="button" className={s.locateButton} onClick={findMe} aria-disabled={located.state === "asking"}>
-          <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Use my location"}
-        </button>
-        <p className={s.note} role="status">{status}</p>
-      </div>
-      {located.state === "found" ? (
-        <NearYou reach={located.reach} />
+      <p className={s.note} role="status">{status}</p>
+      {located.state === "found" ? <NearYou reach={located.reach} /> : null}
+      <List list={list} groups={groups} q={q} />
+      {allOff ? (
+        <div className={s.empty}>
+          <p className="ct-text-heading">Every line here is switched off</p>
+          {linesBack}
+        </div>
+      ) : !groups.length ? (
+        <div className={s.empty}>
+          <p className="ct-text-heading">No station matches “{q.trim()}”</p>
+          <p>{filter.off.size ? "Try fewer letters, another system, or switch its lines back on." : "Try fewer letters, or another system."}</p>
+          {linesBack}
+          {loaded && !found.length ? <p>No place matches either. Street addresses aren’t searchable yet; try a city, neighbourhood, ZIP code or landmark.</p> : null}
+        </div>
       ) : null}
-      <List list={list} groups={shown} q={q} />
-      {found.length ? <PlacesFound groups={groups} others={Boolean(loaded?.others.length)} /> : null}
-      {needle && places === "failed" ? <p className={s.count}>{count ? "" : `No station matches “${q}”. `}Places need a connection the first time.</p> : null}
-      {needle && !count && loaded && !found.length ? (
-        <p className={s.count}>No station or place matches “{q}”. Street addresses aren’t searchable yet; try a city, neighbourhood, ZIP code or landmark.</p>
-      ) : null}
+      {found.length ? <PlacesFound groups={near} others={Boolean(loaded?.others.length)} /> : null}
+      {needle && places === "failed" ? <p className={s.fine}>Places need a connection the first time.</p> : null}
+      <p className={s.fine}>Stations and lines from 511's regional GTFS, built {builtOn(list.built)}.</p>
     </div>
   );
 }

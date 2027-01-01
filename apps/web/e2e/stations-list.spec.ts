@@ -62,3 +62,84 @@ test.describe("the list", () => {
     });
   });
 });
+
+const systems = (page: Page) => page.getByRole("group", { name: "Systems" });
+const chip = (page: Page, name: string) => systems(page).getByRole("button", { name: new RegExp(`^${name}\\b`) });
+const field = (page: Page) => page.getByRole("searchbox", { name: "Search stations, stops and places" });
+const tally = (page: Page) => page.locator("#station-search [role=status]");
+const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const names = (page: Page) => page.locator("[data-row] a > span:nth-child(3)").allTextContents();
+
+test.describe("the chips and the search", () => {
+  test("All is chosen at first; a system's chip narrows the list and says how many", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    const total = await distinct(page);
+    await expect(systems(page).getByRole("button")).toHaveText([/^All/, /^Caltrain/, /^BART/, /^VTA light rail/, /^Muni Metro/, /^Ferries/, /^Regional rail/]);
+    await expect(chip(page, "All")).toHaveAttribute("aria-pressed", "true");
+    await expect(tally(page)).toHaveText(`${total} in all`);
+    await chip(page, "BART").click();
+    await expect.poll(() => groupNames(page)).not.toContain("Caltrain");
+    expect((await groupNames(page)).every((n) => n.startsWith("BART · "))).toBe(true);
+    const n = await distinct(page);
+    await expect(chip(page, "BART")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip(page, "BART")).toHaveAccessibleName(new RegExp(`^BART, ${n} stations`));
+    await expect(chip(page, "All")).toHaveAttribute("aria-pressed", "false");
+    await expect(tally(page)).toHaveText(new RegExp(`^${n} of ${total}`));
+    await chip(page, "All").click();
+    await expect(tally(page)).toHaveText(`${total} in all`);
+    await expect.poll(() => distinct(page)).toBe(total);
+  });
+  test("typing narrows across systems and marks the match", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await field(page).fill("san");
+    await expect.poll(async () => (await names(page)).every((n) => fold(n).includes("san"))).toBe(true);
+    for (const m of await rows(page).evaluateAll((li) => li.map((x) => x.querySelector("mark")?.textContent ?? ""))) expect(fold(m)).toBe("san");
+    expect(new Set((await groupNames(page)).map((n) => n.split(" · ")[0])).size).toBeGreaterThan(2);
+    await expect(chip(page, "Caltrain")).toHaveAccessibleName(new RegExp(`^Caltrain, ${await group(page, "Caltrain").locator("[data-row]").count()} stations$`));
+  });
+  test("nothing matching says so; Enter with one match opens it", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await field(page).fill("zzzz");
+    await expect(page.getByText("No station matches “zzzz”")).toBeVisible();
+    await expect(page.getByText("Try fewer letters, or another system.")).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+    await field(page).fill("%");
+    await expect(page.getByText("No station matches “%”")).toBeVisible();
+    await field(page).fill("millbr");
+    await field(page).press("Enter");
+    await expect(page).toHaveURL(/\/stations\/millbrae\/$/);
+  });
+  test("?q= in the address fills the field", async ({ page }) => {
+    await open(page, "/stations/?q=palo");
+    await expect(field(page)).toHaveValue("palo");
+    await expect.poll(async () => (await names(page)).every((n) => /palo/i.test(n))).toBe(true);
+  });
+  test("places still show under the list", async ({ page }) => {
+    await open(page);
+    await field(page).fill("stanford");
+    await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3 }).first()).toContainText(/stanford/i);
+  });
+  test("Near me asks only on a press and says the nearest station", async ({ browser }) => {
+    const ctx = await browser.newContext({ geolocation: { latitude: 37.4434, longitude: -122.1651 }, permissions: ["geolocation"] });
+    const page = await ctx.newPage();
+    await open(page);
+    await expect(page.getByRole("heading", { name: "Near you" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Near me" }).click();
+    await expect(page.getByText(/^Nearest (Caltrain )?station to you: Palo Alto/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Near you" })).toBeVisible();
+    await ctx.close();
+  });
+  test("at 390 the chips scroll sideways and the chosen one is in view", async ({ page }) => {
+    await open(page, "/stations/", PHONE);
+    await field(page).focus();
+    await chip(page, "Regional rail").focus();
+    await page.keyboard.press("Enter");
+    await expect(chip(page, "Regional rail")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip(page, "Regional rail")).toBeInViewport({ ratio: 1 });
+    await chip(page, "All").evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await page.keyboard.press("Enter");
+    await expect(chip(page, "All")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+});

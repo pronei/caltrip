@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListLine, ListStation, StationsList } from "../lib/stationsList";
-import { groupsOf, hit, linesOf, tally, type Filter } from "./model";
+import { groupsOf, hit, linesOf, onlyMatch, tally, type Filter } from "./model";
 
 const st = (id: string, system: ListStation["system"], name: string): ListStation => ({ id, system, name, href: "#", change: [] });
 const ln = (id: string, system: ListLine["system"], label: string, stops: number[]): ListLine => ({ id, system, label, said: label, color: "#000000", ends: "A to B", stops });
@@ -59,4 +59,16 @@ describe("hit", () => {
 it("linesOf gives a system's lines in order", () => {
   expect(linesOf(list, "bart")).toEqual([1, 2]);
   expect(linesOf(list, "ferry")).toEqual([]);
+});
+describe("onlyMatch", () => {
+  const of = (q: string, l = list) => onlyMatch(l, groupsOf(l, f({ q })))?.id;
+  it("is the one station left, however many lines list it", () => {
+    expect(of("millbrae")).toBe("millbrae");
+    expect(of("leandro")).toBe("bart:shared");
+    expect(of("san")).toBeUndefined();
+    expect(of("zzz")).toBeUndefined();
+  });
+  it("is the first of several with one name: Millbrae is Caltrain's and BART's", () => {
+    expect(of("millbr", { ...list, stations: list.stations.map((s) => (s.id === "bart:daly" ? { ...s, name: "Millbrae" } : s)) })).toBe("millbrae");
+  });
 });

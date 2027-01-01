@@ -78,3 +78,9 @@ export function tally(list: StationsList, groups: Group[]): { shown: number; tot
 export function linesOf(list: StationsList, system: SystemId): number[] {
   return list.lines.flatMap((l, i) => (l.system === system ? [i] : []));
 }
+
+/** The station Enter opens: the only one left, or the first of several that share one name (Millbrae is Caltrain's and BART's). */
+export function onlyMatch(list: StationsList, groups: Group[]): StationsList["stations"][number] | undefined {
+  const left = groups.flatMap((g) => g.rows.map((r) => list.stations[r.station]!));
+  return left.every((s) => s.name === left[0]!.name) ? left[0] : undefined;
+}
