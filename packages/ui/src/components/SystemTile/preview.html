@@ -1,0 +1,12 @@
+<!-- @dsCard group="Map" height=220 -->
+<div id="root" style="padding:20px;background:var(--ct-canvas)"></div>
+<div data-theme="dark"><div id="root-dark" style="padding:20px;background:var(--ct-canvas)"></div></div>
+<script>
+  const { createElement: h } = window.React;
+  const { SystemTile } = window.Caltrain;
+  const NAMES = { caltrain: "Caltrain", bart: "BART", vta: "VTA light rail", muni: "Muni Metro", ferry: "Ferries", rail: "Regional rail" };
+  const demo = () => h("div", { style: { display: "flex", flexWrap: "wrap", gap: "12px 24px", font: "700 14px/20px var(--ct-font-sans)", color: "var(--ct-ink)" } },
+    Object.entries(NAMES).map(([system, name]) => h("span", { key: system, style: { display: "inline-flex", alignItems: "center", gap: 8 } },
+      [32, 28, 24, 20].map((size) => h(SystemTile, { key: size, system, size })), name)));
+  for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
+</script>

@@ -1,0 +1,16 @@
+/* The tile, as SystemCard's: the vehicle in `surface` on the system's colour. */
+.tile {
+  --ct-sp: var(--ct-ink);
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px;
+  background: var(--ct-sp); color: var(--ct-surface);
+}
+.tile[data-size="28"] { width: 28px; height: 28px; border-radius: 8px; }
+.tile[data-size="24"] { width: 24px; height: 24px; border-radius: 6px; }
+.tile[data-size="20"] { width: 20px; height: 20px; border-radius: 6px; }
+.tile[data-size="20"] svg { width: 13px; height: 13px; }
+.caltrain { --ct-sp: var(--ct-ink); }
+.bart { --ct-sp: var(--ct-system-bart); }
+.vta { --ct-sp: var(--ct-system-vta); }
+.muni { --ct-sp: var(--ct-system-muni); }
+.ferry { --ct-sp: var(--ct-system-ferry); }
+.rail { --ct-sp: var(--ct-system-rail); }
