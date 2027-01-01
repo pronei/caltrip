@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
 import { SYSTEMS } from "@caltrip/data/network";
-import { Icon, Search } from "@caltrip/ui";
+import { Icon, Search, useShunt } from "@caltrip/ui";
 import { caltrainStops, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, type LocateError, type Query, type StationItem } from "../lib/places";
 import type { StationsList } from "../lib/stationsList";
 import { List } from "../stations/List";
-import { groupsOf, linesOf, onlyMatch, tally, type Filter } from "../stations/model";
+import { groupsOf, linesOf, onlyMatch, tally, type Filter, type Group } from "../stations/model";
 import { foundStatus, NearYou, PlacesFound, type Caltrain, type Where } from "../stations/Places";
 import { SystemChips } from "../stations/SystemChips";
 import s from "./StationSearchIsland.module.css";
@@ -16,6 +16,8 @@ type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } |
 type Loaded = { places: Place[]; others: Stop[] } & Query;
 
 const NO_LINES: ReadonlySet<string> = new Set();
+/** What Shunt follows: every row, and every group's head. */
+const keysOf = (groups: Group[]) => groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)]);
 /** "Dec 21, 2026", from the network file's date. */
 const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -66,7 +68,10 @@ export default function StationSearchIsland({ list, stations }: Props) {
     : "";
 
   const groups = useMemo(() => groupsOf(list, filter), [list, filter]);
+  // The figures are the new list's at once; the rows on screen are the old one's until those leaving have gone.
   const count = tally(list, groups);
+  const { shown, leaving, arriving } = useShunt(groups, keysOf);
+  const settled = !leaving.size;
   const needle = q.trim().toLowerCase();
   const loaded = typeof places === "object" && places !== null ? places : null;
   // Matching and the distances behind it run when the query or the loaded data change, not on every render.
@@ -105,13 +110,13 @@ export default function StationSearchIsland({ list, stations }: Props) {
       </div>
       <p className={s.note} role="status">{status}</p>
       {located.state === "found" ? <NearYou reach={located.reach} /> : null}
-      <List list={list} groups={groups} q={q} />
-      {allOff ? (
+      <List list={list} groups={shown} q={q} leaving={leaving} arriving={arriving} />
+      {settled && allOff ? (
         <div className={s.empty}>
           <p className="ct-text-heading">Every line here is switched off</p>
           {linesBack}
         </div>
-      ) : !groups.length ? (
+      ) : settled && !groups.length ? (
         <div className={s.empty}>
           <p className="ct-text-heading">No station matches “{q.trim()}”</p>
           <p>{filter.off.size ? "Try fewer letters, another system, or switch its lines back on." : "Try fewer letters, or another system."}</p>

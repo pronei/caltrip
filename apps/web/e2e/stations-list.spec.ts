@@ -143,3 +143,63 @@ test.describe("the chips and the search", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 });
+
+test.describe("Shunt", () => {
+  // The suite runs with reduced motion; the last test here keeps it.
+  const motion = (page: Page) => page.emulateMedia({ reducedMotion: "no-preference" });
+  const caltrainRow = '[data-row="caltrain|san-francisco"]';
+  const moving = (page: Page) => page.locator("[data-row], section > [data-carry]").evaluateAll((els) => els.filter((e) => e.getAnimations().length > 0).length);
+  test("narrowing moves in three beats and ends on the right rows", async ({ page }) => {
+    await motion(page);
+    await open(page);
+    // Read in the page, frame by frame: a round trip to the test takes longer than the first beat.
+    const seen = await page.evaluate(async (row) => {
+      const out: { at: number; leaving: boolean; there: boolean; gliding: number }[] = [];
+      // The document's own timeline: the test's fixed clock can hold performance.now() still.
+      const now = () => Number(document.timeline.currentTime);
+      const start = now();
+      (document.querySelector('[data-chip="bart"] button') as HTMLButtonElement).click();
+      while (now() - start < 1200) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const el = document.querySelector(row);
+        out.push({ at: now() - start, leaving: el?.hasAttribute("data-leaving") ?? false, there: el !== null, gliding: [...document.querySelectorAll("[data-row]")].filter((e) => e.getAnimations().some((a) => !(a instanceof CSSAnimation))).length });
+      }
+      return out;
+    }, caltrainRow);
+    expect(seen.some((s) => s.leaving), "the Caltrain rows Depart").toBe(true);
+    const gone = seen.find((s) => !s.there)!;
+    expect(gone.at).toBeGreaterThanOrEqual(150);
+    expect(seen.filter((s) => s.leaving).every((s) => s.gliding === 0), "nothing closes up until they have gone").toBe(true);
+    expect(seen.some((s) => s.gliding > 0), "then the BART rows Carry up").toBe(true);
+    await expect(page.locator(caltrainRow)).toHaveCount(0);
+    await expect.poll(() => moving(page)).toBe(0);
+  });
+  test("coming back, the newcomers Arrive", async ({ page }) => {
+    await motion(page);
+    await open(page);
+    await chip(page, "BART").click();
+    await expect(page.locator(caltrainRow)).toHaveCount(0);
+    await chip(page, "All").click();
+    await expect(page.locator(`${caltrainRow}.ct-arrive`)).toHaveCount(1);
+    await expect(page.locator(".ct-arrive[data-row]")).toHaveCount(0);
+    await expect(page.locator(caltrainRow)).toHaveCount(1);
+  });
+  test("typing faster than the motion ends on the last text", { tag: "@core" }, async ({ page }) => {
+    await motion(page);
+    await open(page);
+    await field(page).pressSequentially("san j", { delay: 20 });
+    await expect.poll(async () => { const n = await names(page); return n.length > 0 && n.every((x) => fold(x).includes("san j")); }).toBe(true);
+    await expect(page.locator("[data-leaving]")).toHaveCount(0);
+    expect(await distinct(page)).toBe(Number((await tally(page).textContent())!.split(" ")[0]));
+  });
+  test("with reduced motion the list changes at once", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    const after = await page.evaluate(async (row) => {
+      (document.querySelector('[data-chip="bart"] button') as HTMLButtonElement).click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { there: document.querySelector(row) !== null, moving: document.querySelector("#station-search")!.parentElement!.getAnimations({ subtree: true }).length };
+    }, caltrainRow);
+    expect(after).toEqual({ there: false, moving: 0 });
+  });
+});
