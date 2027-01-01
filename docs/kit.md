@@ -14,14 +14,14 @@
 
 | group | components |
 | --- | --- |
-| Actions | Button, Checkbox, Chip (a line's chip or a filter), RemindButton (and RemindNote), Toggle |
+| Actions | Button, Checkbox, Chip (a line's chip, a filter, or a system's with a mark, a detail and a chevron), RemindButton (and RemindNote), Toggle |
 | Trains | DepartureRow, Legend, SavedTrip (Now's hero), ServiceBadge, TrackPill, TrainChip |
 | Time | Cadence (and CadenceKey), DayPart, DelayTag, StopsDisclosure, TimeDisplay, Timetable |
 | Content | AlertCard, ConnectionCard, EmptyState, HeritageLine, LogoWell, StatusStrip |
-| Navigation | Search, SegmentedControl (tabs or links), StationPicker, SystemPicker (and SystemTile), TabBar |
+| Navigation | Search (and its bar, with a status and one more control), SegmentedControl (tabs or links), StationPicker, SystemPicker, TabBar |
 | Overlays | Dialog, Sheet |
 | Feedback | InfoTip, OfflineBanner, Toast |
-| Map | Compass, ConnectionMark, LineStrip (and LineStripKey), MarkKey, PlatformPlan, ScaleBar, SystemCard (and `useSystemCards`), SystemRow, TrainMark, TrainMarker |
+| Map | Compass, ConnectionMark, LineStrip (and LineStripKey), MarkKey, PlatformPlan, ScaleBar, SystemCard (and `useSystemCards`), SystemRow, SystemTile, TrainMark, TrainMarker |
 | Foundations | Icon, LiveMark, Provenance, RouteMark, Skeleton, Sources (and SourcesLabel), SourcesCard; LiveDot is deprecated and used by nothing |
 
 The `@dsCard` groups are the first column. The route mark, a hairline with 31 ticks, is the only ornament.
@@ -55,6 +55,7 @@ The verbs, lengths and travel are in `CLAUDE.md` › Component rules and `BRAND.
 | `brake(px)`, `brakeZoom(levels)` | lengths in ms |
 | `move(el, to, opts)` | Web Animations; continues from where the element is |
 | `carry(el, key, quiet?)` | FLIP from where the key was last seen; give the list `position: relative`; `quiet` records only |
+| `useShunt(next, keysOf)`, `shuntPlan(before, after)` | how a list narrows: holds the old list while its leavers Depart, then the new one with its newcomers; the page Carries the rest |
 | `beat(root)` | phase-locks looping animations to the document timeline |
 | `onMinute(fn)` | one shared wall-clock minute timer |
 | `tick("land" \| "change")` | haptics, after a gesture, never under reduced motion |

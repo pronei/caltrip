@@ -1,6 +1,6 @@
 # Stations, for every system: the list by line, and a pane for each station
 
-Asked for by the owner on 2026-12-29; the direction was chosen on 2026-12-30 from a canvas of mockups. Nothing here is built yet: the two packages under "How it splits" each have a brief in this folder, with its plan at its foot. Delete this file when the second of them merges, moving anything still true into `docs/screens/stations.md`.
+Asked for by the owner on 2026-12-29; the direction was chosen on 2026-12-30 from a canvas of mockups. The list (WP37, #293) is built: [`../screens/stations.md`](../screens/stations.md) › The index says what it is now, and wins where this differs. The pane (WP38) is not. The two packages under "How it splits" each have a brief in this folder, with its plan at its foot. Delete this file when the second of them merges, moving anything still true into `docs/screens/stations.md`.
 
 Lines marked **(owner)** are the owner's decisions, in their words or confirmed by them. Lines marked **(call)** were filled in by the author and are open to correction. Values marked *start* are starting points to tune by eye during the build.
 
