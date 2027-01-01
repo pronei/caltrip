@@ -40,8 +40,8 @@
       h(Chip, { label: "Elevators", count: 0, disabled: true })),
     h("p", { style: cap }, "A system's chip: a mark in place of the dot, a detail after the count, a chevron where it opens something."),
     h("div", { style: row },
-      h(Chip, { label: "BART", name: "BART, 50 stations", count: 50, detail: "4 of 6 lines", leading: h(SystemTile, { system: "bart", size: 24 }), trailing: h(Icon, { name: "chevron-down", size: 16 }), pressed: true }),
-      h(Chip, { label: "Ferries", name: "Ferries, 15 terminals", count: 15, leading: h(SystemTile, { system: "ferry", size: 24 }), trailing: h(Icon, { name: "chevron-down", size: 16 }), pressed: false }),
+      h(Chip, { label: "BART", name: "BART, 50, 4 of 6 lines, switches hidden", count: 50, detail: "4 of 6 lines", leading: h(SystemTile, { system: "bart", size: 24 }), trailing: h(Icon, { name: "chevron-down", size: 16 }), pressed: true }),
+      h(Chip, { label: "Ferries", name: "Ferries, 15 terminals, 12 routes, switches hidden", count: 15, leading: h(SystemTile, { system: "ferry", size: 24 }), trailing: h(Icon, { name: "chevron-down", size: 16 }), pressed: false }),
       h(Chip, { label: "Regional rail", detail: "Not in this week's data", leading: h(SystemTile, { system: "rail", size: 24 }), disabled: true })));
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

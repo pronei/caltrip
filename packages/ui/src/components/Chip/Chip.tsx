@@ -54,8 +54,9 @@ export function Chip({ label, name, color, leading, count, detail, trailing, pre
       {leading}
       {dot ? <span className={s.dot} data-part="dot" aria-hidden="true" /> : null}
       <span className={s.label}>{label}</span>
-      {hasCount ? <span className={s.count} data-part="count">{count}</span> : null}
-      {detail ? <span className={s.detail} data-part="detail">{detail}</span> : null}
+      {/* The spaces show nowhere (the chip is a flex row): they keep its words apart where its text is read whole. */}
+      {hasCount ? <>{" "}<span className={s.count} data-part="count">{count}</span></> : null}
+      {detail ? <>{" "}<span className={s.detail} data-part="detail">{detail}</span></> : null}
       {toggle && pressed ? (
         <svg className={s.check} data-part="check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
           <path d="M3 8.5l3.2 3L13 4.5" />

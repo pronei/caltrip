@@ -30,3 +30,7 @@ it("a trailing glyph comes last, after the check, and is hidden", () => {
   expect(b.lastElementChild!.textContent).toBe("v");
   expect(b.lastElementChild!.previousElementSibling!.getAttribute("data-part")).toBe("check");
 });
+it("its visible words read apart, so its name can hold them as they are seen", () => {
+  const b = button(<Chip label="BART" count={50} detail="4 of 6 lines" leading={tile} pressed trailing={<i />} />);
+  expect(b.textContent!.trim()).toBe("BART 50 4 of 6 lines");
+});
