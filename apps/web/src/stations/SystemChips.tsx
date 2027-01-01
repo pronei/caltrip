@@ -41,14 +41,16 @@ export function SystemChips({ list, filter, empty, open = null, onSystem, wrap }
         const n = counts.get(system) ?? 0, missing = empty.includes(system);
         const lines = linesOf(list, system), on = lines.filter((i) => !filter.off.has(list.lines[i]!.id)).length;
         const noun = system === "ferry" ? "routes" : "lines", some = `${on} of ${lines.length} ${noun}`;
-        // A system with several lines has a card of switches: the chevron shows it, and the name says it.
-        const card = lines.length > 1 ? `, ${on < lines.length ? some : `${lines.length} ${noun}`}, switches ${open === system ? "shown" : "hidden"}` : "";
+        // A system with several lines has a card of switches: the chevron shows it, and the name says it. The name holds
+        // the chip's words in the order they are seen ("BART 50 4 of 6 lines"), so a rider can say them (WCAG 2.5.3).
+        const card = lines.length > 1, partly = card && on < lines.length;
+        const name = [SYSTEM_NAME[system], partly ? `${n}` : `${n} ${NOUN[system]}${n === 1 ? "" : "s"}`, ...(card ? [partly ? some : `${lines.length} ${noun}`, `switches ${open === system ? "shown" : "hidden"}`] : [])].join(", ");
         const chip = (
           <Chip
             label={SYSTEM_NAME[system]}
-            name={missing ? undefined : `${SYSTEM_NAME[system]}, ${n} ${NOUN[system]}${n === 1 ? "" : "s"}${card}`}
+            name={missing ? undefined : name}
             count={missing ? undefined : n}
-            detail={missing ? "Not in this week's data" : card && on < lines.length ? some : undefined}
+            detail={missing ? "Not in this week's data" : partly ? some : undefined}
             leading={<SystemTile system={system} size={24} />}
             trailing={card ? <span className={s.chevron} data-open={open === system ? "" : undefined}><Icon name="chevron-down" size={16} /></span> : undefined}
             pressed={filter.system === system}

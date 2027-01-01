@@ -249,7 +249,7 @@ test.describe("the card of a system's lines", () => {
     await expect(card(page).getByRole("switch", { name: /^Grey/ })).toHaveAttribute("aria-checked", "false");
     await expect(group(page, "BART · Grey")).toHaveCount(0);
     await expect(chip(page, "BART")).toContainText(`${n - 1} of ${n} lines`);
-    await expect(chip(page, "BART")).toHaveAccessibleName(new RegExp(`^BART, \\d+ stations, ${n - 1} of ${n} lines, switches shown$`));
+    await expect(chip(page, "BART")).toHaveAccessibleName(new RegExp(`^BART, \\d+, ${n - 1} of ${n} lines, switches shown$`));
     await expect(card(page)).toBeVisible();
     await card(page).getByRole("button", { name: "All off" }).click();
     await expect(page.locator('[data-row^="bart:"]')).toHaveCount(0);

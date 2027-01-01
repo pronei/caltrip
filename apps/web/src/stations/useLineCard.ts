@@ -98,9 +98,9 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
     };
   }, []);
 
-  // The ways out that are elsewhere on the page.
+  // The ways out that are elsewhere on the page. There as soon as the card is: a quick Tab must not get past them.
   const showing = open !== null && !leaving;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!showing) return undefined;
     const elsewhere = (e: Event) => !within(e.target, CHIP) && !within(e.target, CARD);
     const onDown = (e: globalThis.PointerEvent) => {
