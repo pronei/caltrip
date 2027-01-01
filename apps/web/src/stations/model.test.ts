@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListLine, ListStation, StationsList } from "../lib/stationsList";
-import { groupsOf, hit, linesOf, onlyMatch, tally, type Filter } from "./model";
+import { groupsOf, hit, linesOf, match, onlyMatch, tally, type Filter } from "./model";
 
 const st = (id: string, system: ListStation["system"], name: string): ListStation => ({ id, system, name, href: "#", change: [] });
 const ln = (id: string, system: ListLine["system"], label: string, stops: number[]): ListLine => ({ id, system, label, said: label, color: "#000000", ends: "A to B", stops });
@@ -68,7 +68,34 @@ describe("onlyMatch", () => {
     expect(of("san")).toBeUndefined();
     expect(of("zzz")).toBeUndefined();
   });
-  it("is the first of several with one name: Millbrae is Caltrain's and BART's", () => {
-    expect(of("millbr", { ...list, stations: list.stations.map((s) => (s.id === "bart:daly" ? { ...s, name: "Millbrae" } : s)) })).toBe("millbrae");
+  const twin = (change: ListStation["change"], back: ListStation["change"]) => ({
+    ...list,
+    stations: list.stations.map((s) => (s.id === "bart:daly" ? { ...s, name: "Millbrae", change } : s.id === "millbrae" ? { ...s, change: back } : s)),
+  });
+  it("is the first of several at one place: Millbrae is Caltrain's and BART's", () => {
+    expect(of("millbr", twin(["caltrain"], ["bart"]))).toBe("millbrae");
+  });
+  it("is none of several places that only share a name, as two cities' Civic Centers do", () => {
+    expect(of("millbr", twin([], []))).toBeUndefined();
+  });
+});
+
+describe("match", () => {
+  const millbrae = { ...st("bart:millbrae", "bart", "Millbrae") };
+  it("is the name's own match first", () => {
+    expect(match(millbrae, "mill")).toEqual(["", "Mill", "brae"]);
+    expect(match(st("x", "ferry", "Ferry Terminal"), "ferry terminal")).toEqual(["", "Ferry Terminal", ""]);
+  });
+  it("lets the system and the word for a station be typed beside the name", () => {
+    for (const q of ["millbrae bart", "BART Millbrae", "millbrae station", "millbrae bart station"]) expect(match(millbrae, q), q).toEqual(["", "Millbrae", ""]);
+    expect(match(millbrae, "millbrae caltrain")).toBeNull();
+    expect(match(st("x", "vta", "Diridon"), "diridon light rail")).toEqual(["", "Diridon", ""]);
+  });
+  it("needs some of the name: a system's word alone finds nothing by it", () => {
+    for (const q of ["bart", "station", "bart station", "(", ""]) expect(match(millbrae, q), q).toBeNull();
+  });
+  it("narrows the groups too", () => {
+    expect(groupsOf(list, f({ q: "san leandro bart" })).every((g) => g.rows.every((r) => list.stations[r.station]!.id === "bart:shared"))).toBe(true);
+    expect(groupsOf(list, f({ q: "san leandro bart" })).length).toBeGreaterThan(0);
   });
 });

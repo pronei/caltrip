@@ -10,10 +10,21 @@ const SCROLL_PX = 12;
 /** A switch changes the list, and the page under it, for about as long as Shunt takes. */
 const QUIET_MS = 700;
 
+/** What a card needs under its chip: its head, its foot and about three lines. */
+const ROOM_PX = 300;
+
 const CHIP = "[data-chip]", CARD = "[data-line-card]";
 const within = (target: unknown, selector: string) => target instanceof Element && target.closest(selector) !== null;
 const chipOf = (system: SystemId) => document.querySelector<HTMLElement>(`[data-chip="${system}"] button`);
 const firstSwitch = () => document.querySelector<HTMLElement>(`${CARD} [role=switch]`);
+/** On a short or zoomed screen the page goes up, as far as the chip's own top, until the card fits above the tab bar. */
+function makeRoom(system: SystemId) {
+  const chip = chipOf(system)?.getBoundingClientRect();
+  if (!chip) return;
+  const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0; // app.css: the tab bar's height
+  const up = Math.min(ROOM_PX - (innerHeight - bar - chip.bottom), chip.top - 8);
+  if (up > 0) scrollBy({ top: up, behavior: "instant" });
+}
 /** Whether resting a pointer means anything here. Asked at each move: a laptop can gain a mouse. */
 const canHover = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
@@ -59,6 +70,7 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
     still();
     const was = at.open;
     if (!was) return;
+    at.goIn = false;
     at.open = null; // from here it is on its way out, and a chip entered now starts its rest again
     if (focusBack || within(document.activeElement, CARD)) chipOf(was)?.focus({ preventScroll: true });
     const gone = () => set((s) => ({ ...s, open: null, leaving: false }));
@@ -73,6 +85,13 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
     if (at.quiet) at.from = top;
     else if (at.open && Math.abs(top - at.from) > SCROLL_PX) close();
   };
+  const quiet = () => {
+    at.quiet = true;
+    clearTimeout(t.quiet);
+    t.quiet = setTimeout(() => { at.quiet = false; }, QUIET_MS);
+  };
+  /** Opened on purpose, by a press or Down: the page may move for it. Resting a mouse never moves the page. */
+  const roomFor = (system: SystemId) => { quiet(); makeRoom(system); };
   const escape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !at.open) return;
     e.stopPropagation();
@@ -84,10 +103,10 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
     if (!open || !at.goIn) return;
     at.goIn = false;
     firstSwitch()?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, leaving]);
 
-  const live = useRef({ close, scrolled });
-  live.current = { close, scrolled };
+  const live = useRef({ close, scrolled, quiet });
+  live.current = { close, scrolled, quiet };
   useEffect(() => {
     at.top = scrollY;
     const onScroll = () => live.current.scrolled(scrollY);
@@ -108,7 +127,8 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
       if (e.pointerType === "touch") swallowTap();
       live.current.close();
     };
-    const onFocus = (e: FocusEvent) => { if (elsewhere(e)) live.current.close(); };
+    // Focus that lands in the card may scroll the page to show it: that isn't the rider moving on.
+    const onFocus = (e: FocusEvent) => { if (elsewhere(e)) live.current.close(); else if (within(e.target, CARD)) live.current.quiet(); };
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") live.current.close(); };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("focusin", onFocus);
@@ -140,6 +160,7 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
         escape(e);
         if (e.key !== "ArrowDown" || !multi.has(system)) return;
         e.preventDefault();
+        roomFor(system);
         if (at.open === system) return firstSwitch()?.focus({ preventScroll: true });
         at.goIn = true;
         show(system, !canHover());
@@ -158,15 +179,14 @@ export function useLineCard(multi: ReadonlySet<SystemId>): LineCardApi {
     pressed(system, pointerType) {
       if (system === "all" || !multi.has(system)) close();
       else if (at.open === system && pointerType === "touch") close();
-      else if (at.open !== system) show(system, pointerType === "touch" || !canHover());
-      else still();
+      else {
+        roomFor(system);
+        if (at.open !== system) show(system, pointerType === "touch" || !canHover());
+        else still();
+      }
     },
     scrolled,
-    quiet() {
-      at.quiet = true;
-      clearTimeout(t.quiet);
-      t.quiet = setTimeout(() => { at.quiet = false; }, QUIET_MS);
-    },
+    quiet,
     close,
   };
 }

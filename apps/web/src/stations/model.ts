@@ -1,7 +1,7 @@
 /** What narrows Stations' list and what is left: pure, in the island. The list itself is built by lib/stationsList.ts. */
 import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { fold } from "@caltrip/data/places/match";
-import type { StationsList } from "../lib/stationsList";
+import type { ListStation, StationsList } from "../lib/stationsList";
 
 /** The text, the one system chosen (or all), and the lines switched off, by id. */
 export type Filter = { q: string; system: SystemId | "all"; off: ReadonlySet<string> };
@@ -51,10 +51,22 @@ export function hit(name: string, q: string): [before: string, match: string, af
   return i < 0 ? null : cut(at[i]![0], at[i + needle.length - 1]![1]);
 }
 
+/**
+ * `hit` on a station's name; failing that, with the words a rider may put beside it left out: its system's name and
+ * "station" ("millbrae bart", "diridon station"). Those words alone find nothing.
+ */
+export function match(station: Pick<ListStation, "name" | "system">, q: string): ReturnType<typeof hit> {
+  const found = hit(station.name, q);
+  if (found) return found;
+  const words = fold(q).split(" "), beside = new Set(["station", NOUN[station.system], ...fold(SYSTEM_NAME[station.system]).split(" ")]);
+  const rest = words.filter((w) => !beside.has(w));
+  return rest.length && rest.length < words.length ? hit(station.name, rest.join(" ")) : null;
+}
+
 /** The groups a filter leaves: each line that is on with the rows that match, then the stops on no line. */
 export function groupsOf(list: StationsList, f: Filter): Group[] {
   const all = !f.q.trim();
-  const shows = list.stations.map((s) => (f.system === "all" || s.system === f.system) && (all || hit(s.name, f.q) !== null));
+  const shows = list.stations.map((s) => (f.system === "all" || s.system === f.system) && (all || match(s, f.q) !== null));
   const onLine = new Set<number>();
   const groups: Group[] = [];
   list.lines.forEach((l, line) => {
@@ -79,8 +91,12 @@ export function linesOf(list: StationsList, system: SystemId): number[] {
   return list.lines.flatMap((l, i) => (l.system === system ? [i] : []));
 }
 
-/** The station Enter opens: the only one left, or the first of several that share one name (Millbrae is Caltrain's and BART's). */
-export function onlyMatch(list: StationsList, groups: Group[]): StationsList["stations"][number] | undefined {
+/**
+ * The station Enter opens: the only one left, or the first of several at one place (Millbrae is Caltrain's and BART's:
+ * one name, and a rider changes between them). Two cities' Civic Centers are two places, so Enter opens neither.
+ */
+export function onlyMatch(list: StationsList, groups: Group[]): ListStation | undefined {
   const left = groups.flatMap((g) => g.rows.map((r) => list.stations[r.station]!));
-  return left.every((s) => s.name === left[0]!.name) ? left[0] : undefined;
+  const [first] = left;
+  return left.every((s) => s.id === first!.id || (s.name === first!.name && s.change.includes(first!.system))) ? first : undefined;
 }

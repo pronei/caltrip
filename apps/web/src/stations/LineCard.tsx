@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import type { SystemId } from "@caltrip/data/network";
 import { SystemTile, Toggle } from "@caltrip/ui";
 import { systemLinesLabel } from "../lib/system";
 import type { StationsList } from "../lib/stationsList";
@@ -39,7 +39,7 @@ export function LineCard({ list, system, off, leaving, anchor, touch, onSwitch, 
   const lines = linesOf(list, system).map((i) => list.lines[i]!);
   const ids = lines.map((l) => l.id), on = ids.filter((id) => !off.has(id)).length;
   return (
-    <div className={s.card} data-line-card="" role="group" aria-label={`${SYSTEM_NAME[system]} lines`} style={placeOf(anchor)} inert={leaving || undefined} {...handlers}>
+    <div className={s.card} data-line-card="" role="group" aria-label={systemLinesLabel(system)} style={placeOf(anchor)} inert={leaving || undefined} {...handlers}>
       <div className={`${s.box} ${leaving ? `${s.out} ct-depart` : "ct-arrive"}`}>
         <div className={s.head}>
           <SystemTile system={system} size={24} />

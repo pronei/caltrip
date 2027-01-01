@@ -1,4 +1,6 @@
 .root { display: flex; flex-direction: column; gap: var(--ct-space-4); }
+/* On a short screen a card needs its chip at the top, however few rows are left to scroll past. */
+@media (max-height: 599px) { .root { min-height: 100dvh; } }
 .finder { position: relative; display: flex; flex-direction: column; gap: var(--ct-space-2); }
 .chip { display: inline-flex; }
 .figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }

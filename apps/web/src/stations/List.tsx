@@ -4,7 +4,7 @@ import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { move, reducedMotion, SystemTile } from "@caltrip/ui";
 import { systemInWords } from "../lib/system";
 import type { ListStation, StationsList } from "../lib/stationsList";
-import { hit, NOUN, type Group } from "./model";
+import { match, NOUN, type Group } from "./model";
 import s from "./List.module.css";
 
 /** "BART", "BART and VTA light rail", "J, K and L". */
@@ -12,7 +12,7 @@ const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.s
 
 /** A station's name, with the letters that match what was typed marked by weight and an underline. */
 function Name({ station, q }: { station: ListStation; q: string }) {
-  const cut = hit(station.name, q);
+  const cut = match(station, q);
   return (
     <span className={s.name} data-vt={station.system === "caltrain" ? "station" : undefined}>
       {cut ? <>{cut[0]}<mark>{cut[1]}</mark>{cut[2]}</> : station.name}

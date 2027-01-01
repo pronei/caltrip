@@ -110,6 +110,18 @@ test.describe("the chips and the search", () => {
     await field(page).press("Enter");
     await expect(page).toHaveURL(/\/stations\/millbrae\/$/);
   });
+  test("the system can be typed beside the name, and a name two places share opens neither", async ({ page }) => {
+    await open(page);
+    await field(page).fill("millbrae bart");
+    await expect.poll(() => distinct(page)).toBe(1);
+    await expect(rows(page).first()).toHaveAttribute("data-row", /^bart:/);
+    await expect(rows(page).first().locator("mark")).toHaveText("Millbrae");
+    await field(page).fill("blossom hill");
+    await expect.poll(() => distinct(page)).toBe(2);
+    await field(page).press("Enter");
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/stations\/$/);
+  });
   test("?q= in the address fills the field", async ({ page }) => {
     await open(page, "/stations/?q=palo");
     await expect(field(page)).toHaveValue("palo");
@@ -215,7 +227,7 @@ test.describe("Shunt", () => {
 });
 
 test.describe("the card of a system's lines", () => {
-  const card = (page: Page, name = "BART") => page.getByRole("group", { name: `${name} lines`, exact: true });
+  const card = (page: Page, name = "BART") => page.getByRole("group", { name: name === "Ferries" ? "Ferry routes" : `${name} lines`, exact: true });
   const on = (page: Page, name?: string) => card(page, name).getByRole("switch", { checked: true });
   const rest = (page: Page, name: string) => chip(page, name).hover();
   const title = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -262,6 +274,7 @@ test.describe("the card of a system's lines", () => {
     await field(page).fill("");
     await page.getByRole("button", { name: "Switch every line back on" }).click();
     await expect.poll(async () => (await groupNames(page)).length).toBe(n);
+    await expect(chip(page, "BART")).toBeFocused(); // the button that was pressed is gone
   });
   test("the switches hold while another system is chosen", async ({ page }) => {
     await open(page);
@@ -395,6 +408,53 @@ test.describe("the card of a system's lines", () => {
     await expect(card(page)).toBeVisible();
     await chip(page, "BART").tap();
     await expect(card(page)).toHaveCount(0);
+    await ctx.close();
+  });
+  /** Whether the middle of each is on the screen and nothing covers it. */
+  const inReach = (page: Page, names: RegExp[]) => page.evaluate((sources) => sources.map((x) => {
+    const el = [...document.querySelectorAll<HTMLElement>("[data-line-card] button")].find((b) => new RegExp(x).test(b.textContent!.trim()))!;
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), names.map((n) => n.source));
+  // A 1280x900 window at 200% zoom; the same with a toolbar more; and 1280x1024 at 400%.
+  for (const size of [{ width: 640, height: 450 }, { width: 640, height: 360 }, { width: 320, height: 256 }]) {
+    test(`at ${size.width} by ${size.height} the keyboard reaches every line`, async ({ page }) => {
+      await open(page, "/stations/", size);
+      await chip(page, "BART").focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowDown");
+      const n = await card(page).getByRole("switch").count();
+      for (let i = 0; i < n; i++) {
+        const one = card(page).getByRole("switch").nth(i);
+        await expect(one).toBeFocused();
+        await page.waitForTimeout(120); // a scroll it caused would have closed the card by now
+        expect(await one.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `switch ${i + 1}`).toBe(true);
+        await page.keyboard.press("Space");
+        await expect(one).toHaveAttribute("aria-checked", "false");
+        await page.waitForTimeout(800); // no longer covered by the list settling
+        await page.keyboard.press("Tab");
+      }
+      await expect(card(page).getByRole("button", { name: "All on" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(on(page)).toHaveCount(n);
+    });
+  }
+  test("by touch on a phone on its side, the lines and the buttons are in reach", async ({ browser }) => {
+    const ctx = await browser.newContext({ ...touch, viewport: { width: 844, height: 390 } });
+    const page = await ctx.newPage();
+    await open(page, "/stations/", { width: 844, height: 390 });
+    await chip(page, "BART").tap();
+    await expect(card(page)).toBeVisible();
+    expect(await inReach(page, [/^All on$/, /^All off$/])).toEqual([true, true]);
+    const n = await card(page).getByRole("switch").count();
+    await card(page).getByRole("switch").nth(n - 1).tap();
+    await expect(on(page)).toHaveCount(n - 1);
+    await card(page).getByRole("button", { name: "All off" }).tap();
+    await expect(on(page)).toHaveCount(0);
+    await page.waitForTimeout(900);
+    expect(await inReach(page, [/^All on$/])).toEqual([true]);
+    await card(page).getByRole("button", { name: "All on" }).tap();
+    await expect(on(page)).toHaveCount(n);
     await ctx.close();
   });
   for (const size of [{ width: 320, height: 640 }, { width: 375, height: 667 }]) {

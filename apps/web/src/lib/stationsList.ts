@@ -19,9 +19,9 @@ export function stationHref(s: { id: string; system: SystemId }): string {
   return s.system === "caltrain" ? `/stations/${s.id}/` : `/map/lines/?stop=${s.id}`;
 }
 
-/** A station's name without what the feed adds after it: "Station", "BART", "BART/Mezzanine Level", "-No Service to Tiburon". */
+/** A station's name without what the feed adds after it: "Station", "Caltrain", "BART", "BART/Mezzanine Level", "-No Service to Tiburon". */
 export function endName(name: string): string {
-  return name.replace(/-No Service to .+$/i, "").replace(/ BART(\/.*)?$/, "").replace(/ Station$/, "");
+  return name.replace(/-No Service to .+$/i, "").replace(/ BART(\/.*)?$/, "").replace(/ Station$/, "").replace(/ Caltrain$/, "");
 }
 
 /**

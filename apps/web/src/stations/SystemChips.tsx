@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { Chip, Icon, SystemTile } from "@caltrip/ui";
 import type { StationsList } from "../lib/stationsList";
-import { hit, linesOf, NOUN, type Filter } from "./model";
+import { linesOf, match, NOUN, type Filter } from "./model";
 import s from "./SystemChips.module.css";
 
 type Props = {
@@ -22,7 +22,7 @@ export function SystemChips({ list, filter, empty, open = null, onSystem, wrap }
   const row = useRef<HTMLDivElement>(null);
   const typed = filter.q.trim();
   const counts = new Map<SystemId, number>();
-  for (const x of list.stations) if (!typed || hit(x.name, typed)) counts.set(x.system, (counts.get(x.system) ?? 0) + 1);
+  for (const x of list.stations) if (!typed || match(x, typed)) counts.set(x.system, (counts.get(x.system) ?? 0) + 1);
   const all = [...counts.values()].reduce((a, b) => a + b, 0);
 
   // On a phone the chips scroll sideways: the chosen one comes wholly into the row. The page itself never scrolls.

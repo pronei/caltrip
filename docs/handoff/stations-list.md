@@ -5,7 +5,7 @@
 - **Chips and search** (`SystemChips.tsx`, `islands/StationSearchIsland.tsx`): one system at a time, the count in the bar, matches marked. Places and "Near me" moved to `Places.tsx` unchanged.
 - **The card of lines** (`LineCard.tsx`, `useLineCard.ts`).
 - **Kit:** SystemTile in its own folder with sizes 24 and 20; Chip's `leading`, `detail`, `trailing`; Search's `status` and `after`; `useShunt` and `shuntPlan`.
-- **Tests:** `e2e/stations-list.spec.ts` (30), and units for the list, the model, the chips, the card's hook and the kit's additions.
+- **Tests:** `e2e/stations-list.spec.ts` (35), and units for the list, the model, the chips, the card's hook and the kit's additions.
 
 | | Before | After |
 | --- | --- | --- |
@@ -33,8 +33,8 @@ The card is opened by a press in these pictures, so its system is chosen; restin
 - **VTA says "stations"**, as Now and the boards do; the brief said "stop".
 - **The ferries say "routes"** in the card and on the chip, as Now does.
 - **The Triangle ferry** ends where it began: "From San Francisco Ferry Terminal and back".
-- **Station names** drop the feed's "BART", "Station" and "No Service to …" in rows too, as the boards do.
-- **Enter with "millbr"**: two stations match now, so Enter opens when every match has one name, the first in the list.
+- **Station names** drop the feed's "BART", "Caltrain", "Station" and "No Service to …" in rows too, as the boards do.
+- **Enter with "millbr"**: two stations match now, so Enter opens the first when all share one name and a rider can change between them. Two cities' Civic Centers open nothing.
 - **SystemTile already existed** inside SystemPicker (WP35). It moved; SystemPicker, outside this package's paths, changed only its import.
 - **With lines off a chip's spoken name drops "stations"** ("BART, 50, 5 of 6 lines"): a name must hold the visible words in order (WCAG 2.5.3).
 - **The card also closes when keyboard focus leaves it**, and its list is shorter on a short screen so its foot clears the tab bar.
@@ -47,6 +47,8 @@ Places know only the systems they did; the line switches aren't stored or shared
 ## Known bugs and rough edges
 - On a phone slowed four times, going back to "All" draws one frame of about 290 ms.
 - Not checked on a real phone: needs the owner.
+- From 600 to about 1100px the chips wrap, and a card under the first row covers chips of the next ones until the mouse leaves it.
+- The 12 stops on no line link to the Lines view, which says they aren't on it this week; WP38's pane (#294) is where they belong.
 
 ## Noticed outside scope
 - SystemCard draws its own tile, and `BRAND.md`'s motion table has no Shunt: #296.

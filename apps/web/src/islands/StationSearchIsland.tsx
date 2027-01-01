@@ -100,7 +100,12 @@ export default function StationSearchIsland({ list, stations }: Props) {
 
   const chosen = filter.system === "all" ? [] : linesOf(list, filter.system);
   const allOff = chosen.length > 0 && chosen.every((i) => filter.off.has(list.lines[i]!.id));
-  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={() => switchLines([...filter.off], true)}>Switch every line back on</button> : null;
+  const backOn = () => {
+    switchLines([...filter.off], true);
+    // The button goes with the message, so focus goes to the chip those lines are behind.
+    finder.current?.querySelector<HTMLElement>(`[data-chip="${filter.system}"] button`)?.focus();
+  };
+  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={backOn}>Switch every line back on</button> : null;
 
   return (
     <div className={s.root}>

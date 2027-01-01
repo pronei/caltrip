@@ -164,4 +164,25 @@ describe("useLineCard, by touch and by keyboard", () => {
     wait(20);
     expect((document.activeElement as HTMLElement).textContent).toBe("Red");
   });
+  it("Down while the card is leaving goes in, and leaves nothing behind for the next card", () => {
+    on(() => api.chip("bart").onKeyDown(ev({ key: "ArrowDown" })));
+    on(() => api.close(true));
+    on(() => api.chip("bart").onKeyDown(ev({ key: "ArrowDown" })));
+    expect(document.activeElement?.getAttribute("role")).toBe("switch");
+    on(() => api.close(true));
+    wait(500);
+    enter("bart");
+    wait(150);
+    expect(api.open).toBe("bart");
+    expect(document.activeElement?.getAttribute("role")).not.toBe("switch");
+  });
+  it("the scroll that brings a focused switch into view doesn't close it; a later one does", () => {
+    on(() => api.pressed("bart", ""));
+    on(() => host.querySelector<HTMLElement>("[role=switch]")!.focus());
+    on(() => api.scrolled(60));
+    expect(api.leaving).toBe(false);
+    wait(800);
+    on(() => api.scrolled(120));
+    expect(api.leaving).toBe(true);
+  });
 });

@@ -7,14 +7,16 @@
 }
 .box {
   --ct-from-y: -6px; --ct-ms: var(--ct-dur-roll);
-  display: flex; flex-direction: column; overflow: hidden; border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border);
+  display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; max-height: max(120px, calc(100dvh - var(--at, 0px) - 90px)); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border);
 }
 /* ct-depart takes three quarters of its length: 120ms, 4px. */
 .out { --ct-from-y: -4px; --ct-ms: 160ms; }
 .head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 48px; padding: 0 var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
 .count { margin: 0 0 0 auto; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; }
 .figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
-/* As tall as its lines, to a limit, and never past the screen's foot: the head, the foot and the tab bar need 200px. */
+.head, .lines, .foot { flex: none; }
+/* As tall as its lines, to a limit, and never past the screen's foot: the head, the foot and the tab bar need 200px.
+   Where even three lines don't fit (a screen at 400%), the whole card scrolls. */
 .lines { list-style: none; margin: 0; padding: var(--ct-space-1) var(--ct-space-3); overflow-y: auto; overscroll-behavior: contain; max-height: min(var(--tall), max(132px, calc(100dvh - var(--at, 0px) - 200px))); }
 .lines li { display: flex; align-items: center; gap: var(--ct-space-3); }
 .lines li + li { border-top: 1px solid var(--ct-hairline); }

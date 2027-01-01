@@ -43,6 +43,8 @@ describe("stationsList", () => {
     expect(endName("Richmond BART/Amtrak")).toBe("Richmond");
     expect(endName("Balboa Park BART/Mezzanine Level")).toBe("Balboa Park");
     expect(endName("Angel Island-No Service to Tiburon")).toBe("Angel Island");
+    expect(endName("Santa Clara Caltrain Station")).toBe("Santa Clara");
+    expect(endName("Santa Clara Caltrain")).toBe("Santa Clara");
     expect(endName("San Francisco Ferry Terminal")).toBe("San Francisco Ferry Terminal");
   });
   it("orders systems, then lines by the key's order, each with its stops in travel order", () => {
