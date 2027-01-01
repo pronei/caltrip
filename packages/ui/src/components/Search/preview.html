@@ -1,9 +1,9 @@
-<!-- @dsCard group="Navigation" height=520 -->
+<!-- @dsCard group="Navigation" height=680 -->
 <div id="root" style="display:grid;gap:16px;padding:20px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:16px;padding:20px;background:var(--ct-canvas)"></div></div>
 <script>
   const { createElement: h, useState } = window.React;
-  const { Search } = window.Caltrain;
+  const { Search, Icon } = window.Caltrain;
   const stations = ["Palo Alto", "California Avenue", "Mountain View", "San Antonio"];
   const link = { display: "flex", alignItems: "center", minHeight: 44, padding: "0 12px", color: "var(--ct-ink)", textDecoration: "none", font: "700 15px/20px var(--ct-font-sans)" };
   function Demo() {
@@ -11,7 +11,11 @@
     const hits = stations.filter((s) => s.toLowerCase().includes(q.toLowerCase()));
     return h(React.Fragment, null,
       h(Search, { value: "", onChange: () => {}, action: "#stations", name: "q", label: "Find a station" }),
-      h(Search, { value: q, onChange: setQ, results: q ? h("ul", { style: { margin: 0, padding: 4, listStyle: "none", background: "var(--ct-surface)", borderRadius: "var(--ct-radius-card)" } }, hits.map((s) => h("li", { key: s }, h("a", { href: "#" + s, style: link }, s)))) : null })
+      h(Search, { value: q, onChange: setQ, results: q ? h("ul", { style: { margin: 0, padding: 4, listStyle: "none", background: "var(--ct-surface)", borderRadius: "var(--ct-radius-card)" } }, hits.map((s) => h("li", { key: s }, h("a", { href: "#" + s, style: link }, s)))) : null }),
+      // A bar: a status before Clear, one more control after it.
+      h(Search, { value: q, onChange: setQ, label: "Search stations, with a count",
+        status: h("span", { role: "status", style: { flex: "none", font: "13px/18px var(--ct-font-mono)", color: "var(--ct-ink-2)" } }, `${hits.length} of ${stations.length}`),
+        after: h("button", { type: "button", style: { flex: "none", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 12px", border: 0, background: "none", color: "var(--ct-ink)", font: "700 14px/20px var(--ct-font-sans)", cursor: "pointer" } }, h(Icon, { name: "pin", size: 20 }), "Near me") })
     );
   }
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(h(Demo));
