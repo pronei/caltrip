@@ -1,6 +1,6 @@
 # WP47 Sacramento's Lines view
 
-Labels: `map`, `screen`, `data`, `a11y`. Branch: `thread/sacramento-lines-view` from `main`. Agent: any; drawing the layout wants patience. Issue: not yet created.
+Labels: `map`, `screen`, `data`, `a11y`. Branch: `thread/sacramento-lines-view` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02); drawing the layout wants patience. Issue: #313.
 
 You are one thread giving Sacramento the Lines view: the layout becomes one per region, Sacramento's is drawn by you and checked, and the view reads a region, so `/sac/map/lines/` shows SacRT's two lines stop by stop. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › The Lines view, [`docs/map/lines.md`](../map/lines.md), and [`docs/data/network.md`](../data/network.md) › Diagram.
 

@@ -1,6 +1,6 @@
 # WP45 The map takes a region: Sacramento's lines and stations
 
-Labels: `map`, `screen`, `a11y`, `perf`. Branch: `thread/map-takes-a-region` from `main`. Agent: any; this is the largest rework of a working screen in the set. Issue: not yet created.
+Labels: `map`, `screen`, `a11y`, `perf`. Branch: `thread/map-takes-a-region` from `main`. Agent: Claude Opus 5.6 at extra high (owner, 2027-01-02); this is the largest rework of a working screen in the set. Issue: #311.
 
 You are one thread making the map read a region, and work in a region with no main railway, so that `/sac/map/` draws Sacramento's lines, stations and key through the Bay's map. Trains come in WP46. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › The map in a region, A region as a setting, Anti-goals and Approaches, and [`docs/map.md`](../map.md) with [`docs/map/`](../map/).
 

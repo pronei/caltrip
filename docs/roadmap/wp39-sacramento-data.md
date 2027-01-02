@@ -1,6 +1,6 @@
 # WP39 Sacramento's data: SacRT read into a region's files
 
-Labels: `data`, `infra`. Branch: `thread/sacramento-data` from `main`. Agent: any. Issue: not yet created.
+Labels: `data`, `infra`. Branch: `thread/sacramento-data` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02). Issue: #305.
 
 You are one thread making SacRT's light rail readable by the site: its two lines and 55 stations as a network file in the shape the Bay's has, its trips with times, a command that builds them and a weekly refresh. Nothing a rider sees changes. Read `CLAUDE.md` (Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › Sacramento's data, Constraints and Acceptance, [`docs/data.md`](../data.md) › Core, and `docs/handoff/generic-core.md` › Real feeds.
 

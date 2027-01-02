@@ -12,16 +12,16 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
-| 3 | [WP39 Sacramento's data](roadmap/wp39-sacramento-data.md): SacRT's light rail read into a region's files; 55 stations from 104 platforms; a weekly refresh that needs no key | not yet created | now |
-| 4 | [WP40 Regions in the site](roadmap/wp40-regions-in-the-site.md): a region as a setting, the switch in the home bar, Sacramento's home at `/sac/`, unlisted | not yet created | WP39 |
-| 5 | [WP41 Sacramento's stations](roadmap/wp41-sacramento-stations.md): every station by line at `/sac/stations/`, with scheduled departures in the pane | not yet created | WP40 |
-| 6 | [WP42 A page for each Sacramento station](roadmap/wp42-sacramento-station-pages.md): the station page made a shared page | not yet created | WP41 |
-| 6 | [WP44 Sacramento's basemap and place search](roadmap/wp44-sacramento-basemap-places.md): tiles and the gazetteer by region; "Near me" on Sacramento's Stations | not yet created | WP41 |
-| 7 | [WP43 Sacramento's station photos](roadmap/wp43-sacramento-photos.md): each picture looked at and described; the set reviewed by the owner | not yet created | WP42 |
-| 8 | [WP45 The map takes a region](roadmap/wp45-map-takes-a-region.md): `/sac/map/` with Sacramento's lines, stations and key; the map without a main railway | not yet created | WP44, and WP25 and WP27 merged |
-| 9 | [WP46 Trains from the schedule on a region's map](roadmap/wp46-scheduled-trains.md): SacRT's trains placed from its timetable and labelled so | not yet created | WP45 |
-| 10 | [WP47 Sacramento's Lines view](roadmap/wp47-sacramento-lines-view.md): a layout per region, Sacramento's drawn and checked | not yet created | WP46 |
-| any time, then 10 | [WP48 Sacramento live](roadmap/wp48-sacramento-live.md): a recording of SacRT's feeds first; the rest on the owner's ruling | not yet created | the recording: now. The rest: WP46 and the owner's ruling |
+| 3 | [WP39 Sacramento's data](roadmap/wp39-sacramento-data.md): SacRT's light rail read into a region's files; 55 stations from 104 platforms; a weekly refresh that needs no key | #305 | now |
+| 4 | [WP40 Regions in the site](roadmap/wp40-regions-in-the-site.md): a region as a setting, the switch in the home bar, Sacramento's home at `/sac/`, unlisted | #306 | WP39 |
+| 5 | [WP41 Sacramento's stations](roadmap/wp41-sacramento-stations.md): every station by line at `/sac/stations/`, with scheduled departures in the pane | #307 | WP40 |
+| 6 | [WP42 A page for each Sacramento station](roadmap/wp42-sacramento-station-pages.md): the station page made a shared page | #308 | WP41 |
+| 6 | [WP44 Sacramento's basemap and place search](roadmap/wp44-sacramento-basemap-places.md): tiles and the gazetteer by region; "Near me" on Sacramento's Stations | #310 | WP41 |
+| 7 | [WP43 Sacramento's station photos](roadmap/wp43-sacramento-photos.md): each picture looked at and described; the set reviewed by the owner | #309 | WP42 |
+| 8 | [WP45 The map takes a region](roadmap/wp45-map-takes-a-region.md): `/sac/map/` with Sacramento's lines, stations and key; the map without a main railway | #311 | WP44, and WP25 and WP27 merged |
+| 9 | [WP46 Trains from the schedule on a region's map](roadmap/wp46-scheduled-trains.md): SacRT's trains placed from its timetable and labelled so | #312 | WP45 |
+| 10 | [WP47 Sacramento's Lines view](roadmap/wp47-sacramento-lines-view.md): a layout per region, Sacramento's drawn and checked | #313 | WP46 |
+| any time, then 10 | [WP48 Sacramento live](roadmap/wp48-sacramento-live.md): a recording of SacRT's feeds first; the rest on the owner's ruling | #314 | the recording: now. The rest: WP46 and the owner's ruling |
 | last | [WP6 Release check](roadmap/wp6-release.md): publish the Design System, canvas parity, every route | #72 | held by the owner until there is "substantial work to be designed first" |
 
 WP25 and WP27 share `islands/BayMap.tsx` and the kit's Sheet; whoever merges second rebases. WP25 meets the Lines view at `?stop=`: until it lands, the Lines pane's own station card stands in.

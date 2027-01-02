@@ -1,6 +1,6 @@
 # WP44 Sacramento's basemap and place search
 
-Labels: `map`, `infra`, `screen`. Branch: `thread/sacramento-basemap-places` from `main`. Agent: any. Issue: not yet created.
+Labels: `map`, `infra`, `screen`. Branch: `thread/sacramento-basemap-places` from `main`. Agent: Claude Opus 5.6 at medium (owner, 2027-01-02). Issue: #310.
 
 You are one thread making the basemap and the gazetteer per region: the tile and place builders take a region, the `tiles` workflow takes one, Sacramento gets a committed dev archive and its places files, and Sacramento's Stations gains place search and "Near me". Read `CLAUDE.md` (Runtime and commands), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › The map in a region (Basemap), Stations in a region and Addresses, and [`tools/map/README.md`](../../tools/map/README.md).
 

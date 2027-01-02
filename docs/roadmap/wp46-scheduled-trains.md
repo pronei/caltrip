@@ -1,6 +1,6 @@
 # WP46 Trains from the schedule on a region's map
 
-Labels: `map`, `screen`, `data`, `a11y`. Branch: `thread/scheduled-trains` from `main`. Agent: any. Issue: not yet created.
+Labels: `map`, `screen`, `data`, `a11y`. Branch: `thread/scheduled-trains` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02). Issue: #312.
 
 You are one thread putting SacRT's trains on Sacramento's map from its timetable: a region's trips become vehicles for the current minute, and they reach the drawing layers, the picked-train card, the glance and the "trains now" list when no live view has them. Each says it is where the timetable puts it. Read `CLAUDE.md` (Motion, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › The map in a region (Trains from the schedule) and Live data.
 

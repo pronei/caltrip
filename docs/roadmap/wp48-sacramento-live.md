@@ -1,6 +1,6 @@
 # WP48 Sacramento live: a recording first, the rest on the owner's ruling
 
-Labels: `live`, `map`, `screen`, `data`. Branch: `thread/sacramento-live` from `main`. Agent: any with Go. Issue: not yet created.
+Labels: `live`, `map`, `screen`, `data`. Branch: `thread/sacramento-live` from `main`. Agent: Claude Opus 5.6 at medium for the recording, high for the rest (owner, 2027-01-02); it needs Go. Issue: #314.
 
 You are one thread finding out whether SacRT publishes live data for light rail, and building on what you find. The first milestone is a recording of SacRT's three feeds and a report to the owner. Nothing past it is built until the owner has ruled. Read `CLAUDE.md` (Data honesty, and the rules on the live service and on keys), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › Live data, and [`docs/live-service.md`](../live-service.md).
 
@@ -17,6 +17,7 @@ You are one thread finding out whether SacRT publishes live data for light rail,
 
 ## What to build
 
+0. **If you are started outside those hours:** fetch the three feeds once, post what they hold on the issue as a first look, and open a PR with a `workflow_dispatch` workflow that records the hour and keeps it as an artifact, as `record-feeds` does for 511 (without any key). The owner runs it on two weekday mornings after merging; the fixture is committed from its artifacts.
 1. **The recording, first and on its own commit:** the three feeds, one hour between 07:00 and 09:00 Pacific on each of two weekdays, no faster than once every 30 seconds, kept as a fixture. An hour in which the feeds are empty for buses too is an outage: record again.
 2. **The report, on the issue:** for each hour, how many vehicles and trip updates carried trips of route `507` or `533`, whether positions came with trips, and whether any alert named light rail. Then stop and wait for the owner's ruling.
 3. **If the owner rules that light rail is there:**
