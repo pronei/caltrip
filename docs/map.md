@@ -87,7 +87,7 @@ Reduced motion: camera moves are instant, marks hold still between reports, noth
 
 ## Tests
 
-Unit tests sit beside the code. Browser tests are `apps/web/e2e/map-*.spec.ts`: build as CI does, `pnpm build:e2e` (it clears `PMTILES_URL`), then `pnpm e2e`. (With `PMTILES_URL` in the build, every map test fails on a port other than 4321: the bucket's live CORS policy, set by hand, is narrower than `tools/map/r2-cors.json`.) `e2e/live.ts` answers the live host and fixes the clock at a weekday 5:57 PM; `e2e/fixtures/` is test data and is never served. `map-parity.spec.ts` runs only with `PARITY=1`.
+Unit tests sit beside the code. Browser tests are `apps/web/e2e/map-*.spec.ts`: build as CI does, `pnpm build:e2e` (it clears `PMTILES_URL`, and writes `dist-listed/` too, the site with Sacramento listed), then `pnpm e2e`. (With `PMTILES_URL` in the build, every map test fails on a port other than 4321: the bucket's live CORS policy, set by hand, is narrower than `tools/map/r2-cors.json`.) `e2e/live.ts` answers the live host and fixes the clock at a weekday 5:57 PM; `e2e/fixtures/` is test data and is never served. `map-parity.spec.ts` runs only with `PARITY=1`.
 
 ## Performance budget
 

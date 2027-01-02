@@ -2,7 +2,7 @@
 
 Shared rules: [`../screens.md`](../screens.md).
 
-Now is Caltrain's page. Over it sits the bar that names the Bay Area and offers the six systems, and `/` can send a rider on to the one they chose last: [`systems.md`](systems.md).
+Now is Caltrain's page. Over it sits the bar that names the Bay Area and offers the six systems, and `/` can send a rider on to the one they chose last, or to another region once two are listed: [`systems.md`](systems.md).
 
 ## The hero
 
