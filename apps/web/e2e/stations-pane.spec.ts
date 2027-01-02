@@ -321,6 +321,77 @@ test.describe("a Caltrain station", () => {
   });
 });
 
+test.describe("every other system's station", () => {
+  const near = (page: Page, name: RegExp) => pane(page).getByRole("button", { name });
+
+  test("a BART station lists its lines and says what Caltrip lacks", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await row(page, "bart:embarcadero-bart").click();
+    await ready(page, "Embarcadero");
+    await expect(pane(page).getByRole("heading", { name: "Lines here" })).toBeVisible();
+    const lines = pane(page).getByRole("list", { name: "BART lines here" }).getByRole("listitem");
+    expect(await lines.count()).toBeGreaterThan(2);
+    await expect(lines.filter({ hasText: "Red" })).toContainText(/ to /);
+    await expect(pane(page)).toContainText("Caltrip has no departure times for BART yet.");
+    await expect(pane(page)).not.toContainText(/\blive\b/i);
+    expect(await pane(page).innerText()).not.toMatch(/\d{1,2}:\d\d|\bin \d+ min/);
+    await expect(pane(page).getByRole("link", { name: /^Plan/ })).toHaveCount(0);
+  });
+
+  test("Connections opens the other system's station in the same pane", async ({ page }) => {
+    await open(page);
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await near(page, /^BART · Millbrae\s*,\s*Change here: Red, Yellow$/).click();
+    await expect.poll(() => station(page)).toBe("bart:millbrae-bart");
+    expect(page.url(), "an id is readable in the address").toContain("?station=bart:millbrae-bart");
+    await expect(pane(page)).toHaveCount(1);
+    await expect(pane(page).getByRole("heading", { name: "Lines here" })).toBeVisible();
+    await expect(pane(page)).toBeFocused();
+    await expect(near(page, /^Caltrain · Millbrae/)).toBeVisible();
+  });
+
+  test("Back after that closes the pane in one press", async ({ page }) => {
+    await open(page);
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await near(page, /^BART · Millbrae/).click();
+    await expect.poll(() => station(page)).toBe("bart:millbrae-bart");
+    await page.goBack();
+    await expect(pane(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/stations/");
+    await expect(row(page, "millbrae")).toBeFocused();
+  });
+
+  test("the pane starts at the top of the next station", async ({ page }) => {
+    await open(page, "/stations/", { width: 390, height: 500 });
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await near(page, /^BART · Millbrae/).click();
+    await expect(pane(page).getByRole("heading", { name: "Lines here" })).toBeVisible();
+    await expect(pane(page).getByRole("heading", { level: 2 })).toBeInViewport();
+  });
+
+  test("a ferry terminal and a regional rail station each open", async ({ page }) => {
+    await open(page);
+    for (const [system, said] of [["ferry", "ferries"], ["rail", "regional rail"], ["muni", "Muni Metro"], ["vta", "VTA light rail"]]) {
+      await page.locator(`[data-row^="${system}:"] a`).first().click();
+      await expect(pane(page)).toContainText(`Caltrip has no departure times for ${said} yet.`);
+      expect(await pane(page).getByRole("list", { name: /lines here$/ }).getByRole("listitem").count()).toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expect(pane(page)).toHaveCount(0);
+    }
+  });
+
+  test("a stop on no line this week opens too, and says so", async ({ page }) => {
+    await open(page);
+    await page.locator('[data-row^="loose|"] a').first().click();
+    await expect(pane(page)).toContainText("On no line in this week's data.");
+    await expect(pane(page).getByRole("link", { name: "On the Lines map" })).toHaveCount(0);
+    await expect(pane(page)).not.toContainText("0 lines");
+  });
+});
+
 test.describe("its timetable can't be had", () => {
   test.use({ serviceWorkers: "block" });
   test("Departures says so; the rest of the pane is there", async ({ page }) => {

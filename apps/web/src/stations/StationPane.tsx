@@ -7,6 +7,7 @@ import { carryName, rowName } from "./carryName";
 import { FindIt } from "./FindIt";
 import { PaneConnections } from "./PaneConnections";
 import { PaneDepartures } from "./PaneDepartures";
+import { PaneLines } from "./PaneLines";
 import { paneUrl } from "./paneUrl";
 import s from "./StationPane.module.css";
 
@@ -39,7 +40,7 @@ type Props = {
  * list knows at once (the name and the system) and the rest from the station's own file. Its own chunk, with everything
  * it shows, fetched the first time a row is about to be pressed.
  */
-export default function StationPane({ list, station, onClose }: Props) {
+export default function StationPane({ list, station, onClose, onStation }: Props) {
   const held = useRef(station);
   if (station !== null) held.current = station;
   const open = station !== null, at = held.current === null ? null : list.stations[held.current]!;
@@ -103,8 +104,8 @@ export default function StationPane({ list, station, onClose }: Props) {
         ) : null}
         {file ? (
           <>
-            {file.empty ? <PaneDepartures key={file.id} file={file} name={(x) => list.stations.find((y) => y.id === x)?.name ?? x} /> : null}
-            <PaneConnections file={file} />
+            {file.empty ? <PaneDepartures key={file.id} file={file} name={(x) => list.stations.find((y) => y.id === x)?.name ?? x} /> : <PaneLines file={file} />}
+            <PaneConnections file={file} onStation={(x) => { const i = list.stations.findIndex((y) => y.id === x); if (i >= 0) onStation(i); }} />
             <FindIt file={file} />
           </>
         ) : null}
