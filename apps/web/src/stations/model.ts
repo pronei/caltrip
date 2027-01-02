@@ -1,5 +1,5 @@
 /** What narrows Stations' list and what is left: pure, in the island. The list itself is built by lib/stationsList.ts. */
-import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
 import { fold } from "@caltrip/data/places/match";
 import type { ListStation, StationsList } from "../lib/stationsList";
 
@@ -7,8 +7,10 @@ import type { ListStation, StationsList } from "../lib/stationsList";
 export type Filter = { q: string; system: SystemId | "all"; off: ReadonlySet<string> };
 /** `station` indexes the list's stations. A station on three lines is three rows, each with its own key. */
 export type Row = { key: string; station: number };
-/** `line` indexes the list's lines; null is the last group, the stops on no line. */
-export type Group = { key: string; line: number | null; title: string; note: string; rows: Row[] };
+/** One line of a system. `line` indexes the list's lines; null is the system's last group, the stops on no line's list. */
+export type Group = { key: string; system: SystemId; line: number | null; title: string; note: string; rows: Row[] };
+/** A system's groups, in order. `solo`: its one line, which hangs straight under the system's name. */
+export type Section = { key: string; system: SystemId; note: string; stations: number; solo: boolean; groups: Group[] };
 
 /** What a system calls one of its stations, as its page on Now does (lib/system.ts › systemFacts). */
 export const NOUN: Record<SystemId, string> = { caltrain: "station", bart: "station", vta: "station", muni: "stop", ferry: "terminal", rail: "station" };
@@ -63,21 +65,38 @@ export function match(station: Pick<ListStation, "name" | "system">, q: string):
   return rest.length && rest.length < words.length ? hit(station.name, rest.join(" ")) : null;
 }
 
-/** The groups a filter leaves: each line that is on with the rows that match, then the stops on no line. */
+/**
+ * Why a stop is on no line's list: a list is one trip's stops, one way (docs/data/network.md › Lines). In the feed of
+ * 2027-01-02 eleven of Muni's twelve are the return trip's alone, and one (Ulloa & Lenox) is some short runs'.
+ */
+const LOOSE_NOTE = "Each line lists its stops one way. These are served only on the way back, or by some trips.";
+
+/** The groups a filter leaves, system by system: each line that is on with the rows that match, then the stops on no line's list. */
 export function groupsOf(list: StationsList, f: Filter): Group[] {
   const all = !f.q.trim();
   const shows = list.stations.map((s) => (f.system === "all" || s.system === f.system) && (all || match(s, f.q) !== null));
-  const onLine = new Set<number>();
-  const groups: Group[] = [];
-  list.lines.forEach((l, line) => {
-    for (const i of l.stops) onLine.add(i);
-    if (f.off.has(l.id)) return;
-    const rows = l.stops.filter((i) => shows[i]).map((station) => ({ key: `${l.id}|${list.stations[station]!.id}`, station }));
-    if (rows.length) groups.push({ key: `g|${l.id}`, line, title: l.system === "caltrain" ? SYSTEM_NAME.caltrain : `${SYSTEM_NAME[l.system]} · ${l.label}`, note: l.ends, rows });
+  const onLine = new Set(list.lines.flatMap((l) => l.stops));
+  return SYSTEMS.flatMap((system) => {
+    const groups = linesOf(list, system).flatMap((line): Group[] => {
+      const l = list.lines[line]!;
+      const rows = f.off.has(l.id) ? [] : l.stops.filter((i) => shows[i]).map((station) => ({ key: `${l.id}|${list.stations[station]!.id}`, station }));
+      return rows.length ? [{ key: `g|${l.id}`, system, line, title: l.label, note: l.ends, rows }] : [];
+    });
+    const loose = list.stations.flatMap((s, station) => (s.system === system && shows[station] && !onLine.has(station) ? [{ key: `loose|${s.id}`, station }] : []));
+    return loose.length ? [...groups, { key: `g|loose|${system}`, system, line: null, title: `Other ${NOUN[system]}s`, note: LOOSE_NOTE, rows: loose }] : groups;
   });
-  const loose = list.stations.flatMap((s, station) => (shows[station] && !onLine.has(station) ? [{ key: `loose|${s.id}`, station }] : []));
-  if (loose.length) groups.push({ key: "g|loose", line: null, title: "On no line in this week's data", note: "", rows: loose });
-  return groups;
+}
+
+/** The groups under their systems, each station counted once. The note is the one line's ends, or how many lines are listed. */
+export function sectionsOf(list: StationsList, groups: Group[]): Section[] {
+  return SYSTEMS.flatMap((system): Section[] => {
+    const mine = groups.filter((g) => g.system === system);
+    if (!mine.length) return [];
+    const total = linesOf(list, system).length, listed = mine.filter((g) => g.line !== null).length;
+    const solo = total === 1 && mine.length === 1 && listed === 1;
+    const noun = `${system === "ferry" ? "route" : "line"}${total === 1 ? "" : "s"}`;
+    return [{ key: `s|${system}`, system, solo, note: solo ? mine[0]!.note : listed === total ? `${total} ${noun}` : `${listed} of ${total} ${noun}`, stations: new Set(mine.flatMap((g) => g.rows.map((r) => r.station))).size, groups: mine }];
+  });
 }
 
 /** How many stations the groups show, each once, and the words for it: "298 in all", or "of 298" after the figure. */

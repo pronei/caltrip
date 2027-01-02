@@ -25,7 +25,7 @@ export function PaneLines({ file }: { file: PaneFile }) {
             </li>
           ))}
         </ul>
-      ) : <p>On no line in this week's data.</p>}
+      ) : <p>No line's list has this stop. Each lists its stops one way, and this one is served only on the way back, or by some trips.</p>}
       <p>Caltrip has no departure times for {systemInWords(file.system)} yet.</p>
     </section>
   );

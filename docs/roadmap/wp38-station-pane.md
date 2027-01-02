@@ -2,7 +2,7 @@
 
 Labels: `screen`, `kit`, `a11y`, `data`. Branch: `thread/station-pane` from `main`. Agent: any; the history and focus rules want care. Issue: #294.
 
-**Built.** The design this brief names, `docs/roadmap/stations.md`, is gone; read it with `git show 3b3e51a:docs/roadmap/stations.md`. What is still true of it is in [`docs/screens/stations.md`](../screens/stations.md) › The pane, [`docs/facts.md`](../facts.md) › Station photos and [`docs/roadmap.md`](../roadmap.md) › Waiting on the owner.
+**Built.** The design this brief names, `docs/roadmap/stations.md`, is gone; read it with `git show 29042a2:docs/roadmap/stations.md`. What is still true of it is in [`docs/screens/stations.md`](../screens/stations.md) › The pane, [`docs/facts.md`](../facts.md) › Station photos and [`docs/roadmap.md`](../roadmap.md) › Waiting on the owner.
 
 You are one thread making a row on Stations open its station beside the list. From 900px a pane 480px wide comes from the right over a scrim; below 900px it is a full-height sheet. It shows the station's photo, its name, the alerts that name it, its next departures (Caltrain) or its lines (every other system), where a rider can change, and how to find it. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design `docs/roadmap/stations.md` › The pane, Photos, The map picture, Motion and What the boards can't show; boards 5 to 8, 11 and 12 in [`docs/design/stations/`](../design/stations/README.md) and the prototype `source/Main.dc.html`; `docs/screens/stations.md`; the kit Sheet's `README.md`; and the plan at the foot of this file: its tasks are your milestones.
 

@@ -433,10 +433,10 @@ test.describe("every other system's station", () => {
     }
   });
 
-  test("a stop on no line this week opens too, and says so", async ({ page }) => {
+  test("a stop on no line's list opens too, and says why", async ({ page }) => {
     await open(page);
     await page.locator('[data-row^="loose|"] a').first().click();
-    await expect(pane(page)).toContainText("On no line in this week's data.");
+    await expect(pane(page)).toContainText("this one is served only on the way back, or by some trips");
     await expect(pane(page).getByRole("link", { name: "On the Lines map" })).toHaveCount(0);
     await expect(pane(page)).not.toContainText("0 lines");
   });

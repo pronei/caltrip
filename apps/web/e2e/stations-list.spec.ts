@@ -5,7 +5,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { EVENING, routeLive } from "./live";
 
 const DESK = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 };
-const LOOSE = "On no line in this week's data";
 
 async function open(page: Page, path = "/stations/", size = DESK) {
   await page.clock.setFixedTime(EVENING);
@@ -15,8 +14,11 @@ async function open(page: Page, path = "/stations/", size = DESK) {
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0, { timeout: 15_000 });
 }
 const rows = (page: Page) => page.locator("[data-row]");
-const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const groupNames = (page: Page) => page.locator("section:has([data-row]) h2").allTextContents();
+/** A system's part of the list, by its name; and one of its lines' lists, as "BART · Red". */
+const system = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const group = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
+const systemNames = (page: Page) => page.locator("section:has([data-row]) h2").allTextContents();
+const groupNames = (page: Page) => page.locator("section [role=group]:has([data-row])").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
 /** How many stations the rows on the page are, each once. */
 const distinct = (page: Page) => rows(page).locator("a").evaluateAll((as) => new Set(as.map((a) => a.getAttribute("href"))).size);
 
@@ -25,28 +27,39 @@ async function wholeList(page: Page) {
   const n = await distinct(page);
   expect(n).toBeGreaterThan(200);
   await expect(page.getByText(/stations, stops and terminals on six systems/)).toHaveText(new RegExp(`^${n} `));
-  const names = await groupNames(page);
-  expect(names[0]).toBe("Caltrain");
-  expect(names.at(-1)).toBe(LOOSE);
-  return names;
+  expect(await systemNames(page)).toEqual(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]);
+  return groupNames(page);
 }
 
 test.describe("the list", () => {
-  test("every station of six systems is on the page, by line", { tag: "@core" }, async ({ page }) => {
+  test("every station of six systems is on the page, by system and line", { tag: "@core" }, async ({ page }) => {
     await open(page);
     const names = await wholeList(page);
     expect(names).toContain("BART · Red");
-    const first = group(page, "Caltrain").locator("[data-row] a").first();
+    const first = system(page, "Caltrain").locator("[data-row] a").first();
     await expect(first).toHaveAttribute("href", "/stations/san-francisco/");
     await expect(first).toContainText("San Francisco");
     await expect(first).toContainText("Zone 1");
     for (const href of await group(page, "BART · Red").locator("[data-row] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(href).toMatch(/^\/map\/lines\/\?stop=bart:/);
-    await expect(group(page, "Caltrain").getByRole("link", { name: /Stanford.*No regular service/ })).toHaveAttribute("href", "/stations/stanford/");
+    await expect(system(page, "Caltrain").getByRole("link", { name: /Stanford.*No regular service/ })).toHaveAttribute("href", "/stations/stanford/");
   });
   test("a row names its system and where a rider can change, in words", async ({ page }) => {
     await open(page);
-    await expect(group(page, "Caltrain").getByRole("link", { name: /^Caltrain: Millbrae.*change for BART.*Zone 2/ })).toHaveCount(1);
+    await expect(system(page, "Caltrain").getByRole("link", { name: /^Caltrain: Millbrae.*change for BART.*Zone 2/ })).toHaveCount(1);
     await expect(group(page, "BART · Red").getByRole("link", { name: /^BART: Millbrae.*change for Caltrain.*also Yellow/ })).toHaveCount(1);
+  });
+  test("a system's mark is on its head, not on its rows; each line is one unbroken list", async ({ page }) => {
+    await open(page);
+    const bart = system(page, "BART"), red = group(page, "BART · Red");
+    await expect(bart.getByRole("heading", { level: 2 })).toHaveText("BART");
+    await expect(bart.getByRole("heading", { level: 3, name: "Red" })).toHaveCount(1);
+    // San Leandro has nowhere to change, so no mark at all.
+    await expect(bart.getByRole("link", { name: /^BART: San Leandro/ }).first().locator("svg")).toHaveCount(0);
+    expect(await red.locator("[data-row]").evaluateAll((li) => new Set(li.map((x) => Math.round(x.getBoundingClientRect().left))).size)).toBe(1);
+    const stations = await bart.locator("[data-row] a").evaluateAll((as) => new Set(as.map((a) => a.getAttribute("href"))).size);
+    await expect(bart.locator("h2 ~ p").last()).toHaveText(`${stations} stations`);
+    // Caltrain's one line has no head of its own.
+    await expect(system(page, "Caltrain").getByRole("heading")).toHaveCount(1);
   });
   test("rows are 44px to touch, and nothing runs off the side at 320", async ({ page }) => {
     await open(page, "/stations/", { width: 320, height: 700 });
@@ -69,7 +82,7 @@ const chip = (page: Page, name: string) => systems(page).getByRole("button", { n
 const field = (page: Page) => page.getByRole("searchbox", { name: "Search stations, stops and places" });
 const tally = (page: Page) => page.locator("#station-search [role=status]");
 const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const names = (page: Page) => page.locator("[data-row] a > span:nth-child(3)").allTextContents();
+const names = (page: Page) => page.locator("[data-row] a > span:nth-child(2)").allTextContents();
 
 test.describe("the chips and the search", () => {
   test("All is chosen at first; a system's chip narrows the list and says how many", { tag: "@core" }, async ({ page }) => {
@@ -79,7 +92,7 @@ test.describe("the chips and the search", () => {
     await expect(chip(page, "All")).toHaveAttribute("aria-pressed", "true");
     await expect(tally(page)).toHaveText(`${total} in all`);
     await chip(page, "BART").click();
-    await expect.poll(() => groupNames(page)).not.toContain("Caltrain");
+    await expect.poll(() => systemNames(page)).toEqual(["BART"]);
     expect((await groupNames(page)).every((n) => n.startsWith("BART · "))).toBe(true);
     const n = await distinct(page);
     await expect(chip(page, "BART")).toHaveAttribute("aria-pressed", "true");
@@ -95,8 +108,8 @@ test.describe("the chips and the search", () => {
     await field(page).fill("san");
     await expect.poll(async () => (await names(page)).every((n) => fold(n).includes("san"))).toBe(true);
     for (const m of await rows(page).evaluateAll((li) => li.map((x) => x.querySelector("mark")?.textContent ?? ""))) expect(fold(m)).toBe("san");
-    expect(new Set((await groupNames(page)).map((n) => n.split(" · ")[0])).size).toBeGreaterThan(2);
-    await expect(chip(page, "Caltrain")).toHaveAccessibleName(new RegExp(`^Caltrain, ${await group(page, "Caltrain").locator("[data-row]").count()} stations$`));
+    expect((await systemNames(page)).length).toBeGreaterThan(2);
+    await expect(chip(page, "Caltrain")).toHaveAccessibleName(new RegExp(`^Caltrain, ${await system(page, "Caltrain").locator("[data-row]").count()} stations$`));
   });
   test("nothing matching says so; Enter with one match opens it", { tag: "@core" }, async ({ page }) => {
     await open(page);

@@ -12,7 +12,7 @@
 | First script (limit 45 KB; +1 KB allowed) | 28,473 B | 29,208 B (+735) |
 
 ## Beside the boards
-Left, the board; then the build, light and dark. In "every section" the elevator alert and the 6 minutes' delay are a made-up 511 answer, as on the board; the other pictures have no live service, so the timetable alone.
+Left, the board; then the build, light and dark. In "every section" the elevator alert and the 6 minutes' delay are a made-up 511 answer, as on the board; the other pictures have no live service, so the timetable alone. The list behind the pane is as it was before #298 grouped it by system.
 
 | Board | Board | Light | Dark |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Left, the board; then the build, light and dark. In "every section" the elevator
 - **A double click** opens the pane and leaves it open; the scrim ignores the second click.
 - **Stanford** has no Plan links: no train calls there, so both would fail.
 - **A station a rider can change to isn't said twice:** a route card for a system that has a button is left out.
-- **A stop on no line** (12 of Muni's) says so and has no link to the Lines map, which doesn't draw it.
+- **A stop on no line's list** (12 of Muni's, "Other stops" since #298) says why in #298's words, and has no link to the Lines map, which doesn't draw it.
 - **Systems inside a sentence** are as elsewhere in the app: "Change for regional rail", "for ferries".
 - **The name waits up to 300 ms for the file,** so the photo above it doesn't push it down.
 - **If the pane's code can't be had,** the row's link is followed.
@@ -53,7 +53,7 @@ The service worker is unchanged and answers for neither `/stations/pane/**` nor 
 
 ## Known bugs and rough edges
 - Not checked on a real phone: needs the owner (the sheet, the phone's Back, a photo on a slow connection).
-- On a slow line the photo can land after the 300 ms and push the name down by its height.
+- On a slow line the station's file can land after the 300 ms; the photo's place then pushes the name down by its height.
 
 ## Noticed outside scope
 - The station's full board shows a cancelled train as a normal row: #299.

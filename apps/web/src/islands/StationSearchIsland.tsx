@@ -99,13 +99,13 @@ function useStationPane(list: StationsList) {
   return { open, pane: Pane ? <Pane.C list={list} station={station} onClose={close} onStation={change} /> : null };
 }
 
-/** What Shunt follows: every row, and every group's head. */
-const keysOf = (groups: Group[]) => groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)]);
+/** What Shunt follows: every row, every line's head and every system's. */
+const keysOf = (groups: Group[]) => [...new Set(groups.map((g) => `s|${g.system}`)), ...groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)])];
 /** "Dec 21, 2026", from the network file's date. */
 const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /**
- * Stations: every station of the six systems, by line, and what narrows them. A chip chooses one system; the search
+ * Stations: every station of the six systems, by system and line, and what narrows them. A chip chooses one system; the search
  * narrows by name as you type, in any system. Under the list, places from the gazetteer (fetched on the first
  * keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light rail's
  * where they are nearer. "Near me" asks for the position only on a press and keeps it nowhere. The list is plain links
