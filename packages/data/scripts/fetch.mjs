@@ -1,8 +1,9 @@
-// Downloads the GTFS zip of a source from src/core/sources.ts.
+// Downloads the GTFS zip of a source from src/core/sources.ts, and turns a zip into its files' text.
 // A 511 source needs TRANSIT_511_API_KEY in the environment or in apps/web/.env, and costs one request of the 60/hour quota.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { strFromU8, unzipSync } from "fflate";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -32,4 +33,16 @@ export async function fetchFeed(source, label) {
   const zip = Buffer.from(await res.arrayBuffer());
   if (zip.length < 4 || zip.readUInt32LE(0) !== 0x04034b50) throw new Error(`${label}: the response is not a zip archive`);
   return new Uint8Array(zip);
+}
+
+/** What went wrong in `fetchFeed`, in words that start with `label`: a failed connection's own message names neither the feed nor the reason. */
+export function fetchProblem(error, label) {
+  const message = error.message.replace(/\.$/, "");
+  const code = error.cause?.code;
+  return `${message.startsWith(label) ? "" : `${label}: `}${message}${code ? ` (${code})` : ""}`;
+}
+
+/** The text of a zip's files by name, whatever folder they are in. */
+export function unzipFeed(zip) {
+  return Object.fromEntries(Object.entries(unzipSync(zip)).map(([file, bytes]) => [file.split("/").pop(), strFromU8(bytes)]));
 }

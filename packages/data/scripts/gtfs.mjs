@@ -6,10 +6,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { unzipSync, strFromU8 } from "fflate";
 import { sourceOf } from "../src/core/sources.ts";
 import { parseGtfs } from "../src/gtfs/parse.ts";
-import { fetchFeed } from "./fetch.mjs";
+import { fetchFeed, fetchProblem, unzipFeed } from "./fetch.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -44,17 +43,17 @@ const zipPath = arg("zip");
 if (zipPath) {
   zip = new Uint8Array(readFileSync(zipPath));
 } else {
+  const label = `511 datafeeds ${operator}`;
   try {
-    zip = await fetchFeed(source, `511 datafeeds ${operator}`);
+    zip = await fetchFeed(source, label);
   } catch (e) {
     // The message only: nothing here may print the address, which carries the key.
-    console.error(`${e.message.replace(/\.$/, "")}. generated/${name}.json was left as it is.`);
+    console.error(`${fetchProblem(e, label)}. generated/${name}.json was left as it is.`);
     process.exit(1);
   }
 }
 
-const files = Object.fromEntries(Object.entries(unzipSync(zip)).map(([file, bytes]) => [file.split("/").pop(), strFromU8(bytes)]));
-const data = parseGtfs(files, { operator, fetchedAt: new Date().toISOString() });
+const data = parseGtfs(unzipFeed(zip), { operator, fetchedAt: new Date().toISOString() });
 const out = resolve(root, `generated/${name}.json`);
 writeFileSync(out, stringify(data));
 const size = (readFileSync(out).length / 1024).toFixed(0);

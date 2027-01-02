@@ -22,6 +22,7 @@
   },
   "scripts": {
     "gtfs": "node scripts/gtfs.mjs",
+    "system": "node scripts/system.mjs",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run"
   },
