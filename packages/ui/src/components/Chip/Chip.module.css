@@ -11,6 +11,9 @@
 /* 44px to touch: 4px more above and below; chips in rows 8px apart meet and never overlap. */
 .root::after { content: ""; position: absolute; inset: -5px -1px; }
 .withDot { padding-left: 10px; }
+/* A 24px mark leads: 5px clear above, below and before it, inside the border. */
+.withLeading { padding-left: 5px; }
+.withTrailing { padding-right: 8px; }
 .root:hover { background: var(--ct-surface-2); border-color: var(--ct-ink-3); }
 .root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
 
@@ -20,6 +23,8 @@
   transition: background-color var(--ct-dur-roll) var(--ct-ease-roll), box-shadow var(--ct-dur-roll) var(--ct-ease-roll);
 }
 .count { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; color: var(--ct-ink-3); }
+.detail { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ct-ink-2); }
+.trailing { flex: none; display: inline-flex; color: var(--ct-ink-3); }
 .check { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Pressed: an ink border, 1px and 1px more inside; the dot filled and cased in ink; a check. */
@@ -31,6 +36,7 @@
 
 .root:disabled, .root:disabled:hover { border-style: dashed; border-color: var(--ct-border); box-shadow: none; background: var(--ct-surface-2); color: var(--ct-ink-3); cursor: not-allowed; }
 .root:disabled .dot { opacity: 0.45; }
+.root:disabled .detail { color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .root, .dot { transition: none; }

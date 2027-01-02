@@ -1,23 +1,8 @@
 import type { SystemKey } from "../ConnectionMark/ConnectionMark";
-import { Icon, KIND_ICON } from "../Icon/Icon";
+import { Icon } from "../Icon/Icon";
+import { SystemTile } from "../SystemTile/SystemTile";
 import { cx } from "../../lib/format";
 import s from "./SystemPicker.module.css";
-
-export type SystemTileProps = {
-  system: SystemKey;
-  /** 32 (default) beside two lines of words or a heading; 28 in a chip. */
-  size?: 28 | 32;
-  className?: string;
-};
-
-/** A system's mark: its kind of vehicle on a tile in its colour. Decorative, so the system's name always sits beside it. */
-export function SystemTile({ system, size = 32, className }: SystemTileProps) {
-  return (
-    <span className={cx(s.tile, s[system], size === 28 && s.small, className)} aria-hidden="true">
-      <Icon name={KIND_ICON[system]} size={size === 28 ? 17 : 20} />
-    </span>
-  );
-}
 
 export type SystemPickerItem = {
   system: SystemKey;

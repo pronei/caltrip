@@ -1,0 +1,10 @@
+/* One row of chips that wraps; on a phone it scrolls sideways, edge to edge. */
+.chips { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); padding: 5px 0; }
+.chips > span { flex: none; display: inline-flex; }
+.chevron { display: inline-flex; transition: transform var(--ct-dur-roll) var(--ct-ease-roll); }
+.chevron[data-open] { transform: rotate(180deg); color: var(--ct-ink); }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+@media (max-width: 599px) {
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--ct-space-4) * -1); padding-inline: var(--ct-space-4); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .chips::-webkit-scrollbar { display: none; }
+}

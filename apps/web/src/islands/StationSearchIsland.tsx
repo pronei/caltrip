@@ -1,86 +1,57 @@
-import { useEffect, useMemo, useState } from "react";
-import type { LatLon, NearStop, Place, PlaceGroup, Reach, Stop } from "@caltrip/data";
-import { fold } from "@caltrip/data/places/match";
-import { Icon, Search } from "@caltrip/ui";
-import { caltrainStops, KIND, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, miles, milesRange, type LocateError, type Query, type StationItem } from "../lib/places";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
+import { SYSTEMS } from "@caltrip/data/network";
+import { Icon, Search, useShunt } from "@caltrip/ui";
+import { caltrainStops, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, type LocateError, type Query, type StationItem } from "../lib/places";
+import type { StationsList } from "../lib/stationsList";
+import { LineCard } from "../stations/LineCard";
+import { List } from "../stations/List";
+import { groupsOf, linesOf, onlyMatch, tally, type Filter, type Group } from "../stations/model";
+import { foundStatus, NearYou, PlacesFound, type Caltrain, type Where } from "../stations/Places";
+import { SystemChips } from "../stations/SystemChips";
+import { useLineCard } from "../stations/useLineCard";
 import s from "./StationSearchIsland.module.css";
 
-type Props = { stations: StationItem[] };
-type Caltrain = Stop & StationItem;
-type Where = Reach<Caltrain>;
+/** `list`: every system's stations by line, made at build time. `stations`: Caltrain's with their places, for the distances. */
+type Props = { list: StationsList; stations: StationItem[] };
 type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } | { state: "error"; error: LocateError };
 type Loaded = { places: Place[]; others: Stop[] } & Query;
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const FAR_NOTE = "long way from the Caltrain line.";
+const NO_LINES: ReadonlySet<string> = new Set();
+/** What Shunt follows: every row, and every group's head. */
+const keysOf = (groups: Group[]) => groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)]);
+/** "Dec 21, 2026", from the network file's date. */
+const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /**
- * What is near, as the card shows it: the three nearest Caltrain stations as links ("Palo Alto · 0.9 mi", "also BART"
- * where a BART or VTA station shares the site; a range when the places in a group differ) with Plan links from and to
- * the nearest, then BART and VTA light rail where they are closer or Caltrain is far, as plain text: Caltrip has no pages for them.
- * `label` is given once for a whole result list, not for each card.
+ * Stations: every station of the six systems, by line, and what narrows them. A chip chooses one system; the search
+ * narrows by name as you type, in any system. Under the list, places from the gazetteer (fetched on the first
+ * keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light rail's
+ * where they are nearer. "Near me" asks for the position only on a press and keeps it nowhere. The list is plain links
+ * and the form GETs ?q=, so it works without script.
  */
-function Nearby({ reach, metres, label }: { reach: Where; metres?: Record<string, [number, number]>; label?: string }) {
-  const first = reach.near[0]?.stop;
-  const away = (n: NearStop<Stop>) => (metres?.[n.stop.id] ? milesRange(metres[n.stop.id]!) : miles(n.metres));
-  const several = reach.others.length > 0;
-  return (
-    <>
-      {several ? <p className={s.nearLabel}>Caltrain, straight-line</p> : label ? <p className={s.nearLabel}>{label}</p> : null}
-      <ul className={s.near}>
-        {reach.near.map((n) => (
-          <li key={n.stop.id}>
-            <a href={`/stations/${n.stop.id}`}>
-              <span>{n.stop.name}</span>
-              {n.also ? <><span aria-hidden="true">·</span> <span className={s.also}>also {n.also.map((a) => a.label).join(" and ")}</span></> : null}
-              <span aria-hidden="true">·</span> <span className={s.mi}>{away(n)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      {first ? (
-        <p className={s.plan}>
-          <a href={`/plan?from=${first.id}`}>Plan from here<span className="ct-sr"> (from {first.name})</span></a>
-          <a href={`/plan?to=${first.id}`}>Plan to here<span className="ct-sr"> (to {first.name})</span></a>
-        </p>
-      ) : null}
-      {reach.others.map((line) => (
-        <div key={line.agency}>
-          <p className={s.nearLabel}>{line.label}, straight-line</p>
-          <ul className={s.near}>
-            {line.near.map((n) => (
-              <li key={n.stop.id}>
-                <span className={s.stop}>
-                  <span>{n.stop.name}</span> <span aria-hidden="true">·</span> <span className={s.mi}>{away(n)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** What the status line says once the position is known: the nearest station, then the other agencies' where they are listed. */
-function foundStatus(reach: Where): string {
-  const c = reach.near[0];
-  if (!c) return "No station found.";
-  if (!reach.others.length) return `Nearest station to you: ${c.stop.name}, ${miles(c.metres)}.`;
-  return [`Nearest Caltrain station to you: ${c.stop.name}, ${miles(c.metres)}.`, ...reach.others.map((l) => `Nearest ${l.label} station: ${l.near[0]!.stop.name}, ${miles(l.near[0]!.metres)}.`)].join(" ");
-}
-
-/**
- * Station and place finder. Station names filter as you type; under them, places from the gazetteer (fetched on the
- * first keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light
- * rail's where they are nearer. "Use my location" asks for the position only on a click and keeps it nowhere. The list
- * is plain links and the form GETs ?q=, so it works without script.
- */
-export default function StationSearchIsland({ stations }: Props) {
-  const [q, setQ] = useState("");
+export default function StationSearchIsland({ list, stations }: Props) {
+  const [filter, setFilter] = useState<Filter>({ q: "", system: "all", off: NO_LINES });
   const [places, setPlaces] = useState<Loaded | "loading" | "failed" | null>(null);
   const [located, setLocated] = useState<Located>({ state: "idle" });
   const stops = useMemo(() => caltrainStops(stations), [stations]);
+  const empty = useMemo(() => SYSTEMS.filter((x) => !linesOf(list, x).length), [list]);
+  const narrow = (to: Partial<Filter>) => setFilter((f) => ({ ...f, ...to }));
+  const { q } = filter;
+  const multi = useMemo(() => new Set(SYSTEMS.filter((x) => linesOf(list, x).length > 1)), [list]);
+  const card = useLineCard(multi);
+  /** What pressed a chip: a click doesn't say in every browser. "" is the keyboard. */
+  const pointer = useRef("");
+  const finder = useRef<HTMLDivElement>(null);
+  /** The only way lines go on and off: the list under the card shrinks or grows, and that scroll isn't the rider's. */
+  const switchLines = (ids: readonly string[], on: boolean) => {
+    card.quiet();
+    setFilter((f) => {
+      const off = new Set(f.off);
+      for (const id of ids) if (on) off.delete(id); else off.add(id);
+      return { ...f, off };
+    });
+  };
 
   const wantPlaces = () => {
     if (places !== null && places !== "failed") return;
@@ -88,7 +59,7 @@ export default function StationSearchIsland({ stations }: Props) {
     loadPlaces().then(setPlaces, () => setPlaces("failed"));
   };
   const type = (v: string) => {
-    setQ(v);
+    narrow({ q: v });
     if (v.trim()) wantPlaces();
   };
   useEffect(() => {
@@ -112,85 +83,95 @@ export default function StationSearchIsland({ stations }: Props) {
     : located.state === "found" ? foundStatus(located.reach)
     : "";
 
+  const groups = useMemo(() => groupsOf(list, filter), [list, filter]);
+  // The figures are the new list's at once; the rows on screen are the old one's until those leaving have gone.
+  const count = tally(list, groups);
+  const { shown, leaving, arriving } = useShunt(groups, keysOf);
+  const settled = !leaving.size;
   const needle = q.trim().toLowerCase();
-  // Stations fold accents the way places do, so "san josé" finds San Jose Diridon as well as the places.
-  const folded = fold(q);
-  const shown = useMemo(() => (folded ? stations.filter((x) => fold(x.name).includes(folded)) : stations), [folded, stations]);
-  const zones = useMemo(() => [...new Set(shown.map((x) => x.zone))], [shown]);
   const loaded = typeof places === "object" && places !== null ? places : null;
   // Matching and the distances behind it run when the query or the loaded data change, not on every render.
-  const { found, groups } = useMemo(() => {
-    if (!needle || !loaded) return { found: [] as Place[], groups: [] as PlaceGroup<Place, Caltrain>[] };
+  const { found, near } = useMemo(() => {
+    if (!needle || !loaded) return { found: [] as Place[], near: [] as PlaceGroup<Place, Caltrain>[] };
     const reach = (p: Place) => loaded.reachOf(p, stops, loaded.others);
     const found = loaded.matchPlaces(needle, loaded.places, 5, (p) => reach(p).far);
-    return { found, groups: loaded.groupByReach(found, reach) };
+    return { found, near: loaded.groupByReach(found, reach) };
   }, [needle, loaded, stops]);
-  const count = !needle
-    ? `${stations.length} stations, San Francisco to Gilroy`
-    : loaded ? `${plural(shown.length, "station")}, ${plural(found.length, "place")}` : plural(shown.length, "station");
+
+  const chosen = filter.system === "all" ? [] : linesOf(list, filter.system);
+  const allOff = chosen.length > 0 && chosen.every((i) => filter.off.has(list.lines[i]!.id));
+  const backOn = () => {
+    switchLines([...filter.off], true);
+    // The button goes with the message, so focus goes to the chip those lines are behind.
+    finder.current?.querySelector<HTMLElement>(`[data-chip="${filter.system}"] button`)?.focus();
+  };
+  const linesBack = filter.off.size ? <button type="button" className={s.button} onClick={backOn}>Switch every line back on</button> : null;
 
   return (
     <div className={s.root}>
-      <div id="station-search">
-        <Search label="Search stations and places" placeholder="Station, city, ZIP or landmark" value={q} onChange={type} action="/stations" name="q" onSubmit={() => {
-          if (shown.length === 1) location.href = `/stations/${shown[0]!.id}`;
-        }} />
+      <div id="station-search" className={s.finder} ref={finder}>
+        <Search
+          label="Search stations, stops and places" placeholder="Station, stop, city or ZIP" value={q} onChange={type} action="/stations" name="q"
+          onSubmit={() => {
+            const one = needle ? onlyMatch(list, groups) : undefined;
+            if (one) location.href = one.href;
+          }}
+          status={
+            <span role="status" className={s.tally}>
+              <span className={s.figure}>{count.shown}</span>{" "}
+              {count.shown === count.total ? "in all" : <>of <span className={s.figure}>{count.total}</span><span className="ct-sr"> stations{found.length ? `, ${found.length} place${found.length === 1 ? "" : "s"}` : ""}</span></>}
+            </span>
+          }
+          after={
+            <button type="button" className={`${s.near} ct-js-only`} onClick={findMe} aria-disabled={located.state === "asking"}>
+              <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Near me"}
+            </button>
+          }
+        />
+        <SystemChips
+          list={list} filter={filter} empty={empty} open={card.leaving ? null : card.open}
+          onSystem={(system) => {
+            card.quiet();
+            card.pressed(system, pointer.current);
+            narrow({ system });
+          }}
+          wrap={(system, chip) => (
+            <span
+              className={s.chip}
+              {...card.chip(system)}
+              onPointerDown={(e) => { pointer.current = e.pointerType; }}
+              onKeyDown={(e) => { pointer.current = ""; card.chip(system).onKeyDown(e); }}
+            >
+              {chip}
+            </span>
+          )}
+        />
+        {card.open ? (
+          <LineCard
+            list={list} system={card.open} off={filter.off} leaving={card.leaving} touch={card.touch} onSwitch={switchLines} handlers={card.card}
+            anchor={finder.current?.querySelector(`[data-chip="${card.open}"]`) ?? null}
+          />
+        ) : null}
       </div>
-      <div className={`${s.locate} ct-js-only`}>
-        <button type="button" className={s.locateButton} onClick={findMe} aria-disabled={located.state === "asking"}>
-          <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Use my location"}
-        </button>
-        <p className={s.note} role="status">{status}</p>
-      </div>
-      {located.state === "found" ? (
-        <section aria-labelledby="near-you" className={s.card}>
-          <h2 id="near-you" className={s.placeName}>Near you</h2>
-          {located.reach.far ? <p className={s.meta}>You’re a {FAR_NOTE}</p> : null}
-          <Nearby reach={located.reach} label="Nearest stations, straight-line" />
-          <p className={s.fine}>Your location stays on this device and isn’t saved.</p>
-          {located.reach.others.length ? <p className={s.fine}>Stations from BART’s and VTA’s published schedules via 511.</p> : null}
-        </section>
+      <p className={s.note} role="status">{status}</p>
+      {located.state === "found" ? <NearYou reach={located.reach} /> : null}
+      <List list={list} groups={shown} q={q} leaving={leaving} arriving={arriving} />
+      {settled && allOff ? (
+        <div className={s.empty}>
+          <p className="ct-text-heading">Every line here is switched off</p>
+          {linesBack}
+        </div>
+      ) : settled && !groups.length ? (
+        <div className={s.empty}>
+          <p className="ct-text-heading">No station matches “{q.trim()}”</p>
+          <p>{filter.off.size ? "Try fewer letters, another system, or switch its lines back on." : "Try fewer letters, or another system."}</p>
+          {linesBack}
+          {loaded && !found.length ? <p>No place matches either. Street addresses aren’t searchable yet; try a city, neighbourhood, ZIP code or landmark.</p> : null}
+        </div>
       ) : null}
-      <p className={s.count} aria-live="polite">{count}</p>
-      {zones.map((z) => (
-        <section key={z} aria-labelledby={`zone-${z}`} className={s.zone}>
-          <h2 id={`zone-${z}`} className="ct-text-label">Zone {z}</h2>
-          <ul className={s.list}>
-            {/* A station with no trains in the published schedule (Stanford: event days only) says so. */}
-            {shown.filter((x) => x.zone === z).map((x, i, all) => <li key={x.id} className={i && i === Math.ceil(all.length / 2) ? s.columnTop : undefined}><a href={`/stations/${x.id}`}><span data-vt="station">{x.name}</span>{x.served ? null : <span className={s.unserved}>No regular service</span>}</a></li>)}
-          </ul>
-        </section>
-      ))}
-      {found.length ? (
-        <section aria-labelledby="places" className={s.zone}>
-          <h2 id="places" className="ct-text-label">Places</h2>
-          <p className={s.nearLabel}>Nearest stations, straight-line</p>
-          <ul className={s.places}>
-            {groups.map((g) => (
-              <li key={g.places.map((p) => `${p.kind}:${p.name}:${p.lat}:${p.lon}`).join("|")} className={s.card}>
-                <ul className={s.names}>
-                  {g.places.map((p) => (
-                    <li key={`${p.kind}:${p.name}:${p.lat}:${p.lon}`}>
-                      <h3 className={s.placeName}>{p.name}</h3>
-                      <p className={s.meta}>{KIND[p.kind]}{p.city ? ` · near ${p.city}` : ""}</p>
-                    </li>
-                  ))}
-                </ul>
-                {g.reach.far ? <p className={s.meta}>A {FAR_NOTE}</p> : null}
-                <Nearby reach={g.reach} metres={g.metres} />
-              </li>
-            ))}
-          </ul>
-          <p className={s.fine}>
-            Places from OpenStreetMap and US Census ZIP areas. Distances are straight-line.
-            {loaded && loaded.others.length ? " Stations from BART’s and VTA’s published schedules via 511." : ""}
-          </p>
-        </section>
-      ) : null}
-      {needle && places === "failed" ? <p className={s.count}>{shown.length ? "" : `No station matches “${q}”. `}Places need a connection the first time.</p> : null}
-      {needle && !shown.length && loaded && !found.length ? (
-        <p className={s.count}>No station or place matches “{q}”. Street addresses aren’t searchable yet; try a city, neighbourhood, ZIP code or landmark.</p>
-      ) : null}
+      {found.length ? <PlacesFound groups={near} others={Boolean(loaded?.others.length)} /> : null}
+      {needle && places === "failed" ? <p className={s.fine}>Places need a connection the first time.</p> : null}
+      <p className={s.fine}>Stations and lines from 511's regional GTFS, built {builtOn(list.built)}.</p>
     </div>
   );
 }

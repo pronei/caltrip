@@ -1,0 +1,36 @@
+/* The card of a system's lines. Its box starts at its chip's lower edge, 8px of it clear, so a pointer crosses no gap.
+   Going from chip to chip it is one card that Glides. */
+.card {
+  --width: 372px; --tall: 372px;
+  position: absolute; z-index: 5; top: var(--top, 100%); left: min(var(--left, 0px), calc(100% - var(--width))); width: var(--width); padding-top: var(--ct-space-2);
+  transition: left var(--ct-dur-roll) var(--ct-ease-glide), top var(--ct-dur-roll) var(--ct-ease-glide);
+}
+.box {
+  --ct-from-y: -6px; --ct-ms: var(--ct-dur-roll);
+  display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; max-height: max(120px, calc(100dvh - var(--at, 0px) - 90px)); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border);
+}
+/* ct-depart takes three quarters of its length: 120ms, 4px. */
+.out { --ct-from-y: -4px; --ct-ms: 160ms; }
+.head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: 48px; padding: 0 var(--ct-space-3); border-bottom: 1px solid var(--ct-hairline); }
+.count { margin: 0 0 0 auto; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; }
+.figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.head, .lines, .foot { flex: none; }
+/* As tall as its lines, to a limit, and never past the screen's foot: the head, the foot and the tab bar need 200px.
+   Where even three lines don't fit (a screen at 400%), the whole card scrolls. */
+.lines { list-style: none; margin: 0; padding: var(--ct-space-1) var(--ct-space-3); overflow-y: auto; overscroll-behavior: contain; max-height: min(var(--tall), max(132px, calc(100dvh - var(--at, 0px) - 200px))); }
+.lines li { display: flex; align-items: center; gap: var(--ct-space-3); }
+.lines li + li { border-top: 1px solid var(--ct-hairline); }
+.lines button { flex: 1 1 auto; min-width: 0; }
+.lines button:focus-visible { outline-offset: -3px; }
+.dot { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid var(--ct-ink); border-radius: 50%; background: var(--line); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1) var(--ct-space-2); padding: 6px var(--ct-space-3); border-top: 1px solid var(--ct-hairline); }
+.button {
+  min-height: var(--ct-target); padding: 0 14px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill);
+  background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.button:hover { background: var(--ct-surface-2); }
+.button:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.button[aria-disabled="true"] { border-style: dashed; background: none; color: var(--ct-ink-3); cursor: default; }
+.hint { margin: 0 0 0 auto; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+@media (max-width: 599px) { .card { --tall: 312px; left: 0; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

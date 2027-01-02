@@ -1,0 +1,30 @@
+/* Stations by line. Each row hangs on its line: a bar in the line's own colour, cased in ink, with a stop at each row. */
+.list { position: relative; display: flex; flex-direction: column; gap: var(--ct-space-6); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-3); min-height: var(--ct-target); padding-bottom: var(--ct-space-1); border-bottom: 1px solid var(--ct-border); }
+.note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+.count { margin: 0 0 0 auto; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); white-space: nowrap; }
+.figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.dot { flex: none; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--ct-ink); border-radius: 50%; background: var(--line); }
+.dot[data-large] { width: 16px; height: 16px; }
+
+.rows { list-style: none; margin: var(--ct-space-2) 0 0; padding: 0; }
+.rows li { position: relative; break-inside: avoid; }
+.rows[data-line] li { padding-left: 24px; }
+.rows[data-line] li::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 6px; box-sizing: border-box; background: var(--line); border-inline: 1px solid var(--ct-ink); }
+.rows[data-line] li::after { content: ""; position: absolute; left: 3px; top: 50%; width: 14px; height: 14px; margin-top: -7px; box-sizing: border-box; border: 3px solid var(--ct-ink); border-radius: 50%; background: var(--ct-surface); }
+
+.row {
+  display: flex; align-items: center; gap: 10px; min-height: var(--ct-target); box-sizing: border-box; padding: var(--ct-space-1) 6px;
+  border-radius: var(--ct-radius-control); color: var(--ct-ink); text-decoration: none;
+}
+@media (hover: hover) { .row:hover { background: var(--ct-surface); } .row:hover .name { text-decoration: underline 1px; text-underline-offset: 3px; } }
+.row:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 20px; font-weight: 600; }
+.name mark { font-weight: 700; color: var(--ct-sand-ink); background: var(--ct-sand); border-radius: 3px; text-decoration: underline 2px; text-underline-offset: 3px; }
+.meta { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ct-ink-3); white-space: nowrap; }
+.change, .others { display: inline-flex; align-items: center; gap: 3px; }
+
+/* A phone has no room for a line's ends beside its name; they stay for a screen reader. */
+@media (max-width: 599px) { .note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (min-width: 960px) { .rows { columns: 3; column-gap: var(--ct-space-4); } }
+@media (min-width: 1200px) { .rows { columns: 4; } }

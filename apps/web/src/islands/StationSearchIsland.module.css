@@ -1,44 +1,29 @@
-.root { display: flex; flex-direction: column; gap: var(--ct-space-3); }
-.count { font-size: 13px; color: var(--ct-ink-3); }
-.zone { display: flex; flex-direction: column; gap: var(--ct-space-1); }
-.zone h2 { color: var(--ct-ink-3); }
-.list { list-style: none; margin: 0; padding: var(--ct-space-1) 0; background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
-.list li + li { border-top: 1px solid var(--ct-hairline); }
-.list a { display: flex; align-items: center; min-height: var(--ct-target); padding: 0 var(--ct-space-4); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
-.list a:hover { background: var(--ct-surface-2); }
-.unserved { margin-left: auto; padding-left: var(--ct-space-3); font-size: 13px; font-weight: 400; color: var(--ct-ink-3); }
-@media (min-width: 960px) { .list { columns: 2; column-gap: 0; } .list li { break-inside: avoid; }
-  /* The right column's first row has no line above it, so both columns start level. */
-  .list .columnTop { break-before: column; border-top: 0; } }
-/* Place search: "Use my location", place cards and the near-you card. */
-.locate { display: flex; flex-direction: column; align-items: flex-start; }
-.note { margin: var(--ct-space-2) 0 0; font-size: 15px; color: var(--ct-ink-2); }
-.note:empty { margin: 0; } /* stays in the tree, so its text is announced when it arrives */
-.places { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ct-space-2); }
-.card { display: flex; flex-direction: column; gap: var(--ct-space-1); padding: var(--ct-space-3) var(--ct-space-4); background: var(--ct-surface); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); }
-.placeName { margin: 0; font-size: 17px; font-weight: 650; color: var(--ct-ink); }
-.names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
-.meta { margin: 0; font-size: 14px; color: var(--ct-ink-2); }
-.nearLabel { margin: var(--ct-space-2) 0 0; font-size: 13px; color: var(--ct-ink-3); }
-.near { list-style: none; margin: 0; padding: 0; }
-.near li + li { border-top: 1px solid var(--ct-hairline); }
-.near a { display: flex; align-items: center; gap: var(--ct-space-1); min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; font-weight: 700; }
-.near a:hover { text-decoration: underline 1px; }
-.also { font-size: 13px; font-weight: 600; color: var(--ct-ink-2); }
-.stop { display: flex; align-items: center; gap: var(--ct-space-1); min-height: 36px; font-weight: 700; color: var(--ct-ink); }
-.mi { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ct-ink-2); }
-.plan { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-4); margin: 0; }
-.plan a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 700; }
-.fine { margin: 0; font-size: 12px; color: var(--ct-ink-3); }
-@media (min-width: 960px) { .places { grid-template-columns: 1fr 1fr; } }
-.locateButton {
-  display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 var(--ct-space-4);
-  font: inherit; font-size: 16px; font-weight: 800; color: var(--ct-ink); background: var(--ct-surface);
-  border: 1px solid var(--ct-border); border-radius: var(--ct-radius-control); cursor: pointer;
-  transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
+.root { display: flex; flex-direction: column; gap: var(--ct-space-4); }
+/* On a short screen a card needs its chip at the top, however few rows are left to scroll past. */
+@media (max-height: 599px) { .root { min-height: 100dvh; } }
+.finder { position: relative; display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.chip { display: inline-flex; }
+.figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.tally { flex: none; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); white-space: nowrap; }
+/* A phone's bar has no room for the count: the chips show it, and a screen reader still hears it here. */
+@media (max-width: 599px) { .tally { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.near {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); padding: 0 var(--ct-space-3);
+  border: 0; border-left: 1px solid var(--ct-hairline); border-radius: 0 var(--ct-radius-control) var(--ct-radius-control) 0; background: transparent; color: var(--ct-ink);
+  font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll);
 }
-.locateButton:hover { background: var(--ct-surface-2); }
-.locateButton:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
-.locateButton[aria-disabled="true"] { cursor: progress; color: var(--ct-ink-2); }
-.locateButton :global(svg) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: reduce) { .locateButton { transition: none; } }
+.near:hover { background: var(--ct-surface-2); }
+.near:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+.near[aria-disabled="true"] { cursor: progress; color: var(--ct-ink-2); }
+.note { margin: 0; font-size: 15px; color: var(--ct-ink-2); }
+.note:empty { margin-top: calc(var(--ct-space-4) * -1); } /* stays in the tree, so its text is announced when it arrives */
+.empty { display: flex; flex-direction: column; align-items: center; gap: var(--ct-space-2); padding: var(--ct-space-6) 0; text-align: center; color: var(--ct-ink-2); }
+.empty :global(.ct-text-heading) { color: var(--ct-ink); overflow-wrap: anywhere; }
+.button {
+  min-height: var(--ct-target); padding: 0 var(--ct-space-4); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-pill);
+  background: var(--ct-surface); color: var(--ct-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.button:hover { background: var(--ct-surface-2); }
+.button:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.fine { margin: 0; font-size: 12px; line-height: 16px; color: var(--ct-ink-3); }
+@media (prefers-reduced-motion: reduce) { .near { transition: none; } }

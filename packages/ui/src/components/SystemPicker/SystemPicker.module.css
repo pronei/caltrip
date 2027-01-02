@@ -5,20 +5,6 @@
 .chips { flex-wrap: wrap; gap: var(--ct-space-2); }
 .rows { flex-direction: column; gap: 2px; }
 
-/* The tile, as SystemCard's: the vehicle in `surface` on the system's colour. */
-.tile {
-  --ct-sp: var(--ct-ink);
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px;
-  background: var(--ct-sp); color: var(--ct-surface);
-}
-.small { width: 28px; height: 28px; border-radius: 8px; }
-.caltrain { --ct-sp: var(--ct-ink); }
-.bart { --ct-sp: var(--ct-system-bart); }
-.vta { --ct-sp: var(--ct-system-vta); }
-.muni { --ct-sp: var(--ct-system-muni); }
-.ferry { --ct-sp: var(--ct-system-ferry); }
-.rail { --ct-sp: var(--ct-system-rail); }
-
 .chip, .row { box-sizing: border-box; color: var(--ct-ink); text-decoration: none; transition: background-color var(--ct-dur-roll) var(--ct-ease-roll); }
 .chip {
   display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); padding: 0 13px 0 7px;

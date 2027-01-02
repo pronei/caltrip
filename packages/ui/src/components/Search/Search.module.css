@@ -15,5 +15,14 @@
 }
 .clear:hover { color: var(--ct-ink); }
 .clear:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+/* With a status or one more control, the form is the bar and the field is bare inside it: 56px, its parts in a row. */
+.bar {
+  gap: var(--ct-space-2); min-height: 56px; box-sizing: border-box; padding: 0 6px 0 0;
+  border-radius: var(--ct-radius-control); background: var(--ct-surface); box-shadow: var(--ct-shadow-card);
+}
+.bar .input { flex: 1 1 auto; width: auto; min-width: 0; padding-right: 0; border: 0; background: transparent; }
+.bar .input:focus-visible { outline: 0; }
+.bar:has(.input:focus-visible) { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+.bar .clear { position: static; flex: none; }
 .results { margin-top: var(--ct-space-2); }
 .results :is(a, button):focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
