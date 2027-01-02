@@ -1,25 +1,28 @@
 /**
- * The six transit systems as pages: each one's address, its facts in words, the region they are in, and the key the
- * last one chosen is kept under on the device (components/SystemStore.astro). Safe in islands: names and order come
- * from the network's types, never from its data file.
+ * A region's transit systems as pages: each one's address, its facts in words, and the key the Bay's last one chosen is
+ * kept under on the device (components/SystemStore.astro). Safe in islands: names and order come from the network's
+ * types, never from its data file.
  */
 import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import type { SiteRegion } from "./region";
 
 /** localStorage: the last system whose page was opened. */
 export const SYSTEM_KEY = "caltrip.system";
 
-/** The one region Caltrip covers: named on the page, not chosen. */
-export const REGION = { name: "Bay Area", next: "Los Angeles and San Diego come next." };
-
 export const isSystem = (v: unknown): v is SystemId => (SYSTEMS as readonly unknown[]).includes(v);
 
+/** The system a region's home is about: its main railway, else its first. */
+export const homeSystem = ({ main, systems }: Pick<SiteRegion, "main" | "systems">): SystemId => main ?? systems[0]!;
+
 /**
- * The address of `id`'s page, for a link drawn on `on`'s page. Caltrain's is the root, which sends a rider on to the
- * system they chose last; so from another system's page its link says Caltrain, which stores it.
+ * The address of `id`'s page, for a link drawn on `on`'s page in the same region. Its home system's is the
+ * region's own address. At the root that address, bare, sends a rider on to the system they chose last; so
+ * from another system's page its link says whose it is, which stores it.
  */
-export function systemHref(id: SystemId, on: SystemId): string {
-  if (id !== "caltrain") return `/systems/${id}/`;
-  return on === "caltrain" ? "/" : "/?system=caltrain";
+export function systemHref(region: Pick<SiteRegion, "prefix" | "main" | "systems">, id: SystemId, on: SystemId | null): string {
+  const { prefix } = region, home = homeSystem(region);
+  if (id !== home) return `${prefix}/systems/${id}/`;
+  return prefix || on === home ? `${prefix}/` : `/?system=${home}`;
 }
 
 /** What a system calls its lines and its stations, one of each; the rest say line and station. */
@@ -38,3 +41,9 @@ export const systemInWords = (id: SystemId): string => (id === "ferry" || id ===
 
 /** What a system's list of lines is called: "BART lines", "Ferry routes". */
 export const systemLinesLabel = (id: SystemId): string => (id === "ferry" ? "Ferry routes" : `${SYSTEM_NAME[id]} lines`);
+
+/** "Los Angeles", "Los Angeles and San Diego", "A, B and C". */
+export const listWords = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** "Los Angeles and San Diego come next." */
+export const comeNext = (names: readonly string[]): string => (names.length ? `${listWords(names)} ${names.length > 1 ? "come" : "comes"} next.` : "");
