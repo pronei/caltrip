@@ -1,0 +1,8 @@
+/* Edge to edge: out of the Sheet's side padding, and up to the line under its bar. */
+.photo { position: relative; margin: calc(var(--ct-space-4) * -1) calc(var(--ct-space-4) * -1) 0; background: var(--ct-surface-2); }
+.photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0; transition: opacity var(--ct-dur-roll) var(--ct-ease-roll); }
+.photo img[data-here] { opacity: 1; }
+.photo figcaption { position: absolute; left: var(--ct-space-2); right: var(--ct-space-2); bottom: var(--ct-space-2); width: fit-content; padding: 2px 8px; border-radius: var(--ct-radius-badge); background: var(--ct-surface); font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+.photo figcaption a { color: inherit; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .photo img { transition: none; } }
+@media (forced-colors: active) { .photo figcaption { background: Canvas; } }

@@ -15,6 +15,7 @@
     "ds:build": "pnpm --filter @caltrip/design-system-producer build",
     "qa:browser": "pnpm --filter @caltrip/web qa:browser",
     "design:shots": "pnpm --filter @caltrip/web design:shots",
+    "photos": "pnpm --filter @caltrip/photo-tools photos",
     "e2e": "pnpm --filter @caltrip/web e2e",
     "e2e:core": "pnpm --filter @caltrip/web e2e --grep @core",
     "live:dev": "cd services/live && LIVE_ADDR=${LIVE_ADDR:-:8787} ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:4321,http://127.0.0.1:4321} go run ./cmd/live",

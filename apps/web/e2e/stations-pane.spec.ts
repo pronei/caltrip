@@ -500,3 +500,59 @@ test.describe("without script", () => {
     await expect(page).toHaveURL(/\/stations\/millbrae\/$/);
   });
 });
+
+test.describe("the photo", () => {
+  const photo = (page: Page) => pane(page).locator("figure");
+
+  test("Millbrae's pane leads with its photo and its credit", { tag: "@core" }, async ({ page }) => {
+    await open(page);
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    const img = photo(page).getByRole("img", { name: /^A red and white electric train at Millbrae/ });
+    await expect(img).toBeVisible();
+    await expect(img).toHaveAttribute("width", "960");
+    await expect(img).toHaveAttribute("height", "540");
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
+    await expect(img).toHaveCSS("opacity", "1");
+    const box = (await img.boundingBox())!, name = (await pane(page).getByRole("heading", { level: 2 }).boundingBox())!;
+    expect([box.x, box.width], "edge to edge").toEqual([960, 480]);
+    expect(box.height).toBeCloseTo(270, 0);
+    expect(name.y, "the name is under it").toBeGreaterThan(box.y + box.height);
+    const credit = photo(page).locator("figcaption");
+    await expect(credit).toHaveText("Photo: 4300streetcar · CC BY 4.0, 2026 · Wikimedia Commons · cropped");
+    await expect(credit.getByRole("link", { name: "4300streetcar" })).toHaveAttribute("href", /^https:\/\/commons\.wikimedia\.org\/wiki\/File:Caltrain_train_137/);
+    await expect(credit.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0");
+  });
+
+  test("the longest credit stays inside its picture on a phone", async ({ page }) => {
+    await open(page, "/stations/?station=california-avenue", { width: 320, height: 640 });
+    await ready(page, "California Avenue");
+    const box = (await photo(page).getByRole("img").boundingBox())!, credit = (await photo(page).locator("figcaption").boundingBox())!;
+    expect(credit.x).toBeGreaterThanOrEqual(box.x);
+    expect(credit.x + credit.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(credit.y + credit.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+    expect(credit.height, "most of the picture shows").toBeLessThan(box.height / 3);
+  });
+
+  test("a station without a photo has no photo block", async ({ page }) => {
+    await open(page, "/stations/?station=bart:millbrae-bart");
+    await ready(page, "Millbrae");
+    await expect(pane(page).getByRole("img")).toHaveCount(0);
+    await expect(photo(page)).toHaveCount(0);
+  });
+
+  test("a photo that can't be fetched leaves no broken image", async ({ page }) => {
+    await page.route("**/stations/photos/**", (r) => r.abort());
+    await open(page);
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await expect(photo(page)).toHaveCount(0);
+    await expect(pane(page).getByRole("heading", { level: 2, name: "Millbrae" })).toBeVisible();
+    // The next station's is its own: one that failed doesn't take the others with it.
+    await page.unroute("**/stations/photos/**");
+    await page.keyboard.press("Escape");
+    await row(page, "gilroy").click();
+    await ready(page, "Gilroy");
+    await expect(photo(page).getByRole("img")).toBeVisible();
+  });
+});

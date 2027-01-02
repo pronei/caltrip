@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pageNetwork, type PageLine, type PageNetwork, type PageStation } from "../baymap/server";
 import { emptyBoard, paneFile, paneUrl, routeCards } from "./stationPane";
 import { STATIONS } from "./schedule";
+import photos from "../stations/photos.json";
 
 const line = (id: string, system: PageLine["system"], name: string, color: string, stops: number[]): PageLine => ({ id, system, name, color, stops, shape: [], side: 0, slot: 0, facing: 1, lengthM: 1 });
 const station = (id: string, system: PageStation["system"], name: string, at: [number, number], change: PageStation["change"] = []): PageStation => ({ id, system, name, change, at, rank: 1, on: [] });
@@ -76,6 +77,17 @@ describe("paneFile", () => {
     const names = paneFile(net, "millbrae")!.routes!.map((r) => r.name);
     expect(names.some((n) => n.startsWith("BART"))).toBe(false);
     expect(names.length).toBeGreaterThan(0);
+  });
+  it("has the photo chosen for a station with what its credit needs, and none for the others", () => {
+    expect(paneFile(net, "millbrae")!.photo).toEqual({
+      src: "/stations/photos/caltrain-millbrae.webp", alt: expect.stringContaining("Millbrae"), by: "4300streetcar", year: 2026,
+      licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0", page: expect.stringMatching(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/),
+    });
+    expect(paneFile(net, "bart:san-bruno-bart")).not.toHaveProperty("photo");
+  });
+  it("has a station for every photo", () => {
+    const week = pageNetwork();
+    for (const id of Object.keys(photos)) expect(paneFile(week, id), id).toBeDefined();
   });
   it("has no file for an id that isn't a station", () => {
     expect(paneFile(net, "millbra")).toBeUndefined();

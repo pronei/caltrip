@@ -8,6 +8,7 @@ import { FindIt } from "./FindIt";
 import { PaneConnections } from "./PaneConnections";
 import { PaneDepartures } from "./PaneDepartures";
 import { PaneLines } from "./PaneLines";
+import { PanePhoto } from "./PanePhoto";
 import { paneUrl } from "./paneUrl";
 import s from "./StationPane.module.css";
 
@@ -89,6 +90,7 @@ export default function StationPane({ list, station, onClose, onStation }: Props
     >
       {/* Caltrain's name glides into its page's heading when a link here is followed (Base.astro › vt). */}
       <div ref={body} className={s.body} data-vt-scope={at.system === "caltrain" ? "" : undefined}>
+        {file?.photo ? <PanePhoto key={file.id} photo={file.photo} /> : null}
         {now ? (
           <header className={s.head}>
             <h2 ref={title} className={`ct-text-display ${s.name}`} data-vt={at.system === "caltrain" ? "station" : undefined}>{at.name}</h2>

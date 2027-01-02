@@ -104,8 +104,8 @@ export function paneFile(net: PageNetwork, id: string): PaneFile | undefined {
     ...(lines.length ? [`${lines.length} line${lines.length === 1 ? "" : "s"}`] : []),
     ...station.change.map((x) => `Change for ${systemInWords(x)}`),
   ];
-  const photo = (photos as Record<string, PanePhoto>)[id];
-  const file: PaneFile = { id, system: station.system, name: station.name, href: station.href, at, tags, lines, near, ...(photo && { photo }) };
+  const { focus: _, ...photo } = (photos as Record<string, PanePhoto & { focus?: number[] }>)[id] ?? {};
+  const file: PaneFile = { id, system: station.system, name: station.name, href: station.href, at, tags, lines, near, ...("src" in photo && { photo }) };
   if (station.system !== "caltrain") return file;
   const { cards, also, note } = routeCards(id);
   // A train or light rail a rider can change to has a button to its own station, so its card would say it twice.
