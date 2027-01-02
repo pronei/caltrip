@@ -28,7 +28,7 @@ export interface ReadOptions {
 }
 
 type Row = Record<string, string>;
-type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name">;
+type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name" | "byName">;
 
 /** Simplification tolerance of a line's own shape. */
 const SIMPLIFY_METRES = 15;
@@ -53,6 +53,7 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
 
   const routeIds = new Set(routes.map((r) => r.route_id!));
   const stopAt = groupStops(stopRows);
+  if (source.byName) joinByName(stopAt, servedBy(routeIds, tripRows, stopTimes), source.byName);
   const read = readTrips(tripRows, stopTimes, lineOf, routeIds, new Set(routeRows.map((r) => r.route_id!)), stopAt, notes);
   const keep = new Set(read.flatMap((t) => t.calls.map((c) => c.at)));
   if (opts.keepUnserved) {
@@ -60,8 +61,11 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
     const elsewhere = new Set(stopTimes.filter((st) => others.has(st.trip_id!)).map((st) => stopAt.get(st.stop_id!)));
     for (const stop of stopAt.values()) if (!elsewhere.has(stop) && !stop.lostParent) keep.add(stop);
   }
-  const { stops, idOf } = readStops([...keep], entry.id, notes);
-  const trips = read.map(({ trip, calls }): Trip => ({ ...trip, stops: calls.map(({ at, ...times }) => ({ stop: idOf.get(at.key)!, ...times })) }));
+  // Where the feed lets nobody board or leave at any call: a stop for staff, or a train that only waits there.
+  const open = new Set(read.flatMap((t) => t.calls.filter((c) => !c.shut).map((c) => c.at)));
+  const shut = new Set(read.flatMap((t) => t.calls.map((c) => c.at)).filter((at) => !open.has(at)));
+  const { stops, idOf } = readStops([...keep], shut, entry.id, notes);
+  const trips = read.map(({ trip, calls }): Trip => ({ ...trip, stops: calls.map(({ at, shut: _, ...times }) => ({ stop: idOf.get(at.key)!, ...times })) }));
 
   const tripsOf = new Map<string, Trip[]>();
   for (const t of trips) push(tripsOf, t.line, t);
@@ -136,6 +140,8 @@ interface StopGroup {
   platforms: Row[];
   /** The station the row names, when the feed has no such station. */
   lostParent?: string;
+  /** Whether it was made from stops that share a name: its platforms then say where they are, since no row of the feed does for the whole. */
+  joined?: true;
 }
 
 /** Every stop_id a trip may call at, to the stop it is part of. Entrances, lifts and the like are part of none. */
@@ -153,9 +159,41 @@ function groupStops(rows: Row[]): Map<string, StopGroup> {
   return groups;
 }
 
+/** The stop_ids the trips of these routes call at. */
+function servedBy(routeIds: Set<string>, tripRows: Row[], stopTimes: Row[]): Set<string> {
+  const trips = new Set(tripRows.filter((t) => routeIds.has(t.route_id!)).map((t) => t.trip_id!));
+  return new Set(stopTimes.filter((st) => trips.has(st.trip_id!)).map((st) => st.stop_id!));
+}
+
+/**
+ * Makes stations of the served stops that have none in the feed: stops with one name, once `ending` is off it, that are
+ * all within `withinM` metres of each other. A stop with no other to join is a station of one platform. The station is
+ * in the middle of its platforms.
+ */
+function joinByName(stopAt: Map<string, StopGroup>, served: Set<string>, { ending, withinM }: NonNullable<SystemSource["byName"]>): void {
+  const at = (row: Row): LngLat => [Number(row.stop_lon), Number(row.stop_lat)];
+  const middle = (rows: Row[], of: "stop_lon" | "stop_lat"): string => String(rows.reduce((sum, r) => sum + Number(r[of]), 0) / rows.length);
+  const named = new Map<string, Row[][]>();
+  for (const id of [...served].sort(byCode)) {
+    const stop = stopAt.get(id);
+    if (!stop || stop.row.location_type === "1" || stop.lostParent) continue;
+    const name = stop.row.stop_name!.replace(ending, "");
+    const near = named.get(name)?.find((rows) => rows.every((r) => lengthM([at(r), at(stop.row)]) <= withinM));
+    if (near) near.push(stop.row); else push(named, name, [stop.row]);
+  }
+  for (const [name, stations] of named) {
+    for (const platforms of stations) {
+      const row: Row = { ...platforms[0]!, stop_name: name, stop_lon: middle(platforms, "stop_lon"), stop_lat: middle(platforms, "stop_lat") };
+      const station: StopGroup = { key: row.stop_id!, row, platforms, joined: true };
+      for (const p of platforms) stopAt.set(p.stop_id!, station);
+    }
+  }
+}
+
 interface ReadTrip {
   trip: Omit<Trip, "stops">;
-  calls: { at: StopGroup; departs: string; arrives?: string }[];
+  /** `shut`: nobody may board or leave at this call. */
+  calls: { at: StopGroup; departs: string; arrives?: string; shut?: true }[];
 }
 
 /** The kept routes' trips in the feed's order, their calls in sequence. Notes each call and trip it drops. */
@@ -180,7 +218,7 @@ function readTrips(rows: Row[], stopTimes: Row[], lineOf: (routeId: string) => s
       if (!st.departure_time && !st.arrival_time) { notes.push(`trip ${id}: no time at stop ${st.stop_id}`); continue; }
       const departs = gtfsTime(st.departure_time || st.arrival_time!);
       const arrives = gtfsTime(st.arrival_time || st.departure_time!);
-      calls.push({ at, departs, ...(arrives === departs ? {} : { arrives }) });
+      calls.push({ at, departs, ...(arrives === departs ? {} : { arrives }), ...(st.pickup_type === "1" && st.drop_off_type === "1" ? { shut: true } : {}) });
     }
     if (calls.length < 2) { notes.push(`trip ${id}: fewer than two stops`); continue; }
     out.push({
@@ -201,10 +239,11 @@ function readTrips(rows: Row[], stopTimes: Row[], lineOf: (routeId: string) => s
 }
 
 /** The kept stops, sorted by id, and each one's id by its stop_id. */
-function readStops(kept: StopGroup[], system: string, notes: string[]): { stops: Stop[]; idOf: Map<string, string> } {
+function readStops(kept: StopGroup[], shut: Set<StopGroup>, system: string, notes: string[]): { stops: Stop[]; idOf: Map<string, string> } {
   const groups = kept.sort((a, b) => byCode(a.key, b.key));
   const idOf = uniqueIds(system, groups.map(({ key, row }) => ({ key, name: row.stop_name ?? "" })));
-  const stops = groups.map(({ key, row, platforms, lostParent }): Stop => {
+  const stops = groups.map((group): Stop => {
+    const { key, row, platforms, lostParent, joined } = group;
     if (lostParent) notes.push(`stop ${key}: unknown parent station ${lostParent}`);
     const zones = new Set(platforms.map((p) => p.zone_id).filter(Boolean));
     // Platforms in different zones leave the station with none: picking one would be guessing a fare.
@@ -215,12 +254,18 @@ function readStops(kept: StopGroup[], system: string, notes: string[]): { stops:
       lon: round(Number(row.stop_lon), 6),
       lat: round(Number(row.stop_lat), 6),
       ...(fareZone ? { fareZone } : {}),
-      stopIds: [key, ...platforms.map((p) => p.stop_id!)].sort(byCode),
+      stopIds: [...new Set([key, ...platforms.map((p) => p.stop_id!)])].sort(byCode),
       ...(row.location_type === "1" ? { parentId: key } : {}),
       ...(platforms.length ? {
         platforms: [...platforms].sort((a, b) => byCode(a.stop_id!, b.stop_id!))
-          .map((p) => ({ id: p.stop_id!, name: p.stop_name ?? "", ...(p.zone_id ? { fareZone: p.zone_id } : {}) })),
+          .map((p) => ({
+            id: p.stop_id!,
+            name: p.stop_name ?? "",
+            ...(joined ? { lon: round(Number(p.stop_lon), 6), lat: round(Number(p.stop_lat), 6) } : {}),
+            ...(p.zone_id ? { fareZone: p.zone_id } : {}),
+          })),
       } : {}),
+      ...(shut.has(group) ? { noBoarding: true } : {}),
     };
   });
   return { stops: stops.sort((a, b) => byCode(a.id, b.id)), idOf };

@@ -395,3 +395,48 @@ describe("distances along a line", () => {
     expect(alongM(line, [-100, 39])).toBe(0);
   });
 });
+
+describe("stops grouped into stations by name", () => {
+  // Harbor Tramway again, its stops renamed: each test says what the two Mill Street stops are called and how far apart they are.
+  const byName = { byName: { ending: /\s*\((east|west)\)$/i, withinM: 250 } };
+  const mill = (r2: string, b2: string, source: Partial<typeof lightRailSource> = byName) => {
+    const stops = lightRailFeed["stops.txt"]!.replace("r2,Mill Street,40.01,-100.015", `r2,${r2}`).replace("b2,Mill Street,40.01,-99.985", `b2,${b2}`);
+    return lightRail({ "stops.txt": stops }, source).system.stops;
+  };
+
+  it("joins two whose names differ only by the ending, halfway between them", () => {
+    const stops = mill("Mill Street (East),40.01,-100.001", "Mill Street (West),40.01,-99.999");
+    expect(stops).toHaveLength(6);
+    expect(stops.find((s) => s.name === "Mill Street")).toEqual({
+      id: "tramway:mill-street", name: "Mill Street", lon: -100, lat: 40.01, stopIds: ["b2", "r2"],
+      platforms: [{ id: "b2", name: "Mill Street (West)", lon: -99.999, lat: 40.01 }, { id: "r2", name: "Mill Street (East)", lon: -100.001, lat: 40.01 }],
+    });
+  });
+  it("keeps two apart that are further than the source allows", () => {
+    expect(mill("Mill Street (East),40.01,-100.002", "Mill Street (West),40.01,-99.998").filter((s) => s.name === "Mill Street").map((s) => s.stopIds)).toEqual([["b2"], ["r2"]]);
+  });
+  it("keeps two apart whose names differ by more than the ending", () => {
+    expect(mill("Mill Street (East),40.01,-100", "Mill Street North (West),40.01,-100")).toHaveLength(7);
+  });
+  it("leaves every stop as it is for a source that doesn't ask", () => {
+    const stops = mill("Mill Street (East),40.01,-100", "Mill Street (West),40.01,-100", {});
+    expect(stops).toHaveLength(7);
+    expect(stops.every((s) => !s.platforms)).toBe(true);
+  });
+  it("doesn't take in a stop that only another system's trips call at", () => {
+    const feed = lightRail({
+      "stops.txt": `${lightRailFeed["stops.txt"]}\nbus,Junction (East),40.02,-100`,
+      "routes.txt": `${lightRailFeed["routes.txt"]}9,HT,9,Nine,3,,\n`,
+      "trips.txt": `${lightRailFeed["trips.txt"]}\n9,d1,b9,0,,`,
+      "stop_times.txt": `${lightRailFeed["stop_times.txt"]}\nb9,08:00:00,08:00:00,bus,1\nb9,08:10:00,08:10:00,s2,2`,
+    }, byName);
+    expect(feed.system.stops.find((s) => s.name === "Junction")!.stopIds).toEqual(["s1"]);
+  });
+});
+
+it("marks a stop where no trip lets anyone board or leave, and not one where some trip does", () => {
+  const [header, ...rows] = lightRailFeed["stop_times.txt"]!.trim().split("\n");
+  const shut = (row: string) => (/,r2,/.test(row) || row.startsWith("r-in") && /,s1,/.test(row) ? `${row},1,1` : `${row},0,0`);
+  const { stops } = lightRail({ "stop_times.txt": [`${header},pickup_type,drop_off_type`, ...rows.map(shut)].join("\n") }).system;
+  expect(stops.filter((s) => s.noBoarding).map((s) => s.stopIds)).toEqual([["r2"]]);
+});

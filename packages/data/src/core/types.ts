@@ -60,7 +60,10 @@ export interface Stop {
   /** The feed's stop ids (platforms and parent), exactly as it writes them. */
   stopIds: string[];
   parentId?: string;
-  platforms?: { id: string; name: string; fareZone?: string }[];
+  /** Where a platform is comes only with a station made from stops that share a name (`byName` in `sources.ts`). */
+  platforms?: { id: string; name: string; lon?: number; lat?: number; fareZone?: string }[];
+  /** Trips call here, and at every call the feed lets nobody board or leave. */
+  noBoarding?: true;
 }
 
 export interface Trip {
