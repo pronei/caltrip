@@ -1,10 +1,11 @@
 # @caltrip/data
 
-The data layer the screens read: types, the Caltrain schedule from 511's GTFS, the 511 real-time client, and the 2026-10-22 fixture scenario. No React.
+The data layer the screens read: types, the model and registry of every system, the Caltrain schedule from 511's GTFS, the 511 real-time client, and the 2026-10-22 fixture scenario. No React.
 
 | import | what | where it runs |
 | --- | --- | --- |
 | `@caltrip/data` | types, `createSchedule`, `mergeDepartures`, time helpers (`formatTime`, `toWallClock`, …), place search (`matchPlaces`, `nearestStops`, `reachOf`, `groupByReach`) | anywhere, islands included |
+| `@caltrip/data/core` | the registry: `BUILT_SYSTEMS`, `PLANNED_SYSTEMS`, `REGIONS`, `systemEntry`, `regionById` | anywhere |
 | `@caltrip/data/caltrain` | `caltrain`: the schedule from `generated/caltrain.json`, ready to query | build time and servers (pulls ~350 KB of JSON; give islands props) |
 | `@caltrip/data/fixtures` | the scenario as plain literals: boards, saved trip, real-time snapshot, vehicles, alerts, connections, facts | anywhere |
 | `@caltrip/data/live` | 511 GTFS-Realtime + SIRI client, `toSnapshot`, replay mode | servers only (protobuf, needs `TRANSIT_511_API_KEY`) |
@@ -20,6 +21,19 @@ caltrain.stopsBetween(526, "san-francisco", "palo-alto"); // 22nd Street 18:24 �
 caltrain.fare("san-francisco", "palo-alto");              // $8.50, 3 zones, from the GTFS fare tables
 caltrain.positionsAt(scenario.now);                       // where the timetable puts every running train
 ```
+
+## Layout
+
+| folder | what |
+| --- | --- |
+| `src/core/` | the generic model, the registry of systems and regions, their sources, the single-agency GTFS reader and fares ([`docs/data.md`](../../docs/data.md) › Core) |
+| `src/gtfs/` | Caltrain's schedule: `parse.ts` (the core's reader, then `caltrain-view.ts`), the queries, the per-origin files |
+| `src/network/` | the Bay network's types, as views of the core's, and its lookups |
+| `src/live/`, `src/places/`, `src/fixtures/` | live data, place search, the fixture scenario |
+| `scripts/` | `gtfs.mjs`, `system.mjs`, `gtfs-summary.mjs`, and `fetch.mjs`, which the first two share |
+| `generated/` | what the build scripts write; never edited by hand |
+
+Only `core/registry.ts` and `core/fares.ts` may reach a page's scripts. `core/sources.ts`, `core/read.ts`, `core/read-fares.ts` and `core/summary.ts` are for build scripts only.
 
 ## Places
 
@@ -56,9 +70,11 @@ The fixture's train times, stops and fares are the published schedule, and `test
 ## Regenerating the schedule
 
 ```sh
-pnpm --filter @caltrip/data gtfs                      # fetch operator CT from 511 (one request of the 60/hour quota)
-pnpm --filter @caltrip/data gtfs -- --zip feed.zip    # parse a GTFS zip already on disk
+pnpm --filter @caltrip/data gtfs                            # fetch operator CT from 511 (one request of the 60/hour quota)
+pnpm --filter @caltrip/data gtfs -- --zip /path/feed.zip    # parse a GTFS zip already on disk
 ```
+
+`--zip` takes a space. `gtfs` ignores `--zip=<path>` and spends a 511 request instead. A relative path is read from `packages/data`.
 
 The key comes from `TRANSIT_511_API_KEY` in the environment or `apps/web/.env`. The output has one station, train, calendar or shape per line, so a new feed reads as a reviewable diff. Shapes are simplified to 4 m. `feed.version` is 511's feed version and `feed.fetchedAt` is when it was fetched.
 
@@ -72,9 +88,28 @@ pnpm gtfs
 node scripts/gtfs-summary.mjs /tmp/before.json generated/caltrain.json
 ```
 
+## Reading any system's feed
+
+```sh
+pnpm --filter @caltrip/data system -- --system sprinter                       # download the system's source and read it
+pnpm --filter @caltrip/data system -- --system sprinter --zip /path/feed.zip  # read a zip already on disk
+```
+
+Prints what the reader found and writes nothing:
+
+```
+system sprinter: Sprinter, rail, America/Los_Angeles, feed Version_20260926, dates not given
+line sprinter:sprinter: SPRINTER, stops 20, 35.2 km, direction 0 Escondido, direction 1 Oceanside
+totals: stops 20 (with platforms 0), trips 295 (with a label 295), patterns 1, calendars 33
+fares: zones, adult prices 8, reduced prices 0
+nothing skipped
+```
+
+Use it to check a new entry in `src/core/registry.ts` and `src/core/sources.ts`. The planned systems' zips are public and need no key. `caltrain` costs one 511 request; the other Bay systems come from 511's regional download, which this refuses. `--zip=<path>` is refused too.
+
 ## Not in the schedule yet
 
-- **Connecting operators.** Only Caltrain (`CT`) is parsed. The connecting operators in 511 are `SC` (VTA), `BA` (BART), `SM` (SamTrans), `CE` (ACE), `AM` (Capitol Corridor) and `CR` (Santa Cruz METRO, Highway 17 Express; not `SC`). Their times in the fixture are illustrative.
+- **Connecting operators.** Only Caltrain (`CT`) is in the schedule. The connecting operators in 511 are `SC` (VTA), `BA` (BART), `SM` (SamTrans), `CE` (ACE), `AM` (Capitol Corridor) and `CR` (Santa Cruz METRO, Highway 17 Express; not `SC`). Their times in the fixture are illustrative.
 - **Station facilities.** `Station.facilities` is `{}` for every station. There is no source yet: elevator *presence* is in the GTFS, but its *status* only comes from a live feed.
 - **Tracks.** GTFS-Realtime doesn't carry them, and Caltrain's SIRI StopMonitoring has no platform names today (see Real time).
 - **Facts beyond the timetable.** The brief's "Express SF–SJ in 59 min" doesn't match this schedule, where the fastest SF → San Jose Diridon run is 60 min. Copy should quote the GTFS or cite a source (WP5, `docs/facts.md`).
@@ -106,4 +141,4 @@ The default `baseUrl` is `http://localhost:8787`, where `pnpm live:dev` runs the
 
 ## Tests
 
-`pnpm --filter @caltrip/data check` runs `tsc` and vitest: the parser on a tiny synthetic feed, queries against the generated schedule (holidays, after-midnight trains, fares, positions), the fixture against the GTFS, the live client against the recorded feeds, and the browser client against a fake EventSource.
+`pnpm --filter @caltrip/data check` runs `tsc` and vitest: the generic reader on two synthetic feeds (a commuter line and a light-rail network), Caltrain's parser on synthetic feeds and against the recorded outputs in `test/golden/`, queries against the generated schedule (holidays, after-midnight trains, fares, positions), the fixture against the GTFS, the live client against the recorded feeds, and the browser client against a fake EventSource.

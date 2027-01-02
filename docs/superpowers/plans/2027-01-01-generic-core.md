@@ -17,7 +17,7 @@
 - A generated file that production reads must not change by a byte. Do not regenerate or commit `packages/data/generated/*`, `apps/web/public/places/stops.json` or `apps/web/src/map/data/*` in this PR.
 - Node 26, pnpm 10.28. No new runtime dependency in `@caltrip/data`; no new dependency at all if avoidable.
 - `core/registry.ts` and `core/sources.ts` use only erasable TypeScript (no `enum`, no `namespace`, no parameter properties) and import nothing at runtime, so `tools/map/*.mjs` can import them by relative path.
-- Only `core/registry.ts` may end up in an island's first script. `core/sources.ts`, `core/read.ts`, `core/fares.ts`, `core/summary.ts` must never be imported from `packages/data/src/index.ts`, `network/index.ts` or anything under `apps/web/src`. Script sizes (`apps/web/scripts/script-size.mjs`) must not move.
+- Only `core/registry.ts` may end up in an island's first script. `core/sources.ts`, `core/read.ts`, `core/fares.ts`, `core/summary.ts` must never be imported from `packages/data/src/index.ts`, `network/index.ts` or anything under `apps/web/src`. Script sizes (`apps/web/scripts/script-size.mjs`) stay within 0.2 KB gzip of `main`'s and inside the budgets: map pages grew by 0.1 to 0.2 KB, which was measured and accepted.
 - The Caltrain words (`nb`, `sb`, `express`, `limited`, `local`, `weekend`, `south-county`, zone numbers, "Caltrain Station") appear nowhere in `core/types.ts`, `core/read.ts`, `core/fares.ts`, `core/geo.ts`, `core/summary.ts`.
 - A fare is never guessed: what the reader can't read is `{ kind: "none" }`, and `fareBetween` returns `undefined`.
 - Synthetic fixtures live under `test/` only and say "synthetic" in the file's first comment.
@@ -536,6 +536,8 @@ and a compile-time check with Vitest's `expectTypeOf` that `NetworkLine` has no 
 ---
 
 ### Task 8: The summary command, real feeds, docs, verify
+
+Step 4 was not run in the building session: it needs the 511 key, which that session did not have. It is left for the owner (`docs/handoff/generic-core.md`).
 
 **Files:**
 - Create: `packages/data/src/core/summary.ts`, `packages/data/scripts/system.mjs`, `packages/data/test/summary.test.ts`, `docs/handoff/generic-core.md`

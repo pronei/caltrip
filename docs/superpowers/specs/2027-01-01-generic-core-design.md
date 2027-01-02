@@ -1,6 +1,6 @@
 # A generic core: one model for every system, Caltrain read through a view
 
-Date: 2027-01-01. Status: approved by the owner, 2027-01-01. Nothing here is built yet; the plan is [`docs/superpowers/plans/2027-01-01-generic-core.md`](../plans/2027-01-01-generic-core.md).
+Date: 2027-01-01. Status: approved by the owner, 2027-01-01, and built on the branch `data/generic-core`. Where the code differs from the design, see [As built](#as-built); the plan is [`docs/superpowers/plans/2027-01-01-generic-core.md`](../plans/2027-01-01-generic-core.md).
 
 Lines marked **(owner)** are the owner's decisions, in their words or confirmed by them. Lines marked **(call)** were filled in by the author and are open to correction.
 
@@ -215,6 +215,19 @@ function fareBetween(system: System, from: string, to: string, rider?: string): 
 ## Paths
 
 Owns: `packages/data/src/**` (not `live/`), `packages/data/scripts/**`, `packages/data/test/**`, `packages/data/package.json`, `tools/map/lib/gtfs.mjs`, `tools/map/lib/network.mjs`, `tools/map/lib/paths.mjs` (`BAY_BBOX` comes from the registry's `bay` region, same numbers; the corridor's `BBOX` that place search uses is a different box and stays), `tools/map/build-network.mjs`, `tools/map/test/**`, `docs/data.md`, `packages/data/README.md`, `docs/handoff/generic-core.md`. About 1,500 changed lines, one PR. **(call)**
+
+## As built
+
+The design above is as approved. The code differs in these places:
+
+- **`Stop.rank` is optional in the core.** Ranking needs every system in a region; a read of one feed can't do it. `NetworkStation` requires it.
+- **Fares are two modules.** `core/fares.ts` prices a ride and ships with the map; `core/read-fares.ts` reads a feed's tables and is for build time only. `fareBetween` takes a policy and two ends, not a system and two ids.
+- **`ReadOptions.keepUnserved`.** The reader keeps only stops that trips call at. Stanford has no scheduled trips and must stay in `caltrain.json`, so the Caltrain view asks for the rest.
+- **`SystemFeed.lineNotes`, apart from `notes`.** South County trains run past the end of the line's shape, so they can't be ordered along it. Nothing is lost, and the view fails only on `notes`.
+- **A station whose platforms are in two zones has no zone of its own.** Picking one would be guessing a fare.
+- **The view fails the build in more cases than the old parser did:** any note from the reader, a route whose type the source doesn't list, zone fares that can't be read, and two prices for one pair of zone numbers. Each replaces a silent loss or a guess.
+- **The `system` command refuses 511's regional download.** `readSystem` can't tell the agencies in it apart; `readNetwork` reads it.
+- **SacRT's URL is `https://apps.sacrt.com/gtfs/srtd/google_transit.zip`.** The first one, on `iportal.sacrt.com`, no longer connects.
 
 ## What follows, not designed here
 
