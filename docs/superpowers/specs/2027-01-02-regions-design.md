@@ -258,7 +258,7 @@ The screen packages run mostly in a line: WP39, WP40, WP41, then WP42 and WP44 s
 
 Calls worth a second look before approving:
 
-1. **SacRT's licence comes first.** WP39 commits SacRT's data to the repo and the site serves it. Nothing starts until you have read item 4 and are content with it.
+1. **SacRT's licence: accepted by the owner, 2027-01-02** ("I accept SacRT's terms"). WP39 may commit SacRT's data and the site may serve it, inside the terms in item 4.
 2. **The map packages wait for WP25 and WP27.** If either is stalled, say which gives way.
 3. **When Sacramento is listed.** Suggested: with WP45, when stations and the map are both there and you have run `tiles` for Sacramento; trains, the Lines view and live follow. Listing it is also when the Bay's pages gain the region label in the header and the switch in the home bar.
 4. **SacRT's licence** (read on its data portal, 2027-01-02) lets its data be used, reproduced and redistributed, forbids using SacRT's trademarks with the data, and can be withdrawn without notice. Caltrip would name SacRT in plain text as the system and the source, as it names every system, and use no logo. Whether plain naming sits within that licence is the owner's to judge.

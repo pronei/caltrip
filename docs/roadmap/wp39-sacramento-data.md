@@ -4,7 +4,7 @@ Labels: `data`, `infra`. Branch: `thread/sacramento-data` from `main`. Agent: an
 
 You are one thread making SacRT's light rail readable by the site: its two lines and 55 stations as a network file in the shape the Bay's has, its trips with times, a command that builds them and a weekly refresh. Nothing a rider sees changes. Read `CLAUDE.md` (Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › Sacramento's data, Constraints and Acceptance, [`docs/data.md`](../data.md) › Core, and `docs/handoff/generic-core.md` › Real feeds.
 
-**Depends on:** the owner's yes to SacRT's licence, on the issue (`docs/roadmap.md` › Waiting on the owner). This package commits SacRT's data; don't start without it.
+**Depends on:** nothing; start now. The owner accepted SacRT's licence on 2027-01-02 (`docs/roadmap.md` › Decisions in force), so its data may be committed and served. Its terms still bind you: no SacRT trademark with the data.
 
 **Know before you start:**
 
