@@ -4,6 +4,8 @@
  * station at build time; an island fetches the origin's file when the rider picks a pair and filters by destination
  * with `pair.ts`. It never carries another station's departures, so it stays small.
  */
+import { fareBetween } from "../core/fares.ts";
+import { caltrainFares } from "./caltrain-fares.ts";
 import type { PairSource } from "./pair.ts";
 import type { Direction, ScheduleCalendar, ScheduleData, Service, TrainStop } from "../types.ts";
 
@@ -35,9 +37,11 @@ export function originFile(data: ScheduleData, station: string): OriginFile {
     (services[t.calendarId] ??= { ...cal, trains: [] }).trains.push({ number: t.number, service: t.service, direction: t.direction, origin: t.stops[0]!.stationId, stops: t.stops.slice(i) });
   }
   for (const s of Object.values(services)) s.trains.sort((a, b) => a.stops[0]!.departs.localeCompare(b.stops[0]!.departs) || a.number - b.number);
+  const policy = caltrainFares(data);
+  const from = { id: station, fareZone: String(origin.zone) };
   const fares: Record<string, number> = {};
   for (const s of data.stations) {
-    const amount = data.fares[`${origin.zone}-${s.zone}`];
+    const amount = fareBetween(policy, from, { id: s.id, fareZone: String(s.zone) })?.amount;
     if (s.id !== station && amount !== undefined) fares[s.id] = amount;
   }
   return { station, timezone: data.timezone, feed: { version: data.feed.version, start: data.feed.start, end: data.feed.end }, services, fares, provenance: "schedule" };
