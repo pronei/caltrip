@@ -32,7 +32,7 @@ const inline = [...walk(join(root, "packages/ui/src")), ...walk(join(root, "apps
 describe("the kit's style rules hold in the kit and the app", () => {
   it("reads the kit's and the app's CSS", () => {
     for (const f of ["packages/ui/src/base.css", "apps/web/src/styles/app.css", "apps/web/src/pages/index.astro"]) expect(sources.map((s) => s.file)).toContain(f);
-    expect(sources.find((s) => s.file === "apps/web/src/pages/stations/index.astro")!.css, "a <style> block on one line").toContain(".stations");
+    expect(sources.find((s) => s.file === "apps/web/src/components/StationsPage.astro")!.css, "a <style> block on one line").toContain(".stations");
   });
 
   it("link blue is never a text colour", () => {
