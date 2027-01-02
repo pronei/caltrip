@@ -54,7 +54,7 @@ test.describe("as it ships: Sacramento unlisted", () => {
     await page.goto("/sac/");
     expect(await hrefs(page)).toEqual(["Now /sac/", "Stations /sac/stations/", "Map /sac/map/"]);
     await expect(header(page).getByRole("link", { name: "Caltrip, home" })).toHaveAttribute("href", "/sac/");
-    await expect(header(page).getByRole("link", { name: /^Search/ })).toHaveCount(0);
+    await expect(header(page).getByRole("link", { name: /^Search/ })).toHaveAttribute("href", "/sac/stations#station-search");
     await expect(page.getByText("Caltrip is an unofficial prototype, not affiliated with SacRT.")).toBeVisible();
   });
 

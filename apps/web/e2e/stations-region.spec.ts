@@ -2,6 +2,8 @@
 // departures in the pane. Times are read from the station's own file, never typed, so a newer feed doesn't fail them.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { nearestStops } from "@caltrip/data";
+import gazetteer from "../public/sac/places/places.json" with { type: "json" };
 import network from "@caltrip/data/generated/sac/network.json" with { type: "json" };
 import { nextBoard, ordinaryDay, type ScheduleFile } from "../src/stations/scheduled";
 
@@ -21,14 +23,16 @@ async function evening(page: Page) {
   const day = ordinaryDay(await file(page, BOTH.id), "weekday", dash(network.about.weekday))!;
   return new Date(`${day}T17:57:00-08:00`);
 }
+const hydrated = (page: Page) => expect(page.locator("astro-island[ssr]")).toHaveCount(0, { timeout: 15_000 });
 async function open(page: Page, path: string, { size = DESK, at }: { size?: typeof DESK; at?: Date } = {}) {
   const now = at ?? (await evening(page));
   await page.clock.setFixedTime(now);
   await page.setViewportSize(size);
   await page.goto(path);
-  await expect(page.locator("astro-island[ssr]")).toHaveCount(0, { timeout: 15_000 });
+  await hydrated(page);
   return now;
 }
+const field = (page: Page) => page.getByRole("searchbox", { name: "Search stations, stops and places", exact: true });
 const pane = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 /** "6:08 PM to CRC", a row; its minutes are beside it. */
 const rowsOf = async (page: Page, name: string, toward: string) => (await pane(page, name).getByRole("list", { name: toward, exact: true }).getByRole("listitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
@@ -59,10 +63,10 @@ for (const size of [DESK, PHONE]) {
         const rows = system.getByRole("group", { name: `SacRT light rail · ${l.name}` }).locator("[data-row]");
         expect(await rows.evaluateAll((r) => r.map((x) => x.getAttribute("data-row")!.split("|")[1]))).toEqual([...new Set(l.stops.map((s) => s.station))]);
       }
-      // One system and no gazetteer yet: no chips, no "Near me", and the field asks for a station alone.
+      // One system: no chips. Its places can be searched, so the field says so, and "Near me" is there.
       await expect(page.getByRole("group", { name: "Systems" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Near me" })).toHaveCount(0);
-      await expect(page.getByRole("searchbox", { name: "Search stations", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Near me" })).toBeVisible();
+      await expect(field(page)).toBeVisible();
       await expect(page.getByText(/Sacramento Regional Transit’s GTFS, version \S+, for .+ to .+\.$/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
@@ -139,13 +143,113 @@ test("a station no one can board at says that, and lists no departure", async ({
 
 test("the search narrows the list, and says when nothing is left", async ({ page }) => {
   await open(page, "/sac/stations/");
-  const asked: string[] = [];
-  page.on("request", (r) => { if (/\/places\//.test(r.url())) asked.push(r.url()); });
-  await page.getByRole("searchbox").fill("16th street sacrt");
+  await field(page).fill("16th street sacrt");
   await expect(page.locator("[data-row]")).toHaveCount(2);
-  await page.getByRole("searchbox").fill("zzz");
+  await field(page).fill("zzz");
   await expect(page.getByText("Try fewer letters.", { exact: true })).toBeVisible();
-  expect(asked).toEqual([]);
+});
+
+/** A card's or a list's nearest stations as written: "8th & Capitol · 0.2 mi". */
+const nearest = (page: Page) => page.locator('a[href*="/stations/"]').filter({ hasText: / mi$/ });
+const places = (page: Page) => page.getByRole("region", { name: "Places" });
+
+test.describe("places", () => {
+  test("a place in Sacramento finds its nearest stations, from Sacramento's own files", { tag: "@core" }, async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => { const { pathname } = new URL(r.url()); if (pathname.includes("/places/")) asked.push(pathname); });
+    await open(page, "/sac/stations/");
+    expect(asked).toEqual([]);
+    await field(page).fill("golden 1");
+    await expect(places(page).getByRole("heading", { level: 3 })).toHaveText("Golden 1 Center");
+    expect([...new Set(asked)].sort()).toEqual(["/sac/places/places.json", "/sac/places/stops.json"]);
+    const want = nearestStops(gazetteer.places.find((p) => p.name === "Golden 1 Center")!, stations.filter((x) => x !== CLOSED).map((x) => ({ ...x, agency: "sacrt" as const })), 3);
+    await expect(nearest(page)).toHaveCount(3);
+    for (const [i, n] of want.entries()) await expect(nearest(page).nth(i)).toContainText(short(n.stop.name));
+    // Nothing of the Bay's: no planner, no other agency, no Caltrain.
+    await expect(places(page).getByText(/Caltrain|BART|VTA|Plan (from|to) here/)).toHaveCount(0);
+    await nearest(page).first().click();
+    await expect(page.getByRole("heading", { name: short(want[0]!.stop.name), exact: true }).first()).toBeVisible();
+  });
+  test("a place a long way from light rail says so", async ({ page }) => {
+    await open(page, "/sac/stations/");
+    await field(page).fill("smf");
+    await expect(places(page).getByText("A long way from SacRT light rail.")).toBeVisible();
+  });
+  test("a place in San Francisco finds none, and it says which regions are covered", { tag: "@core" }, async ({ page }) => {
+    await open(page, "/sac/stations/");
+    for (const q of ["San Francisco", "94110"]) {
+      await field(page).fill(q);
+      await expect(page.getByText(`No station matches “${q}”`)).toBeVisible();
+      await expect(page.getByText(/^No place matches either\..+ Caltrip covers the Bay Area and Sacramento\.$/)).toBeVisible();
+      await expect(nearest(page)).toHaveCount(0);
+    }
+  });
+  test("with the files out of reach it says places need a connection, and a later search tries again", async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: "block" }), page = await ctx.newPage();
+    await page.route("**/sac/places/stops.json", (r) => r.abort());
+    await open(page, "/sac/stations/");
+    await field(page).fill("golden 1");
+    await expect(page.getByText("Places need a connection the first time.")).toBeVisible();
+    await page.unroute("**/sac/places/stops.json");
+    await field(page).fill("golden");
+    await expect(places(page)).toBeVisible();
+    await ctx.close();
+  });
+  test("offline, a search made before still finds places", async ({ page, context }) => {
+    await open(page, "/sac/stations/");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.reload();
+    await hydrated(page);
+    await field(page).fill("golden 1");
+    await expect(places(page)).toBeVisible();
+    const kept = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat());
+    await expect.poll(kept).toEqual(expect.arrayContaining(["/sac/stations/", "/sac/places/places.json", "/sac/places/stops.json"]));
+    await context.setOffline(true);
+    await page.reload();
+    await hydrated(page);
+    await field(page).fill("golden 1");
+    await expect(nearest(page)).toHaveCount(3);
+    await context.setOffline(false);
+  });
+});
+
+test.describe("Near me", () => {
+  const from = (latitude: number, longitude: number) => ({ geolocation: { latitude, longitude }, permissions: ["geolocation"] });
+  const press = async (page: Page, path: string) => {
+    await open(page, path);
+    await expect(page.getByRole("heading", { name: "Near you" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Near me" }).click();
+  };
+  test.describe("at a station downtown", () => {
+    test.use(from(BOTH.lat, BOTH.lon));
+    test("names the nearest stations", async ({ page }) => {
+      await press(page, "/sac/stations/");
+      await expect(page.getByText(`Nearest station to you: ${short(BOTH.name)}, < 0.1 mi.`)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Near you" })).toBeVisible();
+      await expect(nearest(page)).toHaveCount(3);
+      await expect(page.getByRole("link", { name: /^Plan (from|to) here/ })).toHaveCount(0);
+    });
+  });
+  test.describe("in San Francisco", () => {
+    test.use(from(37.7793, -122.4193));
+    test("says none is near, which regions are covered, and where that one's stations are", async ({ page }) => {
+      await press(page, "/sac/stations/");
+      await expect(page.getByText("None of these stations is near you. Caltrip covers the Bay Area and Sacramento.")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Stations in the Bay Area" })).toHaveAttribute("href", "/stations/");
+      await expect(nearest(page)).toHaveCount(0);
+    });
+  });
+  test.describe("in New York", () => {
+    test.use(from(40.7128, -74.006));
+    test("says the same with no region to send them to, and the Bay's page names the Bay alone", async ({ page }) => {
+      await press(page, "/sac/stations/");
+      await expect(page.getByText("None of these stations is near you. Caltrip covers the Bay Area and Sacramento.")).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Stations in / })).toHaveCount(0);
+      await press(page, "/stations/");
+      await expect(page.getByText("None of these stations is near you. Caltrip covers the Bay Area.", { exact: true })).toBeVisible();
+      await expect(nearest(page)).toHaveCount(0);
+    });
+  });
 });
 
 test.describe("with no service worker, which would fetch past the page's routes", () => {
