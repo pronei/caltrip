@@ -97,8 +97,9 @@ func (t *tally) String() string { return fmt.Sprintf("%d | %d", len(t.seen), t.m
 // measureSacRT says what a recording of SacRT's feeds (scripts/record-sacrt.sh)
 // holds of light rail. A trip's route is the one it names, else its trip id's
 // in the GTFS recorded with it; a trip with neither is counted apart, since it
-// could be either.
-func measureSacRT(dir, gtfsPath string) (string, error) {
+// could be either. want is how many polls a whole recording has: with fewer
+// than nine in ten of them read, finding no light rail proves nothing.
+func measureSacRT(dir, gtfsPath string, want int) (string, error) {
 	fs, err := frames(dir)
 	if err != nil {
 		return "", err
@@ -152,6 +153,9 @@ func measureSacRT(dir, gtfsPath string) (string, error) {
 					id := v.GetVehicle().GetId()
 					if id == "" {
 						id = v.GetVehicle().GetLabel()
+					}
+					if id == "" {
+						id = "entity " + e.GetId()
 					}
 					if !busNumber.MatchString(id) {
 						odd[id] = true
@@ -232,6 +236,8 @@ func measureSacRT(dir, gtfsPath string) (string, error) {
 		b.WriteString("**No vehicle was on a trip and no trip was updated, buses included.** That is an outage or the wrong hour, not an answer about light rail: record again.\n\n")
 	case anyLine("v ") || anyLine("t "):
 		b.WriteString("**Light rail is in the feeds.**\n\n")
+	case min(read[vehicles], read[trips])*10 < want*9:
+		fmt.Fprintf(&b, "**No light rail was seen, but too little was read to say there is none** (%d polls make a whole recording): record again.\n\n", want)
 	case tallies["v unknown"] != nil || tallies["t unknown"] != nil:
 		b.WriteString("**No trip is known to be light rail, but some trips' routes couldn't be told.** Look at those before deciding.\n\n")
 	default:

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -51,8 +52,13 @@ func alert(id, text, route string) *gtfs.FeedEntity {
 	return &gtfs.FeedEntity{Id: &id, Alert: a}
 }
 
-// sacrt writes the polls (file name → body) and returns what feedstat prints.
+// sacrt writes the polls (file name → body), as a whole recording, and returns what feedstat prints.
 func sacrt(t *testing.T, polls ...map[string][]byte) string {
+	t.Helper()
+	return sacrtOf(t, len(polls), polls...)
+}
+
+func sacrtOf(t *testing.T, want int, polls ...map[string][]byte) string {
 	t.Helper()
 	root := t.TempDir()
 	zipPath := writeSacRTZip(t, root)
@@ -69,7 +75,7 @@ func sacrt(t *testing.T, polls ...map[string][]byte) string {
 		}
 	}
 	var out bytes.Buffer
-	if err := run([]string{"sacrt", dir, "--gtfs", zipPath}, &out); err != nil {
+	if err := run([]string{"sacrt", dir, "--gtfs", zipPath, "--polls", strconv.Itoa(want)}, &out); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
@@ -123,11 +129,25 @@ func TestSacRTBusesOnly(t *testing.T) {
 }
 
 func TestSacRTUnknownTrip(t *testing.T) {
-	got := sacrt(t, map[string][]byte{"vehiclepositions": msg(1, vehicle("1506", "bus1", "001"), vehicle("1507", "gone", ""))})
+	got := sacrt(t, map[string][]byte{"vehiclepositions": msg(1, vehicle("1506", "bus1", "001"), vehicle("1507", "gone", "")), "tripupdates": msg(1)})
 	wants(t, got, "some trips' routes couldn't be told", "| Vehicles on a trip whose route isn't known | 1 | 1 |")
 }
 
 func TestSacRTOutage(t *testing.T) {
 	got := sacrt(t, map[string][]byte{"vehiclepositions": msg(1, vehicle("1506", "", "")), "tripupdates": msg(1), "servicealerts": msg(1)})
 	wants(t, got, "record again")
+}
+
+func TestSacRTTooLittleRead(t *testing.T) {
+	buses := map[string][]byte{"vehiclepositions": msg(1, vehicle("1506", "bus1", "001")), "tripupdates": msg(1)}
+	noTrips := map[string][]byte{"vehiclepositions": buses["vehiclepositions"]}
+	wants(t, sacrt(t, noTrips), "too little was read")     // one feed failed throughout
+	wants(t, sacrtOf(t, 60, buses), "too little was read") // stopped early
+	train := map[string][]byte{"vehiclepositions": msg(1, vehicle("301", "gold1", ""))}
+	wants(t, sacrtOf(t, 60, train), "**Light rail is in the feeds.**")
+}
+
+func TestSacRTVehiclesWithoutAnID(t *testing.T) {
+	a, b := position("1", "bus1", "001", -121, 38), position("2", "bus1", "001", -121, 38)
+	wants(t, sacrt(t, map[string][]byte{"vehiclepositions": msg(1, a, b)}), "| Vehicles | 2 | 2 |", "| Vehicles on a trip | 2 | 2 |")
 }

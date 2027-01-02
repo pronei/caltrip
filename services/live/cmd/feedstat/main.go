@@ -5,7 +5,7 @@
 //
 //	go run ./cmd/feedstat measure <dir> --network <network.json>
 //	go run ./cmd/feedstat trim <dir> --network <network.json>
-//	go run ./cmd/feedstat sacrt <dir> --gtfs <google_transit.zip>
+//	go run ./cmd/feedstat sacrt <dir> --gtfs <google_transit.zip> [--polls 60]
 //
 // measure prints Markdown: the regional responses' sizes, which systems'
 // trips carry positions or predictions, how fresh Caltrain's entries in the
@@ -44,6 +44,7 @@ func run(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	networkPath := fs.String("network", "", "packages/data/generated/network.json")
 	gtfsPath := fs.String("gtfs", "", "SacRT's GTFS zip, recorded with the feeds")
+	polls := fs.Int("polls", 60, "how many polls a whole recording of SacRT's feeds has")
 	if err := fs.Parse(args[2:]); err != nil {
 		return err
 	}
@@ -53,7 +54,7 @@ func run(args []string, out io.Writer) error {
 		if *gtfsPath == "" {
 			return errors.New("--gtfs is required")
 		}
-		s, err := measureSacRT(target, *gtfsPath)
+		s, err := measureSacRT(target, *gtfsPath, *polls)
 		if err != nil {
 			return err
 		}

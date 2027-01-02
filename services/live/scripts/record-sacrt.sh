@@ -31,19 +31,20 @@ get() {
   code=$(curl -sS --max-time 20 -o "$file" -w '%{http_code}' "$base/$3") || code="failed ($code)"
   [[ $code = 200 ]] || rm -f "$file"
   printf '%s\t%s\t%s\t%s\n' "$(basename "$1")" "$3" "$code" "$(stat -c %s "$file" 2>/dev/null || echo 0)" | tee -a "$log"
-  case $code in
-  401 | 403 | 429)
+  case $code in # a refusal whose body was cut off still counts
+  401 | 403 | 429 | "failed (401)" | "failed (403)" | "failed (429)")
     echo "SacRT answered $code; stopping" >&2
     exit 1
     ;;
   esac
 }
 
-start=$(date +%s)
+due=0
 for ((i = 0; i < n; i++)); do
-  # Each poll has its own minute, however long the last one took.
-  wait=$((start + i * interval - $(date +%s)))
+  # A whole interval from the last poll's start: a slow poll puts the rest back, and none catches up in a burst.
+  wait=$((due - $(date +%s)))
   if ((wait > 0)); then sleep "$wait"; fi
+  due=$(($(date +%s) + interval))
   dir="$out/$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$dir"
   get "$dir" vehiclepositions vehicles
