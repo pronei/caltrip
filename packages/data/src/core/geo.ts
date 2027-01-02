@@ -16,19 +16,43 @@ export function lengthM(line: LngLat[]): number {
   return Math.round(total);
 }
 
-/** How far along the line its nearest point to `point` is, in whole metres. Of points equally near, the first along the line. */
-export function alongM(line: LngLat[], point: LngLat): number {
-  let best = Infinity, along = 0, walked = 0;
+/** The line's nearest point to `point`: where it is, and in metres how far along the line and how far from `point`. Of points equally near, the first along the line. */
+export function closest(line: LngLat[], point: LngLat): { point: LngLat; along: number; away: number } {
+  let away = Infinity, along = 0, walked = 0;
+  let found = line[0] ?? point;
   for (let i = 1; i < line.length; i++) {
-    const [ax, ay] = offset(point, line[i - 1]!);
-    const [bx, by] = offset(point, line[i]!);
+    const [a, b] = [line[i - 1]!, line[i]!];
+    const [ax, ay] = offset(point, a);
+    const [bx, by] = offset(point, b);
     const [dx, dy] = [bx - ax, by - ay];
     const len2 = dx * dx + dy * dy;
     const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
-    const away = Math.hypot(ax + t * dx, ay + t * dy);
-    const segment = Math.hypot(...offset(line[i - 1]!, line[i]!));
-    if (away < best) { best = away; along = walked + t * segment; }
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    const segment = Math.hypot(...offset(a, b));
+    if (d < away) { away = d; along = walked + t * segment; found = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]; }
     walked += segment;
   }
-  return Math.round(along);
+  return { point: found, along, away };
+}
+
+/** How far along the line its nearest point to `point` is, in whole metres. */
+export function alongM(line: LngLat[], point: LngLat): number {
+  return Math.round(closest(line, point).along);
+}
+
+/**
+ * The pieces of `track` more than `metres` from `other`, each from where it leaves `other` to where it comes back. Such
+ * an end is put on `onto`, which is `other` as it is drawn, so a piece meets the line it left. Measured at the track's points.
+ */
+export function apartFrom(track: LngLat[], other: LngLat[], metres: number, onto: LngLat[] = other): LngLat[][] {
+  const apart = track.map((p) => closest(other, p).away > metres);
+  const pieces: LngLat[][] = [];
+  for (let i = 0; i < track.length; i++) {
+    if (!apart[i]) continue;
+    const piece: LngLat[] = i > 0 ? [closest(onto, track[i - 1]!).point] : [];
+    while (apart[i]) piece.push(track[i++]!);
+    if (i < track.length) piece.push(closest(onto, track[i]!).point);
+    pieces.push(piece);
+  }
+  return pieces;
 }

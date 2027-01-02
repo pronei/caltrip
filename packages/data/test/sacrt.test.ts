@@ -1,8 +1,10 @@
 /** SacRT's light rail, read from a cut of its feed January_2027 (`fixtures/sacrt/README.md`): every number here is the feed's. */
 import { describe, expect, it } from "vitest";
+import { closest, lengthM } from "../src/core/geo.ts";
 import { readSystem } from "../src/core/read.ts";
 import { systemEntry } from "../src/core/registry.ts";
 import { sourceOf } from "../src/core/sources.ts";
+import type { LngLat } from "../src/core/types.ts";
 import { sacrtFeed } from "./fixtures/sacrt/index.ts";
 
 const read = readSystem(sacrtFeed, systemEntry("sacrt")!, sourceOf("sacrt")!);
@@ -53,4 +55,37 @@ describe("SacRT's trips", () => {
     expect(read.lineNotes).toEqual([]);
   });
   it("have no fare", () => expect(read.system.fares).toEqual({ kind: "none" }));
+});
+
+describe("SacRT's track", () => {
+  const away = (line: LngLat[], stop: string): number => {
+    const { lon, lat } = stops.find((s) => s.id === `sacrt:${stop}`)!;
+    return lengthM([closest(line, [lon, lat]).point, [lon, lat]]);
+  };
+
+  it("is there both ways downtown, where the two directions use different streets", () => {
+    for (const [line, there, back] of [
+      ["sacrt:gold", ["8th-capitol-station", "8th-k-station", "8th-h-station"], ["7th-capitol-station", "7th-i-county-center-station"]],
+      // St Rose of Lima Park is on track both directions use; only direction 1 stops there.
+      ["sacrt:blue", ["7th-capitol-station", "st-rose-of-lima-park-station"], ["8th-capitol-station"]],
+    ] as const) {
+      const { shape } = lines.find((l) => l.id === line)!;
+      const way = read.back![line]!;
+      for (const s of there) expect(away(shape, s), `${line} ${s}`).toBeLessThan(20);
+      for (const s of back) {
+        expect(away(shape, s), `${line} ${s}`).toBeGreaterThan(60);
+        expect(away(way.shape, s), `${line} ${s}`).toBeLessThan(20);
+        expect(Math.min(...way.apart.map((piece) => away(piece, s))), `${line} ${s}`).toBeLessThan(20);
+      }
+    }
+  });
+  it("runs apart for under a kilometre and a half of each line, not beside itself the whole way", () => {
+    for (const { id } of lines) expect(read.back![id]!.apart.reduce((m, piece) => m + lengthM(piece), 0), id).toBeLessThan(1_500);
+  });
+  it("lists the stations of direction 1 in the order its trains call", () => {
+    for (const { id } of lines) {
+      const longest = read.trips.filter((t) => t.line === id && t.direction === 1).reduce((a, b) => (b.stops.length > a.stops.length ? b : a));
+      expect(read.back![id]!.stops.map((s) => s.stop)).toEqual(longest.stops.map((s) => s.stop));
+    }
+  });
 });

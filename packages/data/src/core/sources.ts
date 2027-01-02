@@ -31,6 +31,8 @@ export interface SystemSource {
    * within `withinM` metres of each other, are one station, called by the name without it.
    */
   byName?: { ending: RegExp; withinM: number };
+  /** Its two directions use different streets somewhere, so direction 1's track is read beside the line's own. */
+  bothWays?: boolean;
 }
 
 // Route types are GTFS's basic ones and their extended equivalents (rail 100s, metro 400s, tram 900s, ferry 1200),
@@ -61,7 +63,7 @@ export const SOURCES: readonly SystemSource[] = [
   { system: "trolley", source: { kind: "url", url: "https://www.sdmts.com/google_transit_files/google_transit.zip" }, routeTypes: TRAM },
   { system: "coaster", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: RAIL },
   { system: "sprinter", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: TRAM },
-  { system: "sacrt", source: { kind: "url", url: "https://apps.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM, byName: { ending: HEADING, withinM: 250 } },
+  { system: "sacrt", source: { kind: "url", url: "https://apps.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM, byName: { ending: HEADING, withinM: 250 }, bothWays: true },
 ];
 
 export function sourceOf(system: string): SystemSource | undefined {

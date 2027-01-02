@@ -440,3 +440,18 @@ it("marks a stop where no trip lets anyone board or leave, and not one where som
   const { stops } = lightRail({ "stop_times.txt": [`${header},pickup_type,drop_off_type`, ...rows.map(shut)].join("\n") }).system;
   expect(stops.filter((s) => s.noBoarding).map((s) => s.stopIds)).toEqual([["r2"]]);
 });
+
+describe("the other direction's track", () => {
+  it("is read only for a source that asks", () => {
+    expect(lightRail().back).toBeUndefined();
+    expect(Object.keys(lightRail({}, { bothWays: true }).back!)).toEqual(["tramway:red", "tramway:blue"]);
+  });
+  it("changes nothing else of the read", () => {
+    const { back: _, ...rest } = lightRail({}, { bothWays: true });
+    expect(rest).toEqual(lightRail());
+  });
+  it("is left out of a line that runs one way only", () => {
+    const oneWay = lightRail(edit(lightRailFeed, "trips.txt", "R,d1,r-out,1,", "R,d1,r-out,0,"), { bothWays: true });
+    expect(Object.keys(oneWay.back!)).toEqual(["tramway:blue"]);
+  });
+});

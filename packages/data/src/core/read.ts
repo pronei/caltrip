@@ -9,11 +9,11 @@
  */
 import { gtfsTime, optional, required, round, simplify, slug, sortedKeys, type GtfsFiles } from "../gtfs/tables.ts";
 import type { ScheduleCalendar } from "../types.ts";
-import { alongM, lengthM } from "./geo.ts";
+import { alongM, apartFrom, lengthM } from "./geo.ts";
 import { readFarePolicy } from "./read-fares.ts";
 import type { SystemEntry } from "./registry.ts";
 import type { SystemSource } from "./sources.ts";
-import type { Line, LngLat, Stop, SystemFeed, Trip } from "./types.ts";
+import type { BackTrack, Line, LngLat, Stop, SystemFeed, Trip } from "./types.ts";
 
 export interface ReadOptions {
   /** Simplification tolerance of `shapes`, in metres. Default 4. */
@@ -28,10 +28,13 @@ export interface ReadOptions {
 }
 
 type Row = Record<string, string>;
-type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name" | "byName">;
+type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name" | "byName" | "bothWays">;
 
 /** Simplification tolerance of a line's own shape. */
 const SIMPLIFY_METRES = 15;
+
+/** Two directions' tracks further apart than this are on different streets, not side by side. */
+const APART_METRES = 25;
 
 const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -78,6 +81,7 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
   const headsigns = new Map(tripRows.map((t) => [t.trip_id!, t.trip_headsign ?? ""]));
   const rawShapes = readRawShapes(files);
   const byId = new Map(stops.map((s) => [s.id, s]));
+  const backs = source.bothWays ? groups.map((g) => [g.id, readBack(tripsOf.get(g.id) ?? [], byId, rawShapes)] as const) : [];
 
   return {
     system: {
@@ -90,6 +94,7 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
       patterns: routes.map((r) => ({ id: r.route_id!, name: routeName(r) })),
       fares: readFarePolicy(files),
     },
+    ...(source.bothWays ? { back: Object.fromEntries(backs.flatMap(([id, back]) => (back ? [[id, back]] : []))) } : {}),
     trips,
     calendars: readCalendars(files),
     shapes: Object.fromEntries([...rawShapes].map(([id, points]) => [id, drawn(points, opts.shapeTolerance ?? 4)])),
@@ -280,19 +285,13 @@ function readLine(
   rawShapes: Map<string, LngLat[]>,
   lineNotes: string[],
 ): Line {
-  const at = (stop: string): LngLat => [stopById.get(stop)!.lon, stopById.get(stop)!.lat];
   const ways = [trips.filter((t) => t.direction === 0), trips.filter((t) => t.direction === 1)] as const;
 
   // The line is drawn, and its stops ordered, the way direction 0 runs, or direction 1 when it has no direction-0
   // trips at all. Shapes are looked for that way only: one of the other way's would turn the stops around.
   const forward = ways[0].length ? 0 : 1;
-  const shape = longestShape(ways[forward], rawShapes)
-    // Stop to stop, every stop is kept: nothing is simplified away.
-    ?? drawn(longestTrip(ways[forward])?.stops.map((s) => at(s.stop)) ?? [], 0);
-
-  const stops = [...new Set(trips.flatMap((t) => t.stops.map((s) => s.stop)))]
-    .map((stop) => ({ stop, alongM: alongM(shape, at(stop)) }))
-    .sort((a, b) => a.alongM - b.alongM || byCode(a.stop, b.stop));
+  const { shape } = trackOf(ways[forward], stopById, rawShapes);
+  const stops = stopsAlong(shape, trips, stopById);
   const place = new Map(stops.map((s, i) => [s.stop, i]));
   for (const t of trips) {
     const sign = t.direction === forward ? 1 : -1;
@@ -320,20 +319,52 @@ function readLine(
   };
 }
 
+/** The track direction 1 runs on, and where it leaves direction 0's; undefined unless trips run both ways. */
+function readBack(trips: Trip[], stopById: Map<string, Stop>, rawShapes: Map<string, LngLat[]>): BackTrack | undefined {
+  const [there, back] = [trips.filter((t) => t.direction === 0), trips.filter((t) => t.direction === 1)];
+  if (!there.length || !back.length) return undefined;
+  const line = trackOf(there, stopById, rawShapes);
+  const { points, shape } = trackOf(back, stopById, rawShapes);
+  return {
+    shape,
+    lengthM: lengthM(shape),
+    stops: stopsAlong(shape, back, stopById),
+    apart: apartFrom(points, line.points, APART_METRES, line.shape).map((piece) => drawn(piece, SIMPLIFY_METRES)),
+  };
+}
+
+/** Where the trips run, as the feed gives it and as a line draws it: their longest shape, or their longest trip stop to stop when they have none. */
+function trackOf(trips: Trip[], stopById: Map<string, Stop>, rawShapes: Map<string, LngLat[]>): { points: LngLat[]; shape: LngLat[] } {
+  const points = longestShape(trips, rawShapes);
+  if (points) return { points, shape: drawn(points, SIMPLIFY_METRES) };
+  // Stop to stop, every stop is kept: nothing is simplified away.
+  const stops = longestTrip(trips)?.stops.map((s) => placeOf(s.stop, stopById)) ?? [];
+  return { points: stops, shape: drawn(stops, 0) };
+}
+
+/** Every stop the trips call at, in the order the shape passes them. */
+function stopsAlong(shape: LngLat[], trips: Trip[], stopById: Map<string, Stop>): { stop: string; alongM: number }[] {
+  return [...new Set(trips.flatMap((t) => t.stops.map((s) => s.stop)))]
+    .map((stop) => ({ stop, alongM: alongM(shape, placeOf(stop, stopById)) }))
+    .sort((a, b) => a.alongM - b.alongM || byCode(a.stop, b.stop));
+}
+
+const placeOf = (stop: string, stopById: Map<string, Stop>): LngLat => [stopById.get(stop)!.lon, stopById.get(stop)!.lat];
+
 /** The trip with the most stops; of several, the first by id. */
 function longestTrip(trips: Trip[]): Trip | undefined {
   return trips.reduce<Trip | undefined>((best, t) =>
     !best || t.stops.length > best.stops.length || (t.stops.length === best.stops.length && t.id < best.id) ? t : best, undefined);
 }
 
-/** The longest in metres of the trips' shapes, as a line draws it; of several, the first by id. One with no length is no shape. */
+/** The longest in metres of the trips' shapes; of several, the first by id. One with no length is no shape. */
 function longestShape(trips: Trip[], rawShapes: Map<string, LngLat[]>): LngLat[] | undefined {
   let best: LngLat[] | undefined, length = 0;
   for (const id of [...new Set(trips.flatMap((t) => t.shapeId ?? []))].sort(byCode)) {
     const points = rawShapes.get(id) ?? [];
     if (lengthM(points) > length) { best = points; length = lengthM(points); }
   }
-  return best && drawn(best, SIMPLIFY_METRES);
+  return best;
 }
 
 /** The value there are most of; of several, the first in code-unit order. */
