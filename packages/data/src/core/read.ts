@@ -28,7 +28,7 @@ export interface ReadOptions {
 }
 
 type Row = Record<string, string>;
-type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name" | "byName" | "bothWays">;
+type ReadSource = Pick<SystemSource, "routeTypes" | "shortNames" | "skip" | "groupBy" | "name" | "byName" | "bothWays" | "headsigns">;
 
 /** Simplification tolerance of a line's own shape. */
 const SIMPLIFY_METRES = 15;
@@ -78,7 +78,7 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
   // of a system read as a whole, which lists every kept route.
   const groups = source.groupBy !== "system" ? routes.filter((r) => tripsOf.has(lineOf(r.route_id!))).map((r) => ({ id: lineOf(r.route_id!), name: routeName(r), color: r.route_color ? hex(r.route_color) : "", routes: [r] }))
     : routes.length ? [{ id: entry.id, name: entry.name, color: "", routes }] : [];
-  const headsigns = new Map(tripRows.map((t) => [t.trip_id!, t.trip_headsign ?? ""]));
+  const headsigns = new Map(tripRows.map((t) => [t.trip_id!, source.headsigns === false ? "" : t.trip_headsign ?? ""]));
   const rawShapes = readRawShapes(files);
   const byId = new Map(stops.map((s) => [s.id, s]));
   const backs = source.bothWays ? groups.map((g) => [g.id, readBack(tripsOf.get(g.id) ?? [], byId, rawShapes)] as const) : [];

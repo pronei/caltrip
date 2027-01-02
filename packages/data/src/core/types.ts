@@ -18,6 +18,8 @@ export interface Region {
   bbox: [west: number, south: number, east: number, north: number];
   /** System ids, each in the registry. */
   systems: string[];
+  /** Those of them whose data is in the repo, in the same order. */
+  built: string[];
 }
 
 export interface System {

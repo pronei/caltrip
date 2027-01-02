@@ -89,3 +89,9 @@ describe("SacRT's track", () => {
     }
   });
 });
+
+describe("SacRT's directions", () => {
+  it("are called by where their longest trips end", () => {
+    expect(lines.map((l) => l.directions)).toEqual([["Sacramento Valley Station", "Historic Folsom Station"], ["CRC Station", "Watt/I-80 Station"]]);
+  });
+});

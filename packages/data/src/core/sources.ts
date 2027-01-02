@@ -33,6 +33,8 @@ export interface SystemSource {
   byName?: { ending: RegExp; withinM: number };
   /** Its two directions use different streets somewhere, so direction 1's track is read beside the line's own. */
   bothWays?: boolean;
+  /** `false` when its headsigns aren't written for riders ("BLUE LINE TO CRC"): a direction is then called by where its longest trip ends. */
+  headsigns?: false;
 }
 
 // Route types are GTFS's basic ones and their extended equivalents (rail 100s, metro 400s, tram 900s, ferry 1200),
@@ -58,12 +60,12 @@ export const SOURCES: readonly SystemSource[] = [
   { system: "ferry", source: { kind: "511", feed: "RG", operators: ["SB", "GF"] }, routeTypes: ["4", "1200"], timetable: true, name: "long" },
   { system: "rail", source: { kind: "511", feed: "RG", operators: ["CE", "AM"] }, routeTypes: RAIL, timetable: true, name: "long" },
 
-  // Planned systems: only the `system` command reads these. Each address and route filter was checked on 2027-01-01.
+  // Outside the Bay: the `system` command reads any of these, and the `region` command those a region has built. Each address and route filter was checked on 2027-01-01.
   { system: "metrolink", source: { kind: "url", url: "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip" }, routeTypes: RAIL },
   { system: "trolley", source: { kind: "url", url: "https://www.sdmts.com/google_transit_files/google_transit.zip" }, routeTypes: TRAM },
   { system: "coaster", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: RAIL },
   { system: "sprinter", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: TRAM },
-  { system: "sacrt", source: { kind: "url", url: "https://apps.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM, byName: { ending: HEADING, withinM: 250 }, bothWays: true },
+  { system: "sacrt", source: { kind: "url", url: "https://apps.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM, byName: { ending: HEADING, withinM: 250 }, bothWays: true, headsigns: false },
 ];
 
 export function sourceOf(system: string): SystemSource | undefined {

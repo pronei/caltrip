@@ -455,3 +455,7 @@ describe("the other direction's track", () => {
     expect(Object.keys(oneWay.back!)).toEqual(["tramway:blue"]);
   });
 });
+
+it("calls a direction by where its longest trip ends, for a source whose headsigns aren't for riders", () => {
+  expect(lightRail({}, { headsigns: false }).system.lines.map((l) => l.directions)).toEqual([["City Hall", "West Pier"], ["City Hall", "East Pier"]]);
+});
