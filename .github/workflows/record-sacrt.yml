@@ -1,0 +1,62 @@
+name: record-sacrt
+# Run by hand, on two weekday mornings: an hour of SacRT's three GTFS-Realtime feeds (vehicles, trips, alerts), to see
+# whether light rail is in them (#314). Start it between 06:45 and 08:00 Pacific, so the hour falls between 07:00 and
+# 09:00; it waits for 07:00, and refuses any other time. A holiday isn't refused: don't pick one, trains run a Sunday
+# timetable. One poll a minute for an hour, 180 requests, and the GTFS zip once, to tell a trip's route from its id.
+# The feeds are SacRT's own and need no key; nothing here is asked of 511 and no secret is read.
+#
+# Then `feedstat sacrt` says what the hour held in the job summary, and the polls, the log of every answer, the zip and
+# the summary are uploaded as the `sacrt-recording-<run id>` artifact. The fixture is committed from it by hand.
+# Nothing here pushes.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: record-sacrt
+  cancel-in-progress: false
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: services/live
+    steps:
+      - name: Check the hour
+        working-directory: .
+        run: |
+          export TZ=America/Los_Angeles
+          day=$(date +%u) now=$(date +%H%M)
+          if ((day > 5 || 10#$now < 645 || 10#$now > 800)); then
+            echo "::error::It is $(date '+%A %H:%M') in Sacramento. Start this on a weekday between 06:45 and 08:00."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/live/go.mod
+          cache-dependency-path: services/live/go.sum
+
+      - name: Record for an hour
+        id: record
+        run: |
+          wait=$(($(TZ=America/Los_Angeles date -d 07:00 +%s) - $(date +%s)))
+          if ((wait > 0)); then echo "Waiting $wait s for 07:00 Pacific"; sleep "$wait"; fi
+          OUT="$RUNNER_TEMP/sacrt" scripts/record-sacrt.sh 60 60
+
+      # Also after a recording that stopped early: what it has is still worth reading.
+      - name: Say what it held
+        if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
+        run: |
+          go run ./cmd/feedstat sacrt "$RUNNER_TEMP/sacrt" --gtfs "$RUNNER_TEMP/sacrt/google_transit.zip" > "$RUNNER_TEMP/measurement.md"
+          cat "$RUNNER_TEMP/measurement.md" >> "$GITHUB_STEP_SUMMARY"
+          mv "$RUNNER_TEMP/measurement.md" "$RUNNER_TEMP/sacrt/"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
+        with:
+          name: sacrt-recording-${{ github.run_id }}
+          path: ${{ runner.temp }}/sacrt
+          retention-days: 30
