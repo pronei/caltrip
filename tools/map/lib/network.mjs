@@ -301,7 +301,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     routeById.set(r.route_id, r);
     const agency = agencyOf(r);
     if (CALTRAIN_OPERATORS.includes(agency) && r.route_type === "2") caltrainRoutes.push(r.route_id);
-    const src = REGIONAL.find((s) => s.source.operators.includes(agency) && s.routeTypes.includes(r.route_type) && (!s.shortNames || s.shortNames.includes(r.route_short_name))
+    const src = REGIONAL.find((s) => s.source.operators.includes(agency) && (!s.routeTypes || s.routeTypes.includes(r.route_type)) && (!s.shortNames || s.shortNames.includes(r.route_short_name))
       && !s.skip?.test(r.route_short_name || r.route_long_name || ""));
     if (src) sourceOf.set(r.route_id, src);
   }

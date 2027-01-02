@@ -66,7 +66,18 @@ test("a url source that answers 503 throws with the status", async (t) => {
 });
 
 test("--gtfs-<name>=<path> wins over any download", async (t) => {
-  t.after(() => rmSync(cacheDir, { recursive: true }));
+  // RG and BART have real addresses. Should the flag stop working, these make the test fail before any request, and
+  // with the key set no .env file is opened to look for one.
+  const { fetch } = globalThis;
+  const key = process.env.TRANSIT_511_API_KEY;
+  globalThis.fetch = () => { throw new Error("the flag was ignored: this would have been a download"); };
+  process.env.TRANSIT_511_API_KEY = "not-a-key";
+  t.after(() => {
+    globalThis.fetch = fetch;
+    if (key === undefined) delete process.env.TRANSIT_511_API_KEY;
+    else process.env.TRANSIT_511_API_KEY = key;
+    rmSync(cacheDir, { recursive: true });
+  });
   await withArgs(["--gtfs-test=/tmp/a.zip", "--gtfs-rg=/tmp/rg.zip", "--gtfs-bart=/tmp/bart.zip"], async () => {
     assert.equal(await feed(url("/feed.zip"), "Test", { cacheDir }), "/tmp/a.zip");
     assert.equal(await feed("RG"), "/tmp/rg.zip");

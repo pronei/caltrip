@@ -64,6 +64,23 @@ describe("readFarePolicy", () => {
     })).toEqual({ kind: "zones", adult: { "1-2": 2.5 } });
   });
 
+  it("prices nothing when two zone pairs can't be told apart by their key", () => {
+    // "A-B" to "C" and "A" to "B-C" are both "A-B-C".
+    expect(readFarePolicy({
+      "fare_attributes.txt": "fare_id,price,currency_type\nshort,2.00,USD\nlong,9.00,USD\n",
+      "fare_rules.txt": "fare_id,origin_id,destination_id\nshort,A-B,C\nlong,A,B-C\n",
+    })).toEqual({ kind: "none" });
+  });
+
+  it("prices zones with hyphens in their ids when no two pairs share a key", () => {
+    const policy = readFarePolicy({
+      "fare_attributes.txt": "fare_id,price,currency_type\nshort,2.00,USD\nlong,9.00,USD\n",
+      "fare_rules.txt": "fare_id,origin_id,destination_id\nshort,A-B,C\nshort,C,A-B\nlong,A-B,D-E\nlong,A-B,D-E\n",
+    });
+    expect(policy).toEqual({ kind: "zones", adult: { "A-B-C": 2, "C-A-B": 2, "A-B-D-E": 9 } });
+    expect(fareBetween(policy, { id: "a", fareZone: "A-B" }, { id: "b", fareZone: "D-E" })?.amount).toBe(9);
+  });
+
   it("prices nothing when no zoned rule names a fare the feed has", () => {
     expect(readFarePolicy({
       "fare_attributes.txt": "fare_id,price,currency_type\na,2.50,USD\n",

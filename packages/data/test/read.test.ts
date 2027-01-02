@@ -165,6 +165,15 @@ describe("any feed", () => {
     expect(lightRail({}, { shortNames: ["Blue"] }).system.stops.map((s) => s.id)).toContain("tramway:mill-street");
   });
 
+  it("picks routes of every type when the source lists none", () => {
+    const files = edit(lightRailFeed, "routes.txt", "B,HT,Blue,Blue Line,0", "B,HT,Blue,Blue Line,102");
+    expect(lightRail(files).system.lines.map((l) => l.name)).toEqual(["Red"]);
+    const { routeTypes: _, ...anyType } = lightRailSource;
+    const all = readSystem({ ...lightRailFeed, ...files }, lightRailEntry, anyType);
+    expect(all).toEqual(lightRail());
+    expect(readSystem({ ...lightRailFeed, ...files }, lightRailEntry, { ...anyType, skip: /^red/i }).system.lines.map((l) => l.name)).toEqual(["Blue"]);
+  });
+
   it("names lines by the long name when asked", () => {
     const { system } = lightRail({}, { name: "long" });
     expect(system.lines.map((l) => [l.id, l.name])).toEqual([["tramway:red-line", "Red Line"], ["tramway:blue-line", "Blue Line"]]);
@@ -342,6 +351,16 @@ describe("any feed", () => {
     expect(system.lines[0]!.routeIds).toEqual(["R", "B", "G"]);
     expect(system.lines[0]!.routes.map((r) => r.id)).toEqual(["R", "B", "G"]);
     expect(system.patterns.map((p) => p.id)).toEqual(["R", "B", "G"]);
+  });
+
+  it("keeps the one line of a grouped system whose every trip is gone, with its routes and nothing else", () => {
+    const { system, trips } = lightRail({ "trips.txt": lightRailFeed["trips.txt"]!.split("\n")[0] }, { groupBy: "system" });
+    expect(trips).toEqual([]);
+    expect(system.stops).toEqual([]);
+    expect(system.lines).toHaveLength(1);
+    expect(system.lines[0]).toMatchObject({ id: "tramway", directions: ["", ""], shape: [], lengthM: 0, stops: [], routeIds: ["R", "B"] });
+    expect(system.lines[0]!.routes.map((r) => r.id)).toEqual(["R", "B"]);
+    expect(system.patterns.map((p) => p.id)).toEqual(["R", "B"]);
   });
 
   it("tells two lines named alike apart", () => {

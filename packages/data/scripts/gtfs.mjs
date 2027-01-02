@@ -8,16 +8,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { sourceOf } from "../src/core/sources.ts";
 import { parseGtfs } from "../src/gtfs/parse.ts";
+import { arg, fail, zipArg } from "./args.mjs";
 import { fetchFeed, fetchProblem, unzipFeed } from "./fetch.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const { system: name, source } = sourceOf("caltrain");
-
-function arg(name) {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-}
 
 /** One station, train, calendar or shape per line, so a new feed reads as a reviewable diff. */
 function stringify(data) {
@@ -34,12 +30,11 @@ function stringify(data) {
 
 const operator = (arg("operator") ?? "CT").toUpperCase();
 if (!source.operators.includes(operator)) {
-  console.error(`Only ${source.operators.join(", ")} is parsed so far; got ${operator}.`);
-  process.exit(1);
+  fail(`Only ${source.operators.join(", ")} is parsed so far; got ${operator}.`);
 }
 
 let zip;
-const zipPath = arg("zip");
+const zipPath = zipArg();
 if (zipPath) {
   zip = new Uint8Array(readFileSync(zipPath));
 } else {
@@ -48,8 +43,7 @@ if (zipPath) {
     zip = await fetchFeed(source, label);
   } catch (e) {
     // The message only: nothing here may print the address, which carries the key.
-    console.error(`${fetchProblem(e, label)}. generated/${name}.json was left as it is.`);
-    process.exit(1);
+    fail(`${fetchProblem(e, label)}. generated/${name}.json was left as it is.`);
   }
 }
 

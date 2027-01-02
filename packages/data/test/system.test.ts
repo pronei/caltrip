@@ -1,20 +1,9 @@
-/**
- * The `system` command, run as a developer runs it. Only a 511 source is safe to run this way: a `url` system without
- * `--zip` would make a real request, since Node 24's `--permission` does not block the network.
- */
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+/** The `system` command, run as a developer runs it. `helpers/run-script.ts` says which runs are safe. */
 import { expect, it } from "vitest";
 import { BUILT_SYSTEMS, PLANNED_SYSTEMS } from "../src/core/registry.ts";
+import { runScript } from "./helpers/run-script.ts";
 
-const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-
-/**
- * Runs the script with no environment, and with leave to read only this package and the installed ones. apps/web/.env
- * is out of its reach, so a 511 source has no key and fails before any request, whatever the script does.
- */
-const system = (...args: string[]) =>
-  spawnSync(process.execPath, ["--permission", `--allow-fs-read=${path("../")}`, `--allow-fs-read=${path("../../../node_modules/")}`, path("../scripts/system.mjs"), ...args], { env: {}, encoding: "utf8" });
+const system = (...args: string[]) => runScript("system.mjs", ...args);
 
 it("refuses a system that comes out of the regional download, before looking for the key", () => {
   const { status, stdout, stderr } = system("--system", "bart");

@@ -9,17 +9,8 @@ import { readSystem } from "../src/core/read.ts";
 import { BUILT_SYSTEMS, PLANNED_SYSTEMS, systemEntry } from "../src/core/registry.ts";
 import { sourceOf } from "../src/core/sources.ts";
 import { summarize } from "../src/core/summary.ts";
+import { arg, fail, zipArg } from "./args.mjs";
 import { fetchFeed, fetchProblem, unzipFeed } from "./fetch.mjs";
-
-function arg(name) {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-}
-
-function fail(message) {
-  console.error(message);
-  process.exit(1);
-}
 
 const id = arg("system");
 const entry = id && systemEntry(id);
@@ -29,10 +20,7 @@ if (!entry || !source) {
   fail(`${id ? `Unknown system ${id}.` : "Name a system with --system <id>."} Known systems: ${ids}.`);
 }
 
-const zipPath = arg("zip");
-// A forgotten path, or one given with "=", must not turn into a download.
-if (process.argv.some((a) => a.startsWith("--zip="))) fail("--zip takes a space, not =: --zip <path>.");
-if (!zipPath && process.argv.includes("--zip")) fail("--zip needs a path.");
+const zipPath = zipArg();
 
 // A 511 download that isn't named for one of the system's own agencies is the regional one, with many agencies in it; the reader takes one.
 const { kind, feed, operators } = source.source;

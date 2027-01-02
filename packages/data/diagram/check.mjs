@@ -1,7 +1,8 @@
 // Checks packages/data/diagram/layout.json against packages/data/generated/network.json with no network.
 // Plain ESM so tools/map/check-assets.mjs and @caltrip/data/diagram share the exact same rules.
 
-const SYSTEMS = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+import { BUILT_SYSTEMS } from "../src/core/registry.ts";
+
 const NAME_SIDES = new Set(["N", "NE", "E", "SE", "S", "SW", "W", "NW"]);
 const CHANGE_METRES = 450;
 const EARTH_R = 6371008.8;
@@ -54,7 +55,7 @@ export function changesOf(network) {
       if (near) add(near[0], "caltrain");
     }
   }
-  return new Map([...found].map(([id, set]) => [id, SYSTEMS.filter((sys) => set.has(sys))]));
+  return new Map([...found].map(([id, set]) => [id, BUILT_SYSTEMS.map((s) => s.id).filter((sys) => set.has(sys))]));
 }
 
 function isCell(c, grid) {

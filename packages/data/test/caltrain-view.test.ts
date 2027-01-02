@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readSystem } from "../src/core/read.ts";
 import { systemEntry } from "../src/core/registry.ts";
@@ -6,6 +6,7 @@ import { sourceOf } from "../src/core/sources.ts";
 import { caltrainSchedule } from "../src/gtfs/caltrain-view.ts";
 import { parseGtfs, type GtfsFiles } from "../src/gtfs/parse.ts";
 import { caltrainFeed, caltrainFeedWithRiders } from "./fixtures/caltrain-feed.ts";
+import { reachedFrom } from "./helpers/imports.ts";
 
 const parse = (files: GtfsFiles) => parseGtfs(files, { operator: "CT" });
 const read = (files: GtfsFiles) => readSystem(files, systemEntry("caltrain")!, sourceOf("caltrain")!, { keepUnserved: true });
@@ -28,9 +29,14 @@ describe("Caltrain's view of the core", () => {
   });
 
   it("fails on a route it has no service for, whatever its type", () => {
-    expect(() => parse(plus(caltrainFeed, "routes.txt", "Baby Bullet,CT,Baby Bullet,,2,,"))).toThrow(/Unknown Caltrain route Baby Bullet/);
-    // The reader leaves a bus route out, so only the view can notice it.
-    expect(() => parse(plus(caltrainFeed, "routes.txt", "Shuttle,CT,Shuttle,,3,,"))).toThrow(/Unknown Caltrain route Shuttle: its route_type is 3, .*core\/sources\.ts/);
+    expect(() => parse(plus(caltrainFeed, "routes.txt", "Baby Bullet,CT,Baby Bullet,,2,,"))).toThrow(/^Unknown Caltrain route Baby Bullet$/);
+    expect(() => parse(plus(caltrainFeed, "routes.txt", "Shuttle,CT,Shuttle,,3,,"))).toThrow(/^Unknown Caltrain route Shuttle$/);
+  });
+
+  it("reads a route it knows whatever type the feed gives it", () => {
+    const routes = caltrainFeed["routes.txt"]!.replace("Express,CT,Express,,2,", "Express,CT,Express,,102,");
+    expect(routes).not.toBe(caltrainFeed["routes.txt"]);
+    expect(parse({ ...caltrainFeed, "routes.txt": routes })).toEqual(parse(caltrainFeed));
   });
 
   it("fails on a train whose route isn't in the feed, so a station only it calls at can't go missing", () => {
@@ -97,9 +103,12 @@ describe("Caltrain's view of the core", () => {
   });
 });
 
-it("keeps the core's build-time files out of the app's entry points", () => {
-  for (const file of ["index.ts", "network/index.ts", "gtfs/query.ts", "gtfs/origin.ts", "gtfs/caltrain-fares.ts"]) {
-    // core/read also covers core/read-fares. core/fares may reach an island. The parser and the view bring the reader with them.
-    expect(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), file).not.toMatch(/core\/(sources|read|summary)|gtfs\/parse|["']\.\/parse|caltrain-view/);
-  }
+it.each(["index.ts", "network/index.ts"])("keeps the build-time files out of everything %s reaches", (entry) => {
+  const reached = reachedFrom(new URL(`../src/${entry}`, import.meta.url), { lazy: true });
+  // core/fares may reach an island. The walk does get that far, and into the network's types.
+  expect(reached).toContain("core/registry.ts");
+  if (entry === "index.ts") expect(reached).toContain("core/fares.ts");
+  const buildTime = ["core/sources.ts", "core/read.ts", "core/read-fares.ts", "core/summary.ts", "gtfs/parse.ts", "gtfs/caltrain-view.ts", "gtfs/tables.ts"];
+  for (const file of buildTime) expect(existsSync(new URL(`../src/${file}`, import.meta.url)), file).toBe(true);
+  expect(reached.filter((file) => buildTime.includes(file))).toEqual([]);
 });

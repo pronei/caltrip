@@ -103,7 +103,7 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
 
 /** Whether a route of the feed is one of this system's. */
 function picked(r: Row, source: ReadSource): boolean {
-  return source.routeTypes.includes(r.route_type!)
+  return (!source.routeTypes || source.routeTypes.includes(r.route_type!))
     && (!source.shortNames || source.shortNames.includes(r.route_short_name!))
     && !source.skip?.test(r.route_short_name || r.route_long_name || "");
 }

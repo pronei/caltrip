@@ -14,8 +14,8 @@ export interface SystemSource {
   /** A registry id. */
   system: string;
   source: Source;
-  /** The GTFS route types that are this system's. */
-  routeTypes: string[];
+  /** The GTFS route types that are this system's. Left out, routes of every type are. */
+  routeTypes?: string[];
   /** Only the routes with these short names. */
   shortNames?: string[];
   /** Routes to leave out, by name. */
@@ -38,7 +38,8 @@ const NCTD_GTFS_URL = "https://lfportal.nctd.org/staticGTFS/google_transit.zip";
 
 /** One entry per registered system, in the registry's order. */
 export const SOURCES: readonly SystemSource[] = [
-  { system: "caltrain", source: { kind: "511", feed: "CT", operators: ["CT"] }, routeTypes: ["2"], groupBy: "system" },
+  // Caltrain's download holds its own routes and no others, so none is left out for its type.
+  { system: "caltrain", source: { kind: "511", feed: "CT", operators: ["CT"] }, groupBy: "system" },
   { system: "bart", source: { kind: "511", feed: "RG", operators: ["BA"] }, routeTypes: ["1", "2", "400", "401"], groupBy: "color" },
   // VTA's special-event services (Event-Green, Event-Orange, Event-Special) run on the regular lines' track.
   { system: "vta", source: { kind: "511", feed: "RG", operators: ["SC"] }, routeTypes: TRAM, skip: /^event\b/i },

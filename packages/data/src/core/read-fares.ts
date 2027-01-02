@@ -13,6 +13,13 @@ export function readFarePolicy(files: GtfsFiles): FarePolicy {
   const rules = parseCsv(files["fare_rules.txt"] ?? "");
   const zoned = rules.filter((r) => r.origin_id && r.destination_id);
   if (fares.length && zoned.length) {
+    // A zone id may hold a hyphen, so two pairs can share a key ("A-B" to "C", "A" to "B-C"): one's price would be the other's.
+    const originOf = new Map<string, string>();
+    for (const r of zoned) {
+      const key = `${r.origin_id}-${r.destination_id}`;
+      if ((originOf.get(key) ?? r.origin_id) !== r.origin_id) return { kind: "none" };
+      originOf.set(key, r.origin_id!);
+    }
     const adult: Record<string, number> = {};
     for (const f of fares) {
       for (const r of zoned) if (r.fare_id === f.id) adult[`${r.origin_id}-${r.destination_id}`] = f.price;

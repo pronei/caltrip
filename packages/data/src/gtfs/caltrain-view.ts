@@ -70,13 +70,6 @@ export function caltrainSchedule(read: SystemFeed, files: GtfsFiles, opts: Parse
     if (!service) throw new Error(`Unknown Caltrain route ${id}`);
     serviceOf.set(id, service);
   }
-  // The reader leaves out a route whose type the source doesn't list, and its trains, without a note. They must not go
-  // missing without a word. (A train on a route the feed doesn't have is a note, thrown above.)
-  for (const r of required(files, "routes.txt")) {
-    if (!serviceOf.has(r.route_id!)) {
-      throw new Error(`Unknown Caltrain route ${r.route_id}: its route_type is ${r.route_type || "missing"}, not one of the source's routeTypes (core/sources.ts)`);
-    }
-  }
 
   const stopRows = required(files, "stops.txt");
   const zoneNumber = readZoneNumbers(files);
