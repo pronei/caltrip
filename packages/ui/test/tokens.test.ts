@@ -68,7 +68,7 @@ describe("system colours", () => {
     if (!tok) throw new Error(`no colour ${name}`);
     return typeof tok.value === "string" ? tok.value : tok.value[theme];
   };
-  const SYSTEMS = ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail"];
+  const SYSTEMS = ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail", "system-sacrt"];
   for (const name of SYSTEMS) {
     for (const theme of ["light", "dark"] as const) {
       it(`${name} is 3:1 against land and water in the ${theme} theme`, () => {
@@ -77,6 +77,13 @@ describe("system colours", () => {
       });
     }
   }
+  it("SacRT's is no other system's, nor signal's, in either theme", () => {
+    for (const theme of ["light", "dark"] as const) {
+      for (const other of ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail", "signal"]) {
+        expect(deltaE76(color("system-sacrt", theme), color(other, theme))).toBeGreaterThanOrEqual(25);
+      }
+    }
+  });
   it("each is in tokens.css", () => {
     for (const name of SYSTEMS) expect(css).toContain(`--ct-${name}:`);
   });
@@ -114,7 +121,7 @@ describe("traffic ramp", () => {
     }
     it(`no step is mistaken for a system's line in the ${theme} theme`, () => {
       for (const name of STEPS) {
-        for (const sys of ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail"]) {
+        for (const sys of ["system-bart", "system-vta", "system-muni", "system-ferry", "system-rail", "system-sacrt"]) {
           expect(deltaE76(color(name, theme), color(sys, theme))).toBeGreaterThanOrEqual(15);
         }
       }
