@@ -1,9 +1,11 @@
 // Command feedstat measures a recording of every feed (scripts/record.sh with
 // FEEDS=all) against the network file, trims its regional frames to the
-// systems the map draws.
+// systems the map draws. sacrt says what a recording of SacRT's feeds
+// (scripts/record-sacrt.sh) holds of light rail.
 //
 //	go run ./cmd/feedstat measure <dir> --network <network.json>
 //	go run ./cmd/feedstat trim <dir> --network <network.json>
+//	go run ./cmd/feedstat sacrt <dir> --gtfs <google_transit.zip>
 //
 // measure prints Markdown: the regional responses' sizes, which systems'
 // trips carry positions or predictions, how fresh Caltrain's entries in the
@@ -36,16 +38,27 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) < 2 {
-		return errors.New("usage: feedstat measure|trim <dir> --network <network.json>")
+		return errors.New("usage: feedstat measure|trim <dir> --network <network.json>, or feedstat sacrt <dir> --gtfs <google_transit.zip>")
 	}
 	cmd, target := args[0], args[1]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	networkPath := fs.String("network", "", "packages/data/generated/network.json")
+	gtfsPath := fs.String("gtfs", "", "SacRT's GTFS zip, recorded with the feeds")
 	if err := fs.Parse(args[2:]); err != nil {
 		return err
 	}
 	switch cmd {
 	case "measure", "trim":
+	case "sacrt":
+		if *gtfsPath == "" {
+			return errors.New("--gtfs is required")
+		}
+		s, err := measureSacRT(target, *gtfsPath)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(out, s)
+		return err
 	default:
 		return fmt.Errorf("unknown command %q", cmd)
 	}
