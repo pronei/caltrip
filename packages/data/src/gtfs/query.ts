@@ -3,7 +3,9 @@
  * stops, what it costs, where trains should be. Takes the compact JSON so the
  * same code runs at build time, in tests and in `services/live`'s fixtures.
  */
+import { fareBetween } from "../core/fares.ts";
 import { mergeDepartures, type ScheduledDeparture } from "../live/merge.ts";
+import { caltrainFares } from "./caltrain-fares.ts";
 import { firstDeparture, lastDeparture, nextTrips, runsOn, type PairTrip } from "./pair.ts";
 import { localParts, previousDate, toLocalIso, toMinutes } from "../time.ts";
 import type { Departure, Direction, Fare, RealtimeSnapshot, ScheduleData, ScheduleTrain, Station, TrainStop, VehiclePosition } from "../types.ts";
@@ -195,9 +197,9 @@ export function createSchedule(data: ScheduleData): Schedule {
 
   function fare(from: string, to: string): Fare {
     const [a, b] = [need(from).zone, need(to).zone];
-    const amount = data.fares[`${a}-${b}`];
-    if (amount === undefined) throw new Error(`No fare for zone ${a} → ${b}`);
-    return { amount, currency: "USD", zones: Math.abs(a - b) + 1, provenance: "schedule" };
+    const priced = fareBetween(caltrainFares(data), { id: from, fareZone: String(a) }, { id: to, fareZone: String(b) });
+    if (!priced) throw new Error(`No fare for zone ${a} → ${b}`);
+    return { amount: priced.amount, currency: priced.currency, zones: Math.abs(a - b) + 1, provenance: priced.provenance };
   }
 
   const lines = new Map<string, Line>();

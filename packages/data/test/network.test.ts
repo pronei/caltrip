@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import network from "../generated/network.json";
-import { interchangesOf, lineById, SYSTEMS, SYSTEM_DEFAULT_ON, SYSTEM_NAME, type Network } from "../src/network/index.ts";
+import { interchangesOf, lineById, SYSTEMS, SYSTEM_DEFAULT_ON, SYSTEM_NAME, type LngLat, type Network, type NetworkLine, type NetworkStation, type NetworkSystem, type NetworkTrip, type StationRank, type SystemId } from "../src/network/index.ts";
 
 const tiny: Network = {
   about: { feed: "RG", version: "t", built: "2026-11-24T00:00:00Z", weekday: "20261125", saturday: "20261128" },
@@ -46,5 +46,37 @@ describe("the committed network", () => {
       expect(has.has(0), s.id).toBe(true);
       if (["caltrain", "bart", "vta", "muni"].includes(s.id)) expect([...has].sort(), s.id).toEqual([0, 1, 2]);
     }
+  });
+  it("the committed files still fit the types, key for key", () => {
+    const n = network as unknown as Network;
+    expect(Object.keys(n.systems[1]!.lines[0]!).sort()).toEqual(["color", "id", "lengthM", "name", "routeIds", "shape", "stops"]);
+    expect(Object.keys(n.systems[1]!.stations[0]!).sort()).toEqual(["id", "lat", "lon", "name", "rank", "stopIds"]);
+  });
+});
+
+/** One flat object type, so a view written as an intersection compares with a literal one key by key. */
+type Flat<T> = { [K in keyof T]: T[K] };
+
+// The JSON's shapes written out: a change to a core type that would reach the network's files fails `tsc` here.
+interface LineShape { id: string; name: string; color: string; routeIds: string[]; shape: LngLat[]; lengthM: number; stops: { station: string; alongM: number }[] }
+interface StationShape { id: string; name: string; lon: number; lat: number; rank: StationRank; stopIds: string[] }
+interface SystemShape { id: SystemId; operators: string[]; lines: LineShape[]; stations: StationShape[] }
+interface TripShape { id: string; system: SystemId; line: string; days: ("weekday" | "saturday" | "sunday")[]; stops: [station: string, time: string][] }
+
+describe("the network's types, as views of the core (checked by tsc)", () => {
+  it("leaves the core's own fields out, and every station has a rank", () => {
+    expectTypeOf<NetworkLine>().not.toHaveProperty("routes");
+    expectTypeOf<NetworkLine>().not.toHaveProperty("directions");
+    expectTypeOf<NetworkStation["rank"]>().toEqualTypeOf<StationRank>();
+    expectTypeOf<{ rank?: StationRank }>().not.toExtend<Pick<NetworkStation, "rank">>();
+  });
+  it("has the JSON's fields, types and optionality exactly", () => {
+    expectTypeOf<Flat<NetworkLine>>().toEqualTypeOf<Flat<LineShape>>();
+    expectTypeOf<Flat<NetworkStation>>().toEqualTypeOf<Flat<StationShape>>();
+    expectTypeOf<Flat<NetworkTrip>>().toEqualTypeOf<Flat<TripShape>>();
+    // A system nests the line and station views, which the two checks above hold to their shapes.
+    expectTypeOf<keyof NetworkSystem>().toEqualTypeOf<keyof SystemShape>();
+    expectTypeOf<NetworkSystem>().toExtend<SystemShape>();
+    expectTypeOf<SystemShape>().toExtend<NetworkSystem>();
   });
 });

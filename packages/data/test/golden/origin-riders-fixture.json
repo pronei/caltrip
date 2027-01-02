@@ -1,0 +1,752 @@
+{
+  "san-francisco": {
+    "station": "san-francisco",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "san-francisco",
+                "departs": "06:00"
+              },
+              {
+                "stationId": "22nd-street",
+                "departs": "06:05"
+              },
+              {
+                "stationId": "south-san-francisco",
+                "departs": "06:12"
+              },
+              {
+                "stationId": "north",
+                "departs": "06:20"
+              },
+              {
+                "stationId": "california-avenue",
+                "departs": "06:26"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          },
+          {
+            "number": 501,
+            "service": "express",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "san-francisco",
+                "departs": "06:00"
+              },
+              {
+                "stationId": "north",
+                "departs": "06:11",
+                "arrives": "06:10"
+              },
+              {
+                "stationId": "mountain-view",
+                "departs": "06:15"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:21",
+                "arrives": "06:20"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:30"
+              }
+            ]
+          }
+        ]
+      },
+      "holiday": {
+        "days": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "start": "",
+        "end": "",
+        "added": [
+          "20261126"
+        ],
+        "removed": [],
+        "description": "Holiday extra",
+        "trains": [
+          {
+            "number": 601,
+            "service": "weekend",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "san-francisco",
+                "departs": "09:00"
+              },
+              {
+                "stationId": "south-san-francisco",
+                "departs": "09:12"
+              },
+              {
+                "stationId": "north",
+                "departs": "09:20"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "22nd-street": 4,
+      "south-san-francisco": 4,
+      "north": 4,
+      "california-avenue": 6.25,
+      "mountain-view": 6.25,
+      "south": 6.25
+    },
+    "provenance": "schedule"
+  },
+  "22nd-street": {
+    "station": "22nd-street",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "22nd-street",
+                "departs": "06:05"
+              },
+              {
+                "stationId": "south-san-francisco",
+                "departs": "06:12"
+              },
+              {
+                "stationId": "north",
+                "departs": "06:20"
+              },
+              {
+                "stationId": "california-avenue",
+                "departs": "06:26"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          },
+          {
+            "number": 102,
+            "service": "local",
+            "direction": "nb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "22nd-street",
+                "departs": "24:25"
+              },
+              {
+                "stationId": "san-francisco",
+                "departs": "24:31"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 4,
+      "south-san-francisco": 4,
+      "north": 4,
+      "california-avenue": 6.25,
+      "mountain-view": 6.25,
+      "south": 6.25
+    },
+    "provenance": "schedule"
+  },
+  "south-san-francisco": {
+    "station": "south-san-francisco",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "south-san-francisco",
+                "departs": "06:12"
+              },
+              {
+                "stationId": "north",
+                "departs": "06:20"
+              },
+              {
+                "stationId": "california-avenue",
+                "departs": "06:26"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          }
+        ]
+      },
+      "holiday": {
+        "days": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "start": "",
+        "end": "",
+        "added": [
+          "20261126"
+        ],
+        "removed": [],
+        "description": "Holiday extra",
+        "trains": [
+          {
+            "number": 601,
+            "service": "weekend",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "south-san-francisco",
+                "departs": "09:12"
+              },
+              {
+                "stationId": "north",
+                "departs": "09:20"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 4,
+      "22nd-street": 4,
+      "north": 4,
+      "california-avenue": 6.25,
+      "mountain-view": 6.25,
+      "south": 6.25
+    },
+    "provenance": "schedule"
+  },
+  "north": {
+    "station": "north",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 501,
+            "service": "express",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "north",
+                "departs": "06:11",
+                "arrives": "06:10"
+              },
+              {
+                "stationId": "mountain-view",
+                "departs": "06:15"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:21",
+                "arrives": "06:20"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:30"
+              }
+            ]
+          },
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "north",
+                "departs": "06:20"
+              },
+              {
+                "stationId": "california-avenue",
+                "departs": "06:26"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          },
+          {
+            "number": 102,
+            "service": "local",
+            "direction": "nb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "north",
+                "departs": "24:10"
+              },
+              {
+                "stationId": "22nd-street",
+                "departs": "24:25"
+              },
+              {
+                "stationId": "san-francisco",
+                "departs": "24:31"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 4,
+      "22nd-street": 4,
+      "south-san-francisco": 4,
+      "california-avenue": 6.25,
+      "mountain-view": 6.25,
+      "south": 6.25
+    },
+    "provenance": "schedule"
+  },
+  "california-avenue": {
+    "station": "california-avenue",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "california-avenue",
+                "departs": "06:26"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          },
+          {
+            "number": 102,
+            "service": "local",
+            "direction": "nb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "california-avenue",
+                "departs": "24:02"
+              },
+              {
+                "stationId": "north",
+                "departs": "24:10"
+              },
+              {
+                "stationId": "22nd-street",
+                "departs": "24:25"
+              },
+              {
+                "stationId": "san-francisco",
+                "departs": "24:31"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 5.75,
+      "22nd-street": 5.75,
+      "south-san-francisco": 5.75,
+      "north": 5.75,
+      "mountain-view": 4,
+      "south": 4
+    },
+    "provenance": "schedule"
+  },
+  "mountain-view": {
+    "station": "mountain-view",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 501,
+            "service": "express",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "mountain-view",
+                "departs": "06:15"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:21",
+                "arrives": "06:20"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:30"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 5.75,
+      "22nd-street": 5.75,
+      "south-san-francisco": 5.75,
+      "north": 5.75,
+      "california-avenue": 4,
+      "south": 4
+    },
+    "provenance": "schedule"
+  },
+  "south": {
+    "station": "south",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [
+          "20260214",
+          "20261212"
+        ],
+        "removed": [
+          "20260704",
+          "20261126"
+        ],
+        "description": "Weekday",
+        "trains": [
+          {
+            "number": 501,
+            "service": "express",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "south",
+                "departs": "06:21",
+                "arrives": "06:20"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:30"
+              }
+            ]
+          },
+          {
+            "number": 401,
+            "service": "limited",
+            "direction": "sb",
+            "origin": "san-francisco",
+            "stops": [
+              {
+                "stationId": "south",
+                "departs": "06:40"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "06:55"
+              }
+            ]
+          },
+          {
+            "number": 801,
+            "service": "south-county",
+            "direction": "sb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "south",
+                "departs": "17:00"
+              },
+              {
+                "stationId": "san-jose-diridon",
+                "departs": "17:12"
+              }
+            ]
+          },
+          {
+            "number": 102,
+            "service": "local",
+            "direction": "nb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "south",
+                "departs": "23:50"
+              },
+              {
+                "stationId": "california-avenue",
+                "departs": "24:02"
+              },
+              {
+                "stationId": "north",
+                "departs": "24:10"
+              },
+              {
+                "stationId": "22nd-street",
+                "departs": "24:25"
+              },
+              {
+                "stationId": "san-francisco",
+                "departs": "24:31"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "san-francisco": 5.75,
+      "22nd-street": 5.75,
+      "south-san-francisco": 5.75,
+      "north": 5.75,
+      "california-avenue": 4,
+      "mountain-view": 4
+    },
+    "provenance": "schedule"
+  },
+  "san-jose-diridon": {
+    "station": "san-jose-diridon",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {},
+    "fares": {},
+    "provenance": "schedule"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "about": {
+    "bbox": [
+      -122.6,
+      36.95,
+      -121.45,
+      37.85
+    ],
+    "sources": [
+      {
+        "agency": "bart",
+        "name": "BART",
+        "operator": "BA",
+        "feed": "RG",
+        "version": "FIXTURE-RG-1",
+        "stations": 3
+      },
+      {
+        "agency": "vta",
+        "name": "VTA light rail",
+        "operator": "SC",
+        "feed": "RG",
+        "version": "FIXTURE-RG-1",
+        "stations": 0
+      }
+    ]
+  },
+  "stops": [
+    {
+      "id": "bart:mlbr",
+      "name": "Millbrae",
+      "agency": "bart",
+      "lat": 37.6,
+      "lon": -122.4
+    },
+    {
+      "id": "bart:sbrn",
+      "name": "San Bruno",
+      "agency": "bart",
+      "lat": 37.62,
+      "lon": -122.38
+    },
+    {
+      "id": "bart:ssan",
+      "name": "South San Francisco",
+      "agency": "bart",
+      "lat": 37.64,
+      "lon": -122.36
+    }
+  ]
+}

@@ -1,0 +1,400 @@
+{
+  "operator": "CT",
+  "agency": "Caltrain",
+  "timezone": "America/Los_Angeles",
+  "feed": {
+    "version": "1",
+    "start": "20260101",
+    "end": "20261231",
+    "publisher": "511 SF Bay",
+    "fetchedAt": ""
+  },
+  "stations": [
+    {
+      "id": "san-francisco",
+      "gtfsId": "sf",
+      "name": "San Francisco",
+      "short": "SF",
+      "zone": 2,
+      "lat": 37.5,
+      "lon": -122.4,
+      "express": true,
+      "platforms": {
+        "nb": "sf-n",
+        "sb": "sf-s"
+      }
+    },
+    {
+      "id": "22nd-street",
+      "gtfsId": "22",
+      "name": "22nd Street",
+      "short": "22nd St",
+      "zone": 2,
+      "lat": 37.45,
+      "lon": -122.35,
+      "express": false,
+      "platforms": {
+        "nb": "22-n",
+        "sb": "22-s"
+      }
+    },
+    {
+      "id": "south-san-francisco",
+      "gtfsId": "ssf",
+      "name": "South San Francisco",
+      "short": "S. SF",
+      "zone": 2,
+      "lat": 37.4,
+      "lon": -122.3,
+      "express": false,
+      "platforms": {
+        "nb": "ssf-n",
+        "sb": "ssf-s"
+      }
+    },
+    {
+      "id": "north",
+      "gtfsId": "north",
+      "name": "North",
+      "short": "North",
+      "zone": 2,
+      "lat": 37.2,
+      "lon": -122.1,
+      "express": true,
+      "platforms": {
+        "nb": "north-n",
+        "sb": "north-s"
+      }
+    },
+    {
+      "id": "california-avenue",
+      "gtfsId": "cal",
+      "name": "California Avenue",
+      "short": "California Ave",
+      "zone": 10,
+      "lat": 37.3,
+      "lon": -122.08,
+      "express": false,
+      "platforms": {
+        "nb": "cal-n",
+        "sb": "cal-s"
+      }
+    },
+    {
+      "id": "mountain-view",
+      "gtfsId": "mv",
+      "name": "Mountain View",
+      "short": "Mtn View",
+      "zone": 10,
+      "lat": 37.15,
+      "lon": -122.05,
+      "express": true,
+      "platforms": {
+        "nb": "mv-n",
+        "sb": "mv-s"
+      }
+    },
+    {
+      "id": "south",
+      "gtfsId": "south",
+      "name": "South",
+      "short": "South",
+      "zone": 10,
+      "lat": 37.1,
+      "lon": -122,
+      "express": true,
+      "platforms": {
+        "nb": "south-n",
+        "sb": "south-s"
+      },
+      "elevators": [
+        {
+          "id": "E1",
+          "name": "South Northbound"
+        }
+      ]
+    },
+    {
+      "id": "san-jose-diridon",
+      "gtfsId": "sj",
+      "name": "San Jose Diridon",
+      "short": "SJ Diridon",
+      "zone": 4,
+      "lat": 37,
+      "lon": -121.9,
+      "express": true,
+      "platforms": {
+        "nb": "sj-n",
+        "sb": "sj-s"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "South County",
+      "service": "south-county",
+      "color": "#fef0b5",
+      "textColor": "#000000"
+    },
+    {
+      "id": "Local Weekend",
+      "service": "weekend",
+      "color": "#d3d3d3",
+      "textColor": "#000000"
+    },
+    {
+      "id": "R2",
+      "service": "limited",
+      "color": "#00a0b0",
+      "textColor": "#ffffff"
+    },
+    {
+      "id": "Local Weekday",
+      "service": "local",
+      "color": "#000000",
+      "textColor": "#ffffff"
+    },
+    {
+      "id": "Express",
+      "service": "express",
+      "color": "#ce202f",
+      "textColor": "#ffffff"
+    }
+  ],
+  "calendars": {
+    "holiday": {
+      "days": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "start": "",
+      "end": "",
+      "added": [
+        "20261126"
+      ],
+      "removed": [],
+      "description": "Holiday extra"
+    },
+    "wk": {
+      "days": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "start": "20260101",
+      "end": "20261231",
+      "added": [
+        "20260214",
+        "20261212"
+      ],
+      "removed": [
+        "20260704",
+        "20261126"
+      ],
+      "description": "Weekday"
+    }
+  },
+  "trains": [
+    {
+      "number": 401,
+      "service": "limited",
+      "direction": "sb",
+      "stops": [
+        {
+          "stationId": "san-francisco",
+          "departs": "06:00"
+        },
+        {
+          "stationId": "22nd-street",
+          "departs": "06:05"
+        },
+        {
+          "stationId": "south-san-francisco",
+          "departs": "06:12"
+        },
+        {
+          "stationId": "north",
+          "departs": "06:20"
+        },
+        {
+          "stationId": "california-avenue",
+          "departs": "06:26"
+        },
+        {
+          "stationId": "south",
+          "departs": "06:40"
+        },
+        {
+          "stationId": "san-jose-diridon",
+          "departs": "06:55"
+        }
+      ],
+      "tripId": "401",
+      "routeId": "R2",
+      "calendarId": "wk",
+      "shapeId": "s2"
+    },
+    {
+      "number": 501,
+      "service": "express",
+      "direction": "sb",
+      "stops": [
+        {
+          "stationId": "san-francisco",
+          "departs": "06:00"
+        },
+        {
+          "stationId": "north",
+          "departs": "06:11",
+          "arrives": "06:10"
+        },
+        {
+          "stationId": "mountain-view",
+          "departs": "06:15"
+        },
+        {
+          "stationId": "south",
+          "departs": "06:21",
+          "arrives": "06:20"
+        },
+        {
+          "stationId": "san-jose-diridon",
+          "departs": "06:30"
+        }
+      ],
+      "tripId": "501",
+      "routeId": "Express",
+      "calendarId": "wk",
+      "shapeId": "s1"
+    },
+    {
+      "number": 601,
+      "service": "weekend",
+      "direction": "sb",
+      "stops": [
+        {
+          "stationId": "san-francisco",
+          "departs": "09:00"
+        },
+        {
+          "stationId": "south-san-francisco",
+          "departs": "09:12"
+        },
+        {
+          "stationId": "north",
+          "departs": "09:20"
+        }
+      ],
+      "tripId": "T601",
+      "routeId": "Local Weekend",
+      "calendarId": "holiday"
+    },
+    {
+      "number": 801,
+      "service": "south-county",
+      "direction": "sb",
+      "stops": [
+        {
+          "stationId": "south",
+          "departs": "17:00"
+        },
+        {
+          "stationId": "san-jose-diridon",
+          "departs": "17:12"
+        }
+      ],
+      "tripId": "S801",
+      "routeId": "South County",
+      "calendarId": "wk"
+    },
+    {
+      "number": 102,
+      "service": "local",
+      "direction": "nb",
+      "stops": [
+        {
+          "stationId": "south",
+          "departs": "23:50"
+        },
+        {
+          "stationId": "california-avenue",
+          "departs": "24:02"
+        },
+        {
+          "stationId": "north",
+          "departs": "24:10"
+        },
+        {
+          "stationId": "22nd-street",
+          "departs": "24:25"
+        },
+        {
+          "stationId": "san-francisco",
+          "departs": "24:31"
+        }
+      ],
+      "tripId": "M102",
+      "routeId": "Local Weekday",
+      "calendarId": "wk"
+    }
+  ],
+  "shapes": {
+    "s1": [
+      [
+        -122.1,
+        37.2
+      ],
+      [
+        -122.07123,
+        37.14123
+      ],
+      [
+        -122,
+        37.1
+      ]
+    ],
+    "s2": [
+      [
+        -122,
+        37.1
+      ],
+      [
+        -122.1,
+        37.2
+      ]
+    ]
+  },
+  "fares": {
+    "2-2": 4,
+    "2-10": 6.25,
+    "10-2": 5.75,
+    "10-10": 4
+  },
+  "reducedFares": {
+    "9": {
+      "2-2": 0.5,
+      "10-10": 0.5
+    },
+    "Senior": {
+      "2-2": 1.75,
+      "2-10": 3.05,
+      "10-2": 2.8,
+      "10-10": 1.75
+    },
+    "Youth": {
+      "2-2": 2,
+      "2-10": 3.1,
+      "10-2": 2.85,
+      "10-10": 2
+    }
+  }
+}

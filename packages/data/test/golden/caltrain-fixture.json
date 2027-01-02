@@ -1,0 +1,140 @@
+{
+  "operator": "CT",
+  "agency": "Caltrain",
+  "timezone": "America/Los_Angeles",
+  "feed": {
+    "version": "1",
+    "start": "20260101",
+    "end": "20261231",
+    "publisher": "511 SF Bay",
+    "fetchedAt": ""
+  },
+  "stations": [
+    {
+      "id": "north",
+      "gtfsId": "north",
+      "name": "North",
+      "short": "North",
+      "zone": 1,
+      "lat": 37.2,
+      "lon": -122.1,
+      "express": true,
+      "platforms": {
+        "nb": "1n",
+        "sb": "1s"
+      }
+    },
+    {
+      "id": "south",
+      "gtfsId": "south",
+      "name": "South",
+      "short": "South",
+      "zone": 2,
+      "lat": 37.1,
+      "lon": -122,
+      "express": true,
+      "platforms": {
+        "nb": "2n",
+        "sb": "2s"
+      },
+      "elevators": [
+        {
+          "id": "E1",
+          "name": "South Northbound"
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "Express",
+      "service": "express",
+      "color": "#ce202f",
+      "textColor": "#ffffff"
+    },
+    {
+      "id": "Local Weekday",
+      "service": "local",
+      "color": "#000000",
+      "textColor": "#ffffff"
+    }
+  ],
+  "calendars": {
+    "wk": {
+      "days": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "start": "20260101",
+      "end": "20261231",
+      "added": [],
+      "removed": [
+        "20261126"
+      ]
+    }
+  },
+  "trains": [
+    {
+      "number": 501,
+      "service": "express",
+      "direction": "sb",
+      "stops": [
+        {
+          "stationId": "north",
+          "departs": "06:00"
+        },
+        {
+          "stationId": "south",
+          "departs": "06:21",
+          "arrives": "06:20"
+        }
+      ],
+      "tripId": "501",
+      "routeId": "Express",
+      "calendarId": "wk",
+      "shapeId": "s1"
+    },
+    {
+      "number": 102,
+      "service": "local",
+      "direction": "nb",
+      "stops": [
+        {
+          "stationId": "south",
+          "departs": "24:10"
+        },
+        {
+          "stationId": "north",
+          "departs": "24:40"
+        }
+      ],
+      "tripId": "M102",
+      "routeId": "Local Weekday",
+      "calendarId": "wk"
+    }
+  ],
+  "shapes": {
+    "s1": [
+      [
+        -122.1,
+        37.2
+      ],
+      [
+        -122,
+        37.1
+      ]
+    ]
+  },
+  "fares": {
+    "1-1": 4,
+    "1-2": 6.25,
+    "2-1": 6.25,
+    "2-2": 4
+  },
+  "reducedFares": {}
+}

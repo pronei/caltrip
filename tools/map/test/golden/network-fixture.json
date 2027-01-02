@@ -1,0 +1,605 @@
+{
+  "network": {
+    "about": {
+      "feed": "RG",
+      "version": "FIXTURE-RG-1",
+      "built": "2026-11-24T00:00:00Z",
+      "weekday": "20261125",
+      "saturday": "20261128"
+    },
+    "systems": [
+      {
+        "id": "caltrain",
+        "operators": [
+          "CT"
+        ],
+        "lines": [
+          {
+            "id": "caltrain",
+            "name": "Caltrain",
+            "color": "#15171c",
+            "routeIds": [
+              "CT:L1"
+            ],
+            "shape": [
+              [
+                -122.3942,
+                37.7766
+              ],
+              [
+                -122.4,
+                37.60054
+              ],
+              [
+                -122.2766,
+                37.5203
+              ],
+              [
+                -122.2975,
+                37.5375
+              ],
+              [
+                -122.1649,
+                37.4436
+              ]
+            ],
+            "lengthM": 51989,
+            "stops": [
+              {
+                "station": "san-francisco",
+                "alongM": 0
+              },
+              {
+                "station": "millbrae",
+                "alongM": 19584
+              },
+              {
+                "station": "belmont",
+                "alongM": 33652
+              },
+              {
+                "station": "hillsdale",
+                "alongM": 36308
+              },
+              {
+                "station": "palo-alto",
+                "alongM": 51989
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "belmont",
+            "name": "belmont",
+            "lon": -122.2766,
+            "lat": 37.5203,
+            "rank": 2,
+            "stopIds": []
+          },
+          {
+            "id": "hillsdale",
+            "name": "hillsdale",
+            "lon": -122.2975,
+            "lat": 37.5375,
+            "rank": 1,
+            "stopIds": []
+          },
+          {
+            "id": "millbrae",
+            "name": "millbrae",
+            "lon": -122.4,
+            "lat": 37.60054,
+            "rank": 0,
+            "stopIds": [
+              "CT:70011"
+            ]
+          },
+          {
+            "id": "palo-alto",
+            "name": "palo-alto",
+            "lon": -122.1649,
+            "lat": 37.4436,
+            "rank": 0,
+            "stopIds": []
+          },
+          {
+            "id": "san-francisco",
+            "name": "san-francisco",
+            "lon": -122.3942,
+            "lat": 37.7766,
+            "rank": 0,
+            "stopIds": []
+          }
+        ]
+      },
+      {
+        "id": "bart",
+        "operators": [
+          "BA"
+        ],
+        "lines": [
+          {
+            "id": "bart:red",
+            "name": "Red",
+            "color": "#ff0000",
+            "routeIds": [
+              "BA:Red-N",
+              "BA:Red-S"
+            ],
+            "shape": [
+              [
+                -122.4,
+                37.6
+              ],
+              [
+                -122.36,
+                37.64
+              ]
+            ],
+            "lengthM": 5674,
+            "stops": [
+              {
+                "station": "bart:mlbr",
+                "alongM": 0
+              },
+              {
+                "station": "bart:sbrn",
+                "alongM": 2837
+              },
+              {
+                "station": "bart:ssan",
+                "alongM": 5674
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "bart:mlbr",
+            "name": "Millbrae",
+            "lon": -122.4,
+            "lat": 37.6,
+            "rank": 0,
+            "stopIds": [
+              "BA:MLBR",
+              "BA:MLBR-1",
+              "BA:MLBR-2"
+            ]
+          },
+          {
+            "id": "bart:sbrn",
+            "name": "San Bruno",
+            "lon": -122.38,
+            "lat": 37.62,
+            "rank": 2,
+            "stopIds": [
+              "BA:SBRN"
+            ]
+          },
+          {
+            "id": "bart:ssan",
+            "name": "South San Francisco",
+            "lon": -122.36,
+            "lat": 37.64,
+            "rank": 0,
+            "stopIds": [
+              "BA:SSAN"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "vta",
+        "operators": [
+          "SC"
+        ],
+        "lines": [],
+        "stations": []
+      },
+      {
+        "id": "muni",
+        "operators": [
+          "SF"
+        ],
+        "lines": [
+          {
+            "id": "muni:n",
+            "name": "N",
+            "color": "#005b95",
+            "routeIds": [
+              "SF:N"
+            ],
+            "shape": [
+              [
+                -122.5,
+                37.76
+              ],
+              [
+                -122.48864,
+                37.76
+              ],
+              [
+                -122.5,
+                37.76001
+              ]
+            ],
+            "lengthM": 1997,
+            "stops": [
+              {
+                "station": "muni:a",
+                "alongM": 0
+              },
+              {
+                "station": "muni:b",
+                "alongM": 999
+              },
+              {
+                "station": "muni:c",
+                "alongM": 1496
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "muni:a",
+            "name": "Judah St & La Playa",
+            "lon": -122.5,
+            "lat": 37.76009,
+            "rank": 0,
+            "stopIds": [
+              "SF:A",
+              "SF:A1"
+            ]
+          },
+          {
+            "id": "muni:b",
+            "name": "Judah St & 34th Ave",
+            "lon": -122.48864,
+            "lat": 37.76,
+            "rank": 1,
+            "stopIds": [
+              "SF:B"
+            ]
+          },
+          {
+            "id": "muni:c",
+            "name": "Judah St & 40th Ave",
+            "lon": -122.4943,
+            "lat": 37.76001,
+            "rank": 0,
+            "stopIds": [
+              "SF:C"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ferry",
+        "operators": [
+          "SB",
+          "GF"
+        ],
+        "lines": [
+          {
+            "id": "ferry:lssf",
+            "name": "Larkspur Ferry",
+            "color": "",
+            "routeIds": [
+              "GF:LARK"
+            ],
+            "shape": [
+              [
+                -122.51,
+                37.945
+              ],
+              [
+                -122.3933,
+                37.7955
+              ]
+            ],
+            "lengthM": 19526,
+            "stops": [
+              {
+                "station": "ferry:lark",
+                "alongM": 0
+              },
+              {
+                "station": "ferry:sffb",
+                "alongM": 19526
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "ferry:lark",
+            "name": "Larkspur Ferry Terminal",
+            "lon": -122.51,
+            "lat": 37.945,
+            "rank": 0,
+            "stopIds": [
+              "GF:LARK"
+            ]
+          },
+          {
+            "id": "ferry:sffb",
+            "name": "San Francisco Ferry Building",
+            "lon": -122.3933,
+            "lat": 37.7955,
+            "rank": 0,
+            "stopIds": [
+              "GF:SFFB"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rail",
+        "operators": [
+          "CE",
+          "AM"
+        ],
+        "lines": [
+          {
+            "id": "rail:ace",
+            "name": "Altamont Corridor Express",
+            "color": "",
+            "routeIds": [
+              "CE:ACE"
+            ],
+            "shape": [
+              [
+                -122,
+                37.4
+              ],
+              [
+                -122,
+                37.45
+              ],
+              [
+                -122,
+                37.5
+              ],
+              [
+                -121.95,
+                37.55
+              ]
+            ],
+            "lengthM": 18216,
+            "stops": [
+              {
+                "station": "rail:r1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:r2",
+                "alongM": 5560
+              },
+              {
+                "station": "rail:r3",
+                "alongM": 11120
+              },
+              {
+                "station": "rail:r4",
+                "alongM": 18216
+              }
+            ]
+          },
+          {
+            "id": "rail:cc",
+            "name": "Capitol Corridor",
+            "color": "",
+            "routeIds": [
+              "AM:CC"
+            ],
+            "shape": [
+              [
+                -122,
+                37.4
+              ],
+              [
+                -122,
+                37.45
+              ],
+              [
+                -122.00002,
+                37.50003
+              ],
+              [
+                -122.05,
+                37.55
+              ],
+              [
+                -122.05,
+                37.6
+              ]
+            ],
+            "lengthM": 23775,
+            "stops": [
+              {
+                "station": "rail:r1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:r2",
+                "alongM": 5560
+              },
+              {
+                "station": "rail:r3",
+                "alongM": 11123
+              },
+              {
+                "station": "rail:r5",
+                "alongM": 18215
+              },
+              {
+                "station": "rail:r6",
+                "alongM": 23775
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "rail:r1",
+            "name": "Rail South",
+            "lon": -122,
+            "lat": 37.4,
+            "rank": 0,
+            "stopIds": [
+              "CE:R1"
+            ]
+          },
+          {
+            "id": "rail:r2",
+            "name": "Rail Middle",
+            "lon": -122,
+            "lat": 37.45,
+            "rank": 1,
+            "stopIds": [
+              "CE:R2"
+            ]
+          },
+          {
+            "id": "rail:r3",
+            "name": "Rail Fork Station",
+            "lon": -122.00001,
+            "lat": 37.50002,
+            "rank": 0,
+            "stopIds": [
+              "AM:R3",
+              "CE:R3"
+            ]
+          },
+          {
+            "id": "rail:r4",
+            "name": "ACE End",
+            "lon": -121.95,
+            "lat": 37.55,
+            "rank": 0,
+            "stopIds": [
+              "CE:R4"
+            ]
+          },
+          {
+            "id": "rail:r5",
+            "name": "Corridor Quiet",
+            "lon": -122.05,
+            "lat": 37.55,
+            "rank": 2,
+            "stopIds": [
+              "AM:R5"
+            ]
+          },
+          {
+            "id": "rail:r6",
+            "name": "Corridor End",
+            "lon": -122.05,
+            "lat": 37.6,
+            "rank": 0,
+            "stopIds": [
+              "AM:R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "interchanges": {
+      "millbrae": [
+        "bart"
+      ]
+    }
+  },
+  "timetables": {
+    "about": {
+      "feed": "RG",
+      "version": "FIXTURE-RG-1",
+      "built": "2026-11-24T00:00:00Z",
+      "weekday": "20261125",
+      "saturday": "20261128"
+    },
+    "trips": [
+      {
+        "id": "GF:f1",
+        "system": "ferry",
+        "line": "ferry:lssf",
+        "days": [
+          "saturday"
+        ],
+        "stops": [
+          [
+            "ferry:lark",
+            "09:00"
+          ],
+          [
+            "ferry:sffb",
+            "24:30"
+          ]
+        ]
+      },
+      {
+        "id": "CE:a1",
+        "system": "rail",
+        "line": "rail:ace",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "rail:r1",
+            "06:00"
+          ],
+          [
+            "rail:r2",
+            "06:10"
+          ],
+          [
+            "rail:r3",
+            "06:20"
+          ],
+          [
+            "rail:r4",
+            "06:30"
+          ]
+        ]
+      },
+      {
+        "id": "AM:c1",
+        "system": "rail",
+        "line": "rail:cc",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "rail:r1",
+            "07:00"
+          ],
+          [
+            "rail:r2",
+            "07:10"
+          ],
+          [
+            "rail:r3",
+            "07:20"
+          ],
+          [
+            "rail:r5",
+            "07:30"
+          ],
+          [
+            "rail:r6",
+            "07:40"
+          ]
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "ferry: Larkspur Ferry publishes no route_color; drawn in its system's colour",
+    "rail: Altamont Corridor Express publishes no route_color; drawn in its system's colour",
+    "rail: Capitol Corridor publishes no route_color; drawn in its system's colour"
+  ]
+}

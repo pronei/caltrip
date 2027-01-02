@@ -1,0 +1,103 @@
+{
+  "north": {
+    "station": "north",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [],
+        "removed": [
+          "20261126"
+        ],
+        "trains": [
+          {
+            "number": 501,
+            "service": "express",
+            "direction": "sb",
+            "origin": "north",
+            "stops": [
+              {
+                "stationId": "north",
+                "departs": "06:00"
+              },
+              {
+                "stationId": "south",
+                "departs": "06:21",
+                "arrives": "06:20"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "south": 6.25
+    },
+    "provenance": "schedule"
+  },
+  "south": {
+    "station": "south",
+    "timezone": "America/Los_Angeles",
+    "feed": {
+      "version": "1",
+      "start": "20260101",
+      "end": "20261231"
+    },
+    "services": {
+      "wk": {
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "start": "20260101",
+        "end": "20261231",
+        "added": [],
+        "removed": [
+          "20261126"
+        ],
+        "trains": [
+          {
+            "number": 102,
+            "service": "local",
+            "direction": "nb",
+            "origin": "south",
+            "stops": [
+              {
+                "stationId": "south",
+                "departs": "24:10"
+              },
+              {
+                "stationId": "north",
+                "departs": "24:40"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fares": {
+      "north": 6.25
+    },
+    "provenance": "schedule"
+  }
+}

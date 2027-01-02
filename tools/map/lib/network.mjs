@@ -5,24 +5,18 @@
 //
 // Deterministic: nothing depends on row order (every choice is sorted, ties broken by id in code-unit order), every
 // coordinate is rounded to 5 decimals and every distance to whole metres, so the same feed builds the same bytes.
+import { BUILT_SYSTEMS } from "../../../packages/data/src/core/registry.ts";
+import { sourceOf as systemSource } from "../../../packages/data/src/core/sources.ts";
 import { clipLine, distance, projector, simplify } from "./geo.mjs";
 import { feedRange, rows, servicesOn, table } from "./gtfs.mjs";
 import { titleCase } from "./names.mjs";
 
-const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
-
-/** Where each system comes from in the regional feed. Caltrain comes from the corridor (build-corridor.mjs) instead. */
-// Route types are GTFS's basic ones and their extended equivalents (rail 100s, metro 400s, tram 900s, ferry 1200),
-// so an agency that switches between the two doesn't vanish; buses (3, 700s) never qualify.
-export const SOURCES = [
-  { system: "bart", operators: ["BA"], routeTypes: ["1", "2", "400", "401"], groupBy: "color" },
-  // VTA's special-event services (Event-Green, Event-Orange, Event-Special) run on the regular lines' track.
-  { system: "vta", operators: ["SC"], routeTypes: ["0", "900"], skip: /^event\b/i },
-  { system: "muni", operators: ["SF"], routeTypes: ["0", "900"], shortNames: ["J", "K", "L", "M", "N", "T"] },
-  // Ferries and regional rail publish codes as short names ("VJO", "CC"): their long names are what riders read.
-  { system: "ferry", operators: ["SB", "GF"], routeTypes: ["4", "1200"], timetable: true, name: "long" },
-  { system: "rail", operators: ["CE", "AM"], routeTypes: ["2", "100", "102", "106"], timetable: true, name: "long" },
-];
+/** The built systems, in the order the file lists them. */
+const SYSTEM_IDS = BUILT_SYSTEMS.map((s) => s.id);
+/** The built systems read from the regional feed, in that order. Caltrain comes from the corridor (build-corridor.mjs) instead. */
+const REGIONAL = SYSTEM_IDS.filter((id) => id !== "caltrain")
+  .map((id) => systemSource(id))
+  .filter((s) => s?.source.kind === "511" && s.source.feed === "RG");
 /** A Caltrain station connects to a system with a station this close. */
 export const INTERCHANGE_METRES = 450;
 /** Stops of one system sharing a name this close are one station (a platform per direction). */
@@ -45,7 +39,8 @@ export const SIMPLIFY_METRES = 15;
 export const BUSIEST_SHARE = 1 / 3;
 /** Placing a stop on its line: the first pass of the shape within this much of the nearest one, so a line that doubles back keeps travel order. */
 const PLACE_SLACK_METRES = 25;
-const CALTRAIN = { operators: ["CT"], color: "#15171c" };
+const CALTRAIN_COLOUR = "#15171c";
+const CALTRAIN_OPERATORS = systemSource("caltrain").source.operators;
 /**
  * A line whose route publishes no colour has none (""): the map draws it in its system's token, which reads in both
  * themes. A hex here would be one theme's ink, and with that system alone it was drawn dark on the dark canvas.
@@ -305,8 +300,8 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   for (const r of await table(zip, "routes.txt")) {
     routeById.set(r.route_id, r);
     const agency = agencyOf(r);
-    if (CALTRAIN.operators.includes(agency) && r.route_type === "2") caltrainRoutes.push(r.route_id);
-    const src = SOURCES.find((s) => s.operators.includes(agency) && s.routeTypes.includes(r.route_type) && (!s.shortNames || s.shortNames.includes(r.route_short_name))
+    if (CALTRAIN_OPERATORS.includes(agency) && r.route_type === "2") caltrainRoutes.push(r.route_id);
+    const src = REGIONAL.find((s) => s.source.operators.includes(agency) && (!s.routeTypes || s.routeTypes.includes(r.route_type)) && (!s.shortNames || s.shortNames.includes(r.route_short_name))
       && !s.skip?.test(r.route_short_name || r.route_long_name || ""));
     if (src) sourceOf.set(r.route_id, src);
   }
@@ -348,7 +343,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   const systems = [];
   const timetableTrips = [];
   const notes = [];
-  for (const src of SOURCES) {
+  for (const src of REGIONAL) {
     const sysTrips = [...trips.values()].filter((t) => sourceOf.get(t.route) === src);
     // Which way trips pass each stop (direction 0, 1 or both), so a stop and its opposite platform can be told from neighbours.
     const dirsOf = new Map();
@@ -411,7 +406,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
       for (const r of l.routeIds) lineOfRoute.set(r, l.id);
     }
     const out = lines.map(({ id, name, color, routeIds, shape, lengthM, stops }) => ({ id, name, color, routeIds, shape, lengthM, stops })).sort((a, b) => byCode(a.id, b.id));
-    systems.push({ id: src.system, operators: src.operators, lines: out, stations, trips: weekdayTrips });
+    systems.push({ id: src.system, operators: src.source.operators, lines: out, stations, trips: weekdayTrips });
 
     if (!src.timetable) continue;
     for (const t of sysTrips) {
@@ -446,9 +441,9 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   }
   systems.unshift({
     id: "caltrain",
-    operators: CALTRAIN.operators,
+    operators: CALTRAIN_OPERATORS,
     lines: [{
-      id: "caltrain", name: "Caltrain", color: CALTRAIN.color, routeIds: [...caltrainRoutes].sort(byCode), shape: ctLine, lengthM: ctLength,
+      id: "caltrain", name: "Caltrain", color: CALTRAIN_COLOUR, routeIds: [...caltrainRoutes].sort(byCode), shape: ctLine, lengthM: ctLength,
       stops: caltrain.stations.map((s) => ({ station: s.id, alongM: Math.min(ctLength, Math.round(ctPlace(s.at))) })),
     }],
     stations: caltrain.stations.map((s) => {
@@ -463,7 +458,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
     const set = new Set(systems.filter((s) => s.id !== "caltrain" && s.stations.some((x) => distance(st.at, [x.lon, x.lat]) <= INTERCHANGE_METRES)).map((s) => s.id));
     for (const s of overrides.add?.[st.id] ?? []) set.add(s);
     for (const s of overrides.remove?.[st.id] ?? []) set.delete(s);
-    if (set.size) interchanges[st.id] = SYSTEM_ORDER.filter((s) => set.has(s));
+    if (set.size) interchanges[st.id] = SYSTEM_IDS.filter((s) => set.has(s));
   }
 
   const rankOf = ranks(systems, interchanges);
@@ -475,7 +470,7 @@ export async function readNetwork(zip, { caltrain, weekday, saturday, sunday, ov
   const about = { feed: "RG", version, built, weekday, saturday };
   timetableTrips.sort((a, b) => byCode(a.line, b.line) || byCode(a.stops[0][1], b.stops[0][1]) || byCode(a.id, b.id));
   return {
-    network: { about, systems: SYSTEM_ORDER.map((id) => systems.find((s) => s.id === id)), interchanges },
+    network: { about, systems: SYSTEM_IDS.map((id) => systems.find((s) => s.id === id)), interchanges },
     timetables: { about, trips: timetableTrips },
     notes,
   };

@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { BUILT_SYSTEMS, PLANNED_SYSTEMS, REGIONS, regionById, systemEntry, type SystemEntry } from "../src/core/registry.ts";
+
+const all: readonly SystemEntry[] = [...BUILT_SYSTEMS, ...PLANNED_SYSTEMS];
+
+describe("the registry", () => {
+  it("keeps the six built systems, in order, with their names and defaults", () => {
+    expect(BUILT_SYSTEMS.map((s) => s.id)).toEqual(["caltrain", "bart", "vta", "muni", "ferry", "rail"]);
+    expect(BUILT_SYSTEMS.map((s) => s.name)).toEqual(["Caltrain", "BART", "VTA light rail", "Muni Metro", "Ferries", "Regional rail"]);
+    expect(BUILT_SYSTEMS.filter((s) => !s.defaultOn).map((s) => s.id)).toEqual(["ferry", "rail"]);
+  });
+  it("has no system twice and no region naming a system it doesn't know", () => {
+    expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+    expect(new Set(REGIONS.map((r) => r.id)).size).toBe(REGIONS.length);
+    for (const r of REGIONS) for (const id of r.systems) expect(systemEntry(id)?.id, `${r.id}: ${id}`).toBe(id);
+  });
+  it("finds built and planned systems, and nothing else", () => {
+    expect(systemEntry("bart")?.name).toBe("BART");
+    expect(systemEntry("sacrt")?.name).toBe("SacRT light rail");
+    expect(systemEntry("none")).toBeUndefined();
+    expect(regionById("none")).toBeUndefined();
+  });
+  it("lets a system sit in two regions", () => {
+    expect(REGIONS.filter((r) => r.systems.includes("metrolink")).map((r) => r.id)).toEqual(["la", "sd"]);
+  });
+  it("registers no LA Metro and no bus system", () => {
+    for (const id of ["lametro", "metro"]) expect(systemEntry(id), id).toBeUndefined();
+    expect(all.filter((s) => s.mode === "bus")).toEqual([]);
+  });
+  it("keeps the Bay's box", () => expect(regionById("bay")!.bbox).toEqual([-123.1, 36.9, -121.2, 38.3]));
+});

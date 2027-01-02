@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gtfsTime, parseCsv, parseGtfs, simplify, slug, stationName } from "../src/gtfs/parse.ts";
+import { caltrainFeed } from "./fixtures/caltrain-feed.ts";
 
 describe("parseCsv", () => {
   it("handles a BOM, quotes, escaped quotes, commas in fields and CRLF", () => {
@@ -28,39 +29,8 @@ describe("simplify", () => {
   });
 });
 
-/** A two-station, two-train feed in the shape 511 publishes for Caltrain. */
-const feed = {
-  "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nCT,Caltrain,https://example.org,America/Los_Angeles\n",
-  "feed_info.txt": "feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version\n511 SF Bay,x,en,20260101,20261231,1\n",
-  "farezone_attributes.txt": "zone_id,zone_name\n10,Zone 1-North\n20,Zone 2-South\n",
-  "stops.txt": [
-    "stop_id,stop_name,stop_lat,stop_lon,zone_id,location_type,parent_station",
-    "south,South Caltrain Station,37.1,-122.0,10,1,",
-    "north,North,37.2,-122.1,10,1,",
-    "1n,North Caltrain Station Northbound,37.2,-122.1,10,0,north",
-    "1s,North Caltrain Station Southbound,37.2,-122.1,10,0,north",
-    "2n,South Caltrain Station Northbound,37.1,-122.0,20,0,south",
-    "2s,South Caltrain Station Southbound,37.1,-122.0,20,0,south",
-    "E1,Elevator: South Caltrain Station Northbound,37.1,-122.0,20,2,south",
-  ].join("\n"),
-  "routes.txt": "route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color\nExpress,CT,Express,,2,CE202F,FFFFFF\nLocal Weekday,CT,Local Weekday,,2,,\n",
-  "trips.txt": "route_id,service_id,trip_id,direction_id,shape_id,trip_short_name\nExpress,wk,501,1,s1,501\nLocal Weekday,wk,M102,0,,M102\n",
-  "stop_times.txt": [
-    "trip_id,arrival_time,departure_time,stop_id,stop_sequence",
-    "501,6:00:00,6:00:00,1s,1",
-    "501,6:20:00,6:21:00,2s,2",
-    "M102,24:10:00,24:10:00,2n,1",
-    "M102,24:40:00,24:40:00,1n,2",
-  ].join("\n"),
-  "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nwk,1,1,1,1,1,0,0,20260101,20261231\n",
-  "calendar_dates.txt": "service_id,date,exception_type\nwk,20261126,2\n",
-  "shapes.txt": "shape_id,shape_pt_lon,shape_pt_lat,shape_pt_sequence\ns1,-122.1,37.2,1\ns1,-122.05,37.15,2\ns1,-122.0,37.1,3\n",
-  "fare_attributes.txt": "fare_id,price,currency_type,payment_method,transfers\nf1,4.00,USD,1,\nf2,6.25,USD,1,\n",
-  "fare_rules.txt": "fare_id,route_id,origin_id,destination_id\nf1,,10,10\nf1,,20,20\nf2,,10,20\nf2,,20,10\n",
-};
-
 describe("parseGtfs", () => {
-  const data = parseGtfs(feed, { operator: "CT" });
+  const data = parseGtfs(caltrainFeed, { operator: "CT" });
 
   it("orders stations along the line and takes zones from platforms", () => {
     expect(data.stations.map((s) => [s.id, s.zone, s.express])).toEqual([
@@ -89,6 +59,6 @@ describe("parseGtfs", () => {
   });
 
   it("refuses a feed without stop times", () => {
-    expect(() => parseGtfs({ ...feed, "stop_times.txt": undefined }, { operator: "CT" })).toThrow(/stop_times/);
+    expect(() => parseGtfs({ ...caltrainFeed, "stop_times.txt": undefined }, { operator: "CT" })).toThrow(/stop_times/);
   });
 });

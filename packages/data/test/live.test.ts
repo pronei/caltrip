@@ -18,6 +18,7 @@ import { fixtureView } from "../src/live/fallback.ts";
 import { createLiveClient, decodeFeed, fetchFeed, parseStopMonitoring, toSnapshot, withStopVisits } from "../src/live/client.ts";
 import { stopState } from "../src/live/merge.ts";
 import { normalizeDeparture } from "../src/live/views.ts";
+import { reachedFrom } from "./helpers/imports.ts";
 
 // Recorded from 511 for agency=CT on Friday, October 23, 2026, 10:42 PM.
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/511/${name}`, import.meta.url));
@@ -505,20 +506,14 @@ describe("Diridon northbound at the fixture time", () => {
 
 describe("the browser entry", () => {
   it("imports nothing from Node, the schedule JSON or protobuf", () => {
-    const seen = new Set<string>();
-    const walk = (url: URL) => {
-      if (seen.has(url.href)) return;
-      seen.add(url.href);
-      const src = readFileSync(url, "utf8");
-      for (const [, spec] of src.matchAll(/^(?:import|export)[^;]*?from\s+"([^"]+)"/gms)) {
-        expect(spec, `${url.pathname} imports ${spec}`).toMatch(/^\.\.?\//);
+    const reached = reachedFrom(new URL("../src/live/browser.ts", import.meta.url), {
+      check: (spec, from) => {
+        expect(spec, `${from.pathname} imports ${spec}`).toMatch(/^\.\.?\//);
         expect(spec).not.toMatch(/caltrain|generated|client/);
-        walk(new URL(spec!, url));
-      }
-    };
-    walk(new URL("../src/live/browser.ts", import.meta.url));
+      },
+    });
     // The fixture scenario isn't among them: it is a lazy import (loadFixtureView), so no bundle carries it unasked.
-    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["live/browser.ts", "live/views.ts", "network/types.ts", "types.ts"]);
+    expect(reached).toEqual(["core/registry.ts", "core/types.ts", "live/browser.ts", "live/views.ts", "network/types.ts", "types.ts"]);
   });
 
   it("loads the fixture fallback on demand", async () => {
