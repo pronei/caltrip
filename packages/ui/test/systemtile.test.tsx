@@ -11,7 +11,7 @@ function html(el: ReactElement) {
 }
 
 it("SystemTile draws each system's vehicle on its colour, hidden from a screen reader", () => {
-  for (const s of ["caltrain", "bart", "vta", "muni", "ferry", "rail"] as const) {
+  for (const s of ["caltrain", "bart", "vta", "muni", "ferry", "rail", "sacrt"] as const) {
     const el = html(<SystemTile system={s} />).firstElementChild!;
     expect(el.getAttribute("aria-hidden")).toBe("true");
     expect(el.querySelector("svg")).not.toBeNull();

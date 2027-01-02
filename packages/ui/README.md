@@ -18,6 +18,7 @@ The map draws each transit system in one colour while more than one is switched 
 | `system-muni` | `#a8650a` | `#e0a040` | Muni Metro |
 | `system-ferry` | `#124e78` | `#8fc1e3` | Ferries, always dashed |
 | `system-rail` | `#2f7a52` | `#7fc79a` | Regional rail (ACE, Capitol Corridor) |
+| `system-sacrt` | `#a1337f` | `#e08cc4` | SacRT light rail (Sacramento); Caltrip's own choice, not the agency's colour |
 
 ## Traffic ramp
 

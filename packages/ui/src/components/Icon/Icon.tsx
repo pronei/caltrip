@@ -44,6 +44,7 @@ export const KIND_ICON: Record<SystemKey, IconName> = {
   bart: "metro-train",
   vta: "light-rail",
   muni: "light-rail",
+  sacrt: "light-rail",
   ferry: "ferry",
 };
 

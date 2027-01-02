@@ -191,7 +191,7 @@ export function buildDiagram(layout: Layout, n: PageNetwork): DiagramModel {
  * imported from the network module there would cut it out of the map's first-script chunks (lines/lines.tsx says why).
  * model.test.ts holds the two equal.
  */
-export const DEFAULT_ON: Record<SystemId, boolean> = { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false };
+export const DEFAULT_ON: Record<SystemId, boolean> = { caltrain: true, bart: true, vta: true, muni: true, ferry: false, rail: false, sacrt: true };
 
 /** The lines of every system switched on by default (Caltrain, BART, VTA, Muni). */
 export function defaultDrawn(m: DiagramModel): Set<string> {

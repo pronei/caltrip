@@ -1,0 +1,24 @@
+---
+// The regions as links, for the switch: on a wide screen inside its disclosure (RegionSwitch.astro, which has their
+// styles), on a phone inside the systems' sheet. The current one says so in words; one that isn't built is named as coming, and isn't a link.
+import { Icon } from "@caltrip/ui";
+import { COMING, listedRegions, regionHref, type SiteRegion } from "../lib/region";
+
+interface Props { region: SiteRegion }
+const { region } = Astro.props;
+---
+<nav aria-label="Region">
+  <ul class="region-links">
+    {listedRegions().map((r) => (
+      <li>
+        <a href={regionHref(r, region)} aria-current={r.id === region.id ? "true" : undefined}>
+          <span class="ct-text-body-strong">{r.name}</span>
+          {r.id === region.id
+            ? <span class="end ct-text-small"><span class="ct-sr">, </span><Icon name="check" size={16} />Showing</span>
+            : <span class="end"><Icon name="chevron-right" size={20} /></span>}
+        </a>
+      </li>
+    ))}
+    {COMING.map((name) => <li class="coming"><span class="ct-text-body">{name}</span><span class="end ct-text-small"><span class="ct-sr">, </span>Coming later</span></li>)}
+  </ul>
+</nav>

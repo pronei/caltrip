@@ -40,8 +40,9 @@ export function stationsList(net: PageNetwork, caltrain: readonly { id: string; 
   });
   const index = new Map(stations.map((s, i) => [s.id, i]));
   const scheduled = caltrain.map((c) => index.get(c.id)!);
+  const order: readonly SystemId[] = SYSTEMS;
   const lines = [...net.lines]
-    .sort((a, b) => SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || byKeyName(a, b))
+    .sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || byKeyName(a, b))
     .map((l): ListLine => {
       const stops = l.system === "caltrain" && scheduled.length ? scheduled : l.stops;
       const first = stations[stops[0]!]?.name ?? "", last = stations[stops.at(-1)!]?.name ?? "";

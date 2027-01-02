@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# pnpm build:listed: the site with Sacramento in the region switch, for e2e/regions.spec.ts
+dist-listed/
 .astro/
 .env
 .env.*

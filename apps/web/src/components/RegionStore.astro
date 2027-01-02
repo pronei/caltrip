@@ -1,0 +1,10 @@
+---
+// The region whose page was opened last, kept on the device once there are two regions to choose from. Every page of a
+// listed region keeps its own, by the address it was asked for: offline, the worker may answer one region's address
+// with another's page. A bare `/` keeps nothing: it asks what was kept (SystemStore.astro).
+import { listedRegions, regionAt, REGION_KEY } from "../lib/region";
+
+const root = regionAt("/").id;
+const at = Object.fromEntries(listedRegions().filter((r) => r.prefix).map((r) => [r.prefix.slice(1), r.id]));
+---
+<script is:inline define:vars={{ k: REGION_KEY, at, root }}>try{var l=location,p=l.pathname.split("/")[1];(p||l.search||l.hash)&&localStorage.setItem(k,at.hasOwnProperty(p)?at[p]:root)}catch(e){}</script>

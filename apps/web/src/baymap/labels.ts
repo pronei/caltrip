@@ -69,7 +69,7 @@ export const THRESHOLDS: number[] = [...new Set(Object.values(SHOW_FROM).flatMap
 export const stageOf = (zoom: number, soloShows?: Row) =>
   THRESHOLDS.filter((z) => zoom >= z).length + (soloShows ? [...soloShows.mark, ...soloShows.name].filter((z) => z > ALWAYS && zoom >= z).length : 0);
 
-export const SHORT_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferry", rail: "Rail" };
+export const SHORT_NAME: Record<SystemId, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA", muni: "Muni", ferry: "Ferry", rail: "Rail", sacrt: "SacRT" };
 
 /** "ACE and Capitol Corridor" are the regional rail at Caltrain's stations (Santa Clara, San Jose Diridon). */
 const changeName = (id: SystemId) => (id === "rail" ? "ACE and Capitol Corridor" : SYSTEM_NAME[id]);

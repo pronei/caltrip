@@ -35,6 +35,14 @@ describe("script-size.mjs --check", () => {
     expect(r.out).toContain("3 pages in budget");
   });
 
+  it("gives a region's map the map's limit, and its other pages the other one", () => {
+    expect(size(site({ "sac": 40, "sac/map": 100, "sac/map/lines": 100 }), "--check").code).toBe(0);
+    const r = size(site({ "sac/map": 140, "sac/stations": 80 }), "--check");
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/\/sac\/map\/ loads .* the limit for map pages is 90 KB/);
+    expect(r.out).toMatch(/\/sac\/stations\/ loads .* the limit for every other page is 45 KB/);
+  });
+
   it("exits 1 and names the page that is over, its size and its limit", () => {
     const r = size(site({ "/": 20, "plan": 80, "map": 80, "map/lines": 140 }), "--check");
     expect(r.code).toBe(1);

@@ -1,6 +1,8 @@
 interface ImportMetaEnv {
   /** Cloudflare R2 URL of caltrain-corridor.pmtiles; empty means the committed dev fixture. */
   readonly PMTILES_URL?: string;
+  /** Region ids the switch offers on top of the ones listed in lib/region.ts, as "sac". Tests only (`pnpm build:listed`). */
+  readonly LIST_REGIONS?: string;
   readonly TRANSIT_511_API_KEY?: string;
   /** services/live, e.g. https://caltrip-live.fly.dev; empty means no live layer in a build (lib/mode.ts). */
   readonly PUBLIC_LIVE_URL?: string;

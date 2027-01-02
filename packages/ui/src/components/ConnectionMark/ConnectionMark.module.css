@@ -8,3 +8,4 @@
 .muni { stroke: var(--ct-system-muni); }
 .ferry { stroke: var(--ct-system-ferry); }
 .rail { stroke: var(--ct-system-rail); }
+.sacrt { stroke: var(--ct-system-sacrt); }

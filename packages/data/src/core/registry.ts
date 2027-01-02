@@ -13,7 +13,7 @@ export interface SystemEntry {
   defaultOn: boolean;
 }
 
-/** The Bay's systems, all built, in the order the map lists and draws them. Another region's built systems are in its `built`. */
+/** The Bay's systems, all built, in the order the map lists and draws them. */
 export const BUILT_SYSTEMS = [
   { id: "caltrain", name: "Caltrain", mode: "rail", defaultOn: true },
   { id: "bart", name: "BART", mode: "metro", defaultOn: true },
@@ -23,16 +23,17 @@ export const BUILT_SYSTEMS = [
   { id: "rail", name: "Regional rail", mode: "rail", defaultOn: false },
 ] as const satisfies readonly SystemEntry[];
 
-/**
- * The systems outside the Bay. Named here ahead of their data: a region's `built` says which have it, and no page draws
- * them yet.
- */
+/** The systems outside the Bay whose data is in the repo. A region's `built` says where each belongs. */
+export const OUTSIDE_SYSTEMS = [
+  { id: "sacrt", name: "SacRT light rail", mode: "tram", defaultOn: true },
+] as const satisfies readonly SystemEntry[];
+
+/** The systems outside the Bay named ahead of their data: no page draws them yet. */
 export const PLANNED_SYSTEMS = [
   { id: "metrolink", name: "Metrolink", mode: "rail", defaultOn: true },
   { id: "trolley", name: "San Diego Trolley", mode: "tram", defaultOn: true },
   { id: "coaster", name: "Coaster", mode: "rail", defaultOn: true },
   { id: "sprinter", name: "Sprinter", mode: "rail", defaultOn: true },
-  { id: "sacrt", name: "SacRT light rail", mode: "tram", defaultOn: true },
 ] as const satisfies readonly SystemEntry[];
 
 /**
@@ -48,7 +49,7 @@ export const REGIONS: readonly Region[] = [
 
 /** A system by id, built or planned. */
 export function systemEntry(id: string): SystemEntry | undefined {
-  return [...BUILT_SYSTEMS, ...PLANNED_SYSTEMS].find((s) => s.id === id);
+  return [...BUILT_SYSTEMS, ...OUTSIDE_SYSTEMS, ...PLANNED_SYSTEMS].find((s) => s.id === id);
 }
 
 export function regionById(id: string): Region | undefined {

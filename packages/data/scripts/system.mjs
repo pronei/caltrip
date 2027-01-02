@@ -6,7 +6,7 @@
 // Downloading a 511 source needs TRANSIT_511_API_KEY in the environment or in apps/web/.env, and costs one request of the 60/hour quota.
 import { readFileSync } from "node:fs";
 import { readSystem } from "../src/core/read.ts";
-import { BUILT_SYSTEMS, PLANNED_SYSTEMS, systemEntry } from "../src/core/registry.ts";
+import { BUILT_SYSTEMS, OUTSIDE_SYSTEMS, PLANNED_SYSTEMS, systemEntry } from "../src/core/registry.ts";
 import { sourceOf } from "../src/core/sources.ts";
 import { summarize } from "../src/core/summary.ts";
 import { arg, fail, zipArg } from "./args.mjs";
@@ -16,7 +16,7 @@ const id = arg("system");
 const entry = id && systemEntry(id);
 const source = id && sourceOf(id);
 if (!entry || !source) {
-  const ids = [...BUILT_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id).join(", ");
+  const ids = [...BUILT_SYSTEMS, ...OUTSIDE_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id).join(", ");
   fail(`${id ? `Unknown system ${id}.` : "Name a system with --system <id>."} Known systems: ${ids}.`);
 }
 

@@ -80,7 +80,7 @@ Pages render San Francisco → Palo Alto. For another pair an island fetches `/s
 
 ## Offline
 
-`/sw.js` is built per deploy (`src/pages/sw.js.ts`). It keeps `/timetable/`, Now, the systems' pages, Plan, Alerts and ride pages as visited, the last-visited station page, the four most recent schedule files, `/places/*` and the hashed build output, following Vite's dependency lists so a first visit works offline however soon the rider leaves. A page it lacks falls back to `/timetable/`. Map pages aren't kept.
+`/sw.js` is built per deploy (`src/pages/sw.js.ts`). It keeps `/timetable/`, Now, the systems' pages, Plan, Alerts and ride pages as visited, the last-visited station page, the four most recent schedule files, `/places/*` and the hashed build output, following Vite's dependency lists so a first visit works offline however soon the rider leaves. A page it lacks falls back to `/timetable/`. Map pages aren't kept. Each region keeps its own last station page and schedule files, and a region with a prefix falls back to its home first.
 
 Across deploys: a new worker keeps the previous deploy's `/_astro/*`, so an open tab can still load its chunks, and carries the places files over; everything else older goes. Pages and data are read only from the current deploy's cache. A tab whose chunk is gone anyway reloads once, if the site's HTML shows a new deploy (Base's `vite:preloadError` listener).
 

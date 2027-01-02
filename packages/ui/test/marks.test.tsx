@@ -19,7 +19,7 @@ afterEach(() => {
   for (const h of hosts.splice(0)) h.remove();
 });
 
-const COLORS = { caltrain: "#15171c", bart: "#1e6fd9", vta: "#6d4bc3", muni: "#a8650a", ferry: "#124e78", rail: "#2f7a52", surface: "#ffffff", ink: "#15171c" };
+const COLORS = { caltrain: "#15171c", bart: "#1e6fd9", vta: "#6d4bc3", muni: "#a8650a", ferry: "#124e78", rail: "#2f7a52", sacrt: "#a1337f", surface: "#ffffff", ink: "#15171c" };
 
 describe("ConnectionMark", () => {
   it("draws one arc per system, in order", () => {

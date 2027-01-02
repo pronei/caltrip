@@ -1,16 +1,25 @@
 ---
-// The last system chosen, kept on the device, in the page's head so that a rider sent on never sees Caltrain's page
-// first. Another system's page stores itself. Caltrain's, the root, stores Caltrain when the address says
+// The last system chosen in the region at the root, kept on the device, in the page's head so that a rider sent on never
+// sees Caltrain's page first. Another system's page stores itself. Caltrain's, the root, stores Caltrain when the address says
 // ?system=caltrain, or #rang=, which a tap on a reminder for a Caltrain train opens and the page then removes. With
 // nothing at all after the path it sends the rider on to the system stored, if that is one of the other five by name.
 // Anything else in the address keeps the rider here: ?trip=none, ?at=…. Blocked storage throws, and the page stays.
-import { SYSTEMS, type SystemId } from "@caltrip/data/network";
-import { SYSTEM_KEY, systemHref } from "../lib/system";
+// Once two regions are listed, a bare `/` first asks which region was opened last (RegionStore.astro), and sends the
+// rider there if it is another one. A region under its own address keeps no system: its home sends nobody on.
+import type { SystemId } from "@caltrip/data/network";
+import { listedRegions, regionAt, REGION_KEY } from "../lib/region";
+import { homeSystem, SYSTEM_KEY, systemHref } from "../lib/system";
 
 interface Props { system: SystemId }
 const { system } = Astro.props;
-const others = Object.fromEntries(SYSTEMS.filter((id) => id !== "caltrain").map((id) => [id, systemHref(id, "caltrain")]));
+const region = regionAt(Astro.url.pathname);
+const home = homeSystem(region);
+const others = Object.fromEntries(region.systems.filter((id) => id !== home).map((id) => [id, systemHref(region, id, home)]));
+const regions = Object.fromEntries(listedRegions().filter((r) => r.prefix).map((r) => [r.id, `${r.prefix}/`]));
+const choice = Object.keys(regions).length > 0;
 ---
-{system === "caltrain"
-  ? <script is:inline define:vars={{ k: SYSTEM_KEY, o: others }}>try{var l=location,v;if(new URLSearchParams(l.search).get("system")=="caltrain"||!l.hash.indexOf("#rang="))localStorage.setItem(k,"caltrain");else if(!l.search&&!l.hash){v=localStorage.getItem(k);o.hasOwnProperty(v)&&l.replace(o[v])}}catch(e){}</script>
-  : <script is:inline define:vars={{ k: SYSTEM_KEY, s: system }}>try{localStorage.setItem(k,s)}catch(e){}</script>}
+{region.prefix ? null : system !== home
+  ? <script is:inline define:vars={{ k: SYSTEM_KEY, s: system }}>try{localStorage.setItem(k,s)}catch(e){}</script>
+  : choice
+  ? <script is:inline define:vars={{ k: SYSTEM_KEY, o: others, g: REGION_KEY, r: regions }}>try{var l=location,v;if(new URLSearchParams(l.search).get("system")=="caltrain"||!l.hash.indexOf("#rang="))localStorage.setItem(k,"caltrain");else if(!l.search&&!l.hash){v=localStorage.getItem(g);if(r.hasOwnProperty(v))l.replace(r[v]);else{v=localStorage.getItem(k);o.hasOwnProperty(v)&&l.replace(o[v])}}}catch(e){}</script>
+  : <script is:inline define:vars={{ k: SYSTEM_KEY, o: others }}>try{var l=location,v;if(new URLSearchParams(l.search).get("system")=="caltrain"||!l.hash.indexOf("#rang="))localStorage.setItem(k,"caltrain");else if(!l.search&&!l.hash){v=localStorage.getItem(k);o.hasOwnProperty(v)&&l.replace(o[v])}}catch(e){}</script>}

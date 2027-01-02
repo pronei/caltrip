@@ -1,0 +1,32 @@
+---
+// The region's name as the switch, from 960px and wherever script is off: a disclosure with the regions as links. It
+// works without script; with it, a press elsewhere or Escape closes it too, Escape giving focus back. Its styles and the
+// links' are written here, inline, so a page with no switch on it carries none of them.
+import { Icon } from "@caltrip/ui";
+import RegionLinks from "./RegionLinks.astro";
+import type { SiteRegion } from "../lib/region";
+
+interface Props { region: SiteRegion }
+const { region } = Astro.props;
+---
+<details class="region-switch">
+  <summary><Icon name="pin" size={20} /><span class="ct-text-title"><span class="ct-sr">Region: </span>{region.name}</span><Icon name="chevron-down" size={20} /></summary>
+  <div class="region-panel"><RegionLinks region={region} /></div>
+</details>
+<script is:inline>(d=>{addEventListener("click",e=>{d.contains(e.target)||(d.open=false)});d.addEventListener("keydown",e=>{if(e.key=="Escape"&&d.open){d.open=false;d.firstElementChild.focus()}})})(document.querySelector(".region-switch"))</script>
+
+<style is:inline>
+  .region-switch { position: relative; align-self: flex-start; }
+  .region-switch summary { display: inline-flex; align-items: center; gap: var(--ct-space-2); box-sizing: border-box; min-height: var(--ct-target); margin-left: calc(-1 * var(--ct-space-2)); padding: 0 var(--ct-space-2); border-radius: var(--ct-radius-control); list-style: none; cursor: pointer; }
+  .region-switch summary::-webkit-details-marker { display: none; }
+  .region-switch summary:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 0; }
+  .region-panel { position: absolute; z-index: 5; top: calc(100% + var(--ct-space-1)); left: calc(-1 * var(--ct-space-2)); box-sizing: border-box; width: 320px; max-width: calc(100vw - 2 * var(--ct-space-4)); padding: var(--ct-space-2); border: 1px solid var(--ct-border); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-float); }
+  .region-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .region-links a, .region-links .coming { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-4); min-height: var(--ct-target); padding: 6px var(--ct-space-3); border-radius: var(--ct-radius-control); color: var(--ct-ink); text-decoration: none; }
+  .region-links a[aria-current] { background: var(--ct-surface-2); }
+  .region-links .end { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .region-links a:not([aria-current]) .end, .region-links .coming { color: var(--ct-ink-3); }
+  .region-links a:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
+  /* A mouse only: a touch screen would keep the colour after the tap. */
+  @media (hover: hover) { .region-switch summary:hover { background: var(--ct-surface); } .region-links a:hover { background: var(--ct-surface-2); } }
+</style>

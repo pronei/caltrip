@@ -296,9 +296,9 @@ class Index {
 /** Half a stroke's drawn width with its casing, in user units, per system and size (Diagram.module.css). */
 export function strokeHalf(system: SystemId, size: DiagramSize): number {
   const table: Record<DiagramSize, Record<SystemId, number>> = {
-    network: { caltrain: 4, bart: 4, rail: 4, vta: 3, muni: 3, ferry: 1.5 },
-    lines: { caltrain: 3, bart: 3, rail: 3, vta: 2.5, muni: 2.5, ferry: 1 },
-    stops: { caltrain: 2, bart: 2, rail: 2, vta: 1.75, muni: 1.75, ferry: 0.625 },
+    network: { caltrain: 4, bart: 4, rail: 4, vta: 3, muni: 3, ferry: 1.5, sacrt: 3 },
+    lines: { caltrain: 3, bart: 3, rail: 3, vta: 2.5, muni: 2.5, ferry: 1, sacrt: 2.5 },
+    stops: { caltrain: 2, bart: 2, rail: 2, vta: 1.75, muni: 1.75, ferry: 0.625, sacrt: 1.75 },
   };
   return table[size][system];
 }

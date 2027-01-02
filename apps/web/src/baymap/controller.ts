@@ -814,7 +814,7 @@ class Controller implements BayMapController {
   /** The station marks, one image per kind and theme, drawn from the kit's ConnectionMark; and each system's stop mark. */
   private async addIcons(theme: Theme): Promise<void> {
     const c = palette(theme);
-    const colors: Record<SystemKey | "surface" | "ink", string> = { caltrain: c.ink, bart: c.bart, vta: c.vta, muni: c.muni, ferry: c.ferry, rail: c.rail, surface: c.surface, ink: c.ink };
+    const colors: Record<SystemKey | "surface" | "ink", string> = { caltrain: c.ink, bart: c.bart, vta: c.vta, muni: c.muni, ferry: c.ferry, rail: c.rail, sacrt: c.sacrt, surface: c.surface, ink: c.ink };
     const icons = new Set(stationFeatures(this.o.stations, this.o.interchanges, (id) => this.caltrainRank.get(id), ZOOM.max).features.map((f) => f.properties.icon));
     const stops = (["bart", "vta", "muni", "ferry", "rail"] as const).map(async (system) => {
       const id = `${STOP_ICON}${system}-${theme}`;

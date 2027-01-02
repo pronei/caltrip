@@ -8,7 +8,7 @@ Four vehicle glyphs say what kind of vehicle a system runs, told apart by shape 
 
 - `commuter-train`: a two-deck commuter train. Caltrain and Regional rail.
 - `metro-train`: a wide metro car. BART.
-- `light-rail`: a light-rail car under its overhead wire. VTA light rail and Muni Metro.
+- `light-rail`: a light-rail car under its overhead wire. VTA light rail, Muni Metro and SacRT light rail.
 - `ferry`: a ferry on the water. Ferries.
 
 Each is a kind of vehicle drawn for Caltrip, not any agency's logo, wordmark or livery, and none may be redrawn to resemble one. A kind names a vehicle, not a system: put the system's name beside it wherever a rider reads it.

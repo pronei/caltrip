@@ -31,6 +31,10 @@ h1, h2, h3, p { margin: 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: var(--ct-target); color: var(--ct-ink); text-decoration: none; }
 /* The generated CT icon (an image with its own ground, light or dark by theme), at a fixed size so nothing moves as it loads. */
 .brand-mark, .brand-mark img { display: block; width: 40px; height: 40px; }
+/* Whose pages these are, beside the mark, once there are two regions to tell apart (SiteHeader.astro). A rule and a word, not a colour. */
+.region-name { display: inline-flex; align-items: center; box-sizing: border-box; min-height: var(--ct-target); margin-right: auto; padding: 0 var(--ct-space-2); color: var(--ct-ink-2); font-weight: 650; white-space: nowrap; text-decoration: none; }
+.region-name::before { content: ""; width: 1px; height: 20px; margin-right: 10px; background: var(--ct-border); }
+.region-name:hover { color: var(--ct-ink); }
 .header-tools { display: flex; align-items: center; gap: var(--ct-space-1); }
 .round { display: inline-grid; place-items: center; min-width: var(--ct-target); height: var(--ct-target); padding: 0 var(--ct-space-2); box-sizing: border-box; border-radius: var(--ct-radius-pill); color: var(--ct-ink); text-decoration: none; cursor: pointer; }
 .round:hover { background: var(--ct-surface); }

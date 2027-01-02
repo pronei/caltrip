@@ -19,6 +19,8 @@
 //     install, and the chunks those name: Vite lists every chunk a dynamic import needs in the importing chunk
 //     (`__vite__mapDeps`), so the worker follows them and doesn't depend on when a message arrives or on the rider
 //     staying on the page (#140).
+// A region under its own address (/sac/) is kept by the same rules, read after its prefix: its own last station page, its
+// own four schedules, its own places files. Offline, a page of it that isn't kept falls back to its home first.
 // The live service is another origin and isn't cached here: islands keep the last live copy themselves (lib/live.ts)
 // and show it stale, with its age. When a page is opened while the network is down, the worker tells it, and the
 // OfflineBanner (Base.astro) says what is being shown.
@@ -26,12 +28,19 @@
 // It also shows the reminders the live service pushes ("Remind me", docs/roadmap/remind-me.md), with the site closed
 // too, and opens the site when one is tapped.
 import { caltrainData } from "@caltrip/data/caltrain";
+import { SITE_REGIONS } from "../lib/region";
 
 const VERSION = `${caltrainData.feed.version}-${Date.now().toString(36)}`;
+
+const PREFIXES = SITE_REGIONS.map((r) => r.prefix).filter(Boolean);
 
 const worker = (version: string) => `// Caltrip service worker, build ${version}. Source: apps/web/src/pages/sw.js.ts
 const CACHE = "caltrip-${version}";
 const KEEP_SCHEDULES = 4;
+// The regions under their own address. regionOf("/sac/map/") is "/sac" and inRegion of it "/map/"; the Bay's is "".
+const PREFIXES = ${JSON.stringify(PREFIXES)};
+const regionOf = (p) => PREFIXES.find((x) => p === x || p.startsWith(x + "/")) || "";
+const inRegion = (p) => p.slice(regionOf(p).length) || "/";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -51,7 +60,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const [client] = (await self.clients.matchAll({ includeUncontrolled: true, type: "window" })).filter((cl) => new URL(cl.url).origin === location.origin);
     const url = client && new URL(client.url);
-    if (!url || url.pathname.startsWith("/map") || url.pathname === "/timetable/") return;
+    if (!url || inRegion(url.pathname).startsWith("/map") || url.pathname === "/timetable/") return;
     const res = await fetch(url.pathname, { cache: "no-cache" });
     if (!res.ok) return;
     const names = (await res.clone().text()).match(/\\/_astro\\/[^"'\\s)]+/g) || [];
@@ -71,7 +80,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
       const path = new URL(r.url).pathname;
       // The places files change only when tools/map reruns: carry them over from older deploys, so place search keeps
       // working offline across a deploy (#164). A copy this deploy already has wins, then the newest.
-      if (path.startsWith("/places/") && !(await mine.match(r))) {
+      if (inRegion(path).startsWith("/places/") && !(await mine.match(r))) {
         const res = await old.match(r);
         if (res) await mine.put(r, res);
       }
@@ -83,16 +92,17 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-const isStation = (p) => /^\\/stations\\/[^/]+\\/?$/.test(p);
+const isStation = (p) => /^\\/stations\\/[^/]+\\/?$/.test(inRegion(p));
 const pageKey = (url) => (url.pathname.endsWith("/") ? url.pathname : url.pathname + "/");
 
 async function keep(req, res, key) {
   const c = await caches.open(CACHE);
   const path = new URL(typeof key === "string" ? key : req.url, location.origin).pathname;
-  // One station page: the last one visited.
-  if (isStation(path)) for (const r of await c.keys()) { const p = new URL(r.url).pathname; if (isStation(p) && p !== path) await c.delete(r); }
-  if (path.startsWith("/schedule/")) {
-    const old = (await c.keys()).filter((r) => new URL(r.url).pathname.startsWith("/schedule/") && new URL(r.url).pathname !== path);
+  const region = regionOf(path);
+  // One station page in each region: the last one visited.
+  if (isStation(path)) for (const r of await c.keys()) { const p = new URL(r.url).pathname; if (isStation(p) && regionOf(p) === region && p !== path) await c.delete(r); }
+  if (inRegion(path).startsWith("/schedule/")) {
+    const old = (await c.keys()).filter((r) => new URL(r.url).pathname.startsWith(region + "/schedule/") && new URL(r.url).pathname !== path);
     for (const r of old.slice(0, Math.max(0, old.length - (KEEP_SCHEDULES - 1)))) await c.delete(r);
   }
   await c.put(key, res);
@@ -143,20 +153,21 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
+  const region = regionOf(url.pathname), path = inRegion(url.pathname);
   if (req.mode === "navigate") {
     // Map pages need tiles from the network; they aren't kept.
-    const cacheable = !url.pathname.startsWith("/map");
+    const cacheable = !path.startsWith("/map");
     e.respondWith(fetch(req).then((res) => {
       if (res.ok && cacheable) e.waitUntil(keep(req, res.clone(), pageKey(url)));
       return res;
     }).catch(async () => {
       e.waitUntil(offline());
       const c = await caches.open(CACHE);
-      return (await c.match(pageKey(url), { ignoreSearch: true })) || (await c.match("/timetable/")) || Response.error();
+      return (await c.match(pageKey(url), { ignoreSearch: true })) || (region && (await c.match(region + "/"))) || (await c.match("/timetable/")) || Response.error();
     }));
     return;
   }
-  if (url.pathname.startsWith("/schedule/") || url.pathname.startsWith("/places/") || url.pathname === "/map/timetable.json" || url.pathname === "/map/network.json") {
+  if (path.startsWith("/schedule/") || path.startsWith("/places/") || path === "/map/timetable.json" || path === "/map/network.json") {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) e.waitUntil(keep(req, res.clone(), url.pathname));
       return res;

@@ -4,21 +4,25 @@
  * (docs/data/network.md › Network). Never bundled into a page's first script.
  */
 
-import { BUILT_SYSTEMS } from "../core/registry.ts";
+import { BUILT_SYSTEMS, OUTSIDE_SYSTEMS } from "../core/registry.ts";
 import type { Line, LngLat, StationRank, Stop, Trip } from "../core/types.ts";
 
 export type { LngLat, StationRank };
 
-export type SystemId = (typeof BUILT_SYSTEMS)[number]["id"];
+/** The Bay's six. */
+export type BaySystemId = (typeof BUILT_SYSTEMS)[number]["id"];
 
-/** Every system, in the order the map lists and draws them. */
-export const SYSTEMS: readonly SystemId[] = /* @__PURE__ */ BUILT_SYSTEMS.map((s) => s.id);
+/** Every system with data in the repo, in any region. */
+export type SystemId = BaySystemId | (typeof OUTSIDE_SYSTEMS)[number]["id"];
+
+/** The Bay's six, in the order the map lists and draws them. Another region's are its own list (apps/web/src/lib/region.ts). */
+export const SYSTEMS: readonly BaySystemId[] = /* @__PURE__ */ BUILT_SYSTEMS.map((s) => s.id);
 
 /** Systems are named in words, never by a mark. */
-export const SYSTEM_NAME = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ BUILT_SYSTEMS.map((s) => [s.id, s.name])) as Record<SystemId, string>;
+export const SYSTEM_NAME = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ [...BUILT_SYSTEMS, ...OUTSIDE_SYSTEMS].map((s) => [s.id, s.name])) as Record<SystemId, string>;
 
 /** Which systems the map shows before a rider chooses: ferries and regional rail start off. */
-export const SYSTEM_DEFAULT_ON = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ BUILT_SYSTEMS.map((s) => [s.id, s.defaultOn])) as Record<SystemId, boolean>;
+export const SYSTEM_DEFAULT_ON = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ [...BUILT_SYSTEMS, ...OUTSIDE_SYSTEMS].map((s) => [s.id, s.defaultOn])) as Record<SystemId, boolean>;
 
 /**
  * A core line as the network's files write it, its stops naming stations:

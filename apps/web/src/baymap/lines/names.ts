@@ -450,6 +450,7 @@ function strokeHalfWidthU(system: DiagramStation["system"], size: DiagramSize, i
       return (size === "network" ? 2 : size === "lines" ? 3 : 4) / s;
     case "vta":
     case "muni":
+    case "sacrt":
       return (size === "network" ? 1.5 : size === "lines" ? 2.5 : 3.5) / s;
     case "ferry":
       return (size === "network" ? 0.75 : size === "lines" ? 1 : 1.25) / s;

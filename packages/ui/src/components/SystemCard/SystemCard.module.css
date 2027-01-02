@@ -11,6 +11,7 @@
 .muni { --ct-sc: var(--ct-system-muni); }
 .ferry { --ct-sc: var(--ct-system-ferry); }
 .rail { --ct-sc: var(--ct-system-rail); }
+.sacrt { --ct-sc: var(--ct-system-sacrt); }
 .root[data-state="open"] { background: var(--ct-surface-2); box-shadow: inset 0 0 0 1px var(--ct-hairline); }
 
 .box { border-radius: var(--ct-radius-control); }

@@ -1,0 +1,11 @@
+---
+// A region under its own address: its home (/sac/), which is its first system's page, and a page for each system after
+// that (/<region>/systems/<id>/).
+import SystemPage from "../../components/SystemPage.astro";
+import { systemPages } from "../../lib/region";
+
+export function getStaticPaths() {
+  return systemPages().filter((p) => p.region.prefix).map(({ region, system, path }) => ({ params: { region: region.prefix.slice(1), system: path || undefined }, props: { region, system } }));
+}
+---
+<SystemPage {...Astro.props} />
