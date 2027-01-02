@@ -83,9 +83,9 @@ function coverPage(keep: Element): () => void {
 
 /** Stops the page scrolling behind a scrim without moving it: where its scrollbar took room, the room stays. */
 function holdScroll(): () => void {
-  const { style, scrollHeight, clientHeight } = document.documentElement;
+  const { style, clientWidth } = document.documentElement;
   const was = [style.overflow, style.scrollbarGutter] as const;
-  if (scrollHeight > clientHeight) style.scrollbarGutter = "stable";
+  if (innerWidth > clientWidth) style.scrollbarGutter = "stable";
   style.overflow = "hidden";
   return () => { [style.overflow, style.scrollbarGutter] = was; };
 }

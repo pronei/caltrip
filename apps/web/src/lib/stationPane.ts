@@ -2,7 +2,7 @@
  * What the station pane knows about one station, at build time: each station's own small file
  * (/stations/pane/<system>/<slug>.json), so the page carries no more than the list and no script holds the network.
  * A Caltrain station's page reads its empty-board words and its connection cards from here too, so the two say the same.
- * Server-only, like lib/stationsList.ts; islands import its types and `paneUrl` from stations/pane.ts.
+ * Server-only, like lib/stationsList.ts; islands import its types and `paneUrl` from stations/paneUrl.ts.
  */
 import type { Connection } from "@caltrip/data";
 import { caltrainData } from "@caltrip/data/caltrain";
@@ -12,7 +12,7 @@ import { gtfsConnections } from "../map/connections";
 import connectionDates from "../map/data/connections.json";
 import { distance } from "../map/geo";
 import photos from "../stations/photos.json";
-import { paneUrl } from "../stations/pane";
+import { paneUrl } from "../stations/paneUrl";
 import { SCENARIO } from "./mode";
 import { PICKER_STATIONS, STATIONS, alsoConnections, connectionsAt } from "./schedule";
 import { stationsList, type StationsList } from "./stationsList";

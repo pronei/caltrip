@@ -5,6 +5,7 @@ import { move, reducedMotion, SystemTile } from "@caltrip/ui";
 import { systemInWords } from "../lib/system";
 import type { ListStation, StationsList } from "../lib/stationsList";
 import { match, NOUN, type Group } from "./model";
+import { plainClick } from "./pane";
 import s from "./List.module.css";
 
 /** "BART", "BART and VTA light rail", "J, K and L". */
@@ -21,12 +22,12 @@ function Name({ station, q }: { station: ListStation; q: string }) {
 }
 
 /** One station on one line: its system's mark, its name, where a rider can change, its other lines, and Caltrain's zone. */
-function StationLink({ list, index, line, q }: { list: StationsList; index: number; line: number | null; q: string }) {
+function StationLink({ list, index, line, q, onOpen }: { list: StationsList; index: number; line: number | null; q: string; onOpen: ListProps["onOpen"] }) {
   const station = list.stations[index]!;
   const others = line === null ? [] : list.lines.filter((l, i) => i !== line && l.stops.includes(index));
   const fact = station.unserved ? "No regular service" : station.zone ? `Zone ${station.zone}` : "";
   return (
-    <a href={station.href} className={s.row}>
+    <a href={station.href} className={s.row} onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onOpen(index, e.currentTarget); } }}>
       <SystemTile system={station.system} size={24} />
       <span className="ct-sr">{SYSTEM_NAME[station.system]}: </span>
       <Name station={station} q={q} />
@@ -85,10 +86,13 @@ class Carried extends Component<{ groups: Group[]; children: ReactNode }> {
   }
 }
 
-type ListProps = { list: StationsList; groups: Group[]; q: string; /** Keys of rows and groups, from useShunt. */ leaving: ReadonlySet<string>; arriving: ReadonlySet<string> };
+type ListProps = { list: StationsList; groups: Group[]; q: string; /** Keys of rows and groups, from useShunt. */ leaving: ReadonlySet<string>; arriving: ReadonlySet<string>;
+  /** A plain click on a row: its station, as an index into the list's, and the link itself. Any other click follows the link. */
+  onOpen: (station: number, row: HTMLAnchorElement) => void;
+};
 
 /** Stations by line: each line a group in travel order, its rows hanging on the line. A station on three lines is in three groups. */
-export const List = memo(function List({ list, groups, q, leaving, arriving }: ListProps) {
+export const List = memo(function List({ list, groups, q, leaving, arriving, onOpen }: ListProps) {
   const beat = (key: string) => (leaving.has(key) ? { "data-leaving": "", inert: true, className: "ct-depart" } : arriving.has(key) ? { className: "ct-arrive" } : {});
   return (
     <Carried groups={groups}>
@@ -106,7 +110,7 @@ export const List = memo(function List({ list, groups, q, leaving, arriving }: L
             <ul className={s.rows} data-line={line ? "" : undefined} style={line ? ({ "--line": line.color } as CSSProperties) : undefined}>
               {g.rows.map((r) => (
                 <li key={r.key} data-row={r.key} data-carry={r.key} {...beat(r.key)}>
-                  <StationLink list={list} index={r.station} line={g.line} q={q} />
+                  <StationLink list={list} index={r.station} line={g.line} q={q} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
