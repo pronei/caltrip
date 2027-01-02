@@ -1,4 +1,4 @@
-import { AGENCY_LABEL, type Agency, type Compass, type LatLon, type NearStop, type Stop } from "./types.ts";
+import { agencyLabel, type Agency, type Compass, type LatLon, type NearStop, type Stop } from "./types.ts";
 
 const R = 6371008.8; // mean Earth radius, metres
 const rad = Math.PI / 180;
@@ -31,9 +31,9 @@ export function nearestStops<S extends Stop>(point: LatLon, stops: readonly S[],
     .map(({ stop, metres, direction }) => ({ stop, metres, direction }));
 }
 
-/** Past this, the nearest Caltrain station is a long way off: 5 miles in a straight line. */
+/** Past this, the nearest station is a long way off: 5 miles in a straight line. */
 export const FAR_METRES = 5 * 1609.344;
-/** A BART or VTA station this close to a Caltrain station is the same place (Millbrae, San José Diridon). */
+/** Another agency's station this close to one of the main list's is the same place (Millbrae, San José Diridon). */
 export const SAME_SITE_METRES = 400;
 
 /** One agency's nearest stations to a point. */
@@ -44,8 +44,8 @@ export interface Line<O extends Stop = Stop> {
 }
 
 /**
- * What is within reach of a point: its three nearest Caltrain stations first; then, only when it helps, the nearest
- * one or two of BART and of VTA light rail; and whether even the nearest Caltrain station is far.
+ * What is within reach of a point: its three nearest stations of the region's own first (the Bay's are Caltrain's); then,
+ * only when it helps, the nearest one or two of each other agency's; and whether even the nearest of its own is far.
  */
 export interface Reach<S extends Stop = Stop, O extends Stop = Stop> {
   near: NearStop<S>[];
@@ -53,28 +53,27 @@ export interface Reach<S extends Stop = Stop, O extends Stop = Stop> {
   far: boolean;
 }
 
-const OTHER_AGENCIES: Agency[] = ["bart", "vta"];
-
 /**
- * Caltrain stays first: its three nearest stations. BART or VTA light rail get a line (their nearest two) when
- * their nearest station is closer than the nearest Caltrain station, or when that one is past FAR_METRES.
- * A BART or VTA station within SAME_SITE_METRES of a listed Caltrain station is that station: it shows as
- * `also` on the Caltrain line and is not listed again.
+ * `own` stays first: its three nearest stations. Each agency in `others` (BART and VTA light rail, for the Bay), in the
+ * order it comes there, gets a line (its nearest two) when its nearest station is closer than the nearest of `own`, or
+ * when that one is past FAR_METRES. A station of theirs within SAME_SITE_METRES of a listed one is that station: it
+ * shows as `also` on its line and is not listed again. A region with no main railway gives all its stations as `own`.
  */
-export function reachOf<S extends Stop, O extends Stop = Stop>(point: LatLon, caltrain: readonly S[], others: readonly O[] = []): Reach<S, O> {
-  const near = nearestStops(point, caltrain, 3);
+export function reachOf<S extends Stop, O extends Stop = Stop>(point: LatLon, own: readonly S[], others: readonly O[] = []): Reach<S, O> {
+  const agencies = [...new Set(others.map((o) => o.agency))];
+  const near = nearestStops(point, own, 3);
   const sameSite = (o: O) => near.find((n) => haversine(n.stop, o) < SAME_SITE_METRES);
   for (const o of others) {
     const twin = sameSite(o);
     if (twin && !twin.also?.some((a) => a.agency === o.agency)) {
-      twin.also = [...(twin.also ?? []), { agency: o.agency, label: AGENCY_LABEL[o.agency] }].sort((a, b) => OTHER_AGENCIES.indexOf(a.agency) - OTHER_AGENCIES.indexOf(b.agency));
+      twin.also = [...(twin.also ?? []), { agency: o.agency, label: agencyLabel(o.agency) }].sort((a, b) => agencies.indexOf(a.agency) - agencies.indexOf(b.agency));
     }
   }
   const far = (near[0]?.metres ?? Infinity) > FAR_METRES;
   const lines: Line<O>[] = [];
-  for (const agency of OTHER_AGENCIES) {
-    const own = nearestStops(point, others.filter((o) => o.agency === agency && !sameSite(o)), 2);
-    if (own[0] && (far || own[0].metres < (near[0]?.metres ?? Infinity))) lines.push({ agency, label: AGENCY_LABEL[agency], near: own });
+  for (const agency of agencies) {
+    const theirs = nearestStops(point, others.filter((o) => o.agency === agency && !sameSite(o)), 2);
+    if (theirs[0] && (far || theirs[0].metres < (near[0]?.metres ?? Infinity))) lines.push({ agency, label: agencyLabel(agency), near: theirs });
   }
   return { near, others: lines, far };
 }
