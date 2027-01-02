@@ -1,6 +1,6 @@
 # WP41 Sacramento's stations: every station by line, with scheduled departures
 
-Labels: `screen`, `a11y`, `data`. Branch: `thread/sacramento-stations` from `main`. Agent: any. Issue: not yet created.
+Labels: `screen`, `a11y`, `data`. Branch: `thread/sacramento-stations` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02). Issue: #307.
 
 You are one thread making the Stations screen take a region, so that `/sac/stations/` lists SacRT's 55 stations by line and a station's pane shows its scheduled departures by direction. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › Stations in a region, Sacramento's data and Live data, and [`docs/screens/stations.md`](../screens/stations.md).
 

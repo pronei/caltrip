@@ -1,6 +1,6 @@
 # WP42 A page for each Sacramento station
 
-Labels: `screen`, `a11y`. Branch: `thread/sacramento-station-pages` from `main`. Agent: any; Caltrain's pages must come out looking the same. Issue: not yet created.
+Labels: `screen`, `a11y`. Branch: `thread/sacramento-station-pages` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02); Caltrain's pages must come out looking the same. Issue: #308.
 
 You are one thread making the station page a shared page, so each of Sacramento's 55 stations has one at `/sac/stations/<id>/`. Any station with a timetable gets the generic parts; Caltrain's stations keep theirs. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › A station's page, and [`docs/screens/stations.md`](../screens/stations.md) › A station.
 

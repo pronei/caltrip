@@ -1,6 +1,6 @@
 # WP40 Regions in the site: the setting, the switch and Sacramento's home
 
-Labels: `screen`, `kit`, `a11y`, `perf`. Branch: `thread/regions-in-the-site` from `main`. Agent: any; the Bay must come out unchanged, which wants care. Issue: not yet created.
+Labels: `screen`, `kit`, `a11y`, `perf`. Branch: `thread/regions-in-the-site` from `main`. Agent: Claude Opus 5.6 at high (owner, 2027-01-02); the Bay must come out unchanged, which wants care. Issue: #306.
 
 You are one thread giving the site its regions. A region becomes one object that shared screens read; a new region lives under its id; the bar on the home page becomes the region switch; and Sacramento gets its home at `/sac/`, unlisted. Read `CLAUDE.md` (Component rules, Data honesty), the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › A region as a setting, Addresses and the region switch, Sacramento's home, Offline and the checks, and Anti-goals.
 

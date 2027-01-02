@@ -1,6 +1,6 @@
 # WP43 Sacramento's station photos
 
-Labels: `screen`, `data`, `a11y`. Branch: `thread/sacramento-photos` from `main`. Agent: one that can look at pictures. Issue: not yet created.
+Labels: `screen`, `data`, `a11y`. Branch: `thread/sacramento-photos` from `main`. Agent: Claude Opus 5.6 at medium (owner, 2027-01-02); it must be able to look at pictures. Issue: #309.
 
 You are one thread giving Sacramento's stations their photos: the photo tool takes a region, and each of the 55 stations gets a picture from Wikimedia Commons where one serves, looked at and described by you. Read `CLAUDE.md`, [`docs/facts.md`](../facts.md) › Station photos, [`tools/photos/README.md`](../../tools/photos/README.md), and the design [`docs/superpowers/specs/2027-01-02-regions-design.md`](../superpowers/specs/2027-01-02-regions-design.md) › Station photos.
 
