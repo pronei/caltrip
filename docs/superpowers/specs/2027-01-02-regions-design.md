@@ -1,6 +1,6 @@
 # Regions in the site, and Sacramento as the first one outside the Bay
 
-Date: 2027-01-02. Status: draft for the owner's approval, after one reading by a reviewer acting as the builder. Nothing here is built.
+Date: 2027-01-02. Status: approved by the owner, 2027-01-02, with one addition: Sacramento also gets the Lines view, station photos and station pages. Those three were written in after the approval; how each is done is a **(call)** the owner hasn't read yet (see For the owner). Nothing here is built. The packages are in [`docs/roadmap.md`](../../roadmap.md).
 
 Lines marked **(owner)** are the owner's decisions, in their words or confirmed by them. Lines marked **(call)** were filled in by the author and are open to correction. Figures marked *measured* were read from SacRT's feed `January_2027` or from `main` at `4784305` on 2027-01-02.
 
@@ -21,7 +21,7 @@ Sacramento goes first because it needs nothing the owner has to ask an agency fo
 
 1. **A region is data.** Each shared screen gets one region object and reads from it the box, the systems, the addresses, the data files and what the region has. Adding Los Angeles later means adding data and a registry entry, not a screen.
 2. **The Bay's addresses and behaviour don't change.** `/`, `/map/`, `/stations/` and every other Bay address stay as they are. **(owner: "Prefix new regions only")**
-3. **Sacramento at `/sac/`:** a home page, every station by line with scheduled departures, and the map with its lines, stations and trains placed from the schedule. **(owner: "Live from day one": map, station list and scheduled departures, with live alongside)**
+3. **Sacramento at `/sac/`:** a home page, every station by line with scheduled departures, and the map with its lines, stations and trains placed from the schedule. **(owner: "Live from day one": map, station list and scheduled departures, with live alongside)** Also a page for each station, station photos and the Lines view. **(owner: "Lines view, photos or station pages - add this too")**
 4. **Live data for Sacramento if SacRT publishes it for light rail.** A daytime recording of SacRT's feeds decides. If the feed carries no light rail, Sacramento ships on the schedule, every time says it is SacRT's published schedule, the pages say SacRT publishes no live light-rail data, and the live package is written so it switches on if the feed ever carries trains. **(owner: "Ship on the schedule")**
 5. **Nothing of Sacramento in a Bay page's first script,** and the limits hold: 90 KB gzip on map pages, 45 KB on every other.
 
@@ -33,8 +33,8 @@ Sacramento goes first because it needs nothing the owner has to ask an agency fo
 - Amtrak, Capitol Corridor or anything else that connects regions, on Sacramento's map or lists. **(owner)**
 - Fares for SacRT. Its feed has no fare files *(measured)*, so its fare policy is `none` and no amount is ever shown.
 - Traffic outside the Bay. **(owner)**
-- Moving Caltrain's own screens (Now, Plan, Timetable, Ride, a station's page, the map's Area and platform views, Alerts) onto the generic model. They stay Caltrain's and stay at their Bay addresses. They move when the planner is designed. **(call)**
-- For Sacramento at first: the Lines view (`/map/lines/`), which needs a hand-made layout per region; station photos, which a person chooses; station pages. **(call)**
+- Moving Caltrain's own screens (Now, Plan, Timetable, Ride, the map's Area and platform views, Alerts) onto the generic model. They stay Caltrain's and stay at their Bay addresses. They move when the planner is designed. **(call)** The station page is the exception: it becomes a shared page (below).
+- Pages or departure boards for the Bay's other systems (BART, Muni, VTA). The roadmap's ruling stands for them; Sacramento's stations get pages because SacRT's stop times are in the repo.
 - Folding the two readers (`readSystem` and the 511 bundle's `readNetwork`) into one. The Bay's network keeps its own builder and its bytes. **(call, below)**
 - Republishing the Design System.
 
@@ -87,13 +87,13 @@ A region the site can show is one object, built at build time from the core's re
 | files | today's addresses | `/sac/map/network.json`, `/sac/map/timetable.json`, `/sac/schedule/…`, `/sac/places/…` |
 | basemap | today's archive | its own archive |
 | live topics | today's | none, until the live package |
-| has | Lines view, platform views, traffic, place search | place search (after its package) |
+| has | Lines view, platform views, traffic, place search, station pages, photos | station pages, photos, place search and the Lines view, each after its package |
 | listed in the switch | yes | no, until the owner flips it |
 
 Rules:
 
 - **The main railway is optional.** The Bay's is Caltrain: a corridor, numbered trains, the Area and platform views, station pages. A region without one has none of those, and the shared screens work without it. This is the largest single change to the map.
-- **"The systems here" comes from the region,** never from the global `SYSTEMS` list. About 18 files read that list today. Tables keyed by system (noun, short name, vehicle word, top speed, mark, colour) gain a row for `sacrt`; they stay global.
+- **"The systems here" comes from the region,** never from the global `SYSTEMS` list. About 18 files read that list today. Until a screen's own package moves it, `SYSTEMS` keeps meaning the Bay's six, so no Bay screen gains a system on the way. Tables keyed by system (noun, short name, vehicle word, top speed, mark, colour) gain a row for `sacrt`; they stay global.
 - **A region's object reaches an island as props.** No island imports every region's data, so Sacramento adds nothing to a Bay page's script beyond a few table rows.
 - **Built for Sacramento, shaped for the others.** Only what Sacramento needs is built, but nothing may assume that a region has one system or that a system is in one region (the registry puts Metrolink in two). A region's home is `/<region>/`: with one system it is that system's page; with several and no main railway it is the first system's page in the registry's order, and the others are at `/<region>/systems/<id>/`, as the Bay's are at `/systems/<id>/`. Files are per region, so a system in two regions is built into each. A made-up region with two systems and no main railway, labelled as a fixture, is in the unit tests of the region object, the home and the list. **(call)**
 - **Device storage that lists systems or lines is per region** (`caltrip.mapSystems`, `caltrip.mapLines`, `caltrip.mapPane`). The Bay keeps today's keys, so nobody's saved choices are lost. **(call)**
@@ -101,6 +101,7 @@ Rules:
 ### Addresses and the region switch
 
 - The Bay stays at the root. A new region lives under its id: `/sac/`, `/sac/stations/`, `/sac/stations/?station=<id>`, `/sac/map/`. **(owner)**
+- Sacramento also has `/sac/stations/<id>/` for each station and `/sac/map/lines/`. **(owner)**
 - Sacramento has no `/sac/plan`, `/sac/timetable`, `/sac/ride/…` or `/sac/alerts`. Its header shows three tabs: Now (its home), Stations, Map. **(call)**
 - **One page file serves both addresses.** No page's markup or logic exists twice; how (an Astro rest parameter, or a thin page per region over a shared page component, as `BayMapPage.astro` is today) is the builder's.
 - **The switch is the bar already on the home page** (`SystemBar.astro`). Today it names the region ("Bay Area", "Los Angeles and San Diego come next.") and links the six systems. The region's name becomes a control that lists the regions as plain links; regions not yet built are named as coming and aren't links. On a phone it is the sheet that bar already opens. **(call)**
@@ -133,7 +134,7 @@ How it is handled:
 - **"Employee Platform Station"** is in the public feed and every Blue trip calls there. It is shown as published. **(call; see For the owner)**
 - **No fare.** The station pane says Caltrip has no fares for SacRT and links to SacRT's own fare page. The link is checked by the builder, never a guessed amount.
 - **The feed's dates are shown.** A page that shows Sacramento's times says which dates the schedule covers and what it shows outside them, as Caltrain's pages do with `FEED_END`. The feed starts on 2027-01-03.
-- **A `region` command** beside the `system` command builds a region's files with `readSystem`, one system at a time: the network in the same shape as the Bay's `network.json` (so the shared parts read either), the trips with times, and one small file per station for its departures. The files are committed under `packages/data/generated/` and served under `/sac/`. Budgets: the map's timetable fetch at most 60 KB gzip, a station's file at most 15 KB gzip. *(Measured: SacRT's trips are 52 KB gzip written out plainly and about 2 KB as patterns and start times.)* **(call)**
+- **A `region` command** beside the `system` command builds a region's files with `readSystem`, one system at a time: the network in the same shape as the Bay's `network.json` (so the shared parts read either) and the trips with times. The files are committed under `packages/data/generated/`. Each station's departures file is cut from them when the site is built, as Caltrain's `/schedule/<station>.json` is, and served under `/sac/`. Budgets: the map's timetable fetch at most 60 KB gzip, a station's file at most 15 KB gzip. *(Measured: SacRT's trips are 52 KB gzip written out plainly and about 2 KB as patterns and start times.)* **(call)**
 - **A weekly refresh** by a workflow that needs no key, opening a pull request when the feed changed, as `gtfs-refresh` does for Caltrain. **(call)**
 - **The Bay's builder is untouched.** `tools/map/build-network.mjs` and `readNetwork` keep producing the Bay's files from 511's bundle. The earlier spec left folding the readers to "the package that first draws a non-511 system on the map"; this design draws one without folding them, because the region's file has the same shape either way and the Bay's bytes are worth more than one reader. **(call)**
 - **Provenance:** every generated file names the feed, its version, its dates and when it was fetched. The sources page names SacRT's GTFS.
@@ -144,9 +145,36 @@ How it is handled:
 
 - **The list:** SacRT's two lines, each with its stations in order, with the system's mark. With one system the system chips add nothing; they show from two systems up. **(call)** Counts written as words go past six.
 - **The pane** opens on a station as it does in the Bay. For a system with a timetable it shows **scheduled departures by direction**: the next few each way, each with its destination and time, under a line that says they are SacRT's published schedule and gives the feed's dates. This is a new generic part; Caltrain's pane keeps its own (Plan buttons, live times, tracks). It is also the part a later package can give BART, Muni and VTA once their stop times are in the repo.
-- **What the pane doesn't show for Sacramento:** a photo, a track, a delay, a fare, Plan buttons. It says plainly that Caltrip has no live times for SacRT (the words change with the live package, see Live data).
+- **What the pane doesn't show for Sacramento:** a track, a delay, a fare, Plan buttons. It says plainly that Caltrip has no live times for SacRT (the words change with the live package, see Live data).
 - **Place search and "Near me"** on Sacramento's Stations arrive with Sacramento's gazetteer. Until then the page shows neither.
 - **Without script** every line and station is on the page as links, as in the Bay.
+
+### A station's page
+
+`/sac/stations/<id>/` is the Bay's station page (`pages/stations/[id].astro`) made a shared page. **(owner asked for the pages; the shape is a call)**
+
+- **Parts any station with a timetable gets:** its name and lines (each with its name and colour); its photo, if it has one; scheduled departures by direction, the next few each way; the whole day's times by direction for weekdays, Saturdays and Sundays, which is also what a reader without script gets; its platforms, each with the feed's name and a link to find it; a link to the station on the region's map; the source line with the feed's dates; and the sentence that Caltrip has no fares for the system, with the link to the agency's fare page.
+- **Parts only the main railway's stations get,** unchanged: the fare zone, the live board with tracks, notices, facilities, connections and the platforms view. A Caltrain station's page is the same to the byte as far as the build allows, and the same to the eye.
+- **No section without data.** The existing rule holds: Sacramento's pages have no facilities or connections sections, because no feed gives them.
+- **Rows in Sacramento's list link to these pages** and open the pane on a plain click, as Caltrain's rows do. The pane links to the page.
+
+### Station photos
+
+Sacramento's stations get photos by the house rule (`docs/facts.md` › Station photos, `tools/photos/README.md`): the lead picture of the station's Wikipedia article if it shows the station, otherwise the newest sharp picture in its Commons category; a licence the tool takes; no picture whose subject is a recognisable person; alt text written from the picture. **(owner asked for photos; what follows is a call)**
+
+- **Each picture is looked at before it is listed.** The thread opens every candidate, judges it against the rule and writes the alt text from what it shows. Nothing is listed unseen, and nothing is chosen by a script. The owner reviews the whole set on the PR's preview before merging.
+- **A station with no picture that serves has none.** Its pane and page start with its name, as they do today for a station without one. The PR says how many of the 55 have a picture.
+- **The photo tool takes a region's station ids,** and a region's photo list reaches only that region's pages, so the Bay's scripts don't grow.
+- **The contact question stands.** Wikimedia asks automated clients for a contact; the tool runs by hand without one until the owner says which to use (`docs/roadmap.md` › Waiting on the owner).
+
+### The Lines view
+
+`/sac/map/lines/` is the Bay's Lines view given Sacramento. **(owner asked for it; what follows is a call)**
+
+- **A layout per region.** The Bay's is one hand-kept grid (`packages/data/diagram/layout.json`, 170 × 180, checked by `checkLayout`). Sacramento gets its own, drawn by the thread under the same rules (runs at 0, 45 or 90°; one mark per cell; stops in the network's order): the Blue line roughly north to south, the Gold line west to east, the track they share downtown as a bundle, the one-way downtown stations each on its own run, and the Sacramento and American rivers as water if they help a rider place the lines. The owner looks at it on the PR's preview.
+- **The view takes a region:** its diagram file (`/sac/map/diagram.json`), its systems and lines, and no Caltrain spine or Caltrain-only label rules where there is no main railway.
+- **Trains on the strip** come from the same source as the map's: the schedule, or live once it is there.
+- **The weekly refresh checks the layout,** as the Bay's does: a station added or moved in SacRT's feed fails the check and the refresh PR opens as a draft.
 
 ### The map in a region
 
@@ -158,7 +186,7 @@ How it is handled:
 - **Trains from the schedule.** The drawing layers already accept a vehicle whose source is the timetable. A new function turns a region's trips into those vehicles for the current minute, and they reach the layers, the picked-train card, the glance and the "trains now" list when no live view has them. A train placed this way says it is where the timetable puts it. **(call)** The same path can later draw the Bay's ferries and regional rail from `network-timetables.json` when the live service is down; that isn't part of this work.
 - **A tap on a station** opens what the Bay's map opens for a station that isn't Caltrain's: WP25's card, which these packages follow. Its departures come from the same generic part as the pane's.
 - **Basemap:** one archive per region, cut from the same Protomaps build to the region's box at the same zooms, stored beside the Bay's on R2 and addressed from the existing `PMTILES_URL` by name, so no new variable or secret. A small committed dev archive per region serves previews and tests, under the same 2 MB limit. The `tiles` workflow takes a region. Sacramento's box is about a twelfth of the Bay's area. **(call)**
-- **No Lines view and no traffic switch** in Sacramento; the controls that lead to them aren't shown.
+- **No traffic switch** in Sacramento. The control that leads to the Lines view shows once the region has a layout.
 - **`/sac/map/` is a map page** for the script limit (90 KB), for the page layout (no site header or footer) and for the service worker, all of which match on `/map` today.
 
 ### Live data
@@ -189,8 +217,9 @@ What is known *(measured, 2027-01-02, six fetches from 01:09 to 04:21 PST, when 
 5. Script, first load, gzip: `/` and every other Bay page within today's limits with no Sacramento data in them; `/sac/map/` under 90 KB; every other `/sac/` page under 45 KB.
 6. A search of the shared screens finds no test of a region's id, and no `system === "caltrain"` test that wasn't there before.
 7. The region switch lists only regions marked as listed; an unlisted region's pages carry `noindex`.
-8. `pnpm verify` green for every package; `qa:browser` green on the `/sac/` routes at both sizes in both themes.
-9. The live package starts with a recording committed as a fixture, and builds past it only on the owner's ruling, which its PR quotes.
+8. Each of Sacramento's 55 stations has a page with its scheduled departures and its whole day's times. Every listed photo passes the tool's licence and credit check and has alt text. `checkLayout` passes on Sacramento's layout with all 55 stations on it.
+9. `pnpm verify` green for every package; `qa:browser` green on the `/sac/` routes at both sizes in both themes.
+10. The live package starts with a recording committed as a fixture, and builds past it only on the owner's ruling, which its PR quotes.
 
 ## The packages
 
@@ -201,12 +230,15 @@ Numbers are provisional. Each is one thread, one branch from `main`, one PR.
 | WP39 | **Sacramento's data.** Stations by name, both directions on a line, direction names, the `region` command, the committed files, the weekly refresh, the registry's built systems per region | now | Sacramento's files in the repo; nothing visible |
 | WP40 | **Regions in the site.** The region object, the prefix, the header's label and tabs, the switch in the home bar, the remembered choice, `sacrt`'s table rows and kit token, Sacramento's home, the layout, service worker, `script-size` and `qa:browser` rules | WP39 | `/sac/`, unlisted |
 | WP41 | **Sacramento's stations.** The Stations list by region, the pane's generic scheduled departures, per-station files served under `/sac/schedule/`, the sources page | WP40 | `/sac/stations/` with departures |
-| WP42 | **Sacramento's basemap and place search.** `build-tiles` and `build-places` by region, the `tiles` workflow's region input, the committed dev archive, "Near me" and place search on Sacramento's Stations | WP41 | search on `/sac/stations/`; tiles ready for the map. The owner runs `tiles` for Sacramento after merging |
-| WP43 | **The map takes a region.** Geography, prefix and storage from the region; the map without a main railway; Sacramento's lines, stations and key; a station's card with scheduled departures | WP42, and WP25 and WP27 merged | `/sac/map/` with lines and stations |
-| WP44 | **Trains from the schedule on a region's map.** Trips to vehicles, the picked train, the glance and the list | WP43 | SacRT's trains on the map, labelled as timetable positions |
-| WP45 | **Sacramento live.** The recording first; then, on the owner's ruling, the source, the region's view and the pages' live times, or the "no live light rail" words and a parked note | the recording: now. The rest: WP44 | live trains and times, or an honest statement that there are none |
+| WP42 | **A page for each Sacramento station.** The station page as a shared page: generic parts for any station with a timetable, Caltrain's parts for Caltrain's | WP41 | `/sac/stations/<id>/` |
+| WP43 | **Sacramento's station photos.** The photo tool by region, each picture looked at and described, the set reviewed by the owner | WP42 | photos in Sacramento's pane and pages |
+| WP44 | **Sacramento's basemap and place search.** `build-tiles` and `build-places` by region, the `tiles` workflow's region input, the committed dev archive, "Near me" and place search on Sacramento's Stations | WP41 | search on `/sac/stations/`; tiles ready for the map. The owner runs `tiles` for Sacramento after merging |
+| WP45 | **The map takes a region.** Geography, prefix and storage from the region; the map without a main railway; Sacramento's lines, stations and key; a station's card with scheduled departures | WP44, and WP25 and WP27 merged | `/sac/map/` with lines and stations |
+| WP46 | **Trains from the schedule on a region's map.** Trips to vehicles, the picked train, the glance and the list | WP45 | SacRT's trains on the map, labelled as timetable positions |
+| WP47 | **Sacramento's Lines view.** A layout per region, Sacramento's drawn and checked, the view taking a region | WP46 | `/sac/map/lines/` |
+| WP48 | **Sacramento live.** The recording first; then, on the owner's ruling, the source, the region's view and the pages' live times, or the "no live light rail" words and a parked note | the recording: now. The rest: WP46 | live trains and times, or an honest statement that there are none |
 
-The screen packages run in a line: WP39, WP40, WP41, WP42, WP43, WP44. The map comes last because it needs WP41's departures part for its station card and WP42's dev archive for its checks. WP25's card reads only the live service's `stop/<id>` view, which Sacramento won't have, so WP43 gives that card the pane's scheduled departures. Only WP45's recording can run beside the others. If WP45's live half passes 2,500 lines it is cut in two, the service first and the screens second.
+The screen packages run mostly in a line: WP39, WP40, WP41, then WP42 and WP44 side by side (one owns the station page, the other the tools and the Stations search), WP43 after WP42, then WP45, WP46, WP47. The map comes late because it needs WP41's departures part for its station card and WP44's dev archive for its checks. WP25's card reads only the live service's `stop/<id>` view, which Sacramento won't have, so WP45 gives that card the pane's scheduled departures. WP48's recording can run beside everything. Its live half and WP47 both change how trains reach the screens; whichever merges second rebases. If the live half passes 2,500 lines it is cut in two, the service first and the screens second.
 
 ## Left to the builder
 
@@ -217,6 +249,8 @@ The screen packages run in a line: WP39, WP40, WP41, WP42, WP43, WP44. The map c
 - SacRT's tile colour and glyph (a tram, as VTA's and Muni's), inside the contrast rule.
 - The exact words on each page, inside Data honesty and the sentences quoted above.
 - How the `tiles` workflow names a region's archive.
+- How the station page keeps Caltrain's parts beside the generic ones, and where a region's photo list is kept.
+- Sacramento's layout: its grid size, bends and name sides, inside `checkLayout`'s rules.
 - SacRT's polling rate, from its terms and the recording.
 - Sacramento's box, if the data shows the registry's starting value is tight.
 
@@ -226,13 +260,19 @@ Calls worth a second look before approving:
 
 1. **SacRT's licence comes first.** WP39 commits SacRT's data to the repo and the site serves it. Nothing starts until you have read item 4 and are content with it.
 2. **The map packages wait for WP25 and WP27.** If either is stalled, say which gives way.
-3. **When Sacramento is listed.** Suggested: with WP43, when stations and the map are both there and you have run `tiles` for Sacramento; trains and live follow. Listing it is also when the Bay's pages gain the region label in the header and the switch in the home bar.
+3. **When Sacramento is listed.** Suggested: with WP45, when stations and the map are both there and you have run `tiles` for Sacramento; trains, the Lines view and live follow. Listing it is also when the Bay's pages gain the region label in the header and the switch in the home bar.
 4. **SacRT's licence** (read on its data portal, 2027-01-02) lets its data be used, reproduced and redistributed, forbids using SacRT's trademarks with the data, and can be withdrawn without notice. Caltrip would name SacRT in plain text as the system and the source, as it names every system, and use no logo. Whether plain naming sits within that licence is the owner's to judge.
 5. **"Employee Platform Station"** shown as the feed publishes it. The other choice is to leave it out of the list and the map.
 6. **Sacramento's home is the system page,** not a Now with next departures from a chosen station. A Now for Sacramento would be its own package after these.
-7. **No Lines view, photos or station pages for Sacramento** at first.
-8. **You rule on the live recording.** Two weekday hours are recorded; you say whether light rail is in the feeds before anything more is built.
-9. **Seven packages, in a line.** The pick made the work larger than building beside the Bay: three of the seven (WP40, WP43, WP44) are mostly rework of Bay screens, and the map arrives last.
+7. **You rule on the live recording.** Two weekday hours are recorded; you say whether light rail is in the feeds before anything more is built.
+8. **Ten packages.** The pick made the work larger than building beside the Bay: four of the ten (WP40, WP42, WP45, WP46) are mostly rework of Bay screens, and the map arrives late.
+
+Written in after your approval, for the three things you added:
+
+9. **Station pages** are the Bay's station page made shared, not a new page. Caltrain's pages must come out looking the same.
+10. **Photos** follow the house rule, each one looked at by the thread and the set reviewed by you on the preview. Stations with nothing suitable on Commons have no photo; expect gaps.
+11. **The Lines layout for Sacramento is drawn by the thread,** not on a design canvas, and you look at it on the preview.
+12. **BART, Muni and VTA still get no pages or boards.** Sacramento's stations do only because SacRT's stop times are in the repo.
 
 ## Paths
 
@@ -240,14 +280,15 @@ Calls worth a second look before approving:
 - `apps/web/src/lib/` (the region object, `system.ts`, `places.ts`, `stationsList.ts`, `stationPane.ts`, `sources.ts`), `components/{SiteHeader,SystemBar,SystemStore}.astro`, `layouts/Base.astro`, `pages/**`, `stations/**`, `baymap/**`, `islands/{BayMap,StationSearchIsland,SystemSheetIsland,SystemLiveIsland}.tsx`, `pages/sw.js.ts`
 - `apps/web/scripts/{script-size,qa-browser}.mjs`, `apps/web/e2e/`
 - `packages/ui/src/tokens/tokens.json` and the kit's system key (one row for `sacrt`)
+- `packages/data/diagram/` (a layout per region), `apps/web/src/baymap/lines/**`
+- `tools/photos/**`, `apps/web/public/stations/photos/`, `docs/facts.md` › Station photos
 - `tools/map/{build-tiles,build-places}.mjs`, `tools/map/lib/paths.mjs`
-- `services/live/**` (WP45 only)
-- `docs/data.md`, `docs/live-service.md`, `docs/screens/`, `docs/roadmap.md`, `docs/roadmap/`
+- `services/live/**` (WP48 only)
+- `docs/data.md`, `docs/data/network.md`, `docs/live-service.md`, `docs/map.md`, `docs/map/`, `docs/screens/`, `docs/facts.md`, `docs/roadmap.md`, `docs/roadmap/`
 
 ## What follows, not designed here
 
 - Los Angeles (Metrolink) and San Diego (the Trolley, Coaster, Sprinter): data and a registry entry each, once their live keys are requested.
 - The planner, and with it Caltrain's own screens on the generic model and a Now for every region.
 - Departure boards for BART, Muni and VTA, through the pane's generic part, once their stop times are in the repo.
-- A Lines view layout, station photos and station pages for Sacramento.
 - The Bay's ferries and regional rail drawn from their timetables when the live service is down.

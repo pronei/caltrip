@@ -12,9 +12,21 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
+| 3 | [WP39 Sacramento's data](roadmap/wp39-sacramento-data.md): SacRT's light rail read into a region's files; 55 stations from 104 platforms; a weekly refresh that needs no key | not yet created | the owner's yes to SacRT's licence |
+| 4 | [WP40 Regions in the site](roadmap/wp40-regions-in-the-site.md): a region as a setting, the switch in the home bar, Sacramento's home at `/sac/`, unlisted | not yet created | WP39 |
+| 5 | [WP41 Sacramento's stations](roadmap/wp41-sacramento-stations.md): every station by line at `/sac/stations/`, with scheduled departures in the pane | not yet created | WP40 |
+| 6 | [WP42 A page for each Sacramento station](roadmap/wp42-sacramento-station-pages.md): the station page made a shared page | not yet created | WP41 |
+| 6 | [WP44 Sacramento's basemap and place search](roadmap/wp44-sacramento-basemap-places.md): tiles and the gazetteer by region; "Near me" on Sacramento's Stations | not yet created | WP41 |
+| 7 | [WP43 Sacramento's station photos](roadmap/wp43-sacramento-photos.md): each picture looked at and described; the set reviewed by the owner | not yet created | WP42 |
+| 8 | [WP45 The map takes a region](roadmap/wp45-map-takes-a-region.md): `/sac/map/` with Sacramento's lines, stations and key; the map without a main railway | not yet created | WP44, and WP25 and WP27 merged |
+| 9 | [WP46 Trains from the schedule on a region's map](roadmap/wp46-scheduled-trains.md): SacRT's trains placed from its timetable and labelled so | not yet created | WP45 |
+| 10 | [WP47 Sacramento's Lines view](roadmap/wp47-sacramento-lines-view.md): a layout per region, Sacramento's drawn and checked | not yet created | WP46 |
+| any time, then 10 | [WP48 Sacramento live](roadmap/wp48-sacramento-live.md): a recording of SacRT's feeds first; the rest on the owner's ruling | not yet created | the recording: now. The rest: WP46 and the owner's ruling |
 | last | [WP6 Release check](roadmap/wp6-release.md): publish the Design System, canvas parity, every route | #72 | held by the owner until there is "substantial work to be designed first" |
 
 WP25 and WP27 share `islands/BayMap.tsx` and the kit's Sheet; whoever merges second rebases. WP25 meets the Lines view at `?stop=`: until it lands, the Lines pane's own station card stands in.
+
+WP39 to WP48 are one piece of work, regions in the site with Sacramento as the first outside the Bay ([`superpowers/specs/2027-01-02-regions-design.md`](superpowers/specs/2027-01-02-regions-design.md): what the owner decided, the calls made, what was left out). One set of screens serves every region; the Bay stays at the root and Sacramento is under `/sac/`. Sacramento's pages are unlisted until the owner lists the region, which is also when the Bay's pages gain the region label and the switch. WP45 and WP46 edit `islands/BayMap.tsx`, so they follow WP25 and WP27. WP47 and WP48's live half both change how trains reach the screens; whoever merges second rebases.
 
 WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.md`](roadmap/now-systems.md): what the owner decided, the calls made, what was left out; sketches in [`design/now-systems/`](design/now-systems/README.md)). All four start from `main` at once and each owns its files outright. They meet in three places, each named in the briefs: the action links on Now that WP33 restyles and WP34 moves (both write the class `ct-more`); two lines of `pages/index.astro` that WP35 adds to WP34's page; and the list of files WP33's new style test skips until their owner merges. Whoever merges second rebases, and any order leaves `main` right.
 
@@ -28,6 +40,11 @@ WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.m
 
 ## Waiting on the owner
 
+- **SacRT's data licence** (its transit data portal, read 2027-01-02): it allows using, reproducing and redistributing the data, forbids using SacRT's trademarks with it, and can be withdrawn without notice. Caltrip would name SacRT in plain text and use no logo. WP39 waits for your yes.
+- **After WP44 merges:** run `tiles` for Sacramento, so production has its basemap before the map is listed.
+- **Listing Sacramento:** one value, yours to flip. Suggested with WP45.
+- **The live recording's verdict** (WP48): the thread posts what two weekday hours of SacRT's feeds held; you say whether light rail is in them.
+- **Sacramento's photos and Lines layout:** both are made by their threads and looked at by you on the PR's preview.
 - **R2 secrets for train history.** Without the four in [`live-service.md`](live-service.md) › How each Caltrain train has run, nothing is kept across a restart.
 - **TomTom's clause 11.4** before `TOMTOM_API_KEY` goes on the public service ([`live-service.md`](live-service.md) › Traffic).
 - **LCP on the 2 s line** (#256, #136; the check warns over 2 s and fails over 2.5, except on `/map/`, which only warns until its 4 to 5 s is fixed): subset the two fonts (57 to 34 KB, as a new build step)? Inline each page's CSS?
@@ -51,12 +68,15 @@ WP33 to WP36 are one piece of work, Now for six systems ([`roadmap/now-systems.m
 
 | | |
 | --- | --- |
+| Regions | one site for the Bay Area, Los Angeles, San Diego and Sacramento; rail only; nothing that connects regions (no Amtrak); the planner later, with its own design; traffic stays in the Bay; LA Metro waits for feed access (2027-01-01) |
+| Region addresses | the Bay stays at the root; a new region lives under its id (`/sac/`). One set of screens with the region as a setting, never a second copy of a screen (2027-01-02) |
+| Sacramento | first outside the Bay: home, stations with scheduled departures, station pages, photos, the map and the Lines view. Live only if SacRT's feed carries light rail; otherwise it ships on the schedule and says so (2027-01-02) |
 | Hosting | the live service on Fly.io, one Machine in `sjc` (D1, [ADR 0001](adr/0001-live-hosting.md)) |
 | Script budget | first script, gzip: 90 KB on map pages, 45 KB on every other, a hard gate ([ADR 0002](adr/0002-island-runtime.md), 2026-12-26). D2's older rule, that no page grows by more than 2 KB in one change, is a promise reviewers check, not a gate; the owner relaxes it case by case |
 | Station pairs | one static JSON file per origin, filtered by destination (D3) |
 | Agency logos | never. A system is told by its colour, its vehicle glyph and its name |
 | Design System | published once, by WP6 |
-| Not on the map | the camera following a train; live buses or bus times; planning a trip across systems; station pages, boards or fares for other systems (a station of theirs opens as a pane on Stations, not a page) |
+| Not on the map | the camera following a train; live buses or bus times; planning a trip across systems; station pages, boards or fares for the Bay's other systems (a station of theirs opens as a pane on Stations, not a page). Sacramento's stations have pages and scheduled departures, since SacRT's stop times are in the repo; no fares |
 | Map lists | in the Lines view's strip, not inside the system cards (WP26 withdrawn 2026-12-13) |
 
 ## Sizing rules
