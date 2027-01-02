@@ -5,25 +5,32 @@ import { LIVE_URL } from "../lib/mode";
 // so the page picks the one for its theme. The full logo is for the social image and Now's footer, not the header.
 import iconLight from "../../../../packages/ui/src/brand/caltrip-icon-light.svg?url";
 import iconDark from "../../../../packages/ui/src/brand/caltrip-icon-dark.svg?url";
-interface Props { tab?: TabId; alertsCount: number }
-const { tab, alertsCount } = Astro.props;
+import { listedRegions, type SiteRegion } from "../lib/region";
+interface Props { region: SiteRegion; tab?: TabId; alertsCount: number }
+const { region, tab, alertsCount } = Astro.props;
+// A region's tabs are the screens it has, inside its prefix. The region at the root has them all, at the kit's addresses.
+const TABS: TabId[] = ["now", "plan", "timetable", "stations", "map", "alerts"];
+const { prefix, screens } = region;
+const hide = TABS.filter((t) => !screens.includes(t));
+const inside = prefix ? { hide, hrefs: Object.fromEntries(screens.map((t) => [t, t === "now" ? `${prefix}/` : `${prefix}/${t}/`])) } : {};
 ---
 <header class="site-header">
   <div class="frame">
-    <a href="/" class="brand" aria-label="Caltrip, home">
+    <a href={`${prefix}/`} class="brand" aria-label="Caltrip, home">
       <picture class="brand-mark">
         <source srcset={iconDark} media="(prefers-color-scheme: dark)" />
         <img src={iconLight} width="40" height="40" alt="" />
       </picture>
       <span class="ct-text-title">Caltrip</span>
     </a>
-    <div class="site-nav"><TabBar orientation="responsive" active={tab} alertsCount={alertsCount} className="tabbar" /></div>
+    {listedRegions().length > 1 ? <a href={`${prefix}/`} class="region-name ct-text-small">{region.name}<span class="ct-sr">, home</span></a> : null}
+    <div class="site-nav"><TabBar orientation="responsive" active={tab} alertsCount={alertsCount} {...inside} className="tabbar" /></div>
     <div class="header-tools">
-      <a class="round" href="/stations#station-search" aria-label="Search stations and places"><Icon name="search" size={20} /></a>
+      {region.has.search ? <a class="round" href={`${prefix}/stations#station-search`} aria-label="Search stations and places"><Icon name="search" size={20} /></a> : null}
     </div>
   </div>
 </header>
-{LIVE_URL ? (
+{LIVE_URL && screens.includes("alerts") ? (
   // The kit's own badge, for the count (components/AlertsCount.astro) to copy. It goes after the last tab's word (over its icon on a phone), so writing it moves nothing.
   <template id="ct-alerts-badge"><TabBar alertsCount={1} hide={["now", "plan", "timetable", "stations", "map"]} /></template>
 ) : null}
