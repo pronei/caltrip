@@ -9,6 +9,7 @@
 .vta { --ct-sr-color: var(--ct-system-vta); }
 .muni { --ct-sr-color: var(--ct-system-muni); }
 .rail { --ct-sr-color: var(--ct-system-rail); }
+.sacrt { --ct-sr-color: var(--ct-system-sacrt); }
 .ferry { --ct-sr-color: var(--ct-system-ferry); border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-sr-color) 0 5px, transparent 5px 8px); }
 
 /* The one-system key: each line's own colour on a thin dark casing, so a pale line (BART's yellow) still reads. */

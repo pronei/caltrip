@@ -24,7 +24,7 @@ describe("Icon kinds", () => {
     expect(svg.children.length).toBeGreaterThan(0);
   });
   it("maps each system to its kind", () => {
-    expect(KIND_ICON).toEqual({ caltrain: "commuter-train", rail: "commuter-train", bart: "metro-train", vta: "light-rail", muni: "light-rail", ferry: "ferry" });
+    expect(KIND_ICON).toEqual({ caltrain: "commuter-train", rail: "commuter-train", bart: "metro-train", vta: "light-rail", muni: "light-rail", sacrt: "light-rail", ferry: "ferry" });
   });
   it("the four kinds are four different drawings", () => {
     const html = (n: IconName) => render(<Icon name={n} />).querySelector("svg")!.innerHTML;

@@ -14,3 +14,4 @@
 .muni { --ct-sp: var(--ct-system-muni); }
 .ferry { --ct-sp: var(--ct-system-ferry); }
 .rail { --ct-sp: var(--ct-system-rail); }
+.sacrt { --ct-sp: var(--ct-system-sacrt); }

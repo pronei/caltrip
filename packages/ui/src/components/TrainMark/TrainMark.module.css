@@ -7,6 +7,7 @@
 .muni { --ct-tmk: var(--ct-system-muni); }
 .ferry { --ct-tmk: var(--ct-system-ferry); }
 .rail { --ct-tmk: var(--ct-system-rail); }
+.sacrt { --ct-tmk: var(--ct-system-sacrt); }
 .dot { fill: var(--ct-tmk); stroke: var(--ct-surface); stroke-width: 2; }
 .soft { fill: var(--ct-tmk); }
 .halo { fill: var(--ct-tmk); fill-opacity: 0.2; }

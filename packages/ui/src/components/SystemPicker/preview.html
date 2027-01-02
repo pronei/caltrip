@@ -1,4 +1,4 @@
-<!-- @dsCard group="Navigation" height=1400 -->
+<!-- @dsCard group="Navigation" height=1480 -->
 <div id="root" style="padding:24px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="padding:24px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -13,6 +13,8 @@
     { system: "ferry", name: "Ferries", href: "#ferry", note: "12 routes · 15 terminals" },
     { system: "rail", name: "Regional rail", href: "#rail", note: "2 lines · 19 stations" },
   ];
+  // Another region's own list: Sacramento has one system (SacRT's GTFS, January_2027).
+  const sacramento = [{ system: "sacrt", name: "SacRT light rail", href: "#sacrt", note: "2 lines · 55 stations" }];
   const col = { display: "grid", gap: 16, alignContent: "start", color: "var(--ct-ink)" };
   const cap = (t) => h("p", { className: "ct-text-label", style: { margin: 0, color: "var(--ct-ink-3)" } }, t);
   const sheet = (current) => h("div", { style: { width: 374, padding: 8, borderRadius: 18, background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-card)" } }, h(SystemPicker, { items, current, variant: "rows", label: `Transit system, ${current} current, rows` }));
@@ -20,6 +22,7 @@
   // Light: every system current once as chips, and one list of rows. Dark: one of each.
   window.ReactDOM.createRoot(document.getElementById("root")).render(h("div", { style: col },
     cap("Chips, each system current once"), ...items.map((x) => chips(x.system)),
+    cap("Another region"), h(SystemPicker, { items: sacramento, current: "sacrt", label: "Transit system, Sacramento" }),
     cap("Rows"), sheet("caltrain")));
   window.ReactDOM.createRoot(document.getElementById("root-dark")).render(h("div", { style: col }, cap("Dark"), chips("bart"), sheet("ferry")));
 </script>

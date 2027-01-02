@@ -1,8 +1,8 @@
 import { cx } from "../../lib/format";
 import s from "./ConnectionMark.module.css";
 
-/** The transit systems the map draws. Caltrain is `ink`; the rest have a `system-*` colour each. */
-export type SystemKey = "caltrain" | "bart" | "vta" | "muni" | "ferry" | "rail";
+/** The transit systems the map draws: the Bay's six, then Sacramento's. Caltrain is `ink`; the rest have a `system-*` colour each. */
+export type SystemKey = "caltrain" | "bart" | "vta" | "muni" | "ferry" | "rail" | "sacrt";
 
 export type ConnectionMarkProps = {
   /** The other rail and ferry systems a rider can change to here, in the order to draw them (clockwise from 12). */
