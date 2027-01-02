@@ -61,6 +61,17 @@ describe("Caltrain's view of the core", () => {
     expect(() => parse(twoIds("5.00"))).toThrow("Zones 1-1 have two fares, 4 and 5");
   });
 
+  it("prices no pair of zones but those a rule names, even when their ids make the same key", () => {
+    // The one rule is "A-B" to "C". "A" to "B-C" would be looked up by the same key, "A-B-C".
+    const files = {
+      ...caltrainFeed,
+      "stops.txt": caltrainFeed["stops.txt"]!.replace(/,10,0,/g, ",A-B,0,").replace(/,20,0,/g, ",C,0,"),
+      "farezone_attributes.txt": "zone_id,zone_name\nA-B,Zone 1\nC,Zone 2\nA,Zone 3\nB-C,Zone 4\n",
+      "fare_rules.txt": "fare_id,route_id,origin_id,destination_id\nf2,,A-B,C\n",
+    };
+    expect(parse(files).fares).toEqual({ "1-2": 6.25 });
+  });
+
   it("fails when a station's platforms are in two fare zones, or in none", () => {
     const stops = caltrainFeed["stops.txt"]!;
     const southbound = "2s,South Caltrain Station Southbound,37.1,-122.0,20";

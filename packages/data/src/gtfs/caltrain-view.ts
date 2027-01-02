@@ -177,9 +177,11 @@ function readZoneNumbers(files: GtfsFiles): Map<string, number> {
 /** Fares by pair of zone numbers: the adult price from the core's policy, reduced ones by rider category from the feed. */
 function readFares({ system }: SystemFeed, files: GtfsFiles, zoneNumber: Map<string, number>): Pick<ScheduleData, "fares" | "reducedFares"> {
   const pairsOf = new Map<string, string[]>();
+  const named = new Map<string, Set<string>>(); // origin zone id → the destination zone ids a rule names with it
   for (const r of optional(files, "fare_rules.txt")) {
     const [from, to] = [zoneNumber.get(r.origin_id!), zoneNumber.get(r.destination_id!)];
     if (from === undefined || to === undefined) continue;
+    named.set(r.origin_id!, (named.get(r.origin_id!) ?? new Set()).add(r.destination_id!));
     pairsOf.set(r.fare_id!, [...(pairsOf.get(r.fare_id!) ?? []), `${from}-${to}`]);
   }
   // The core answers "none" when it can't read a price. Here that would take every fare off the site without a word.
@@ -189,6 +191,8 @@ function readFares({ system }: SystemFeed, files: GtfsFiles, zoneNumber: Map<str
   if (system.fares.kind === "zones") {
     for (const [fromId, from] of zoneNumber) {
       for (const [toId, to] of zoneNumber) {
+        // Ids with hyphens can make the key of another pair, so only a pair some rule names is looked up.
+        if (!named.get(fromId)?.has(toId)) continue;
         const price = system.fares.adult[`${fromId}-${toId}`];
         if (price === undefined) continue;
         const pair = `${from}-${to}`;

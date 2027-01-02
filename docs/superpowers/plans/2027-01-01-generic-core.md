@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+This plan is kept as written, for the record. Where the build differs (fares in two modules, `routeTypes` optional, `--zip=` refused, and the rest), the spec's [As built](../specs/2027-01-01-generic-core-design.md#as-built) section is the truth.
+
 **Goal:** One generic model (region, system, line, stop, trip, fare policy) and one registry of systems in `@caltrip/data`, with Caltrain's schedule and the Bay network rebuilt through them byte for byte.
 
 **Architecture:** New modules under `packages/data/src/core/` hold the model, the registry, a single-agency GTFS reader (`readSystem`) and fares. `parseGtfs` becomes `readSystem` followed by a Caltrain view that owns every Caltrain convention. The regional reader in `tools/map` stays its own reader but takes its systems from the registry, and the `Network*` types become views of core types. Golden files recorded before any refactor prove nothing a rider or the live service receives has changed.

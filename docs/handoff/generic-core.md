@@ -13,7 +13,7 @@ One model for every transit system in `@caltrip/data`, with Caltrain's schedule 
 ## How it was verified
 On Node 24.23. The repo pins 26, which the machine did not have, so **CI is the first run on 26**.
 
-- **Checks:** `pnpm --filter @caltrip/data check` passes, 291 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests.
+- **Checks:** `pnpm --filter @caltrip/data check` passes, 292 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests.
 - **Goldens:** the first commit (`3db680f`) recorded whole outputs before any refactor: the schedule, the origin files, every fare, the network, its timetables and the search stops. They pass unchanged.
 - **Mutations:** to show the goldens can fail, the old code was broken one change at a time, 53 ways. They caught all 53. A reviewer ran 16 again, all caught.
 - **The real schedule, rebuilt:** a scratch script turned the committed `caltrain.json` back into GTFS tables and ran the old and the new `parseGtfs` on them. The two outputs are identical bytes: 31 stations, 257 trains, 17 shapes.
@@ -163,7 +163,7 @@ Listed in the spec under "As built", each with its reason.
 ## Known bugs and rough edges
 - A feed with no `direction_id` has every trip in direction 0. The only sign is an entry in `lineNotes` for each trip that runs against the line's stop order.
 - The network builder still picks Caltrain's own routes by type 2 (`tools/map/lib/network.mjs`), as it did before. A Caltrain route published with another type would be in the schedule, and missing from `network.json`'s route ids, with no message.
-- A zone pair no rule names can still get a price if its ids hold hyphens and its key is that of a pair a rule does name. The reader compares rules with each other, not with every zone in the feed.
+- In the generic `fareBetween`, a zone pair no rule names can still get a price if its ids hold hyphens and its key is that of a pair a rule does name. The reader compares rules with each other, not with every zone in the feed. Caltrain's schedule is not affected: the view prices only pairs a rule names.
 - `frequencies.txt` isn't read. A trip that repeats by headway is read once, with no note.
 - `readSystem` keeps the whole feed's calendars and shapes, including those of routes that aren't the system's.
 - `tools/map/build-connections.mjs` keeps its own set of agencies that run trains (`RAIL_AGENCIES`), for connection cards.
