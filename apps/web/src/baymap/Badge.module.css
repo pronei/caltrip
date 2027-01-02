@@ -10,6 +10,7 @@
 .root[data-system="muni"] { --badge-bg: var(--ct-system-muni); }
 .root[data-system="ferry"] { --badge-bg: var(--ct-system-ferry); }
 .root[data-system="rail"] { --badge-bg: var(--ct-system-rail); }
+.root[data-system="sacrt"] { --badge-bg: var(--ct-system-sacrt); }
 .root[data-service="express"] { --badge-from: var(--ct-signal); }
 .root[data-service="limited"] { --badge-from: var(--ct-limited-ink); }
 .root[data-service="local"] { --badge-from: var(--ct-ink-2); }

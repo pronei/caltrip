@@ -51,13 +51,19 @@ Routes of other systems in the same feed are left out without a note. A route of
 
 ### Registry and regions
 
-`BUILT_SYSTEMS` are the Bay's six, the ones the app's pages show: Caltrain, BART, VTA light rail, Muni Metro, ferries and regional rail. `SystemId`, `SYSTEMS`, `SYSTEM_NAME` and `SYSTEM_DEFAULT_ON` come from that list, so its order is the order of the map's list and of `network.json`. `PLANNED_SYSTEMS` are the systems outside the Bay: Metrolink, the San Diego Trolley, Coaster, Sprinter and SacRT light rail. No page shows them yet.
+Three lists, by what the repo has:
+
+- **`BUILT_SYSTEMS`:** the Bay's six: Caltrain, BART, VTA light rail, Muni Metro, ferries and regional rail. `SYSTEMS` is this list, so its order is the order of the map's list and of `network.json`.
+- **`OUTSIDE_SYSTEMS`:** systems outside the Bay with data in the repo: SacRT light rail.
+- **`PLANNED_SYSTEMS`:** systems named ahead of their data: Metrolink, the San Diego Trolley, Coaster and Sprinter. No page shows them.
+
+`SystemId`, `SYSTEM_NAME` and `SYSTEM_DEFAULT_ON` cover the first two. A screen takes a region's systems from its region object ([`screens/systems.md`](screens/systems.md)), not from `SYSTEMS`.
 
 A region's `built` says which of its systems have data in the repo: the Bay's six, and `sacrt` for Sacramento. `SYSTEMS` stays the Bay's.
 
 A region lists systems; a system doesn't name its region, so it can be in two. Metrolink is in Los Angeles and San Diego. The Bay's box is also the map tiles' box (`BAY_BBOX` in `tools/map/lib/paths.mjs`). The boxes for Los Angeles, San Diego and Sacramento are starting values.
 
-To add a system, add an entry to the registry and one to `sources.ts`, then read its feed with the `system` command below.
+To add a system, add an entry to the registry (`OUTSIDE_SYSTEMS` once its data is built) and one to `sources.ts`, then read its feed with the `system` command below.
 
 ### Sources
 

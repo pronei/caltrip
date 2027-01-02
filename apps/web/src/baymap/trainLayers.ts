@@ -31,10 +31,10 @@ export const FAR_STEP_PX = 2;
 export const stepPx = (zoom: number): number => (band(zoom) === "far" ? FAR_STEP_PX : STEP_PX);
 /**
  * Each system's top speed in service (m/s), for pacing frames only: Caltrain and BART 79–80 mph, ACE and Capitol
- * Corridor 79 mph, VTA light rail 55 mph, Muni Metro 50 mph, the ferries about 38 knots. A late train given seconds
+ * Corridor 79 mph, VTA light rail and SacRT 55 mph, Muni Metro 50 mph, the ferries about 38 knots. A late train given seconds
  * to reach its next stop is drawn arriving on time, faster than this; it just doesn't set the pace for every mark.
  */
-export const TOP_SPEED: Record<SystemId, number> = { caltrain: 36, bart: 36, rail: 36, vta: 25, muni: 23, ferry: 20 };
+export const TOP_SPEED: Record<SystemId, number> = { caltrain: 36, bart: 36, rail: 36, vta: 25, muni: 23, ferry: 20, sacrt: 25 };
 /** The ring goes out over this long, once. */
 export const RING_MS = 1400;
 /** Frames further apart than this (a sleeping laptop, a throttled tab) are a jump: no easing, no rings. Well over MAX_FRAME_MS, so a quiet Bay's frames aren't. */

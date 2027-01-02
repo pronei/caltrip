@@ -54,6 +54,7 @@ const SYSTEM_Z: Record<SystemId, number> = {
   muni: 3,
   bart: 4,
   caltrain: 5,
+  sacrt: 3,
 };
 
 

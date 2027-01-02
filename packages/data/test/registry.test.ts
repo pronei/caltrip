@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_SYSTEMS, PLANNED_SYSTEMS, REGIONS, regionById, systemEntry, type SystemEntry } from "../src/core/registry.ts";
+import { BUILT_SYSTEMS, OUTSIDE_SYSTEMS, PLANNED_SYSTEMS, REGIONS, regionById, systemEntry, type SystemEntry } from "../src/core/registry.ts";
 
-const all: readonly SystemEntry[] = [...BUILT_SYSTEMS, ...PLANNED_SYSTEMS];
+const all: readonly SystemEntry[] = [...BUILT_SYSTEMS, ...OUTSIDE_SYSTEMS, ...PLANNED_SYSTEMS];
 
 describe("the registry", () => {
   it("keeps the six built systems, in order, with their names and defaults", () => {
@@ -33,6 +33,11 @@ describe("the registry", () => {
   });
   it("keeps the app's own list the Bay's six, whatever another region has", () => {
     expect(regionById("bay")!.built).toEqual(BUILT_SYSTEMS.map((s) => s.id));
+  });
+  it("lists outside the Bay exactly the systems some region has built, and none of them as planned", () => {
+    const outside = REGIONS.filter((r) => r.id !== "bay").flatMap((r) => r.built);
+    expect(OUTSIDE_SYSTEMS.map((s) => s.id)).toEqual([...new Set(outside)]);
+    for (const { id } of PLANNED_SYSTEMS) expect(outside, id).not.toContain(id);
   });
   it("keeps the Bay's box", () => expect(regionById("bay")!.bbox).toEqual([-123.1, 36.9, -121.2, 38.3]));
 });

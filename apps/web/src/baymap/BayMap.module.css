@@ -101,6 +101,7 @@
 .preview_muni { stroke: var(--ct-system-muni); }
 .preview_ferry { stroke: var(--ct-system-ferry); stroke-dasharray: 4 4; }
 .preview_rail { stroke: var(--ct-system-rail); }
+.preview_sacrt { stroke: var(--ct-system-sacrt); }
 .previewCasing { stroke: var(--ct-surface); stroke-width: 7; }
 .previewCaltrain { stroke: var(--ct-ink); stroke-width: 4; }
 .previewRing, .previewHole, .previewTrain, .previewTrainRing { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }

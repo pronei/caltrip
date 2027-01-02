@@ -117,7 +117,7 @@ function place(live: Live<TripView> | null, what: string, now: number): Feed {
   };
 }
 
-const SHORT: Partial<Record<SystemId, string>> = { vta: "VTA", muni: "Muni", ferry: "ferries", rail: "rail" };
+const SHORT: Partial<Record<SystemId, string>> = { vta: "VTA", muni: "Muni", ferry: "ferries", rail: "rail", sacrt: "SacRT" };
 
 function systemFeeds(s: Extract<SourcesOf, { of: "map" }>): Feed[] {
   const v = s.live?.view;

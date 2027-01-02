@@ -18,6 +18,8 @@ export function systemWord(system: SystemId): string {
       return "VTA";
     case "muni":
       return "Muni";
+    case "sacrt":
+      return "SacRT";
     case "ferry":
       return "Ferry";
     case "rail":

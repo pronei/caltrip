@@ -13,7 +13,7 @@ export type Group = { key: string; system: SystemId; line: number | null; title:
 export type Section = { key: string; system: SystemId; note: string; stations: number; solo: boolean; groups: Group[] };
 
 /** What a system calls one of its stations, as its page on Now does (lib/system.ts › systemFacts). */
-export const NOUN: Record<SystemId, string> = { caltrain: "station", bart: "station", vta: "station", muni: "stop", ferry: "terminal", rail: "station" };
+export const NOUN: Record<SystemId, string> = { caltrain: "station", bart: "station", vta: "station", muni: "stop", ferry: "terminal", rail: "station", sacrt: "station" };
 
 type Folded = { text: string; /** Where each folded letter starts and ends in the name as written. */ at: [number, number][] };
 const folded = new Map<string, Folded>();

@@ -9,10 +9,10 @@ import { BAND } from "./camera";
 export type Theme = "light" | "dark";
 export const FONT = { label: ["Archivo-SemiBold"], strong: ["Archivo-Bold"] };
 
-type PaletteKey = "canvas" | "water" | "road" | "ink" | "ink2" | "ink3" | "surface" | "bart" | "vta" | "muni" | "ferry" | "rail" | "casing";
+type PaletteKey = "canvas" | "water" | "road" | "ink" | "ink2" | "ink3" | "surface" | "bart" | "vta" | "muni" | "ferry" | "rail" | "sacrt" | "casing";
 const TOKEN: Record<Exclude<PaletteKey, "casing">, string> = {
   canvas: "canvas", water: "water", road: "map-road", ink: "ink", ink2: "ink-2", ink3: "ink-3", surface: "surface",
-  bart: "system-bart", vta: "system-vta", muni: "system-muni", ferry: "system-ferry", rail: "system-rail",
+  bart: "system-bart", vta: "system-vta", muni: "system-muni", ferry: "system-ferry", rail: "system-rail", sacrt: "system-sacrt",
 };
 
 const tokenValue = (name: string, theme: Theme): string => {
@@ -86,10 +86,10 @@ export function stopIconSvg(color: string, surface: string, ratio: number): stri
 }
 
 /** The short names written along the lines and under stations. */
-const SYSTEM_LABEL: ExpressionSpecification = ["match", ["get", "system"], "bart", "BART", "vta", "VTA", "muni", "Muni", "ferry", "Ferry", "rail", "Rail", ""];
+const SYSTEM_LABEL: ExpressionSpecification = ["match", ["get", "system"], "bart", "BART", "vta", "VTA", "muni", "Muni", "ferry", "Ferry", "rail", "Rail", "sacrt", "SacRT", ""];
 
 /** The system's colour by a feature's `system`; Caltrain is `ink`. */
-const colorOfSystem = (c: Record<PaletteKey, string>): ExpressionSpecification => ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, c.ink];
+const colorOfSystem = (c: Record<PaletteKey, string>): ExpressionSpecification => ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, "sacrt", c.sacrt, c.ink];
 
 /** Start values for the marks (spec › Trains: what a mark says). */
 export const MARK = {
@@ -171,7 +171,7 @@ export function buildStyle({ theme, tiles, glyphs }: StyleOptions): StyleSpecifi
   const c = palette(theme);
   const halo = { "text-halo-color": c.canvas, "text-halo-width": 1.6, "text-halo-blur": 0.4 };
   const solo: ExpressionSpecification = ["boolean", ["get", "solo"], false];
-  const systemColor: ExpressionSpecification = ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, c.ink];
+  const systemColor: ExpressionSpecification = ["match", ["get", "system"], "bart", c.bart, "vta", c.vta, "muni", c.muni, "ferry", c.ferry, "rail", c.rail, "sacrt", c.sacrt, c.ink];
   const lineOffset = lineOffsetAt(1);
   const notCaltrain: ExpressionSpecification = ["!=", ["get", "system"], "caltrain"];
   const bus: ExpressionSpecification = ["==", ["get", "kind"], "bus"];

@@ -22,6 +22,7 @@
 .swatch_vta { background: var(--ct-system-vta); }
 .swatch_muni { background: var(--ct-system-muni); }
 .swatch_rail { background: var(--ct-system-rail); }
+.swatch_sacrt { background: var(--ct-system-sacrt); }
 .swatch_ferry { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ct-system-ferry) 0 5px, transparent 5px 8px); }
 .chRows { margin: var(--ct-space-1) 0 0; padding: 0; list-style: none; }
 /* At least 40px: one line of 20 between 10px above and below; a row that wraps grows, its time on its first line. */

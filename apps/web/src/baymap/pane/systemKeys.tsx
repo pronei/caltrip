@@ -33,7 +33,7 @@ export type SystemLegend = {
 
 /**
  * The marks each system's trains can ever have, as the map draws what the service sends (chips.ts › netMarkState):
- * BART publishes stop times, so its trains are only ever estimated; only Caltrain's are ever placed by the timetable.
+ * BART publishes stop times, so its trains are only ever estimated; only Caltrain's and SacRT's are ever placed by the timetable.
  */
 const MARKS: Record<SystemId, [TrainMarkState, string][]> = {
   caltrain: [["reported", "Reported"], ["ageing", "Getting old"], ["estimated", "Estimated"], ["timetable", "From the timetable"]],
@@ -42,8 +42,9 @@ const MARKS: Record<SystemId, [TrainMarkState, string][]> = {
   muni: [["reported", "Reported"], ["ageing", "Getting old"]],
   ferry: [["reported", "Reported"], ["ageing", "Getting old"]],
   rail: [["reported", "Reported"], ["ageing", "Getting old"]],
+  sacrt: [["timetable", "From the timetable"]],
 };
-const STOP: Record<Exclude<SystemId, "caltrain">, string> = { bart: "BART station", vta: "VTA station", muni: "Muni Metro stop", ferry: "Ferry terminal", rail: "Station" };
+const STOP: Record<Exclude<SystemId, "caltrain">, string> = { bart: "BART station", vta: "VTA station", muni: "Muni Metro stop", ferry: "Ferry terminal", rail: "Station", sacrt: "SacRT station" };
 
 /** "Millbrae", "Santa Clara and San Jose Diridon", "Mountain View, San Jose Diridon and Tamien". */
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);

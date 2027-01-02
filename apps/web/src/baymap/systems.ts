@@ -1,12 +1,13 @@
 // Which systems the map draws. A rider's choice is kept on the device (localStorage, never the address), and
 // anything odd there (blocked storage, a full one, an old shape, a system that no longer exists) gives the defaults.
-import { SYSTEM_DEFAULT_ON, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_DEFAULT_ON, SYSTEMS, type BaySystemId, type SystemId } from "@caltrip/data/network";
 
 export const STORAGE_KEY = "caltrip.mapSystems";
-export type SystemsOn = Record<SystemId, boolean>;
+/** The Bay's six, always; another region's system only where its own map sets it. */
+export type SystemsOn = Record<BaySystemId, boolean> & Partial<Record<SystemId, boolean>>;
 
 export function defaults(): SystemsOn {
-  return { ...SYSTEM_DEFAULT_ON };
+  return Object.fromEntries(SYSTEMS.map((id) => [id, SYSTEM_DEFAULT_ON[id]])) as SystemsOn;
 }
 
 /** What was saved, over the defaults: a value counts only where it is a boolean for a known system. */

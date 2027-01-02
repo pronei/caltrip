@@ -22,6 +22,7 @@ export function lineLabel(line: LabelledLine): string {
   return name.replace(/\s+Line$/i, "");
 }
 
+const WORD: Partial<Record<SystemId, string>> = { bart: "BART", vta: "VTA", sacrt: "SacRT" };
 /** Lines that are a colour or a letter take the word "line" after them when said in full: "Green line", "N line" stays "Muni N". */
 const COLOUR = /^(blue|green|grey|gray|orange|red|yellow|purple|silver|brown)$/i;
 
@@ -40,7 +41,7 @@ export function lineSaid(line: LabelledLine): string {
     case "muni":
       return `Muni ${label}`;
     default:
-      return `${line.system === "vta" ? "VTA" : "BART"} ${label}${COLOUR.test(label) ? " line" : ""}`;
+      return `${WORD[line.system]} ${label}${COLOUR.test(label) ? " line" : ""}`;
   }
 }
 
