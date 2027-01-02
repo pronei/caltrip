@@ -23,7 +23,7 @@ const inside = prefix ? { hide, hrefs: Object.fromEntries(screens.map((t) => [t,
       </picture>
       <span class="ct-text-title">Caltrip</span>
     </a>
-    {listedRegions().length > 1 ? <a href={`${prefix}/`} class="region-name ct-text-small">{region.name}<span class="ct-sr">, home</span></a> : null}
+    {listedRegions().length > 1 ? <a href={`${prefix}/`} class="region-name ct-text-small" aria-label={`${region.name}, home`}>{region.name}</a> : null}
     <div class="site-nav"><TabBar orientation="responsive" active={tab} alertsCount={alertsCount} {...inside} className="tabbar" /></div>
     <div class="header-tools">
       {region.has.search ? <a class="round" href={`${prefix}/stations#station-search`} aria-label="Search stations and places"><Icon name="search" size={20} /></a> : null}
