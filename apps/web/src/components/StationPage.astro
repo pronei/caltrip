@@ -1,0 +1,189 @@
+---
+// A station's page, in any region. The heading is every station's; the rest is there because the station has the data
+// for it: one of the main railway's has its zone, its live board, notices, facilities, connections and platforms view,
+// and one of a system with a published timetable alone has ScheduledStation's parts.
+import Base from "../layouts/Base.astro";
+import StationBoardIsland from "../islands/StationBoardIsland";
+import ConnectionListIsland from "../islands/ConnectionListIsland";
+import DayTimes from "./DayTimes.astro";
+import NoScript from "./NoScript.astro";
+import ScheduledStation from "./ScheduledStation.astro";
+import StationLines from "./StationLines.astro";
+import { Icon, LogoWell, Provenance } from "@caltrip/ui";
+import { FEED_END, STATIONS, TYPICAL, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure } from "../lib/schedule";
+import { regionAt } from "../lib/region";
+import { regionNetwork, regionSchedules, regionSources, stationPlatforms } from "../lib/region-network";
+import { emptyBoard, paneFile, routeCards } from "../lib/stationPane";
+import { SCENARIO } from "../lib/mode";
+
+interface Props { id: string }
+const { id } = Astro.props;
+const region = regionAt(Astro.url.pathname), { prefix } = region;
+/** The main railway's station, with what its schedule says of it. */
+const station = region.main ? STATIONS.find((s) => s.id === id) : undefined;
+const file = station ? undefined : paneFile(regionNetwork(region), id, region)!;
+const name = station?.name ?? file!.name;
+const row = (dir: "nb" | "sb") => (d: Departure) => ({
+  train: String(d.train), service: svc(d.service), departs: d.departs,
+  destination: stationName(terminus(d.train)!),
+  delayMinutes: d.delayMinutes, track: d.track, trackChangedFrom: d.trackChangedFrom,
+  trackSoon: trackPending(d, id),
+  boarding: d.status === "boarding", departed: d.status === "departed",
+  minutesUntil: minutesUntil(d.departs), href: dir === "sb" ? `/ride/${d.train}` : undefined,
+});
+// The scenario's boards at its moment; without it the island fills them after hydration.
+const nb = SCENARIO && station ? stationBoard(id, "nb") : [], sb = SCENARIO && station ? stationBoard(id, "sb") : [];
+const end = id === "san-francisco" ? "nb" : id === "gilroy" ? "sb" : null;
+const panels = [
+  { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyBoard({ id, name }, "nb") },
+  { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyBoard({ id, name }, "sb") },
+];
+const initial = end === "nb" || (sb.length && !nb.length) ? "sb" : "nb";
+const hasLive = [...nb, ...sb].some((d) => d.provenance === "illustrative");
+const { cards, also, note } = station ? routeCards(id) : { cards: [], also: [], note: "" };
+const names = Object.fromEntries(STATIONS.map((x) => [x.id, x.name]));
+const days = [
+  { label: "Weekdays", date: TYPICAL.weekday },
+  { label: "Weekends and holidays", date: TYPICAL.weekend },
+];
+const notices = station ? stationNotices(id) : [];
+const f = station?.facilities ?? {};
+---
+<Base title={`Caltrip · ${name}`} tab="stations">
+  {/* The board's rows come from this file; fetching it with the page, not after hydration and two chunks, brings them
+      (and the page's largest paint) sooner, as on Plan (#256). Only where script runs: without it nothing reads it. */}
+  {SCENARIO || file && !file.schedule ? null : <link slot="head" rel="preload" href={file?.schedule ?? `${region.files.schedule}${id}.json`} as="fetch" crossorigin="anonymous" media="(scripting: enabled)" />}
+  <div class="frame station">
+    <header class="head">
+      <a class="back" href={`${prefix}/stations`}><span aria-hidden="true">←</span> Stations</a>
+      {/* The heading hugs its text (align-self), so the carried station name lands on a box its own size; it wraps as before.
+          Inline, not in the <style> below: one more rule there pushes this page's CSS past Astro's 4 KB inline limit into a
+          new external sheet, and Chrome then skipped the page transition whenever the service worker served the page. */}
+      <h1 class="ct-text-display" data-vt="station" style="view-transition-name: station; align-self: flex-start">{name}</h1>
+      {station ? <p class="meta"><span class="zone">Zone {station.zone}</span></p> : null}
+      {file ? <StationLines file={file} /> : null}
+      {notices.map((a) => (
+        <p class="notice"><Icon name="alert" size={20} /><span><strong>{a.title}.</strong> {a.body} <span class="tag">[ILLUSTRATIVE]</span></span></p>
+      ))}
+    </header>
+
+    {file ? <ScheduledStation file={file} schedule={regionSchedules(region).get(id)} platforms={stationPlatforms(region, id)} source={regionSources(region).find((x) => x.system === file.system)!} /> : null}
+
+    {station ? (
+      <section class="board" aria-labelledby="departures">
+        <h2 id="departures" class="ct-text-heading">Departures</h2>
+        {/* client:load: the board is on the first screen at every width (client:visible waited a frame and a round trip). */}
+        <StationBoardIsland client:load stationId={id} panels={panels} initial={initial} names={names} />
+        {SCENARIO ? (
+          <Provenance
+            source={hasLive ? "illustrative" : "schedule"}
+            detail={hasLive ? "Times are from the published weekday timetable; tracks, boarding and delays are illustrative." : undefined}
+          />
+        ) : (
+          <NoScript>
+            <div class="nojs">
+              <p class="muted">Without script Caltrip can't tell which train is next, so here is the whole day at {name}, from the published timetable (through {FEED_END}). Holidays run the weekend timetable.</p>
+              {days.map((d) => (["nb", "sb"] as const).map((dir) => (
+                <DayTimes title={`${d.label} · ${dir === "nb" ? "Northbound" : "Southbound"}`} rows={stationDay(id, dir, d.date)}
+                  empty={end === dir ? "End of the line: trains here only leave the other way." : "No trains this way."} />
+              )))}
+            </div>
+          </NoScript>
+        )}
+      </section>
+    ) : null}
+
+    {/* A card only where there is data for this station, and no section without one (docs/screens/stations.md › A station).
+        Today only the scenario has any, labelled illustrative. Parking isn't sourced per station (docs/facts.md) and
+        Clipper is Plan's fare line, so neither is a station fact. */}
+    {f.elevators?.length || f.bikeRacks ? (
+      <section class="facts" aria-labelledby="facts">
+        <h2 id="facts" class="ct-text-heading">At the station</h2>
+        <ul class="grid">
+          {f.elevators?.length ? (
+            <li class="card fact">
+              <Icon name="elevator" />
+              <span class="fact-title">Elevators</span>
+              <span class="fact-body">{f.elevators.every((e) => e.status === "in-service") ? <><Icon name="check" size={16} /> All working</> : "Some out of service"}<span class="tag">[ILLUSTRATIVE]</span></span>
+            </li>
+          ) : null}
+          {f.bikeRacks ? (
+            <li class="card fact">
+              <Icon name="bike" />
+              <span class="fact-title">Bikes</span>
+              <span class="fact-body">Bike racks<span class="tag">[ILLUSTRATIVE]</span></span>
+            </li>
+          ) : null}
+        </ul>
+      </section>
+    ) : null}
+
+    {cards.length || also.length ? (
+      <section class="connections" aria-labelledby="connections">
+        <h2 id="connections" class="ct-text-heading">Connections</h2>
+        {SCENARIO ? (
+          <ConnectionListIsland client:visible cards={cards.map((c) => ({ agency: c.agency, abbr: c.abbr, name: c.name, summary: c.summary, directions: c.directions, note: c.fareNote, href: c.href }))} />
+        ) : (
+          // Routes without times: nothing to open, so a plain list and no script.
+          <ul class="conns">
+            {cards.map((c) => (
+              <li class="card conn">
+                <LogoWell abbr={c.abbr ?? c.agency} />
+                <span class="conn-text">
+                  {c.href ? <a href={c.href} rel="external" class="conn-name">{c.name}</a> : <span class="conn-name">{c.name}</span>}
+                  <span class="conn-summary">
+                    {c.summary}
+                    {c.more && c.href ? <> · <a href={c.href} rel="external">+{c.more} more on {c.agency}</a></> : null}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {also.length ? (
+          <p class="also">Also: {also.map((c, i) => <>{i ? ", " : ""}{c.href ? <a href={c.href} rel="external">{c.label}</a> : c.label}</>)}.</p>
+        ) : null}
+        <Provenance source={SCENARIO ? "illustrative" : "schedule"} detail={note} />
+      </section>
+    ) : null}
+
+    {/* Another system's station gets its link here once its region has a map (WP45). */}
+    {station ? <p class="map"><a href={`/map/${id}/platforms`}><Icon name="pin" size={20} /> {name} platforms on the live map</a></p> : null}
+  </div>
+</Base>
+
+<!-- Keep this block small: past Astro's 4 KB inline limit it becomes a separate stylesheet, and taps into a station page
+     then lose their page transition under the service worker. `scripts/motion-css.mjs` fails the build check if that happens. -->
+<style>
+  .station { display: grid; gap: var(--ct-space-5); }
+  .head { display: flex; flex-direction: column; gap: var(--ct-space-1); }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ct-target); font-weight: 700; text-decoration: none; align-self: flex-start; }
+  .meta { display: flex; align-items: center; gap: var(--ct-space-3); }
+  .zone { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--ct-border); border-radius: var(--ct-radius-badge); color: var(--ct-ink-2); }
+  section { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ct-space-2); }
+  .fact { display: flex; flex-direction: column; gap: 4px; padding: var(--ct-space-3); color: var(--ct-ink-2); }
+  .fact-title { font-weight: 650; color: var(--ct-ink); font-size: 15px; }
+  .fact-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--ct-ink); }
+  .fact-body :global(svg) { color: var(--ct-good); }
+  .muted { color: var(--ct-ink-3); font-size: 13px; }
+  .tag { font-size: 11px; color: var(--ct-ink-3); }
+  .notice { display: flex; gap: var(--ct-space-2); align-items: flex-start; margin-top: var(--ct-space-2); padding: var(--ct-space-3); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); font-size: 14px; line-height: 20px; color: var(--ct-ink-2); }
+  .notice strong { color: var(--ct-ink); }
+  .notice :global(svg) { flex: none; color: var(--ct-ink-2); }
+  .conns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  .conn { display: flex; align-items: center; gap: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-3); }
+  .conn-text { display: flex; flex-direction: column; }
+  .conn-name { display: inline-flex; align-items: center; min-height: var(--ct-target); font-weight: 650; color: var(--ct-ink); }
+  .conn-summary { font-size: 14px; color: var(--ct-ink-2); }
+  .also { font-size: 14px; line-height: 22px; color: var(--ct-ink-2); }
+  .nojs { display: flex; flex-direction: column; gap: var(--ct-space-4); }
+  .map a { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-target); font-weight: 700; }
+  @media (min-width: 960px) {
+    .station { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--ct-space-8); align-items: start; }
+    .head, .board { grid-column: 1; }
+    .head { grid-column: 1 / -1; }
+    .facts, .connections, .map { grid-column: 2; }
+    .board { grid-row: span 3; }
+  }
+</style>

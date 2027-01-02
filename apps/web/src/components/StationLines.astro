@@ -1,0 +1,13 @@
+---
+// The lines at a station, each by its name, its colour and its two ends. Inline styles, as ScheduledStation's are its own.
+import type { PaneFile } from "../lib/stationPane";
+interface Props { file: PaneFile }
+const { file } = Astro.props;
+---
+<ul aria-label="Lines here" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ct-space-1) var(--ct-space-5)">
+  {file.lines.map((l) => (
+    <li style="display: flex; align-items: center; gap: var(--ct-space-2)">
+      <span class="sd-dot" style={`--line:${l.color}`} aria-hidden="true"></span><span class="ct-text-body-strong">{l.label}</span><span class="sd-what">{l.ends}</span>
+    </li>
+  ))}
+</ul>

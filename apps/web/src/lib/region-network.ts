@@ -42,6 +42,12 @@ export const lineEnds = (region: SiteRegion): Map<string, string> => new Map([..
 /** The stations trains call at without letting riders on or off. */
 export const closedStations = (region: SiteRegion): Set<string> => new Set(FILES[region.id]?.systems.flatMap((s) => s.stations.filter((x) => x.noBoarding).map((x) => x.id)) ?? []);
 
+/** A station's platforms as its feed names them, each where it is. */
+export function stationPlatforms(region: SiteRegion, id: string): { id: string; name: string; at: [lon: number, lat: number] }[] {
+  const station = FILES[region.id]?.systems.flatMap((s) => s.stations).find((s) => s.id === id);
+  return (station?.platforms ?? []).map(({ id, name, lon, lat }) => ({ id, name, at: [lon ?? station!.lon, lat ?? station!.lat] }));
+}
+
 const lists = new Map<string, StationsList>(), schedules = new Map<string, Map<string, ScheduleFile>>();
 /** The list of a region without a main railway; the root's has its railway's own stations too (pages/stations). */
 export function regionList(region: SiteRegion): StationsList {

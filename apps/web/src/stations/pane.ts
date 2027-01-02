@@ -18,6 +18,9 @@ export function addressWith(search: string, id: string | null): string {
   return s ? `?${s}` : "";
 }
 
+/** The station has a page of its own, which its link opens: not a stop on the Lines view. The pane asks the same, in its own chunk. */
+export const hasPage = ({ href }: { href: string }): boolean => !href.includes("?");
+
 /** A click that would follow a link in this tab: with a modifier, or another button, it is the browser's. */
 export const plainClick = (e: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean =>
   e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;

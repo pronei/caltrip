@@ -1,0 +1,12 @@
+---
+// A station's page in a region under its own address (/sac/stations/16th-street-station/): every station of a system
+// whose published timetable Caltrip has here.
+import StationPage from "../../../components/StationPage.astro";
+import { regionPaths } from "../../../lib/region";
+import { regionList } from "../../../lib/region-network";
+import { stationSlug } from "../../../lib/stationsList";
+
+export const getStaticPaths = () => regionPaths("stations").flatMap(({ params, props: { region } }) =>
+  regionList(region).stations.filter((s) => region.timed.includes(s.system)).map((s) => ({ params: { ...params, id: stationSlug(s.id) }, props: { id: s.id } })));
+---
+<StationPage id={Astro.props.id} />
