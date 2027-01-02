@@ -1,5 +1,5 @@
 /** What narrows Stations' list and what is left: pure, in the island. The list itself is built by lib/stationsList.ts. */
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { fold } from "@caltrip/data/places/match";
 import type { ListStation, StationsList } from "../lib/stationsList";
 
@@ -76,7 +76,7 @@ export function groupsOf(list: StationsList, f: Filter): Group[] {
   const all = !f.q.trim();
   const shows = list.stations.map((s) => (f.system === "all" || s.system === f.system) && (all || match(s, f.q) !== null));
   const onLine = new Set(list.lines.flatMap((l) => l.stops));
-  return SYSTEMS.flatMap((system) => {
+  return list.systems.flatMap((system) => {
     const groups = linesOf(list, system).flatMap((line): Group[] => {
       const l = list.lines[line]!;
       const rows = f.off.has(l.id) ? [] : l.stops.filter((i) => shows[i]).map((station) => ({ key: `${l.id}|${list.stations[station]!.id}`, station }));
@@ -89,7 +89,7 @@ export function groupsOf(list: StationsList, f: Filter): Group[] {
 
 /** The groups under their systems, each station counted once. The note is the one line's ends, or how many lines are listed. */
 export function sectionsOf(list: StationsList, groups: Group[]): Section[] {
-  return SYSTEMS.flatMap((system): Section[] => {
+  return list.systems.flatMap((system): Section[] => {
     const mine = groups.filter((g) => g.system === system);
     if (!mine.length) return [];
     const total = linesOf(list, system).length, listed = mine.filter((g) => g.line !== null).length;

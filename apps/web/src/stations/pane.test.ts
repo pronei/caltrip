@@ -3,7 +3,7 @@ import type { ListStation, StationsList } from "../lib/stationsList";
 import { addressWith, plainClick, stationFromAddress } from "./pane";
 
 const station = (id: string, system: ListStation["system"]): ListStation => ({ id, system, name: id, href: "/", change: [] });
-const list: StationsList = { built: "2026-12-21", lines: [], stations: [station("san-francisco", "caltrain"), station("millbrae", "caltrain"), station("bart:shared", "bart")] };
+const list: StationsList = { built: "2026-12-21", systems: [], prefix: "", lines: [], stations: [station("san-francisco", "caltrain"), station("millbrae", "caltrain"), station("bart:shared", "bart")] };
 
 describe("the pane's address", () => {
   it("reads the station from the address, and nothing from one that names none", () => {

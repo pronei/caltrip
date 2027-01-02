@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SYSTEMS } from "@caltrip/data/network";
 import type { StationsList } from "../lib/stationsList";
 import { SystemChips } from "./SystemChips";
 
 const list: StationsList = {
-  built: "2026-12-21",
+  built: "2026-12-21", systems: [...SYSTEMS], prefix: "",
   stations: [{ id: "millbrae", system: "caltrain", name: "Millbrae", href: "#", change: [] }, { id: "muni:a", system: "muni", name: "Embarcadero", href: "#", change: [] }],
   lines: [{ id: "caltrain", system: "caltrain", label: "Caltrain", said: "Caltrain", color: "", ends: "", stops: [0] }, { id: "muni:n", system: "muni", label: "N", said: "Muni N", color: "", ends: "", stops: [1] }],
 };

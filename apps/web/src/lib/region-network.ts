@@ -3,14 +3,18 @@
  * so only Astro frontmatter and endpoints may import it.
  */
 import sac from "@caltrip/data/generated/sac/network.json";
-import type { RegionNetwork } from "@caltrip/data/region";
+import sacTimes from "@caltrip/data/generated/sac/timetable.json";
+import type { RegionNetwork, RegionTimetable } from "@caltrip/data/region";
 import type { Network } from "@caltrip/data/network";
 import { pageNetwork, pageNetworkFrom, type PageNetwork } from "../baymap/server";
-import { endName } from "./stationsList";
+import type { ScheduleFile } from "../stations/scheduled";
+import { stationSchedules } from "./stationSchedule";
+import { endName, stationsList, type StationsList } from "./stationsList";
 import type { SiteRegion } from "./region";
 
 /** By region id. The root's is baymap/server.ts's own, from 511's file. */
 const FILES: Record<string, RegionNetwork> = { sac: sac as unknown as RegionNetwork };
+const TIMETABLES: Record<string, RegionTimetable> = { sac: sacTimes as unknown as RegionTimetable };
 const made = new Map<string, PageNetwork>();
 
 export function regionNetwork({ id, systems }: SiteRegion): PageNetwork {
@@ -26,8 +30,27 @@ export function regionNetwork({ id, systems }: SiteRegion): PageNetwork {
 /** The feeds a region's files were built from: none for the root, whose files name 511's in their own pages. */
 export const regionSources = (region: SiteRegion) => FILES[region.id]?.about.sources ?? [];
 
-/** Where each line's trains end, by line id, where the file says so, as Stations words them: "Watt/I-80 to CRC". */
-export function lineEnds(region: SiteRegion): Map<string, string> {
+/** What each line calls its two ways, by GTFS direction_id, as Stations words an end: "CRC", "Watt/I-80". */
+function lineWays(region: SiteRegion): Map<string, [string, string]> {
   const end = (direction: string) => endName(direction.replace(/^to /, ""));
-  return new Map(FILES[region.id]?.systems.flatMap((s) => s.lines.map((l) => [l.id, `${end(l.directions[1])} to ${end(l.directions[0])}`] as const)) ?? []);
+  return new Map(FILES[region.id]?.systems.flatMap((s) => s.lines.map((l) => [l.id, [end(l.directions[0]), end(l.directions[1])]] as const)) ?? []);
+}
+
+/** Where each line's trains end, by line id, where the file says so: "Watt/I-80 to CRC". */
+export const lineEnds = (region: SiteRegion): Map<string, string> => new Map([...lineWays(region)].map(([id, [there, back]]) => [id, `${back} to ${there}`]));
+
+/** The stations trains call at without letting riders on or off. */
+export const closedStations = (region: SiteRegion): Set<string> => new Set(FILES[region.id]?.systems.flatMap((s) => s.stations.filter((x) => x.noBoarding).map((x) => x.id)) ?? []);
+
+const lists = new Map<string, StationsList>(), schedules = new Map<string, Map<string, ScheduleFile>>();
+/** The list of a region without a main railway; the root's has its railway's own stations too (pages/stations). */
+export function regionList(region: SiteRegion): StationsList {
+  return lists.get(region.id) ?? lists.set(region.id, stationsList(regionNetwork(region), [], region)).get(region.id)!;
+}
+
+/** The departures file of each of a region's stations that has one, by station id (lib/stationSchedule.ts). */
+export function regionSchedules(region: SiteRegion): Map<string, ScheduleFile> {
+  const timetable = TIMETABLES[region.id];
+  if (!timetable) return new Map();
+  return schedules.get(region.id) ?? schedules.set(region.id, stationSchedules({ timetable, list: regionList(region), ways: lineWays(region), closed: closedStations(region) })).get(region.id)!;
 }

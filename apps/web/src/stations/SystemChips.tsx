@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { SYSTEM_NAME, SYSTEMS, type SystemId } from "@caltrip/data/network";
+import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { Chip, Icon, SystemTile } from "@caltrip/ui";
 import type { StationsList } from "../lib/stationsList";
 import { linesOf, match, NOUN, type Filter } from "./model";
@@ -17,7 +17,7 @@ type Props = {
   wrap?: (system: SystemId, chip: ReactNode) => ReactNode;
 };
 
-/** All and the six systems, one chosen at a time, each with how many of its stations match what was typed. */
+/** All and the region's systems, one chosen at a time, each with how many of its stations match what was typed. */
 export function SystemChips({ list, filter, empty, open = null, onSystem, wrap }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const typed = filter.q.trim();
@@ -37,7 +37,7 @@ export function SystemChips({ list, filter, empty, open = null, onSystem, wrap }
   return (
     <div ref={row} role="group" aria-label="Systems" className={`${s.chips} ct-js-only`}>
       <span data-chip="all"><Chip label="All" name={`All, ${all} station${all === 1 ? "" : "s"}`} count={all} pressed={filter.system === "all"} onPress={() => onSystem("all")} /></span>
-      {SYSTEMS.map((system) => {
+      {list.systems.map((system) => {
         const n = counts.get(system) ?? 0, missing = empty.includes(system);
         const lines = linesOf(list, system), on = lines.filter((i) => !filter.off.has(list.lines[i]!.id)).length;
         const noun = system === "ferry" ? "routes" : "lines", some = `${on} of ${lines.length} ${noun}`;

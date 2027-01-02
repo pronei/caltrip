@@ -104,6 +104,10 @@ export const REGION_KEY = "caltrip.region";
  */
 export const regionHref = (to: SiteRegion, on: SiteRegion): string => (to.prefix || to.id === on.id ? `${to.prefix}/` : `/?region=${to.id}`);
 
+/** `getStaticPaths` of a screen under `pages/[region]/`: the regions under their own address that have it. */
+export const regionPaths = (screen: TabId, regions = SITE_REGIONS) =>
+  regions.filter((r) => r.prefix && r.screens.includes(screen)).map((region) => ({ params: { region: region.prefix.slice(1) }, props: { region } }));
+
 /** Every page that is one system's: each region's home but the root's, whose home is its own page, and the systems after the first. */
 export function systemPages(regions = SITE_REGIONS): { region: SiteRegion; system: SystemId; path: string }[] {
   return regions.flatMap((region) => region.systems.flatMap((system) => {

@@ -45,5 +45,8 @@ export const systemLinesLabel = (id: SystemId): string => (id === "ferry" ? "Fer
 /** "Los Angeles", "Los Angeles and San Diego", "A, B and C". */
 export const listWords = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
+/** A count in a sentence: a word up to twelve, a figure after that. */
+export const inWords = (n: number): string => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][n] ?? String(n);
+
 /** "Los Angeles and San Diego come next." */
 export const comeNext = (names: readonly string[]): string => (names.length ? `${listWords(names)} ${names.length > 1 ? "come" : "comes"} next.` : "");

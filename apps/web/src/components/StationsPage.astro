@@ -1,0 +1,38 @@
+---
+// Stations, in any region: every station of its systems by line (islands/StationSearchIsland.tsx). The page's region is
+// the one its address is in; a region without a main railway has no Caltrain stations to measure distances from.
+import Base from "../layouts/Base.astro";
+import StationSearchIsland from "../islands/StationSearchIsland";
+import { feedDates } from "../lib/feed-dates";
+import { regionAt } from "../lib/region";
+import { regionNetwork, regionSources } from "../lib/region-network";
+import { STATIONS } from "../lib/schedule";
+import { listOf, served } from "../lib/stationPane";
+import { inWords, listWords } from "../lib/system";
+import { NOUN } from "../stations/model";
+
+const region = regionAt(Astro.url.pathname);
+const list = listOf(regionNetwork(region), region);
+const systems = [...new Set(list.stations.map((s) => s.system))];
+const nouns = listWords([...new Set(list.systems.map((s) => `${NOUN[s]}s`))]);
+const over = systems.length > 1 || list.systems.length > 1 ? [systems.length, "system"] as const : [list.lines.length, "line"] as const;
+const sources = regionSources(region);
+const builtOn = new Date(`${list.built}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const from = sources.length
+  ? sources.map((s) => `Stations, lines and times from ${s.agency}’s GTFS, version ${s.version}, for ${feedDates(s.start, s.end)}.`).join(" ")
+  : `Stations and lines from 511's regional GTFS, built ${builtOn}.`;
+---
+<Base title="Caltrip · Stations" tab="stations">
+  <div class="frame stack">
+    <div class="stations-title">
+      <h1 class="ct-text-display page-title">Stations</h1>
+      <p class="ct-text-small"><span class="figure">{list.stations.length}</span> {nouns} on {inWords(over[0])} {over[1]}{over[0] === 1 ? "" : "s"}</p>
+    </div>
+    <StationSearchIsland client:visible list={list} places={region.has.search} from={from} stations={region.main ? STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) })) : []} />
+  </div>
+</Base>
+<style>
+  .stations-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ct-space-4); }
+  .stations-title p { color: var(--ct-ink-2); }
+  .figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+</style>
