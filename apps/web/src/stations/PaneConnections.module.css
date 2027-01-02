@@ -1,0 +1,4 @@
+.row { display: flex; align-items: center; gap: var(--ct-space-3); min-height: 52px; box-sizing: border-box; padding: var(--ct-space-1) var(--ct-space-2); }
+.words { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.name { display: inline-flex; align-items: center; min-height: 28px; font-weight: 650; color: var(--ct-ink); }
+.what { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); overflow-wrap: anywhere; }

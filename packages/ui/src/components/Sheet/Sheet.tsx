@@ -164,8 +164,9 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // On the window, past the document, where a card open inside the sheet (lib/popover.ts) takes its own Escape and stops it.
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, modal, covers, persistent, onClose]);
 
   if (!present) return null;

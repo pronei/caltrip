@@ -193,6 +193,150 @@ test.describe("when it can't load", () => {
   });
 });
 
+const at = (clock: string) => `2026-12-01T${clock}:00-08:00`;
+const elevator = { id: "elev", severity: "minor", title: "Elevator out of service at Millbrae, northbound", body: "Use the ramp.", affects: { stationIds: ["millbrae"], trainNumbers: [], routeIds: [] }, startsAt: at("08:00"), endsAt: "2027-01-04T20:00:00-08:00", provenance: "live" };
+const live = (station: string, extra: Record<string, unknown>) => ({ [`station/${station}`]: { source: "511", stale: false, asOf: new Date(EVENING.getTime() - 20_000).toISOString(), station, departures: [], alerts: [], ...extra } });
+const departure = (train: number, departs: string, extra: Record<string, unknown> = {}) => ({ train, service: "local", direction: "nb", departs, scheduledAt: at(departs), status: "scheduled", provenance: "live", ...extra });
+const way = (page: Page, name: string) => pane(page).getByRole("list", { name, exact: true });
+/** Each row's train and its time in the timetable: ["523", "6:04"]. */
+const trains = (page: Page, name: string) => way(page, name).getByRole("listitem").evaluateAll((lis) => lis.map((li) => {
+  const n = li.querySelector("a")!.getAttribute("href")!.split("/")[2]!;
+  return [n, /\d{1,2}:\d\d/.exec(li.textContent!.replace(n, " "))![0]];
+}));
+
+test.describe("a Caltrain station", () => {
+  test("Millbrae shows the next three each way, from the timetable, and its board's link", { tag: "@core" }, async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    await expect(pane(page).getByRole("heading", { level: 4, name: "Northbound" })).toBeVisible();
+    await expect(pane(page).getByRole("heading", { level: 4, name: "Southbound" })).toBeVisible();
+    for (const name of ["Northbound", "Southbound"]) {
+      await expect(way(page, name).getByRole("listitem")).toHaveCount(3);
+      const minutes = (await trains(page, name)).map(([, t]) => { const [h, m] = t!.split(":").map(Number); return h! * 60 + m!; });
+      expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+      expect(minutes[0]).toBeGreaterThanOrEqual(5 * 60 + 57);
+    }
+    await expect(way(page, "Northbound").getByRole("listitem").first()).toContainText("San Francisco");
+    await expect(pane(page)).toContainText("From the published timetable.");
+    await expect(pane(page).getByRole("link", { name: "Full board" })).toHaveAttribute("href", "/stations/millbrae/");
+  });
+
+  test("the rows are the station board's own", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    await expect(way(page, "Northbound").getByRole("listitem")).toHaveCount(3);
+    const mine = await trains(page, "Northbound");
+    await page.goto("/stations/millbrae/");
+    const board = page.getByRole("tabpanel", { name: "Northbound" }).getByRole("listitem");
+    await expect(board.first()).toBeVisible();
+    const words = await board.allTextContents();
+    for (const [train, time] of mine) expect(words.some((w) => w.includes(train!) && w.includes(time!)), train).toBe(true);
+  });
+
+  test("511's changes show on the rows, and an alert naming the station shows above them", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae", DESK, live("millbrae", { departures: [departure(151, "18:24", { delayMinutes: 6, expectedAt: at("18:30") })], alerts: [elevator, { ...elevator, id: "else", title: "Another station's", affects: { ...elevator.affects, stationIds: ["palo-alto"] } }] }));
+    await expect(way(page, "Northbound").getByRole("listitem").filter({ hasText: "151" })).toContainText(/6 min/);
+    await expect(pane(page)).toContainText("Times are the published timetable; delays and boarding are from 511.");
+    const alerts = pane(page).getByRole("list", { name: "Alerts" }).getByRole("listitem");
+    await expect(alerts).toHaveCount(1);
+    await expect(alerts).toContainText(elevator.title);
+    await expect(alerts).toContainText("Through Jan 4, 2027");
+    await expect(alerts).toContainText("From 511");
+    expect((await alerts.boundingBox())!.y).toBeLessThan((await pane(page).getByRole("heading", { name: "Departures" }).boundingBox())!.y);
+  });
+
+  test("a train 511 still expects stays, though its time has passed; one that has left or is cancelled doesn't", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae", DESK, live("millbrae", { departures: [
+      departure(149, "17:54", { delayMinutes: 9, expectedAt: at("18:03") }), departure(523, "18:04", { status: "departed", expectedAt: at("17:57") }), departure(151, "18:24", { status: "cancelled" }),
+    ] }));
+    await expect(way(page, "Northbound").getByRole("listitem")).toHaveCount(3);
+    const numbers = (await trains(page, "Northbound")).map(([n]) => n);
+    expect(numbers[0]).toBe("149");
+    expect(numbers).not.toContain("523");
+    expect(numbers).not.toContain("151");
+  });
+
+  test("with no live service the timetable rows are there within two seconds", async ({ page }) => {
+    await page.clock.setFixedTime(EVENING);
+    await page.route("http://live.test/**", () => {}); // never answers
+    await page.goto("/stations/?station=millbrae");
+    await expect(pane(page, "Millbrae")).toBeVisible();
+    await expect(way(page, "Northbound").getByRole("listitem")).toHaveCount(3, { timeout: 2000 });
+  });
+
+  test("Stanford has no departures and says why", async ({ page }) => {
+    await open(page, "/stations/?station=stanford");
+    await ready(page, "Stanford");
+    await expect(pane(page)).toContainText("No trains stop at Stanford in the published timetable.");
+    await expect(pane(page).getByRole("heading", { level: 4 })).toHaveCount(0);
+    await expect(pane(page).getByRole("link", { name: /^Plan/ })).toHaveCount(0);
+  });
+
+  test("San Francisco, the end of the line, shows one direction and says so for the other", async ({ page }) => {
+    await open(page, "/stations/?station=san-francisco");
+    await expect(way(page, "Southbound").getByRole("listitem")).toHaveCount(3);
+    await expect(pane(page)).toContainText("San Francisco is the end of the line northbound");
+    await expect(way(page, "Northbound")).toHaveCount(0);
+  });
+
+  test("Plan from here and Plan to here carry the station", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    await ready(page, "Millbrae");
+    await expect(pane(page).getByRole("link", { name: "Plan from here" })).toHaveAttribute("href", "/plan?from=millbrae");
+    await expect(pane(page).getByRole("link", { name: "Plan to here" })).toHaveAttribute("href", "/plan?to=millbrae");
+  });
+
+  test("its buses and shuttles, as its page names them", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    await ready(page, "Millbrae");
+    const routes = pane(page).getByRole("list", { name: "Buses and shuttles" });
+    await expect(routes).toContainText("SamTrans buses");
+    await expect(routes).not.toContainText("BART");
+    await expect(pane(page)).toContainText("Routes that stop within 350 m of the station");
+  });
+
+  test("Escape closes the live label's card first, then the pane", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    const label = pane(page).getByRole("button", { name: /Timetable/ });
+    await label.click();
+    await expect(label).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(label).toHaveAttribute("aria-expanded", "false");
+    await expect(pane(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pane(page)).toHaveCount(0);
+  });
+
+  test("its stream is open only while the pane is", async ({ page }) => {
+    await open(page);
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().startsWith("http://live.test/") && r.url().includes("station")) asked.push(r.url()); });
+    await page.waitForTimeout(300);
+    expect(asked).toEqual([]);
+    await row(page, "millbrae").click();
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(pane(page)).toHaveCount(0);
+    const n = asked.length;
+    await page.waitForTimeout(1500);
+    expect(asked.length).toBe(n);
+  });
+});
+
+test.describe("its timetable can't be had", () => {
+  test.use({ serviceWorkers: "block" });
+  test("Departures says so; the rest of the pane is there", async ({ page }) => {
+    await open(page);
+    await page.route("**/schedule/millbrae.json", (r) => r.abort());
+    await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await expect(pane(page)).toContainText(OFFLINE);
+    await expect(pane(page).getByRole("link", { name: "Full board" })).toBeVisible();
+    await page.unroute("**/schedule/millbrae.json");
+    await page.keyboard.press("Escape");
+    await row(page, "millbrae").click();
+    await expect(way(page, "Northbound").getByRole("listitem")).toHaveCount(3);
+  });
+});
+
 test.describe("motion", () => {
   const moving = (page: Page) => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && (a.effect as KeyframeEffect).target?.closest("[role=dialog], [data-sheet-scrim]")).length);
   test("with reduced motion it is simply there", async ({ page }) => {

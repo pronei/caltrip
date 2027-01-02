@@ -5,6 +5,8 @@ import type { PaneFile } from "../lib/stationPane";
 import type { StationsList } from "../lib/stationsList";
 import { carryName, rowName } from "./carryName";
 import { FindIt } from "./FindIt";
+import { PaneConnections } from "./PaneConnections";
+import { PaneDepartures } from "./PaneDepartures";
 import { paneUrl } from "./paneUrl";
 import s from "./StationPane.module.css";
 
@@ -99,7 +101,13 @@ export default function StationPane({ list, station, onClose }: Props) {
             <p><a className="ct-more" href={at.href}>{at.system === "caltrain" ? `${at.name}’s own page` : "On the Lines map"}</a></p>
           </div>
         ) : null}
-        {file ? <FindIt file={file} /> : null}
+        {file ? (
+          <>
+            {file.empty ? <PaneDepartures key={file.id} file={file} name={(x) => list.stations.find((y) => y.id === x)?.name ?? x} /> : null}
+            <PaneConnections file={file} />
+            <FindIt file={file} />
+          </>
+        ) : null}
       </div>
     </Sheet>
   );

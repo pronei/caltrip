@@ -105,6 +105,18 @@ describe("Sheet with a scrim", () => {
     expect(sheet().contains(document.activeElement)).toBe(true);
   });
 
+  it("leaves Escape to a card open inside it: that closes first", () => {
+    render();
+    // As the kit's popover does (lib/popover.ts): on the document, and it stops there.
+    const card = (e: Event) => e.stopPropagation();
+    document.addEventListener("keydown", card);
+    press("Escape");
+    document.removeEventListener("keydown", card);
+    expect(close).not.toHaveBeenCalled();
+    press("Escape");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves with its sheet", () => {
     render();
     expect(scrim()!.classList.contains("ct-arrive")).toBe(true);

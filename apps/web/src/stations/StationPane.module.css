@@ -10,4 +10,7 @@
 .section { display: flex; flex-direction: column; gap: var(--ct-space-2); font-size: 15px; line-height: 21px; }
 .section h3 { margin: 0; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-4); font-size: 14px; }
-.at { margin-left: auto; font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+.at { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+/* A list on the pane's own ground: ringed, its rows parted by hairlines. */
+.card { position: relative; list-style: none; margin: 0; padding: var(--ct-space-1); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); }
+.card > li + li { border-top: 1px solid var(--ct-hairline); }
