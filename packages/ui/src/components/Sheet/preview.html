@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=2060 -->
+<!-- @dsCard group="Overlays" height=5370 -->
 <div id="root" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div>
 <div data-theme="dark"><div id="root-dark" style="display:grid;gap:12px;padding:12px;background:var(--ct-canvas)"></div></div>
 <script>
@@ -32,12 +32,25 @@
       h(Sheet, { open: true, persistent: true, title: "Trains on the Bay now", subtitle: "Tuesday, Dec 1, 5:57 PM", height, onHeightChange: setHeight, glance, side: "bottom", position: "absolute" }, rows(), rows(), rows())
     );
   }
+  // A station opened from a list: the page behind is covered and inert.
+  // Each starts closed: an open scrim makes everything else on this page inert, which is its job.
+  function ScrimFrame({ side, width, height }) {
+    const [open, setOpen] = useState(false);
+    return h("div", { style: { ...frame, width, height, maxWidth: "100%", background: "var(--ct-canvas)" } },
+      h("div", { style: { padding: 12, display: "grid", gap: 12, justifyItems: "start" } },
+        h(Button, { variant: "secondary", size: "sm", onClick: () => setOpen(true) }, `Open over a scrim, ${side === "right" ? "wide panel" : "full sheet"}`),
+        h("p", { style: { margin: 0, color: "var(--ct-ink-2)" } }, "The page behind")),
+      h(Sheet, { open, onClose: () => setOpen(false), scrim: true, size: "wide", height: "full", side, title: "Millbrae", position: "absolute" }, rows())
+    );
+  }
   const demo = () => h(React.Fragment, null,
     h(MapFrame),
     h(Frame, { height: "peek", title: "Palo Alto" }, h("p", { style: { margin: 0, color: "var(--ct-ink-2)" } }, "2 trains in the next 30 min")),
     h(Frame, { height: "half", title: "Palo Alto" }, rows()),
     h(Frame, { height: "full", title: "Train 526" }, rows()),
-    h(Frame, { side: "right", title: "Palo Alto" }, rows())
+    h(Frame, { side: "right", title: "Palo Alto" }, rows()),
+    h(ScrimFrame, { side: "right", width: 900, height: 480 }),
+    h(ScrimFrame, { side: "bottom", width: 390, height: 480 })
   );
   for (const id of ["root", "root-dark"]) window.ReactDOM.createRoot(document.getElementById(id)).render(demo());
 </script>

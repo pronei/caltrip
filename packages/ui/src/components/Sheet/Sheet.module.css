@@ -4,6 +4,15 @@
 }
 .fixed { position: fixed; }
 .absolute { position: absolute; }
+/* The ground behind a modal sheet: light ink at 40% in both themes, since dark's near-white ink would light the page up. It Rolls in and out over the sheet's own lengths (Arrive and
+   Depart without their travel, on Roll's curve; the doubled class outweighs theirs). */
+.scrim {
+  inset: 0; z-index: 20; background: rgba(21, 23, 28, .4); touch-action: none;
+  --ct-from-x: 0; --ct-from-y: 0;
+}
+.scrim.scrim { animation-timing-function: var(--ct-ease-roll); }
+.scrim + .root { box-shadow: var(--ct-shadow-sheet), 0 0 0 1px var(--ct-border); }
+.scrim + .root .body { overscroll-behavior: contain; }
 .root:focus-visible { outline: 3px solid var(--ct-link); outline-offset: -3px; }
 
 .bottom {
@@ -28,9 +37,11 @@
 }
 
 .right {
-  top: 0; right: 0; bottom: 0; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
+  top: 0; right: 0; bottom: 0; width: min(var(--sheet-width, 400px), 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
   --ct-from-x: var(--ct-travel-4); --ct-from-y: 0;
 }
+
+.wide { --sheet-width: 480px; }
 
 /* The resizable sheet's handle: the 36×4 grip in a 44px-tall button across the top. */
 .handleButton {
@@ -71,7 +82,7 @@
 }
 @media (min-width: 900px) {
   .auto, .auto.peek, .auto.half, .auto.full {
-    top: 0; left: auto; height: auto; width: min(400px, 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
+    top: 0; left: auto; height: auto; width: min(var(--sheet-width, 400px), 100%); border-radius: var(--ct-radius-card) 0 0 var(--ct-radius-card);
     padding-bottom: 0; --ct-from-x: var(--ct-travel-4); --ct-from-y: 0;
   }
   .auto .handle, .auto .handleButton, .auto .glance { display: none; }
