@@ -10,9 +10,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { brotliCompressSync, gzipSync, constants } from "node:zlib";
 
-/** The limit for each page, in KB gzip: the first row whose pattern matches its route. */
+/** The limit for each page, in KB gzip: the first row whose pattern matches its route. A region's map is under its id: /sac/map/. */
 const LIMITS = [
-  { pages: "map pages", route: /^\/map\//, kb: 90 },
+  { pages: "map pages", route: /^(\/[a-z]+)?\/map\//, kb: 90 },
   { pages: "every other page", route: /^/, kb: 45 },
 ];
 /** What no page's first script may hold, by text only it has (test/script-size.test.ts checks each still has it). */

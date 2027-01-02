@@ -8,6 +8,7 @@
 // Screenshots and report.json go to --out (default apps/web/qa-output/, git-ignored).
 // Usage: pnpm qa:browser [--routes /,/plan/] [--out docs/handoff/<package>] [--at 2026-11-19T17:57:00-08:00]
 //                        [--sizes 390x844,1440x900] [--themes light,dark] [--no-js]
+//                        [--dist dist-listed]  the build with Sacramento in the region switch (`pnpm build:listed`)
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, resolve, sep } from "node:path";
@@ -15,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 
-const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/?station=millbrae", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/systems/bart/", "/map/", "/map/lines/"];
+const ROUTES = ["/", "/plan/", "/timetable/", "/stations/", "/stations/?station=millbrae", "/stations/palo-alto/", "/ride/526/", "/alerts/", "/systems/bart/", "/map/", "/map/lines/", "/sac/"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 /** Where `pnpm build:e2e` looks for the live service (PUBLIC_LIVE_URL). Not a real host: answered here with 503. */
 const LIVE = "http://live.test/";
@@ -32,7 +33,7 @@ const list = (name, fallback) => (opt(name) ?? fallback).split(",").map((s) => s
 // pnpm runs this in apps/web; paths the caller gives are read from where they ran pnpm.
 const callerDir = process.env.INIT_CWD ?? process.cwd();
 const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const dist = join(web, "dist");
+const dist = resolve(web, opt("--dist") ?? "dist");
 const out = resolve(callerDir, opt("--out") ?? join(web, "qa-output"));
 const routes = list("--routes", ROUTES.join(","));
 const sizes = list("--sizes", "390x844,1440x900").map((s) => { const [width, height] = s.split("x").map(Number); return { width, height }; });
