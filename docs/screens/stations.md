@@ -10,11 +10,13 @@ Shared rules: [`../screens.md`](../screens.md).
 - **At the station:** a card only where the station has data. No section or heading without any, so production shows none. Parking is unsourced ([`../facts.md`](../facts.md)); Clipper is Plan's fact.
 - **Connections:** ConnectionCards for the main services, one open at a time, named "weekdays only" (or weekends) where its routes run only then; minor ones on one "Also" line (`Connection.minor`). A link to the map's Station view.
 
-## The index (`/stations`)
+## The index (`/stations`, and `/sac/stations/` for Sacramento)
+
+One screen for every region (`components/StationsPage.astro`): the region is the one its address is in ([`systems.md`](systems.md) › A region is a setting). What follows is the Bay's; [In a region under its own address](#in-a-region-under-its-own-address) says what differs.
 
 Every station of the six systems, by system and then by line, as links in the HTML. `lib/stationsList.ts` makes the list at build time from the network file, and `stations/model.ts` narrows it. Every figure on the page is counted from that list.
 
-- **A system is a section:** its mark (the kit's SystemTile, never a logo), its name, how many lines are listed ("6 lines", or "5 of 6 lines" when a search or a switch leaves some out) and how many stations, each counted once, with the system's noun (`NOUN`: station, Muni's stop, a ferry terminal). Systems go in `SYSTEMS`' order.
+- **A system is a section:** its mark (the kit's SystemTile, never a logo), its name, how many lines are listed ("6 lines", or "5 of 6 lines" when a search or a switch leaves some out) and how many stations, each counted once, with the system's noun (`NOUN`: station, Muni's stop, a ferry terminal). Systems go in the region's order.
 - **Under it, each line is one list,** first stop to last without a break: the line's colour as a dot, "Red", its count, its two ends below. The lines stand side by side, as many as fit at 270px each and one on a phone, in the map key's order. A station on three lines is in three lists. A system with one line (Caltrain) has no line head: the ends are beside its name, and the line wraps into the same columns. Caltrain's is in the schedule's order, which has Stanford; the network file doesn't.
 - **Stops on no line's list** end their own system's section as "Other stops", with why: "Each line lists its stops one way. These are served only on the way back, or by some trips." A list is one trip's stops ([`../data/network.md`](../data/network.md) › Lines). In the feed of 2027-01-02 they are 12 of Muni's: 11 only the return trip calls at, and Ulloa & Lenox, which only short runs do. The network file doesn't say which line each is on, so neither does the page.
 - **A row** hangs on its line: the name without the feed's "BART" or "Station" after it, the marks of the other systems to change to, this system's other lines here as dots (five to a row), and Caltrain's "Zone 2" or "No regular service". Its own system's mark is on the section's head only. What marks and dots say is also said in words for a screen reader, its system first. A press opens the station's pane (below). The row is still a link, to Caltrain's own page or to the Lines view at that stop (`/map/lines/?stop=`), for a new tab and for no script.
@@ -48,6 +50,26 @@ In order:
 **While it loads** the bar is there at once; if the file takes more than 300 ms, the name and a skeleton. **When it can't,** or hasn't in six seconds, "Station details need a connection the first time." and the row's own link; the next opening tries again. A timetable that can't be fetched says the same inside Departures and leaves the rest. If the pane's code can't be had, the row's link is followed.
 
 **Motion:** Doors from the right (from below on a phone), the scrim Rolling with it. The row's name Carries to the title. The sections don't stagger in: their times are figures. Reduced motion: it is simply there.
+
+### In a region under its own address
+
+`/sac/stations/` lists SacRT's two lines and 55 stations from Sacramento's network file.
+
+- **One system, so no chips,** and no card of lines: they show from two systems up. The count stays in the search bar on a phone, since no chip has it.
+- **Search finds stations only.** No places and no "Near me" until the region has a gazetteer (`has.search`).
+- **A row's link** is the station's address in this list (`/sac/stations/?station=<id>`), until its stations have pages.
+- **The small print** names the feed: "Stations, lines and times from Sacramento Regional Transit’s GTFS, version January_2027, for January 3 to April 3, 2027."
+
+**The pane's Departures** (`stations/PaneSchedule.tsx`) are for any system whose published timetable Caltrip has and whose live times it doesn't. Caltrain's pane keeps its own part.
+
+- **Each line each way,** "Blue to CRC", with the next three trains: the time, where that train ends (it can be short of the line's end), and the minutes to it. A train shows through its own minute. Trains after midnight belong to the night before, as the schedule has them.
+- **Above them, whose times they are:** "From SacRT’s published schedule, January 3 to April 3, 2027."
+- **The day's service is the calendars',** holidays included: "Today runs on the Sunday schedule." (Monday, January 18, 2027). After the last train, "No more trains today" and "Next: Thursday 4:02 AM, to CRC.". Outside the feed's dates the pane says so, and shows no train as today's.
+- **A line that leaves one way only** (a downtown stop with one platform, the end of a line) says so: "Gold trains run only to Sacramento Valley from here."
+- **What it lacks:** "Caltrip has no live data for SacRT yet, and no fares for it.", with a link to SacRT's own fares. Never "No live data right now", which means an outage. No track, delay or Plan button.
+- **Employee Platform** is listed, and its pane says "Trains stop here without letting riders on or off, by the published schedule."
+
+The times are one file a station, `/sac/schedule/<system>-<station>.json` (`lib/stationSchedule.ts`), about 1.3 KB gzip at most, cut at build time from the region's trips. `stations/scheduled.ts` reads it. The service worker keeps the last four, as it does Caltrain's; the pane's own file isn't kept, in either region.
 
 ### Places
 

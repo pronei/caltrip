@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
-import { SYSTEMS } from "@caltrip/data/network";
 import { Icon, Search, useShunt } from "@caltrip/ui";
 import { caltrainStops, LOCATE_COPY, loadPlaces, loadQuery, loadStops, locate, type LocateError, type Query, type StationItem } from "../lib/places";
 import type { StationsList } from "../lib/stationsList";
@@ -13,8 +12,14 @@ import { SystemChips } from "../stations/SystemChips";
 import { useLineCard } from "../stations/useLineCard";
 import s from "./StationSearchIsland.module.css";
 
-/** `list`: every system's stations by line, made at build time. `stations`: Caltrain's with their places, for the distances. */
-type Props = { list: StationsList; stations: StationItem[] };
+/** `list`: every station of the region by system and line, made at build time. `stations`: Caltrain's with their places, for the distances. */
+type Props = {
+  list: StationsList; stations: StationItem[];
+  /** The region's places can be searched, and measured from: the gazetteer's files are there. */
+  places: boolean;
+  /** Where the list is from, under it. */
+  from: string;
+};
 type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } | { state: "error"; error: LocateError };
 type Loaded = { places: Place[]; others: Stop[] } & Query;
 
@@ -101,25 +106,23 @@ function useStationPane(list: StationsList) {
 
 /** What Shunt follows: every row, every line's head and every system's. */
 const keysOf = (groups: Group[]) => [...new Set(groups.map((g) => `s|${g.system}`)), ...groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)])];
-/** "Dec 21, 2026", from the network file's date. */
-const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
 /**
- * Stations: every station of the six systems, by system and line, and what narrows them. A chip chooses one system; the search
+ * Stations: every station of a region, by system and line, and what narrows them. From two systems up a chip chooses one; the search
  * narrows by name as you type, in any system. Under the list, places from the gazetteer (fetched on the first
  * keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light rail's
  * where they are nearer. "Near me" asks for the position only on a press and keeps it nowhere. The list is plain links
  * and the form GETs ?q=, so it works without script. With it, a row opens its station in the pane (`useStationPane`).
  */
-export default function StationSearchIsland({ list, stations }: Props) {
+export default function StationSearchIsland({ list, stations, places: hasPlaces, from }: Props) {
   const [filter, setFilter] = useState<Filter>({ q: "", system: "all", off: NO_LINES });
   const [places, setPlaces] = useState<Loaded | "loading" | "failed" | null>(null);
   const [located, setLocated] = useState<Located>({ state: "idle" });
   const stops = useMemo(() => caltrainStops(stations), [stations]);
-  const empty = useMemo(() => SYSTEMS.filter((x) => !linesOf(list, x).length), [list]);
+  const several = list.systems.length > 1;
+  const empty = useMemo(() => list.systems.filter((x) => !linesOf(list, x).length), [list]);
   const narrow = (to: Partial<Filter>) => setFilter((f) => ({ ...f, ...to }));
   const { q } = filter;
-  const multi = useMemo(() => new Set(SYSTEMS.filter((x) => linesOf(list, x).length > 1)), [list]);
+  const multi = useMemo(() => new Set(list.systems.filter((x) => linesOf(list, x).length > 1)), [list]);
   const card = useLineCard(multi);
   const { open: openStation, pane } = useStationPane(list);
   /** What pressed a chip: a click doesn't say in every browser. "" is the keyboard. */
@@ -142,7 +145,7 @@ export default function StationSearchIsland({ list, stations }: Props) {
   };
   const type = (v: string) => {
     narrow({ q: v });
-    if (v.trim()) wantPlaces();
+    if (hasPlaces && v.trim()) wantPlaces();
   };
   useEffect(() => {
     const initial = new URLSearchParams(location.search).get("q");
@@ -193,24 +196,24 @@ export default function StationSearchIsland({ list, stations }: Props) {
     <div className={s.root}>
       <div id="station-search" className={s.finder} ref={finder}>
         <Search
-          label="Search stations, stops and places" placeholder="Station, stop, city or ZIP" value={q} onChange={type} action="/stations" name="q"
+          label={hasPlaces ? "Search stations, stops and places" : "Search stations"} placeholder={hasPlaces ? "Station, stop, city or ZIP" : "Station name"} value={q} onChange={type} action={`${list.prefix}/stations`} name="q"
           onSubmit={() => {
             const one = needle ? onlyMatch(list, groups) : undefined;
             if (one) location.href = one.href;
           }}
           status={
-            <span role="status" className={s.tally}>
+            <span role="status" className={s.tally} data-alone={several ? undefined : ""}>
               <span className={s.figure}>{count.shown}</span>{" "}
               {count.shown === count.total ? "in all" : <>of <span className={s.figure}>{count.total}</span><span className="ct-sr"> stations{found.length ? `, ${found.length} place${found.length === 1 ? "" : "s"}` : ""}</span></>}
             </span>
           }
-          after={
+          after={!hasPlaces ? undefined :
             <button type="button" className={`${s.near} ct-js-only`} onClick={findMe} aria-disabled={located.state === "asking"}>
               <Icon name="pin" size={20} /> {located.state === "asking" ? "Finding you…" : "Near me"}
             </button>
           }
         />
-        <SystemChips
+        {several ? <SystemChips
           list={list} filter={filter} empty={empty} open={card.leaving ? null : card.open}
           onSystem={(system) => {
             card.quiet();
@@ -227,7 +230,7 @@ export default function StationSearchIsland({ list, stations }: Props) {
               {chip}
             </span>
           )}
-        />
+        /> : null}
         {card.open ? (
           <LineCard
             list={list} system={card.open} off={filter.off} leaving={card.leaving} touch={card.touch} onSwitch={switchLines} handlers={card.card}
@@ -248,14 +251,14 @@ export default function StationSearchIsland({ list, stations }: Props) {
       ) : settled && !groups.length ? (
         <div className={s.empty}>
           <p className="ct-text-heading">No station matches “{q.trim()}”</p>
-          <p>{filter.off.size ? "Try fewer letters, another system, or switch its lines back on." : "Try fewer letters, or another system."}</p>
+          <p>{!several ? "Try fewer letters." : filter.off.size ? "Try fewer letters, another system, or switch its lines back on." : "Try fewer letters, or another system."}</p>
           {linesBack}
           {loaded && !found.length ? <p>No place matches either. Street addresses aren’t searchable yet; try a city, neighbourhood, ZIP code or landmark.</p> : null}
         </div>
       ) : null}
       {found.length ? <PlacesFound groups={near} others={Boolean(loaded?.others.length)} /> : null}
       {needle && places === "failed" ? <p className={s.fine}>Places need a connection the first time.</p> : null}
-      <p className={s.fine}>Stations and lines from 511's regional GTFS, built {builtOn(list.built)}.</p>
+      <p className={s.fine}>{from}</p>
       {pane}
     </div>
   );

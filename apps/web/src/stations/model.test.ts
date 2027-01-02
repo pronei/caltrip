@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { SYSTEMS } from "@caltrip/data/network";
 import type { ListLine, ListStation, StationsList } from "../lib/stationsList";
 import { groupsOf, hit, linesOf, match, onlyMatch, sectionsOf, tally, type Filter } from "./model";
 
 const st = (id: string, system: ListStation["system"], name: string): ListStation => ({ id, system, name, href: "#", change: [] });
 const ln = (id: string, system: ListLine["system"], label: string, stops: number[]): ListLine => ({ id, system, label, said: label, color: "#000000", ends: "A to B", stops });
 const list: StationsList = {
-  built: "2026-12-21",
+  built: "2026-12-21", systems: [...SYSTEMS], prefix: "",
   stations: [st("san-francisco", "caltrain", "San Francisco"), st("millbrae", "caltrain", "Millbrae"), st("bart:shared", "bart", "San Leandro"), st("bart:daly", "bart", "Daly City"), st("bart:berryessa", "bart", "Berryessa"), st("bart:loose", "bart", "San Nowhere")],
   lines: [ln("caltrain", "caltrain", "Caltrain", [0, 1]), ln("bart:green", "bart", "Green", [4, 2]), ln("bart:red", "bart", "Red", [2, 3])],
 };

@@ -1,0 +1,8 @@
+---
+// Stations of a region under its own address (/sac/stations/).
+import StationsPage from "../../../components/StationsPage.astro";
+import { regionPaths } from "../../../lib/region";
+
+export const getStaticPaths = () => regionPaths("stations");
+---
+<StationsPage />
