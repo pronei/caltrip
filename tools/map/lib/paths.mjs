@@ -1,6 +1,7 @@
 // Where the map tools read and write, and the corridor every one of them is cut to.
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { regionById } from "../../../packages/data/src/core/registry.ts";
 
 export const TOOLS = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = resolve(TOOLS, "../..");
@@ -14,7 +15,7 @@ export const DATA_GENERATED = resolve(REPO, "packages/data/generated");
 export const BBOX = [-122.6, 36.95, -121.45, 37.85];
 
 /** The Bay: every system a Caltrain rider can change to, and the hosted tiles. lon −123.1…−121.2, lat 36.9…38.3. */
-export const BAY_BBOX = [-123.1, 36.9, -121.2, 38.3];
+export const BAY_BBOX = regionById("bay").bbox;
 
 /** Budgets from docs/map.md. */
 export const DEV_TILES_MAX_BYTES = 2 * 1024 * 1024;

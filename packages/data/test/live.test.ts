@@ -518,7 +518,7 @@ describe("the browser entry", () => {
     };
     walk(new URL("../src/live/browser.ts", import.meta.url));
     // The fixture scenario isn't among them: it is a lazy import (loadFixtureView), so no bundle carries it unasked.
-    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["live/browser.ts", "live/views.ts", "network/types.ts", "types.ts"]);
+    expect([...seen].map((u) => u.split("/src/")[1]).sort()).toEqual(["core/registry.ts", "core/types.ts", "live/browser.ts", "live/views.ts", "network/types.ts", "types.ts"]);
   });
 
   it("loads the fixture fallback on demand", async () => {

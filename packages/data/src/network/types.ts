@@ -4,32 +4,21 @@
  * (docs/data/network.md › Network). Never bundled into a page's first script.
  */
 
-export type SystemId = "caltrain" | "bart" | "vta" | "muni" | "ferry" | "rail";
+import { BUILT_SYSTEMS } from "../core/registry.ts";
+import type { LngLat, StationRank } from "../core/types.ts";
+
+export type { LngLat, StationRank };
+
+export type SystemId = (typeof BUILT_SYSTEMS)[number]["id"];
 
 /** Every system, in the order the map lists and draws them. */
-export const SYSTEMS: readonly SystemId[] = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+export const SYSTEMS: readonly SystemId[] = /* @__PURE__ */ BUILT_SYSTEMS.map((s) => s.id);
 
 /** Systems are named in words, never by a mark. */
-export const SYSTEM_NAME: Record<SystemId, string> = {
-  caltrain: "Caltrain",
-  bart: "BART",
-  vta: "VTA light rail",
-  muni: "Muni Metro",
-  ferry: "Ferries",
-  rail: "Regional rail",
-};
+export const SYSTEM_NAME = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ BUILT_SYSTEMS.map((s) => [s.id, s.name])) as Record<SystemId, string>;
 
 /** Which systems the map shows before a rider chooses: ferries and regional rail start off. */
-export const SYSTEM_DEFAULT_ON: Record<SystemId, boolean> = {
-  caltrain: true,
-  bart: true,
-  vta: true,
-  muni: true,
-  ferry: false,
-  rail: false,
-};
-
-export type LngLat = [lon: number, lat: number];
+export const SYSTEM_DEFAULT_ON = /* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ BUILT_SYSTEMS.map((s) => [s.id, s.defaultOn])) as Record<SystemId, boolean>;
 
 export interface NetworkLine {
   /** `"<system>:<slug>"`; Caltrain's one line is `"caltrain"`. */
@@ -49,8 +38,6 @@ export interface NetworkLine {
   /** In travel order; `alongM` never decreases and never passes `lengthM`. */
   stops: { station: string; alongM: number }[];
 }
-
-export type StationRank = 0 | 1 | 2;
 
 export interface NetworkStation {
   /** `"<system>:<slug>"`; Caltrain's keep the app's ids (`"millbrae"`). */
