@@ -34,7 +34,7 @@ Rules that cross components:
 - InfoTip and Sources open and close alike, from one hook (`src/lib/popover.ts`).
 - LogoWell holds an abbreviation; never draw an agency's logo in code. The vehicle icons (`KIND_ICON`) are original drawings.
 - A Sheet with `scrim` is modal at any side: the page behind is covered, inert and still. Without it only `full` is modal. `size="wide"` makes the side panel 480px.
-- A Sheet's own Escape works only while focus is inside it, so one press can't close several. The map's sheet is lowered by the page ([`map/trains.md`](map/trains.md) › Escape).
+- A Sheet's own Escape works only while focus is inside it, so one press can't close several; over a `scrim` it works wherever focus is, since nothing else can be reached. The map's sheet is lowered by the page ([`map/trains.md`](map/trains.md) › Escape).
 - RemindButton never changes width as its words change, and its time swaps at once: nothing beside it moves. SavedTrip takes it through `remind`; `onRemind` and `reminded` are deprecated.
 - `Toggle hideLabel` and a colour-only swatch are allowed only where something beside them already names them on screen.
 - `docs/facts.md` rules what HeritageLine may say.

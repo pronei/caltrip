@@ -7,6 +7,7 @@ import { alertsFrom, alertTopic, stationNotices, whereLabel } from "../lib/alert
 import { boardAt, LATE_SLACK, liveBoard, minutesUntil } from "../lib/board";
 import { useLive, useNow } from "../lib/live";
 import { LIVE_URL, SCENARIO } from "../lib/mode";
+import { formatClock } from "../map/format";
 import type { PaneFile } from "../lib/stationPane";
 import { loadOrigin, svc, type Origin } from "../lib/trips";
 import d from "./PaneDepartures.module.css";
@@ -42,10 +43,16 @@ export function PaneDepartures({ file, name }: Props) {
   const view = live?.view ?? null, minute = now && Math.floor(now.getTime() / 60_000);
   const rows = useMemo(() => {
     if (!src || src === "failed" || !now || !settled) return null;
-    return liveBoard(boardAt(src, id, now, 0, 90, LATE_SLACK), view, now, 0).filter((r) => r.status !== "departed" && r.status !== "cancelled");
+    // As the board, a train 511 still has here stays a little past its minute: it may be boarding.
+    return liveBoard(boardAt(src, id, now, 0, 90, LATE_SLACK), view, now).filter((r) => r.status !== "departed");
   }, [src, minute, view, settled]);
-  const shown = rows && WAYS.map((w) => ({ ...w, rows: rows.filter((r) => r.direction === w.id).slice(0, EACH_WAY) }));
-  const anyLive = shown?.some((w) => w.rows.some((r) => r.provenance !== "schedule")) ?? false;
+  const shown = rows && WAYS.map((w) => {
+    const way = rows.filter((r) => r.direction === w.id), next = way.filter((r) => r.status !== "cancelled").slice(0, EACH_WAY);
+    // The kit's row can't say "cancelled" (#299), so a train a rider might be waiting for is named under the rows instead.
+    const last = next.length < EACH_WAY ? Infinity : next.at(-1)!.departsAt;
+    return { ...w, rows: next, cancelled: way.filter((r) => r.status === "cancelled" && r.departsAt >= now!.getTime() && r.departsAt <= last) };
+  });
+  const anyLive = shown?.some((w) => [...w.rows, ...w.cancelled].some((r) => r.provenance !== "schedule")) ?? false;
   const alerts = settled && view ? stationNotices(view.alerts, id) : [];
   const from = live ? alertsFrom(live, now) : "";
 
@@ -91,7 +98,13 @@ export function PaneDepartures({ file, name }: Props) {
                   </Row>
                 ))}
               </ul>
-            ) : <div><p className={d.none}>{empty[w.id].title}</p><p className={d.why}>{empty[w.id].body}</p></div>}
+            ) : w.cancelled.length ? <p className={d.none}>No {w.label.toLowerCase()} trains are running in the next 90 minutes</p>
+              : <div><p className={d.none}>{empty[w.id].title}</p><p className={d.why}>{empty[w.id].body}</p></div>}
+            {w.cancelled.length ? (
+              <p className={d.why}>
+                Cancelled: {w.cancelled.map((r, i) => <span key={`${r.train}-${r.departs}`}>{i ? ", " : ""}train <span className={d.figure}>{r.train}</span> at <span className={d.figure}>{formatClock(r.departs)}</span></span>)}.
+              </p>
+            ) : null}
           </div>
         ))}
         {shown ? (

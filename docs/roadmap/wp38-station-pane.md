@@ -2,9 +2,9 @@
 
 Labels: `screen`, `kit`, `a11y`, `data`. Branch: `thread/station-pane` from `main`. Agent: any; the history and focus rules want care. Issue: #294.
 
-**Built.** The plan this came from, `docs/roadmap/stations.md`, is gone: what is still true of it is in [`docs/screens/stations.md`](../screens/stations.md) › The pane, [`docs/facts.md`](../facts.md) › Station photos and [`docs/roadmap.md`](../roadmap.md) › Waiting on the owner. Its full text is in git before this package.
+**Built.** The design this brief names, `docs/roadmap/stations.md`, is gone; read it with `git show 3b3e51a:docs/roadmap/stations.md`. What is still true of it is in [`docs/screens/stations.md`](../screens/stations.md) › The pane, [`docs/facts.md`](../facts.md) › Station photos and [`docs/roadmap.md`](../roadmap.md) › Waiting on the owner.
 
-You are one thread making a row on Stations open its station beside the list. From 900px a pane 480px wide comes from the right over a scrim; below 900px it is a full-height sheet. It shows the station's photo, its name, the alerts that name it, its next departures (Caltrain) or its lines (every other system), where a rider can change, and how to find it. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/screens/stations.md`](../screens/stations.md) › The pane, Photos, The map picture, Motion and What the boards can't show; boards 5 to 8, 11 and 12 in [`docs/design/stations/`](../design/stations/README.md) and the prototype `source/Main.dc.html`; `docs/screens/stations.md`; the kit Sheet's `README.md`; and the plan at the foot of this file: its tasks are your milestones.
+You are one thread making a row on Stations open its station beside the list. From 900px a pane 480px wide comes from the right over a scrim; below 900px it is a full-height sheet. It shows the station's photo, its name, the alerts that name it, its next departures (Caltrain) or its lines (every other system), where a rider can change, and how to find it. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design `docs/roadmap/stations.md` › The pane, Photos, The map picture, Motion and What the boards can't show; boards 5 to 8, 11 and 12 in [`docs/design/stations/`](../design/stations/README.md) and the prototype `source/Main.dc.html`; `docs/screens/stations.md`; the kit Sheet's `README.md`; and the plan at the foot of this file: its tasks are your milestones.
 
 **Depends on:** WP37 ([the list](wp37-stations-list.md), #293) merged: you open the pane from its rows and use its `StationsList`, `SystemTile` and `endName`.
 
@@ -76,7 +76,7 @@ One commit per task, in order. Paths are given by name, not line.
 
 **Tech Stack:** Astro 7 static endpoints (as `pages/schedule/[station].json.ts`), islands written for React and rendered by `preact/compat`, the kit, Vitest, Playwright; `sharp` in `tools/photos` only, at the version the lockfile already has.
 
-**Design:** [`docs/screens/stations.md`](../screens/stations.md); boards 5 to 8, 11 and 12 of `docs/design/stations/`.
+**Design:** `docs/roadmap/stations.md` (above); boards 5 to 8, 11 and 12 of `docs/design/stations/`.
 
 ## Global Constraints
 

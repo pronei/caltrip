@@ -124,6 +124,20 @@ test.describe("opening and closing", () => {
     }
   });
 
+  test("a double click opens it and leaves it open", async ({ page }) => {
+    await open(page);
+    const box = (await row(page, "millbrae").boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.click(x, y);
+    await expect(scrim(page)).toBeVisible();
+    await page.mouse.down({ clickCount: 2 }); // the second click of the two, now over the scrim
+    await page.mouse.up({ clickCount: 2 });
+    await ready(page, "Millbrae");
+    await page.waitForTimeout(300);
+    await expect(pane(page, "Millbrae")).toBeVisible();
+    await page.mouse.click(x, y);
+    await expect(pane(page)).toHaveCount(0);
+  });
+
   test("the page behind holds still, and is where it was after", async ({ page }) => {
     await open(page);
     await row(page, "gilroy").scrollIntoViewIfNeeded();
@@ -181,6 +195,20 @@ test.describe("when it can't load", () => {
     await expect(pane(page)).toHaveCount(0);
     await page.unroute("**/stations/pane/**");
     await row(page, "millbrae").click();
+    await ready(page, "Millbrae");
+    await expect(pane(page)).not.toContainText(OFFLINE);
+  });
+
+  test("its file never comes: after a while it says so too, and shows it if it comes after all", async ({ page }) => {
+    await open(page);
+    let answer = () => {};
+    await page.route("**/stations/pane/**", async (r) => { await new Promise<void>((done) => { answer = done; }); await r.continue(); });
+    await row(page, "millbrae").click();
+    await expect(pane(page, "Millbrae")).toBeVisible();
+    await expect(pane(page)).not.toContainText(OFFLINE);
+    await expect(pane(page).locator('a[href="/stations/millbrae/"]')).toBeVisible({ timeout: 9000 });
+    await expect(pane(page)).toContainText(OFFLINE);
+    answer();
     await ready(page, "Millbrae");
     await expect(pane(page)).not.toContainText(OFFLINE);
   });
@@ -252,6 +280,25 @@ test.describe("a Caltrain station", () => {
     expect(numbers[0]).toBe("149");
     expect(numbers).not.toContain("523");
     expect(numbers).not.toContain("151");
+    await expect(pane(page), "left out, and said so").toContainText("Cancelled: train 151 at 6:24 PM.");
+  });
+
+  test("a train that is boarding stays when its minute has passed", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae", DESK, live("millbrae", { departures: [departure(149, "17:54", { status: "boarding", expectedAt: "2026-12-01T17:56:40-08:00" })] }));
+    await expect(way(page, "Northbound").getByRole("listitem").first()).toContainText(/149.*Boarding/);
+  });
+
+  test("every train one way cancelled: it says that, and that 511 says so", async ({ page }) => {
+    await page.goto("/stations/");
+    const src = await page.evaluate(() => fetch("/schedule/millbrae.json").then((r) => r.json())) as { services: Record<string, { trains: { number: number; direction: string; stops: { departs: string }[] }[] }> };
+    const gone = new Map(Object.values(src.services).flatMap((x) => x.trains).filter((x) => x.direction === "nb" && x.stops[0]!.departs >= "17:00" && x.stops[0]!.departs < "20:00").map((x) => [`${x.number}-${x.stops[0]!.departs}`, departure(x.number, x.stops[0]!.departs, { status: "cancelled" })]));
+    await open(page, "/stations/?station=millbrae", DESK, live("millbrae", { departures: [...gone.values()] }));
+    await expect(pane(page)).toContainText("No northbound trains are running in the next 90 minutes");
+    await expect(pane(page)).toContainText(/Cancelled: train 523 at 6:04 PM, train 151 at 6:24 PM, /);
+    await expect(pane(page)).not.toContainText("No northbound trains in the next 90 minutes");
+    await expect(pane(page)).toContainText("delays and boarding are from 511");
+    await expect(pane(page)).not.toContainText("No live data");
+    await expect(way(page, "Southbound").getByRole("listitem")).toHaveCount(3);
   });
 
   test("with no live service the timetable rows are there within two seconds", async ({ page }) => {
@@ -307,17 +354,20 @@ test.describe("a Caltrain station", () => {
 
   test("its stream is open only while the pane is", async ({ page }) => {
     await open(page);
-    const asked: string[] = [];
-    page.on("request", (r) => { if (r.url().startsWith("http://live.test/") && r.url().includes("station")) asked.push(r.url()); });
+    const opened: string[] = [], ended: string[] = [];
+    const ours = (url: string) => url.startsWith("http://live.test/sse/station/");
+    page.on("request", (r) => { if (ours(r.url())) opened.push(r.url()); });
+    page.on("requestfailed", (r) => { if (ours(r.url())) ended.push(r.url()); });
+    await page.route("http://live.test/sse/**", () => {}); // held open, as a stream is
     await page.waitForTimeout(300);
-    expect(asked).toEqual([]);
+    expect(opened).toEqual([]);
     await row(page, "millbrae").click();
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await expect.poll(() => opened.length).toBe(1);
+    expect(ended).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(pane(page)).toHaveCount(0);
-    const n = asked.length;
-    await page.waitForTimeout(1500);
-    expect(asked.length).toBe(n);
+    await expect.poll(() => ended.length, "the stream is let go").toBe(1);
+    expect(opened.length).toBe(1);
   });
 });
 

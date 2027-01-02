@@ -5,7 +5,7 @@
 - **A file for each station** (`apps/web/src/lib/stationPane.ts`, `pages/stations/pane/[system]/[slug].json.ts`): 298 of them, each under 2 KB. The station's page reads its empty-board words and connection cards from the same place; its HTML came out byte for byte the same.
 - **The pane** (`apps/web/src/stations/StationPane.tsx` and the sections beside it), opened by a row and held by the address.
 - **Photos** (`tools/photos`): all 31 Caltrain stations and BART's Embarcadero.
-- **Tests:** `e2e/stations-pane.spec.ts` (40), and units for the file, the address, the Sheet's scrim and the photo list. `qa:browser` now visits `/stations/?station=millbrae`.
+- **Tests:** `e2e/stations-pane.spec.ts` (44), and units for the file, the address, the Sheet's scrim and the photo list. `qa:browser` now visits `/stations/?station=millbrae`.
 
 | `/stations/`, gzip | Before | After |
 | --- | --- | --- |
@@ -25,7 +25,9 @@ Left, the board; then the build, light and dark. In "every section" the elevator
 ## Deviations from the brief and the boards
 - **The scrim has no name.** The brief gave it "Close station details". It is hidden from screen readers instead: Close says it, and the page behind is inert.
 - **The scrim is light ink at 40% in both themes.** Dark theme's `ink` is near white and would light the page up; board 7 darkens it.
-- **Cancelled and departed trains aren't among the next three.** The kit's row has no cancelled state (#299).
+- **Cancelled trains aren't among the next three but named under them.** The kit's row has no cancelled state (#299).
+- **A file that hasn't come in six seconds** counts as one that can't: the sentence and the link, replaced if it comes after all.
+- **A double click** opens the pane and leaves it open; the scrim ignores the second click.
 - **Stanford** has no Plan links: no train calls there, so both would fail.
 - **A station a rider can change to isn't said twice:** a route card for a system that has a button is left out.
 - **A stop on no line** (12 of Muni's) says so and has no link to the Lines map, which doesn't draw it.

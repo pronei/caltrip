@@ -14,6 +14,8 @@ import s from "./StationPane.module.css";
 
 /** How long the pane waits for its station's file before it shows the name alone, over a skeleton. */
 const PATIENCE_MS = 300;
+/** How long before a file that hasn't come is taken for one that can't; it still shows if it comes after all. */
+const GIVE_UP_MS = 6000;
 
 const files = new Map<string, PaneFile>();
 /** A station's file, kept for the visit; one that can't be had is asked for again the next time. */
@@ -54,8 +56,10 @@ export default function StationPane({ list, station, onClose, onStation }: Props
     let gone = false;
     const put = (file: Loaded["file"]) => { if (!gone) setLoaded({ id, file }); };
     const slow = setTimeout(put, PATIENCE_MS, "waiting");
-    loadFile(paneUrl(at)).then(put, () => put("failed")).then(() => clearTimeout(slow));
-    return () => { gone = true; clearTimeout(slow); };
+    const never = setTimeout(put, GIVE_UP_MS, "failed");
+    const settle = () => { clearTimeout(slow); clearTimeout(never); };
+    loadFile(paneUrl(at)).then(put, () => put("failed")).then(settle);
+    return () => { gone = true; settle(); };
   }, [id]);
 
   // Opened by a row: its name Carries to the title, once there is one. Read before the Sheet takes the focus.
