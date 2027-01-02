@@ -1,7 +1,7 @@
 name: record-sacrt
 # Run by hand, on two weekday mornings: an hour of SacRT's three GTFS-Realtime feeds (vehicles, trips, alerts), to see
-# whether light rail is in them (#314). Start it between 06:45 and 08:00 Pacific, so the hour falls between 07:00 and
-# 09:00; it waits for 07:00, and refuses any other time. A holiday isn't refused: don't pick one, trains run a Sunday
+# whether light rail is in them (#314). Start it between 07:00 and 08:00 Pacific, so the hour falls between 07:00 and
+# 09:00; it refuses any other time at once, so a runner never sits waiting. A holiday isn't refused: don't pick one, trains run a Sunday
 # timetable. One poll a minute for an hour, 180 requests, and the GTFS zip once, to tell a trip's route from its id.
 # The feeds are SacRT's own and need no key; nothing here is asked of 511 and no secret is read.
 #
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: services/live
@@ -28,8 +28,8 @@ jobs:
         run: |
           export TZ=America/Los_Angeles
           day=$(date +%u) now=$(date +%H%M)
-          if ((day > 5 || 10#$now < 645 || 10#$now > 800)); then
-            echo "::error::It is $(date '+%A %H:%M') in Sacramento. Start this on a weekday between 06:45 and 08:00."
+          if ((day > 5 || 10#$now < 700 || 10#$now > 800)); then
+            echo "::error::It is $(date '+%A %H:%M') in Sacramento. Start this on a weekday between 07:00 and 08:00."
             exit 1
           fi
 
@@ -41,10 +41,7 @@ jobs:
 
       - name: Record for an hour
         id: record
-        run: |
-          wait=$(($(TZ=America/Los_Angeles date -d 07:00 +%s) - $(date +%s)))
-          if ((wait > 0)); then echo "Waiting $wait s for 07:00 Pacific"; sleep "$wait"; fi
-          OUT="$RUNNER_TEMP/sacrt" scripts/record-sacrt.sh 60 60
+        run: OUT="$RUNNER_TEMP/sacrt" scripts/record-sacrt.sh 60 60
 
       # Also after a recording that stopped early: what it has is still worth reading.
       - name: Say what it held
