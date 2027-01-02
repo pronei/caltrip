@@ -3,10 +3,11 @@
  * registry (`@caltrip/data/core`) and the table below. A screen asks the object what the region has; none tests its id.
  * For build-time code: an island gets what it needs of it as props, and takes only the types from here.
  */
-import { REGIONS } from "@caltrip/data/core";
+import { REGIONS, systemEntry } from "@caltrip/data/core";
 import type { SystemId } from "@caltrip/data/network";
 import type { TabId } from "@caltrip/ui";
-import { homeSystem } from "./system";
+import type { PlaceSearch } from "./places";
+import { homeSystem, listWords } from "./system";
 
 type Entry = (typeof REGIONS)[number];
 
@@ -54,7 +55,7 @@ const SETTINGS: Record<string, Setting> = {
   sac: {
     main: null, timed: ["sacrt"],
     screens: ["now", "stations", "map"],
-    has: { live: false, search: false, linesView: false },
+    has: { live: false, search: true, linesView: false },
     // The one value that puts Sacramento in front of riders: it joins the switch, and every page gains its region's name.
     listed: false,
   },
@@ -103,6 +104,28 @@ export const REGION_KEY = "caltrip.region";
  * from another region the root's link names its own.
  */
 export const regionHref = (to: SiteRegion, on: SiteRegion): string => (to.prefix || to.id === on.id ? `${to.prefix}/` : `/?region=${to.id}`);
+
+/**
+ * A region's basemap. `hosted` is PMTILES_URL, the Bay's archive: another region's is beside it on R2 by name, `sac.pmtiles`,
+ * once the `tiles` workflow has run for it. Without one it is the committed dev archive, which is fetched `whole`. The
+ * builders name the same files (tools/map/lib/paths.mjs › regionFiles).
+ */
+export function regionTiles({ id, prefix }: Pick<SiteRegion, "id" | "prefix">, hosted?: string): { url: string; whole: boolean } {
+  if (!hosted) return { url: prefix ? `/map/dev-${id}.pmtiles` : "/map/dev.pmtiles", whole: true };
+  return { url: prefix ? new URL(`${id}.pmtiles`, hosted).href : hosted, whole: false };
+}
+
+/** What place search reads of a region, for its island; null where places can't be searched. Of the other regions it names those the switch offers. */
+export function placeSearch(region: SiteRegion, regions = SITE_REGIONS): PlaceSearch | null {
+  if (!region.has.search) return null;
+  const names = region.systems.map((s) => systemEntry(s)!.name);
+  return {
+    files: region.files.places, box: region.box,
+    far: region.main ? `the ${systemEntry(region.main)!.name} line` : listWords(names),
+    planner: region.screens.includes("plan"),
+    covered: regions.filter((r) => r.listed || r.id === region.id).map(({ said, box, prefix }) => ({ said, box, href: `${prefix}/stations/` })),
+  };
+}
 
 /** `getStaticPaths` of a screen under `pages/[region]/`: the regions under their own address that have it. */
 export const regionPaths = (screen: TabId, regions = SITE_REGIONS) =>
