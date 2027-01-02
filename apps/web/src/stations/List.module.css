@@ -1,6 +1,14 @@
-/* Stations by line. Each row hangs on its line: a bar in the line's own colour, cased in ink, with a stop at each row. */
-.list { position: relative; display: flex; flex-direction: column; gap: var(--ct-space-6); }
-.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-3); min-height: var(--ct-target); padding-bottom: var(--ct-space-1); border-bottom: 1px solid var(--ct-border); }
+/*
+ * Stations by system, then by line. A system's lines stand side by side, each one list from its first stop to its
+ * last; a system's only line wraps into the same columns. Each row hangs on its line: a bar in the line's own colour,
+ * cased in ink, with a stop at each row.
+ */
+.list { --column: 270px; position: relative; display: flex; flex-direction: column; gap: var(--ct-space-10); }
+.system { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-3); min-height: var(--ct-target); padding-bottom: var(--ct-space-2); border-bottom: 1px solid var(--ct-border); }
+.lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column)), 1fr)); gap: var(--ct-space-6); align-items: start; margin-top: var(--ct-space-4); }
+.lines > * { min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ct-space-2); }
+.head .note { flex-basis: 100%; }
 .note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
 .count { margin: 0 0 0 auto; font-size: 13px; line-height: 18px; color: var(--ct-ink-3); white-space: nowrap; }
 .figure { font-family: var(--ct-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -23,8 +31,7 @@
 .name mark { font-weight: 700; color: var(--ct-sand-ink); background: var(--ct-sand); border-radius: 3px; text-decoration: underline 2px; text-underline-offset: 3px; }
 .meta { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ct-ink-3); white-space: nowrap; }
 .change, .others { display: inline-flex; align-items: center; gap: 3px; }
+/* Five to a row: the San Francisco Ferry Terminal is on ten routes, and its name needs the room. */
+.others { flex-wrap: wrap; justify-content: flex-end; max-width: 62px; }
 
-/* A phone has no room for a line's ends beside its name; they stay for a screen reader. */
-@media (max-width: 599px) { .note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@media (min-width: 960px) { .rows { columns: 3; column-gap: var(--ct-space-4); } }
-@media (min-width: 1200px) { .rows { columns: 4; } }
+[data-solo] .rows { columns: var(--column); column-gap: var(--ct-space-6); }

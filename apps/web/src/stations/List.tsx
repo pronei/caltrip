@@ -4,7 +4,7 @@ import { SYSTEM_NAME, type SystemId } from "@caltrip/data/network";
 import { move, reducedMotion, SystemTile } from "@caltrip/ui";
 import { systemInWords } from "../lib/system";
 import type { ListStation, StationsList } from "../lib/stationsList";
-import { match, NOUN, type Group } from "./model";
+import { match, NOUN, sectionsOf, type Group } from "./model";
 import s from "./List.module.css";
 
 /** "BART", "BART and VTA light rail", "J, K and L". */
@@ -20,14 +20,13 @@ function Name({ station, q }: { station: ListStation; q: string }) {
   );
 }
 
-/** One station on one line: its system's mark, its name, where a rider can change, its other lines, and Caltrain's zone. */
+/** One station on one line: its name (its system's mark is on the system's head), where a rider can change, its other lines, and Caltrain's zone. */
 function StationLink({ list, index, line, q }: { list: StationsList; index: number; line: number | null; q: string }) {
   const station = list.stations[index]!;
   const others = line === null ? [] : list.lines.filter((l, i) => i !== line && l.stops.includes(index));
   const fact = station.unserved ? "No regular service" : station.zone ? `Zone ${station.zone}` : "";
   return (
     <a href={station.href} className={s.row}>
-      <SystemTile system={station.system} size={24} />
       <span className="ct-sr">{SYSTEM_NAME[station.system]}: </span>
       <Name station={station} q={q} />
       <span className={s.meta}>
@@ -50,7 +49,7 @@ function StationLink({ list, index, line, q }: { list: StationsList; index: numb
 }
 
 type At = { left: number; top: number };
-/** Every row and group head on the page that isn't on its way out, by its key. */
+/** Every row and head on the page that isn't on its way out, by its key. */
 const parts = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>("[data-carry]:not([data-leaving])")];
 const near = (at: At) => at.top > -innerHeight && at.top < 2 * innerHeight;
 
@@ -85,34 +84,52 @@ class Carried extends Component<{ groups: Group[]; children: ReactNode }> {
   }
 }
 
-type ListProps = { list: StationsList; groups: Group[]; q: string; /** Keys of rows and groups, from useShunt. */ leaving: ReadonlySet<string>; arriving: ReadonlySet<string> };
+type ListProps = { list: StationsList; groups: Group[]; q: string; /** Keys of rows, groups and systems, from useShunt. */ leaving: ReadonlySet<string>; arriving: ReadonlySet<string> };
 
-/** Stations by line: each line a group in travel order, its rows hanging on the line. A station on three lines is in three groups. */
+const Count = ({ n, noun }: { n: number; noun: string }) => <p className={s.count}><span className={s.figure}>{n}</span> {noun}{n === 1 ? "" : "s"}</p>;
+
+/**
+ * Stations by system, and in a system by line: each line one list in travel order, its rows hanging on the line. A
+ * station on three lines is in three lists, and once in its system's count. A system's one line has no head of its own.
+ */
 export const List = memo(function List({ list, groups, q, leaving, arriving }: ListProps) {
   const beat = (key: string) => (leaving.has(key) ? { "data-leaving": "", inert: true, className: "ct-depart" } : arriving.has(key) ? { className: "ct-arrive" } : {});
+  const rows = (g: Group) => (
+    <ul className={s.rows} data-line={g.line === null ? undefined : ""} style={g.line === null ? undefined : ({ "--line": list.lines[g.line]!.color } as CSSProperties)}>
+      {g.rows.map((r) => (
+        <li key={r.key} data-row={r.key} data-carry={r.key} {...beat(r.key)}>
+          <StationLink list={list} index={r.station} line={g.line} q={q} />
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <Carried groups={groups}>
-      {groups.map((g) => {
-        const line = g.line === null ? null : list.lines[g.line]!;
-        const noun = NOUN[line?.system ?? list.stations[g.rows[0]!.station]!.system];
-        return (
-          <section key={g.key} aria-label={g.title}>
-            <div data-carry={g.key} {...beat(g.key)}><div className={s.head}>
-              {line ? <span className={s.dot} data-large="" style={{ "--line": line.color } as CSSProperties} aria-hidden="true" /> : null}
-              <h2 className="ct-text-title">{g.title}</h2>
-              {g.note ? <p className={s.note}>{g.note}</p> : null}
-              <p className={s.count}><span className={s.figure}>{g.rows.length}</span> {noun}{g.rows.length === 1 ? "" : "s"}</p>
-            </div></div>
-            <ul className={s.rows} data-line={line ? "" : undefined} style={line ? ({ "--line": line.color } as CSSProperties) : undefined}>
-              {g.rows.map((r) => (
-                <li key={r.key} data-row={r.key} data-carry={r.key} {...beat(r.key)}>
-                  <StationLink list={list} index={r.station} line={g.line} q={q} />
-                </li>
+      {sectionsOf(list, groups).map((x) => (
+        <section key={x.key} aria-label={SYSTEM_NAME[x.system]} data-solo={x.solo ? "" : undefined}>
+          <div data-carry={x.key} {...beat(x.key)}><div className={s.system}>
+            <SystemTile system={x.system} size={32} />
+            <h2 className="ct-text-title">{SYSTEM_NAME[x.system]}</h2>
+            <p className={s.note}>{x.note}</p>
+            <Count n={x.stations} noun={NOUN[x.system]} />
+          </div></div>
+          {x.solo ? rows(x.groups[0]!) : (
+            <div className={s.lines}>
+              {x.groups.map((g) => (
+                <div key={g.key} role="group" aria-label={`${SYSTEM_NAME[x.system]} · ${g.title}`}>
+                  <div data-carry={g.key} {...beat(g.key)}><div className={s.head}>
+                    {g.line === null ? null : <span className={s.dot} data-large="" style={{ "--line": list.lines[g.line]!.color } as CSSProperties} aria-hidden="true" />}
+                    <h3 className="ct-text-heading">{g.title}</h3>
+                    <Count n={g.rows.length} noun={NOUN[x.system]} />
+                    <p className={s.note}>{g.note}</p>
+                  </div></div>
+                  {rows(g)}
+                </div>
               ))}
-            </ul>
-          </section>
-        );
-      })}
+            </div>
+          )}
+        </section>
+      ))}
     </Carried>
   );
 });

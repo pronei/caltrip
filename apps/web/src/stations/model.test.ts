@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListLine, ListStation, StationsList } from "../lib/stationsList";
-import { groupsOf, hit, linesOf, match, onlyMatch, tally, type Filter } from "./model";
+import { groupsOf, hit, linesOf, match, onlyMatch, sectionsOf, tally, type Filter } from "./model";
 
 const st = (id: string, system: ListStation["system"], name: string): ListStation => ({ id, system, name, href: "#", change: [] });
 const ln = (id: string, system: ListLine["system"], label: string, stops: number[]): ListLine => ({ id, system, label, said: label, color: "#000000", ends: "A to B", stops });
@@ -13,16 +13,16 @@ const f = (x: Partial<Filter> = {}): Filter => ({ q: "", system: "all", off: new
 const titles = (x: Partial<Filter>) => groupsOf(list, f(x)).map((g) => g.title);
 
 describe("groupsOf", () => {
-  it("lists a station under each of its lines, and a stop on no line last", () => {
+  it("lists a station under each of its lines, and a stop on no line's list last in its system", () => {
     const g = groupsOf(list, f());
-    expect(g.map((x) => x.title)).toEqual(["Caltrain", "BART · Green", "BART · Red", "On no line in this week's data"]);
+    expect(g.map((x) => x.title)).toEqual(["Caltrain", "Green", "Red", "Other stations"]);
     expect(g.filter((x) => x.rows.some((r) => list.stations[r.station]!.id === "bart:shared"))).toHaveLength(2);
     expect(g[1]).toMatchObject({ key: "g|bart:green", line: 1, note: "A to B", rows: [{ key: "bart:green|bart:berryessa", station: 4 }, { key: "bart:green|bart:shared", station: 2 }] });
-    expect(g[3]).toMatchObject({ key: "g|loose", line: null, rows: [{ key: "loose|bart:loose", station: 5 }] });
+    expect(g[3]).toMatchObject({ key: "g|loose|bart", system: "bart", line: null, rows: [{ key: "loose|bart:loose", station: 5 }] });
     expect(tally(list, g)).toEqual({ shown: 6, total: 6, words: "6 in all" });
   });
   it("narrows by system and by lines switched off", () => {
-    expect(titles({ system: "bart", off: new Set(["bart:red"]) })).toEqual(["BART · Green", "On no line in this week's data"]);
+    expect(titles({ system: "bart", off: new Set(["bart:red"]) })).toEqual(["Green", "Other stations"]);
     expect(titles({ system: "caltrain" })).toEqual(["Caltrain"]);
   });
   it("is empty with every line of a system off and no stop of its own left over", () => {
@@ -39,8 +39,30 @@ describe("groupsOf", () => {
     expect(titles({ q: "  " })).toHaveLength(4);
   });
   it("a line switched off never hides the loose group, and a text can", () => {
-    expect(groupsOf(list, f({ off: new Set(["bart:red"]) })).at(-1)!.key).toBe("g|loose");
+    expect(groupsOf(list, f({ off: new Set(["bart:red"]) })).at(-1)!.key).toBe("g|loose|bart");
     expect(titles({ q: "millbrae" })).toEqual(["Caltrain"]);
+  });
+});
+describe("sectionsOf", () => {
+  const of = (x: Partial<Filter> = {}, l = list) => sectionsOf(l, groupsOf(l, f(x)));
+  it("puts a system's lines under it, each of its stations counted once", () => {
+    expect(of().map((x) => [x.system, x.stations, x.note, x.groups.map((g) => g.title)])).toEqual([
+      ["caltrain", 2, "A to B", ["Caltrain"]],
+      ["bart", 4, "2 lines", ["Green", "Red", "Other stations"]],
+    ]);
+  });
+  it("lets a system's one line hang straight under it, and no line of a system that has more", () => {
+    expect(of().map((x) => x.solo)).toEqual([true, false]);
+    expect(of({ q: "berryessa" }).map((x) => x.solo)).toEqual([false]);
+  });
+  it("says how many of its lines are listed when some are not", () => {
+    expect(of({ off: new Set(["bart:red"]) })[1]!.note).toBe("1 of 2 lines");
+    expect(of({ q: "daly" })).toMatchObject([{ system: "bart", stations: 1, note: "1 of 2 lines" }]);
+  });
+  it("keeps a stop on no line's list in its own system, before the next system", () => {
+    const more = { ...list, stations: [...list.stations, st("ferry:a", "ferry", "Pier A")], lines: [...list.lines, ln("ferry:x", "ferry", "X", [6])] };
+    expect(groupsOf(more, f()).map((g) => g.key)).toEqual(["g|caltrain", "g|bart:green", "g|bart:red", "g|loose|bart", "g|ferry:x"]);
+    expect(of({}, more)[2]).toMatchObject({ note: "A to B", solo: true });
   });
 });
 describe("hit", () => {
