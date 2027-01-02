@@ -43,17 +43,6 @@ export const lineEnds = (region: SiteRegion): Map<string, string> => new Map([..
 /** The stations trains call at without letting riders on or off. */
 export const closedStations = (region: SiteRegion): Set<string> => new Set(FILES[region.id]?.systems.flatMap((s) => s.stations.filter((x) => x.noBoarding).map((x) => x.id)) ?? []);
 
-/**
- * The stops file of a region without a main railway (`/sac/places/stops.json`): every station trains let riders on or
- * off at, named as the list names it, for place search to measure from. Made from its network file at build time, so a
- * refresh of the one is a refresh of the other; the Bay's is tools/map/build-network.mjs's.
- */
-export function regionStops(region: SiteRegion): { about: { sources: { agency: string; version: string }[] }; stops: Stop[] } {
-  const closed = closedStations(region);
-  const stops = (FILES[region.id]?.systems ?? []).flatMap((s) => s.stations.filter((x) => !closed.has(x.id)).map(({ id, name, lat, lon }) => ({ id, name: endName(name), agency: s.id as SystemId, lat, lon })));
-  return { about: { sources: regionSources(region).map(({ agency, version }) => ({ agency, version })) }, stops };
-}
-
 const lists = new Map<string, StationsList>(), schedules = new Map<string, Map<string, ScheduleFile>>();
 /** The list of a region without a main railway; the root's has its railway's own stations too (pages/stations). */
 export function regionList(region: SiteRegion): StationsList {
@@ -65,4 +54,15 @@ export function regionSchedules(region: SiteRegion): Map<string, ScheduleFile> {
   const timetable = TIMETABLES[region.id];
   if (!timetable) return new Map();
   return schedules.get(region.id) ?? schedules.set(region.id, stationSchedules({ timetable, list: regionList(region), ways: lineWays(region), closed: closedStations(region) })).get(region.id)!;
+}
+
+/**
+ * The stops file of a region without a main railway (`/sac/places/stops.json`): every station trains let riders on or
+ * off at, named as the list names it, for place search to measure from. Made from its network file at build time, so a
+ * refresh of the one is a refresh of the other; the Bay's is tools/map/build-network.mjs's.
+ */
+export function regionStops(region: SiteRegion): { about: { sources: { agency: string; version: string }[] }; stops: Stop[] } {
+  const closed = closedStations(region);
+  const stops = (FILES[region.id]?.systems ?? []).flatMap((s) => s.stations.filter((x) => !closed.has(x.id)).map(({ id, name, lat, lon }) => ({ id, name: endName(name), agency: s.id as SystemId, lat, lon })));
+  return { about: { sources: regionSources(region).map(({ agency, version }) => ({ agency, version })) }, stops };
 }
