@@ -17,8 +17,7 @@ On Node 24.23. The repo pins 26, which the machine did not have, so **CI is the 
 - **Goldens:** the first commit (`3db680f`) recorded whole outputs before any refactor: the schedule, the origin files, every fare, the network, its timetables and the search stops. They pass unchanged.
 - **Mutations:** to show the goldens can fail, the old code was broken one change at a time, 53 ways. They caught all 53. A reviewer ran 16 again, all caught.
 - **The real schedule, rebuilt:** a scratch script turned the committed `caltrain.json` back into GTFS tables and ran the old and the new `parseGtfs` on them. The two outputs are identical bytes: 31 stations, 257 trains, 17 shapes.
-- **`pnpm verify`** green on the finished branch (build, check, qa:browser with --no-js, the @core browser tests), Node 24.23.
-  - _CONTROLLER: confirm the line above on the final commit, then delete this one._
+- **`pnpm verify`** green on the finished branch (build, check, qa:browser with --no-js, the @core browser tests), Node 24.23. The rebuilt-schedule comparison and the script sizes below were taken on the same commit.
 
 - **Caltrain's route types:** the committed `network.json` lists all five Caltrain routes, and its builder keeps only Caltrain routes of type 2. That file was built on 2026-12-28, so every one of them was type 2 in that day's regional feed.
 
