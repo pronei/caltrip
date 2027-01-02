@@ -18,7 +18,7 @@ Which download each system comes from is one table, `src/core/sources.ts` ([Core
 
 ## Core
 
-`src/core/` describes any rail, metro, tram or ferry system in the same terms, whichever agency runs it. Two things are built through it today: Caltrain's schedule and the Bay's network file. No file in it may use a word that belongs to one agency, apart from the registry and the sources (`test/core-words.test.ts`).
+`src/core/` describes any rail, metro, tram or ferry system in the same terms, whichever agency runs it. Caltrain's schedule is built through it. The Bay's network file has a builder of its own, which uses its registry, sources and types. No file in it may use a word that belongs to one agency, apart from the registry and the sources (`test/core-words.test.ts`).
 
 | file | what it holds | may reach a browser |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Each system has one source:
 - **`511`:** a download by its id (`CT`, or `RG` for the regional one) and the agencies in it that make up the system. Needs `TRANSIT_511_API_KEY`.
 - **`url`:** an agency's own public zip. Needs no key. All five planned systems use one.
 
-Beside it is how the system's routes are picked from the feed: by route type, short name, or a name to skip. Coaster and Sprinter share NCTD's one feed and differ by route type, rail and tram.
+Beside it is how the system's routes are picked from the feed: by route type, short name, or a name to skip. A source that lists no route types takes every type; only Caltrain's does, since its feed holds nothing else. Coaster and Sprinter share NCTD's one feed and differ by route type, rail and tram.
 
 ### Two readers
 
@@ -75,7 +75,7 @@ They stay apart because one reader could write both files' exact bytes only with
 
 `parseGtfs` (`src/gtfs/parse.ts`) is `readSystem`, then `caltrainSchedule` (`src/gtfs/caltrain-view.ts`), which turns the result into `ScheduleData`. The view owns every Caltrain convention: a route's service, the train number, northbound and southbound, station and short names, zone numbers, the Express flag, lifts, reduced fares and the stations' north-to-south order. It reads the tables the core doesn't model from the feed itself. A station no train serves, such as Stanford, is kept.
 
-**It fails the build rather than lose data.** Any entry in `notes` stops it. So does a route it has no service for or whose type the source doesn't list, zone fares the reader can't read, and two prices for one pair of zone numbers. `lineNotes` don't: the view orders stations by the trains, not by the line.
+**It fails the build rather than lose data.** Any entry in `notes` stops it. So does a route it has no service for, zone fares the reader can't read, and two prices for one pair of zone numbers. `lineNotes` don't: the view orders stations by the trains, not by the line.
 
 ### Fares
 
@@ -89,6 +89,7 @@ They stay apart because one reader could write both files' exact bytes only with
 - The reader takes GTFS fares v1 (`fare_attributes.txt`, `fare_rules.txt`) in US dollars. A blank price or another currency anywhere makes the whole policy `none`. Fares v2 isn't read.
 - `fareBetween(policy, from, to, rider?)` returns `undefined` for what the policy doesn't price. A fare is never guessed.
 - A zone rule's route or "contains" condition is ignored, and where two fares price the same zones the later row wins.
+- Prices are keyed `from-to`. When two rules' zone pairs make the same key (`A-B` to `C`, `A` to `B-C`), the policy is `none`.
 - The policy is the feed's, so two systems in one feed get the same one.
 - Pricing (`core/fares.ts`) imports nothing at runtime, because the map's timetable chunk ships it. Reading (`core/read-fares.ts`) is for build time only. Caltrain's policy is made from the schedule's zone table (`src/gtfs/caltrain-fares.ts`).
 

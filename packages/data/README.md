@@ -30,7 +30,7 @@ caltrain.positionsAt(scenario.now);                       // where the timetable
 | `src/gtfs/` | Caltrain's schedule: `parse.ts` (the core's reader, then `caltrain-view.ts`), the queries, the per-origin files |
 | `src/network/` | the Bay network's types, as views of the core's, and its lookups |
 | `src/live/`, `src/places/`, `src/fixtures/` | live data, place search, the fixture scenario |
-| `scripts/` | `gtfs.mjs`, `system.mjs`, `gtfs-summary.mjs`, and `fetch.mjs`, which the first two share |
+| `scripts/` | `gtfs.mjs`, `system.mjs`, `gtfs-summary.mjs`, and `args.mjs` and `fetch.mjs`, which the first two share |
 | `generated/` | what the build scripts write; never edited by hand |
 
 Only `core/registry.ts` and `core/fares.ts` may reach a page's scripts. `core/sources.ts`, `core/read.ts`, `core/read-fares.ts` and `core/summary.ts` are for build scripts only.
@@ -74,7 +74,7 @@ pnpm --filter @caltrip/data gtfs                            # fetch operator CT 
 pnpm --filter @caltrip/data gtfs -- --zip /path/feed.zip    # parse a GTFS zip already on disk
 ```
 
-`--zip` takes a space. `gtfs` ignores `--zip=<path>` and spends a 511 request instead. A relative path is read from `packages/data`.
+`--zip` takes a space. `--zip=<path>`, or `--zip` with no path, is refused before anything is downloaded. A relative path is read from `packages/data`.
 
 The key comes from `TRANSIT_511_API_KEY` in the environment or `apps/web/.env`. The output has one station, train, calendar or shape per line, so a new feed reads as a reviewable diff. Shapes are simplified to 4 m. `feed.version` is 511's feed version and `feed.fetchedAt` is when it was fetched.
 

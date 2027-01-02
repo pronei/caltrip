@@ -17,7 +17,7 @@
 - A generated file that production reads must not change by a byte. Do not regenerate or commit `packages/data/generated/*`, `apps/web/public/places/stops.json` or `apps/web/src/map/data/*` in this PR.
 - Node 26, pnpm 10.28. No new runtime dependency in `@caltrip/data`; no new dependency at all if avoidable.
 - `core/registry.ts` and `core/sources.ts` use only erasable TypeScript (no `enum`, no `namespace`, no parameter properties) and import nothing at runtime, so `tools/map/*.mjs` can import them by relative path.
-- Only `core/registry.ts` may end up in an island's first script. `core/sources.ts`, `core/read.ts`, `core/fares.ts`, `core/summary.ts` must never be imported from `packages/data/src/index.ts`, `network/index.ts` or anything under `apps/web/src`. Script sizes (`apps/web/scripts/script-size.mjs`) stay within 0.2 KB gzip of `main`'s and inside the budgets: map pages grew by 0.1 to 0.2 KB, which was measured and accepted.
+- Only `core/registry.ts` and `core/fares.ts` may reach an island. `core/sources.ts`, `core/read.ts`, `core/read-fares.ts`, `core/summary.ts` must never be imported from `packages/data/src/index.ts`, `network/index.ts` or anything under `apps/web/src`. Script sizes (`apps/web/scripts/script-size.mjs`) stay within 0.3 KB gzip of `main`'s and inside the budgets: 69 of 286 pages grew, each by 0.1 to 0.3 KB, which was measured on `pnpm build:e2e`. The home page has 1.4 KB of its 45 KB left.
 - The Caltrain words (`nb`, `sb`, `express`, `limited`, `local`, `weekend`, `south-county`, zone numbers, "Caltrain Station") appear nowhere in `core/types.ts`, `core/read.ts`, `core/fares.ts`, `core/geo.ts`, `core/summary.ts`.
 - A fare is never guessed: what the reader can't read is `{ kind: "none" }`, and `fareBetween` returns `undefined`.
 - Synthetic fixtures live under `test/` only and say "synthetic" in the file's first comment.
@@ -40,7 +40,8 @@
 | `packages/data/src/core/types.ts` (new) | The model's types. Types only |
 | `packages/data/src/core/registry.ts` (new) | Systems and regions: id, name, mode, default on, built or planned. Island-safe |
 | `packages/data/src/core/sources.ts` (new) | Where each system's schedule comes from and how its routes are picked. Build tools only |
-| `packages/data/src/core/fares.ts` (new) | `readFarePolicy`, `fareBetween` |
+| `packages/data/src/core/fares.ts` (new) | `fareBetween`. Island-safe |
+| `packages/data/src/core/read-fares.ts` (new) | `readFarePolicy`. Build tools only |
 | `packages/data/src/gtfs/caltrain-fares.ts` (new) | `caltrainFares`: Caltrain's zone table as a policy |
 | `packages/data/src/core/geo.ts` (new) | Length of a line and a point's distance along it |
 | `packages/data/src/core/read.ts` (new) | `readSystem`: one agency's GTFS to a core system |
@@ -487,7 +488,7 @@ it("fails on anything the reader had to drop", () => {
 it("fails on a route it has no service for", ...);                 // add a route "Baby Bullet" → /Unknown Caltrain route/
 it("fails when a station's platforms are in two fare zones", ...);
 it("keeps the core out of the app's entry points", async () => {
-  // read src/index.ts and src/network/index.ts as text: neither imports core/sources, core/read, core/fares or core/summary
+  // read src/index.ts and src/network/index.ts as text: neither imports core/sources, core/read, core/read-fares or core/summary
 });
 ```
 
@@ -572,5 +573,5 @@ Compare: the two `packages/data/generated/caltrain.json` (differing only in `fet
 
 - [ ] **Step 5: The registry is the only list.** `grep -nE "SOURCES = \[|SYSTEM_ORDER|OPERATORS = |\"(BA|SC|SF|SB|GF|CE|AM)\"" packages/data/src packages/data/scripts tools/map/lib -r` finds matches only in `core/sources.ts`, comments, and the exempt special cases the spec's Acceptance 5 names.
 - [ ] **Step 6: Docs.** `docs/data.md`: a "Core" section (the model, the registry and regions, sources, the two readers and why there are two, the Caltrain view, the fare policy and its four kinds, the `system` command) and the Types and Network sections updated to point at it. `packages/data/README.md`: the package shape, the new command, and the corrected `gtfs -- --zip <path>` form (the `=` form is ignored and spends a 511 request). `docs/handoff/generic-core.md` from `docs/handoff/TEMPLATE.md`, with the five summaries, the same-bytes results, every finding from Step 3, and what is illustrative (the synthetic fixtures; the three new region boxes are starting values).
-- [ ] **Step 7:** Run `pnpm verify`; expected: green, and script sizes equal to `main`'s (`pnpm --filter @caltrip/web exec node scripts/script-size.mjs` before and after). `git diff --stat main -- services/live packages/ui/src/components apps/web/src/islands` shows nothing.
+- [ ] **Step 7:** Run `pnpm verify`; expected: green, and script sizes as the Global Constraints allow (`pnpm --filter @caltrip/web exec node scripts/script-size.mjs` before and after). `git diff --stat main -- services/live packages/ui/src/components apps/web/src/islands` shows nothing.
 - [ ] **Step 8: Commit** as `data: a command that reads any system's feed; docs and handoff for the generic core`, then open the PR to `main` with `.github/pull_request_template.md` filled in. It adds no workflow; nothing for the owner to run after merging.

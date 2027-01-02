@@ -1,23 +1,26 @@
 # Handoff — `generic-core` thread
 
-One model for every transit system in `@caltrip/data`, with Caltrain's schedule and the Bay network built through it. Nothing a rider sees changes, and no generated file is regenerated here. Design: [`superpowers/specs/2027-01-01-generic-core-design.md`](../superpowers/specs/2027-01-01-generic-core-design.md). How it works now: [`data.md`](../data.md) › Core.
+One model for every transit system in `@caltrip/data`, with Caltrain's schedule built through its reader. The Bay network's builder uses its registry, sources and types. Nothing a rider sees changes, and no generated file is regenerated here. Design: [`superpowers/specs/2027-01-01-generic-core-design.md`](../superpowers/specs/2027-01-01-generic-core-design.md). How it works now: [`data.md`](../data.md) › Core.
 
 ## Shipped
 - `packages/data/src/core/`: the model (`types.ts`), the registry of systems and regions (`registry.ts`), each system's feed (`sources.ts`), the single-agency GTFS reader (`read.ts`, `geo.ts`), fares (`fares.ts`, `read-fares.ts`) and the text summary (`summary.ts`).
 - `packages/data/src/gtfs/`: `parseGtfs` is now `readSystem`, then the Caltrain view (`caltrain-view.ts`). Same signature, same result.
 - `packages/data/src/network/types.ts`: the network's types are views of the core's, and its system lists come from the registry.
-- `packages/data/scripts/`: `system.mjs` (`pnpm --filter @caltrip/data system`) reads any system's feed and prints what it found. `fetch.mjs` downloads a 511 or a plain URL source for it and for `gtfs.mjs`.
+- `packages/data/scripts/`: `system.mjs` (`pnpm --filter @caltrip/data system`) reads any system's feed and prints what it found. `fetch.mjs` downloads a 511 or a plain URL source for it and for `gtfs.mjs`, and `args.mjs` reads their flags: both refuse `--zip=<path>` and a `--zip` with no path before anything is downloaded.
 - `tools/map/`: `lib/network.mjs`, `lib/paths.mjs`, `lib/gtfs.mjs` and `check-assets.mjs` take the systems, the sources and the Bay box from `packages/data`.
 - `.github/workflows/tiles.yml`: a PR that changes `core/registry.ts` runs the tiles dry run, since the Bay box lives there. Nothing to run after merging.
 
 ## How it was verified
 On Node 24.23. The repo pins 26, which the machine did not have, so **CI is the first run on 26**.
 
-- **Checks:** `pnpm --filter @caltrip/data check` passes, 282 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests.
+- **Checks:** `pnpm --filter @caltrip/data check` passes, 291 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests.
 - **Goldens:** the first commit (`3db680f`) recorded whole outputs before any refactor: the schedule, the origin files, every fare, the network, its timetables and the search stops. They pass unchanged.
 - **Mutations:** to show the goldens can fail, the old code was broken one change at a time, 53 ways. They caught all 53. A reviewer ran 16 again, all caught.
 - **The real schedule, rebuilt:** a scratch script turned the committed `caltrain.json` back into GTFS tables and ran the old and the new `parseGtfs` on them. The two outputs are identical bytes: 31 stations, 257 trains, 17 shapes.
-- **`pnpm verify`:** _the controller adds the result._
+- **`pnpm verify`** green on the finished branch (build, check, qa:browser with --no-js, the @core browser tests), Node 24.23.
+  - _CONTROLLER: confirm the line above on the final commit, then delete this one._
+
+- **Caltrain's route types:** the committed `network.json` lists all five Caltrain routes, and its builder keeps only Caltrain routes of type 2. That file was built on 2026-12-28, so every one of them was type 2 in that day's regional feed.
 
 What the rebuilt schedule can't prove, because `caltrain.json` doesn't carry it:
 - Row order: the rows come already sorted. The goldens' larger feed covers the sorting.
@@ -118,27 +121,37 @@ pnpm --filter @caltrip/web build
 Compare the two `packages/data/generated/caltrain.json` (only `fetchedAt` may differ), the two `--out` folders with `diff -r`, and `apps/web/dist/schedule` and `apps/web/dist/map/*.json` with `diff -r`. No difference is expected. Afterwards, `git checkout -- packages/data/generated` here and `git worktree remove /tmp/caltrip-before`.
 
 ## Decisions for the owner
-1. **Zone fares with conditions.** A fare rule that names two zones and also a route, or a zone the ride must pass through, is priced as if it had no condition. Where two fares price the same zones, the later one wins. The old parser did both. _Depends on it:_ showing fares for a second system. Decide before then.
-2. **Script sizes.** Map pages' scripts grew by 0.1 to 0.2 KB gzip, because the registry's `mode` and the pricing function now ship. All pages are inside their budgets. _Depends on it:_ nothing, unless the growth is unwanted; then the system lists go back to being written twice.
+1. **Zone fares with conditions.** A fare rule that names two zones and also a route, or a zone the ride must pass through, is priced as if it had no condition. Where two fares price the same zones, the later one wins; reduced fares take the last row too. The old parser did all of this. Zone pairs are keyed `from-to`, so when two rules' pairs make the same key (`A-B` to `C`, `A` to `B-C`) the policy is `none` rather than one pair's price for both. _Depends on it:_ showing fares for a second system. Decide before then.
+2. **Script sizes.** 69 of 286 pages' scripts grew, each by 0.1 to 0.3 KB gzip, because the registry's `mode` and the pricing function now ship. Measured on `pnpm build:e2e`, before the refactor and on the finished branch:
+
+   | page | before | after | budget |
+   | --- | --- | --- | --- |
+   | `/map/` | 72.2 | 72.5 | 90 |
+   | `/map/<station>/` | 70.8 | 71.0 | 90 |
+   | `/map/lines/` | 64.1 | 64.3 | 90 |
+   | `/` | 43.5 | 43.6 | 45 |
+   | `/stations/` | 28.8 | 28.9 | 45 |
+   | `/systems/<id>/` | 22.5 | 22.6 | 45 |
+
+   Every page is in budget; the home page has 1.4 KB of its 45 KB left. _Depends on it:_ nothing, unless the growth is unwanted. Writing the system lists twice again would take back the registry's `mode`, but not the pricing function, which the map needs to price a ride through the policy.
 3. **The first weekly `gtfs-refresh` may fail** on one of the view's new checks (next section). _Depends on it:_ the site keeps its current schedule until the cause is fixed, and that schedule ends on 2027-01-31. Running the comparison above, or `gtfs-refresh` soon after merging, finds out early.
 4. **Calls with no time are dropped** and noted, since filling one in would invent a time. _Depends on it:_ a feed that times only some stops will show fewer calls per trip. None of the five reads above had any.
 
 No key is needed for this package. Live data for Metrolink, MTS and NCTD needs each agency's own key (the spec's "What follows").
 
 ## When the Caltrain refresh fails
-The old parser lost or guessed data in these cases. Now `gtfs` stops, and `caltrain.json` stays as it was.
+`gtfs` stops with one of these messages, and `caltrain.json` stays as it was. In most of these cases the old parser went on, with lost or guessed data; in two it read the feed correctly.
 
-| message | what it means | where to fix it |
-| --- | --- | --- |
-| `Unknown Caltrain route X: its route_type is N, not one of the source's routeTypes` | the feed gives a route a type other than 2, so its trains would be missing | add the type to Caltrain's entry in `core/sources.ts` |
-| `The feed's zone fares can't be read` | a price is blank or not in US dollars, or the prices are missing | look at `fare_attributes.txt`; the rule is in `core/read-fares.ts` |
-| `Zones A-B have two fares, P and Q` | two zone ids carry one zone number at different prices | look at `farezone_attributes.txt` and the fare files; `readFares` in `gtfs/caltrain-view.ts` |
-| `The feed has rows that can't be used: trip T: unknown route R` | a trip's route isn't in `routes.txt` | the feed's own error |
-| `… trip T: no time at stop S` | a call has neither an arrival nor a departure | the feed's own error, or a decision on untimed calls in `core/read.ts` |
-| `… trip T: fewer than two stops` | a trip has one usable call or none | the feed's own error |
-| `… stop S: unknown parent station P` | a platform trains use names a station the feed doesn't have | the feed's own error |
+| message | what it means | what the old parser did | where to fix it |
+| --- | --- | --- | --- |
+| `The feed's zone fares can't be read` | a price is blank or not in US dollars, or the prices are missing | guessed or lost: a blank price became $0, another currency was taken for dollars, missing prices left no fares | look at `fare_attributes.txt`; the rule is in `core/read-fares.ts` |
+| the same | two pairs of zone ids with hyphens make one key | read it correctly, since it keyed fares by zone number | the key in `core/read-fares.ts` and `core/fares.ts` |
+| `Zones A-B have two fares, P and Q` | two zone ids carry one zone number at different prices | guessed: took the later fare | look at `farezone_attributes.txt` and the fare files; `readFares` in `gtfs/caltrain-view.ts` |
+| `The feed has rows that can't be used: trip T: unknown route R` | a trip's route isn't in `routes.txt` | lost: wrote the train with no service | the feed's own error |
+| `… trip T: no time at stop S` | a call has neither an arrival nor a departure | guessed: wrote 00:00 | the feed's own error, or a decision on untimed calls in `core/read.ts` |
+| `… trip T: fewer than two stops` | a trip has one usable call or none | wrote a train with one call as it was; one with none crashed it | the feed's own error |
 
-A call at an unknown stop, and a route with a name the view doesn't know, failed before too.
+These failed before too, some in other words: a call at an unknown stop, a train at a platform whose station isn't in the feed (now `… stop S: unknown parent station P`), a route with a name the view doesn't know (`Unknown Caltrain route X`), and a station whose platforms are in two fare zones or none. A route's type doesn't matter: every route in Caltrain's feed is read, as before.
 
 ## Illustrative
 - The synthetic feeds in `packages/data/test/fixtures/` (`synthetic-commuter.ts`, `synthetic-lightrail.ts`, `caltrain-feed.ts`) and `tools/map/test/`: invented trains, times, stops and fares. They are used only in tests and never reach a build.
@@ -148,7 +161,13 @@ A call at an unknown stop, and a route with a name the view doesn't know, failed
 Listed in the spec under "As built", each with its reason.
 
 ## Known bugs and rough edges
-- `pnpm --filter @caltrip/data gtfs -- --zip=<path>` still ignores the path and spends a 511 request. Use a space. The `system` command refuses that form.
+- A feed with no `direction_id` has every trip in direction 0. The only sign is an entry in `lineNotes` for each trip that runs against the line's stop order.
+- The network builder still picks Caltrain's own routes by type 2 (`tools/map/lib/network.mjs`), as it did before. A Caltrain route published with another type would be in the schedule, and missing from `network.json`'s route ids, with no message.
+- A zone pair no rule names can still get a price if its ids hold hyphens and its key is that of a pair a rule does name. The reader compares rules with each other, not with every zone in the feed.
 - `frequencies.txt` isn't read. A trip that repeats by headway is read once, with no note.
 - `readSystem` keeps the whole feed's calendars and shapes, including those of routes that aren't the system's.
 - `tools/map/build-connections.mjs` keeps its own set of agencies that run trains (`RAIL_AGENCIES`), for connection cards.
+
+## Work for others
+- **The map's owner; open an issue.** `apps/web/src/baymap/lines/` still holds ordered lists of the six systems, outside this package's paths: `SYSTEM_ORDER` in `strip.ts`, and `ORDER` in `StationCard.tsx` and in `LineStrip.tsx`. They should come from `SYSTEMS`. `DEFAULT_ON` in `model.ts` is a copy on purpose, to keep the network module out of a lazy chunk, and a test holds it to the registry; check the script sizes before replacing the others.
+- **The package that merges the two readers.** They make ids from names differently: `slug` in `packages/data/src/gtfs/tables.ts` drops an accented letter, and the one in `tools/map/lib/network.mjs` keeps the letter without its accent ("José" gives `jos` and `jose`). Once both read one system, a station could get two ids. Neither changes here, since the generated files must keep their bytes.
