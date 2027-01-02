@@ -240,7 +240,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
   if (!covers) return panel;
   return (
     <>
-      <div data-sheet-scrim="" aria-hidden="true" className={cx(s.scrim, s[position], "ct-motion", leaving ? "ct-depart" : "ct-arrive")} onClick={() => { if (!leaving) onClose?.(); }} />
+      <div data-sheet-scrim="" aria-hidden="true" className={cx(s.scrim, s[position], "ct-motion", leaving ? "ct-depart" : "ct-arrive")} onClick={(e) => { if (!leaving && e.detail < 2) onClose?.(); /* the second click of a double click opened it; it doesn't close it */ }} />
       {panel}
     </>
   );

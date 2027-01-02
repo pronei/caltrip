@@ -54,6 +54,14 @@ describe("Sheet with a scrim", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("isn't closed by the second click of a double click that opened it", () => {
+    render();
+    act(() => { scrim()!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })); });
+    expect(close).not.toHaveBeenCalled();
+    act(() => { scrim()!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("makes everything behind it inert, and only while it is open", () => {
     render();
     expect(page.querySelector("header")!.hasAttribute("inert")).toBe(true);
