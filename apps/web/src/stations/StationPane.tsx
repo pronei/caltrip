@@ -8,6 +8,7 @@ import { FindIt } from "./FindIt";
 import { PaneConnections } from "./PaneConnections";
 import { PaneDepartures } from "./PaneDepartures";
 import { PaneLines } from "./PaneLines";
+import { PaneSchedule } from "./PaneSchedule";
 import { PanePhoto } from "./PanePhoto";
 import { paneUrl } from "./paneUrl";
 import s from "./StationPane.module.css";
@@ -58,7 +59,7 @@ export default function StationPane({ list, station, onClose, onStation }: Props
     const slow = setTimeout(put, PATIENCE_MS, "waiting");
     const never = setTimeout(put, GIVE_UP_MS, "failed");
     const settle = () => { clearTimeout(slow); clearTimeout(never); };
-    loadFile(paneUrl(at)).then(put, () => put("failed")).then(settle);
+    loadFile(list.prefix + paneUrl(at)).then(put, () => put("failed")).then(settle);
     return () => { gone = true; settle(); };
   }, [id]);
 
@@ -105,12 +106,12 @@ export default function StationPane({ list, station, onClose, onStation }: Props
         {now === "failed" ? (
           <div className={s.section} role="status">
             <p>Station details need a connection the first time.</p>
-            <p><a className="ct-more" href={at.href}>{at.system === "caltrain" ? `${at.name}’s own page` : "On the Lines map"}</a></p>
+            {at.href.includes("?station=") ? null : <p><a className="ct-more" href={at.href}>{at.href.includes("?stop=") ? "On the Lines map" : `${at.name}’s own page`}</a></p>}
           </div>
         ) : null}
         {file ? (
           <>
-            {file.empty ? <PaneDepartures key={file.id} file={file} name={(x) => list.stations.find((y) => y.id === x)?.name ?? x} /> : <PaneLines file={file} />}
+            {file.empty ? <PaneDepartures key={file.id} file={file} name={(x) => list.stations.find((y) => y.id === x)?.name ?? x} /> : file.schedule ? <PaneSchedule key={file.id} file={file} /> : <PaneLines file={file} />}
             <PaneConnections file={file} onStation={(x) => { const i = list.stations.findIndex((y) => y.id === x); if (i >= 0) onStation(i); }} />
             <FindIt file={file} />
           </>

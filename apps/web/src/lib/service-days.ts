@@ -54,7 +54,7 @@ const longDay = (date: string, more: Intl.DateTimeFormatOptions = {}) => new Dat
 export const dayLabel = (date: string) => longDay(date, { month: "short", day: "numeric" });
 
 /** "Monday 5:52 AM", "today 5:52 AM", or with the date a week or more ahead ("Monday, Jan 4, 5:52 AM"). */
-export function whenWords(next: Leaving, at: Date | string | number, timeZone: string): string {
+export function whenWords(next: Pick<Leaving, "departs" | "departsAt">, at: Date | string | number, timeZone: string): string {
   const today = localParts(at, timeZone).date, date = localParts(next.departsAt, timeZone).date;
   const time = formatTime(next.departs, { meridiem: true });
   return date === today ? `today ${time}` : date < shiftDate(today, 7) ? `${longDay(date)} ${time}` : `${dayLabel(date)}, ${time}`;
