@@ -27,5 +27,12 @@ describe("the registry", () => {
     for (const id of ["lametro", "metro"]) expect(systemEntry(id), id).toBeUndefined();
     expect(all.filter((s) => s.mode === "bus")).toEqual([]);
   });
+  it("says which of a region's systems are built, in the region's order", () => {
+    expect(Object.fromEntries(REGIONS.map((r) => [r.id, r.built]))).toEqual({ bay: ["caltrain", "bart", "vta", "muni", "ferry", "rail"], la: [], sd: [], sac: ["sacrt"] });
+    for (const r of REGIONS) expect(r.systems.filter((id) => r.built.includes(id)), r.id).toEqual(r.built);
+  });
+  it("keeps the app's own list the Bay's six, whatever another region has", () => {
+    expect(regionById("bay")!.built).toEqual(BUILT_SYSTEMS.map((s) => s.id));
+  });
   it("keeps the Bay's box", () => expect(regionById("bay")!.bbox).toEqual([-123.1, 36.9, -121.2, 38.3]));
 });

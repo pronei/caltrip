@@ -13,7 +13,7 @@ export interface SystemEntry {
   defaultOn: boolean;
 }
 
-/** The systems the app has data for, in the order the map lists and draws them. */
+/** The Bay's systems, all built, in the order the map lists and draws them. Another region's built systems are in its `built`. */
 export const BUILT_SYSTEMS = [
   { id: "caltrain", name: "Caltrain", mode: "rail", defaultOn: true },
   { id: "bart", name: "BART", mode: "metro", defaultOn: true },
@@ -23,7 +23,10 @@ export const BUILT_SYSTEMS = [
   { id: "rail", name: "Regional rail", mode: "rail", defaultOn: false },
 ] as const satisfies readonly SystemEntry[];
 
-/** Systems named here ahead of their data; nothing draws them yet. */
+/**
+ * The systems outside the Bay. Named here ahead of their data: a region's `built` says which have it, and no page draws
+ * them yet.
+ */
 export const PLANNED_SYSTEMS = [
   { id: "metrolink", name: "Metrolink", mode: "rail", defaultOn: true },
   { id: "trolley", name: "San Diego Trolley", mode: "tram", defaultOn: true },
@@ -37,10 +40,10 @@ export const PLANNED_SYSTEMS = [
  * the package that first draws each region tunes its box.
  */
 export const REGIONS: readonly Region[] = [
-  { id: "bay", name: "Bay Area", bbox: [-123.1, 36.9, -121.2, 38.3], systems: ["caltrain", "bart", "vta", "muni", "ferry", "rail"] },
-  { id: "la", name: "Los Angeles", bbox: [-119.4, 33.1, -116.9, 34.8], systems: ["metrolink"] },
-  { id: "sd", name: "San Diego", bbox: [-117.45, 32.5, -116.85, 33.3], systems: ["trolley", "coaster", "sprinter", "metrolink"] },
-  { id: "sac", name: "Sacramento", bbox: [-121.65, 38.4, -121.05, 38.75], systems: ["sacrt"] },
+  { id: "bay", name: "Bay Area", bbox: [-123.1, 36.9, -121.2, 38.3], systems: ["caltrain", "bart", "vta", "muni", "ferry", "rail"], built: ["caltrain", "bart", "vta", "muni", "ferry", "rail"] },
+  { id: "la", name: "Los Angeles", bbox: [-119.4, 33.1, -116.9, 34.8], systems: ["metrolink"], built: [] },
+  { id: "sd", name: "San Diego", bbox: [-117.45, 32.5, -116.85, 33.3], systems: ["trolley", "coaster", "sprinter", "metrolink"], built: [] },
+  { id: "sac", name: "Sacramento", bbox: [-121.65, 38.4, -121.05, 38.75], systems: ["sacrt"], built: ["sacrt"] },
 ];
 
 /** A system by id, built or planned. */

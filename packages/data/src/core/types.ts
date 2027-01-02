@@ -18,6 +18,8 @@ export interface Region {
   bbox: [west: number, south: number, east: number, north: number];
   /** System ids, each in the registry. */
   systems: string[];
+  /** Those of them whose data is in the repo, in the same order. */
+  built: string[];
 }
 
 export interface System {
@@ -60,7 +62,10 @@ export interface Stop {
   /** The feed's stop ids (platforms and parent), exactly as it writes them. */
   stopIds: string[];
   parentId?: string;
-  platforms?: { id: string; name: string; fareZone?: string }[];
+  /** Where a platform is comes only with a station made from stops that share a name (`byName` in `sources.ts`). */
+  platforms?: { id: string; name: string; lon?: number; lat?: number; fareZone?: string }[];
+  /** Trips call here, and at every call the feed lets nobody board or leave. */
+  noBoarding?: true;
 }
 
 export interface Trip {
@@ -91,9 +96,22 @@ export interface CoreFare {
   zones?: number;
 }
 
+/** A line's track the way direction 1 runs. `Line.shape` is direction 0's. */
+export interface BackTrack {
+  shape: LngLat[];
+  /** Length of `shape` in metres. */
+  lengthM: number;
+  /** The stops direction 1's trips call at, in the order they pass them, placed along this shape. */
+  stops: { stop: string; alongM: number }[];
+  /** The pieces of it that leave the line's own shape, each ending on it: with these drawn beside that shape, both directions' track is there once. */
+  apart: LngLat[][];
+}
+
 /** One system as read from one GTFS feed. */
 export interface SystemFeed {
   system: System;
+  /** Each line's track the other way, by line id, for a source that asks (`bothWays`). A line that runs one way only has none. */
+  back?: Record<string, BackTrack>;
   trips: Trip[];
   calendars: Record<string, ScheduleCalendar>;
   shapes: Record<string, LngLat[]>;

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 const source = (file: string) => readFileSync(new URL(`../src/core/${file}`, import.meta.url), "utf8");
 
-it.each(["types.ts", "read.ts", "fares.ts", "read-fares.ts", "geo.ts", "summary.ts"])("core/%s has no word that belongs to one agency", (file) => {
+it.each(["types.ts", "read.ts", "fares.ts", "read-fares.ts", "geo.ts", "summary.ts", "timetable.ts"])("core/%s has no word that belongs to one agency", (file) => {
   expect(source(file)).not.toMatch(/caltrain|\bnb\b|\bsb\b|express|limited|south-county/i);
 });
 
