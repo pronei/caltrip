@@ -86,6 +86,8 @@ export default function StationPane({ list, station, onClose, onStation }: Props
   }, [id]);
 
   if (!at) return null;
+  /** It has a page of its own, which its link opens: not a stop on the Lines view. */
+  const page = !at.href.includes("?");
   const now = loaded?.id === at.id ? loaded.file : null;
   const file = typeof now === "object" ? now : null;
   return (
@@ -93,12 +95,12 @@ export default function StationPane({ list, station, onClose, onStation }: Props
       open={open} onClose={onClose} scrim side="auto" size="wide" height="full" label={at.name} className={s.pane}
       subtitle={<span className={s.system}><SystemTile system={at.system} size={24} />{SYSTEM_NAME[at.system]}</span>}
     >
-      {/* Caltrain's name glides into its page's heading when a link here is followed (Base.astro › vt). */}
-      <div ref={body} className={s.body} data-vt-scope={at.system === "caltrain" ? "" : undefined}>
+      {/* The name of a station with a page glides into that page's heading when a link here is followed (Base.astro › vt). */}
+      <div ref={body} className={s.body} data-vt-scope={page ? "" : undefined}>
         {file?.photo ? <PanePhoto key={file.id} photo={file.photo} /> : null}
         {now ? (
           <header className={s.head}>
-            <h2 ref={title} className={`ct-text-display ${s.name}`} data-vt={at.system === "caltrain" ? "station" : undefined}>{at.name}</h2>
+            <h2 ref={title} className={`ct-text-display ${s.name}`} data-vt={page ? "station" : undefined}>{at.name}</h2>
             {file?.tags.length ? <ul className={s.tags} aria-label="About this station">{file.tags.map((t) => <li key={t}>{t}</li>)}</ul> : null}
           </header>
         ) : null}
@@ -106,7 +108,7 @@ export default function StationPane({ list, station, onClose, onStation }: Props
         {now === "failed" ? (
           <div className={s.section} role="status">
             <p>Station details need a connection the first time.</p>
-            {at.href.includes("?station=") ? null : <p><a className="ct-more" href={at.href}>{at.href.includes("?stop=") ? "On the Lines map" : `${at.name}’s own page`}</a></p>}
+            <p><a className="ct-more" href={at.href}>{page ? `${at.name}’s own page` : "On the Lines map"}</a></p>
           </div>
         ) : null}
         {file ? (

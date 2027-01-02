@@ -18,13 +18,12 @@ export type StationsList = { built: string; systems: SystemId[]; prefix: string;
 
 const ROOT = regionAt("/");
 
-/**
- * Caltrain's stations have pages; any other system's opens the region's Lines view at that stop. Where a region has no
- * such view yet, it is the station open in the list's pane.
- */
-export function stationHref(s: { id: string; system: SystemId }, { prefix, has }: Pick<SiteRegion, "prefix" | "has"> = ROOT): string {
-  if (s.system === "caltrain") return `${prefix}/stations/${s.id}/`;
-  return has.linesView ? `${prefix}/map/lines/?stop=${s.id}` : `${prefix}/stations/?station=${s.id}`;
+/** A station in its page's address: its id without its system's prefix. Two in one region are never the same (stationsList.test.ts). */
+export const stationSlug = (id: string): string => id.slice(id.indexOf(":") + 1);
+
+/** A system whose published timetable Caltrip has in the region has a page for each station; any other's opens the region's Lines view at that stop. */
+export function stationHref(s: { id: string; system: SystemId }, { prefix, timed }: Pick<SiteRegion, "prefix" | "timed"> = ROOT): string {
+  return timed.includes(s.system) ? `${prefix}/stations/${stationSlug(s.id)}/` : `${prefix}/map/lines/?stop=${s.id}`;
 }
 
 /** A station's name without what the feed adds after it: "Station", "Caltrain", "BART", "BART/Mezzanine Level", "-No Service to Tiburon". */
