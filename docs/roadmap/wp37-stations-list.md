@@ -2,7 +2,7 @@
 
 Labels: `screen`, `kit`, `a11y`. Branch: `thread/stations-list` from `main`. Agent: any. Issue: #293.
 
-You are one thread turning Stations from Caltrain's 31 stations by fare zone into every station of the six systems, listed by line. Each row carries its system's mark. A chip for each system narrows the list, a system with several lines opens a card of line switches, and typing in the search bar narrows the list with a new motion, Shunt. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/roadmap/stations.md`](stations.md) › The list, Systems and the line card, Search, Motion and What the boards can't show; boards 1 to 4, 9, 10 and 12 in [`docs/design/stations/`](../design/stations/README.md) and the prototype `source/Main.dc.html` for exact copy; `docs/screens/stations.md` › The index for what stays; `docs/data/network.md`; and the plan at the foot of this file: its tasks are your milestones, with the files, signatures and tests.
+You are one thread turning Stations from Caltrain's 31 stations by fare zone into every station of the six systems, listed by line. Each row carries its system's mark. A chip for each system narrows the list, a system with several lines opens a card of line switches, and typing in the search bar narrows the list with a new motion, Shunt. Read `CLAUDE.md` (Component rules, Motion, Data honesty), the design [`docs/screens/stations.md`](../screens/stations.md) › The list, Systems and the line card, Search, Motion and What the boards can't show; boards 1 to 4, 9, 10 and 12 in [`docs/design/stations/`](../design/stations/README.md) and the prototype `source/Main.dc.html` for exact copy; `docs/screens/stations.md` › The index for what stays; `docs/data/network.md`; and the plan at the foot of this file: its tasks are your milestones, with the files, signatures and tests.
 
 **Depends on:** WP33 (#283) and WP35 (#285) merged. WP33 restyles this page's island and defines `ct-more`; WP35 brings the mark you reuse. **WP38** ([the pane](wp38-station-pane.md), #294) starts after you and builds on your rows: a row is a real link today and stays one.
 
@@ -63,7 +63,7 @@ One commit per task, in order; a step is one action with a result you can check.
 
 **Tech Stack:** Astro 7, islands written for React and rendered by `preact/compat`, the kit (`packages/ui`, React 18 and 19), Vitest, Playwright.
 
-**Design:** [`docs/roadmap/stations.md`](stations.md); boards 1 to 4, 9, 10 and 12 of `docs/design/stations/`.
+**Design:** [`docs/screens/stations.md`](../screens/stations.md); boards 1 to 4, 9, 10 and 12 of `docs/design/stations/`.
 
 ## Global Constraints
 

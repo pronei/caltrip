@@ -16,13 +16,37 @@ Every station of the six systems, by line, as links in the HTML. `lib/stationsLi
 
 - **A group is a line,** its stops in travel order: the line's colour as a dot, "BART · Red", its two ends (hidden on a phone, still read aloud), the count with the system's noun (`NOUN`: station, Muni's stop, a ferry terminal). Systems go in `SYSTEMS`' order, their lines in the map key's. A station on three lines is in three groups. Caltrain is one group in the schedule's order, which has Stanford; the network file doesn't.
 - **Stops on no line** (the other direction's alone) are one last group, "On no line in this week's data".
-- **A row** hangs on its line: the system's mark (the kit's SystemTile, never a logo), the name without the feed's "BART" or "Station" after it, the other systems to change to, this system's other lines here as dots, and Caltrain's "Zone 2" or "No regular service". What marks and dots say is also said in words for a screen reader. Caltrain's rows link to their pages, any other to the Lines view at that stop (`/map/lines/?stop=`). The stops on no line aren't on that view, which says so; they wait for the station pane (#294).
+- **A row** hangs on its line: the system's mark (the kit's SystemTile, never a logo), the name without the feed's "BART" or "Station" after it, the other systems to change to, this system's other lines here as dots, and Caltrain's "Zone 2" or "No regular service". What marks and dots say is also said in words for a screen reader. A press opens the station's pane (below). The row is still a link, to Caltrain's own page or to the Lines view at that stop (`/map/lines/?stop=`), for a new tab and for no script.
 - **Chips:** All and the six systems, one chosen at a time, each with how many of its stations match the search. A system with no lines this week is disabled and says so. On a phone the row scrolls sideways.
 - **The card of lines** hangs from the chip of a system with several lines: a switch a line, "All on", "All off". In: a mouse resting 150 ms on the chip, a press, or Down from the chip. Out: the mouse leaving chip and card, a press or focus elsewhere, Escape, a scroll of more than 12px. On a short or zoomed screen a press or Down first brings the chip up, so the card fits above the tab bar; a scroll that only shows a focused switch doesn't close it. By touch a tap elsewhere closes it and does nothing else, and so does a second tap on the chip. It is the one place a card opens under a resting pointer (the owner, 2026-12-30). The switches hold for the visit and aren't stored.
-- **The search bar** ("Search stations, stops and places") narrows by name in every system, accents and marks folded, and marks the letters that match by weight and an underline. The count is beside it ("36 of 298"); a phone shows it on the chips instead. The system's name or "station" may be typed beside the name ("millbrae bart"). Enter opens the station when one is left, or several at one place (Millbrae: Caltrain's); places that only share a name (two Civic Centers) open nothing.
+- **The search bar** ("Search stations, stops and places") narrows by name in every system, accents and marks folded, and marks the letters that match by weight and an underline. The count is beside it ("36 of 298"); a phone shows it on the chips instead. The system's name or "station" may be typed beside the name ("millbrae bart"). Enter follows the row's link when one is left, or several at one place (Millbrae: Caltrain's); places that only share a name (two Civic Centers) open nothing.
 - **Shunt** is how all three narrow it: what leaves Departs, the rest Carry, what joins Arrives. Only rows near the screen move. Figures swap at once.
 - **Nothing left:** "No station matches “xyz”", or "Every line here is switched off" with a button that switches them back on.
 - **Without script** every group and row is there, the form GETs `/stations?q=`, and there are no chips, card or "Near me".
+
+### The pane
+
+One station beside the list, photo first (`stations/StationPane.tsx`, the kit's Sheet with `scrim` and `size="wide"`). It isn't a page: other systems' stations have none. Chosen by the owner on 2026-12-30; the boards are in [`../design/stations/`](../design/stations/README.md), 5 to 8 and 11.
+
+- **Opened by a plain press on a row.** A modified or middle click, and no script, follow the link. From 900px it is 480px wide on the right; below, a full-height sheet. Behind it a scrim: the page is covered, inert and doesn't scroll.
+- **Its address is `/stations/?station=<id>`,** which opens it too. A row adds one history entry, and Back, Close, Escape and the scrim all go back over it. Another station opened inside the pane takes that entry's place, so Back still closes in one press. Opened at its address, closing leaves `/stations/`. An address that names no station is put right.
+- **Focus** goes to Close, stays inside, and returns to the row. Changing station puts it on the dialog, which has the new name.
+- **What it knows** is one file a station, `/stations/pane/<system>/<slug>.json`, made at build time by `lib/stationPane.ts`. Its code is a chunk fetched as a row is about to be pressed, so the page's first script holds neither.
+- **Nothing is asked of another site when it opens:** no map embed, and the photos are Caltrip's own copies.
+
+In order:
+
+1. **The bar:** the system's mark and name, and Close.
+2. **The photo,** 16:9, its credit on its lower left. All of Caltrain's stations and BART's Embarcadero have one; a station without one starts with its name, as does one whose photo can't be fetched. Which pictures, and how one is added or taken down: [`../facts.md`](../facts.md) › Station photos.
+3. **The name and its tags:** "Zone 2", "Express stop", "No regular service", "4 lines", "Change for BART".
+4. **Caltrain: "Plan from here", "Plan to here",** then the alerts that name the station, then **Departures:** the next three trains each way from the board's own window, 511's word over them, with the board's live label and source line, and "Full board". Trains that have left or are cancelled aren't among the three. A direction with none says what the board says. Stanford has no Plan links and says "No regular service". The live stream is open only while the pane is.
+5. **Every other system: "Lines here",** each with its colour and two ends, and "Caltrip has no departure times for BART yet." The repo holds no stop times for BART, VTA or Muni; WP25's `stop/<id>` view would bring them. A stop on no line says so.
+6. **Connections:** the nearest station of each system to change to, as a button that opens it in the pane with the lines it has; then Caltrain's buses and shuttles as on its page. A route card for a system that has a button isn't said twice.
+7. **Find it:** Google Maps, Apple Maps, the coordinates, and the platforms on the live map or the stop on the Lines map. A picture of the place goes above the links once the owner chooses one ([`../roadmap.md`](../roadmap.md) › Waiting on the owner).
+
+**While it loads** the bar is there at once; if the file takes more than 300 ms, the name and a skeleton. **When it can't,** "Station details need a connection the first time." and the row's own link; the next opening tries again. A timetable that can't be fetched says the same inside Departures and leaves the rest. If the pane's code can't be had, the row's link is followed.
+
+**Motion:** Doors from the right (from below on a phone), the scrim Rolling with it. The row's name Carries to the title. The sections don't stagger in: their times are figures. Reduced motion: it is simply there.
 
 ### Places
 
