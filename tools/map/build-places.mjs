@@ -1,32 +1,32 @@
-// Builds the place gazetteer for search on Stations: apps/web/public/places/places.json (committed).
+// Builds a region's place gazetteer for search on Stations: apps/web/public/places/places.json (committed).
 //
 //   pnpm --filter @caltrip/map-tools places
+//   --region=sac builds another region's, inside its own box: apps/web/public/sac/places/places.json
 //   --build=YYYYMMDD picks the Protomaps daily build (default: the newest raw extract already in .cache, else the newest build)
 //   --zcta=YYYY picks the Census Gazetteer year (default 2025)
 //
 // Sources, both free to redistribute:
-//   - OpenStreetMap names (ODbL) from the `places` and `pois` layers of a raw z7–14 Protomaps extract of the corridor
-//     (`.cache/protomaps-<build>-z7-14.pmtiles`), read at z14 before anything is cut away. The tiles now cover the
-//     whole Bay and cache their own extract (`protomaps-<build>-bay-z7-14.pmtiles`); places stay on the corridor.
+//   - OpenStreetMap names (ODbL) from the `places` and `pois` layers of a raw z7–14 Protomaps extract, read at z14 before
+//     anything is cut away. The Bay's places stay on the corridor and have an extract of their own
+//     (`.cache/protomaps-<build>-z7-14.pmtiles`; its tiles cache `-bay-`); another region's share its tiles' (`-sac-`).
 //   - ZIP codes: US Census ZCTA Gazetteer internal points (public domain).
-// Every place is inside the corridor box the tiles use. No street addresses: there is no geocoder behind this.
+// Every place is inside the region's box (lib/paths.mjs › regionFiles). No street addresses: there is no geocoder behind this.
 // Budget: at most 150 KB gzip (check-assets.mjs holds it in `pnpm check`).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { PbfReader } from "pbf";
 import { openArchive, tilesCovering } from "./lib/archive.mjs";
-import { BBOX, CACHE, REPO, WEB } from "./lib/paths.mjs";
+import { arg, CACHE, regionFiles, REPO } from "./lib/paths.mjs";
 import { pmtilesCli } from "./lib/pmtiles-cli.mjs";
 import { openZip } from "./lib/zip.mjs";
 
 /** Where the gazetteer goes, and its budget (check-assets.mjs holds the same numbers). */
-const PLACES_FILE = join(WEB, "public/places/places.json");
+const { box: BBOX, file: PLACES_FILE, raw: rawFile, own, ownName } = regionFiles(arg("region")).places;
 const PLACES_MAX_GZIP_BYTES = 150 * 1024;
 
-const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const Z = 14;
 mkdirSync(CACHE, { recursive: true });
 
@@ -38,12 +38,11 @@ async function newestBuild() {
   return (await res.json()).map((b) => b.key.replace(".pmtiles", "")).sort().at(-1);
 }
 
-const cached = readdirSync(CACHE).map((f) => /^protomaps-(\d{8})-z7-14\.pmtiles$/.exec(f)?.[1]).filter(Boolean).sort();
+const cached = readdirSync(CACHE).map((f) => /^protomaps-(\d{8})-/.exec(f)?.[1]).filter((b) => b && existsSync(join(CACHE, rawFile(b, "7-14")))).sort();
 const build = arg("build") ?? cached.at(-1) ?? (await newestBuild());
 if (!/^\d{8}$/.test(build)) throw new Error(`--build must be YYYYMMDD, got ${build}`);
-const raw = join(CACHE, `protomaps-${build}-z7-14.pmtiles`);
+const raw = join(CACHE, rawFile(build, "7-14"));
 if (!existsSync(raw)) {
-  // The corridor's raw extract, as `tiles` made it before the tiles widened to the Bay.
   console.log(`Extracting z7–14 for ${BBOX.join(",")} from the ${build} Protomaps build`);
   execFileSync(await pmtilesCli(), ["extract", `https://build.protomaps.com/${build}.pmtiles`, raw, `--bbox=${BBOX.join(",")}`, "--minzoom=7", "--maxzoom=14", "--quiet"], { stdio: "inherit" });
 }
@@ -74,8 +73,8 @@ const RAILWAY_NAME = /\b(station|transit center)\b/i;
  * and auditoriums are no one's destination. School stadiums with stands (Levi's-style names ending in Stadium or Arena) stay.
  */
 const NOT_AN_ARENA = /\b(tracks?|diamonds?|fields?|courts?|gym|gymnasium|natatorium|auditorium|practice|grandstands?|complex|tennis|volleyball|high|college of)\b/i;
-/** A rail station this close to a Caltrain station is one of Caltrain's own (or shares its site): the station results already list it. */
-const CALTRAIN_SITE_METRES = 400;
+/** A rail station this close to one of the region's own (in the Bay, Caltrain's) is that station or shares its site: the station results already list it. */
+const OWN_SITE_METRES = 400;
 
 function readTile(buf) {
   const layers = [];
@@ -166,7 +165,7 @@ for await (const line of createInterface({ input: await zip.stream(`${year}_Gaz_
   if (/^\d{5}$/.test(row.GEOID) && inBox(at)) zips.push({ name: row.GEOID, kind: "zip", lat: at[1], lon: at[0], alt: [] });
 }
 await zip.close();
-if (!zips.length) throw new Error(`No ZCTAs inside the corridor in the ${year} Gazetteer: did the file's columns change?`);
+if (!zips.length) throw new Error(`No ZCTAs inside the box in the ${year} Gazetteer: did the file's columns change?`);
 
 // --- Tidy: duplicates, the town each place is in, rounding and order -------------------------------------------
 
@@ -176,11 +175,11 @@ const metres = (a, b) => {
   return Math.hypot(x, y) * R;
 };
 
-// Caltrain's own stations are already the station results: no place card for them (nor "Lawrence Caltrain Station").
-const caltrain = JSON.parse(readFileSync(join(REPO, "packages/data/generated/caltrain.json"), "utf8")).stations;
-const caltrainSite = (p) => p.kind === "station" && (/caltrain/i.test(p.name) || caltrain.some((st) => metres(st, p) < CALTRAIN_SITE_METRES));
-const dropped = osm.filter(caltrainSite).map((p) => p.name);
-osm.splice(0, osm.length, ...osm.filter((p) => !caltrainSite(p)));
+// The region's own stations are already the station results: no place card for them (nor "Lawrence Caltrain Station").
+const stations = own();
+const ownSite = (p) => p.kind === "station" && (ownName?.test(p.name) || stations.some((st) => metres(st, p) < OWN_SITE_METRES));
+const dropped = osm.filter(ownSite).map((p) => p.name);
+osm.splice(0, osm.length, ...osm.filter((p) => !ownSite(p)));
 
 // The same name and kind within 2 km is one place (tile buffers repeat points; OSM often has a park as both a node and an area).
 // Ties in code-unit order, not localeCompare: the machine's ICU locale must not change which twin is kept.
@@ -223,7 +222,7 @@ writeFileSync(PLACES_FILE, text);
 
 const gz = gzipSync(text, { level: 9 }).length;
 const counts = Object.entries(all.reduce((c, p) => ((c[p.kind] = (c[p.kind] ?? 0) + 1), c), {})).map(([k, n]) => `${k} ${n}`).join(", ");
-console.log(`Left out as Caltrain\u2019s own: ${[...new Set(dropped)].sort().join(", ") || "none"}`);
+console.log(`Left out as the region\u2019s own: ${[...new Set(dropped)].sort().join(", ") || "none"}`);
 console.log(`${relative(REPO, PLACES_FILE)}: ${all.length} places (${counts}), ${(text.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(1)} KB gzip (budget ${PLACES_MAX_GZIP_BYTES / 1024} KB); Protomaps ${build}, ZCTA ${year}`);
 if (gz > PLACES_MAX_GZIP_BYTES) {
   console.error("Over budget.");
