@@ -1,0 +1,121 @@
+{
+  "about": {
+    "bbox": [
+      -122.6,
+      36.95,
+      -121.45,
+      37.85
+    ],
+    "sources": [
+      {
+        "agency": "bart",
+        "name": "BART",
+        "operator": "BA",
+        "feed": "RG",
+        "version": "FIXTURE-RG-1",
+        "stations": 9
+      },
+      {
+        "agency": "vta",
+        "name": "VTA light rail",
+        "operator": "SC",
+        "feed": "RG",
+        "version": "FIXTURE-RG-1",
+        "stations": 4
+      }
+    ]
+  },
+  "stops": [
+    {
+      "id": "bart:b1",
+      "name": "Blue East",
+      "agency": "bart",
+      "lat": 37.7,
+      "lon": -121.9
+    },
+    {
+      "id": "bart:b2",
+      "name": "Blue West",
+      "agency": "bart",
+      "lat": 37.69,
+      "lon": -122.08
+    },
+    {
+      "id": "bart:g2",
+      "name": "Green North",
+      "agency": "bart",
+      "lat": 37.52,
+      "lon": -121.97
+    },
+    {
+      "id": "bart:g1",
+      "name": "Green South",
+      "agency": "bart",
+      "lat": 37.5,
+      "lon": -121.95
+    },
+    {
+      "id": "bart:mlbr",
+      "name": "Millbrae",
+      "agency": "bart",
+      "lat": 37.6,
+      "lon": -122.4
+    },
+    {
+      "id": "bart:sbrn",
+      "name": "San Bruno",
+      "agency": "bart",
+      "lat": 37.62,
+      "lon": -122.38
+    },
+    {
+      "id": "bart:ssan",
+      "name": "South San Francisco",
+      "agency": "bart",
+      "lat": 37.64,
+      "lon": -122.36
+    },
+    {
+      "id": "bart:y2",
+      "name": "Yellow North",
+      "agency": "bart",
+      "lat": 37.72,
+      "lon": -122.18
+    },
+    {
+      "id": "bart:y1",
+      "name": "Yellow South",
+      "agency": "bart",
+      "lat": 37.7,
+      "lon": -122.2
+    },
+    {
+      "id": "vta:v1",
+      "name": "Almaden Station",
+      "agency": "vta",
+      "lat": 37.33,
+      "lon": -121.89
+    },
+    {
+      "id": "vta:v3",
+      "name": "Baypointe Station",
+      "agency": "vta",
+      "lat": 37.41,
+      "lon": -121.94
+    },
+    {
+      "id": "vta:v2",
+      "name": "Civic Center Station",
+      "agency": "vta",
+      "lat": 37.35,
+      "lon": -121.9
+    },
+    {
+      "id": "vta:v0",
+      "name": "Winchester Station",
+      "agency": "vta",
+      "lat": 37.29,
+      "lon": -121.95
+    }
+  ]
+}

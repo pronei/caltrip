@@ -4,21 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { distance } from "../lib/geo.mjs";
 import { openZip } from "../lib/gtfs.mjs";
 import { bartPlatformIds, partings, ranks, readNetwork, searchStops, SPLIT_PAIRS_ALLOWED, splitPlatforms } from "../lib/network.mjs";
-import { BAY_BBOX, BBOX } from "../lib/paths.mjs";
-import { regional, zip as makeZip } from "./fixture-zip.mjs";
-
-// Five invented Caltrain stations; Millbrae is 60 m north of the fixture's BART parent station; Hillsdale is an Express stop.
-const at = { "san-francisco": [-122.3942, 37.7766], millbrae: [-122.4, 37.60054], belmont: [-122.2766, 37.5203], hillsdale: [-122.2975, 37.5375], "palo-alto": [-122.1649, 37.4436] };
-const ids = Object.keys(at);
-const express = new Set(["san-francisco", "millbrae", "hillsdale", "palo-alto"]);
-const caltrain = {
-  line: ids.map((id) => at[id]),
-  stations: ids.map((id, i) => ({ id, name: id, at: at[id], measure: ids.slice(0, i).reduce((m, x, j) => m + distance(at[x], at[ids[j + 1]]), 0), express: express.has(id) })),
-};
-const opts = { caltrain, weekday: "20261125", saturday: "20261128", sunday: "20261129", built: "2026-11-24T00:00:00Z", bbox: BAY_BBOX };
+import { BBOX } from "../lib/paths.mjs";
+import { caltrainIds as ids, networkOpts as opts, regional, zip as makeZip } from "./fixture-zip.mjs";
 
 let dir, zip, shuffledZip;
 before(async () => {

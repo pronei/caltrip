@@ -1,0 +1,1446 @@
+{
+  "network": {
+    "about": {
+      "feed": "RG",
+      "version": "FIXTURE-RG-1",
+      "built": "2026-11-24T00:00:00Z",
+      "weekday": "20261125",
+      "saturday": "20261128"
+    },
+    "systems": [
+      {
+        "id": "caltrain",
+        "operators": [
+          "CT"
+        ],
+        "lines": [
+          {
+            "id": "caltrain",
+            "name": "Caltrain",
+            "color": "#15171c",
+            "routeIds": [
+              "CT:L1"
+            ],
+            "shape": [
+              [
+                -122.3942,
+                37.7766
+              ],
+              [
+                -122.4,
+                37.60054
+              ],
+              [
+                -122.2766,
+                37.5203
+              ],
+              [
+                -122.2975,
+                37.5375
+              ],
+              [
+                -122.1649,
+                37.4436
+              ]
+            ],
+            "lengthM": 51989,
+            "stops": [
+              {
+                "station": "san-francisco",
+                "alongM": 0
+              },
+              {
+                "station": "millbrae",
+                "alongM": 19584
+              },
+              {
+                "station": "belmont",
+                "alongM": 33652
+              },
+              {
+                "station": "hillsdale",
+                "alongM": 36308
+              },
+              {
+                "station": "palo-alto",
+                "alongM": 51989
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "belmont",
+            "name": "belmont",
+            "lon": -122.2766,
+            "lat": 37.5203,
+            "rank": 2,
+            "stopIds": []
+          },
+          {
+            "id": "hillsdale",
+            "name": "hillsdale",
+            "lon": -122.2975,
+            "lat": 37.5375,
+            "rank": 1,
+            "stopIds": []
+          },
+          {
+            "id": "millbrae",
+            "name": "millbrae",
+            "lon": -122.4,
+            "lat": 37.60054,
+            "rank": 1,
+            "stopIds": [
+              "CT:70011"
+            ]
+          },
+          {
+            "id": "palo-alto",
+            "name": "palo-alto",
+            "lon": -122.1649,
+            "lat": 37.4436,
+            "rank": 0,
+            "stopIds": []
+          },
+          {
+            "id": "san-francisco",
+            "name": "san-francisco",
+            "lon": -122.3942,
+            "lat": 37.7766,
+            "rank": 0,
+            "stopIds": []
+          }
+        ]
+      },
+      {
+        "id": "bart",
+        "operators": [
+          "BA"
+        ],
+        "lines": [
+          {
+            "id": "bart:blue",
+            "name": "Blue",
+            "color": "#0099cc",
+            "routeIds": [
+              "BA:Blue-N"
+            ],
+            "shape": [
+              [
+                -121.9,
+                37.7
+              ],
+              [
+                -122.08,
+                37.69
+              ]
+            ],
+            "lengthM": 15876,
+            "stops": [
+              {
+                "station": "bart:b1",
+                "alongM": 0
+              },
+              {
+                "station": "bart:b2",
+                "alongM": 15876
+              }
+            ]
+          },
+          {
+            "id": "bart:green",
+            "name": "Green",
+            "color": "#339933",
+            "routeIds": [
+              "BA:Green-N"
+            ],
+            "shape": [
+              [
+                -121.95,
+                37.5
+              ],
+              [
+                -121.97,
+                37.52
+              ]
+            ],
+            "lengthM": 2839,
+            "stops": [
+              {
+                "station": "bart:g1",
+                "alongM": 0
+              },
+              {
+                "station": "bart:g2",
+                "alongM": 2839
+              }
+            ]
+          },
+          {
+            "id": "bart:red",
+            "name": "Red",
+            "color": "#ff0000",
+            "routeIds": [
+              "BA:Red-N",
+              "BA:Red-S"
+            ],
+            "shape": [
+              [
+                -122.4,
+                37.6
+              ],
+              [
+                -122.36,
+                37.64
+              ]
+            ],
+            "lengthM": 5674,
+            "stops": [
+              {
+                "station": "bart:mlbr",
+                "alongM": 0
+              },
+              {
+                "station": "bart:sbrn",
+                "alongM": 2837
+              },
+              {
+                "station": "bart:ssan",
+                "alongM": 5674
+              }
+            ]
+          },
+          {
+            "id": "bart:yellow",
+            "name": "Yellow",
+            "color": "#ffff33",
+            "routeIds": [
+              "BA:Yellow-N"
+            ],
+            "shape": [
+              [
+                -122.2,
+                37.7
+              ],
+              [
+                -122.18,
+                37.72
+              ]
+            ],
+            "lengthM": 2836,
+            "stops": [
+              {
+                "station": "bart:y1",
+                "alongM": 0
+              },
+              {
+                "station": "bart:y2",
+                "alongM": 2836
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "bart:b1",
+            "name": "Blue East",
+            "lon": -121.9,
+            "lat": 37.7,
+            "rank": 0,
+            "stopIds": [
+              "BA:B1"
+            ]
+          },
+          {
+            "id": "bart:b2",
+            "name": "Blue West",
+            "lon": -122.08,
+            "lat": 37.69,
+            "rank": 0,
+            "stopIds": [
+              "BA:B2"
+            ]
+          },
+          {
+            "id": "bart:g1",
+            "name": "Green South",
+            "lon": -121.95,
+            "lat": 37.5,
+            "rank": 0,
+            "stopIds": [
+              "BA:G1"
+            ]
+          },
+          {
+            "id": "bart:g2",
+            "name": "Green North",
+            "lon": -121.97,
+            "lat": 37.52,
+            "rank": 0,
+            "stopIds": [
+              "BA:G2"
+            ]
+          },
+          {
+            "id": "bart:mlbr",
+            "name": "Millbrae",
+            "lon": -122.4,
+            "lat": 37.6,
+            "rank": 0,
+            "stopIds": [
+              "BA:MLBR",
+              "BA:MLBR-1",
+              "BA:MLBR-2",
+              "MLBR-1",
+              "MLBR-2"
+            ]
+          },
+          {
+            "id": "bart:sbrn",
+            "name": "San Bruno",
+            "lon": -122.38,
+            "lat": 37.62,
+            "rank": 1,
+            "stopIds": [
+              "BA:SBRN",
+              "SBRN-1",
+              "SBRN-2"
+            ]
+          },
+          {
+            "id": "bart:ssan",
+            "name": "South San Francisco",
+            "lon": -122.36,
+            "lat": 37.64,
+            "rank": 0,
+            "stopIds": [
+              "BA:SSAN"
+            ]
+          },
+          {
+            "id": "bart:y1",
+            "name": "Yellow South",
+            "lon": -122.2,
+            "lat": 37.7,
+            "rank": 0,
+            "stopIds": [
+              "BA:Y1"
+            ]
+          },
+          {
+            "id": "bart:y2",
+            "name": "Yellow North",
+            "lon": -122.18,
+            "lat": 37.72,
+            "rank": 0,
+            "stopIds": [
+              "BA:Y2"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "vta",
+        "operators": [
+          "SC"
+        ],
+        "lines": [
+          {
+            "id": "vta:blue",
+            "name": "Blue",
+            "color": "#00a5e5",
+            "routeIds": [
+              "SC:Blue"
+            ],
+            "shape": [
+              [
+                -121.89,
+                37.33
+              ],
+              [
+                -121.9,
+                37.35
+              ],
+              [
+                -121.94,
+                37.41
+              ]
+            ],
+            "lengthM": 9943,
+            "stops": [
+              {
+                "station": "vta:v1",
+                "alongM": 0
+              },
+              {
+                "station": "vta:v2",
+                "alongM": 2393
+              },
+              {
+                "station": "vta:v3",
+                "alongM": 9943
+              }
+            ]
+          },
+          {
+            "id": "vta:green",
+            "name": "Green",
+            "color": "#75c044",
+            "routeIds": [
+              "SC:Green"
+            ],
+            "shape": [
+              [
+                -121.95,
+                37.29
+              ],
+              [
+                -121.89,
+                37.33
+              ],
+              [
+                -121.9,
+                37.35
+              ]
+            ],
+            "lengthM": 9317,
+            "stops": [
+              {
+                "station": "vta:v0",
+                "alongM": 0
+              },
+              {
+                "station": "vta:v1",
+                "alongM": 6924
+              },
+              {
+                "station": "vta:v2",
+                "alongM": 9317
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "vta:v0",
+            "name": "Winchester Station",
+            "lon": -121.95,
+            "lat": 37.29,
+            "rank": 0,
+            "stopIds": [
+              "SC:V0"
+            ]
+          },
+          {
+            "id": "vta:v1",
+            "name": "Almaden Station",
+            "lon": -121.89,
+            "lat": 37.33,
+            "rank": 0,
+            "stopIds": [
+              "SC:V1"
+            ]
+          },
+          {
+            "id": "vta:v2",
+            "name": "Civic Center Station",
+            "lon": -121.9,
+            "lat": 37.35,
+            "rank": 0,
+            "stopIds": [
+              "SC:V2"
+            ]
+          },
+          {
+            "id": "vta:v3",
+            "name": "Baypointe Station",
+            "lon": -121.94,
+            "lat": 37.41,
+            "rank": 0,
+            "stopIds": [
+              "SC:V3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "muni",
+        "operators": [
+          "SF"
+        ],
+        "lines": [
+          {
+            "id": "muni:j",
+            "name": "J",
+            "color": "#a96614",
+            "routeIds": [
+              "SF:J"
+            ],
+            "shape": [
+              [
+                -122.4273,
+                37.7516
+              ],
+              [
+                -122.4283,
+                37.7614
+              ]
+            ],
+            "lengthM": 1093,
+            "stops": [
+              {
+                "station": "muni:j1",
+                "alongM": 0
+              },
+              {
+                "station": "muni:j2",
+                "alongM": 1093
+              }
+            ]
+          },
+          {
+            "id": "muni:k",
+            "name": "K",
+            "color": "#437c93",
+            "routeIds": [
+              "SF:K"
+            ],
+            "shape": [
+              [
+                -122.4542,
+                37.7238
+              ],
+              [
+                -122.4675,
+                37.7387
+              ]
+            ],
+            "lengthM": 2028,
+            "stops": [
+              {
+                "station": "muni:k1",
+                "alongM": 0
+              },
+              {
+                "station": "muni:k2",
+                "alongM": 2028
+              }
+            ]
+          },
+          {
+            "id": "muni:l",
+            "name": "L",
+            "color": "#942d83",
+            "routeIds": [
+              "SF:L"
+            ],
+            "shape": [
+              [
+                -122.5048,
+                37.7418
+              ],
+              [
+                -122.4798,
+                37.743
+              ]
+            ],
+            "lengthM": 2202,
+            "stops": [
+              {
+                "station": "muni:l1",
+                "alongM": 0
+              },
+              {
+                "station": "muni:l2",
+                "alongM": 2202
+              }
+            ]
+          },
+          {
+            "id": "muni:m",
+            "name": "M",
+            "color": "#008547",
+            "routeIds": [
+              "SF:M"
+            ],
+            "shape": [
+              [
+                -122.4467,
+                37.7206
+              ],
+              [
+                -122.4753,
+                37.7211
+              ]
+            ],
+            "lengthM": 2516,
+            "stops": [
+              {
+                "station": "muni:m1",
+                "alongM": 0
+              },
+              {
+                "station": "muni:m2",
+                "alongM": 2516
+              }
+            ]
+          },
+          {
+            "id": "muni:n",
+            "name": "N",
+            "color": "#005b95",
+            "routeIds": [
+              "SF:N"
+            ],
+            "shape": [
+              [
+                -122.5,
+                37.76
+              ],
+              [
+                -122.48864,
+                37.76
+              ],
+              [
+                -122.5,
+                37.76001
+              ]
+            ],
+            "lengthM": 1997,
+            "stops": [
+              {
+                "station": "muni:a",
+                "alongM": 0
+              },
+              {
+                "station": "muni:b",
+                "alongM": 999
+              },
+              {
+                "station": "muni:c",
+                "alongM": 1496
+              }
+            ]
+          },
+          {
+            "id": "muni:t",
+            "name": "T",
+            "color": "#bf2b45",
+            "routeIds": [
+              "SF:T"
+            ],
+            "shape": [
+              [
+                -122.3886,
+                37.7604
+              ],
+              [
+                -122.388,
+                37.7427
+              ]
+            ],
+            "lengthM": 1969,
+            "stops": [
+              {
+                "station": "muni:t1",
+                "alongM": 0
+              },
+              {
+                "station": "muni:t2",
+                "alongM": 1969
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "muni:a",
+            "name": "Judah St & La Playa",
+            "lon": -122.5,
+            "lat": 37.76009,
+            "rank": 0,
+            "stopIds": [
+              "SF:A",
+              "SF:A1"
+            ]
+          },
+          {
+            "id": "muni:b",
+            "name": "Judah St & 34th Ave",
+            "lon": -122.48864,
+            "lat": 37.76,
+            "rank": 1,
+            "stopIds": [
+              "SF:B"
+            ]
+          },
+          {
+            "id": "muni:c",
+            "name": "Judah St & 40th Ave",
+            "lon": -122.4943,
+            "lat": 37.76001,
+            "rank": 0,
+            "stopIds": [
+              "SF:C"
+            ]
+          },
+          {
+            "id": "muni:j1",
+            "name": "Church St & 24th St",
+            "lon": -122.4273,
+            "lat": 37.7516,
+            "rank": 0,
+            "stopIds": [
+              "SF:J1"
+            ]
+          },
+          {
+            "id": "muni:j2",
+            "name": "Church St & 18th St",
+            "lon": -122.4283,
+            "lat": 37.7614,
+            "rank": 0,
+            "stopIds": [
+              "SF:J2"
+            ]
+          },
+          {
+            "id": "muni:k1",
+            "name": "Ocean Ave & Lee Ave",
+            "lon": -122.4542,
+            "lat": 37.7238,
+            "rank": 0,
+            "stopIds": [
+              "SF:K1"
+            ]
+          },
+          {
+            "id": "muni:k2",
+            "name": "West Portal Ave & 14th Ave",
+            "lon": -122.4675,
+            "lat": 37.7387,
+            "rank": 0,
+            "stopIds": [
+              "SF:K2"
+            ]
+          },
+          {
+            "id": "muni:l1",
+            "name": "Taraval St & 46th Ave",
+            "lon": -122.5048,
+            "lat": 37.7418,
+            "rank": 0,
+            "stopIds": [
+              "SF:L1"
+            ]
+          },
+          {
+            "id": "muni:l2",
+            "name": "Taraval St & 22nd Ave",
+            "lon": -122.4798,
+            "lat": 37.743,
+            "rank": 0,
+            "stopIds": [
+              "SF:L2"
+            ]
+          },
+          {
+            "id": "muni:m1",
+            "name": "San Jose Ave & Geneva Ave",
+            "lon": -122.4467,
+            "lat": 37.7206,
+            "rank": 0,
+            "stopIds": [
+              "SF:M1"
+            ]
+          },
+          {
+            "id": "muni:m2",
+            "name": "19th Ave & Holloway Ave",
+            "lon": -122.4753,
+            "lat": 37.7211,
+            "rank": 0,
+            "stopIds": [
+              "SF:M2"
+            ]
+          },
+          {
+            "id": "muni:t1",
+            "name": "Third St & 20th St",
+            "lon": -122.3886,
+            "lat": 37.7604,
+            "rank": 0,
+            "stopIds": [
+              "SF:T1"
+            ]
+          },
+          {
+            "id": "muni:t2",
+            "name": "Third St & Evans Ave",
+            "lon": -122.388,
+            "lat": 37.7427,
+            "rank": 0,
+            "stopIds": [
+              "SF:T2"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ferry",
+        "operators": [
+          "SB",
+          "GF"
+        ],
+        "lines": [
+          {
+            "id": "ferry:hb",
+            "name": "Harbor Bay",
+            "color": "#00ff00",
+            "routeIds": [
+              "SB:HB"
+            ],
+            "shape": [
+              [
+                -122.2573,
+                37.7365
+              ],
+              [
+                -122.392,
+                37.7965
+              ]
+            ],
+            "lengthM": 13591,
+            "stops": [
+              {
+                "station": "ferry:hbt",
+                "alongM": 0
+              },
+              {
+                "station": "ferry:sfg",
+                "alongM": 13591
+              }
+            ]
+          },
+          {
+            "id": "ferry:lssf",
+            "name": "Larkspur Ferry",
+            "color": "",
+            "routeIds": [
+              "GF:LARK"
+            ],
+            "shape": [
+              [
+                -122.51,
+                37.945
+              ],
+              [
+                -122.3933,
+                37.7955
+              ]
+            ],
+            "lengthM": 19526,
+            "stops": [
+              {
+                "station": "ferry:lark",
+                "alongM": 0
+              },
+              {
+                "station": "ferry:sffb",
+                "alongM": 19526
+              }
+            ]
+          },
+          {
+            "id": "ferry:vjo",
+            "name": "Vallejo",
+            "color": "",
+            "routeIds": [
+              "SB:VJO"
+            ],
+            "shape": [
+              [
+                -122.263,
+                38.1
+              ],
+              [
+                -122.392,
+                37.7965
+              ]
+            ],
+            "lengthM": 35593,
+            "stops": [
+              {
+                "station": "ferry:val",
+                "alongM": 0
+              },
+              {
+                "station": "ferry:sfg",
+                "alongM": 35593
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "ferry:hbt",
+            "name": "Harbor Bay Ferry Terminal",
+            "lon": -122.2573,
+            "lat": 37.7365,
+            "rank": 0,
+            "stopIds": [
+              "SB:HBT"
+            ]
+          },
+          {
+            "id": "ferry:lark",
+            "name": "Larkspur Ferry Terminal",
+            "lon": -122.51,
+            "lat": 37.945,
+            "rank": 0,
+            "stopIds": [
+              "GF:LARK"
+            ]
+          },
+          {
+            "id": "ferry:sffb",
+            "name": "San Francisco Ferry Building",
+            "lon": -122.3933,
+            "lat": 37.7955,
+            "rank": 0,
+            "stopIds": [
+              "GF:SFFB"
+            ]
+          },
+          {
+            "id": "ferry:sfg",
+            "name": "Downtown Ferry Terminal Gate G",
+            "lon": -122.392,
+            "lat": 37.7965,
+            "rank": 0,
+            "stopIds": [
+              "SB:SFG"
+            ]
+          },
+          {
+            "id": "ferry:val",
+            "name": "Vallejo Ferry Terminal",
+            "lon": -122.263,
+            "lat": 38.1,
+            "rank": 0,
+            "stopIds": [
+              "SB:VAL"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rail",
+        "operators": [
+          "CE",
+          "AM"
+        ],
+        "lines": [
+          {
+            "id": "rail:ace",
+            "name": "Altamont Corridor Express",
+            "color": "",
+            "routeIds": [
+              "CE:ACE"
+            ],
+            "shape": [
+              [
+                -122,
+                37.4
+              ],
+              [
+                -122,
+                37.45
+              ],
+              [
+                -122,
+                37.5
+              ],
+              [
+                -121.95,
+                37.55
+              ]
+            ],
+            "lengthM": 18216,
+            "stops": [
+              {
+                "station": "rail:r1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:r2",
+                "alongM": 5560
+              },
+              {
+                "station": "rail:r3",
+                "alongM": 11120
+              },
+              {
+                "station": "rail:r4",
+                "alongM": 18216
+              }
+            ]
+          },
+          {
+            "id": "rail:cc",
+            "name": "Capitol Corridor",
+            "color": "",
+            "routeIds": [
+              "AM:CC"
+            ],
+            "shape": [
+              [
+                -122,
+                37.4
+              ],
+              [
+                -122,
+                37.45
+              ],
+              [
+                -122.00002,
+                37.50003
+              ],
+              [
+                -122.05,
+                37.55
+              ],
+              [
+                -122.05,
+                37.6
+              ]
+            ],
+            "lengthM": 23775,
+            "stops": [
+              {
+                "station": "rail:r1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:r2",
+                "alongM": 5560
+              },
+              {
+                "station": "rail:r3",
+                "alongM": 11123
+              },
+              {
+                "station": "rail:r5",
+                "alongM": 18215
+              },
+              {
+                "station": "rail:r6",
+                "alongM": 23775
+              }
+            ]
+          },
+          {
+            "id": "rail:sj",
+            "name": "Long Distance",
+            "color": "#112233",
+            "routeIds": [
+              "AM:SJ"
+            ],
+            "shape": [
+              [
+                -121.8,
+                37.2
+              ],
+              [
+                -121.82,
+                37.25
+              ]
+            ],
+            "lengthM": 5835,
+            "stops": [
+              {
+                "station": "rail:d1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:d2",
+                "alongM": 5835
+              }
+            ]
+          },
+          {
+            "id": "rail:x1",
+            "name": "Railway Service",
+            "color": "#223344",
+            "routeIds": [
+              "CE:X1"
+            ],
+            "shape": [
+              [
+                -121.7,
+                37.1
+              ],
+              [
+                -121.72,
+                37.15
+              ]
+            ],
+            "lengthM": 5836,
+            "stops": [
+              {
+                "station": "rail:x1",
+                "alongM": 0
+              },
+              {
+                "station": "rail:x2",
+                "alongM": 5836
+              }
+            ]
+          },
+          {
+            "id": "rail:x2",
+            "name": "Regional Service",
+            "color": "#334455",
+            "routeIds": [
+              "AM:X2"
+            ],
+            "shape": [
+              [
+                -121.6,
+                37
+              ],
+              [
+                -121.62,
+                37.05
+              ]
+            ],
+            "lengthM": 5836,
+            "stops": [
+              {
+                "station": "rail:x3",
+                "alongM": 0
+              },
+              {
+                "station": "rail:x4",
+                "alongM": 5836
+              }
+            ]
+          }
+        ],
+        "stations": [
+          {
+            "id": "rail:d1",
+            "name": "Distance South",
+            "lon": -121.8,
+            "lat": 37.2,
+            "rank": 0,
+            "stopIds": [
+              "AM:D1"
+            ]
+          },
+          {
+            "id": "rail:d2",
+            "name": "Distance North",
+            "lon": -121.82,
+            "lat": 37.25,
+            "rank": 0,
+            "stopIds": [
+              "AM:D2"
+            ]
+          },
+          {
+            "id": "rail:r1",
+            "name": "Rail South",
+            "lon": -122,
+            "lat": 37.4,
+            "rank": 0,
+            "stopIds": [
+              "CE:R1"
+            ]
+          },
+          {
+            "id": "rail:r2",
+            "name": "Rail Middle",
+            "lon": -122,
+            "lat": 37.45,
+            "rank": 0,
+            "stopIds": [
+              "CE:R2"
+            ]
+          },
+          {
+            "id": "rail:r3",
+            "name": "Rail Fork Station",
+            "lon": -122.00001,
+            "lat": 37.50002,
+            "rank": 0,
+            "stopIds": [
+              "AM:R3",
+              "CE:R3"
+            ]
+          },
+          {
+            "id": "rail:r4",
+            "name": "ACE End",
+            "lon": -121.95,
+            "lat": 37.55,
+            "rank": 0,
+            "stopIds": [
+              "CE:R4"
+            ]
+          },
+          {
+            "id": "rail:r5",
+            "name": "Corridor Quiet",
+            "lon": -122.05,
+            "lat": 37.55,
+            "rank": 1,
+            "stopIds": [
+              "AM:R5"
+            ]
+          },
+          {
+            "id": "rail:r6",
+            "name": "Corridor End",
+            "lon": -122.05,
+            "lat": 37.6,
+            "rank": 0,
+            "stopIds": [
+              "AM:R6"
+            ]
+          },
+          {
+            "id": "rail:x1",
+            "name": "Railway South",
+            "lon": -121.7,
+            "lat": 37.1,
+            "rank": 0,
+            "stopIds": [
+              "CE:X1"
+            ]
+          },
+          {
+            "id": "rail:x2",
+            "name": "Railway North",
+            "lon": -121.72,
+            "lat": 37.15,
+            "rank": 0,
+            "stopIds": [
+              "CE:X2"
+            ]
+          },
+          {
+            "id": "rail:x3",
+            "name": "Regional South",
+            "lon": -121.6,
+            "lat": 37,
+            "rank": 0,
+            "stopIds": [
+              "AM:X3"
+            ]
+          },
+          {
+            "id": "rail:x4",
+            "name": "Regional North",
+            "lon": -121.62,
+            "lat": 37.05,
+            "rank": 0,
+            "stopIds": [
+              "AM:X4"
+            ]
+          }
+        ]
+      }
+    ],
+    "interchanges": {
+      "palo-alto": [
+        "bart",
+        "vta",
+        "rail"
+      ]
+    }
+  },
+  "timetables": {
+    "about": {
+      "feed": "RG",
+      "version": "FIXTURE-RG-1",
+      "built": "2026-11-24T00:00:00Z",
+      "weekday": "20261125",
+      "saturday": "20261128"
+    },
+    "trips": [
+      {
+        "id": "SB:w-HB",
+        "system": "ferry",
+        "line": "ferry:hb",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "ferry:hbt",
+            "10:00"
+          ],
+          [
+            "ferry:sfg",
+            "11:00"
+          ]
+        ]
+      },
+      {
+        "id": "GF:f1",
+        "system": "ferry",
+        "line": "ferry:lssf",
+        "days": [
+          "saturday"
+        ],
+        "stops": [
+          [
+            "ferry:lark",
+            "09:00"
+          ],
+          [
+            "ferry:sffb",
+            "24:30"
+          ]
+        ]
+      },
+      {
+        "id": "SB:w-VJO",
+        "system": "ferry",
+        "line": "ferry:vjo",
+        "days": [
+          "saturday",
+          "sunday"
+        ],
+        "stops": [
+          [
+            "ferry:val",
+            "10:00"
+          ],
+          [
+            "ferry:sfg",
+            "11:00"
+          ]
+        ]
+      },
+      {
+        "id": "CE:a1",
+        "system": "rail",
+        "line": "rail:ace",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "rail:r1",
+            "06:00"
+          ],
+          [
+            "rail:r2",
+            "06:10"
+          ],
+          [
+            "rail:r3",
+            "06:20"
+          ],
+          [
+            "rail:r4",
+            "06:30"
+          ]
+        ]
+      },
+      {
+        "id": "AM:c1",
+        "system": "rail",
+        "line": "rail:cc",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "rail:r1",
+            "07:00"
+          ],
+          [
+            "rail:r2",
+            "07:10"
+          ],
+          [
+            "rail:r3",
+            "07:20"
+          ],
+          [
+            "rail:r5",
+            "07:30"
+          ],
+          [
+            "rail:r6",
+            "07:40"
+          ]
+        ]
+      },
+      {
+        "id": "AM:w-SJ",
+        "system": "rail",
+        "line": "rail:sj",
+        "days": [
+          "sunday"
+        ],
+        "stops": [
+          [
+            "rail:d1",
+            "10:00"
+          ],
+          [
+            "rail:d2",
+            "11:00"
+          ]
+        ]
+      },
+      {
+        "id": "CE:w-X1",
+        "system": "rail",
+        "line": "rail:x1",
+        "days": [
+          "weekday"
+        ],
+        "stops": [
+          [
+            "rail:x1",
+            "10:00"
+          ],
+          [
+            "rail:x2",
+            "11:00"
+          ]
+        ]
+      },
+      {
+        "id": "AM:w-X2",
+        "system": "rail",
+        "line": "rail:x2",
+        "days": [
+          "saturday"
+        ],
+        "stops": [
+          [
+            "rail:x3",
+            "10:00"
+          ],
+          [
+            "rail:x4",
+            "11:00"
+          ]
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "ferry: Larkspur Ferry publishes no route_color; drawn in its system's colour",
+    "ferry: Vallejo publishes no route_color; drawn in its system's colour",
+    "rail: Altamont Corridor Express publishes no route_color; drawn in its system's colour",
+    "rail: Capitol Corridor publishes no route_color; drawn in its system's colour"
+  ]
+}
