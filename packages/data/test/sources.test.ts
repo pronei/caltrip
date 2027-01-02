@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { BUILT_SYSTEMS, PLANNED_SYSTEMS } from "../src/core/registry.ts";
+import { SOURCES, sourceOf } from "../src/core/sources.ts";
+
+describe("the sources", () => {
+  it("has exactly one source for every registered system", () => {
+    const registered = [...BUILT_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id);
+    expect(SOURCES.map((s) => s.system).sort()).toEqual([...registered].sort());
+  });
+  it("reads every built Bay system from 511, and no planned one", () => {
+    for (const { id } of BUILT_SYSTEMS) expect(sourceOf(id)?.source.kind, id).toBe("511");
+    for (const { id } of PLANNED_SYSTEMS) expect(sourceOf(id)?.source, id).toEqual({ kind: "url", url: expect.stringMatching(/^https:\/\//) });
+  });
+  it("keeps the regional reader's picks", () => {
+    expect(sourceOf("muni")).toMatchObject({ routeTypes: ["0", "900"], shortNames: ["J", "K", "L", "M", "N", "T"] });
+    expect(sourceOf("bart")).toMatchObject({ groupBy: "color", source: { feed: "RG", operators: ["BA"] } });
+    expect(sourceOf("ferry")).toMatchObject({ timetable: true, name: "long", source: { operators: ["SB", "GF"] } });
+    expect(sourceOf("vta")!.skip!.test("Event-Green")).toBe(true);
+  });
+  it("reads Caltrain from its own feed, as one line", () => {
+    expect(sourceOf("caltrain")).toEqual({ system: "caltrain", source: { kind: "511", feed: "CT", operators: ["CT"] }, routeTypes: ["2"], groupBy: "system" });
+  });
+  it("finds nothing for a system it doesn't know", () => expect(sourceOf("none")).toBeUndefined());
+});

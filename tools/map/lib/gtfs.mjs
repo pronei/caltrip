@@ -1,5 +1,5 @@
-// GTFS from 511: feed downloads (cached per day) and streamed tables.
-// The key comes from TRANSIT_511_API_KEY in the environment or apps/web/.env, and is never printed.
+// GTFS from 511 or an agency's own address: feed downloads (cached per day) and streamed tables.
+// The 511 key comes from TRANSIT_511_API_KEY in the environment or apps/web/.env, and is never printed.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE, WEB } from "./paths.mjs";
@@ -15,21 +15,28 @@ function apiKey() {
 }
 
 /**
- * Path to the GTFS zip for a 511 operator (CT Caltrain, RG the regional bundle, …).
- * `--gtfs-<op>=<path>` on the command line uses a local file instead; `--refresh` downloads again.
+ * Path to a source's GTFS zip (packages/data/src/core/sources.ts). A string is a 511 download by its id: CT Caltrain,
+ * RG the regional bundle, …. `name` is the cached file's stem; it defaults to the 511 id, and a url source needs one.
+ * `--gtfs-<name>=<path>` on the command line (lower case) uses a local file instead; `--refresh` downloads again.
  */
-export async function feed(operator) {
-  const local = process.argv.find((a) => a.startsWith(`--gtfs-${operator.toLowerCase()}=`));
-  if (local) return local.split("=")[1];
+export async function feed(source, name, { cacheDir = CACHE } = {}) {
+  if (typeof source === "string") source = { kind: "511", feed: source };
+  const from511 = source.kind === "511";
+  name ??= from511 ? source.feed : undefined;
+  if (!name) throw new Error("feed: a url source needs a name");
+  const flag = `--gtfs-${name.toLowerCase()}=`;
+  const local = process.argv.find((a) => a.startsWith(flag));
+  if (local) return local.slice(flag.length);
   const day = new Date().toISOString().slice(0, 10);
-  const file = join(CACHE, "gtfs", `${operator}-${day}.zip`);
+  const file = join(cacheDir, "gtfs", `${name}-${day}.zip`);
   if (existsSync(file) && !process.argv.includes("--refresh")) return file;
-  console.log(`Downloading the ${operator} GTFS feed from 511`);
-  const res = await fetch(`https://api.511.org/transit/datafeeds?api_key=${encodeURIComponent(apiKey())}&operator_id=${operator}`);
-  if (!res.ok) throw new Error(`511 datafeeds ${operator}: HTTP ${res.status}`);
+  console.log(from511 ? `Downloading the ${source.feed} GTFS feed from 511` : `Downloading ${name}'s own GTFS feed`);
+  const label = from511 ? `511 datafeeds ${source.feed}` : `${name}'s GTFS`;
+  const res = await fetch(from511 ? `https://api.511.org/transit/datafeeds?api_key=${encodeURIComponent(apiKey())}&operator_id=${source.feed}` : source.url);
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error(`511 datafeeds ${operator}: the response is not a zip archive`);
-  mkdirSync(join(CACHE, "gtfs"), { recursive: true });
+  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) throw new Error(`${label}: the response is not a zip archive`);
+  mkdirSync(join(cacheDir, "gtfs"), { recursive: true });
   writeFileSync(`${file}.part`, buf);
   renameSync(`${file}.part`, file);
   return file;
@@ -38,26 +45,8 @@ export async function feed(operator) {
 /** BART's own GTFS: public, no key, about 1 MB. Its stops.txt carries each platform's own id beside the regional one (#189). */
 export const BART_GTFS_URL = "https://www.bart.gov/dev/schedules/google_transit.zip";
 
-/**
- * Path to BART's own GTFS zip (cached per day like `feed`; `--gtfs-bart=<path>` uses a local file, `--refresh` downloads
- * again). Needs no key. A failed download stops the build rather than leave BART's stations without their own ids.
- */
-export async function bartFeed() {
-  const local = process.argv.find((a) => a.startsWith("--gtfs-bart="));
-  if (local) return local.split("=")[1];
-  const day = new Date().toISOString().slice(0, 10);
-  const file = join(CACHE, "gtfs", `BART-${day}.zip`);
-  if (existsSync(file) && !process.argv.includes("--refresh")) return file;
-  console.log("Downloading BART's own GTFS feed");
-  const res = await fetch(BART_GTFS_URL);
-  if (!res.ok) throw new Error(`BART's GTFS: HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error("BART's GTFS: the response is not a zip archive");
-  mkdirSync(join(CACHE, "gtfs"), { recursive: true });
-  writeFileSync(`${file}.part`, buf);
-  renameSync(`${file}.part`, file);
-  return file;
-}
+/** Path to BART's own GTFS zip. A failed download stops the build rather than leave BART's stations without their own ids. */
+export const bartFeed = () => feed({ kind: "url", url: BART_GTFS_URL }, "BART");
 
 /** Rows of one GTFS table as objects keyed by the header. Quoted fields may hold commas, quotes and line breaks. */
 export async function* rows(zip, table) {

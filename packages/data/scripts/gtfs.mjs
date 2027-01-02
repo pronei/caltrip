@@ -3,28 +3,21 @@
 // Needs TRANSIT_511_API_KEY in the environment or in apps/web/.env. Costs one request of the 60/hour quota.
 //   pnpm --filter @caltrip/data gtfs                  # fetch from 511
 //   pnpm --filter @caltrip/data gtfs -- --zip feed.zip  # parse a zip already on disk
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
+import { sourceOf } from "../src/core/sources.ts";
 import { parseGtfs } from "../src/gtfs/parse.ts";
+import { fetchFeed } from "./fetch.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
-const OPERATORS = { CT: "caltrain" };
+const { system: name, source } = sourceOf("caltrain");
 
 function arg(name) {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : undefined;
-}
-
-function apiKey() {
-  if (process.env.TRANSIT_511_API_KEY) return process.env.TRANSIT_511_API_KEY;
-  const envFile = resolve(root, "../../apps/web/.env");
-  if (!existsSync(envFile)) return undefined;
-  const line = readFileSync(envFile, "utf8").split("\n").find((l) => /^\s*TRANSIT_511_API_KEY\s*=/.test(l));
-  const value = line?.split("=").slice(1).join("=").replace(/#.*$/, "").trim().replace(/^["']|["']$/g, "");
-  return value || undefined;
 }
 
 /** One station, train, calendar or shape per line, so a new feed reads as a reviewable diff. */
@@ -41,9 +34,8 @@ function stringify(data) {
 }
 
 const operator = (arg("operator") ?? "CT").toUpperCase();
-const name = OPERATORS[operator];
-if (!name) {
-  console.error(`Only ${Object.keys(OPERATORS).join(", ")} is parsed so far; got ${operator}.`);
+if (!source.operators.includes(operator)) {
+  console.error(`Only ${source.operators.join(", ")} is parsed so far; got ${operator}.`);
   process.exit(1);
 }
 
@@ -52,21 +44,13 @@ const zipPath = arg("zip");
 if (zipPath) {
   zip = new Uint8Array(readFileSync(zipPath));
 } else {
-  const key = apiKey();
-  if (!key) {
-    console.error("TRANSIT_511_API_KEY is not set (env or apps/web/.env). generated/caltrain.json was left as it is.");
+  try {
+    zip = await fetchFeed(source, `511 datafeeds ${operator}`);
+  } catch (e) {
+    // The message only: nothing here may print the address, which carries the key.
+    console.error(`${e.message.replace(/\.$/, "")}. generated/${name}.json was left as it is.`);
     process.exit(1);
   }
-  const url = new URL("https://api.511.org/transit/datafeeds");
-  url.searchParams.set("api_key", key);
-  url.searchParams.set("operator_id", operator);
-  const res = await fetch(url);
-  if (!res.ok) {
-    // Never print the URL: it carries the key.
-    console.error(`511 datafeeds answered ${res.status} ${res.statusText} for operator ${operator}.`);
-    process.exit(1);
-  }
-  zip = new Uint8Array(await res.arrayBuffer());
 }
 
 const files = Object.fromEntries(Object.entries(unzipSync(zip)).map(([file, bytes]) => [file.split("/").pop(), strFromU8(bytes)]));
