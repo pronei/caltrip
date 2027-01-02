@@ -392,6 +392,34 @@ test.describe("every other system's station", () => {
   });
 });
 
+test.describe("find it", () => {
+  test("two map links, the coordinates and Caltrip's own map", async ({ page }) => {
+    await open(page, "/stations/?station=millbrae");
+    await ready(page, "Millbrae");
+    const link = (name: string) => pane(page).getByRole("link", { name, exact: true });
+    await expect(link("Open in Google Maps")).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=37\.59\d{3},-122\.38\d{3}$/);
+    await expect(link("Apple Maps")).toHaveAttribute("href", /^https:\/\/maps\.apple\.com\/\?ll=37\.59\d{3},-122\.38\d{3}&q=Millbrae$/);
+    await expect(pane(page)).toContainText(/Latitude and longitude: 37\.\d{4}, -122\.\d{4}/);
+    await expect(link("Millbrae platforms on the live map")).toHaveAttribute("href", "/map/millbrae/platforms");
+    await pane(page).getByRole("button", { name: /^BART · Millbrae/ }).click();
+    await expect(link("On the Lines map")).toHaveAttribute("href", "/map/lines/?stop=bart:millbrae-bart");
+  });
+
+  test("opening a pane asks no other site for anything", async ({ page }) => {
+    await open(page);
+    const hosts = new Set<string>();
+    page.on("request", (r) => hosts.add(new URL(r.url()).host));
+    for (const id of ["millbrae", "bart:embarcadero-bart"]) {
+      await row(page, id).click();
+      await expect(pane(page).getByRole("heading", { name: "Find it" })).toBeVisible();
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Escape");
+      await expect(pane(page)).toHaveCount(0);
+    }
+    expect([...hosts].sort()).toEqual([new URL(page.url()).host, "live.test"].sort());
+  });
+});
+
 test.describe("its timetable can't be had", () => {
   test.use({ serviceWorkers: "block" });
   test("Departures says so; the rest of the pane is there", async ({ page }) => {
