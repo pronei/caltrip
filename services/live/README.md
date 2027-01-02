@@ -375,8 +375,9 @@ internal/history/    how each Caltrain train has run: the record from each merge
 internal/webpush/    Web Push: message encryption, the VAPID token and pair, one send
 internal/reminders/  reminders: the operators, the store, when each rings and what it says
 cmd/vapidgen/        make the VAPID pair, into a pipe only
-cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn
+cmd/feedstat/        measure a recording of every feed, trim it to the systems drawn; say what a recording of SacRT's feeds holds
 scripts/record.sh    record polls into testdata/recorded (OUT= for another directory; FEEDS=all for every feed)
+scripts/record-sacrt.sh  record SacRT's three feeds and its GTFS zip (no key); the record-sacrt workflow runs it for an hour
 scripts/set-push-secrets.sh     set the VAPID pair as Fly secrets, once
 scripts/set-history-secrets.sh  set the history bucket's Fly secrets
 testdata/            recorded feeds (see testdata/README.md)

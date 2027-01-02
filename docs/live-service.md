@@ -73,6 +73,15 @@ Two recordings of every feed (Wed 2026-11-25, 11:17 PM; Fri 2026-11-27, 2:14 PM)
 
 [BART's developer licence](https://www.bart.gov/schedules/developers/developer-license-agreement) (read 2026-11-26) allows deriving from its data and asks for no attribution. Its trademarks may not be used with it. It can be revoked; BART's row then reads as silent.
 
+## SacRT's feeds
+
+Whether SacRT's GTFS-Realtime feeds (`bustime.sacrt.com/gtfsrt/vehicles`, `/trips`, `/alerts`; no key) carry light rail isn't settled, and the service doesn't read them. The owner rules on [#314](https://github.com/pronei/caltrip/issues/314) from two weekday hours recorded by the `record-sacrt` workflow.
+
+- Read once on Saturday 2027-01-02 at 04:39 Pacific: 4 vehicles, none on a trip; no trip updates; no alerts.
+- SacRT's [Track My Ride](https://www.sacrt.com/track-my-ride) page, read the same day: "At this time, there is no live tracking for light rail."
+- SacRT states no polling rate. The recording reads each feed once a minute.
+- A trip counts as light rail by its route (`507` Gold, `533` Blue), or by its trip id in the GTFS zip recorded with it. A vehicle with no trip counts as not there.
+
 ## Production (Fly.io)
 
 One Machine, `caltrip-live`, in `sjc` ([ADR 0001](adr/0001-live-hosting.md)). `.github/workflows/deploy-live.yml` deploys on pushes to `main` that touch the service or the schedule, with `--ha=false`, then checks there is one Machine and runs `scripts/sse-smoke.sh`. `auto_stop_machines = "off"`. `REQUIRE_511_KEY=1`: without a key it exits rather than replay. Leave `QUOTA_PER_HOUR` unset. The web build reads `PUBLIC_LIVE_URL`; unset, pages show the published schedule only.
