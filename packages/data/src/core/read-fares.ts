@@ -2,7 +2,7 @@
  * Reads a feed's fare tables into a policy. What it can't read is `none`, never a guess. Build time only: it must not be
  * imported from `query.ts`, `origin.ts`, `src/index.ts`, `network/index.ts` or anything under `apps/web/src`.
  */
-import { parseCsv, type GtfsFiles } from "../gtfs/parse.ts";
+import { parseCsv, type GtfsFiles } from "../gtfs/tables.ts";
 import type { FarePolicy } from "./types.ts";
 
 /** The feed's GTFS fares v1 as a policy, keyed by its own zone ids. Fares v2 isn't read. */
@@ -17,7 +17,7 @@ export function readFarePolicy(files: GtfsFiles): FarePolicy {
     for (const f of fares) {
       for (const r of zoned) if (r.fare_id === f.id) adult[`${r.origin_id}-${r.destination_id}`] = f.price;
     }
-    return { kind: "zones", adult };
+    return Object.keys(adult).length ? { kind: "zones", adult } : { kind: "none" };
   }
   if (!rules.length && fares.length === 1) return { kind: "flat", adult: fares[0]!.price };
   return { kind: "none" };

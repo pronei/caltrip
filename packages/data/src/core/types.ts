@@ -99,6 +99,8 @@ export interface SystemFeed {
   shapes: Record<string, LngLat[]>;
   agency: string;
   feed: { version: string; start: string; end: string; publisher: string };
-  /** What the reader left out or couldn't read, in words. */
+  /** What the reader dropped, in words: rows of the feed that aren't in the output (such as a trip of a route the feed doesn't have), and a served platform's link to a station the feed doesn't have. */
   notes: string[];
+  /** What the reader could not order, in words: trips that pass a line's stops in another order than the line lists them. Nothing is dropped for it. */
+  lineNotes: string[];
 }

@@ -63,6 +63,13 @@ describe("readFarePolicy", () => {
       "fare_rules.txt": "fare_id,route_id,origin_id,destination_id\na,,1,2\na,,1,\nb,blue,,\n",
     })).toEqual({ kind: "zones", adult: { "1-2": 2.5 } });
   });
+
+  it("prices nothing when no zoned rule names a fare the feed has", () => {
+    expect(readFarePolicy({
+      "fare_attributes.txt": "fare_id,price,currency_type\na,2.50,USD\n",
+      "fare_rules.txt": "fare_id,origin_id,destination_id\nold,1,2\nold,2,1\n",
+    })).toEqual({ kind: "none" });
+  });
 });
 
 describe("fareBetween", () => {
