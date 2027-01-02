@@ -5,9 +5,8 @@ import ConnectionListIsland from "../../islands/ConnectionListIsland";
 import DayTimes from "../../components/DayTimes.astro";
 import NoScript from "../../components/NoScript.astro";
 import { Icon, LogoWell, Provenance } from "@caltrip/ui";
-import { FEED_END, PICKER_STATIONS, STATIONS, TYPICAL, alsoConnections, connectionsAt, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
-import { gtfsConnections } from "../../map/connections";
-import connectionDates from "../../map/data/connections.json";
+import { FEED_END, STATIONS, TYPICAL, stationDay, stationNotices, minutesUntil, stationBoard, stationName, svc, terminus, trackPending, type Departure, type Station } from "../../lib/schedule";
+import { emptyBoard, routeCards } from "../../lib/stationPane";
 import { SCENARIO } from "../../lib/mode";
 
 export function getStaticPaths() {
@@ -25,34 +24,19 @@ const row = (dir: "nb" | "sb") => (d: Departure) => ({
 // The scenario's boards at its moment; without it the island fills them after hydration.
 const nb = SCENARIO ? stationBoard(station.id, "nb") : [], sb = SCENARIO ? stationBoard(station.id, "sb") : [];
 const end = station.id === "san-francisco" ? "nb" : station.id === "gilroy" ? "sb" : null;
-// A station no train calls at (Stanford) says so, in the pickers' words, never "in the next 90 minutes".
-const unserved = PICKER_STATIONS.find((x) => x.id === station.id)?.unserved;
-const emptyFor = (dir: "nb" | "sb") => unserved
-  ? { title: "No regular service", body: `No trains stop at ${station.name} in the published timetable. ${unserved.replace("No regular service. ", "")}` }
-  : end === dir
-  ? { title: `${station.name} is the end of the line ${dir === "nb" ? "northbound" : "southbound"}`, body: "Trains here only leave the other way." }
-  : { title: `No ${dir === "nb" ? "northbound" : "southbound"} trains in the next 90 minutes`, body: SCENARIO ? "From the published weekday timetable." : "From the published timetable." };
 const panels = [
-  { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyFor("nb") },
-  { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyFor("sb") },
+  { id: "nb" as const, label: "Northbound", rows: nb.map(row("nb")), empty: emptyBoard(station, "nb") },
+  { id: "sb" as const, label: "Southbound", rows: sb.map(row("sb")), empty: emptyBoard(station, "sb") },
 ];
 const initial = end === "nb" || (sb.length && !nb.length) ? "sb" : "nb";
 const hasLive = [...nb, ...sb].some((d) => d.provenance === "illustrative");
-// The scenario's connections carry illustrative next departures; otherwise the routes from the agencies' GTFS, no times.
-const connections = SCENARIO ? connectionsAt(station.id) : gtfsConnections(station.id);
-// One agency can have two cards, its daily routes and those that run on weekdays (or weekends) only: the name says which.
-const cards = connections.filter((c) => !c.minor).map((c) => ({ ...c, name: c.days && c.days !== "daily" ? `${c.name}, ${c.days} only` : c.name }));
-const also = alsoConnections(connections.filter((c) => c.minor));
+const { cards, also, note } = routeCards(station.id);
 const names = Object.fromEntries(STATIONS.map((x) => [x.id, x.name]));
 const days = [
   { label: "Weekdays", date: TYPICAL.weekday },
   { label: "Weekends and holidays", date: TYPICAL.weekend },
 ];
 const notices = stationNotices(station.id);
-// The two service days the GTFS cards were read for, in words ("Wed Nov 25 and Sat Nov 28"); absent from an older build.
-const inWords = (d?: string) => d && new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
-const { weekday: wkDate, saturday: saDate } = connectionDates as { weekday?: string; saturday?: string };
-const connectionDays = wkDate && saDate ? ` on ${inWords(wkDate)} and ${inWords(saDate)}` : "";
 const f = station.facilities;
 ---
 <Base title={`Caltrip · ${station.name}`} tab="stations">
@@ -119,7 +103,7 @@ const f = station.facilities;
       </section>
     ) : null}
 
-    {connections.length ? (
+    {cards.length || also.length ? (
       <section class="connections" aria-labelledby="connections">
         <h2 id="connections" class="ct-text-heading">Connections</h2>
         {SCENARIO ? (
@@ -144,9 +128,7 @@ const f = station.facilities;
         {also.length ? (
           <p class="also">Also: {also.map((c, i) => <>{i ? ", " : ""}{c.href ? <a href={c.href} rel="external">{c.label}</a> : c.label}</>)}.</p>
         ) : null}
-        {SCENARIO
-          ? <Provenance source="illustrative" detail="Connecting-agency times are illustrative; agencies' own sites have their schedules. Dashed wells stand in for agency marks." />
-          : <Provenance source="schedule" detail={`Routes that stop within 350 m of the station${connectionDays}, from 511's regional GTFS; their times are on each agency's site. Dashed wells stand in for agency marks.`} />}
+        <Provenance source={SCENARIO ? "illustrative" : "schedule"} detail={note} />
       </section>
     ) : null}
 
