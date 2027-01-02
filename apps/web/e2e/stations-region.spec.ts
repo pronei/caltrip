@@ -148,13 +148,16 @@ test("the search narrows the list, and says when nothing is left", async ({ page
   expect(asked).toEqual([]);
 });
 
-test("a file that can't be had says so in its own place", async ({ page }) => {
-  await page.route("**/sac/schedule/*.json", (r) => r.abort());
-  await page.clock.setFixedTime(new Date(`${dash(network.about.weekday)}T17:57:00-08:00`));
-  await page.goto(`/sac/stations/?station=${BOTH.id}`);
-  const p = pane(page, short(BOTH.name));
-  await expect(p.getByText("Station details need a connection the first time.")).toBeVisible();
-  await expect(p.getByRole("link", { name: /Google Maps/ })).toBeVisible();
+test.describe("with no service worker, which would fetch past the page's routes", () => {
+  test.use({ serviceWorkers: "block" });
+  test("a file that can't be had says so in its own place", async ({ page }) => {
+    await page.route("**/sac/schedule/*.json", (r) => r.abort());
+    await page.clock.setFixedTime(new Date(`${dash(network.about.weekday)}T17:57:00-08:00`));
+    await page.goto(`/sac/stations/?station=${BOTH.id}`);
+    const p = pane(page, short(BOTH.name));
+    await expect(p.getByText("Station details need a connection the first time.")).toBeVisible();
+    await expect(p.getByRole("link", { name: /Google Maps/ })).toBeVisible();
+  });
 });
 
 test("with reduced motion the pane is simply there", async ({ page }) => {
