@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./caltrain": "./src/caltrain.ts",
     "./core": "./src/core/registry.ts",
+    "./region": "./src/core/timetable.ts",
     "./live": "./src/live/index.ts",
     "./live/browser": "./src/live/browser.ts",
     "./live/history": "./src/live/history.ts",
@@ -18,11 +19,14 @@
     "./fixtures": "./src/fixtures/scenario-2026-10-22.ts",
     "./generated/caltrain.json": "./generated/caltrain.json",
     "./generated/network.json": "./generated/network.json",
-    "./generated/network-timetables.json": "./generated/network-timetables.json"
+    "./generated/network-timetables.json": "./generated/network-timetables.json",
+    "./generated/sac/network.json": "./generated/sac/network.json",
+    "./generated/sac/timetable.json": "./generated/sac/timetable.json"
   },
   "scripts": {
     "gtfs": "node scripts/gtfs.mjs",
     "system": "node scripts/system.mjs",
+    "region": "node scripts/region.mjs",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run"
   },

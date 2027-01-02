@@ -12,8 +12,7 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
-| 3 | [WP39 Sacramento's data](roadmap/wp39-sacramento-data.md): SacRT's light rail read into a region's files; 55 stations from 104 platforms; a weekly refresh that needs no key | #305 | now |
-| 4 | [WP40 Regions in the site](roadmap/wp40-regions-in-the-site.md): a region as a setting, the switch in the home bar, Sacramento's home at `/sac/`, unlisted | #306 | WP39 |
+| 4 | [WP40 Regions in the site](roadmap/wp40-regions-in-the-site.md): a region as a setting, the switch in the home bar, Sacramento's home at `/sac/`, unlisted | #306 | now |
 | 5 | [WP41 Sacramento's stations](roadmap/wp41-sacramento-stations.md): every station by line at `/sac/stations/`, with scheduled departures in the pane | #307 | WP40 |
 | 6 | [WP42 A page for each Sacramento station](roadmap/wp42-sacramento-station-pages.md): the station page made a shared page | #308 | WP41 |
 | 6 | [WP44 Sacramento's basemap and place search](roadmap/wp44-sacramento-basemap-places.md): tiles and the gazetteer by region; "Near me" on Sacramento's Stations | #310 | WP41 |

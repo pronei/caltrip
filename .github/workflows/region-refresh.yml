@@ -1,0 +1,110 @@
+name: region-refresh
+# Weekly: download SacRT's public GTFS, rebuild Sacramento's files (packages/data/generated/sac/) with the `region`
+# command, build and check, and open or update one PR from data/region-refresh-sac when they changed. The command leaves
+# the files alone when the feed gives the same data, so no change is no PR. Same shape as gtfs-refresh: events made with
+# GITHUB_TOKEN start no pull_request runs, but workflow_dispatch is exempt, so it dispatches ci.yml on the branch.
+#
+# It needs no secret and no 511 request. Another region gets its own run of this job: REGION and its feed's name.
+on:
+  schedule:
+    - cron: "34 13 * * 1" # Mondays 13:34 UTC (05:34 or 06:34 in California)
+  workflow_dispatch:
+permissions:
+  actions: write # gh workflow run ci.yml
+  contents: write
+  pull-requests: write
+concurrency:
+  group: region-refresh
+  cancel-in-progress: false
+env:
+  REGION: sac
+  PLACE: Sacramento
+  AGENCY: SacRT
+  BRANCH: data/region-refresh-sac
+  GENERATED: packages/data/generated/sac
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Rebuild the region from its agency's feed
+        id: region
+        run: |
+          set -o pipefail
+          pnpm --silent --filter @caltrip/data region -- --region "$REGION" | tee "$RUNNER_TEMP/report.txt"
+          { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain -- "$GENERATED")" ]; then changed=true; else changed=false; fi
+          version=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).about.version.replace(/[^\w.+-]/g, "-")' "$GENERATED/network.json")
+          { echo "changed=$changed"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+
+      - name: Build and check
+        id: verify
+        continue-on-error: true
+        run: pnpm build && pnpm check
+
+      - name: Open or update the refresh PR
+        if: steps.region.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.region.outputs.version }}
+          VERIFY: ${{ steps.verify.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Scheduled refresh of \`$GENERATED\` from $AGENCY's public GTFS (feed \`$VERSION\`)."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            if [ "$VERIFY" = "success" ]; then
+              echo "\`pnpm build && pnpm check\`: passed in the [workflow run]($RUN_URL)."
+            else
+              echo "\`pnpm build && pnpm check\`: **failed** in the [workflow run]($RUN_URL), so this PR is a draft."
+            fi
+            echo
+            echo "Every line, station and time here is from the feed; nothing is typed by hand. Look at the counts of stations and platforms above: a feed that names its stops another way shows there first. The workflow starts \`ci\` on this branch, so its checks appear below; if they don't, run it with \`gh workflow run ci.yml --ref $BRANCH\`."
+            echo "The workflow rewrites \`$BRANCH\` from main on every run, so don't push to it."
+          } > "$body"
+
+          title="data: $PLACE from $AGENCY's feed $VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add "$GENERATED"
+          git commit -m "$title"
+          git push --force origin "$BRANCH"
+
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+            if [ "$VERIFY" = "success" ]; then gh pr ready "$pr" || true; else gh pr ready "$pr" --undo || true; fi
+          elif [ "$VERIFY" = "success" ]; then
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body" --draft
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: Close a stale refresh PR
+        if: steps.region.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr close "$pr" --delete-branch --comment "$AGENCY's feed matches main again; nothing to refresh."
+          fi
+
+      - name: Fail when build or check failed
+        if: steps.verify.outcome != 'success'
+        run: exit 1
