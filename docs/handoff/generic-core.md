@@ -11,17 +11,18 @@ One model for every transit system in `@caltrip/data`, with Caltrain's schedule 
 - `.github/workflows/tiles.yml`: a PR that changes `core/registry.ts` runs the tiles dry run, since the Bay box lives there. Nothing to run after merging.
 
 ## How it was verified
-On Node 24.23. The repo pins 26, which the machine did not have, so **CI is the first run on 26**.
+On Node 26.15.1, the version the repo pins, on a devbox on 2027-01-02: both checks, `pnpm verify` and the comparison on the real 511 feeds. Nothing needed a fix. The package was built on a laptop with Node 24.23, and what ran only there says so.
 
-- **Checks:** `pnpm --filter @caltrip/data check` passes, 292 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests.
+- **Checks:** `pnpm --filter @caltrip/data check` passes, 292 tests. `pnpm --filter @caltrip/map-tools check` passes, 49 tests. The two tests that start a script under Node's `--permission` flags (`system.test.ts`, `gtfs-script.test.ts`) pass on 26 as they are.
+- **The real 511 feeds:** the old and the new code write the same bytes from the same zips (below).
 - **Goldens:** the first commit (`3db680f`) recorded whole outputs before any refactor: the schedule, the origin files, every fare, the network, its timetables and the search stops. They pass unchanged.
-- **Mutations:** to show the goldens can fail, the old code was broken one change at a time, 53 ways. They caught all 53. A reviewer ran 16 again, all caught.
-- **The real schedule, rebuilt:** a scratch script turned the committed `caltrain.json` back into GTFS tables and ran the old and the new `parseGtfs` on them. The two outputs are identical bytes: 31 stations, 257 trains, 17 shapes.
-- **`pnpm verify`** green on the finished branch (build, check, qa:browser with --no-js, the @core browser tests), Node 24.23. The rebuilt-schedule comparison and the script sizes below were taken on the same commit.
+- **Mutations** (Node 24.23): to show the goldens can fail, the old code was broken one change at a time, 53 ways. They caught all 53. A reviewer ran 16 again, all caught.
+- **The real schedule, rebuilt** (Node 24.23, before the real feeds could be read): a scratch script turned the committed `caltrain.json` back into GTFS tables and ran the old and the new `parseGtfs` on them. The two outputs are identical bytes: 31 stations, 257 trains, 17 shapes.
+- **`pnpm verify`** green on the finished branch (build, check, qa:browser with --no-js, the @core browser tests), on Node 26.15.1 and before that on 24.23. The rebuilt-schedule comparison and the script sizes below were taken on 24.23, on the last code commit.
 
 - **Caltrain's route types:** the committed `network.json` lists all five Caltrain routes, and its builder keeps only Caltrain routes of type 2. That file was built on 2026-12-28, so every one of them was type 2 in that day's regional feed.
 
-What the rebuilt schedule can't prove, because `caltrain.json` doesn't carry it:
+What the rebuilt schedule can't prove, because `caltrain.json` doesn't carry it. The comparison on the real feeds covers each of these as far as that day's feeds hold it:
 - Row order: the rows come already sorted. The goldens' larger feed covers the sorting.
 - Raw text: quoting, a byte-order mark, line endings, unpadded times, seconds, blank times, colour case and blank colours.
 - Full shapes and coordinates: shapes are already simplified and rounded, and each platform sits at its station's position.
@@ -98,26 +99,45 @@ What they showed:
 - **SacRT's feed moved.** `iportal.sacrt.com` no longer connects; its Transit Data Portal links `apps.sacrt.com`.
 - **Direction names are raw headsigns**, the most common each way: "BLUE LINE TO CRC". Metrolink's SB Line is named for Redlands and San Bernardino. They need tidying before a rider reads them.
 
-## Not done: the same-bytes comparison on the real 511 feeds
-Step 4 of the plan's Task 8. It needs the 511 key and spends two requests, and this session had no key. The goldens and the rebuilt schedule stand in for it, with the limits above. To run it, from this branch:
+## The same-bytes comparison on the real 511 feeds
+Run on 2027-01-02, on Node 26.15.1: the old code at `3db680f` (the first commit, before any refactor) against the finished branch at `d61eac7`. It spent two 511 requests, one for each 511 feed. **The only difference is the time of the run, `fetchedAt`.**
+
+| feed | version | zip, sha256 |
+| --- | --- | --- |
+| Caltrain (511, `CT`) | `20261113`, 2026-01-31 to 2027-01-31 | `ebdcabd7c18c…` |
+| Regional (511, `RG`) | none given; the builder uses the zip's hash | `19bcd546da61…` |
+| BART's own | `72` | `6f254a5d3d4c…` |
+
+The downloads, once, in this tree. The files they wrote were then put back:
 
 ```bash
-pnpm --filter @caltrip/map-tools corridor     # downloads CT-<day>.zip
-pnpm --filter @caltrip/map-tools network      # downloads RG-<day>.zip and BART-<day>.zip
+pnpm --filter @caltrip/map-tools corridor     # CT-2027-01-02.zip
+pnpm --filter @caltrip/map-tools network      # RG-2027-01-02.zip and BART-2027-01-02.zip
 git checkout -- packages/data/generated apps/web/public/places apps/web/src/map/data
 git worktree add /tmp/caltrip-before 3db680f
 (cd /tmp/caltrip-before && pnpm install --frozen-lockfile)
 ```
 
-The zips are in `tools/map/.cache/gtfs/`. Then, once in this tree and once in `/tmp/caltrip-before`, with the same absolute zip paths and the same `<day>` (`YYYY-MM-DD`):
+Then in each tree, with the same zips from `tools/map/.cache/gtfs/`. Every command exited 0 in both:
 
 ```bash
 pnpm --filter @caltrip/data gtfs -- --zip <CT zip>
-pnpm --filter @caltrip/map-tools network -- --gtfs-rg=<RG zip> --gtfs-bart=<BART zip> --today=<day> --out=<a folder per tree>
+pnpm --filter @caltrip/map-tools network -- --gtfs-rg=<RG zip> --gtfs-bart=<BART zip> --today=2027-01-02 --out=<a folder per tree>
 pnpm --filter @caltrip/web build
 ```
 
-Compare the two `packages/data/generated/caltrain.json` (only `fetchedAt` may differ), the two `--out` folders with `diff -r`, and `apps/web/dist/schedule` and `apps/web/dist/map/*.json` with `diff -r`. No difference is expected. Afterwards, `git checkout -- packages/data/generated` here and `git worktree remove /tmp/caltrip-before`.
+`gtfs` read 31 stations, 257 trains and 17 shapes in both. `network` read service dates 2027-01-06 and 2027-01-02, and 455 timetable trips, in both.
+
+| compared | result |
+| --- | --- |
+| `packages/data/generated/caltrain.json` | one line differs, `feed`, and in it only `fetchedAt` |
+| the `--out` folders (`network.json`, `network-timetables.json`, `stops.json`), `diff -r` | no difference |
+| `apps/web/dist/schedule`, 31 files, `diff -r` | no difference |
+| `apps/web/dist/map/*.json`, `diff -r` | `diagram.json` and `network.json` the same; `timetable.json` differs, only in the `fetchedAt` it copies from `caltrain.json` |
+
+The plan expected no difference in `dist/map`, and missed that `timetable.json` carries `fetchedAt`. To rule out anything else, the old tree's `caltrain.json` was given the new tree's `fetchedAt`, which made the two files the same bytes, and the old tree was built again: `diff -r` of `dist/map/*.json` and of `dist/schedule` then printed nothing.
+
+Each tree's web build read its own fresh `caltrain.json` and the committed network files. The fresh network files were compared as the builder wrote them. Nothing generated is committed.
 
 ## Decisions for the owner
 1. **Zone fares with conditions.** A fare rule that names two zones and also a route, or a zone the ride must pass through, is priced as if it had no condition. Where two fares price the same zones, the later one wins; reduced fares take the last row too. The old parser did all of this. Zone pairs are keyed `from-to`, so when two rules' pairs make the same key (`A-B` to `C`, `A` to `B-C`) the policy is `none` rather than one pair's price for both. _Depends on it:_ showing fares for a second system. Decide before then.
@@ -133,7 +153,7 @@ Compare the two `packages/data/generated/caltrain.json` (only `fetchedAt` may di
    | `/systems/<id>/` | 22.5 | 22.6 | 45 |
 
    Every page is in budget; the home page has 1.4 KB of its 45 KB left. _Depends on it:_ nothing, unless the growth is unwanted. Writing the system lists twice again would take back the registry's `mode`, but not the pricing function, which the map needs to price a ride through the policy.
-3. **The first weekly `gtfs-refresh` may fail** on one of the view's new checks (next section). _Depends on it:_ the site keeps its current schedule until the cause is fixed, and that schedule ends on 2027-01-31. Running the comparison above, or `gtfs-refresh` soon after merging, finds out early.
+3. **A later `gtfs-refresh` may fail** on one of the view's new checks (next section). The real feed passes them all today: version `20261113`, read on 2027-01-02, and the schedule it gives is the committed one but for `fetchedAt`. That feed ends on 2027-01-31, so the one that replaces it is the first the checks haven't seen. _Depends on it:_ if that one fails, the site keeps its current schedule, which ends the same day, until the cause is fixed.
 4. **Calls with no time are dropped** and noted, since filling one in would invent a time. _Depends on it:_ a feed that times only some stops will show fewer calls per trip. None of the five reads above had any.
 
 No key is needed for this package. Live data for Metrolink, MTS and NCTD needs each agency's own key (the spec's "What follows").
