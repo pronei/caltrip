@@ -56,7 +56,7 @@ In order:
 `/sac/stations/` lists SacRT's two lines and 55 stations from Sacramento's network file.
 
 - **One system, so no chips,** and no card of lines: they show from two systems up. The count stays in the search bar on a phone, since no chip has it.
-- **Search finds stations only.** No places and no "Near me" until the region has a gazetteer (`has.search`).
+- **Places and "Near me"** work as in the Bay, against Sacramento's own gazetteer and stations: a card lists the three nearest SacRT stations and no Plan links, and a far place is "A long way from SacRT light rail." A region with no gazetteer (`has.search`) has neither, and its search finds stations only.
 - **A row's link** is the station's address in this list (`/sac/stations/?station=<id>`), until its stations have pages.
 - **The small print** names the feed: "Stations, lines and times from Sacramento Regional Transit’s GTFS, version January_2027, for January 3 to April 3, 2027."
 
@@ -79,8 +79,12 @@ Data and the rule for which stations a card lists: [`../data/places.md`](../data
 - A card lists the three nearest Caltrain stations with straight-line distances, and "Plan from here" / "Plan to here" for the nearest. Past 5 miles: "A long way from the Caltrain line."
 - BART and VTA light rail stations are plain text with a distance: no links, times or fares. No travel times anywhere.
 - Sources in small print under the cards.
+- In a region without a main railway a card lists the three nearest of all its stations, as links to them. Plan links show only where the region has a planner.
+- Nothing found, and more than one region to name: the sentence under "No place matches either" ends "Caltrip covers the Bay Area and Sacramento." The regions named are those the switch offers and the page's own, so no Bay page names an unlisted one.
 - If the data can't load, station matches still work and one line says "Places need a connection the first time." A failed load is tried again on the next keystroke.
 
 ### Near me
 
 A script-only button in the search bar. It asks only on click, and the position stays on the device and is saved nowhere. While asking it is `aria-disabled`, not `disabled`, so focus stays. One `role="status"` line has the result, or words for refused, unavailable, timed out, unsupported and offline: a failed file load is the network's doing, not the device's.
+
+**Outside the region** (off its box, and more than 5 miles from every station of its own) no station is listed: "None of these stations is near you. Caltrip covers the Bay Area and Sacramento." Where the position is in another of those regions, a link under it goes to "Stations in the Bay Area". In the region's box but far from its stations, the nearest are listed with the far note, as before.
