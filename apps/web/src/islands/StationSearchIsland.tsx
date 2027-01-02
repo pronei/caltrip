@@ -22,7 +22,7 @@ const NO_LINES: ReadonlySet<string> = new Set();
 type Pane = typeof import("../stations/StationPane").default;
 let chunk: Promise<Pane> | null = null;
 /** The pane's code, asked for as soon as a pointer, a finger or the focus is on the list. A failed load is tried again. */
-const loadPane = () => (chunk ??= import("../stations/StationPane").then((m) => m.default, (e) => { chunk = null; throw e; }));
+const loadPane = () => (chunk ??= import("../stations/paneChunk").then((m) => m.stationPane()).catch((e) => { chunk = null; throw e; }));
 const warm = () => void loadPane().catch(() => {});
 /** Puts a station (or none) in the address: in an entry of its own, marked so that closing goes back over it, or in this one. */
 const address = (id: string | null, own?: boolean) =>
