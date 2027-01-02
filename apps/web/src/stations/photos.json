@@ -1,0 +1,318 @@
+{
+  "san-francisco": {
+    "src": "/stations/photos/caltrain-san-francisco.webp",
+    "alt": "San Francisco’s terminal from above: trains side by side at long platforms that end at the station building, with the city and the bay beyond.",
+    "by": "InvadingInvader",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:4th_and_King_Station.jpg",
+    "year": 2022
+  },
+  "22nd-street": {
+    "src": "/stations/photos/caltrain-22nd-street.webp",
+    "alt": "A red and white electric train at 22nd Street’s platform, in the shade of the freeway that passes over it.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Southbound_Caltrain_train_at_22nd_Street_station%2C_January_2026.jpg",
+    "year": 2026
+  },
+  "bayshore": {
+    "src": "/stations/photos/caltrain-bayshore.webp",
+    "alt": "Bayshore’s footbridge between two glass and steel towers, high over the tracks, with a train coming in under it.",
+    "by": "4300streetcar",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Caltrain_train_146_at_Bayshore_January_2026.jpg",
+    "year": 2026,
+    "focus": [
+      0.5,
+      0.4
+    ]
+  },
+  "south-san-francisco": {
+    "src": "/stations/photos/caltrain-south-san-francisco.webp",
+    "alt": "South San Francisco’s island platform from the overpass, with a train on its left and clouds over the hills.",
+    "by": "Fullmetal2887",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:South_San_Francisco_Caltrain_station_from_Grand_Avenue_overpass.jpg",
+    "year": 2021
+  },
+  "san-bruno": {
+    "src": "/stations/photos/caltrain-san-bruno.webp",
+    "alt": "San Bruno’s raised platform under the overhead wires, with an electric train at its far end.",
+    "by": "4300streetcar",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:San_Bruno_Caltrain_station_January_2026.jpg",
+    "year": 2026
+  },
+  "millbrae": {
+    "src": "/stations/photos/caltrain-millbrae.webp",
+    "alt": "A red and white electric train at Millbrae, seen from above, beside the station’s long canopy and its covered stairs.",
+    "by": "4300streetcar",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Caltrain_train_137_at_Millbrae_station_January_2026_3.jpg",
+    "year": 2026,
+    "focus": [
+      0.5,
+      0.4
+    ]
+  },
+  "broadway": {
+    "src": "/stations/photos/caltrain-broadway.webp",
+    "alt": "The striped end car of a diesel train between Broadway’s two low platforms, with a small shelter on the right.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Southbound_train_at_Broadway_station%2C_August_2018.JPG",
+    "year": 2018
+  },
+  "burlingame": {
+    "src": "/stations/photos/caltrain-burlingame.webp",
+    "alt": "Burlingame’s yellow mission-style station, with a tiled tower and a row of arches, across the tracks.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Burlingame_station_building_from_northbound_platform%2C_August_2018.JPG",
+    "year": 2018
+  },
+  "san-mateo": {
+    "src": "/stations/photos/caltrain-san-mateo.webp",
+    "alt": "San Mateo’s station building and its two platforms from above, with a bright mural on the wall across the tracks.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:San_Mateo_station_from_garage_(2)%2C_August_2018.JPG",
+    "year": 2018,
+    "focus": [
+      0.5,
+      0.35
+    ]
+  },
+  "hayward-park": {
+    "src": "/stations/photos/caltrain-hayward-park.webp",
+    "alt": "Hayward Park’s red brick platform running beside the track toward a road bridge.",
+    "by": "Mike Linksvayer",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Hayward_Park_Caltrain.jpg",
+    "year": 2009
+  },
+  "hillsdale": {
+    "src": "/stations/photos/caltrain-hillsdale.webp",
+    "alt": "A red and white electric train at Hillsdale’s wide island platform, behind a pair of Clipper readers.",
+    "by": "4300streetcar",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Caltrain_train_633_at_Hillsdale_January_2026.jpg",
+    "year": 2026
+  },
+  "belmont": {
+    "src": "/stations/photos/caltrain-belmont.webp",
+    "alt": "A red and white electric train beside Belmont’s raised platform, with its peaked shelter and the hills behind.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Northbound_train_at_Belmont_station_(1)%2C_January_2026.jpg",
+    "year": 2026
+  },
+  "san-carlos": {
+    "src": "/stations/photos/caltrain-san-carlos.webp",
+    "alt": "Two red and white electric trains side by side at San Carlos, with a pointed shelter on the platform.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Two_trains_at_San_Carlos_station%2C_August_2025.jpg",
+    "year": 2025
+  },
+  "redwood-city": {
+    "src": "/stations/photos/caltrain-redwood-city.webp",
+    "alt": "A diesel train by Redwood City’s brick platform, across the tracks from a white clock tower and autumn trees.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Northbound_train_leaving_Redwood_City_station%2C_November_2018.JPG",
+    "year": 2018
+  },
+  "menlo-park": {
+    "src": "/stations/photos/caltrain-menlo-park.webp",
+    "alt": "Menlo Park’s Victorian station building, cream with carved gables and a mossy roof, with palms behind it.",
+    "by": "Ron Reiring",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Menlo_Park_station_building%2C_January_2010.jpeg",
+    "year": 2010
+  },
+  "palo-alto": {
+    "src": "/stations/photos/caltrain-palo-alto.webp",
+    "alt": "A red and white electric train at Palo Alto, beside the long, low station building and a sign with the station’s name.",
+    "by": "DJTechYT",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Caltrain_EMU_at_Palo_Alto_Station.jpg",
+    "year": 2026
+  },
+  "stanford": {
+    "src": "/stations/photos/caltrain-stanford.webp",
+    "alt": "The two bare platforms at Stanford, on either side of the tracks, with oaks behind a fence.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Platforms_at_Stanford_station%2C_July_2018.JPG",
+    "year": 2018
+  },
+  "california-avenue": {
+    "src": "/stations/photos/caltrain-california-avenue.webp",
+    "alt": "California Avenue’s small station building, with pale walls, arched openings and a red tiled roof.",
+    "by": "Constantine Kulikovsky",
+    "licence": "CC BY 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:California_Avenue_train_station%2C_California%2C_USA_2007.jpg",
+    "year": 2007
+  },
+  "san-antonio": {
+    "src": "/stations/photos/caltrain-san-antonio.webp",
+    "alt": "The striped end car of a diesel train by San Antonio’s brick platform, between tall trees.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Southbound_train_leaving_San_Antonio_station%2C_November_2018.JPG",
+    "year": 2018
+  },
+  "mountain-view": {
+    "src": "/stations/photos/caltrain-mountain-view.webp",
+    "alt": "A diesel locomotive with a red and white striped nose at Mountain View’s platform, under the overhead wires.",
+    "by": "DieselPoweredTV",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Caltrain_F40PH-2CAT.jpg",
+    "year": 2024
+  },
+  "sunnyvale": {
+    "src": "/stations/photos/caltrain-sunnyvale.webp",
+    "alt": "A red and white electric train at Sunnyvale, with a tall tower and an arched canopy across the tracks.",
+    "by": "The Sands of Time 0",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Northbound_train_at_Sunnyvale_station%2C_August_2025.jpg",
+    "year": 2025
+  },
+  "lawrence": {
+    "src": "/stations/photos/caltrain-lawrence.webp",
+    "alt": "A red and white electric train at Lawrence’s platform, with a wooden shelter on the right and a road bridge behind.",
+    "by": "RickyCourtney",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:EMU_at_Lawrence_station_01.jpg",
+    "year": 2025
+  },
+  "santa-clara": {
+    "src": "/stations/photos/caltrain-santa-clara.webp",
+    "alt": "Santa Clara’s tiled platform curving along the track, with the old wooden depot on the far side of the line.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:View_from_east_platform_at_Santa_Clara_station%2C_August_2025.jpg",
+    "year": 2025
+  },
+  "college-park": {
+    "src": "/stations/photos/caltrain-college-park.webp",
+    "alt": "College Park’s one small shelter, with its name on a shingled roof, beside a curve of track.",
+    "by": "Pedro Xing",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:College_Park_station_1355_03.JPG",
+    "year": 2012
+  },
+  "san-jose-diridon": {
+    "src": "/stations/photos/caltrain-san-jose-diridon.webp",
+    "alt": "San Jose Diridon’s brick station building, with tall arched windows and a flag in front, across a lawn.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:San_Jose_Diridon_station%2C_November_2019.JPG",
+    "year": 2019,
+    "focus": [
+      0.5,
+      0.45
+    ]
+  },
+  "tamien": {
+    "src": "/stations/photos/caltrain-tamien.webp",
+    "alt": "Tamien’s covered island platform, with a bench in the middle and a train on each side.",
+    "by": "SaarPro",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Tamien_Caltrain_station_2025.jpg",
+    "year": 2025
+  },
+  "capitol": {
+    "src": "/stations/photos/caltrain-capitol.webp",
+    "alt": "Capitol’s single long platform beside the track, with a ramp and small shelters, next to a wide road.",
+    "by": "Pedro Xing",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Capitol_Caltrain_station_1387_05.JPG",
+    "year": 2012
+  },
+  "blossom-hill": {
+    "src": "/stations/photos/caltrain-blossom-hill.webp",
+    "alt": "A diesel locomotive at Blossom Hill’s platform, with a footbridge crossing behind it.",
+    "by": "RickyCourtney",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Blossom_Hill_station.jpg",
+    "year": 2022,
+    "focus": [
+      0.5,
+      0.4
+    ]
+  },
+  "morgan-hill": {
+    "src": "/stations/photos/caltrain-morgan-hill.webp",
+    "alt": "Morgan Hill’s platform and its single track, with a station building and silos in the distance.",
+    "by": "Pedro Xing",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Morgan_Hill_station_1432_09.JPG",
+    "year": 2012,
+    "focus": [
+      0.5,
+      0.35
+    ]
+  },
+  "san-martin": {
+    "src": "/stations/photos/caltrain-san-martin.webp",
+    "alt": "San Martin’s narrow platform beside one track, running straight into the distance under a clear sky.",
+    "by": "Pedro Xing",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:San_Martin_station_1445_05.JPG",
+    "year": 2012,
+    "focus": [
+      0.5,
+      1
+    ]
+  },
+  "gilroy": {
+    "src": "/stations/photos/caltrain-gilroy.webp",
+    "alt": "Gilroy’s pink station building, with a tiled roof and a short tower at each end.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Front_of_Gilroy_station%2C_July_2018.JPG",
+    "year": 2018
+  },
+  "bart:embarcadero-bart": {
+    "src": "/stations/photos/bart-embarcadero-bart.webp",
+    "alt": "A silver BART train at Embarcadero’s underground platform, with the station’s name on a hanging sign.",
+    "by": "Pi.1415926535",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Southbound_BART_train_at_Embarcadero_station%2C_July_2018.jpg",
+    "year": 2018
+  }
+}

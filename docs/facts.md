@@ -19,6 +19,19 @@ Every claim the app makes that isn't from the GTFS schedule or 511's real-time f
 | **On time: less than six minutes late at the last stop** | the map's train cards, `/history/trains` | Caltrain, *Executive Director's Monthly Report*, March 2026 ([media/36863](https://www.caltrain.com/media/36863/download?inline=)), p. 8 and 9, and May 2026 ([media/37156](https://www.caltrain.com/media/37156)); checked 2026-12-08. Ours differs and says so: measured at each train's own last stop, from 511's last prediction rather than Caltrain's arrival records. A train cut short counts as cancelled, as Caltrain counts it |
 | **Which roads are slow, and how much** | the map's traffic layer | TomTom Traffic API flow tiles, credited "© TomTom". Its terms: [`live-service.md`](live-service.md) › Traffic |
 
+## Station photos
+
+The picture at the top of a station's pane. All come from Wikimedia Commons; the list and the tool that fetches them are in [`tools/photos`](../tools/photos/README.md).
+
+- **The rule:** the lead picture of the station's Wikipedia article if it shows the station; otherwise the newest sharp picture in its Commons category. A person looks at each one and writes its alt text. Nothing is chosen by a script.
+- **Which stations:** all 31 of Caltrain's and BART's Embarcadero (chosen 2027-01-02). For Mountain View, Santa Clara and Tamien the article's lead didn't serve (a ramp, riders close to the camera, VTA's platform), so each has one from its category.
+- **Licences taken:** public domain, CC0, CC BY and CC BY-SA. The tool refuses any other.
+- **The credit:** "Photo: *author* · *licence, year* · Wikimedia Commons · cropped". The author links to the picture's page on Commons, the licence to its deed. The year is when it was taken, as Commons gives it.
+- **A train in its operator's colours may be in the picture.** The rule against logos is about what Caltrip draws; a photograph shows the place as it is.
+- **No picture whose subject is a person who can be recognised.** Riders in the distance or from behind may be in it.
+- **Old pictures:** some are from before electric service (College Park, Capitol, Morgan Hill and San Martin from 2012, California Avenue from 2007). The credit's year says so.
+- **To take one down** when its author or anyone in it asks: delete its entry and run the tool, as its README says. Nothing else depends on it.
+
 ## In the fixture only (illustrative)
 
 | claim | status |

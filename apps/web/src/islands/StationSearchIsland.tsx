@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LatLon, Place, PlaceGroup, Stop } from "@caltrip/data";
 import { SYSTEMS } from "@caltrip/data/network";
 import { Icon, Search, useShunt } from "@caltrip/ui";
@@ -8,6 +8,7 @@ import { LineCard } from "../stations/LineCard";
 import { List } from "../stations/List";
 import { groupsOf, linesOf, onlyMatch, tally, type Filter, type Group } from "../stations/model";
 import { foundStatus, NearYou, PlacesFound, type Caltrain, type Where } from "../stations/Places";
+import { addressWith, stationFromAddress } from "../stations/pane";
 import { SystemChips } from "../stations/SystemChips";
 import { useLineCard } from "../stations/useLineCard";
 import s from "./StationSearchIsland.module.css";
@@ -18,6 +19,86 @@ type Located = { state: "idle" | "asking" } | { state: "found"; reach: Where } |
 type Loaded = { places: Place[]; others: Stop[] } & Query;
 
 const NO_LINES: ReadonlySet<string> = new Set();
+type Pane = typeof import("../stations/StationPane").default;
+let chunk: Promise<Pane> | null = null;
+/** The pane's code, asked for as soon as a pointer, a finger or the focus is on the list. A failed load is tried again. */
+const loadPane = () => (chunk ??= import("../stations/paneChunk").then((m) => m.stationPane()).catch((e) => { chunk = null; throw e; }));
+const warm = () => void loadPane().catch(() => {});
+/** Puts a station (or none) in the address: in an entry of its own, marked so that closing goes back over it, or in this one. */
+const address = (id: string | null, own?: boolean) =>
+  history[own ? "pushState" : "replaceState"](own ? { pane: 1 } : history.state, "", location.pathname + addressWith(location.search, id));
+
+/**
+ * The station open in the pane, held by the address (`?station=`). A row adds one history entry and every way of
+ * closing goes back over it, so Back closes the pane and none pile up; another station opened from the pane takes the
+ * entry's place. Opened at its address there is no entry of ours to go back over, so closing rewrites the address.
+ */
+function useStationPane(list: StationsList) {
+  const [Pane, setPane] = useState<{ C: Pane } | null>(null);
+  const [station, setStation] = useState<number | null>(null);
+  /** The row it was opened from, and the row asked for last: a slow load opens only that one. */
+  const from = useRef<HTMLElement | null>(null), asked = useRef<HTMLElement | null>(null);
+  /** Going back is not done when it is asked for; a second close meanwhile would leave the page. */
+  const going = useRef(false);
+
+  useEffect(() => {
+    const read = () => {
+      going.current = false;
+      const i = stationFromAddress(location.search, list);
+      if (i === null) {
+        if (/[?&]station=/.test(location.search)) address(null);
+        return setStation(null);
+      }
+      loadPane().then((C) => {
+        if (stationFromAddress(location.search, list) !== i) return; // gone back from before its code came
+        setPane({ C });
+        setStation(i);
+      }, () => {});
+    };
+    read();
+    addEventListener("popstate", read);
+    return () => removeEventListener("popstate", read);
+  }, [list]);
+
+  const open = useCallback((i: number, row: HTMLAnchorElement) => {
+    asked.current = row;
+    loadPane().then((C) => {
+      if (asked.current !== row) return;
+      asked.current = null;
+      row.focus({ preventScroll: true }); // Safari doesn't focus a link that is clicked
+      from.current = row;
+      address(list.stations[i]!.id, true);
+      setPane({ C });
+      setStation(i);
+    }, () => { location.href = row.href; });
+  }, [list]);
+  const change = (i: number) => {
+    address(list.stations[i]!.id);
+    setStation(i);
+  };
+  const close = () => {
+    if (going.current) return;
+    if (history.state?.pane) {
+      going.current = true;
+      return history.back();
+    }
+    address(null);
+    setStation(null);
+  };
+
+  // Closed: back to the row it was opened from, or opened at its address, to that station's row.
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (station === null && last.current !== null) {
+      (from.current ?? document.querySelector<HTMLElement>(`[data-row$="|${list.stations[last.current]!.id}"] a`))?.focus();
+      from.current = null;
+    }
+    last.current = station;
+  }, [station]);
+
+  return { open, pane: Pane ? <Pane.C list={list} station={station} onClose={close} onStation={change} /> : null };
+}
+
 /** What Shunt follows: every row, every line's head and every system's. */
 const keysOf = (groups: Group[]) => [...new Set(groups.map((g) => `s|${g.system}`)), ...groups.flatMap((g) => [g.key, ...g.rows.map((r) => r.key)])];
 /** "Dec 21, 2026", from the network file's date. */
@@ -28,7 +109,7 @@ const builtOn = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateStri
  * narrows by name as you type, in any system. Under the list, places from the gazetteer (fetched on the first
  * keystroke, never bundled) with their nearest stations in a straight line: Caltrain's, and BART's and VTA light rail's
  * where they are nearer. "Near me" asks for the position only on a press and keeps it nowhere. The list is plain links
- * and the form GETs ?q=, so it works without script.
+ * and the form GETs ?q=, so it works without script. With it, a row opens its station in the pane (`useStationPane`).
  */
 export default function StationSearchIsland({ list, stations }: Props) {
   const [filter, setFilter] = useState<Filter>({ q: "", system: "all", off: NO_LINES });
@@ -40,6 +121,7 @@ export default function StationSearchIsland({ list, stations }: Props) {
   const { q } = filter;
   const multi = useMemo(() => new Set(SYSTEMS.filter((x) => linesOf(list, x).length > 1)), [list]);
   const card = useLineCard(multi);
+  const { open: openStation, pane } = useStationPane(list);
   /** What pressed a chip: a click doesn't say in every browser. "" is the keyboard. */
   const pointer = useRef("");
   const finder = useRef<HTMLDivElement>(null);
@@ -155,7 +237,9 @@ export default function StationSearchIsland({ list, stations }: Props) {
       </div>
       <p className={s.note} role="status">{status}</p>
       {located.state === "found" ? <NearYou reach={located.reach} /> : null}
-      <List list={list} groups={shown} q={q} leaving={leaving} arriving={arriving} />
+      <div onPointerOver={warm} onTouchStart={warm} onFocusCapture={warm}>
+        <List list={list} groups={shown} q={q} leaving={leaving} arriving={arriving} onOpen={openStation} />
+      </div>
       {settled && allOff ? (
         <div className={s.empty}>
           <p className="ct-text-heading">Every line here is switched off</p>
@@ -172,6 +256,7 @@ export default function StationSearchIsland({ list, stations }: Props) {
       {found.length ? <PlacesFound groups={near} others={Boolean(loaded?.others.length)} /> : null}
       {needle && places === "failed" ? <p className={s.fine}>Places need a connection the first time.</p> : null}
       <p className={s.fine}>Stations and lines from 511's regional GTFS, built {builtOn(list.built)}.</p>
+      {pane}
     </div>
   );
 }

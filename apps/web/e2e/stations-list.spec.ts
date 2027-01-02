@@ -399,7 +399,8 @@ test.describe("the card of a system's lines", () => {
     await expect(card(page, "Muni Metro")).toHaveCount(0);
     await page.evaluate(() => scrollTo(0, 0));
     await page.touchscreen.tap(at.x, at.y);
-    await expect(page).toHaveURL(new RegExp(at.href.replace(/[?]/g, "\\?")));
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("station")).toBe(at.href.split("?stop=")[1]);
     await ctx.close();
   });
   test("a laptop with a touch screen: a mouse hover opens it, a touch tap follows the touch rules", async ({ browser }) => {

@@ -1,0 +1,14 @@
+{
+  "name": "@caltrip/photo-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fetches the station photos chosen by hand from Wikimedia Commons, crops them, and writes what their credits need.",
+  "scripts": {
+    "photos": "node build.mjs",
+    "check": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}

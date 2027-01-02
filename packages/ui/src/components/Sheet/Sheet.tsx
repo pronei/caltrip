@@ -42,6 +42,13 @@ export type SheetProps = {
   side?: "bottom" | "right" | "auto";
   /** `fixed` to the viewport (default) or `absolute` inside a positioned parent such as the map. */
   position?: "fixed" | "absolute";
+  /**
+   * Modal at any side and height: a scrim covers the page, which is inert and doesn't scroll while the sheet is open, and
+   * Tab stays inside. A press on the scrim closes it, as Close and Escape do. Not for a `persistent` sheet.
+   */
+  scrim?: boolean;
+  /** The side panel's width: `pane` is 400px (default), `wide` 480px. */
+  size?: "pane" | "wide";
   children?: ReactNode;
   className?: string;
 };
@@ -58,13 +65,39 @@ function byKeyboard(el: Element) {
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
+/**
+ * Makes everything on the page but `keep` and what holds it inert, and returns what undoes it. What was inert already is
+ * left alone, then and after. The attribute is set by hand: React 18 and 19 treat the `inert` prop differently.
+ */
+function coverPage(keep: Element): () => void {
+  const covered: Element[] = [];
+  for (let el: Element | null = keep; el && el !== document.body; el = el.parentElement) {
+    for (const x of el.parentElement?.children ?? []) {
+      if (x === el || x.hasAttribute("inert") || x.hasAttribute("data-sheet-scrim")) continue;
+      x.setAttribute("inert", "");
+      covered.push(x);
+    }
+  }
+  return () => covered.forEach((x) => x.removeAttribute("inert"));
+}
+
+/** Stops the page scrolling behind a scrim without moving it: where its scrollbar took room, the room stays. */
+function holdScroll(): () => void {
+  const { style, clientWidth } = document.documentElement;
+  const was = [style.overflow, style.scrollbarGutter] as const;
+  if (innerWidth > clientWidth) style.scrollbarGutter = "stable";
+  style.overflow = "hidden";
+  return () => { [style.overflow, style.scrollbarGutter] = was; };
+}
+
 /** The Platform: a bottom sheet that opens like train doors, or a side panel on desktop. */
-export function Sheet({ open, onClose, persistent = false, title, subtitle, label, height = "half", onHeightChange, glance, side = "bottom", position = "fixed", children, className }: SheetProps) {
+export function Sheet({ open, onClose, persistent = false, title, subtitle, label, height = "half", onHeightChange, glance, side = "bottom", position = "fixed", scrim = false, size = "pane", children, className }: SheetProps) {
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
   const wasOpen = useRef(open);
   const returnTo = useRef<HTMLElement | null>(null);
-  const modal = !persistent && height === "full" && side === "bottom";
+  const covers = scrim && !persistent;
+  const modal = covers || (!persistent && height === "full" && side === "bottom");
   const body = useRef<HTMLDivElement>(null);
   /** The handle's button, or at peek the glance's that stands in for it: both hidden where `auto` is the side pane. */
   const handle = useRef<HTMLButtonElement>(null);
@@ -85,6 +118,13 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
     check();
     return () => ro.disconnect();
   }, [open, children]);
+
+  // Before focus moves in, and undone before it goes back: a covered page can't take it.
+  useEffect(() => {
+    if (!open || !covers || !ref.current) return;
+    const uncover = coverPage(ref.current), release = holdScroll();
+    return () => { uncover(); release(); };
+  }, [open, covers]);
 
   // Focus moves in when the sheet opens (and on first render only if it is modal, so a peek sheet on page load never steals focus); it returns on close.
   useEffect(() => {
@@ -112,7 +152,9 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
     if (!open || persistent) return;
     const onKey = (e: KeyboardEvent) => {
       const inside = ref.current?.contains(document.activeElement);
-      if (e.key === "Escape" && inside) onClose?.();
+      // Over a scrim the sheet is all there is: its keys work even when what had focus inside it has gone.
+      if (e.key === "Escape" && (inside || covers)) onClose?.();
+      if (e.key === "Tab" && covers && !inside) { e.preventDefault(); (ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? ref.current)?.focus(); }
       // A modal sheet keeps Tab inside itself.
       if (e.key === "Tab" && modal && inside && ref.current) {
         const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -122,9 +164,10 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, modal, persistent, onClose]);
+    // On the window, past the document, where a card open inside the sheet (lib/popover.ts) takes its own Escape and stops it.
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, modal, covers, persistent, onClose]);
 
   if (!present) return null;
   const bottom = side !== "right";
@@ -148,7 +191,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
     const bottomInContent = e.target.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
     if (bottomInContent > el.clientHeight + 1) onHeightChange?.("full");
   };
-  return (
+  const panel = (
     <section
       ref={ref}
       role={persistent ? undefined : "dialog"}
@@ -156,7 +199,7 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : label}
       tabIndex={persistent ? undefined : -1}
-      className={cx(s.root, s[side], bottom && s[height], s[position], persistent && s.persistent, glancing && s.glancing, "ct-motion", leaving ? "ct-depart" : "ct-arrive", className)}
+      className={cx(s.root, s[side], bottom && s[height], s[position], size === "wide" && s.wide, persistent && s.persistent, glancing && s.glancing, "ct-motion", leaving ? "ct-depart" : "ct-arrive", className)}
       onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) presence.done(); }}
     >
       {glancing ? (
@@ -193,5 +236,12 @@ export function Sheet({ open, onClose, persistent = false, title, subtitle, labe
       </header>
       <div ref={body} className={s.body} tabIndex={scrolls ? 0 : undefined} onFocus={onFocus}>{children}</div>
     </section>
+  );
+  if (!covers) return panel;
+  return (
+    <>
+      <div data-sheet-scrim="" aria-hidden="true" className={cx(s.scrim, s[position], "ct-motion", leaving ? "ct-depart" : "ct-arrive")} onClick={(e) => { if (!leaving && e.detail < 2) onClose?.(); /* the second click of a double click opened it; it doesn't close it */ }} />
+      {panel}
+    </>
   );
 }
