@@ -66,7 +66,7 @@ export function PaneSchedule({ file }: { file: PaneFile }) {
           {board.ways.map(({ way, rows, next }, i) => (rows.length || next || board.covers === "in") ? (
             <div key={i} className={d.way}>
               <h4 id={`pane-way-${i}`} className={`ct-text-label ${d.label}`}>
-                <span className={c.dot} style={{ "--line": way.color } as CSSProperties} aria-hidden="true" /> {way.label} toward {way.toward}
+                <span className={c.dot} style={{ "--line": way.color } as CSSProperties} aria-hidden="true" /> {way.label} to {way.toward}
               </h4>
               {rows.length ? (
                 <ul className={s.card} aria-labelledby={`pane-way-${i}`}>
@@ -87,7 +87,7 @@ export function PaneSchedule({ file }: { file: PaneFile }) {
               )}
             </div>
           ) : null)}
-          {oneWay.map((w) => <p key={w.said} className={d.why}>{w.label} trains leave here only toward {w.toward}.</p>)}
+          {oneWay.map((w) => <p key={w.said} className={d.why}>{w.label} trains run only to {w.toward} from here.</p>)}
           <p className={d.why}>
             Caltrip has no live data for {schedule!.by} yet, and no fares for it.
             {file.fares ? <> <a href={file.fares} rel="external">{schedule!.by}’s fares</a></> : null}

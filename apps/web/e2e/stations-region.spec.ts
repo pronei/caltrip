@@ -41,7 +41,7 @@ async function showsNext(page: Page, station: { id: string; name: string }, now:
   await expect(pane(page, name).getByText(/^From SacRT’s published schedule, .+ to .+ 20\d\d\.$/)).toBeVisible();
   expect(want.ways.length).toBeGreaterThan(0);
   for (const { way, rows } of want.ways) {
-    const got = await rowsOf(page, name, `${way.label} toward ${way.toward}`);
+    const got = await rowsOf(page, name, `${way.label} to ${way.toward}`);
     expect(got.map((t) => plain(t).replace(/ (in .*|Now)$/, "")), way.toward).toEqual(rows.map((r) => `${clock(r.departs)} to ${r.to}`));
     expect(got.every((t) => / (in \d.* min|Now)$/.test(t))).toBe(true);
   }
@@ -88,7 +88,7 @@ for (const size of [DESK, PHONE]) {
       for (const label of new Set(ways.map((w) => w.way.label))) {
         const mine = ways.filter((w) => w.way.label === label);
         expect(mine).toHaveLength(1);
-        await expect(pane(page, short(ONE.name)).getByText(`${label} trains leave here only toward ${mine[0]!.way.toward}.`)).toBeVisible();
+        await expect(pane(page, short(ONE.name)).getByText(`${label} trains run only to ${mine[0]!.way.toward} from here.`)).toBeVisible();
       }
     });
   });

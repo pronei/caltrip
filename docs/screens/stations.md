@@ -62,10 +62,10 @@ In order:
 
 **The pane's Departures** (`stations/PaneSchedule.tsx`) are for any system whose published timetable Caltrip has and whose live times it doesn't. Caltrain's pane keeps its own part.
 
-- **Each line each way,** "Blue toward CRC", with the next three trains: the time, where that train ends (it can be short of the line's end), and the minutes to it. A train shows through its own minute. Trains after midnight belong to the night before, as the schedule has them.
+- **Each line each way,** "Blue to CRC", with the next three trains: the time, where that train ends (it can be short of the line's end), and the minutes to it. A train shows through its own minute. Trains after midnight belong to the night before, as the schedule has them.
 - **Above them, whose times they are:** "From SacRT’s published schedule, January 3 to April 3, 2027."
 - **The day's service is the calendars',** holidays included: "Today runs on the Sunday schedule." (Monday, January 18, 2027). After the last train, "No more trains today" and "Next: Thursday 4:02 AM, to CRC.". Outside the feed's dates the pane says so, and shows no train as today's.
-- **A line that leaves one way only** (a downtown stop with one platform, the end of a line) says so: "Gold trains leave here only toward Sacramento Valley."
+- **A line that leaves one way only** (a downtown stop with one platform, the end of a line) says so: "Gold trains run only to Sacramento Valley from here."
 - **What it lacks:** "Caltrip has no live data for SacRT yet, and no fares for it.", with a link to SacRT's own fares. Never "No live data right now", which means an outage. No track, delay or Plan button.
 - **Employee Platform** is listed, and its pane says "Trains stop here without letting riders on or off, by the published schedule."
 
