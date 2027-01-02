@@ -43,10 +43,10 @@ This answers the roadmap's open question for "Stations: every system" (what a BA
 
 ## The list
 
-- **Order:** systems in `SYSTEMS`' order; within a system its lines in the key's order (`byKeyName`); within a line its stops in travel order. Caltrain is one group, north to south, each row saying its zone.
-- **A group's head:** the line's own colour as a dot, "BART · Red" as the `h2` (Caltrain's is "Caltrain"), its two ends ("Richmond to Millbrae"), and the count with the system's noun ("19 stations", "9 stops", "2 terminals").
-- **Stops on no line's list** (12 of Muni's today, `docs/data/network.md` › Stations) are one last group, "On no line in this week's data", so all of them are on the page.
-- **A row** is a link, at least 44px tall: the system's mark, the name, then where a rider can change (the other systems' marks, named for a screen reader), this system's other lines here as dots (named too), and for Caltrain "Zone 2" or "No regular service". From 960px rows run in columns.
+- **Order:** systems in `SYSTEMS`' order; within a system its lines in the key's order (`byKeyName`); within a line its stops in travel order. Caltrain is one line, north to south, each row saying its zone. **Grouped by system, each line one unbroken list (owner, 2027-01-02);** as built: [`../screens/stations.md`](../screens/stations.md) › The index.
+- **A system's head:** its mark, its name as the `h2`, how many lines, and how many stations with the system's noun. **A line's head** under it: the line's own colour as a dot, "Red" as the `h3`, its count, its two ends ("Millbrae to Richmond").
+- **Stops on no line's list** (12 of Muni's today, `docs/data/network.md` › Stations) end their system's section as "Other stops", with why, so all of them are on the page.
+- **A row** is a link, at least 44px tall: the name (the system's mark is on its head only, **owner, 2027-01-02**), then where a rider can change (the other systems' marks, named for a screen reader), this system's other lines here as dots (named too), and for Caltrain "Zone 2" or "No regular service". Lines stand side by side, at least 270px each; a system's only line wraps into the same columns.
 - **The count** leads the page: "298 stations, stops and terminals on six systems", from the data, never typed.
 - **Fine print** under the list: "Stations and lines from 511's regional GTFS, built <date>."
 
