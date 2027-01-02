@@ -1,7 +1,10 @@
 /**
  * Places riders type into search, and the stops they map to. The gazetteer is a static file
- * (apps/web/public/places/places.json, built by tools/map/build-places.mjs); nothing here geocodes.
+ * (apps/web/public/places/places.json, or a region's own; built by tools/map/build-places.mjs); nothing here geocodes.
  */
+
+import { systemEntry } from "../core/registry.ts";
+import type { SystemId } from "../network/types.ts";
 
 /** What a place is. `zip` is a US Census ZIP Code Tabulation Area; the rest are OpenStreetMap features. */
 export type PlaceKind =
@@ -25,13 +28,19 @@ export interface LatLon {
   lon: number;
 }
 
-/** Who runs a stop. Caltrain's stations are the answer to "where do I catch the train"; BART and VTA light rail are the nearer answer for much of the East Bay and the Santa Clara Valley. */
-export type Agency = "caltrain" | "bart" | "vta";
+/**
+ * Who runs a stop, by the registry's id. In the Bay, Caltrain's stations are the answer to "where do I catch the train", and
+ * BART and VTA light rail the nearer answer for much of the East Bay and the Santa Clara Valley.
+ */
+export type Agency = SystemId;
 
-/** How an agency is named in words, wherever its stops are listed. */
-export const AGENCY_LABEL: Record<Agency, string> = { caltrain: "Caltrain", bart: "BART", vta: "VTA light rail" };
+/** How an agency is named in words, wherever its stops are listed: as the registry names it. */
+export const agencyLabel = (id: Agency): string => systemEntry(id)?.name ?? id;
 
-/** A stop any agency serves: a Caltrain station, or a BART or VTA light-rail station from apps/web/public/places/stops.json. */
+/** The names the Bay's search uses. */
+export const AGENCY_LABEL = { caltrain: agencyLabel("caltrain"), bart: agencyLabel("bart"), vta: agencyLabel("vta") };
+
+/** A stop any agency serves: a Caltrain station, or one from a region's stops file (`/places/stops.json`, `/sac/places/stops.json`). */
 export interface Stop extends LatLon {
   id: string;
   name: string;
@@ -47,6 +56,6 @@ export interface NearStop<S extends Stop = Stop> {
   metres: number;
   /** Which way the stop lies from the place. */
   direction: Compass;
-  /** Set by `reachOf` on a Caltrain station that is also a BART or VTA station (Millbrae, San José Diridon), labelled in words. */
+  /** Set by `reachOf` on a station that is also another agency's (Millbrae, San José Diridon), labelled in words. */
   also?: { agency: Agency; label: string }[];
 }

@@ -6,14 +6,23 @@ Builds the live map's static assets (docs/map.md). None of this runs in `pnpm bu
 | --- | --- | --- |
 | `pnpm --filter @caltrip/map-tools tiles:dev` | `apps/web/public/map/dev.pmtiles`: the Bay at z7–10, committed, ≤ 2 MB (now 0.55 MB) | network |
 | `pnpm --filter @caltrip/map-tools tiles` | `tools/map/dist/caltrain-corridor.pmtiles`: the Bay at z7–14 for Cloudflare R2, ≤ 40 MB (now 8.3 MB) | network |
+| the same two with `--region=sac` | `apps/web/public/map/dev-sac.pmtiles` (now 0.14 MB) and `tools/map/dist/sac.pmtiles` (now 0.97 MB), same budgets | network |
 | `pnpm --filter @caltrip/map-tools glyphs` | `apps/web/public/map/fonts/<stack>/<range>.pbf` and the font's `OFL.txt` | network |
 | `pnpm --filter @caltrip/map-tools corridor` | `apps/web/src/map/data/corridor.json`: the drawn line and each station's place on it | `TRANSIT_511_API_KEY` |
 | `pnpm --filter @caltrip/map-tools network` | `packages/data/generated/network.json` (≤ 150 KB gzip), `network-timetables.json` (≤ 60 KB gzip) and `apps/web/public/places/stops.json` (≤ 15 KB gzip); committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`, and BART's own public GTFS (no key; `--gtfs-bart=<zip>` for a local copy), whose platform ids go into BART's stations; run `corridor` first |
 | `pnpm --filter @caltrip/map-tools connections` | `apps/web/src/map/data/connections.json` and `apps/web/public/map/connections/<station>.json`; committed by the `network-refresh` workflow | `TRANSIT_511_API_KEY` or `--gtfs-rg=<zip>`; run `corridor` first |
-| `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB) | network (or the cached z7–14 extract and Gazetteer) |
+| `pnpm --filter @caltrip/map-tools places` | `apps/web/public/places/places.json`: the place gazetteer search on Stations reads, ≤ 150 KB gzip (now about 27 KB). With `--region=sac`, `apps/web/public/sac/places/places.json` (now 6.2 KB) | network (or the cached z7–14 extract and Gazetteer) |
 | `pnpm --filter @caltrip/map-tools check` | nothing: checks the committed assets against the budgets | nothing |
 
 Downloads are cached in `tools/map/.cache/` (ignored). The 511 key is read from the environment or `apps/web/.env` and never printed; `--gtfs-ct=<zip>` / `--gtfs-rg=<zip>` use local feeds instead, and `--refresh` downloads again.
+
+## Regions
+
+`build-tiles.mjs` and `build-places.mjs` take `--region=<id>`, any region in `packages/data/src/core/registry.ts` with a system built. Without one they build the Bay's, byte for byte as before regions. `lib/paths.mjs` › `regionFiles` says what each region's files are called and which box they are cut to; the site (`apps/web/src/lib/region.ts` › `regionTiles`) uses the same names, and a unit test there holds the two together.
+
+- **Another region** is named by its id and cut to its box in the registry. Sacramento's box stands as it was: the nearest SacRT stop to an edge is 6 km inside. A test fails if a region's station comes within 2 km of its edge.
+- **Its own stations** (here `packages/data/generated/sac/network.json`) are left out of its places as Caltrain's are out of the Bay's. If a refresh of SacRT's schedule adds a station that the gazetteer lists as a place, `check` says so: run `places --region=sac` and commit it.
+- **A new region** needs a row in `check-assets.mjs` › `WHOLE` (the fewest places, and arenas it must have) and its id in `tiles.yml`'s two lists; tests say when either is missing.
 
 ## Tiles
 
@@ -21,19 +30,19 @@ Downloads are cached in `tools/map/.cache/` (ignored). The 511 key is read from 
 
 ### Production tiles on R2
 
-The `tiles` workflow (`.github/workflows/tiles.yml`) builds the z7–14 archive and uploads it; nothing on a devbox needs credentials. Run it from Actions → tiles → Run workflow (optionally with a Protomaps build date). It:
+The `tiles` workflow (`.github/workflows/tiles.yml`) builds the z7–14 archive and uploads it; nothing on a devbox needs credentials. Run it from Actions → tiles → Run workflow, choosing the region (the Bay unless you choose; optionally with a Protomaps build date). Run it once for a new region: its archive goes beside the Bay's as `<id>.pmtiles`, and nothing else has to be set. It:
 
 1. runs `tiles` (fails over the 40 MB budget),
-2. uploads `caltrain-corridor.pmtiles` to the bucket named by the repository variable `R2_BUCKET`, through R2's S3 API at `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` with the secrets `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`,
+2. uploads `caltrain-corridor.pmtiles` (Sacramento: `sac.pmtiles`) to the bucket named by the repository variable `R2_BUCKET`, through R2's S3 API at `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` with the secrets `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`,
 3. sets the bucket's CORS from `r2-cors.json`: `GET` and `HEAD` from any origin (the tiles are public, read-only and carry no credentials, and previews have a new origin each time), the `Range` header allowed, `Content-Range`, `Content-Length` and `ETag` exposed. It tries the R2 token first, then wrangler with `CLOUDFLARE_API_TOKEN`; setting CORS needs a token with R2 bucket-settings permission (an object read/write token is refused). Without one the run warns, and the policy can be pasted by hand in the Cloudflare dashboard (R2 → the bucket → Settings → CORS policy) as:
 
    ```json
    [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["range", "if-match"], "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"], "MaxAgeSeconds": 86400 }]
    ```
 
-4. checks that a ranged request to the public URL (`R2_PUBLIC_URL`) from a browser origin answers `206` with `Access-Control-Allow-Origin`. If Cloudflare's bot protection on the bucket's domain challenges the runner (`cf-mitigated: challenge`), the check can't see the bucket and only warns; check from a browser instead. The map fetches tiles with `fetch()`, which can't answer a challenge, so the domain's security settings should not challenge requests for `/caltrain-corridor.pmtiles`.
+4. checks that a ranged request to the public URL (`R2_PUBLIC_URL`) from a browser origin answers `206` with `Access-Control-Allow-Origin`. If Cloudflare's bot protection on the bucket's domain challenges the runner (`cf-mitigated: challenge`), the check can't see the bucket and only warns; check from a browser instead. The map fetches tiles with `fetch()`, which can't answer a challenge, so the domain's security settings should not challenge requests for the archives.
 
-Pull requests that touch the tile tooling get the same build as a dry run, without uploading.
+Pull requests that touch the tile tooling get the same build as a dry run for every region, without uploading.
 
 Then point the app at the tiles: in the Cloudflare Pages project, set the plain-text environment variable `PMTILES_URL` to `${R2_PUBLIC_URL}/caltrain-corridor.pmtiles` (the variable's value followed by `/caltrain-corridor.pmtiles`) for both Production and Preview. The deploy workflow reads it at build time. Locally, put the same value in `apps/web/.env`. Without it, the map uses the committed z7–10 dev fixture, which it fetches whole, so it works on hosts that don't serve byte ranges, Cloudflare Pages included.
 
@@ -53,7 +62,7 @@ Then point the app at the tiles: in the Cloudflare Pages project, set the plain-
 
 `build-places.mjs` writes the gazetteer that turns "Stanford", "94301" or "SFO" into the nearest stations (docs/data/places.md). There is no geocoder: everything is in one static file, so nothing a rider types leaves the site, and street addresses are not searchable.
 
-- **OpenStreetMap names** come from the `places` and `pois` layers of the raw z7–14 Protomaps extract (the one `tiles` caches as `.cache/protomaps-<build>-z7-14.pmtiles`, before it is cut down; the script extracts it if it isn't there), read at z14. It keeps cities, towns and neighbourhoods, and the points of interest riders ask for: universities and colleges, hospitals, airports (their IATA code becomes an `alt` name), stadiums and arenas (to `min_zoom` 15, so Chase Center, SAP Center and Oakland Arena are in), event venues, museums, attractions, parks the basemap labels by z13, shopping centres and other rail stations. Prominence is Protomaps' `min_zoom` (per-kind limits in `POI_KINDS`). The same name and kind within 2 km is one place; ties are broken in code-unit order, so the machine's locale can't change which twin is kept.
+- **OpenStreetMap names** come from the `places` and `pois` layers of the raw z7–14 Protomaps extract (the one `tiles` caches as `.cache/protomaps-<build>-z7-14.pmtiles`, before it is cut down; the script extracts it if it isn't there), read at z14. Another region's places share its tiles' extract (`-sac-`). It keeps cities, towns and neighbourhoods, and the points of interest riders ask for: universities and colleges, hospitals, airports (their IATA code becomes an `alt` name), stadiums and arenas (to `min_zoom` 15, so Chase Center, SAP Center and Oakland Arena are in), event venues, museums, attractions, parks the basemap labels by z13, shopping centres and other rail stations. Prominence is Protomaps' `min_zoom` (per-kind limits in `POI_KINDS`). The same name and kind within 2 km is one place; ties are broken in code-unit order, so the machine's locale can't change which twin is kept.
 - **What is left out:** depots, yards and rail landuse that Protomaps files as stations (`NOT_A_STATION`; its `railway` kind counts only when the name says Station or Transit Center); school grounds filed as stadiums (running tracks, numbered diamonds, fields, courts, gyms, auditoriums: `NOT_AN_ARENA`); and Caltrain's own stations, matched on name or on being within 400 m of one in `packages/data/generated/caltrain.json`, because the station results already list them. The builder prints what it dropped as Caltrain's own.
 - **ZIP codes** are the internal points of the US Census ZCTA Gazetteer (`--zcta=YYYY`, default 2025; the file is `|`-separated from 2025, tab-separated before).
 

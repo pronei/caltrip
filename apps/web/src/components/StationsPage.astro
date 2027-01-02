@@ -1,10 +1,10 @@
 ---
 // Stations, in any region: every station of its systems by line (islands/StationSearchIsland.tsx). The page's region is
-// the one its address is in; a region without a main railway has no Caltrain stations to measure distances from.
+// the one its address is in; one without a main railway measures places from its stops file instead of Caltrain's stations.
 import Base from "../layouts/Base.astro";
 import StationSearchIsland from "../islands/StationSearchIsland";
 import { feedDates } from "../lib/feed-dates";
-import { regionAt } from "../lib/region";
+import { placeSearch, regionAt } from "../lib/region";
 import { regionNetwork, regionSources } from "../lib/region-network";
 import { STATIONS } from "../lib/schedule";
 import { listOf, served } from "../lib/stationPane";
@@ -28,7 +28,7 @@ const from = sources.length
       <h1 class="ct-text-display page-title">Stations</h1>
       <p class="ct-text-small"><span class="figure">{list.stations.length}</span> {nouns} on {inWords(over[0])} {over[1]}{over[0] === 1 ? "" : "s"}</p>
     </div>
-    <StationSearchIsland client:visible list={list} places={region.has.search} from={from} stations={region.main ? STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) })) : []} />
+    <StationSearchIsland client:visible list={list} places={placeSearch(region)} from={from} stations={region.main ? STATIONS.map(({ id, name, zone, lat, lon }) => ({ id, name, zone, lat, lon, served: served.has(id) })) : []} />
   </div>
 </Base>
 <style>

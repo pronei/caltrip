@@ -1,10 +1,14 @@
 import { REGIONS } from "@caltrip/data/core";
 import sacFile from "@caltrip/data/generated/sac/network.json";
 import { SYSTEMS } from "@caltrip/data/network";
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { describe, expect, it } from "vitest";
 import { feedDates } from "./feed-dates";
-import { COMING, listedRegions, regionAt, regionHref, SITE_REGIONS, siteRegion, systemPages, within } from "./region";
-import { lineEnds, regionNetwork, regionSources } from "./region-network";
+import { regionFiles } from "../../../../tools/map/lib/paths.mjs";
+import { coverage, outside, regionOfPoint } from "./places";
+import { COMING, listedRegions, placeSearch, regionAt, regionHref, regionTiles, SITE_REGIONS, siteRegion, systemPages, within } from "./region";
+import { closedStations, lineEnds, regionNetwork, regionSources, regionStops } from "./region-network";
 import { endName } from "./stationsList";
 
 const bay = regionAt("/"), sac = regionAt("/sac/");
@@ -61,6 +65,55 @@ describe("addresses", () => {
       "/sac/ sacrt",
       "/xx/ sacrt", "/xx/systems/vta vta",
     ]);
+  });
+});
+
+describe("a region's basemap", () => {
+  const hosted = "https://tiles.example/some/caltrain-corridor.pmtiles";
+  it("is the archive PMTILES_URL names for the region at the root", () => {
+    expect(regionTiles(bay, hosted)).toEqual({ url: hosted, whole: false });
+    expect(regionTiles(bay, undefined)).toEqual({ url: "/map/dev.pmtiles", whole: true });
+  });
+  it("is found beside it by name for another region", () => {
+    expect(regionTiles(sac, hosted)).toEqual({ url: "https://tiles.example/some/sac.pmtiles", whole: false });
+    expect(regionTiles(sac, "")).toEqual({ url: "/map/dev-sac.pmtiles", whole: true });
+  });
+  it("has the names the builders give their files, and its dev archive is committed", () => {
+    for (const r of SITE_REGIONS) {
+      const { tiles, places } = regionFiles(r.id);
+      expect(basename(regionTiles(r, hosted).url)).toBe(basename(tiles.hosted));
+      expect(tiles.dev.endsWith(`/public${regionTiles(r).url}`)).toBe(true);
+      expect(existsSync(tiles.dev)).toBe(true);
+      if (r.has.search) expect(places.file.endsWith(`/public${r.files.places}places.json`) && existsSync(places.file)).toBe(true);
+    }
+  });
+});
+
+describe("what place search reads of a region", () => {
+  const sf = { lat: 37.7793, lon: -122.4193 }, downtown = { lat: 38.5816, lon: -121.4944 }, newYork = { lat: 40.71, lon: -74 };
+  it("says what far is far from, and whether Plan starts here", () => {
+    expect(placeSearch(bay)).toMatchObject({ files: "/places/", far: "the Caltrain line", planner: true });
+    expect(placeSearch(sac)).toMatchObject({ files: "/sac/places/", far: "SacRT light rail", planner: false });
+    expect(placeSearch(madeUp)).toBeNull();
+  });
+  it("names the regions the switch offers and its own, so an unlisted one is on no other region's page", () => {
+    expect(coverage(placeSearch(bay)!)).toBe("Caltrip covers the Bay Area.");
+    expect(coverage(placeSearch(sac)!)).toBe("Caltrip covers the Bay Area and Sacramento.");
+    expect(coverage(placeSearch(bay, regions.map((r) => ({ ...r, listed: true })))!)).toBe("Caltrip covers the Bay Area, Sacramento and Made-up.");
+  });
+  it("is outside only away from the region's box and from its stations", () => {
+    const here = placeSearch(sac)!;
+    expect([outside(sf, true, here), outside(downtown, true, here), outside(sf, false, here)]).toEqual([true, false, false]);
+  });
+  it("finds the covered region a position is in", () => {
+    const here = placeSearch(sac)!;
+    expect([sf, downtown, newYork].map((p) => regionOfPoint(p, here)?.href)).toEqual(["/stations/", "/sac/stations/", undefined]);
+  });
+  it("measures from every station riders can board at, as the list names them", () => {
+    const { stops, about } = regionStops(sac), closed = closedStations(sac), net = regionNetwork(sac).stations;
+    expect(stops.map((s) => s.id)).toEqual(net.filter((s) => !closed.has(s.id)).map((s) => s.id));
+    expect(stops.every((s) => s.agency === "sacrt" && s.name === endName(s.name) && s.lat > 38 && s.lon < -121)).toBe(true);
+    expect(about.sources[0]).toEqual({ agency: sacFile.about.sources[0]!.agency, version: sacFile.about.sources[0]!.version });
   });
 });
 

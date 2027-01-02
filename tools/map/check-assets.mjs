@@ -1,33 +1,40 @@
 // Checks the map assets committed to apps/web against docs/map.md, without the network: CI runs it in `pnpm check`.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { openArchive } from "./lib/archive.mjs";
 import { OPPOSITE_PLATFORM_METRES, splitPlatforms } from "./lib/network.mjs";
 import { gzipSync } from "node:zlib";
-import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
+import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, regionFiles, REPO, WEB } from "./lib/paths.mjs";
 import { checkLayout } from "../../packages/data/diagram/check.mjs";
-import { BUILT_SYSTEMS } from "../../packages/data/src/core/registry.ts";
+import { BUILT_SYSTEMS, REGIONS } from "../../packages/data/src/core/registry.ts";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
 const json = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-// Tiles: the dev fixture is z7–10, covering the Bay box, water and roads only, ≤ 2 MB.
-const tiles = join(PUBLIC_MAP, "dev.pmtiles");
-expect(existsSync(tiles), "apps/web/public/map/dev.pmtiles is missing (pnpm --filter @caltrip/map-tools tiles:dev)");
-if (existsSync(tiles)) {
-  const size = statSync(tiles).size;
-  expect(size <= DEV_TILES_MAX_BYTES, `dev.pmtiles is ${(size / 1024 / 1024).toFixed(2)} MB, over the 2 MB budget`);
-  const { archive, close } = await openArchive(tiles);
+// Every region with a system built has its own dev tiles and its own places (lib/paths.mjs › regionFiles).
+const regions = REGIONS.filter((r) => r.built.length).map((r) => regionFiles(r.id));
+const flag = ({ id }) => (id === "bay" ? "" : ` --region=${id}`);
+
+// Tiles: a region's dev fixture is z7–10, covering its box, water and roads only, ≤ 2 MB.
+const tileNotes = [];
+for (const region of regions) {
+  const file = region.tiles.dev, name = basename(file), box = region.tiles.box;
+  expect(existsSync(file), `apps/web/public/map/${name} is missing (pnpm --filter @caltrip/map-tools tiles:dev${flag(region)})`);
+  if (!existsSync(file)) continue;
+  const size = statSync(file).size;
+  expect(size <= DEV_TILES_MAX_BYTES, `${name} is ${(size / 1024 / 1024).toFixed(2)} MB, over the 2 MB budget`);
+  const { archive, close } = await openArchive(file);
   const h = await archive.getHeader();
   const meta = await archive.getMetadata();
   await close();
-  expect(h.minZoom === 7 && h.maxZoom === 10, `dev.pmtiles covers z${h.minZoom}–${h.maxZoom}, not z7–10`);
+  expect(h.minZoom === 7 && h.maxZoom === 10, `${name} covers z${h.minZoom}–${h.maxZoom}, not z7–10`);
   const bounds = [h.minLon, h.minLat, h.maxLon, h.maxLat];
-  const covers = bounds[0] <= BAY_BBOX[0] + 1e-6 && bounds[1] <= BAY_BBOX[1] + 1e-6 && bounds[2] >= BAY_BBOX[2] - 1e-6 && bounds[3] >= BAY_BBOX[3] - 1e-6;
-  expect(covers, `dev.pmtiles bounds ${bounds.join(",")} do not cover the Bay ${BAY_BBOX.join(",")} (pnpm --filter @caltrip/map-tools tiles:dev)`);
+  const covers = bounds[0] <= box[0] + 1e-6 && bounds[1] <= box[1] + 1e-6 && bounds[2] >= box[2] - 1e-6 && bounds[3] >= box[3] - 1e-6;
+  expect(covers, `${name} bounds ${bounds.join(",")} do not cover ${region.said} ${box.join(",")} (pnpm --filter @caltrip/map-tools tiles:dev${flag(region)})`);
   const layers = (meta.vector_layers ?? []).map((l) => l.id).sort();
-  expect(JSON.stringify(layers) === JSON.stringify(["roads", "water"]), `dev.pmtiles has layers ${layers.join(", ")}; the style draws only roads and water`);
+  expect(JSON.stringify(layers) === JSON.stringify(["roads", "water"]), `${name} has layers ${layers.join(", ")}; the style draws only roads and water`);
+  tileNotes.push(`${name} ${(size / 1024).toFixed(0)} KB`);
 }
 
 // Glyphs: every stack the style names, with Basic Latin and General Punctuation, and the font's licence beside them.
@@ -67,42 +74,52 @@ for (const s of corridor.stations) {
   expect(features.filter((f) => f.properties.kind === "bus" && f.properties.stop).length === buses.length, `${s.id}: a bus corridor has no stop marker`);
 }
 
-// Places (build-places.mjs): ≤ 150 KB gzip, every place inside the corridor, sorted, with the fields search reads.
+// Places (build-places.mjs), per region: ≤ 150 KB gzip, every place inside its box, sorted, with the fields search reads.
 const PLACE_KINDS = ["airport", "attraction", "city", "college", "hospital", "museum", "neighbourhood", "park", "shopping", "stadium", "station", "town", "university", "venue", "zip"];
-const placesFile = join(WEB, "public/places/places.json");
-let places = [];
-let placesGzip = 0;
-expect(existsSync(placesFile), "apps/web/public/places/places.json is missing (pnpm --filter @caltrip/map-tools places)");
-if (existsSync(placesFile)) {
-  const text = readFileSync(placesFile);
-  placesGzip = gzipSync(text, { level: 9 }).length;
-  expect(placesGzip <= 150 * 1024, `places.json is ${(placesGzip / 1024).toFixed(1)} KB gzip, over the 150 KB budget`);
+/** The fewest places a region's file can hold and be whole, and arenas it must have: at Protomaps min_zoom 15 they went missing once (PR #102). */
+const WHOLE = {
+  bay: { least: 500, arenas: ["Chase Center", "SAP Center", "Oakland Arena"] },
+  sac: { least: 200, arenas: ["Golden 1 Center", "Sutter Health Park"] },
+};
+const depot = /parking|garage|yard|maintenance|employee|platform|\blot\b|\b(facility|division|terminal|gateway|railroad|company|depot)\b|metro east/i;
+const flat = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), b.lat - a.lat) * 111195;
+const placeNotes = [];
+for (const region of regions) {
+  const { box, file, own, ownName } = region.places, name = relative(join(WEB, "public"), file);
+  const rebuild = `pnpm --filter @caltrip/map-tools places${flag(region)}`;
+  expect(existsSync(file), `apps/web/public/${name} is missing (${rebuild})`);
+  if (!existsSync(file)) continue;
+  const text = readFileSync(file);
+  const gz = gzipSync(text, { level: 9 }).length;
+  expect(gz <= 150 * 1024, `${name} is ${(gz / 1024).toFixed(1)} KB gzip, over the 150 KB budget`);
   const doc = JSON.parse(text);
-  places = doc.places ?? [];
-  expect(places.length > 500, `places.json has only ${places.length} places`);
-  expect(doc.about?.sources?.length === 2, "places.json does not name its two sources");
+  const places = doc.places ?? [];
+  const whole = WHOLE[region.id];
+  expect(whole, `check-assets.mjs › WHOLE has no row for ${region.id}`);
+  expect(places.length > (whole?.least ?? 0), `${name} has only ${places.length} places`);
+  expect(doc.about?.sources?.length === 2, `${name} does not name its two sources`);
   const key = (p) => [p.kind, p.name];
   let sorted = true;
   for (const [i, p] of places.entries()) {
     const ok = typeof p.name === "string" && p.name && PLACE_KINDS.includes(p.kind) && Number.isFinite(p.lat) && Number.isFinite(p.lon);
-    if (!ok) { expect(false, `places.json entry ${i} is malformed: ${JSON.stringify(p)}`); break; }
-    const inside = p.lon >= BBOX[0] && p.lon <= BBOX[2] && p.lat >= BBOX[1] && p.lat <= BBOX[3];
-    if (!inside) { expect(false, `places.json: ${p.name} is outside the corridor`); break; }
-    if (p.kind === "zip" && !/^\d{5}$/.test(p.name)) { expect(false, `places.json: ZIP ${p.name} is not five digits`); break; }
-    if (Object.keys(p).some((k) => !["name", "kind", "lat", "lon", "alt", "city"].includes(k))) { expect(false, `places.json: ${p.name} carries fields search doesn't read`); break; }
+    if (!ok) { expect(false, `${name} entry ${i} is malformed: ${JSON.stringify(p)}`); break; }
+    const inside = p.lon >= box[0] && p.lon <= box[2] && p.lat >= box[1] && p.lat <= box[3];
+    if (!inside) { expect(false, `${name}: ${p.name} is outside the region's box for places`); break; }
+    if (p.kind === "zip" && !/^\d{5}$/.test(p.name)) { expect(false, `${name}: ZIP ${p.name} is not five digits`); break; }
+    if (Object.keys(p).some((k) => !["name", "kind", "lat", "lon", "alt", "city"].includes(k))) { expect(false, `${name}: ${p.name} carries fields search doesn't read`); break; }
     const prev = places[i - 1];
     if (prev && (key(prev)[0] > key(p)[0] || (key(prev)[0] === key(p)[0] && prev.name > p.name))) sorted = false;
   }
-  expect(sorted, "places.json is not sorted by kind, then name: rebuild it so diffs stay stable");
+  expect(sorted, `${name} is not sorted by kind, then name: rebuild it so diffs stay stable`);
 
-  // What the review of the first gazetteer found wrong (PR #102): arenas missing, depots and Caltrain's own stations listed as places.
-  for (const arena of ["Chase Center", "SAP Center", "Oakland Arena"]) expect(places.some((p) => p.kind === "stadium" && p.name === arena), `places.json has no ${arena}: arenas at Protomaps min_zoom 15 belong in (build-places.mjs POI_KINDS)`);
-  const depot = /parking|garage|yard|maintenance|employee|platform|\blot\b|\b(facility|division|terminal|gateway|railroad|company|depot)\b|metro east/i;
-  const flat = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), b.lat - a.lat) * 111195;
+  // What the review of the first gazetteer found wrong (PR #102): arenas missing, depots and the region's own stations listed as places.
+  for (const arena of whole?.arenas ?? []) expect(places.some((p) => p.kind === "stadium" && p.name === arena), `${name} has no ${arena}: arenas at Protomaps min_zoom 15 belong in (build-places.mjs POI_KINDS)`);
+  const stations = own();
   for (const p of places.filter((p) => p.kind === "station")) {
-    expect(!depot.test(p.name), `places.json: "${p.name}" is kind station but reads as a depot, yard or facility`);
-    expect(!/caltrain/i.test(p.name) && !data.stations.some((st) => flat(st, p) < 400), `places.json: "${p.name}" is one of Caltrain's own stations; the station results already list it`);
+    expect(!depot.test(p.name), `${name}: "${p.name}" is kind station but reads as a depot, yard or facility`);
+    expect(!ownName?.test(p.name) && !stations.some((st) => flat(st, p) < 400), `${name}: "${p.name}" is one of the region's own stations; the station results already list it (${rebuild})`);
   }
+  placeNotes.push(`${name} ${places.length} places ${(gz / 1024).toFixed(1)} KB gzip`);
 }
 
 // The network (build-network.mjs): every system a Caltrain rider can change to, from 511's regional feed.
@@ -230,9 +247,9 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`map assets ok:
-  dev tiles ${(statSync(tiles).size / 1024).toFixed(0)} KB (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
+  dev tiles ${tileNotes.join(", ")} (≤ ${DEV_TILES_MAX_BYTES / 1024 / 1024} MB each); hosted tiles ≤ ${HOSTED_TILES_MAX_BYTES / 1024 / 1024} MB, held by build-tiles.mjs in the tiles workflow
   ${networkNote}
   ${diagramNote}
   connections for ${connections.weekday} (weekday) and ${connections.saturday} (Saturday)
   ${stopsNote}
-  ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations, ${places.length} places ${(placesGzip / 1024).toFixed(1)} KB gzip (≤ 150 KB)`);
+  ${FONT_STACKS.length} glyph stacks, ${corridor.stations.length} stations; ${placeNotes.join(", ")} (≤ 150 KB each)`);

@@ -37,7 +37,7 @@ Only `core/registry.ts` and `core/fares.ts` may reach a page's scripts. `core/so
 
 ## Places
 
-`src/places` answers "which stations are near Stanford / 94301 / SFO" without a geocoder. The places themselves are a static gazetteer, `apps/web/public/places/places.json` (built by `tools/map/build-places.mjs` from OpenStreetMap and the Census ZCTA Gazetteer); islands fetch it, it is never imported here.
+`src/places` answers "which stations are near Stanford / 94301 / SFO" without a geocoder. The places themselves are a static gazetteer, `apps/web/public/places/places.json` (a region under its own address has its own, `public/sac/places/places.json`; built by `tools/map/build-places.mjs` from OpenStreetMap and the Census ZCTA Gazetteer); islands fetch it, it is never imported here.
 
 ```ts
 import { matchPlaces, nearestStops } from "@caltrip/data";
@@ -50,9 +50,9 @@ matchPlaces("sfo", places);     // `alt` names count: San Francisco Internationa
 ```
 
 - `matchPlaces(query, places, limit = 5)`: best first, then by kind (cities and towns, airports, universities, neighbourhoods, … ZIP codes), shorter names, and the gazetteer's order, so ties are stable. Filler words the names don't carry ("Mission **District**", "San Mateo, **CA**") are dropped in a second pass that ranks half a tier lower.
-- `nearestStops(point, stops, n = 3)`: haversine distance in metres and the eight-wind compass point from the place to the stop. Distances are straight-line, never walking or driving. A `Stop` carries its `agency` (`Agency`: `caltrain`, `bart`, `vta`; `AGENCY_LABEL` names them in words), so any agency's stops can join the same list. Pass stops with service only (Stanford, event-only, has none in the feed).
+- `nearestStops(point, stops, n = 3)`: haversine distance in metres and the eight-wind compass point from the place to the stop. Distances are straight-line, never walking or driving. A `Stop` carries its `agency` (`Agency`, a system's id; `agencyLabel` names it as the registry does), so any agency's stops can join the same list. Pass stops with service only (Stanford, event-only, has none in the feed).
 - `matchPlaces(query, places, limit, far?)`: with a `far(place)` predicate, a place within reach of the line ranks above a far one among equal matches, whatever its kind ("mission district" lists Mission Bay before Mission Springs).
-- `reachOf(point, caltrain, others = [])`: what a card lists. The three nearest Caltrain stations, then BART's and VTA's nearest two (`others` is the BART and VTA stops from `stops.json`) when their nearest is closer than Caltrain's or Caltrain's is past `FAR_METRES` (5 miles); `far` says whether it is. A BART or VTA station within `SAME_SITE_METRES` (400 m) of a listed Caltrain station is that station: it shows as `also` on the Caltrain `NearStop` and is not listed again.
+- `reachOf(point, own, others = [])`: what a card lists. The three nearest of `own` (the Bay's are Caltrain's stations; a region without a main railway gives all of its), then the nearest two of each agency in `others` (the BART and VTA stops from `stops.json`) when its nearest is closer than `own`'s or `own`'s is past `FAR_METRES` (5 miles); `far` says whether it is. One of theirs within `SAME_SITE_METRES` (400 m) of a listed station is that station: it shows as `also` on its `NearStop` and is not listed again.
 - `groupByReach(places, reach)`: places that would list the same stations in the same order become one group, with each station's nearest and farthest distance over the group.
 
 ## Conventions

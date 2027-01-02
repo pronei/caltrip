@@ -66,7 +66,7 @@ The server renders the whole page: the sheet with its lists and links, and `Prev
 ## Stack
 
 - MapLibre GL JS 6 and PMTiles 4, on map routes only, after hydration. `maxPitch: 0`, `pitchWithRotate: false`, `touchPitch: false`; the page draws its own attribution.
-- Tiles: production on R2 (`PMTILES_URL`, read by ranges); without it the committed dev fixture (z7–10, fetched whole). See `tools/map/README.md`.
+- Tiles: production on R2 (`PMTILES_URL`, read by ranges); without it the committed dev fixture (z7–10, fetched whole). Another region's archive is beside it by name, `sac.pmtiles`, and its dev fixture is `dev-sac.pmtiles` (`lib/region.ts` › `regionTiles`). See `tools/map/README.md`.
 - Style (`baymap/style.ts`) comes from tokens.json in both themes. `ORDER` is the layer order, bottom to top. Traffic goes just under `slot-traffic`, above roads and under every transit layer; the train layers sit under `slot-vehicles`, and Caltrain's station names are on top of everything: no dot covers one.
 - The root's data attributes (`data-band`, `data-shortcut`, `data-zoom`, `data-bearing`, `data-snapped`) follow the camera; styles and tests read them. A `PUBLIC_E2E=1` build adds `window.__caltripMap` and `window.__caltripTrains()`; a deploy never sets it.
 

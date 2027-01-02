@@ -1,17 +1,23 @@
 name: tiles
-# Production basemap tiles for the live map: builds the z7–14 corridor extract with tools/map (≤ 40 MB, the script
+# Production basemap tiles for a region's map: builds its z7–14 extract with tools/map (≤ 40 MB, the script
 # fails over budget) and uploads it to Cloudflare R2, with CORS for browsers and range requests (R2 serves byte
 # ranges natively). Run it by hand (Actions → tiles → Run workflow); pull requests that touch the tile tooling get a
-# dry run that builds and checks the budget without uploading.
+# dry run that builds every region's and checks the budget without uploading.
 #
 # Names, no values: secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, CLOUDFLARE_ACCOUNT_ID (the S3 endpoint is
 # https://<account-id>.r2.cloudflarestorage.com); variables R2_BUCKET and R2_PUBLIC_URL. GitHub prints variables in
 # each step's env (it masks only secrets), so either may be stored as a secret of the same name instead, and is then
-# read from there and masked. The app reads the tiles from
-# PMTILES_URL = ${R2_PUBLIC_URL}/caltrain-corridor.pmtiles, set in the Pages project (tools/map/README.md).
+# read from there and masked. The app reads the Bay's tiles from
+# PMTILES_URL = ${R2_PUBLIC_URL}/caltrain-corridor.pmtiles, set in the Pages project (tools/map/README.md), and another
+# region's from beside it, by name (<region>.pmtiles), so a region adds no variable.
 on:
   workflow_dispatch:
     inputs:
+      region:
+        description: The region to build
+        type: choice
+        options: [bay, sac]
+        default: bay
       build:
         description: Protomaps daily build, YYYYMMDD (empty for the newest)
         required: false
@@ -35,13 +41,17 @@ concurrency:
   group: tiles-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  OBJECT: caltrain-corridor.pmtiles
-
 jobs:
   tiles:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # By hand, the one asked for; on a pull request, every region.
+        region: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.region) || '["bay", "sac"]') }}
+    env:
+      REGION: ${{ matrix.region }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,17 +60,18 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
 
+      # The archive's name on R2, from the table the builder and the site's tests read (tools/map/lib/paths.mjs).
+      - name: Name the archive
+        run: |
+          node -e 'import("./tools/map/lib/paths.mjs").then(({ regionFiles }) => console.log(`OBJECT=${require("node:path").basename(regionFiles(process.env.REGION).tiles.hosted)}`))' >> "$GITHUB_ENV"
+
       - name: Build the z7–14 extract
         env:
           BUILD: ${{ inputs.build }}
         run: |
-          if [ -n "$BUILD" ]; then
-            pnpm --filter @caltrip/map-tools tiles "--build=$BUILD"
-          else
-            pnpm --filter @caltrip/map-tools tiles
-          fi
+          pnpm --filter @caltrip/map-tools tiles "--region=$REGION" ${BUILD:+"--build=$BUILD"}
           size=$(stat -c %s "tools/map/dist/$OBJECT")
-          echo "### Corridor tiles" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Tiles: $REGION" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$OBJECT\`: $((size / 1024)) KB (budget 40 MB), z7–14." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Decide whether to upload
@@ -156,6 +167,7 @@ jobs:
             echo "::error title=Tiles not readable from the browser::Expected 206 with Access-Control-Allow-Origin from the public URL."
             exit 1
           fi
+          [ "$REGION" = "bay" ] || { echo "The site finds \`$OBJECT\` beside the Bay's archive: nothing to set." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           {
             echo
             echo "Set \`PMTILES_URL\` in the Pages project (Production and Preview) to the value of \`R2_PUBLIC_URL\` followed by \`/$OBJECT\`, then redeploy."

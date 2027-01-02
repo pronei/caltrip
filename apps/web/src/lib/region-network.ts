@@ -5,7 +5,8 @@
 import sac from "@caltrip/data/generated/sac/network.json";
 import sacTimes from "@caltrip/data/generated/sac/timetable.json";
 import type { RegionNetwork, RegionTimetable } from "@caltrip/data/region";
-import type { Network } from "@caltrip/data/network";
+import type { Stop } from "@caltrip/data";
+import type { Network, SystemId } from "@caltrip/data/network";
 import { pageNetwork, pageNetworkFrom, type PageNetwork } from "../baymap/server";
 import type { ScheduleFile } from "../stations/scheduled";
 import { stationSchedules } from "./stationSchedule";
@@ -59,4 +60,15 @@ export function regionSchedules(region: SiteRegion): Map<string, ScheduleFile> {
   const timetable = TIMETABLES[region.id];
   if (!timetable) return new Map();
   return schedules.get(region.id) ?? schedules.set(region.id, stationSchedules({ timetable, list: regionList(region), ways: lineWays(region), closed: closedStations(region) })).get(region.id)!;
+}
+
+/**
+ * The stops file of a region without a main railway (`/sac/places/stops.json`): every station trains let riders on or
+ * off at, named as the list names it, for place search to measure from. Made from its network file at build time, so a
+ * refresh of the one is a refresh of the other; the Bay's is tools/map/build-network.mjs's.
+ */
+export function regionStops(region: SiteRegion): { about: { sources: { agency: string; version: string }[] }; stops: Stop[] } {
+  const closed = closedStations(region);
+  const stops = (FILES[region.id]?.systems ?? []).flatMap((s) => s.stations.filter((x) => !closed.has(x.id)).map(({ id, name, lat, lon }) => ({ id, name: endName(name), agency: s.id as SystemId, lat, lon })));
+  return { about: { sources: regionSources(region).map(({ agency, version }) => ({ agency, version })) }, stops };
 }

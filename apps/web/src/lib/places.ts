@@ -1,10 +1,33 @@
 /**
- * Place search on Stations, in the browser: the gazetteer (`/places/places.json`, tools/map/build-places.mjs) and the
- * BART and VTA light-rail stations (`/places/stops.json`, tools/map/build-network.mjs) are fetched on first use and kept in
- * memory, never bundled; the device's position is asked for only on a click, turned into the nearest stations at once,
+ * Place search on Stations, in the browser: a region's gazetteer (`/places/places.json`, tools/map/build-places.mjs) and its
+ * stops (`/places/stops.json`: in the Bay, BART's and VTA light rail's, tools/map/build-network.mjs; in a region without a
+ * main railway, every station, lib/region-network.ts) are fetched on first use and kept in memory, never bundled; the device's position is asked for only on a click, turned into the nearest stations at once,
  * and never stored or sent anywhere.
  */
 import type { LatLon, Place, PlaceKind, Stop } from "@caltrip/data";
+import { listWords } from "./system";
+
+type Box = readonly [west: number, south: number, east: number, north: number];
+/** What place search reads of its page's region (lib/region.ts › placeSearch). */
+export interface PlaceSearch {
+  /** The folder its two files are in. */
+  files: string;
+  box: Box;
+  /** What a far place is far from: "the Caltrain line", "SacRT light rail". */
+  far: string;
+  /** Plan starts and ends at its stations. */
+  planner: boolean;
+  /** The regions to name to a rider outside this one, this one among them, with their Stations. */
+  covered: { said: string; box: Box; href: string }[];
+}
+const inBox = ({ lat, lon }: LatLon, [west, south, east, north]: Box) => lon >= west && lon <= east && lat >= south && lat <= north;
+
+/** Whether a position is no place for this page to measure from: outside its region, with no station of its own near. */
+export const outside = (at: LatLon, far: boolean, { box }: PlaceSearch): boolean => far && !inBox(at, box);
+/** The covered region a position is in, if it is in one. */
+export const regionOfPoint = (at: LatLon, { covered }: PlaceSearch) => covered.find((r) => inBox(at, r.box));
+/** "Caltrip covers the Bay Area and Sacramento." */
+export const coverage = ({ covered }: PlaceSearch): string => `Caltrip covers ${listWords(covered.map((r) => r.said))}.`;
 
 /** The matcher and the distance query, loaded with the gazetteer so the page's first script carries neither. */
 export type Query = Pick<typeof import("@caltrip/data"), "matchPlaces" | "reachOf" | "groupByReach">;
@@ -12,7 +35,10 @@ let query: Promise<Query> | null = null;
 let loading: Promise<{ places: Place[]; others: Stop[] } & Query> | null = null;
 let stopsLoading: Promise<Stop[]> | null = null;
 
-/** The queries alone (for "Use my location"). */
+/** A page is in one region, so each file is loaded once, from the folder its first caller names. */
+const BAY = "/places/";
+
+/** The queries alone (for "Near me"). */
 export function loadQuery(): Promise<Query> {
   query ??= import("@caltrip/data")
     .then(({ matchPlaces, reachOf, groupByReach }) => ({ matchPlaces, reachOf, groupByReach }))
@@ -24,12 +50,11 @@ export function loadQuery(): Promise<Query> {
 }
 
 /**
- * BART and VTA light-rail stations (tools/map/build-network.mjs). Without them search answers with Caltrain alone, so
- * any failure resolves to none: a missing file, a body that isn't JSON (an HTML page answering for it), no network.
- * A failure is forgotten, so the next search tries again (#164).
+ * A region's stops file. In the Bay search answers with Caltrain alone without it, so any failure resolves to none: a missing file, a
+ * body that isn't JSON (an HTML page answering for it), no network. A failure is forgotten, so the next search tries again (#164).
  */
-export function loadStops(): Promise<Stop[]> {
-  stopsLoading ??= fetch("/places/stops.json")
+export function loadStops(files = BAY): Promise<Stop[]> {
+  stopsLoading ??= fetch(`${files}stops.json`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`stops.json: HTTP ${r.status}`))))
     .then((d: { stops?: unknown }) => (Array.isArray(d?.stops) ? (d.stops as Stop[]) : Promise.reject(new Error("stops.json: no stops"))))
     .catch(() => {
@@ -39,14 +64,20 @@ export function loadStops(): Promise<Stop[]> {
   return stopsLoading;
 }
 
-/** The gazetteer, the other agencies' stations and the queries, fetched once per page. A failure is forgotten, so the next keystroke tries again. */
-export function loadPlaces(): Promise<{ places: Place[]; others: Stop[] } & Query> {
+/**
+ * The gazetteer, the stops file and the queries, fetched once per page. A failure is forgotten, so the next keystroke
+ * tries again. `only`: the stops file holds the region's only stations, so it is a failure to have none.
+ */
+export function loadPlaces(files = BAY, only = false): Promise<{ places: Place[]; others: Stop[] } & Query> {
   loading ??= Promise.all([
-    fetch("/places/places.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`places.json: HTTP ${r.status}`)))),
-    loadStops(),
+    fetch(`${files}places.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`places.json: HTTP ${r.status}`)))),
+    loadStops(files),
     loadQuery(),
   ])
-    .then(([d, others, q]: [{ places: Place[] }, Stop[], Query]) => ({ places: d.places, others, ...q }))
+    .then(([d, others, q]: [{ places: Place[] }, Stop[], Query]) => {
+      if (only && !others.length) throw new Error("stops.json: no stops");
+      return { places: d.places, others, ...q };
+    })
     .catch((e) => {
       loading = null;
       throw e;
