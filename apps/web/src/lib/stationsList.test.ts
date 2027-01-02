@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SYSTEMS } from "@caltrip/data/network";
 import { pageNetwork, type PageLine, type PageNetwork, type PageStation } from "../baymap/server";
+import { SITE_REGIONS } from "./region";
+import { regionList } from "./region-network";
 import { endName, stationHref, stationsList } from "./stationsList";
 
 const line = (id: string, system: PageLine["system"], name: string, color: string, stops: number[]): PageLine => ({ id, system, name, color, stops, shape: [], side: 0, slot: 0, facing: 1, lengthM: 1 });
@@ -35,6 +37,14 @@ describe("stationsList", () => {
   it("links Caltrain to its page and any other station to the Lines view", () => {
     expect(stationHref({ id: "millbrae", system: "caltrain" })).toBe("/stations/millbrae/");
     expect(stationHref({ id: "bart:embarcadero-bart", system: "bart" })).toBe("/map/lines/?stop=bart:embarcadero-bart");
+  });
+  it("links a station of a system with a published timetable to its page, and no two in a region to one page", () => {
+    for (const region of SITE_REGIONS) {
+      const pages = (region.prefix ? regionList(region).stations : pageNetwork().stations).filter((s) => region.timed.includes(s.system)).map((s) => stationHref(s, region));
+      expect(pages.length, region.id).toBeGreaterThan(0);
+      expect(new Set(pages).size, region.id).toBe(pages.length);
+      for (const p of pages) expect(p).toMatch(new RegExp(`^${region.prefix}/stations/[a-z0-9-]+/$`));
+    }
   });
   it("names a line's end without the feed's trailing words", () => {
     expect(endName("Millbrae BART")).toBe("Millbrae");

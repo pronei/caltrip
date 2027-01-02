@@ -109,3 +109,9 @@ export function nextBoard(file: ScheduleFile, at: Date | number, each: number): 
     }),
   };
 }
+
+/** The dates inside the schedule that don't run their own kind of day's service, in order, with what they run. */
+export function specialDays(file: Dated): { date: string; runs: Kind | "none" | "other" }[] {
+  const dates = [...new Set(Object.values(file.calendars).flatMap((c) => [...c.added, ...c.removed]))].sort().map(dashed);
+  return dates.flatMap((date) => { const runs = unusual(file, date); return runs ? [{ date, runs }] : []; });
+}

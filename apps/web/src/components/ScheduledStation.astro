@@ -1,0 +1,113 @@
+---
+// What a station's page says for any system whose published timetable Caltrip has without live times or fares: the next
+// departures each way (the island), the whole day's for each kind of day, its platforms, and whose schedule it is. The
+// whole day is in the HTML, so it is also what a reader without script gets. Nothing here asks which system it is.
+// Its styles are written here, inline, so the pages of the main railway's stations, which share components/StationPage,
+// carry none of them: their own CSS is near Astro's 4 KB inline limit (scripts/motion-css.mjs).
+import { formatTime } from "@caltrip/data";
+import NoScript from "./NoScript.astro";
+import StationScheduleIsland from "../islands/StationScheduleIsland";
+import { feedDates } from "../lib/feed-dates";
+import type { PaneFile } from "../lib/stationPane";
+import { departuresOn, KINDS, ordinaryDay, specialDays, type ScheduleFile } from "../stations/scheduled";
+
+interface Props {
+  file: PaneFile;
+  /** None for a station no rider can board at. */
+  schedule?: ScheduleFile;
+  platforms: { id: string; name: string; at: [lon: number, lat: number] }[];
+  /** The agency in full, and the feed's first and last day: what the page's facts are from, with or without departures. */
+  source: { agency: string; start: string; end: string };
+}
+const { file, schedule, platforms, source } = Astro.props;
+const DAYS = { weekday: "Weekdays", saturday: "Saturdays", sunday: "Sundays" }, ONE = { weekday: "weekday", saturday: "Saturday", sunday: "Sunday" };
+const days = schedule ? KINDS.map((kind) => {
+  const date = ordinaryDay(schedule, kind, `${schedule.feed.start.slice(0, 4)}-${schedule.feed.start.slice(4, 6)}-${schedule.feed.start.slice(6)}`);
+  return { title: DAYS[kind], ways: schedule.ways.map((way) => ({ way, rows: date ? departuresOn(schedule, way, date) : [] })) };
+}) : [];
+const long = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+const special = (schedule ? specialDays(schedule) : []).map(({ date, runs }) => `${long(date)}, ${runs === "none" ? "has no trains" : runs === "other" ? "has a schedule of its own" : `runs on the ${ONE[runs]} schedule`}.`).join(" ");
+const mapsAt = ([lon, lat]: [number, number]) => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(5)},${lon.toFixed(5)}`;
+const { photo } = file;
+---
+{photo ? (
+  <figure class="sd-photo">
+    <img src={photo.src} alt={photo.alt} width="960" height="540" decoding="async" />
+    <figcaption>Photo: <a href={photo.page} rel="external noreferrer">{photo.by}</a> · {photo.licenceUrl ? <a href={photo.licenceUrl} rel="license external noreferrer">{photo.licence}</a> : photo.licence}{photo.year ? `, ${photo.year}` : ""} · Wikimedia Commons · cropped</figcaption>
+  </figure>
+) : null}
+<section class="sd-board" aria-labelledby="departures">
+  <h2 id="departures" class="ct-text-heading">Departures</h2>
+  {schedule ? (
+    <>
+      <StationScheduleIsland client:load url={file.schedule!} fares={file.fares} ways={schedule.ways.length} />
+      <NoScript>
+        <p class="sd-small">Without script Caltrip can't tell which train is next; the whole day is below. Caltrip has no live data for {schedule.by} yet, and no fares for it. {file.fares ? <a href={file.fares} rel="external">{schedule.by}’s fares</a> : null}</p>
+      </NoScript>
+    </>
+  ) : <p>Trains stop here without letting riders on or off, by the published schedule.</p>}
+</section>
+<div class="sd-side">
+  {days.length ? (
+    <section aria-labelledby="day">
+      <h2 id="day" class="ct-text-heading">The whole day</h2>
+      {days.map((d) => (
+        <details class="sd-day" open>
+          <summary class="ct-text-body-strong">{d.title}</summary>
+          {d.ways.map(({ way, rows }) => (
+            <div class="sd-way">
+              <h3 class="ct-text-label sd-label"><span class="sd-dot" style={`--line:${way.color}`} aria-hidden="true"></span> {way.label} to {way.toward}</h3>
+              {rows.length ? (
+                <ol class="sd-times">{rows.map((r) => <li>{formatTime(r.departs, { meridiem: true })}{r.to === way.toward ? null : <span> to {r.to}</span>}</li>)}</ol>
+              ) : <p class="sd-small">No trains this way.</p>}
+            </div>
+          ))}
+        </details>
+      ))}
+      {/* Open in the HTML, for a reader without script; with it they start closed, before they are first painted. */}
+      <script is:inline>document.querySelectorAll(".sd-day").forEach(d=>{d.open=false})</script>
+      {special ? <p class="sd-small">{special}</p> : null}
+    </section>
+  ) : null}
+  {platforms.length ? (
+    <section aria-labelledby="platforms">
+      <h2 id="platforms" class="ct-text-heading">{platforms.length === 1 ? "Platform" : "Platforms"}</h2>
+      <ul class="sd-rows">
+        {platforms.map((p) => <li class="sd-row"><span class="sd-words">{p.name}</span><a href={mapsAt(p.at)} rel="external noreferrer" aria-label={`Google Maps, ${p.name}`}>Google Maps</a></li>)}
+      </ul>
+    </section>
+  ) : null}
+  <p class="sd-small">{schedule ? "Times, lines and platforms" : "Lines and platforms"}: {source.agency}’s published schedule, for {feedDates(source.start, source.end)}.</p>
+</div>
+
+<style is:inline>
+  .sd-board, .sd-side, .sd-side section, .sd-next { display: flex; flex-direction: column; gap: var(--ct-space-3); min-width: 0; }
+  .sd-side { gap: var(--ct-space-5); }
+  .sd-way { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+  .sd-label { margin: 0; color: var(--ct-ink-2); }
+  .sd-dot { display: inline-block; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid var(--ct-ink); border-radius: 50%; background: var(--line); vertical-align: -2px; }
+  .sd-rows { position: relative; list-style: none; margin: 0; padding: var(--ct-space-1); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); }
+  .sd-rows > li + li { border-top: 1px solid var(--ct-hairline); }
+  .sd-row { display: flex; align-items: center; gap: var(--ct-space-3); min-height: 52px; box-sizing: border-box; padding: var(--ct-space-1) var(--ct-space-3); }
+  .sd-row a { display: inline-flex; align-items: center; min-height: var(--ct-target); font-size: 14px; white-space: nowrap; }
+  .sd-words { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .sd-what { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+  .sd-strong { font-weight: 650; }
+  .sd-small { font-size: 13px; line-height: 18px; color: var(--ct-ink-2); }
+  .sd-day { border-bottom: 1px solid var(--ct-hairline); }
+  .sd-day summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--ct-target); cursor: pointer; }
+  .sd-day summary::after { content: "+"; font: 700 18px/1 var(--ct-font-mono); color: var(--ct-ink-2); }
+  .sd-day[open] summary::after { content: "–"; }
+  .sd-day summary:focus-visible { outline: 3px solid var(--ct-link); outline-offset: 2px; }
+  .sd-day .sd-way { padding-bottom: var(--ct-space-4); }
+  .sd-times { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 2px var(--ct-space-3); font: 600 14px/24px var(--ct-font-mono); font-variant-numeric: tabular-nums; }
+  .sd-times span { display: block; font: 400 12px/14px var(--ct-font-sans); color: var(--ct-ink-2); }
+  .sd-photo { position: relative; margin: 0; border-radius: var(--ct-radius-card); overflow: hidden; background: var(--ct-surface-2); }
+  .sd-photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .sd-photo figcaption { position: absolute; left: var(--ct-space-2); right: var(--ct-space-2); bottom: var(--ct-space-2); width: fit-content; padding: 2px 8px; border-radius: var(--ct-radius-badge); background: var(--ct-surface); font-size: 12px; line-height: 16px; color: var(--ct-ink-2); }
+  .sd-photo figcaption a { color: inherit; font-weight: 650; }
+  @media (min-width: 960px) {
+    .sd-board { grid-column: 1; grid-row: 2 / span 2; }
+    .sd-photo, .sd-side { grid-column: 2; }
+  }
+</style>

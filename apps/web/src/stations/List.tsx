@@ -5,7 +5,7 @@ import { move, reducedMotion, SystemTile } from "@caltrip/ui";
 import { systemInWords } from "../lib/system";
 import type { ListStation, StationsList } from "../lib/stationsList";
 import { match, NOUN, sectionsOf, type Group } from "./model";
-import { plainClick } from "./pane";
+import { hasPage, plainClick } from "./pane";
 import s from "./List.module.css";
 
 /** "BART", "BART and VTA light rail", "J, K and L". */
@@ -15,7 +15,7 @@ const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.s
 function Name({ station, q }: { station: ListStation; q: string }) {
   const cut = match(station, q);
   return (
-    <span className={s.name} data-vt={station.system === "caltrain" ? "station" : undefined}>
+    <span className={s.name} data-vt={hasPage(station) ? "station" : undefined}>
       {cut ? <>{cut[0]}<mark>{cut[1]}</mark>{cut[2]}</> : station.name}
     </span>
   );

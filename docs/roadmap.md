@@ -12,8 +12,7 @@ What is open, in what order, and the owner's rulings still in force. Finished pa
 | 2 | [WP25 A card for any station](roadmap/wp25-station-cards.md): a tap, a snap or a double tap picks any system's station, with its next departures | #232 | WP27 |
 | any time | Alerts filter: by **subject** (trains, a station, an elevator, planned work), shown only with more than five alerts; the kit's Chip; drawn on board 84 of `docs/design/map-pane/` | #235 | now |
 | any time | The Roads row announces its age every minute (`TrafficRow.tsx` is one polite region). Announce only unavailable, back, out of date | #243 | now |
-| 6 | [WP42 A page for each Sacramento station](roadmap/wp42-sacramento-station-pages.md): the station page made a shared page | #308 | now |
-| 7 | [WP43 Sacramento's station photos](roadmap/wp43-sacramento-photos.md): each picture looked at and described; the set reviewed by the owner | #309 | WP42 |
+| 7 | [WP43 Sacramento's station photos](roadmap/wp43-sacramento-photos.md): each picture looked at and described; the set reviewed by the owner | #309 | now |
 | 8 | [WP45 The map takes a region](roadmap/wp45-map-takes-a-region.md): `/sac/map/` with Sacramento's lines, stations and key; the map without a main railway | #311 | WP25 and WP27 merged |
 | 9 | [WP46 Trains from the schedule on a region's map](roadmap/wp46-scheduled-trains.md): SacRT's trains placed from its timetable and labelled so | #312 | WP45 |
 | 10 | [WP47 Sacramento's Lines view](roadmap/wp47-sacramento-lines-view.md): a layout per region, Sacramento's drawn and checked | #313 | WP46 |

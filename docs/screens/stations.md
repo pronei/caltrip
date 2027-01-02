@@ -2,13 +2,30 @@
 
 Shared rules: [`../screens.md`](../screens.md).
 
-## A station (`/stations/[id]`)
+## A station (`/stations/[id]`, and `/sac/stations/[id]` for Sacramento)
+
+One page for every region (`components/StationPage.astro`). The way back and the name are every station's; the rest is there because the station has the data for it. A station of the Bay's main railway, Caltrain, has the parts below. One of a system with a published timetable alone has [the parts after them](#a-station-with-a-published-timetable-alone). BART's, Muni's and VTA's have no page: their stop times aren't in the repo.
 
 - Header: name and zone. Construction shows only as per-train changed tracks ("Trk 2 → 4"), never as a station-wide banner.
 - **The live label** ends the direction tabs' row, in short words below 600px ("Live · 8 s", "Alerts late"). Its card's rows: delays and expected times, alerts (`alertsAsOf`; no row from a service that sends no age).
 - **The board:** direction tabs over DepartureRows, from 10 minutes back to 90 minutes ahead. Every station has both directions; the end of the line says so. An empty window gives the reason and the next train's day, time and page: "No northbound trains on weekends", "Next: Monday 5:52 AM, to San Jose Diridon.", "Train 805 and its stops". The reason is "No more northbound trains today" after the last, or "… in the next 90 minutes" when one leaves later today. Stanford says "No regular service" and its nearest station. Without script both render under headings. On a phone the board fills the rest of the first screen, before and after hydration.
 - **At the station:** a card only where the station has data. No section or heading without any, so production shows none. Parking is unsourced ([`../facts.md`](../facts.md)); Clipper is Plan's fact.
 - **Connections:** ConnectionCards for the main services, one open at a time, named "weekdays only" (or weekends) where its routes run only then; minor ones on one "Also" line (`Connection.minor`). A link to the map's Station view.
+
+### A station with a published timetable alone
+
+Sacramento's 55, at `/sac/stations/<station>/` (`components/ScheduledStation.astro`).
+
+- **Its lines** under the name, each with its colour, its name and its two ends.
+- **A photo,** when `stations/photos.json` has one; none has yet.
+- **Departures:** the pane's own part, each line each way, "Blue to CRC" ([In a region under its own address](#in-a-region-under-its-own-address)). They come after hydration, in a place kept for them.
+- **The whole day,** for weekdays, Saturdays and Sundays: every departure each way, and where it ends when that is short of the line's end. It is in the HTML, open for a reader without script and closed with it. Each kind of day is taken from an ordinary one in the feed; the days that run another's are named under them ("Monday, January 18, runs on the Sunday schedule.").
+- **Platforms,** by the feed's own names ("16th Street Station (EB)"), each with a link to where it is on Google Maps.
+- **Whose schedule it is** and its dates, at the end too, since without script that is the only place.
+- **No link to the map** until the region has one, and no section for what no feed gives: facilities, connections, fares.
+- **Employee Platform** has its line and its platforms, and says trains stop there without letting riders on or off.
+
+Its styles are written in the component, inline, so Caltrain's pages carry none of them: theirs are close to Astro's 4 KB inline limit (`scripts/motion-css.mjs`).
 
 ## The index (`/stations`, and `/sac/stations/` for Sacramento)
 
@@ -57,7 +74,7 @@ In order:
 
 - **One system, so no chips,** and no card of lines: they show from two systems up. The count stays in the search bar on a phone, since no chip has it.
 - **Places and "Near me"** work as in the Bay, against Sacramento's own gazetteer and stations: a card lists the three nearest SacRT stations and no Plan links, and a far place is "A long way from SacRT light rail." A region with no gazetteer (`has.search`) has neither, and its search finds stations only.
-- **A row's link** is the station's address in this list (`/sac/stations/?station=<id>`), until its stations have pages.
+- **A row's link** is the station's page, as Caltrain's rows' are, and the pane links there too ("The whole day").
 - **The small print** names the feed: "Stations, lines and times from Sacramento Regional Transit’s GTFS, version January_2027, for January 3 to April 3, 2027."
 
 **The pane's Departures** (`stations/PaneSchedule.tsx`) are for any system whose published timetable Caltrip has and whose live times it doesn't. Caltrain's pane keeps its own part.
