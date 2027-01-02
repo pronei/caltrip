@@ -30,7 +30,8 @@ if (!entry || !source) {
 }
 
 const zipPath = arg("zip");
-// A forgotten path must not turn into a download.
+// A forgotten path, or one given with "=", must not turn into a download.
+if (process.argv.some((a) => a.startsWith("--zip="))) fail("--zip takes a space, not =: --zip <path>.");
 if (!zipPath && process.argv.includes("--zip")) fail("--zip needs a path.");
 
 // A 511 download that isn't named for one of the system's own agencies is the regional one, with many agencies in it; the reader takes one.

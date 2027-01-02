@@ -6,6 +6,7 @@ import { OPPOSITE_PLATFORM_METRES, splitPlatforms } from "./lib/network.mjs";
 import { gzipSync } from "node:zlib";
 import { BAY_BBOX, BBOX, DATA_GENERATED, DEV_TILES_MAX_BYTES, FONT_STACKS, HOSTED_TILES_MAX_BYTES, MAP_DATA, PUBLIC_MAP, REPO, WEB } from "./lib/paths.mjs";
 import { checkLayout } from "../../packages/data/diagram/check.mjs";
+import { BUILT_SYSTEMS } from "../../packages/data/src/core/registry.ts";
 
 const problems = [];
 const expect = (ok, message) => ok || problems.push(message);
@@ -106,7 +107,7 @@ if (existsSync(placesFile)) {
 
 // The network (build-network.mjs): every system a Caltrain rider can change to, from 511's regional feed.
 const NETWORK_MAX_GZIP = 150 * 1024, TIMETABLES_MAX_GZIP = 60 * 1024, STOPS_MAX_GZIP = 15 * 1024;
-const SYSTEM_ORDER = ["caltrain", "bart", "vta", "muni", "ferry", "rail"];
+const systemIds = BUILT_SYSTEMS.map((s) => s.id);
 const networkFile = join(DATA_GENERATED, "network.json"), timetablesFile = join(DATA_GENERATED, "network-timetables.json");
 const inBay = ([lon, lat]) => lon >= BAY_BBOX[0] && lon <= BAY_BBOX[2] && lat >= BAY_BBOX[1] && lat <= BAY_BBOX[3];
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
@@ -118,7 +119,7 @@ if (existsSync(networkFile)) {
   expect(gz <= NETWORK_MAX_GZIP, `network.json is ${kb(gz)} gzip, over the 150 KB budget`);
   const n = JSON.parse(text);
   expect(n.about?.feed === "RG" && n.about?.version && /^\d{8}$/.test(n.about?.weekday) && /^\d{8}$/.test(n.about?.saturday), "network.json: about does not name the feed, its version and the service dates");
-  expect(JSON.stringify(n.systems.map((s) => s.id)) === JSON.stringify(SYSTEM_ORDER), `network.json systems are ${n.systems.map((s) => s.id).join(", ")}, not ${SYSTEM_ORDER.join(", ")}`);
+  expect(JSON.stringify(n.systems.map((s) => s.id)) === JSON.stringify(systemIds), `network.json systems are ${n.systems.map((s) => s.id).join(", ")}, not ${systemIds.join(", ")}`);
   for (const id of ["caltrain", "bart", "vta", "muni"]) expect(n.systems.find((s) => s.id === id)?.lines.length > 0, `network.json: ${id} has no lines; did the regional feed drop it?`);
   const stationIds = new Map(n.systems.map((s) => [s.id, new Set(s.stations.map((x) => x.id))]));
   for (const s of n.systems) {
@@ -160,7 +161,7 @@ if (existsSync(networkFile)) {
   for (const [k, v] of Object.entries(n.interchanges)) {
     expect(stationIds.get("caltrain").has(k), `network.json: interchanges names ${k}, not a Caltrain station`);
     expect(ct?.stations.find((x) => x.id === k)?.rank === 0, `network.json: ${k} is a place to change but not rank 0`);
-    expect(v.length && v.every((x, i) => x !== "caltrain" && SYSTEM_ORDER.includes(x) && (!i || SYSTEM_ORDER.indexOf(v[i - 1]) < SYSTEM_ORDER.indexOf(x))), `network.json: ${k}'s interchanges ${v.join(",")} are not systems in order`);
+    expect(v.length && v.every((x, i) => x !== "caltrain" && systemIds.includes(x) && (!i || systemIds.indexOf(v[i - 1]) < systemIds.indexOf(x))), `network.json: ${k}'s interchanges ${v.join(",")} are not systems in order`);
   }
   const counts = n.systems.map((s) => `${s.id} ${s.lines.length}/${s.stations.length}`).join(", ");
 

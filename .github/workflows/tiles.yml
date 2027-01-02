@@ -25,6 +25,7 @@ on:
       - tools/map/build-tiles.mjs
       - tools/map/lib/**
       - tools/map/r2-cors.json
+      - packages/data/src/core/registry.ts
       - .github/workflows/tiles.yml
 
 permissions:

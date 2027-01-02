@@ -73,7 +73,7 @@ export const caltrainFeedWithRiders: GtfsFiles = {
     "Local Weekday,CT,Local Weekday,,2,,",
     "Express,CT,Express,,2,CE202F,FFFFFF",
   ].join("\n"),
-  // Latest first. 501 and 401 leave together; 501 overtakes. 801 has no short name, so its number is its id's.
+  // Not in the order the schedule lists them. 501 and 401 leave together; 501 overtakes. 801 has no short name, so its number is its id's.
   "trips.txt": [
     "route_id,service_id,trip_id,direction_id,shape_id,trip_short_name",
     "Local Weekday,wk,M102,0,,M102",

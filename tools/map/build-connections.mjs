@@ -190,8 +190,8 @@ for (const station of corridor.stations) {
         : g.agencyId === "BA" ? `BART · ${names.join(", ")}` : agency;
       const summary = g.kind === "bus" ? names.join(" · ") : towards(g.headsigns, station.name);
       const href = g.routes.length === 1 && g.routes[0].route_url ? g.routes[0].route_url : agencyUrl.get(g.agencyId) || undefined;
-      // `operator`: 511's own id for the agency, which the map matches a card to its system by (tools/map/lib/network.mjs
-      // › SOURCES); `agency` is only its display name.
+      // `operator`: 511's own id for the agency, which the map matches a card to its system by
+      // (packages/data/src/core/sources.ts › SOURCES); `agency` is only its display name.
       return { agency, operator: g.agencyId, abbr, kind: g.kind, name, summary, routes: names, days: g.days, ...(more ? { more } : {}), trips: g.trips, href };
     });
 }

@@ -322,9 +322,26 @@ describe("any feed", () => {
     expect(feed.lineNotes).toEqual([]);
   });
 
-  it("keeps a route with no trips as an empty line", () => {
+  it("makes no line of a route no kept trip runs on, and keeps its pattern", () => {
+    // Green has no trips at all; Gold's only trip is dropped, for it has one call.
+    const change = {
+      "routes.txt": `${lightRailFeed["routes.txt"]}G,HT,Green,,0,,\nY,HT,Gold,,0,,\n`,
+      "trips.txt": `${lightRailFeed["trips.txt"]}\nY,d1,y-in,0,,Downtown`,
+      "stop_times.txt": `${lightRailFeed["stop_times.txt"]}\ny-in,10:00:00,10:00:00,s1,1`,
+    };
+    const { system, notes } = lightRail(change);
+    expect(system.lines.map((l) => l.id)).toEqual(["tramway:red", "tramway:blue"]);
+    expect(system.patterns.map((p) => p.id)).toEqual(["R", "B", "G", "Y"]);
+    expect(notes).toContain("trip y-in: fewer than two stops");
+  });
+
+  it("keeps a route with no trips in the one line of a grouped system", () => {
     const routes = `${lightRailFeed["routes.txt"]}G,HT,Green,,0,,\n`;
-    expect(lightRail({ "routes.txt": routes }).system.lines[2]).toMatchObject({ id: "tramway:green", directions: ["", ""], shape: [], lengthM: 0, stops: [] });
+    const { system } = lightRail({ "routes.txt": routes }, { groupBy: "system" });
+    expect(system.lines).toHaveLength(1);
+    expect(system.lines[0]!.routeIds).toEqual(["R", "B", "G"]);
+    expect(system.lines[0]!.routes.map((r) => r.id)).toEqual(["R", "B", "G"]);
+    expect(system.patterns.map((p) => p.id)).toEqual(["R", "B", "G"]);
   });
 
   it("tells two lines named alike apart", () => {

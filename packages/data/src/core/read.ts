@@ -63,14 +63,17 @@ export function readSystem(files: GtfsFiles, entry: SystemEntry, source: ReadSou
   const { stops, idOf } = readStops([...keep], entry.id, notes);
   const trips = read.map(({ trip, calls }): Trip => ({ ...trip, stops: calls.map(({ at, ...times }) => ({ stop: idOf.get(at.key)!, ...times })) }));
 
-  // Grouping by colour is the regional reader's; here, as with no grouping, each route is a line.
-  const groups = source.groupBy !== "system" ? routes.map((r) => ({ id: lineOf(r.route_id!), name: routeName(r), color: r.route_color ? hex(r.route_color) : "", routes: [r] }))
+  const tripsOf = new Map<string, Trip[]>();
+  for (const t of trips) push(tripsOf, t.line, t);
+
+  // Grouping by colour is the regional reader's; here, as with no grouping, each route is a line. A route no kept trip
+  // runs on makes none: it would have no stops and no shape. Its pattern stays, and so does its place in the one line
+  // of a system read as a whole, which lists every kept route.
+  const groups = source.groupBy !== "system" ? routes.filter((r) => tripsOf.has(lineOf(r.route_id!))).map((r) => ({ id: lineOf(r.route_id!), name: routeName(r), color: r.route_color ? hex(r.route_color) : "", routes: [r] }))
     : routes.length ? [{ id: entry.id, name: entry.name, color: "", routes }] : [];
   const headsigns = new Map(tripRows.map((t) => [t.trip_id!, t.trip_headsign ?? ""]));
   const rawShapes = readRawShapes(files);
   const byId = new Map(stops.map((s) => [s.id, s]));
-  const tripsOf = new Map<string, Trip[]>();
-  for (const t of trips) push(tripsOf, t.line, t);
 
   return {
     system: {

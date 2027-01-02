@@ -20,5 +20,12 @@ describe("the sources", () => {
   it("reads Caltrain from its own feed, as one line", () => {
     expect(sourceOf("caltrain")).toEqual({ system: "caltrain", source: { kind: "511", feed: "CT", operators: ["CT"] }, routeTypes: ["2"], groupBy: "system" });
   });
+  it("tells the two systems in NCTD's one feed apart by route type", () => {
+    const [coaster, sprinter] = [sourceOf("coaster")!, sourceOf("sprinter")!];
+    expect(sprinter.source).toEqual(coaster.source);
+    expect(coaster.routeTypes).toContain("2");
+    expect(sprinter.routeTypes).toContain("0");
+    expect(coaster.routeTypes.filter((t) => sprinter.routeTypes.includes(t))).toEqual([]);
+  });
   it("finds nothing for a system it doesn't know", () => expect(sourceOf("none")).toBeUndefined());
 });

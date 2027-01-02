@@ -33,7 +33,7 @@ export interface SystemSource {
 const RAIL = ["2", "100", "102", "106"];
 const TRAM = ["0", "900"];
 
-/** Coaster and Sprinter share one feed. */
+/** Coaster and Sprinter share one feed. Their route types tell them apart: Coaster publishes rail (2), Sprinter tram (0). */
 const NCTD_GTFS_URL = "https://lfportal.nctd.org/staticGTFS/google_transit.zip";
 
 /** One entry per registered system, in the registry's order. */
@@ -47,13 +47,12 @@ export const SOURCES: readonly SystemSource[] = [
   { system: "ferry", source: { kind: "511", feed: "RG", operators: ["SB", "GF"] }, routeTypes: ["4", "1200"], timetable: true, name: "long" },
   { system: "rail", source: { kind: "511", feed: "RG", operators: ["CE", "AM"] }, routeTypes: RAIL, timetable: true, name: "long" },
 
-  // Planned systems: nothing reads these yet, and their route filters haven't been checked against the feeds.
+  // Planned systems: only the `system` command reads these. Each address and route filter was checked on 2027-01-01.
   { system: "metrolink", source: { kind: "url", url: "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip" }, routeTypes: RAIL },
   { system: "trolley", source: { kind: "url", url: "https://www.sdmts.com/google_transit_files/google_transit.zip" }, routeTypes: TRAM },
   { system: "coaster", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: RAIL },
-  { system: "sprinter", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: [...RAIL, ...TRAM] },
-  // Unconfirmed: this address timed out on 2027-01-01.
-  { system: "sacrt", source: { kind: "url", url: "https://iportal.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM },
+  { system: "sprinter", source: { kind: "url", url: NCTD_GTFS_URL }, routeTypes: TRAM },
+  { system: "sacrt", source: { kind: "url", url: "https://apps.sacrt.com/gtfs/srtd/google_transit.zip" }, routeTypes: TRAM },
 ];
 
 export function sourceOf(system: string): SystemSource | undefined {
