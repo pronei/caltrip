@@ -9,7 +9,7 @@
 
 | `/stations/`, gzip | Before | After |
 | --- | --- | --- |
-| First script (limit 45 KB; +1 KB allowed) | 28,473 B | 29,208 B (+735) |
+| First script (limit 45 KB; +1 KB allowed) | 28,788 B | 29,529 B (+741) |
 
 ## Beside the boards
 Left, the board; then the build, light and dark. In "every section" the elevator alert and the 6 minutes' delay are a made-up 511 answer, as on the board; the other pictures have no live service, so the timetable alone. The list behind the pane is as it was before #298 grouped it by system.
